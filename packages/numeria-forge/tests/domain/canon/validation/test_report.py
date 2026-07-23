@@ -2,7 +2,10 @@ import json
 from pathlib import Path
 
 from numeria_forge.domain.canon.validation import CanonDiagnostic, CanonSeverity
-from numeria_forge.domain.canon.validation.report import CanonValidationReport
+from numeria_forge.domain.canon.validation.report import (
+    CanonValidationReport,
+    ValidatorSummary,
+)
 
 
 def test_empty_report_is_successful() -> None:
@@ -76,3 +79,69 @@ def test_to_json_round_trips() -> None:
     assert data["warning_count"] == 0
     assert data["diagnostics"][0]["code"] == "canon.naming"
     assert data["diagnostics"][0]["location"] == "knowledge/x/entity.yaml"
+
+
+def test_validator_summaries_default_to_empty() -> None:
+    report = CanonValidationReport(
+        knowledge_root=Path("knowledge"), entity_count=0, diagnostics=()
+    )
+
+    assert report.validator_summaries == ()
+    assert report.to_dict()["validators"] == []
+    assert report.category_summary() == {}
+
+
+def test_category_summary_aggregates_by_category() -> None:
+    report = CanonValidationReport(
+        knowledge_root=Path("knowledge"),
+        entity_count=0,
+        diagnostics=(),
+        validator_summaries=(
+            ValidatorSummary(
+                id="a", name="A", category="structural",
+                error_count=1, warning_count=0,
+            ),
+            ValidatorSummary(
+                id="b", name="B", category="structural",
+                error_count=0, warning_count=2,
+            ),
+            ValidatorSummary(
+                id="c", name="C", category="creative",
+                error_count=0, warning_count=1,
+            ),
+        ),
+    )
+
+    assert report.category_summary() == {
+        "structural": {"error_count": 1, "warning_count": 2},
+        "creative": {"error_count": 0, "warning_count": 1},
+    }
+
+
+def test_to_dict_includes_validators_and_categories() -> None:
+    report = CanonValidationReport(
+        knowledge_root=Path("knowledge"),
+        entity_count=0,
+        diagnostics=(),
+        validator_summaries=(
+            ValidatorSummary(
+                id="canon.schema", name="Entity Schema", category="structural",
+                error_count=0, warning_count=0,
+            ),
+        ),
+    )
+
+    data = report.to_dict()
+
+    assert data["validators"] == [
+        {
+            "id": "canon.schema",
+            "name": "Entity Schema",
+            "category": "structural",
+            "error_count": 0,
+            "warning_count": 0,
+        }
+    ]
+    assert data["categories"] == {
+        "structural": {"error_count": 0, "warning_count": 0}
+    }

@@ -1,61 +1,279 @@
-"""Factory for the standard set of canon validators."""
+"""The Canon Validator Registry (v0.21.0 -- completing "Canon Validator").
+
+Replaces a single hardcoded factory function with a real registry:
+every validator is registered once, alongside a `ValidatorDescriptor`
+describing its category, whether it runs by default, and what it's
+conceptually downstream of. `forge validate` and `ValidateCanonStage`
+already only ever asked `CanonValidationRunner`/themselves for "the
+default validator set" via `create_default_canon_validators()` -- they
+never depended on *how* that set was assembled. So this is additive at
+every call site: `create_default_canon_validators()` still exists, now
+returns sixteen validators (the fifteen from v0.21.0's initial pass
+plus `StoryValidator`, promoted from opt-in below) in the same
+pipeline-shaped order as before, and is now implemented as
+`build_default_registry().active_pipeline()` instead of a literal
+tuple.
+
+Not named `ValidatorRegistry`: `numeria_forge.domain.validators.registry`
+already defines a class with that exact name, for a completely
+unrelated, pre-existing "Forge extensions" concept (plain
+string-message validators, not Canon validators). Reusing the name
+here would collide with that import surface and confuse the two
+systems, which share no code and answer different questions ("is this
+Canon valid" vs. "does this Forge extension's own check pass").
+"""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from numeria_forge.domain.canon.validation.base import CanonValidator
-
-from .canon_law import CanonLawValidator
-from .canon_rules import CanonRulesValidator
-from .duplicate_id import DuplicateIdValidator
-from .duplicate_slug import DuplicateSlugValidator
-from .entity_schema import EntitySchemaValidator
-from .id_only_reference import IdOnlyReferenceValidator
-from .identity import IdentityValidator
-from .illustration import IllustrationValidator
-from .load_integrity import LoadIntegrityValidator
-from .relationships import RelationshipValidator
-from .semantic import SemanticValidator
+from numeria_forge.domain.canon.validation.descriptor import ValidatorDescriptor
 
 
-def create_default_canon_validators() -> tuple[CanonValidator, ...]:
-    """Create the standard set of canon validators shipped with Forge,
-    roughly in pipeline order: load integrity, identity (duplicate ID,
-    schema, ID format, Canon Law #1, duplicate slug), references (Canon
-    Law #3, cross-reference), business rules, semantics, then the
-    v0.21.0 ("Canon Validator") educational-quality checks.
+class DuplicateValidatorIdError(ValueError):
+    """Raised when two descriptors are registered under the same `id`."""
 
-    v0.21.0 promotes `DependencyGraphValidator` and
-    `OrphanedEntityValidator` (both v0.17.0-era `semantics` validators,
-    previously reachable only via `forge graph validate`) into this
-    default set, and adds three new ones: `LearningPathValidator`
-    (semantics), `LessonValidator` (lessons), `IllustrationValidator`
-    (here). None of the newly-added checks raise the real Foundation's
-    own Canon to failure today -- verified against the real repo
-    before promoting them (cycles: none; orphans: 4, all WARNING;
-    illustration: WARNING, not ERROR, precisely because most real
-    Characters don't have `artwork_prompt` yet -- see
-    `IllustrationValidator`'s docstring).
+
+@dataclass(frozen=True, slots=True)
+class CanonValidatorRegistry:
+    """Holds every known `ValidatorDescriptor` and assembles pipelines
+    from them. Immutable once built (`register` returns a *new*
+    registry rather than mutating in place) -- consistent with every
+    other Canon-adjacent value type in this codebase
+    (`Canon`/`SemanticGraph`/`RelationshipOntology` are all read-only
+    views, not accumulators)."""
+
+    _descriptors: tuple[ValidatorDescriptor, ...] = ()
+
+    def register(self, descriptor: ValidatorDescriptor) -> "CanonValidatorRegistry":
+        if any(d.id == descriptor.id for d in self._descriptors):
+            raise DuplicateValidatorIdError(
+                f"a validator with id '{descriptor.id}' is already registered"
+            )
+
+        return CanonValidatorRegistry(self._descriptors + (descriptor,))
+
+    def descriptors(self) -> tuple[ValidatorDescriptor, ...]:
+        return self._descriptors
+
+    def get(self, validator_id: str) -> ValidatorDescriptor | None:
+        return next((d for d in self._descriptors if d.id == validator_id), None)
+
+    def by_category(self, category: str) -> tuple[ValidatorDescriptor, ...]:
+        return tuple(d for d in self._descriptors if d.category == category)
+
+    def active_pipeline(
+        self,
+        *,
+        include: frozenset[str] | None = None,
+        exclude: frozenset[str] | None = None,
+    ) -> tuple[CanonValidator, ...]:
+        """Build the validator instances that should actually run.
+
+        Selection: every `default_enabled` descriptor, plus anything
+        named in `include` (letting a caller opt a non-default
+        validator into one specific run without making it default for
+        everyone), minus anything named in `exclude`.
+
+        Ordering: a stable topological sort over `dependencies` --
+        stable in the sense that when two descriptors have no
+        ordering constraint between them, they keep their relative
+        *registration* order, so `build_default_registry()`'s existing
+        pipeline-shaped registration order (structural, then
+        educational, then creative) is preserved exactly as before
+        this registry existed, for every currently-registered
+        validator (none of which declare a real `dependencies` entry
+        today -- see `ValidatorDescriptor.dependencies`'s docstring).
+        A dependency naming a validator that isn't in the selected set
+        (excluded, or never registered) is ignored rather than raising
+        -- an ordering hint about a validator that isn't running has
+        nothing to order against.
+        """
+
+        selected: dict[str, ValidatorDescriptor] = {
+            d.id: d
+            for d in self._descriptors
+            if d.default_enabled or (include is not None and d.id in include)
+        }
+
+        if exclude:
+            for validator_id in exclude:
+                selected.pop(validator_id, None)
+
+        ordered_ids = _stable_topological_order(
+            [d.id for d in self._descriptors if d.id in selected],
+            {
+                d.id: tuple(dep for dep in d.dependencies if dep in selected)
+                for d in selected.values()
+            },
+        )
+
+        return tuple(selected[validator_id].build() for validator_id in ordered_ids)
+
+
+def _stable_topological_order(
+    ids_in_registration_order: list[str], dependencies: dict[str, tuple[str, ...]]
+) -> tuple[str, ...]:
+    """Kahn's algorithm, breaking ties by registration order (the
+    order `ids_in_registration_order` is already in) rather than an
+    arbitrary one -- so a set of descriptors with no dependencies
+    between them (true of every validator registered today) comes out
+    in exactly the order they were registered in, matching this
+    module's pipeline-shaped registration order and every existing
+    test/doc that was written assuming that order.
     """
 
+    remaining_dependencies = {
+        validator_id: set(dependencies.get(validator_id, ()))
+        for validator_id in ids_in_registration_order
+    }
+    ordered: list[str] = []
+
+    while remaining_dependencies:
+        ready = [
+            validator_id
+            for validator_id in ids_in_registration_order
+            if validator_id in remaining_dependencies
+            and not remaining_dependencies[validator_id]
+        ]
+
+        if not ready:
+            # A real cycle in `dependencies` -- fall back to whatever
+            # registration order is left rather than raising, so one
+            # malformed descriptor can't take down the entire
+            # validation engine. (No shipped descriptor triggers this
+            # today.)
+            ready = list(remaining_dependencies)
+
+        for validator_id in ready:
+            ordered.append(validator_id)
+            del remaining_dependencies[validator_id]
+
+        for remaining in remaining_dependencies.values():
+            remaining.difference_update(ready)
+
+    return tuple(ordered)
+
+
+def build_default_registry() -> CanonValidatorRegistry:
+    """The registry Forge ships with: sixteen validators (all fifteen
+    from v0.21.0's initial "Canon Validator" pass, plus `StoryValidator`
+    -- previously opt-in, promoted to `default_enabled` here now that
+    it's registered with the rest rather than living as a separate,
+    undiscoverable opt-in special case). See
+    `docs/architecture/CANON_VALIDATOR.md` for the category reasoning.
+    """
+
+    from numeria_forge.domain.canon.validation.canon_law import CanonLawValidator
+    from numeria_forge.domain.canon.validation.canon_rules import CanonRulesValidator
+    from numeria_forge.domain.canon.validation.duplicate_id import DuplicateIdValidator
+    from numeria_forge.domain.canon.validation.duplicate_slug import (
+        DuplicateSlugValidator,
+    )
+    from numeria_forge.domain.canon.validation.entity_schema import (
+        EntitySchemaValidator,
+    )
+    from numeria_forge.domain.canon.validation.id_only_reference import (
+        IdOnlyReferenceValidator,
+    )
+    from numeria_forge.domain.canon.validation.identity import IdentityValidator
+    from numeria_forge.domain.canon.validation.illustration import IllustrationValidator
+    from numeria_forge.domain.canon.validation.load_integrity import (
+        LoadIntegrityValidator,
+    )
+    from numeria_forge.domain.canon.validation.relationships import (
+        RelationshipValidator,
+    )
+    from numeria_forge.domain.canon.validation.semantic import SemanticValidator
     from numeria_forge.lessons.validator import LessonValidator
     from numeria_forge.semantics.learning_path_validator import LearningPathValidator
     from numeria_forge.semantics.orphan_validator import OrphanedEntityValidator
+    from numeria_forge.semantics.story_validator import StoryValidator
     from numeria_forge.semantics.validator import DependencyGraphValidator
 
-    return (
-        LoadIntegrityValidator(),
-        DuplicateIdValidator(),
-        EntitySchemaValidator(),
-        IdentityValidator(),
-        CanonLawValidator(),
-        DuplicateSlugValidator(),
-        IdOnlyReferenceValidator(),
-        RelationshipValidator(),
-        CanonRulesValidator(),
-        SemanticValidator(),
-        DependencyGraphValidator(),
-        OrphanedEntityValidator(),
-        LearningPathValidator(),
-        LessonValidator(),
-        IllustrationValidator(),
+    registry = CanonValidatorRegistry()
+
+    structural = (
+        ("canon.load-integrity", "Load Integrity", LoadIntegrityValidator),
+        ("canon.duplicate-id", "Duplicate ID", DuplicateIdValidator),
+        ("canon.schema", "Entity Schema", EntitySchemaValidator),
+        ("canon.identity", "Identity", IdentityValidator),
+        ("canon.law-1-identity-agreement", "Canon Law #1 Agreement", CanonLawValidator),
+        ("canon.duplicate-slug", "Duplicate Slug", DuplicateSlugValidator),
+        (
+            "canon.law-3-id-only-references",
+            "Canon Law #3 References",
+            IdOnlyReferenceValidator,
+        ),
+        ("canon.relationships", "Relationship Integrity", RelationshipValidator),
+        ("canon.business-rules", "Business Rules", CanonRulesValidator),
+        ("canon.semantic", "Semantic Rules", SemanticValidator),
     )
+
+    for validator_id, name, validator_class in structural:
+        registry = registry.register(
+            ValidatorDescriptor(
+                id=validator_id,
+                name=name,
+                category="structural",
+                factory=validator_class,
+            )
+        )
+
+    educational = (
+        (
+            "canon.semantics.dependency-cycle",
+            "Dependency Graph",
+            DependencyGraphValidator,
+        ),
+        (
+            "canon.semantics.orphaned-entity",
+            "Orphaned Entity",
+            OrphanedEntityValidator,
+        ),
+        (
+            "canon.semantics.invalid-learning-path",
+            "Learning Path",
+            LearningPathValidator,
+        ),
+        ("canon.lessons.orphan", "Lesson Dependency", LessonValidator),
+    )
+
+    for validator_id, name, validator_class in educational:
+        registry = registry.register(
+            ValidatorDescriptor(
+                id=validator_id,
+                name=name,
+                category="educational",
+                factory=validator_class,
+            )
+        )
+
+    creative = (
+        ("canon.illustration.missing", "Illustration", IllustrationValidator),
+        ("canon.semantics.story-structure", "Story Structure", StoryValidator),
+    )
+
+    for validator_id, name, validator_class in creative:
+        registry = registry.register(
+            ValidatorDescriptor(
+                id=validator_id,
+                name=name,
+                category="creative",
+                factory=validator_class,
+            )
+        )
+
+    return registry
+
+
+def create_default_canon_validators() -> tuple[CanonValidator, ...]:
+    """Backward-compatible entry point -- every existing caller
+    (`CanonValidationRunner`, `ValidateCanonStage`, and any code
+    outside this package) keeps working unchanged. New code that wants
+    the descriptors themselves (category, default-enabled status, ...)
+    should call `build_default_registry()` directly instead.
+    """
+
+    return build_default_registry().active_pipeline()

@@ -1,6 +1,9 @@
 from pathlib import Path
 
 from numeria_forge.domain.canon.validation import CanonValidationRunner
+from numeria_forge.domain.canon.validation.base import CanonValidator
+from numeria_forge.domain.canon.validation.context import ValidationContext
+from numeria_forge.domain.canon.validation.result import ValidationResult
 
 
 def write_entity(path: Path, **fields) -> None:
@@ -59,3 +62,64 @@ def test_runner_reports_issues(tmp_path: Path) -> None:
 
     assert report.success is False
     assert len(report.errors) > 0
+
+
+def test_run_populates_validator_summaries_for_every_default_validator(
+    tmp_path: Path,
+) -> None:
+    write_entity(
+        tmp_path / "characters" / "NUM-CHR-000001-derivative",
+        id="NUM-CHR-000001",
+        type="Character",
+        status="CANON",
+        version="1.0.0",
+        name="Derivative",
+        role="Detective",
+        slug="derivative",
+    )
+    write_ontology(tmp_path)
+
+    report = CanonValidationRunner().run(tmp_path)
+
+    assert len(report.validator_summaries) == 16
+    ids = {s.id for s in report.validator_summaries}
+    assert "canon.schema" in ids
+    assert "canon.semantics.story-structure" in ids
+
+    orphan_summary = next(
+        s for s in report.validator_summaries
+        if s.id == "canon.semantics.orphaned-entity"
+    )
+    assert orphan_summary.category == "educational"
+    assert orphan_summary.warning_count == 1
+    assert orphan_summary.error_count == 0
+    assert orphan_summary.name == "Orphaned Entity"
+
+
+class _UnregisteredValidator(CanonValidator):
+    """A validator that was never registered anywhere -- exercises
+    CanonValidationRunner's fallback for a validator the registry
+    doesn't recognize."""
+
+    @property
+    def name(self) -> str:
+        return "test.unregistered"
+
+    def validate(self, context: ValidationContext) -> ValidationResult:
+        return ValidationResult(validator=self.name, diagnostics=())
+
+
+def test_unregistered_validator_falls_back_to_custom_category(
+    tmp_path: Path,
+) -> None:
+    write_ontology(tmp_path)
+
+    report = CanonValidationRunner(validators=(_UnregisteredValidator(),)).run(
+        tmp_path
+    )
+
+    assert len(report.validator_summaries) == 1
+    summary = report.validator_summaries[0]
+    assert summary.id == "test.unregistered"
+    assert summary.category == "custom"
+    assert summary.name == "test.unregistered"  # falls back to the id

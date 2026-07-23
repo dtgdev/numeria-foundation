@@ -26,8 +26,9 @@ Project Discovery         (FoundationLoader: manifest + workspaces)
 Load Canon                 (LoadCanonStage)
     |
     v
-Validate                   (ValidateCanonStage -- fifteen CanonValidators
-                             as of v0.21.0: schema, relationship,
+Validate                   (ValidateCanonStage -- sixteen CanonValidators
+                             as of the v0.21.0 "Canon Validator Registry"
+                             follow-up: schema, relationship,
                              semantic, and educational-quality checks)
     |
     v
@@ -92,9 +93,9 @@ Concretely, `FoundationCompiler.compile` does this:
    every `entity.yaml` under the knowledge root into a `Canon` object
    (see `CANON_MODEL.md`) and stores it on `context.loaded_canon`.
 4. Run `ValidateCanonStage` — this runs the full Canon Validation Engine
-   (all fifteen default validators, as of v0.21.0 -- "Canon
-   Validator") against `context.loaded_canon` and appends every
-   resulting `Diagnostic` to `context.diagnostics`.
+   (all sixteen default validators, as of the v0.21.0 "Canon Validator
+   Registry" follow-up) against `context.loaded_canon` and appends
+   every resulting `Diagnostic` to `context.diagnostics`.
 5. Run `DependencyGraphStage` — builds `context.semantic_graph` from
    `context.loaded_canon` (see `SEMANTIC_LAYER.md`).
 6. Run `TopologicalOrderStage` — computes `context.topological_order`
@@ -255,9 +256,10 @@ Canon Validation Engine (full detail in `CANON_MODEL.md`). It requires
 `context.loaded_canon` to already be populated (raises `RuntimeError`
 otherwise — always run `LoadCanonStage` first), wraps it in a
 `ValidationContext`, runs each configured `CanonValidator` (the default
-set of fifteen from `create_default_canon_validators()` unless
-overridden -- see `CANON_MODEL.md` and, for the five added/promoted in
-v0.21.0, `CANON_VALIDATOR.md`), and extends `context.diagnostics` with
+set of sixteen from `create_default_canon_validators()` unless
+overridden -- see `CANON_MODEL.md` and, for the six added/promoted
+across v0.21.0 and its "Canon Validator Registry" follow-up,
+`CANON_VALIDATOR.md`), and extends `context.diagnostics` with
 every result's diagnostics.
 
 ## DependencyGraphStage and TopologicalOrderStage
@@ -643,7 +645,7 @@ forge graph query stats [path] [--json]
 - **`validate`** — runs only the two semantics-package validators
   (`DependencyGraphValidator`, `OrphanedEntityValidator`) via
   `CanonValidationRunner` with an explicit validator set, rather than
-  `forge validate`'s full fifteen-validator default. As of v0.21.0
+  `forge validate`'s full sixteen-validator default. As of v0.21.0
   both are part of that default too (see `CANON_VALIDATOR.md`) -- this
   command is now a narrower, faster subset for callers that want just
   the graph-structural checks, not the only way to see them. Exits 1

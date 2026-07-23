@@ -125,13 +125,15 @@ with plain `Canon` arguments.
 engine and the Compiler (`numeria_forge.diagnostics` — see
 `FORGE_COMPILER.md`).
 
-## The fifteen default validators
+## The sixteen default validators
 
-`create_default_canon_validators()` returns this tuple, in roughly
-pipeline order — load integrity and identity checks first, since
-everything else assumes IDs are trustworthy, then cross-references,
-business rules and semantics, then the v0.21.0 ("Canon Validator")
-educational-quality checks last:
+`create_default_canon_validators()` returns this tuple (now built from
+`CanonValidatorRegistry.active_pipeline()` -- see "The Canon Validator
+Registry" in `CANON_VALIDATOR.md` -- but still the same shape as
+before), in roughly pipeline order — load integrity and identity
+checks first, since everything else assumes IDs are trustworthy, then
+cross-references, business rules and semantics, then the v0.21.0
+("Canon Validator") educational-quality checks last:
 
 | # | Validator | Code | Checks |
 |---|---|---|---|
@@ -150,6 +152,7 @@ educational-quality checks last:
 | 13 | `LearningPathValidator` | `canon.semantics.invalid-learning-path` | New in v0.21.0. Catches ontology misconfigurations that silently break `learning_path()`/`prerequisites_of()`. See `CANON_VALIDATOR.md`. |
 | 14 | `LessonValidator` | `canon.lessons.orphan` | New in v0.21.0. A thin wrapper around `numeria_forge.lessons.resolve_lesson`, so a Lesson missing its Concept or LearningObjective is visible from `forge validate`, not only `forge compile`. See `LESSON_COMPILER.md`. |
 | 15 | `IllustrationValidator` | `canon.illustration.missing` | New in v0.21.0. A Character with no `artwork_prompt` (warning). See `CANON_VALIDATOR.md` for why this is scoped to Character only and why it's a warning. |
+| 16 | `StoryValidator` | `canon.semantics.story-structure` | Every group of Scenes connected by a `traversal: "story"` relationship type has a clear beginning and ending (warning if not). Promoted from opt-in to default-enabled in the "Canon Validator Registry" follow-up. See `CANON_VALIDATOR.md`. |
 
 Two deprecated aliases exist purely for import compatibility with code
 written before this split: `NamingValidator = IdentityValidator` (the

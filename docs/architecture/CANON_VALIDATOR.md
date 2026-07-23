@@ -64,17 +64,92 @@ educational in spirit (an unreachable Concept can't be learned) but
 structural in mechanism (pure graph connectivity, no lesson/learning
 semantics involved).
 
-**Creative** (new in v0.21.0): `IllustrationValidator`. Answers "does
-this Canon have what it needs to become a finished, illustrated
-educational product" — a different kind of completeness than either
-of the above, closer to production-readiness than correctness.
+**Creative** (new in v0.21.0): `IllustrationValidator`, and, as of
+the Registry follow-up below, `StoryValidator` too — narrative
+wholeness (does a story have a beginning and an ending) sits closer to
+"is this ready to be a finished creative product" than to "is this
+correctly ordered for learning," the same reasoning that puts
+`IllustrationValidator` here rather than under Educational.
 
-This taxonomy isn't enforced anywhere in code — `CanonValidator` has
-no `category` field, and none was added. Adding one would be
-speculative infrastructure for a distinction that, so far, only
-matters for how a human reads the validator list, not for how the
-runner executes it. If a real need emerges (Studio wanting to filter
-diagnostics by category, say), that's the point to add it, not now.
+This taxonomy was informal prose for exactly as long as it took to
+find a real need for it in code: see "The Canon Validator Registry"
+below, built in the same v0.21.0 release once it became clear `forge
+validate` and `ValidateCanonStage` both wanted to ask "what should run
+by default" as a real question, not a hardcoded tuple.
+
+## The Canon Validator Registry
+
+The initial v0.21.0 pass above shipped fifteen validators as a literal
+tuple returned by `create_default_canon_validators()`. That was
+already showing strain: `StoryValidator` existed, was a fully-formed
+`CanonValidator`, and simply wasn't in the tuple -- not because of a
+decision recorded anywhere, but because nobody had gone back and added
+it. The taxonomy above lived only in this document's prose, not in
+any code a caller could actually query. `CanonValidationRunner`
+already accepted an arbitrary validator tuple (so `forge validate` and
+`ValidateCanonStage` were, in a narrow sense, already
+"registry-driven" -- they never depended on how the default tuple was
+assembled), but nothing about *how* that tuple was built was
+introspectable.
+
+`ValidatorDescriptor` (`domain/canon/validation/descriptor.py`) makes
+each validator self-describing: `id` (reuses the validator's own
+`name`/diagnostic code -- deliberately not a second, newly-invented
+identifier, since every diagnostic that validator produces already
+carries this string), a human-readable `name` (new -- `"Dependency
+Graph Validator"`, not `"canon.semantics.dependency-cycle"`),
+`category`, `default_enabled`, and `dependencies` (an ordering hint;
+no validator shipped today has a real data dependency on another's
+`ValidationResult`, so this is infrastructure for a future validator
+that does, not something exercised by the current sixteen).
+
+`CanonValidatorRegistry` (`domain/canon/validation/registry.py`) holds
+a set of descriptors and assembles pipelines from them via
+`active_pipeline(include=..., exclude=...)`, ordered by a stable
+topological sort over `dependencies` (stable in the sense that
+descriptors with no ordering constraint between them -- true of all
+sixteen today -- keep their registration order, so nothing about the
+existing default pipeline's order changed). Not named
+`ValidatorRegistry`: `domain/validators/registry.py` already defines a
+class with that exact name for a completely unrelated, pre-existing
+"Forge extensions" concept (plain string-message validators). Reusing
+the name would collide with that import surface for no benefit.
+
+`build_default_registry()` registers all sixteen validators --
+`StoryValidator` included, now `default_enabled` rather than a
+separate opt-in special case, verified clean against the real Canon
+first (zero diagnostics) the same way every other v0.21.0 promotion
+was. `create_default_canon_validators()` still exists, unchanged in
+signature and return shape, now implemented as
+`build_default_registry().active_pipeline()` -- every existing caller
+(`CanonValidationRunner`, `ValidateCanonStage`, `forge validate`) kept
+working with zero changes to their own code.
+
+### The structured report
+
+`CanonValidationRunner.run()` used to build a `ValidationResult` per
+validator, flatten every result's diagnostics into one list, and then
+discard the per-validator structure entirely -- `report.validator`
+(the id) was right there and never used for anything past that point.
+`ValidatorSummary` (`domain/canon/validation/report.py`) captures it:
+one summary per validator (id, human-readable name, category, error
+count, warning count), looked up against the registry so `forge
+validate --json` and a future Studio validation panel can both answer
+"which category found the most problems" or "did the creative
+validators pass" without re-parsing every diagnostic's code by hand.
+`CanonValidationReport.category_summary()` aggregates those into
+`{category: {error_count, warning_count}}`, and both are included in
+`to_dict()`/`to_json()` (and therefore in `build/reports/validate.json`,
+via the same `write_validation_reports` this release already added)
+under new `"validators"` and `"categories"` keys -- purely additive to
+the JSON shape, so nothing that already parsed `error_count`/
+`warning_count`/`diagnostics` needs to change.
+
+A validator passed directly to `CanonValidationRunner(validators=...)`
+that isn't in the registry (a test double, or a future plugin run
+before it's formally registered) still gets a summary -- category
+`"custom"`, name falls back to its id -- rather than the runner
+crashing or silently dropping it from the structured report.
 
 ## LearningPathValidator: what it actually catches
 
