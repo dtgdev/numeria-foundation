@@ -1,0 +1,55 @@
+# Lesson: {{ lesson.title }}
+
+## Overview
+
+{{ lesson.summary }}
+
+- **Grade band:** {{ lesson.grade_band }}
+{% if lesson.estimated_duration_minutes %}
+- **Estimated duration:** {{ lesson.estimated_duration_minutes }} minutes
+{% endif %}
+
+## Learning Objective
+
+{{ lesson.learning_objective.name }}
+
+## Concept
+
+{{ lesson.concept.name }}
+{% if lesson.concept.summary %}
+{{ lesson.concept.summary }}
+{% endif %}
+
+{% if lesson.prerequisite_concepts %}
+## Prerequisites
+
+Before this lesson, learners should already understand:
+
+{% for prerequisite in lesson.prerequisite_concepts %}
+- {{ prerequisite.name }}
+{% endfor %}
+{% endif %}
+
+{% if lesson.scenes %}
+## Story
+
+{% for scene in lesson.scenes %}
+- {{ scene.name }}
+{% endfor %}
+
+{% if lesson.characters %}
+### Characters
+
+{% for character in lesson.characters %}
+- {{ character.name }}
+{% endfor %}
+{% endif %}
+{% endif %}
+
+{% if lesson.activities %}
+## Activities
+
+{% for activity in lesson.activities %}
+- {{ activity.name }}
+{% endfor %}
+{% endif %}

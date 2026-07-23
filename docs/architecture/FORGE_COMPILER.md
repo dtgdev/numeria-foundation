@@ -52,6 +52,15 @@ Generate Missing Assets      (GenerateMissingAssetsStage, v0.15.0 --
                              from every Canon entity)
     |
     v
+Compile Lessons              (CompileLessonsStage, v0.20.0 -- resolves
+                             every Lesson's Concept/LearningObjective/
+                             Scenes/Characters/Activities/Assessments
+                             via KnowledgeQuery and queues lesson.md,
+                             teacher-guide.md, metadata.yaml; a Lesson
+                             missing its Concept or LearningObjective
+                             fails the build -- see LESSON_COMPILER.md)
+    |
+    v
 Publish                     (PublishGeneratedAssetsStage writes those
                              to build/; PublishArtifactsStage writes
                              per-package manifest output next to each
@@ -112,25 +121,36 @@ Concretely, `FoundationCompiler.compile` does this:
 10. Otherwise: run `GenerateMissingAssetsStage` — renders `readme` (and
     `character_card` for Characters) directly from every non-relationship
     Canon entity into `context.generated_assets`.
-11. Run `PublishGeneratedAssetsStage` — writes every one of those
+11. Run `CompileLessonsStage` (v0.20.0) — resolves every Lesson
+    entity's dependency graph (Concept, LearningObjective, Scenes,
+    Characters, Activities, Assessments, prerequisite Concepts) via
+    `context.knowledge_model.query`, and, for every Lesson that
+    resolves without an ERROR, queues `lesson.md`, `teacher-guide.md`,
+    and `metadata.yaml` onto `context.generated_assets` alongside
+    whatever step 10 already queued. A Lesson missing its Concept or
+    LearningObjective is skipped (not published) but still contributes
+    its diagnostics to `context.diagnostics` — see
+    `LESSON_COMPILER.md` for the full design and the "no orphan
+    lessons allowed" rule.
+12. Run `PublishGeneratedAssetsStage` — writes every one of those
     artifacts under `context.build_directory`, routed into
     `canon/`, `stories/`, `lessons/`, or `assessments/` by entity type
     (see "The `build/` output layout" below).
-12. Walk every workspace listed in `numeria.yaml`, and for each
+13. Walk every workspace listed in `numeria.yaml`, and for each
     `manifest.yaml` found, run a per-package `Compiler` with
     `LoadManifestStage`, `RegisterBuiltinArtifactsStage`,
     `RenderTemplatesStage`, and `PublishArtifactsStage` (writing
     output next to that `manifest.yaml`), producing its own
     `CompilerContext` per package (collected as `package_results`).
-13. Build a `CompilationReport` from the foundation-wide context
+14. Build a `CompilationReport` from the foundation-wide context
     (every diagnostic accumulated across steps 4-6), including
     `graph_statistics` computed from `context.knowledge_model`
     (v0.17.0), via `CompilationReport.from_context`.
-14. **Package**: call `write_build_reports(context.build_directory,
+15. **Package**: call `write_build_reports(context.build_directory,
     report)`, writing `build/reports/compile.json`,
     `diagnostics.json`, and `diagnostics.md` — always, whether or not
     the build succeeded.
-15. Return a `FoundationCompilationResult` wrapping the foundation-wide
+16. Return a `FoundationCompilationResult` wrapping the foundation-wide
     context, the report, and the tuple of package results.
 
 Before v0.15.0, generation "legitimately compiled zero packages
@@ -140,10 +160,12 @@ IDs like `numeria:character:derivative`) were two disjoint identity
 schemes, and only the latter had a generation path. `GenerateMissingAssetsStage`
 closes that gap by rendering directly from Canon entities instead of
 requiring every entity to also have a hand-authored manifest -- `forge
-compile` against the real Foundation now reports 45 assets generated
-and published (as of the current 123-entity knowledge base), still
-`0 package(s) compiled` (no hand-authored `manifest.yaml` exists in the
-real repo today), and `Build succeeded`.
+compile` against the real Foundation now reports 48 assets generated
+and published (as of the current 123-entity knowledge base, including
+the 3 lesson.md/teacher-guide.md/metadata.yaml files `CompileLessonsStage`
+adds per Lesson as of v0.20.0), still `0 package(s) compiled` (no
+hand-authored `manifest.yaml` exists in the real repo today), and
+`Build succeeded`.
 
 ## The stage abstraction
 
@@ -172,12 +194,12 @@ callers can inspect `context.artifacts`, `context.diagnostics`, and
 Stages shipped today: `LoadCanonStage`, `ValidateCanonStage`,
 `DependencyGraphStage`, `TopologicalOrderStage`,
 `BuildKnowledgeModelStage`, `PublishKnowledgeGraphStage`,
-`GenerateMissingAssetsStage`, `LoadManifestStage`,
-`RegisterBuiltinArtifactsStage`, `RenderTemplatesStage`,
-`PublishArtifactsStage`, `PublishGeneratedAssetsStage`,
-`PublishCharactersStage` (not currently wired into
-`FoundationCompiler` -- nothing populates `context.characters` in that
-pipeline).
+`GenerateMissingAssetsStage`, `CompileLessonsStage` (v0.20.0),
+`LoadManifestStage`, `RegisterBuiltinArtifactsStage`,
+`RenderTemplatesStage`, `PublishArtifactsStage`,
+`PublishGeneratedAssetsStage`, `PublishCharactersStage` (not currently
+wired into `FoundationCompiler` -- nothing populates
+`context.characters` in that pipeline).
 
 ## CompilerContext
 
@@ -318,9 +340,13 @@ generation gap described above. For every entity in
   `name` then `id`, and `slug` falls back to `id`, so rendering never
   fails on Jinja2's `StrictUndefined` for the majority of the real
   Canon that predates Canon Law #1's slug requirement.
-- Only the two templates that already existed
-  (`domain.artifacts.create_builtin_registry`) are rendered — there is
-  no Story/Lesson/Assessment-specific template yet.
+- Only the `readme`/`character_card` templates
+  (`domain.artifacts.create_builtin_registry`) are rendered here —
+  this stage has no Lesson-specific output of its own. As of v0.20.0,
+  `CompileLessonsStage` (below) runs immediately after this one and
+  adds the dedicated `lesson_body`/`teacher_guide` templates for
+  Lesson entities specifically; Story and Assessment still have no
+  dedicated template.
 - **v0.20.0 packaging fix:** templates now ship inside the installed
   package (`numeria_forge/templates/`, declared as package data in
   `pyproject.toml`) and are located via `importlib.resources`
@@ -338,6 +364,39 @@ Each rendered `Artifact`'s `destination` already encodes where
 `PublishGeneratedAssetsStage` will write it:
 `<bucket>/<type>/<id-or-id-slug>/<filename>`, where `<bucket>` is
 `canon`, `stories`, `lessons`, or `assessments` (see below).
+
+## CompileLessonsStage (v0.20.0)
+
+Runs immediately after `GenerateMissingAssetsStage`, still gated by
+the same `if context.success:` block. For every Lesson entity in
+`context.loaded_canon.by_type("Lesson")`:
+
+- Resolves it via `numeria_forge.lessons.resolve_lesson(lesson,
+  context.knowledge_model.query)` — a thin composition of existing
+  `KnowledgeQuery.related()`/`prerequisites_of()` calls, not a new
+  graph traversal layer. Requires `context.loaded_canon` and
+  `context.knowledge_model` (raises `RuntimeError` otherwise, the same
+  contract every other stage here follows).
+- If the Lesson is missing its Concept (`TEACHES_CONCEPT`) or its
+  LearningObjective (`TEACHES_OBJECTIVE`), that's an ERROR-severity
+  diagnostic and the Lesson is not published — "no orphan lessons
+  allowed." A missing Scene (`USES_SCENE`) is only a WARNING; not
+  every Lesson needs a story context.
+- Every diagnostic is appended to `context.diagnostics` regardless of
+  outcome, so a broken Lesson still surfaces in the Compilation
+  Report even though nothing is published for it.
+- For a Lesson that resolves cleanly, queues `lesson.md`,
+  `teacher-guide.md` (both rendered via the two new
+  `lesson_body`/`teacher_guide` `ArtifactDefinition`s in
+  `domain.artifacts.builtin`), and `metadata.yaml` (written directly
+  via `yaml.safe_dump`, not templated) onto `context.generated_assets`
+  — published by the very next stage exactly like
+  `GenerateMissingAssetsStage`'s output.
+
+See `docs/architecture/LESSON_COMPILER.md` for the full design,
+including why this scoped-down core exists instead of the original
+nine-output-file proposal, and how the compiler is kept free of any
+AI dependency by construction (Compiler Law #1).
 
 ## PublishArtifactsStage
 

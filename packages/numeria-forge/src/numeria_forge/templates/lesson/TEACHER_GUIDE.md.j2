@@ -1,0 +1,57 @@
+# Teacher Guide: {{ lesson.title }}
+
+## At a Glance
+
+- **Grade band:** {{ lesson.grade_band }}
+{% if lesson.estimated_duration_minutes %}
+- **Estimated duration:** {{ lesson.estimated_duration_minutes }} minutes
+{% endif %}
+- **Concept:** {{ lesson.concept.name }}
+- **Learning objective:** {{ lesson.learning_objective.name }}
+
+## Summary
+
+{{ lesson.summary }}
+
+{% if lesson.prerequisite_concepts %}
+## Prerequisite Check
+
+Confirm learners already understand:
+
+{% for prerequisite in lesson.prerequisite_concepts %}
+- {{ prerequisite.name }}
+{% endfor %}
+{% endif %}
+
+{% if lesson.activities %}
+## Activities
+
+{% for activity in lesson.activities %}
+- {{ activity.name }}
+{% endfor %}
+{% endif %}
+
+{% if lesson.assessments %}
+## Assessment
+
+This lesson is evaluated by:
+
+{% for assessment in lesson.assessments %}
+- {{ assessment.name }}
+{% endfor %}
+{% endif %}
+
+{% if lesson.scenes %}
+## Story Context
+
+{% for scene in lesson.scenes %}
+- {{ scene.name }}
+{% endfor %}
+{% endif %}
+
+## Teacher Notes
+
+_Not yet authored in the Canon -- this section is a placeholder for
+hand-authored teaching notes, not AI-generated content (see ADR-0007
+and the Compiler Law #1 discussion in
+docs/architecture/LESSON_COMPILER.md)._

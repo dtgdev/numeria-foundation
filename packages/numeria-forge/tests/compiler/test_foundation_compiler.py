@@ -187,17 +187,63 @@ def test_foundation_compile_generates_and_publishes_canon_content(
         primary_concept="derivative",
         primary_learning_objective="understand rate of change",
     )
+    write_entity(
+        tmp_path / "knowledge" / "objectives" / "NUM-LO-000001",
+        id="NUM-LO-000001",
+        type="LearningObjective",
+        status="CANON",
+        version="1.0.0",
+        name="Understand Rate of Change",
+        objective="Explain how a derivative measures rate of change.",
+        grade_band="6-8",
+    )
+    write_entity(
+        tmp_path / "knowledge" / "concepts" / "NUM-CON-000001",
+        id="NUM-CON-000001",
+        type="Concept",
+        status="CANON",
+        version="1.0.0",
+        name="Derivative",
+    )
 
     ontology_dir = tmp_path / "knowledge" / "ontology"
     ontology_dir.mkdir(parents=True, exist_ok=True)
     (ontology_dir / "relationship-types.yaml").write_text(
-        "version: 1.0.0\nstatus: CANON\nrelationship_types: {}\n",
+        """
+version: "1.0.0"
+status: CANON
+
+relationship_types:
+  TEACHES_CONCEPT:
+    source: Lesson
+    target: Concept
+  TEACHES_OBJECTIVE:
+    source: Lesson
+    target: LearningObjective
+""".strip(),
         encoding="utf-8",
     )
 
-    template_root = Path(__file__).resolve().parents[2] / "templates"
+    write_entity(
+        tmp_path / "knowledge" / "relationships" / "NUM-REL-000001",
+        id="NUM-REL-000001",
+        type="TEACHES_CONCEPT",
+        status="CANON",
+        version="1.0.0",
+        source={"id": "NUM-LESSON-000001", "type": "Lesson"},
+        target={"id": "NUM-CON-000001", "type": "Concept"},
+    )
+    write_entity(
+        tmp_path / "knowledge" / "relationships" / "NUM-REL-000002",
+        id="NUM-REL-000002",
+        type="TEACHES_OBJECTIVE",
+        status="CANON",
+        version="1.0.0",
+        source={"id": "NUM-LESSON-000001", "type": "Lesson"},
+        target={"id": "NUM-LO-000001", "type": "LearningObjective"},
+    )
 
-    result = FoundationCompiler(template_root=template_root).compile(tmp_path)
+    result = FoundationCompiler().compile(tmp_path)
 
     assert result.success is True
 
@@ -226,10 +272,26 @@ def test_foundation_compile_generates_and_publishes_canon_content(
     lesson_readme = (
         build_directory / "lessons" / "lesson" / "NUM-LESSON-000001" / "README.md"
     )
+    lesson_body = (
+        build_directory / "lessons" / "lesson" / "NUM-LESSON-000001" / "lesson.md"
+    )
+    teacher_guide = (
+        build_directory
+        / "lessons"
+        / "lesson"
+        / "NUM-LESSON-000001"
+        / "teacher-guide.md"
+    )
+    lesson_metadata = (
+        build_directory / "lessons" / "lesson" / "NUM-LESSON-000001" / "metadata.yaml"
+    )
 
     assert character_readme.exists()
     assert character_card.exists()
     assert lesson_readme.exists()
+    assert lesson_body.exists()
+    assert teacher_guide.exists()
+    assert lesson_metadata.exists()
     assert "Derivative" in character_readme.read_text(encoding="utf-8")
 
     reports_directory = build_directory / "reports"
@@ -243,7 +305,11 @@ def test_foundation_compile_generates_and_publishes_canon_content(
         (reports_directory / "compile.json").read_text(encoding="utf-8")
     )
     assert compile_data["success"] is True
-    assert compile_data["generated_assets"] == 3  # 2 Character + 1 Lesson
+    # 2 Character (readme + character_card) + 1 Lesson README + 1
+    # LearningObjective README + 1 Concept README (all from
+    # GenerateMissingAssetsStage), plus 3 from CompileLessonsStage
+    # (lesson.md, teacher-guide.md, metadata.yaml -- v0.20.0).
+    assert compile_data["generated_assets"] == 8
 
 
 

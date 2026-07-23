@@ -110,6 +110,13 @@ def _build_small_canon(root: Path) -> None:
         name="Intro to Derivatives", grade_band="6-8",
         primary_concept="derivative", primary_learning_objective="rate of change",
     )
+    _write_entity(
+        knowledge_root / "objectives" / "NUM-LO-000001",
+        id="NUM-LO-000001", type="LearningObjective", status="CANON", version="1.0.0",
+        name="Understand Rate of Change",
+        objective="Explain how a derivative measures rate of change.",
+        grade_band="6-8",
+    )
 
     relationships = [
         ("NUM-REL-000001", "REQUIRES", "NUM-CON-000003", "Concept", "NUM-CON-000001", "Concept"),
@@ -118,6 +125,7 @@ def _build_small_canon(root: Path) -> None:
         ("NUM-REL-000004", "REQUIRES", "NUM-CON-000005", "Concept", "NUM-CON-000004", "Concept"),
         ("NUM-REL-000005", "REPRESENTED_BY", "NUM-CON-000005", "Concept", "NUM-CHR-000001", "Character"),
         ("NUM-REL-000006", "TEACHES_CONCEPT", "NUM-LESSON-000001", "Lesson", "NUM-CON-000005", "Concept"),
+        ("NUM-REL-000007", "TEACHES_OBJECTIVE", "NUM-LESSON-000001", "Lesson", "NUM-LO-000001", "LearningObjective"),
     ]
 
     for rel_id, rel_type, source_id, source_type, target_id, target_type in relationships:
@@ -148,6 +156,9 @@ relationship_types:
   TEACHES_CONCEPT:
     source: Lesson
     target: Concept
+  TEACHES_OBJECTIVE:
+    source: Lesson
+    target: LearningObjective
 """.strip(),
         encoding="utf-8",
     )
@@ -156,8 +167,7 @@ relationship_types:
 def test_full_lifecycle_from_canon_to_knowledge_model_query(tmp_path: Path) -> None:
     _build_small_canon(tmp_path)
 
-    template_root = Path(__file__).resolve().parents[2] / "templates"
-    result = FoundationCompiler(template_root=template_root).compile(tmp_path)
+    result = FoundationCompiler().compile(tmp_path)
 
     assert result.success is True
     assert result.knowledge_model is not None

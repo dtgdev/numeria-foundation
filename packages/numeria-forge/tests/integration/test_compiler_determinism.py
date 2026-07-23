@@ -42,9 +42,6 @@ def _report_dict_excluding_duration(report) -> dict:
     data.pop("duration_seconds", None)
     return data
 
-TEMPLATE_ROOT = Path(__file__).resolve().parents[2] / "templates"
-
-
 def _write_entity(directory: Path, **fields: object) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "entity.yaml").write_text(
@@ -120,6 +117,24 @@ workspaces:
         primary_learning_objective="understand rate of change",
     )
     _write_entity(
+        knowledge_root / "objectives" / "NUM-LO-000001",
+        id="NUM-LO-000001",
+        type="LearningObjective",
+        status="CANON",
+        version="1.0.0",
+        name="Understand Rate of Change",
+        objective="Explain how a derivative measures rate of change.",
+        grade_band="6-8",
+    )
+    _write_entity(
+        knowledge_root / "scenes" / "NUM-SCN-000001",
+        id="NUM-SCN-000001",
+        type="Scene",
+        status="CANON",
+        version="1.0.0",
+        name="Opening Scene",
+    )
+    _write_entity(
         knowledge_root / "relationships" / "NUM-REL-000001",
         id="NUM-REL-000001",
         type="REQUIRES",
@@ -127,6 +142,33 @@ workspaces:
         version="1.0.0",
         source={"id": "NUM-CON-000002", "type": "Concept"},
         target={"id": "NUM-CON-000001", "type": "Concept"},
+    )
+    _write_entity(
+        knowledge_root / "relationships" / "NUM-REL-000002",
+        id="NUM-REL-000002",
+        type="TEACHES_CONCEPT",
+        status="CANON",
+        version="1.0.0",
+        source={"id": "NUM-LESSON-000001", "type": "Lesson"},
+        target={"id": "NUM-CON-000002", "type": "Concept"},
+    )
+    _write_entity(
+        knowledge_root / "relationships" / "NUM-REL-000003",
+        id="NUM-REL-000003",
+        type="TEACHES_OBJECTIVE",
+        status="CANON",
+        version="1.0.0",
+        source={"id": "NUM-LESSON-000001", "type": "Lesson"},
+        target={"id": "NUM-LO-000001", "type": "LearningObjective"},
+    )
+    _write_entity(
+        knowledge_root / "relationships" / "NUM-REL-000004",
+        id="NUM-REL-000004",
+        type="USES_SCENE",
+        status="CANON",
+        version="1.0.0",
+        source={"id": "NUM-LESSON-000001", "type": "Lesson"},
+        target={"id": "NUM-SCN-000001", "type": "Scene"},
     )
 
     ontology_dir = knowledge_root / "ontology"
@@ -141,6 +183,15 @@ relationship_types:
     source: Concept
     target: Concept
     acyclic: true
+  TEACHES_CONCEPT:
+    source: Lesson
+    target: Concept
+  TEACHES_OBJECTIVE:
+    source: Lesson
+    target: LearningObjective
+  USES_SCENE:
+    source: Lesson
+    target: Scene
 """.strip(),
         encoding="utf-8",
     )
@@ -172,8 +223,8 @@ def test_compile_is_deterministic_across_independent_directories(
     build_fixture(root_a)
     build_fixture(root_b)
 
-    result_a = FoundationCompiler(template_root=TEMPLATE_ROOT).compile(root_a)
-    result_b = FoundationCompiler(template_root=TEMPLATE_ROOT).compile(root_b)
+    result_a = FoundationCompiler().compile(root_a)
+    result_b = FoundationCompiler().compile(root_b)
 
     assert result_a.success is True
     assert result_b.success is True
@@ -259,8 +310,8 @@ def test_recompiling_the_same_directory_overwrites_identically(
 ) -> None:
     build_fixture(tmp_path)
 
-    first = FoundationCompiler(template_root=TEMPLATE_ROOT).compile(tmp_path)
-    second = FoundationCompiler(template_root=TEMPLATE_ROOT).compile(tmp_path)
+    first = FoundationCompiler().compile(tmp_path)
+    second = FoundationCompiler().compile(tmp_path)
 
     assert _report_dict_excluding_duration(
         first.report

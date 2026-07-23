@@ -25,4 +25,23 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.20.0 -- Lesson Compiler.
+    registry.register(
+        ArtifactDefinition(
+            name="lesson_body",
+            template="lesson/LESSON.md.j2",
+            media_type="text/markdown",
+            default_destination="lesson.md",
+        )
+    )
+
+    registry.register(
+        ArtifactDefinition(
+            name="teacher_guide",
+            template="lesson/TEACHER_GUIDE.md.j2",
+            media_type="text/markdown",
+            default_destination="teacher-guide.md",
+        )
+    )
+
     return registry

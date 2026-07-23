@@ -38,6 +38,14 @@ Wires together the full pipeline:
                                from every Canon entity)
         |
         v
+    Compile Lessons            (CompileLessonsStage, v0.20.0 --
+                               resolves every Lesson entity's Concept /
+                               LearningObjective / Scenes / Characters /
+                               Activities / Assessments via
+                               KnowledgeQuery and queues lesson.md /
+                               teacher-guide.md / metadata.yaml)
+        |
+        v
     Publish                   (PublishGeneratedAssetsStage writes
                                those to build/canon|stories|lessons|
                                assessments/...; per-package manifest
@@ -107,6 +115,7 @@ from numeria_forge.compiler.report import CompilationReport
 from numeria_forge.compiler.stage import CompilerStage
 from numeria_forge.compiler.stages import (
     BuildKnowledgeModelStage,
+    CompileLessonsStage,
     DependencyGraphStage,
     GenerateMissingAssetsStage,
     LoadCanonStage,
@@ -178,6 +187,17 @@ class FoundationCompiler:
 
         if context.success:
             GenerateMissingAssetsStage(template_root).execute(context)
+            stages_executed += 1
+
+            # v0.20.0 -- Lesson Compiler. Resolves every Lesson
+            # entity's dependency graph (Concept, LearningObjective,
+            # Scenes/Characters, Activities, Assessments, prerequisite
+            # Concepts) via KnowledgeQuery and queues lesson.md /
+            # teacher-guide.md / metadata.yaml alongside whatever
+            # GenerateMissingAssetsStage already queued. Gated the
+            # same way GenerateMissingAssetsStage is -- an invalid
+            # Canon never reaches lesson compilation.
+            CompileLessonsStage(template_root).execute(context)
             stages_executed += 1
 
             PublishGeneratedAssetsStage().execute(context)
