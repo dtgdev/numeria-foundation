@@ -321,6 +321,18 @@ generation gap described above. For every entity in
 - Only the two templates that already existed
   (`domain.artifacts.create_builtin_registry`) are rendered — there is
   no Story/Lesson/Assessment-specific template yet.
+- **v0.20.0 packaging fix:** templates now ship inside the installed
+  package (`numeria_forge/templates/`, declared as package data in
+  `pyproject.toml`) and are located via `importlib.resources`
+  (`FoundationCompiler._resolve_template_root`'s default), rather than
+  resolved relative to the *target* project's directory. Before this
+  fix, the default path only ever existed for this one monorepo
+  checkout — `forge compile` on any standalone project created by
+  `forge init` elsewhere raised an unhandled `TemplateNotFound` the
+  moment it had one real entity to generate output for. See
+  `tests/compiler/test_foundation_compiler.py::test_compile_works_standalone_with_no_template_root_override`
+  and `tests/test_cli_compile.py`, which exercise exactly the
+  previously-broken scenario.
 
 Each rendered `Artifact`'s `destination` already encodes where
 `PublishGeneratedAssetsStage` will write it:
@@ -535,8 +547,11 @@ above (or self-explanatory). Two more:
 
 A command group (`numeria_forge/commands/graph.py`) that works
 directly against `CanonicalKnowledgeModel.build_from_root` -- no
-`templates/` directory or full `forge compile` pipeline required,
-unlike `forge compile` itself:
+templates or full `forge compile` pipeline required at all, unlike
+`forge compile` itself (which does need templates, but -- as of
+v0.20.0 -- resolves them from the installed package rather than the
+target project's directory, so it no longer matters where `forge
+compile` is run from):
 
 ```
 forge graph build [path] [--json]

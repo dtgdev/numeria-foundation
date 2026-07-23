@@ -28,9 +28,19 @@ forge = "numeria_forge.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+# v0.20.0: templates ship inside the installed package (moved from a
+# repo-root-relative templates/ directory that only existed for this
+# one monorepo checkout -- see foundation_compiler.py's
+# _resolve_template_root). Without this, a real `pip install` /
+# built wheel would not include them, and forge compile would fail
+# to find templates outside a source checkout.
+numeria_forge = ["templates/**/*.j2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

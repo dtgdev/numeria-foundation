@@ -352,3 +352,55 @@ def test_no_extra_stages_by_default(tmp_path: Path) -> None:
     assert result.success is True
     assert result.report.duration_seconds is not None
     assert result.report.duration_seconds >= 0
+
+
+def test_compile_works_standalone_with_no_template_root_override(
+    tmp_path: Path,
+) -> None:
+    """v0.20.0 regression test for a real bug: FoundationCompiler's
+    default template_root used to be `foundation_root / "packages" /
+    "numeria-forge" / "templates"`, which only ever existed for this
+    one monorepo checkout. Any standalone project created by `forge
+    init` elsewhere -- exactly what `tmp_path` simulates here -- hit
+    an unhandled TemplateNotFound the moment it had a real, valid
+    entity to render output for. Templates now ship inside the
+    installed package and are located via importlib.resources, so
+    this must succeed with *zero* template_root override, from a
+    project that shares nothing with this repo's layout."""
+
+    write_numeria_yaml(tmp_path, ["packages/none"])
+
+    write_entity(
+        tmp_path / "knowledge" / "characters" / "NUM-CHR-000001-derivative",
+        id="NUM-CHR-000001",
+        type="Character",
+        status="CANON",
+        version="1.0.0",
+        name="Derivative",
+        slug="derivative",
+        role="Detective",
+    )
+
+    ontology_dir = tmp_path / "knowledge" / "ontology"
+    ontology_dir.mkdir(parents=True, exist_ok=True)
+    (ontology_dir / "relationship-types.yaml").write_text(
+        "version: 1.0.0\nstatus: CANON\nrelationship_types: {}\n",
+        encoding="utf-8",
+    )
+
+    # No template_root= at all -- this is the exact call
+    # `forge compile` makes.
+    result = FoundationCompiler().compile(tmp_path)
+
+    assert result.success is True
+
+    readme = (
+        tmp_path
+        / "build"
+        / "canon"
+        / "character"
+        / "NUM-CHR-000001-derivative"
+        / "README.md"
+    )
+    assert readme.is_file()
+    assert "Derivative" in readme.read_text(encoding="utf-8")

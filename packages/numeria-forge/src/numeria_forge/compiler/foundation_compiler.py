@@ -95,6 +95,7 @@ naming a companion proposal sketched.
 from __future__ import annotations
 
 import time
+from importlib import resources
 from pathlib import Path
 from typing import Sequence
 
@@ -231,4 +232,15 @@ class FoundationCompiler:
         if self._template_root is not None:
             return self._template_root
 
-        return foundation_root / "packages" / "numeria-forge" / "templates"
+        # v0.20.0 -- fixed a real bug: this used to default to
+        # `foundation_root / "packages" / "numeria-forge" / "templates"`,
+        # which only ever existed for this one monorepo checkout. Any
+        # standalone project created by `forge init` elsewhere hit an
+        # unhandled TemplateNotFound the moment it had any real content
+        # to generate output for. Templates now ship *inside* the
+        # installed package (`numeria_forge/templates/`, package data
+        # declared in pyproject.toml) and are located via
+        # importlib.resources, so this works the same whether Forge is
+        # run from a source checkout or a real `pip install`, and
+        # regardless of the target project's directory layout.
+        return Path(str(resources.files("numeria_forge") / "templates"))
