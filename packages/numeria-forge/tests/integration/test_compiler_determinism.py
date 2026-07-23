@@ -86,6 +86,15 @@ workspaces:
         name="Derivative",
         slug="derivative",
         role="Detective of Change",
+        # v0.21.0: both fields exist specifically so this fixture
+        # doesn't trip the two new WARNING-severity default validators
+        # (orphaned entity, missing illustration) -- their diagnostics
+        # carry an absolute `location` path that would otherwise
+        # differ between root_a/root_b, breaking this exact
+        # cross-directory determinism comparison. See the matching
+        # REPRESENTED_BY relationship added below.
+        artwork_prompt="A detective figure made of shifting light, "
+        "tracking the rate of change through a city of curves.",
     )
     _write_entity(
         knowledge_root / "concepts" / "NUM-CON-000001-limit",
@@ -170,6 +179,17 @@ workspaces:
         source={"id": "NUM-LESSON-000001", "type": "Lesson"},
         target={"id": "NUM-SCN-000001", "type": "Scene"},
     )
+    _write_entity(
+        knowledge_root / "relationships" / "NUM-REL-000005",
+        id="NUM-REL-000005",
+        type="REPRESENTED_BY",
+        status="CANON",
+        version="1.0.0",
+        # v0.21.0: connects NUM-CHR-000001 so it isn't reported as an
+        # orphaned entity -- see the artwork_prompt comment above.
+        source={"id": "NUM-CON-000002", "type": "Concept"},
+        target={"id": "NUM-CHR-000001", "type": "Character"},
+    )
 
     ontology_dir = knowledge_root / "ontology"
     ontology_dir.mkdir(parents=True, exist_ok=True)
@@ -192,6 +212,9 @@ relationship_types:
   USES_SCENE:
     source: Lesson
     target: Scene
+  REPRESENTED_BY:
+    source: Concept
+    target: Character
 """.strip(),
         encoding="utf-8",
     )

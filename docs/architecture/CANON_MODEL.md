@@ -125,12 +125,13 @@ with plain `Canon` arguments.
 engine and the Compiler (`numeria_forge.diagnostics` — see
 `FORGE_COMPILER.md`).
 
-## The ten default validators
+## The fifteen default validators
 
 `create_default_canon_validators()` returns this tuple, in roughly
 pipeline order — load integrity and identity checks first, since
 everything else assumes IDs are trustworthy, then cross-references,
-then business rules and semantics last:
+business rules and semantics, then the v0.21.0 ("Canon Validator")
+educational-quality checks last:
 
 | # | Validator | Code | Checks |
 |---|---|---|---|
@@ -144,6 +145,11 @@ then business rules and semantics last:
 | 8 | `RelationshipValidator` | `canon.relationships` | Every relationship entity's `type` is a known relationship type (from the ontology file, not a hardcoded list) and its `source`/`target` endpoints exist in the Canon. |
 | 9 | `CanonRulesValidator` | `canon.business-rules` | Six domain business rules ported from the old `validate_canon_rules.py`: version required (error), Character needs role/domain (error), Artifact should state a purpose (warning), Book should reference concepts (warning), no self-relationships (error), `FRIEND_OF` should be bidirectional (warning). |
 | 10 | `SemanticValidator` | `canon.semantic` | Lifecycle status must be `CANON` (error), version should match semver (warning if not), `REQUIRES` relationship targets must exist (error if missing, warning if they exist but aren't `CANON`). |
+| 11 | `DependencyGraphValidator` | `canon.semantics.dependency-cycle` | Every ontology-declared `acyclic: true` relationship type forms a DAG (error on any cycle). Promoted from opt-in (`forge graph validate`) into the default set in v0.21.0. |
+| 12 | `OrphanedEntityValidator` | `canon.semantics.orphaned-entity` | Every entity has at least one relationship in either direction (warning if not). Promoted from opt-in in v0.21.0. |
+| 13 | `LearningPathValidator` | `canon.semantics.invalid-learning-path` | New in v0.21.0. Catches ontology misconfigurations that silently break `learning_path()`/`prerequisites_of()`. See `CANON_VALIDATOR.md`. |
+| 14 | `LessonValidator` | `canon.lessons.orphan` | New in v0.21.0. A thin wrapper around `numeria_forge.lessons.resolve_lesson`, so a Lesson missing its Concept or LearningObjective is visible from `forge validate`, not only `forge compile`. See `LESSON_COMPILER.md`. |
+| 15 | `IllustrationValidator` | `canon.illustration.missing` | New in v0.21.0. A Character with no `artwork_prompt` (warning). See `CANON_VALIDATOR.md` for why this is scoped to Character only and why it's a warning. |
 
 Two deprecated aliases exist purely for import compatibility with code
 written before this split: `NamingValidator = IdentityValidator` (the

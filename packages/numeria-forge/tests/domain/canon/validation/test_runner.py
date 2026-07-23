@@ -35,7 +35,13 @@ def test_runner_reports_clean_canon(tmp_path: Path) -> None:
 
     assert report.success is True
     assert report.entity_count == 1
-    assert report.diagnostics == ()
+
+    # v0.21.0 -- see test_validate_canon.py's comment: a single,
+    # unconnected, artwork-prompt-less Character legitimately trips
+    # the two new WARNING-severity default validators.
+    assert report.errors == ()
+    codes = {d.code for d in report.warnings}
+    assert codes == {"canon.semantics.orphaned-entity", "canon.illustration.missing"}
 
 
 def test_runner_reports_issues(tmp_path: Path) -> None:

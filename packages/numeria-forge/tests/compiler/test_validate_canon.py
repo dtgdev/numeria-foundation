@@ -66,4 +66,12 @@ def test_validate_canon_stage_passes_clean_canon(tmp_path: Path) -> None:
     ValidateCanonStage().execute(context)
 
     assert context.success is True
-    assert context.diagnostics == []
+
+    # v0.21.0 -- a single, unconnected, artwork-prompt-less Character
+    # legitimately trips the two new WARNING-severity default
+    # validators (orphaned entity, missing illustration). "Clean" /
+    # `context.success` means zero ERRORs, not zero diagnostics --
+    # see `docs/architecture/CANON_VALIDATOR.md`.
+    assert all(d.severity.value == "warning" for d in context.diagnostics)
+    codes = {d.code for d in context.diagnostics}
+    assert codes == {"canon.semantics.orphaned-entity", "canon.illustration.missing"}

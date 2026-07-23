@@ -146,17 +146,17 @@ def validate_command(
     path: Path = typer.Argument(None, help=PATH_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
 ) -> None:
-    """Run the graph-specific semantic checks: dependency cycles and
-    orphaned entities.
+    """Run just the graph-specific semantic checks: dependency cycles
+    and orphaned entities.
 
-    Distinct from `forge validate`, which runs the full ten-validator
-    Canon Validation Engine (schema, identity, relationships, ...).
-    This runs only `DependencyGraphValidator` and
-    `OrphanedEntityValidator` -- both opt-in, not part of `forge
-    validate`'s default set (see `docs/architecture/SEMANTIC_LAYER.md`
-    and `CANONICAL_KNOWLEDGE_MODEL.md` for why). This is how you check
-    them without changing that default. Exits 1 only on a cycle
-    (ERROR); orphans are WARNING and don't fail the exit code.
+    v0.21.0 ("Canon Validator") promoted both `DependencyGraphValidator`
+    and `OrphanedEntityValidator` into `forge validate`'s default
+    fifteen-validator set (see `docs/architecture/CANON_VALIDATOR.md`),
+    so this command is no longer the only way to see these two checks
+    -- it's kept as a narrower, faster subset for callers (CI steps,
+    Studio) that want just the graph-structural checks without running
+    the other thirteen. Exits 1 only on a cycle (ERROR); orphans are
+    WARNING and don't fail the exit code.
     """
 
     from numeria_forge.domain.canon.validation import CanonValidationRunner

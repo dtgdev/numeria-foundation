@@ -26,8 +26,9 @@ Project Discovery         (FoundationLoader: manifest + workspaces)
 Load Canon                 (LoadCanonStage)
     |
     v
-Validate                   (ValidateCanonStage -- ten CanonValidators:
-                             schema, relationship, and semantic checks)
+Validate                   (ValidateCanonStage -- fifteen CanonValidators
+                             as of v0.21.0: schema, relationship,
+                             semantic, and educational-quality checks)
     |
     v
 Resolve Dependencies        (DependencyGraphStage + TopologicalOrderStage,
@@ -91,8 +92,9 @@ Concretely, `FoundationCompiler.compile` does this:
    every `entity.yaml` under the knowledge root into a `Canon` object
    (see `CANON_MODEL.md`) and stores it on `context.loaded_canon`.
 4. Run `ValidateCanonStage` — this runs the full Canon Validation Engine
-   (all ten default validators) against `context.loaded_canon` and
-   appends every resulting `Diagnostic` to `context.diagnostics`.
+   (all fifteen default validators, as of v0.21.0 -- "Canon
+   Validator") against `context.loaded_canon` and appends every
+   resulting `Diagnostic` to `context.diagnostics`.
 5. Run `DependencyGraphStage` — builds `context.semantic_graph` from
    `context.loaded_canon` (see `SEMANTIC_LAYER.md`).
 6. Run `TopologicalOrderStage` — computes `context.topological_order`
@@ -253,8 +255,10 @@ Canon Validation Engine (full detail in `CANON_MODEL.md`). It requires
 `context.loaded_canon` to already be populated (raises `RuntimeError`
 otherwise — always run `LoadCanonStage` first), wraps it in a
 `ValidationContext`, runs each configured `CanonValidator` (the default
-set of ten from `create_default_canon_validators()` unless overridden),
-and extends `context.diagnostics` with every result's diagnostics.
+set of fifteen from `create_default_canon_validators()` unless
+overridden -- see `CANON_MODEL.md` and, for the five added/promoted in
+v0.21.0, `CANON_VALIDATOR.md`), and extends `context.diagnostics` with
+every result's diagnostics.
 
 ## DependencyGraphStage and TopologicalOrderStage
 
@@ -282,9 +286,15 @@ in `SEMANTIC_LAYER.md`) into the compiler pipeline, running right after
 This means dependency-cycle detection happens on every `forge compile`
 run unconditionally — independent of whether
 `DependencyGraphValidator` (the semantics package's own
-`CanonValidator`) has been added to the Canon Validation Engine's
-validator set. See `SEMANTIC_LAYER.md` for why that validator remains
-opt-in rather than a default.
+`CanonValidator`) has also been added to the Canon Validation Engine's
+default validator set, which, as of v0.21.0, it has (see
+`CANON_VALIDATOR.md`) -- so a cycle is now reported twice, once by
+`TopologicalOrderStage` directly and once by `ValidateCanonStage`
+running `DependencyGraphValidator`. Both diagnostics carry the same
+`canon.semantics.dependency-cycle` code; this is intentional
+redundancy, not a bug -- `TopologicalOrderStage`'s check can never be
+disabled (it's load-bearing for `context.topological_order`), so a
+duplicate from the now-default validator is harmless.
 
 `context.topological_order` is computed but not yet consumed by
 anything downstream (e.g. generating in dependency order) -- it's
@@ -633,10 +643,12 @@ forge graph query stats [path] [--json]
 - **`validate`** — runs only the two semantics-package validators
   (`DependencyGraphValidator`, `OrphanedEntityValidator`) via
   `CanonValidationRunner` with an explicit validator set, rather than
-  `forge validate`'s full ten-validator default. Since both are
-  opt-in (see "What's still not built" below), this is how you check
-  them without changing that default. Exits 1 only on a cycle
-  (ERROR) -- orphans are WARNING and don't fail the exit code.
+  `forge validate`'s full fifteen-validator default. As of v0.21.0
+  both are part of that default too (see `CANON_VALIDATOR.md`) -- this
+  command is now a narrower, faster subset for callers that want just
+  the graph-structural checks, not the only way to see them. Exits 1
+  only on a cycle (ERROR) -- orphans are WARNING and don't fail the
+  exit code.
 - **`export`** — writes `knowledge.{json,yaml,graphml}` (default:
   `<path>/build/graph/`, same as `PublishKnowledgeGraphStage`), or a
   single format to `--stdout` for piping into another tool.
@@ -680,15 +692,14 @@ need to look up each endpoint's actual type from the Canon, since
 `subject`/`object` don't carry type inline) is a natural next step if
 the new schema sees real use.
 
-`OrphanedEntityValidator` (v0.17.0, `numeria_forge.semantics`) is opt-in,
-like `DependencyGraphValidator` -- not part of `create_default_canon_validators()`,
-so plain `forge validate` never reports orphans. Three ways to see
-them anyway, in increasing order of ceremony: `forge graph query
-orphans` (just the list), `forge graph validate` (the same validator,
-run explicitly, WARNING diagnostics), or
-`CompilationReport.graph_statistics.orphaned_node_count` (just the
-count, on every `forge compile`). Add the validator to
-`create_default_canon_validators()` if orphans should actually fail
-plain `forge validate` too -- not done here since that's a real
-behavior change to what "a valid Canon" means, same reasoning as
-`DependencyGraphValidator` staying opt-in.
+`OrphanedEntityValidator` and `DependencyGraphValidator` (v0.17.0,
+`numeria_forge.semantics`) were opt-in through v0.20.0 -- not part of
+`create_default_canon_validators()`, so plain `forge validate` never
+reported orphans or cycles. v0.21.0 ("Canon Validator") promoted both
+into the default set (see `CANON_VALIDATOR.md` for the full
+reasoning); orphans remain WARNING-severity, so this did not change
+what "a valid Canon" means for `success`/exit-code purposes, only what
+shows up in the diagnostics list. `forge graph query orphans` (just
+the list) and `forge graph validate` (the same two validators, run
+explicitly, narrower/faster than the full default set) both still
+work as before.

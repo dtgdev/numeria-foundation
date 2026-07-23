@@ -192,12 +192,31 @@ def test_golden_foundation_canon_is_valid(tmp_path: Path) -> None:
     report = CanonValidationRunner().run(knowledge_root)
 
     assert report.entity_count == 6
-    assert report.diagnostics == ()
     assert report.success is True
-    assert (
-        report.format_human_readable()
-        == f"Validated 6 canonical entities under {knowledge_root}\n\n"
-        "Canon is internally consistent. No issues found."
+    assert report.errors == ()
+
+    # v0.21.0 ("Canon Validator") added three WARNING-severity checks
+    # to the default validator set (orphaned entities, missing
+    # illustrations) that this fixture -- deliberately minimal, not
+    # every entity is wired into the one FEATURES_CHARACTER
+    # relationship it declares -- now legitimately trips. "Golden" /
+    # "internally consistent" means zero ERRORs, not zero diagnostics
+    # of any kind, exactly like the real Foundation itself (see
+    # `docs/architecture/CANON_VALIDATOR.md`): the real knowledge base
+    # validates successfully today with 12 WARNING-severity
+    # diagnostics of these same two kinds. Asserting the *codes*
+    # (rather than relaxing this to "any diagnostics allowed") still
+    # proves nothing unexpected snuck in.
+    codes = {d.code for d in report.warnings}
+    assert codes == {"canon.semantics.orphaned-entity", "canon.illustration.missing"}
+    assert len(report.warnings) == 4
+
+    human_readable = report.format_human_readable()
+    assert human_readable.startswith(
+        f"Validated 6 canonical entities under {knowledge_root}"
+    )
+    assert human_readable.strip().endswith(
+        "0 error(s), 4 warning(s).\nCanon is internally consistent."
     )
 
 
@@ -225,13 +244,15 @@ def test_golden_foundation_compiles_and_publishes(tmp_path: Path) -> None:
 
     assert report_dict["success"] is True
     assert report_dict["error_count"] == 0
-    assert report_dict["warning_count"] == 0
-    assert report_dict["diagnostics"] == []
+    # v0.21.0 -- see test_golden_foundation_canon_is_valid's comment:
+    # this fixture legitimately trips the two new WARNING-severity
+    # default validators (orphaned entities, missing illustrations).
+    assert report_dict["warning_count"] == 4
     assert json.loads(result.report.to_json()) == report_dict
 
     human_readable = result.report.format_human_readable()
 
-    assert "No diagnostics." in human_readable
+    assert "4 warning(s)" in human_readable
     assert human_readable.strip().endswith("Build succeeded.")
 
 

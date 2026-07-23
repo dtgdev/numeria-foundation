@@ -228,46 +228,52 @@ Two deliberate behaviors:
 Real data: `DependencyGraphValidator().validate(...)` against the full
 123-entity Canon returns `success=True`, zero diagnostics.
 
-### Not yet in `create_default_canon_validators()` — by design
+### In `create_default_canon_validators()` as of v0.21.0
 
-`DependencyGraphValidator` is **not** wired into the v0.14.0 default
-validator set that `forge validate` runs automatically. That default
-set is a shipped contract; silently expanding what a "valid Canon"
-requires (the same judgment call already made for Canon Law #1's
-graduated slug enforcement) shouldn't happen without an explicit
-decision to do so, even though the real Canon already passes cleanly
-today.
+`DependencyGraphValidator` was **not** wired into the v0.14.0 default
+validator set through v0.20.0 -- that default set is a shipped
+contract, and silently expanding what a "valid Canon" requires
+shouldn't happen without an explicit decision to do so. v0.21.0
+("Canon Validator") made that decision explicitly and promoted it into
+the default set (see `docs/architecture/CANON_VALIDATOR.md`), verified
+first against the real Canon (zero cycles, so the promotion doesn't
+break anything that passes today).
 
-This does **not** mean `forge compile` skips cycle detection, though:
-as of this same v0.15.0 pass, `FoundationCompiler` runs
-`DependencyGraphStage` and `TopologicalOrderStage` as dedicated
-pipeline stages (see `FORGE_COMPILER.md`) right after Canon validation
-and before package generation, independent of the validator set. A
-cycle found there blocks compilation the same way a validation error
-does. So there are now two independent paths to catching a dependency
-cycle: `forge compile` (always, via the pipeline stages) and
-`forge validate` / any other `CanonValidationRunner` call (only if
-`DependencyGraphValidator` has been explicitly added to the validator
-set). To include it in a `forge validate`-style run:
+This was never the only path to catching a dependency cycle, though:
+since v0.15.0, `FoundationCompiler` has run `DependencyGraphStage` and
+`TopologicalOrderStage` as dedicated pipeline stages (see
+`FORGE_COMPILER.md`) right after Canon validation and before package
+generation, independent of the validator set -- a cycle found there
+blocks compilation the same way a validation error does. As of
+v0.21.0 a cycle is therefore reported twice on `forge compile` (once
+by `TopologicalOrderStage`'s pipeline check, once by
+`ValidateCanonStage` running the now-default `DependencyGraphValidator`)
+-- intentional redundancy, not a bug, since `TopologicalOrderStage`'s
+check can never be turned off (it's load-bearing for
+`context.topological_order`). To run *only* this check, without the
+other fourteen default validators:
 
 ```python
-from numeria_forge.domain.canon.validation import create_default_canon_validators
+from numeria_forge.domain.canon.validation import CanonValidationRunner
 from numeria_forge.semantics import DependencyGraphValidator
 
-validators = create_default_canon_validators() + (DependencyGraphValidator(),)
-report = CanonValidationRunner(validators=validators).run(knowledge_root)
+report = CanonValidationRunner(
+    validators=(DependencyGraphValidator(),)
+).run(knowledge_root)
 ```
 
-**Open decision:** whether/when to fold `DependencyGraphValidator` into
-the default set (making "no dependency cycles" part of what `forge
-validate`/`forge compile` guarantee out of the box), same shape as the
-open Law #1 migration decision in `governance/CANON_LAWS.md`.
+(`forge graph validate` does exactly this, plus `OrphanedEntityValidator`,
+as a CLI shortcut.)
 
 ## StoryValidator (v0.19.0)
 
 The narrative counterpart of `DependencyGraphValidator`. Same
-`CanonValidator` contract, same opt-in status, same fail-open behavior
-on a missing/malformed ontology. Code:
+`CanonValidator` contract, same fail-open behavior on a
+missing/malformed ontology -- but, unlike `DependencyGraphValidator`,
+still opt-in as of v0.21.0: cyclic *prerequisites* were explicitly in
+scope for that release, a cyclic *story* was not, and promoting a
+validator nobody asked to promote is exactly the kind of unscoped
+expansion `ADR-0008` argues against. Code:
 `canon.semantics.story-structure`. Also does not hardcode
 `FOLLOWS_SCENE` -- it asks the ontology for whatever relationship
 types are `acyclic: true` *and* `traversal: "story"`.

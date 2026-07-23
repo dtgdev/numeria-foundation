@@ -60,11 +60,24 @@ def validate_command(
     from pathlib import Path as _Path
 
     from numeria_forge.domain.canon.validation import CanonValidationRunner
+    from numeria_forge.domain.canon.validation.build_reports import (
+        write_validation_reports,
+    )
 
     target = path if path is not None else _Path.cwd()
     knowledge_root = _resolve_knowledge_root(target)
 
     report = CanonValidationRunner().run(knowledge_root)
+
+    # v0.21.0: when `target` is a Foundation root (has numeria.yaml),
+    # also write the report to build/reports/, matching `forge
+    # compile`'s always-write-reports behavior -- so CI and Studio can
+    # read validation results from disk, not just stdout. A bare
+    # knowledge root with no Foundation context has no natural place
+    # to put a `build/` directory, so this is skipped in that case
+    # rather than inventing one.
+    if (target.resolve() / "numeria.yaml").is_file():
+        write_validation_reports(target.resolve() / "build", report)
 
     if as_json:
         console.print_json(report.to_json())
