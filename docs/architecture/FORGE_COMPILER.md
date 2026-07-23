@@ -63,6 +63,16 @@ Compile Lessons              (CompileLessonsStage, v0.20.0 -- resolves
                              fails the build -- see LESSON_COMPILER.md)
     |
     v
+Compile Curriculum           (CompileCurriculumStage, v0.22.0 --
+                             "Curriculum Compiler, scoped core";
+                             discovers every distinct grade_band among
+                             Lesson entities, sequences and paces each
+                             into a CurriculumPlan via
+                             CurriculumPlanner, and queues
+                             curriculum-plan.md / .yaml per band -- see
+                             CURRICULUM_COMPILER.md)
+    |
+    v
 Publish                     (PublishGeneratedAssetsStage writes those
                              to build/; PublishArtifactsStage writes
                              per-package manifest output next to each
@@ -135,25 +145,35 @@ Concretely, `FoundationCompiler.compile` does this:
     its diagnostics to `context.diagnostics` — see
     `LESSON_COMPILER.md` for the full design and the "no orphan
     lessons allowed" rule.
-12. Run `PublishGeneratedAssetsStage` — writes every one of those
+12. Run `CompileCurriculumStage` (v0.22.0) — discovers every distinct
+    `grade_band` value present among Lesson entities and, for each,
+    runs `CurriculumPlanner` (sequencing via `context.topological_order`,
+    pacing via `curriculum.pacing`) to produce a `CurriculumPlan`. A
+    band whose plan succeeds gets `curriculum-plan.md` and
+    `curriculum-plan.yaml` queued onto `context.generated_assets`; a
+    band Forge can't resolve (unknown/unloadable grade band) is
+    skipped, its ERROR diagnostic still contributing to
+    `context.diagnostics` — see `CURRICULUM_COMPILER.md`.
+13. Run `PublishGeneratedAssetsStage` — writes every one of those
     artifacts under `context.build_directory`, routed into
-    `canon/`, `stories/`, `lessons/`, or `assessments/` by entity type
-    (see "The `build/` output layout" below).
-13. Walk every workspace listed in `numeria.yaml`, and for each
+    `canon/`, `stories/`, `lessons/`, `curriculum/`, or `assessments/`
+    by entity type or, for curriculum plans, by grade-band slug (see
+    "The `build/` output layout" below).
+14. Walk every workspace listed in `numeria.yaml`, and for each
     `manifest.yaml` found, run a per-package `Compiler` with
     `LoadManifestStage`, `RegisterBuiltinArtifactsStage`,
     `RenderTemplatesStage`, and `PublishArtifactsStage` (writing
     output next to that `manifest.yaml`), producing its own
     `CompilerContext` per package (collected as `package_results`).
-14. Build a `CompilationReport` from the foundation-wide context
+15. Build a `CompilationReport` from the foundation-wide context
     (every diagnostic accumulated across steps 4-6), including
     `graph_statistics` computed from `context.knowledge_model`
     (v0.17.0), via `CompilationReport.from_context`.
-15. **Package**: call `write_build_reports(context.build_directory,
+16. **Package**: call `write_build_reports(context.build_directory,
     report)`, writing `build/reports/compile.json`,
     `diagnostics.json`, and `diagnostics.md` — always, whether or not
     the build succeeded.
-16. Return a `FoundationCompilationResult` wrapping the foundation-wide
+17. Return a `FoundationCompilationResult` wrapping the foundation-wide
     context, the report, and the tuple of package results.
 
 Before v0.15.0, generation "legitimately compiled zero packages
@@ -163,12 +183,15 @@ IDs like `numeria:character:derivative`) were two disjoint identity
 schemes, and only the latter had a generation path. `GenerateMissingAssetsStage`
 closes that gap by rendering directly from Canon entities instead of
 requiring every entity to also have a hand-authored manifest -- `forge
-compile` against the real Foundation now reports 48 assets generated
-and published (as of the current 123-entity knowledge base, including
-the 3 lesson.md/teacher-guide.md/metadata.yaml files `CompileLessonsStage`
-adds per Lesson as of v0.20.0), still `0 package(s) compiled` (no
-hand-authored `manifest.yaml` exists in the real repo today), and
-`Build succeeded`.
+compile` against the real Foundation now reports 50 assets generated
+(53 published, including the graph export) as of the current
+123-entity knowledge base -- including the 3 lesson.md/teacher-guide.md/
+metadata.yaml files `CompileLessonsStage` adds per Lesson (v0.20.0) and
+the 2 curriculum-plan.md/curriculum-plan.yaml files `CompileCurriculumStage`
+adds per discovered grade band (v0.22.0; the real Canon's one Lesson
+is tagged `Early`, so exactly one band's worth ships today) -- still
+`0 package(s) compiled` (no hand-authored `manifest.yaml` exists in the
+real repo today), and `Build succeeded`.
 
 ## The stage abstraction
 
@@ -198,11 +221,12 @@ Stages shipped today: `LoadCanonStage`, `ValidateCanonStage`,
 `DependencyGraphStage`, `TopologicalOrderStage`,
 `BuildKnowledgeModelStage`, `PublishKnowledgeGraphStage`,
 `GenerateMissingAssetsStage`, `CompileLessonsStage` (v0.20.0),
-`LoadManifestStage`, `RegisterBuiltinArtifactsStage`,
-`RenderTemplatesStage`, `PublishArtifactsStage`,
-`PublishGeneratedAssetsStage`, `PublishCharactersStage` (not currently
-wired into `FoundationCompiler` -- nothing populates
-`context.characters` in that pipeline).
+`CompileCurriculumStage` (v0.22.0), `LoadManifestStage`,
+`RegisterBuiltinArtifactsStage`, `RenderTemplatesStage`,
+`PublishArtifactsStage`, `PublishGeneratedAssetsStage`,
+`PublishCharactersStage` (not currently wired into
+`FoundationCompiler` -- nothing populates `context.characters` in that
+pipeline).
 
 ## CompilerContext
 
@@ -410,6 +434,35 @@ including why this scoped-down core exists instead of the original
 nine-output-file proposal, and how the compiler is kept free of any
 AI dependency by construction (Compiler Law #1).
 
+## CompileCurriculumStage (v0.22.0)
+
+Runs immediately after `CompileLessonsStage`, still gated by the same
+`if context.success:` block. Discovers every distinct `grade_band`
+value present among Lesson entities (there is no separate "which
+grades does this Foundation teach" declaration to read instead), and
+for each one:
+
+- Runs `CurriculumPlanner.plan(canon, query, context.topological_order,
+  grade_band)` — sequences that band's Lessons by their taught
+  Concept's position in `context.topological_order` and paces them
+  into weeks (`curriculum.pacing`, default 225 minutes/week).
+- If the plan fails — in practice, only a Lesson dependency ERROR
+  from `resolve_lesson` — the band is skipped entirely, "no orphan
+  curricula allowed," the same standard applied to Lessons above,
+  with its ERROR diagnostic still contributing to
+  `context.diagnostics`. A band merely undeclared in
+  `knowledge/curriculum/grade-bands.yaml` (or an unloadable catalog)
+  is advisory only — WARNING, not ERROR — and still publishes; see
+  `CURRICULUM_COMPILER.md` for why the catalog isn't load-bearing.
+- For a band that resolves, queues `curriculum-plan.md` (human-readable)
+  and `curriculum-plan.yaml` (structured) onto `context.generated_assets`,
+  published by the very next stage exactly like `CompileLessonsStage`'s
+  output.
+
+See `docs/architecture/CURRICULUM_COMPILER.md` for the full design,
+including the v0.22 gap analysis and why standards mapping,
+differentiation, rubrics, and Units are explicitly deferred.
+
 ## PublishArtifactsStage
 
 Writes `context.artifacts` to disk. Previously wrote
@@ -453,6 +506,10 @@ build/
         book/<id>/README.md
     lessons/
         lesson/<id>/README.md
+    curriculum/
+        <grade-band-slug>/
+            curriculum-plan.md
+            curriculum-plan.yaml
     assessments/
         assessment/<id>/README.md
 ```
@@ -460,6 +517,11 @@ build/
 `graph/` (v0.17.0) is written by `PublishKnowledgeGraphStage` and
 always present, even when the rest of generation is skipped due to a
 validation failure -- see "PublishKnowledgeGraphStage" above.
+
+`curriculum/` (v0.22.0) is written by `CompileCurriculumStage`, one
+subdirectory per distinct `grade_band` found among Lesson entities,
+slugified (lowercased, spaces to hyphens) -- e.g. a Lesson tagged
+`grade_band: Early` lands under `curriculum/early/`.
 
 Routing is by entity type
 (`compiler.stages.generate_missing_assets.TYPE_DIRECTORY_BY_ENTITY_TYPE`):

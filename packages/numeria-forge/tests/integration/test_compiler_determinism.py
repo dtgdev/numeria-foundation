@@ -124,6 +124,14 @@ workspaces:
         grade_band="6-8",
         primary_concept="derivative",
         primary_learning_objective="understand rate of change",
+        # v0.22.0: exists specifically so this fixture doesn't trip
+        # CompileCurriculumStage's new WARNING-severity
+        # "missing estimated_duration_minutes" pacing diagnostic --
+        # its Diagnostic carries an absolute `location` path that
+        # would otherwise differ between root_a/root_b, breaking this
+        # exact cross-directory determinism comparison. Same reasoning
+        # as the v0.21.0 artwork_prompt/REPRESENTED_BY additions above.
+        estimated_duration_minutes=45,
     )
     _write_entity(
         knowledge_root / "objectives" / "NUM-LO-000001",
@@ -189,6 +197,19 @@ workspaces:
         # orphaned entity -- see the artwork_prompt comment above.
         source={"id": "NUM-CON-000002", "type": "Concept"},
         target={"id": "NUM-CHR-000001", "type": "Character"},
+    )
+
+    # v0.22.0: declares "6-8" so this fixture doesn't trip
+    # CurriculumPlanner's "grade-band-catalog-error"/
+    # "unknown-grade-band" WARNING diagnostics either -- their
+    # messages embed the catalog's absolute path, which would
+    # otherwise differ between root_a/root_b, breaking this exact
+    # cross-directory determinism comparison. Same reasoning as the
+    # artwork_prompt/estimated_duration_minutes additions above.
+    curriculum_dir = knowledge_root / "curriculum"
+    curriculum_dir.mkdir(parents=True, exist_ok=True)
+    (curriculum_dir / "grade-bands.yaml").write_text(
+        'grade_bands:\n  "6-8":\n    ages: "11-14"\n', encoding="utf-8"
     )
 
     ontology_dir = knowledge_root / "ontology"

@@ -1,0 +1,222 @@
+"""Compiler stage: compile a `CurriculumPlan` per grade band into
+`curriculum-plan.md` and `curriculum-plan.yaml` (v0.22.0 -- "Curriculum
+Compiler, scoped core").
+
+    Canon
+      |
+      v
+    LoadCanonStage / ValidateCanonStage / ... / TopologicalOrderStage /
+    BuildKnowledgeModelStage
+      |
+      v
+    CompileCurriculumStage  <- this stage
+      |
+      +-- discover every distinct `grade_band` value among Lesson
+      |     entities (sorted, for determinism) -- there is no separate
+      |     "which grades does this Foundation teach" declaration to
+      |     read instead; the Lessons that actually exist define it.
+      |
+      +-- for each grade band:
+      |     CurriculumPlanner().plan(canon, query, topological_order,
+      |       grade_band) -> CurriculumPlan (sequenced, paced Lessons +
+      |       diagnostics -- see numeria_forge.curriculum)
+      |     if CurriculumPlan.success: queue curriculum-plan.md /
+      |       curriculum-plan.yaml into context.generated_assets under
+      |       build/curriculum/<slug>/
+      |     always: extend context.diagnostics with this plan's
+      |       diagnostics -- an ERROR (unknown/unloadable grade band)
+      |       fails the build and skips publishing that band ("no
+      |       orphan curricula allowed", same standard
+      |       CompileLessonsStage applies per-Lesson); a WARNING
+      |       (empty grade band, unfilled prerequisite, missing lesson
+      |       duration) does neither.
+      v
+    PublishGeneratedAssetsStage (unchanged -- writes whatever this
+      stage queued, the same way it writes CompileLessonsStage's and
+      GenerateMissingAssetsStage's output)
+
+Deliberately writes `curriculum-plan.yaml` directly via `yaml.safe_dump`
+rather than through a template, the same reasoning `CompileLessonsStage`
+applied to `metadata.yaml`: structured data, not prose, so a template
+adds risk without benefit. `curriculum-plan.md` is built the same way
+`build_reports.py`'s diagnostics Markdown is (v0.21.0) -- a plain
+string builder, not a Jinja template -- for the same reason.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from numeria_forge.compiler.context import CompilerContext
+from numeria_forge.compiler.stage import CompilerStage
+from numeria_forge.curriculum.model import CurriculumPlan
+from numeria_forge.curriculum.planner import CurriculumPlanner
+from numeria_forge.diagnostics import Diagnostic
+from numeria_forge.domain.artifacts import Artifact
+from numeria_forge.domain.canon.entity import CanonEntity
+
+#: Where compiled curriculum output lands under `build/`.
+CURRICULUM_BUCKET = "curriculum"
+
+
+def _slugify(grade_band: str) -> str:
+    return grade_band.strip().lower().replace(" ", "-")
+
+
+def _lesson_ref(compiled) -> dict[str, Any]:
+    return {
+        "id": compiled.id,
+        "title": compiled.title,
+        "concept": compiled.concept.id if compiled.concept else None,
+        "estimated_duration_minutes": compiled.estimated_duration_minutes,
+    }
+
+
+def _plan_dict(plan: CurriculumPlan) -> dict[str, Any]:
+    return {
+        "grade_band": plan.grade_band,
+        "success": plan.success,
+        "weekly_minutes": plan.weekly_minutes,
+        "total_weeks": plan.total_weeks,
+        "total_minutes": plan.total_minutes,
+        "lessons": [_lesson_ref(lesson) for lesson in plan.lessons],
+        "weekly_schedule": [
+            {
+                "week": week.week_number,
+                "lesson_ids": list(week.lesson_ids),
+                "total_minutes": week.total_minutes,
+            }
+            for week in plan.weekly_schedule
+        ],
+        "diagnostics": [
+            {
+                "severity": d.severity.value,
+                "code": d.code,
+                "message": d.message,
+            }
+            for d in plan.diagnostics
+        ],
+    }
+
+
+def _format_plan_markdown(plan: CurriculumPlan) -> str:
+    lines = [f"# Curriculum Plan -- {plan.grade_band}", ""]
+
+    if not plan.lessons:
+        lines.append("No lessons scheduled.")
+    else:
+        lines.append(
+            f"{len(plan.lessons)} lesson(s), {plan.total_weeks} week(s), "
+            f"{plan.total_minutes} instructional minute(s) "
+            f"(at {plan.weekly_minutes} minutes/week)."
+        )
+        lines.append("")
+        lines.append("## Schedule")
+        lines.append("")
+
+        for week in plan.weekly_schedule:
+            lines.append(f"### Week {week.week_number} ({week.total_minutes} min)")
+            lines.append("")
+
+            for lesson_id in week.lesson_ids:
+                lesson = next(l for l in plan.lessons if l.id == lesson_id)
+                concept_name = lesson.concept.get("name") if lesson.concept else None
+                concept_text = f" -- teaches {concept_name}" if concept_name else ""
+                lines.append(f"- **{lesson.id}**: {lesson.title}{concept_text}")
+
+            lines.append("")
+
+    if plan.diagnostics:
+        lines.append("## Diagnostics")
+        lines.append("")
+        lines.append(
+            f"{len(plan.errors)} error(s), {len(plan.warnings)} warning(s)."
+        )
+        lines.append("")
+
+        for diagnostic in plan.diagnostics:
+            lines.append(
+                f"- **[{diagnostic.severity.value.upper()}]** "
+                f"`{diagnostic.code}`: {diagnostic.message}"
+            )
+
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _discover_grade_bands(lessons: tuple[CanonEntity, ...]) -> tuple[str, ...]:
+    bands = {lesson.get("grade_band") for lesson in lessons}
+    bands.discard(None)
+    bands.discard("")
+
+    return tuple(sorted(bands))
+
+
+class CompileCurriculumStage(CompilerStage):
+    """Compile one `CurriculumPlan` per grade band present among Lesson
+    entities, queued into `context.generated_assets`."""
+
+    def __init__(self, planner: CurriculumPlanner | None = None) -> None:
+        self._planner = planner or CurriculumPlanner()
+
+    @property
+    def name(self) -> str:
+        return "compile-curriculum"
+
+    def execute(self, context: CompilerContext) -> CompilerContext:
+        if context.loaded_canon is None:
+            raise RuntimeError(
+                "CompileCurriculumStage requires LoadCanonStage to run first."
+            )
+
+        if context.knowledge_model is None:
+            raise RuntimeError(
+                "CompileCurriculumStage requires BuildKnowledgeModelStage to "
+                "run first."
+            )
+
+        canon = context.loaded_canon
+        query = context.knowledge_model.query
+        topological_order = context.topological_order
+
+        grade_bands = _discover_grade_bands(canon.by_type("Lesson"))
+        new_diagnostics: list[Diagnostic] = []
+
+        for grade_band in grade_bands:
+            plan = self._planner.plan(canon, query, topological_order, grade_band)
+            new_diagnostics.extend(plan.diagnostics)
+
+            if not plan.success:
+                # "No orphan curricula allowed" -- the same standard
+                # CompileLessonsStage applies per-Lesson, applied here
+                # per-band: a grade band Forge can't even resolve
+                # (unknown/unloadable in the grade band catalog) isn't
+                # published as an empty stub. Its ERROR diagnostic(s)
+                # still surface above, failing the build.
+                continue
+
+            destination_root = Path(CURRICULUM_BUCKET) / _slugify(grade_band)
+
+            context.generated_assets.append(
+                Artifact(
+                    destination=destination_root / "curriculum-plan.md",
+                    content=_format_plan_markdown(plan),
+                    media_type="text/markdown",
+                )
+            )
+
+            context.generated_assets.append(
+                Artifact(
+                    destination=destination_root / "curriculum-plan.yaml",
+                    content=yaml.safe_dump(_plan_dict(plan), sort_keys=False),
+                    media_type="application/yaml",
+                )
+            )
+
+        context.diagnostics.extend(new_diagnostics)
+
+        return context

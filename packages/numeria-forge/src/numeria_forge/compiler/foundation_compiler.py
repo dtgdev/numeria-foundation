@@ -46,6 +46,15 @@ Wires together the full pipeline:
                                teacher-guide.md / metadata.yaml)
         |
         v
+    Compile Curriculum          (CompileCurriculumStage, v0.22.0 --
+                               "Curriculum Compiler, scoped core";
+                               discovers every distinct grade_band
+                               among Lesson entities, sequences and
+                               paces each into a CurriculumPlan via
+                               CurriculumPlanner, and queues
+                               curriculum-plan.md / .yaml per band)
+        |
+        v
     Publish                   (PublishGeneratedAssetsStage writes
                                those to build/canon|stories|lessons|
                                assessments/...; per-package manifest
@@ -115,6 +124,7 @@ from numeria_forge.compiler.report import CompilationReport
 from numeria_forge.compiler.stage import CompilerStage
 from numeria_forge.compiler.stages import (
     BuildKnowledgeModelStage,
+    CompileCurriculumStage,
     CompileLessonsStage,
     DependencyGraphStage,
     GenerateMissingAssetsStage,
@@ -198,6 +208,18 @@ class FoundationCompiler:
             # same way GenerateMissingAssetsStage is -- an invalid
             # Canon never reaches lesson compilation.
             CompileLessonsStage(template_root).execute(context)
+            stages_executed += 1
+
+            # v0.22.0 -- Curriculum Compiler (scoped core). Discovers
+            # every distinct grade_band among Lesson entities and
+            # compiles a sequenced, paced CurriculumPlan for each into
+            # build/curriculum/<slug>/. Runs after CompileLessonsStage
+            # since it operates on the same Lesson entities (though it
+            # re-resolves each one independently via CurriculumPlanner
+            # -- see numeria_forge.curriculum -- rather than reusing
+            # CompileLessonsStage's already-resolved CompiledLessons,
+            # which aren't threaded through context).
+            CompileCurriculumStage().execute(context)
             stages_executed += 1
 
             PublishGeneratedAssetsStage().execute(context)

@@ -5,6 +5,7 @@ from rich.console import Console
 
 from numeria_forge import __version__
 from numeria_forge.commands._shared import resolve_knowledge_root as _resolve_knowledge_root
+from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
@@ -36,6 +37,11 @@ app.add_typer(
     learn_app,
     name="learn",
     help="Query the Learning Graph: prerequisites and ordered learning paths (v0.18.0).",
+)
+app.add_typer(
+    curriculum_app,
+    name="curriculum",
+    help="Plan a sequenced, paced curriculum for one grade band (v0.22.0).",
 )
 
 

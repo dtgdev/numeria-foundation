@@ -308,8 +308,13 @@ relationship_types:
     # 2 Character (readme + character_card) + 1 Lesson README + 1
     # LearningObjective README + 1 Concept README (all from
     # GenerateMissingAssetsStage), plus 3 from CompileLessonsStage
-    # (lesson.md, teacher-guide.md, metadata.yaml -- v0.20.0).
-    assert compile_data["generated_assets"] == 8
+    # (lesson.md, teacher-guide.md, metadata.yaml -- v0.20.0), plus 2
+    # from CompileCurriculumStage (curriculum-plan.md,
+    # curriculum-plan.yaml -- v0.22.0; this fixture's Lesson is tagged
+    # grade_band: "6-8", which isn't declared in any
+    # knowledge/curriculum/grade-bands.yaml here -- advisory only, so
+    # it still plans and publishes, see CURRICULUM_COMPILER.md).
+    assert compile_data["generated_assets"] == 10
 
 
 
