@@ -643,6 +643,36 @@ tested in isolation. See `docs/architecture/ROADMAP_GAP_ANALYSIS.md`'s
 v0.25 section for the gap this closes and why it was scoped this way
 rather than as a new semantic layer.
 
+## Extensions (v0.28.0 "Extension System")
+
+`FoundationCompiler` accepts `extensions: Sequence[Extension] = ()` and
+`discover_extensions: bool = True`. At the start of every `compile()`
+call it registers those explicit extensions, then (if
+`discover_extensions`) auto-discovers every package installed under
+the `numeria_forge.extensions` entry-point group
+(`numeria_forge.extensions.ExtensionLoader`, backed by
+`importlib.metadata.entry_points`) -- registration failures become an
+`extensions.registration-error` WARNING diagnostic rather than
+crashing the compile. `context.loaded_extensions` records the names
+that registered successfully.
+
+Registered extensions can then react to six `HookPoint`s fired at
+specific moments in the pipeline above: `AFTER_LOAD_CANON`,
+`AFTER_VALIDATE_CANON`, `AFTER_BUILD_KNOWLEDGE_MODEL`,
+`BEFORE_GENERATE`, `AFTER_GENERATE`, and `AFTER_COMPILE` (the latter
+fires even on a failed compile). A hook that raises becomes an
+`extensions.hook-error` WARNING diagnostic and never blocks any other
+hook, at that point or a later one, from running.
+
+This revives a package (`numeria_forge.extensions`) that already
+existed but that nothing in the real compiler pipeline ever called --
+see `docs/architecture/EXTENSION_SYSTEM.md` for the full design, the
+six legacy (still-unwired) `HookPoint`s this leaves untouched, what's
+deferred, and a real, separately pip-installable reference extension
+(`packages/forge-summary-extension/`) proving entry-point discovery
+end to end. Default behavior (no extensions installed or passed) is
+unchanged from every prior version.
+
 ## The `build/` output layout
 
 ```
@@ -706,6 +736,13 @@ compilation actually *produces*:
 - **`.knowledge_model`** — the `CanonicalKnowledgeModel` (v0.16.0),
   built by `BuildKnowledgeModelStage`. `None` only if compilation never
   reached that stage.
+
+`result.context.loaded_extensions` (v0.28.0) is a `tuple[str, ...]` of
+every extension that registered successfully this compile -- empty
+when none are installed or passed. Not (yet) promoted to its own
+`FoundationCompilationResult` property, since it's a compile-time
+detail rather than a compiler artifact in the sense `.report`/
+`.knowledge_model` are -- see `EXTENSION_SYSTEM.md`.
 
 Both are formally compiler *artifacts*: durable, queryable output of a
 compilation, not incidental pipeline bookkeeping -- which is why each

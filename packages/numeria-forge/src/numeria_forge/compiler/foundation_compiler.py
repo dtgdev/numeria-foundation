@@ -1,5 +1,18 @@
 """Top-level orchestrator: numeria.yaml -> ... -> Compilation Report.
 
+v0.28.0 -- "Extension System": discovers and registers installed
+Forge extensions (`numeria_forge.extensions`) at the start of every
+`compile()` call, then invokes their compiler hooks at six new
+foundation-wide `HookPoint`s (`AFTER_LOAD_CANON`,
+`AFTER_VALIDATE_CANON`, `AFTER_BUILD_KNOWLEDGE_MODEL`,
+`BEFORE_GENERATE`, `AFTER_GENERATE`, `AFTER_COMPILE`) -- the pipeline
+that actually matters for a real Foundation, as opposed to the six
+legacy hook points named after the per-`manifest.yaml` pipeline, which
+remain defined but unwired. One hook raising never fails an otherwise-
+successful compile: it becomes an `extensions.hook-error` WARNING
+diagnostic instead (`CompilerHookRegistry.run_collecting_errors`). See
+`docs/architecture/EXTENSION_SYSTEM.md`.
+
 v0.27.0 -- "Incremental Compilation": `compile(foundation_root,
 incremental=True)` computes which entities actually need regenerating
 (content-hash diff against the previous compile's persisted state,
@@ -131,6 +144,8 @@ from typing import Sequence
 
 from numeria_forge import __version__
 from numeria_forge.compiler.build_reports import write_build_reports
+from numeria_forge.diagnostics import Diagnostic
+from numeria_forge.diagnostics import Severity as DiagnosticSeverity
 from numeria_forge.compiler.compiler import Compiler
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.foundation_result import FoundationCompilationResult
@@ -139,6 +154,14 @@ from numeria_forge.compiler.incremental import (
     IncrementalPlan,
     plan_incremental_compile,
     save_state,
+)
+from numeria_forge.extensions import (
+    CompilerHookRegistry,
+    Extension,
+    ExtensionContext,
+    ExtensionManager,
+    ForgeRegistries,
+    HookPoint,
 )
 from numeria_forge.compiler.report import CompilationReport
 from numeria_forge.compiler.stage import CompilerStage
@@ -173,11 +196,22 @@ class FoundationCompiler:
         template_root: Path | None = None,
         loader: FoundationLoader | None = None,
         extra_stages: Sequence[CompilerStage] = (),
+        extensions: Sequence[Extension] = (),
+        discover_extensions: bool = True,
     ) -> None:
         self._validators = validators
         self._template_root = template_root
         self._loader = loader or FoundationLoader()
         self._extra_stages = tuple(extra_stages)
+        # v0.28.0 -- "Extension System". `extensions` are registered
+        # explicitly (mainly for tests/embedders that want a specific
+        # extension without relying on what's installed in the
+        # environment); `discover_extensions=True` (the default) also
+        # auto-discovers anything installed under the
+        # `numeria_forge.extensions` entry-point group
+        # (`ExtensionLoader`/`importlib.metadata.entry_points`).
+        self._explicit_extensions = tuple(extensions)
+        self._discover_extensions = discover_extensions
 
     def compile(
         self, foundation_root: Path, *, incremental: bool = False
@@ -193,13 +227,17 @@ class FoundationCompiler:
             build_directory=foundation_root / "build",
         )
 
+        compiler_hooks = self._register_extensions(context)
+
         stages_executed = 0
 
         LoadCanonStage(knowledge_root=manifest.knowledge_root).execute(context)
         stages_executed += 1
+        self._run_hooks(compiler_hooks, HookPoint.AFTER_LOAD_CANON, context)
 
         ValidateCanonStage(validators=self._validators).execute(context)
         stages_executed += 1
+        self._run_hooks(compiler_hooks, HookPoint.AFTER_VALIDATE_CANON, context)
 
         DependencyGraphStage().execute(context)
         stages_executed += 1
@@ -209,6 +247,7 @@ class FoundationCompiler:
 
         BuildKnowledgeModelStage().execute(context)
         stages_executed += 1
+        self._run_hooks(compiler_hooks, HookPoint.AFTER_BUILD_KNOWLEDGE_MODEL, context)
 
         PublishKnowledgeGraphStage().execute(context)
         stages_executed += 1
@@ -228,6 +267,8 @@ class FoundationCompiler:
                     if incremental_plan is not None
                     else None
                 )
+
+            self._run_hooks(compiler_hooks, HookPoint.BEFORE_GENERATE, context)
 
             GenerateMissingAssetsStage(template_root).execute(context)
             stages_executed += 1
@@ -254,6 +295,8 @@ class FoundationCompiler:
             # which aren't threaded through context).
             CompileCurriculumStage().execute(context)
             stages_executed += 1
+
+            self._run_hooks(compiler_hooks, HookPoint.AFTER_GENERATE, context)
 
             PublishGeneratedAssetsStage().execute(context)
             stages_executed += 1
@@ -313,6 +356,13 @@ class FoundationCompiler:
                     incremental_plan.current_state,
                 )
 
+        # Fires regardless of context.success -- an extension may
+        # want to react to a failed compile too (e.g. a notification
+        # hook), and this is the last point at which a hook's
+        # mutations to context.diagnostics/context.generated_assets
+        # are still reflected in the CompilationReport built below.
+        self._run_hooks(compiler_hooks, HookPoint.AFTER_COMPILE, context)
+
         duration_seconds = time.perf_counter() - started_at
 
         # v0.23.0 -- compile-wide provenance (section 8: "Required
@@ -350,6 +400,79 @@ class FoundationCompiler:
             report=report,
             package_results=tuple(package_results),
         )
+
+    def _register_extensions(self, context: CompilerContext) -> CompilerHookRegistry:
+        """Discover/register this compile's extensions and return the
+        `CompilerHookRegistry` they populated (v0.28.0 -- "Extension
+        System"). A fresh `ForgeRegistries`/`ExtensionManager` every
+        call -- extensions are re-discovered per `compile()` call
+        rather than cached on `self`, since what's installed in the
+        environment could change between two calls on a long-lived
+        `FoundationCompiler` instance (e.g. a test process that
+        installs a package mid-run).
+
+        Best-effort: a broken extension's `register()` (or a broken
+        `ExtensionLoader.discover()`/entry-point load) becomes a
+        `extensions.registration-error` WARNING diagnostic rather than
+        crashing a compile that would otherwise succeed -- matching
+        the same fail-open philosophy `_plan_incremental` and every
+        other optional-input path in this pipeline already follows.
+        Whatever registered successfully before the failure still
+        runs; this only stops *further* registration attempts.
+        """
+
+        registries = ForgeRegistries()
+        extension_context = ExtensionContext(registries=registries)
+        manager = ExtensionManager()
+
+        try:
+            for extension in self._explicit_extensions:
+                manager.register(extension, extension_context)
+
+            if self._discover_extensions:
+                manager.load_installed(extension_context)
+        except Exception as exc:  # noqa: BLE001 -- see docstring
+            context.diagnostics.append(
+                Diagnostic(
+                    severity=DiagnosticSeverity.WARNING,
+                    code="extensions.registration-error",
+                    message=(
+                        f"failed to register an extension: "
+                        f"{type(exc).__name__}: {exc}"
+                    ),
+                )
+            )
+
+        context.loaded_extensions = manager.names
+
+        return registries.compiler_hooks
+
+    @staticmethod
+    def _run_hooks(
+        compiler_hooks: CompilerHookRegistry,
+        hook_point: HookPoint,
+        context: CompilerContext,
+    ) -> None:
+        """Run every hook registered for `hook_point`, in isolation
+        from each other (`run_collecting_errors` -- one hook raising
+        doesn't block the rest). Each failure becomes an
+        `extensions.hook-error` WARNING diagnostic, never an
+        exception -- an extension's bug should never be able to turn
+        a compile that would otherwise succeed into a failure.
+        """
+
+        for error in compiler_hooks.run_collecting_errors(hook_point, context):
+            context.diagnostics.append(
+                Diagnostic(
+                    severity=DiagnosticSeverity.WARNING,
+                    code="extensions.hook-error",
+                    message=(
+                        f"extension hook '{error.hook_name}' at "
+                        f"'{hook_point.value}' raised "
+                        f"{type(error.exception).__name__}: {error.exception}"
+                    ),
+                )
+            )
 
     @staticmethod
     def _plan_incremental(context: CompilerContext) -> IncrementalPlan | None:

@@ -81,6 +81,15 @@ class CompilerContext:
     # entities not in this set. See `numeria_forge.compiler.incremental`.
     incremental_affected_entity_ids: frozenset[str] | None = None
 
+    # Populated by FoundationCompiler.compile() (v0.28.0 -- "Extension
+    # System"): the names of every extension that was successfully
+    # discovered/registered for this compile, in the order
+    # ExtensionManager reports them (sorted by name). Empty when no
+    # extensions are installed or `discover_extensions=False` -- the
+    # common case for every Foundation today, matching every other
+    # opt-in feature this session has added.
+    loaded_extensions: tuple[str, ...] = ()
+
     def __post_init__(self) -> None:
         if self.source_directory is None:
             self.source_directory = self.project_root
