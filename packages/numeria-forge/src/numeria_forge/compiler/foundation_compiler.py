@@ -112,16 +112,20 @@ naming a companion proposal sketched.
 from __future__ import annotations
 
 import time
+import uuid
+from datetime import datetime, timezone
 from importlib import resources
 from pathlib import Path
 from typing import Sequence
 
+from numeria_forge import __version__
 from numeria_forge.compiler.build_reports import write_build_reports
 from numeria_forge.compiler.compiler import Compiler
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.foundation_result import FoundationCompilationResult
 from numeria_forge.compiler.report import CompilationReport
 from numeria_forge.compiler.stage import CompilerStage
+from numeria_forge.packaging.record import CompilationProvenance
 from numeria_forge.compiler.stages import (
     BuildKnowledgeModelStage,
     CompileCurriculumStage,
@@ -133,6 +137,7 @@ from numeria_forge.compiler.stages import (
     PublishArtifactsStage,
     PublishGeneratedAssetsStage,
     PublishKnowledgeGraphStage,
+    PublishPackagesStage,
     RegisterBuiltinArtifactsStage,
     RenderTemplatesStage,
     TopologicalOrderStage,
@@ -225,6 +230,20 @@ class FoundationCompiler:
             PublishGeneratedAssetsStage().execute(context)
             stages_executed += 1
 
+            # v0.23.0 -- Multi-Package Publishing. Plans and runs
+            # every package declared in numeria.yaml's
+            # `publishing.packages` block against the already-loaded,
+            # already-validated Canon -- a no-op when none are
+            # declared (see PublishPackagesStage's module docstring).
+            # Deliberately independent of, and does not replace, the
+            # legacy per-manifest.yaml pipeline immediately below.
+            PublishPackagesStage(
+                packages=manifest.publishing.packages,
+                output_root=manifest.publishing.output_root,
+                template_root=template_root,
+            ).execute(context)
+            stages_executed += 1
+
             package_compiler = Compiler(
                 stages=[
                     LoadManifestStage(),
@@ -251,10 +270,27 @@ class FoundationCompiler:
 
         duration_seconds = time.perf_counter() - started_at
 
+        # v0.23.0 -- compile-wide provenance (section 8: "Required
+        # provenance per artifact" -- project/forge/schema versions,
+        # compilation identifier, timestamp). Built once per compile,
+        # regardless of whether any packages are declared, since it
+        # describes the compile itself. `compilation_id`/`compiled_at`
+        # are deliberately excluded from any determinism comparison --
+        # see `CompilationProvenance`'s own docstring.
+        provenance = CompilationProvenance(
+            project_name=manifest.metadata.name,
+            project_version=manifest.metadata.version,
+            forge_version=__version__,
+            schema_version=manifest.schema_version,
+            compilation_id=str(uuid.uuid4()),
+            compiled_at=datetime.now(timezone.utc).isoformat(),
+        )
+
         report = CompilationReport.from_context(
             context,
             stages_executed=stages_executed,
             duration_seconds=duration_seconds,
+            provenance=provenance,
         )
 
         # "Package": write the Compilation Report to build/reports/

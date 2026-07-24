@@ -24,7 +24,8 @@ from numeria_forge.compiler import FoundationCompiler
 
 
 def _report_dict_excluding_duration(report) -> dict:
-    """The report as a dict, minus `duration_seconds`.
+    """The report as a dict, minus `duration_seconds` and
+    `provenance.compilation_id`/`provenance.compiled_at`.
 
     v0.19.0 -- "Compiler Hardening" -- added wall-clock duration
     timing to `CompilationReport`. It is, by construction, never
@@ -33,13 +34,27 @@ def _report_dict_excluding_duration(report) -> dict:
     time) -- so it is deliberately excluded from this determinism
     comparison, exactly as documented in
     `docs/architecture/ADR-0008-compiler-hardening.md`'s "Consequences"
-    section. Everything else in the report -- entity counts,
-    diagnostics, graph statistics, published/generated asset counts --
-    remains part of the byte-identical contract.
+    section.
+
+    v0.23.0 -- `CompilationProvenance.compilation_id`/`compiled_at` are
+    the same kind of field: a fresh UUID and timestamp generated once
+    per `FoundationCompiler.compile()` call, never reproducible between
+    two runs by construction (see `packaging.record.
+    CompilationProvenance`'s own docstring). Popped the same way --
+    `project_name`/`project_version`/`forge_version`/`schema_version`
+    inside `provenance` are left in place and still compared, since
+    those genuinely must match between two compiles of the same Canon.
+
+    Everything else in the report -- entity counts, diagnostics, graph
+    statistics, published/generated asset counts, package results and
+    artifact checksums -- remains part of the byte-identical contract.
     """
 
     data = json.loads(report.to_json())
     data.pop("duration_seconds", None)
+    if data.get("provenance"):
+        data["provenance"].pop("compilation_id", None)
+        data["provenance"].pop("compiled_at", None)
     return data
 
 def _write_entity(directory: Path, **fields: object) -> None:
@@ -336,6 +351,12 @@ def test_compile_is_deterministic_across_independent_directories(
             data_b = json.loads(tree_b[relative_path])
             data_a.pop("duration_seconds", None)
             data_b.pop("duration_seconds", None)
+            if data_a.get("provenance"):
+                data_a["provenance"].pop("compilation_id", None)
+                data_a["provenance"].pop("compiled_at", None)
+            if data_b.get("provenance"):
+                data_b["provenance"].pop("compilation_id", None)
+                data_b["provenance"].pop("compiled_at", None)
             assert data_a == data_b, (
                 "build/reports/compile.json differs (beyond duration_seconds) "
                 "between two compiles of an identical Canon -- Compiler Law #1 "

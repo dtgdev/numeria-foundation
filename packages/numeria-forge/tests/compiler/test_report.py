@@ -158,3 +158,99 @@ def test_entity_counts_and_published_by_format_appear_in_human_readable(
 
     assert "Canon: 1 Character, 0 relationship(s)." in summary
     assert "Published: 1 yaml." in summary
+
+
+# v0.23.0 -- "Multi-Package Publishing": `packages`/`provenance` on
+# `CompilationReport`, and the `"schema"` key in `to_dict()`.
+
+from numeria_forge.packaging.record import ArtifactRecord, CompilationProvenance
+from numeria_forge.packaging.result import PackageResult
+
+
+def test_report_schema_key() -> None:
+    report = CompilationReport()
+
+    assert report.to_dict()["schema"] == "numeria.compile-report.v1"
+
+
+def test_packages_default_to_empty_and_appear_in_to_dict() -> None:
+    report = CompilationReport()
+
+    assert report.packages == ()
+    assert report.to_dict()["packages"] == []
+
+
+def test_provenance_defaults_to_none_and_appears_in_to_dict() -> None:
+    report = CompilationReport()
+
+    assert report.provenance is None
+    assert report.to_dict()["provenance"] is None
+
+
+def test_provenance_round_trips_through_to_dict() -> None:
+    provenance = CompilationProvenance(
+        project_name="Fixture",
+        project_version="1.0.0",
+        forge_version="0.1.0",
+        schema_version="1.0",
+        compilation_id="abc-123",
+        compiled_at="2026-07-23T00:00:00+00:00",
+    )
+    report = CompilationReport(provenance=provenance)
+
+    assert report.to_dict()["provenance"] == provenance.to_dict()
+
+
+def test_package_results_appear_in_to_dict_with_full_artifact_detail() -> None:
+    artifact = ArtifactRecord(
+        package_name="canon",
+        package_version="1.0.0",
+        publisher_name="package-entity-yaml",
+        publisher_version="1.0.0",
+        source_objects=(),
+        path=Path("canon/A.yaml"),
+        media_type="application/yaml",
+        byte_size=42,
+        checksum="deadbeef",
+        status="success",
+    )
+    package_result = PackageResult(
+        name="canon", version="1.0.0", status="success", artifacts=(artifact,)
+    )
+    report = CompilationReport(packages=(package_result,))
+
+    data = report.to_dict()
+    assert data["packages"][0]["name"] == "canon"
+    assert data["packages"][0]["status"] == "success"
+    assert data["packages"][0]["artifacts"][0]["checksum"] == "deadbeef"
+
+
+def test_package_results_appear_in_the_human_readable_summary() -> None:
+    package_result = PackageResult(name="canon", version="1.0.0", status="success")
+    report = CompilationReport(packages=(package_result,))
+
+    summary = report.format_human_readable()
+
+    assert "canon v1.0.0: success (0 artifact(s))" in summary
+
+
+def test_from_context_pulls_packages_from_published_packages(tmp_path: Path) -> None:
+    package_result = PackageResult(name="canon", version="1.0.0", status="success")
+    context = CompilerContext(project_root=tmp_path)
+    context.published_packages = (package_result,)
+
+    report = CompilationReport.from_context(context)
+
+    assert report.packages == (package_result,)
+
+
+def test_from_context_attaches_the_provenance_it_is_given(tmp_path: Path) -> None:
+    provenance = CompilationProvenance(
+        project_name="Fixture", project_version="1.0.0", forge_version="0.1.0",
+        schema_version="1.0", compilation_id="id-1", compiled_at="t",
+    )
+    context = CompilerContext(project_root=tmp_path)
+
+    report = CompilationReport.from_context(context, provenance=provenance)
+
+    assert report.provenance is provenance

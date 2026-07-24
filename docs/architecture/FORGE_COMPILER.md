@@ -79,9 +79,23 @@ Publish                     (PublishGeneratedAssetsStage writes those
                              manifest.yaml)
     |
     v
+Publish Packages              (PublishPackagesStage, v0.23.0 --
+                             "Multi-Package Publishing"; plans and
+                             runs every package declared in
+                             numeria.yaml's publishing.packages block
+                             against the validated Canon, independent
+                             of and alongside the legacy manifest.yaml
+                             pipeline above -- see
+                             MULTI_PACKAGE_PUBLISHING.md. A no-op when
+                             no packages are declared.)
+    |
+    v
 Package                      (write_build_reports writes
                              build/reports/{compile.json,
-                             diagnostics.json, diagnostics.md})
+                             diagnostics.json, diagnostics.md} --
+                             compile.json now also includes each
+                             package's PackageResult and compile-wide
+                             provenance)
     |
     v
 Compilation Report
@@ -126,9 +140,11 @@ Concretely, `FoundationCompiler.compile` does this:
    reasoning as step 7.
 9. If `context.success` is `False` at this point (any diagnostic is an
    `ERROR` — from validation *or* from a dependency cycle), generation
-   and publishing are skipped entirely: `package_results` stays empty
-   and nothing is written to `build/` except the graph export (step 8)
-   and the reports (step 14 below still runs, so
+   and publishing are skipped entirely: `package_results` stays empty,
+   `context.published_packages` stays empty (v0.23.0 — a package can
+   only be planned and run against an already-valid Canon), and
+   nothing is written to `build/` except the graph export (step 8) and
+   the reports (step 16 below still runs, so
    `build/reports/diagnostics.md` explains why).
    **Only a valid, acyclic Canon proceeds to generation.**
 10. Otherwise: run `GenerateMissingAssetsStage` — renders `readme` (and
@@ -159,22 +175,41 @@ Concretely, `FoundationCompiler.compile` does this:
     `canon/`, `stories/`, `lessons/`, `curriculum/`, or `assessments/`
     by entity type or, for curriculum plans, by grade-band slug (see
     "The `build/` output layout" below).
+13a. Run `PublishPackagesStage` (v0.23.0) — reads
+    `manifest.publishing.packages` (empty for any Foundation without a
+    `publishing:` block; a no-op in that case) and, for each declared
+    package, plans it (`PackagePlanner`: selects Canon entities,
+    resolves publishers, checks PKG001-PKG007) and, if planning
+    succeeded, executes it (`PackageExecutor`: runs each publisher,
+    checksums every artifact, checks PKG009-PKG011). One
+    `PackageResult` per declared package — including disabled
+    (`skipped`) and planning-failed (`failed`) ones — lands on
+    `context.published_packages`; every `ERROR`/`WARNING` diagnostic
+    from planning and execution is folded into `context.diagnostics`
+    alongside every other stage's findings. See
+    `MULTI_PACKAGE_PUBLISHING.md` for the full design.
 14. Walk every workspace listed in `numeria.yaml`, and for each
     `manifest.yaml` found, run a per-package `Compiler` with
     `LoadManifestStage`, `RegisterBuiltinArtifactsStage`,
     `RenderTemplatesStage`, and `PublishArtifactsStage` (writing
     output next to that `manifest.yaml`), producing its own
-    `CompilerContext` per package (collected as `package_results`).
+    `CompilerContext` per package (collected as `package_results` —
+    note this is the *legacy* per-`manifest.yaml` package system,
+    distinct from `context.published_packages` above).
 15. Build a `CompilationReport` from the foundation-wide context
-    (every diagnostic accumulated across steps 4-6), including
+    (every diagnostic accumulated across steps 4-6 and 13a), including
     `graph_statistics` computed from `context.knowledge_model`
-    (v0.17.0), via `CompilationReport.from_context`.
+    (v0.17.0), `packages` (from `context.published_packages`, v0.23.0),
+    and `provenance` (a fresh `CompilationProvenance` — project/forge/
+    schema versions plus a `compilation_id`/`compiled_at` pair, always
+    built regardless of whether any packages are declared, v0.23.0),
+    via `CompilationReport.from_context`.
 16. **Package**: call `write_build_reports(context.build_directory,
     report)`, writing `build/reports/compile.json`,
     `diagnostics.json`, and `diagnostics.md` — always, whether or not
     the build succeeded.
 17. Return a `FoundationCompilationResult` wrapping the foundation-wide
-    context, the report, and the tuple of package results.
+    context, the report, and the tuple of (legacy) package results.
 
 Before v0.15.0, generation "legitimately compiled zero packages
 against real content" because the real Canon (`entity.yaml`, IDs like
@@ -221,12 +256,12 @@ Stages shipped today: `LoadCanonStage`, `ValidateCanonStage`,
 `DependencyGraphStage`, `TopologicalOrderStage`,
 `BuildKnowledgeModelStage`, `PublishKnowledgeGraphStage`,
 `GenerateMissingAssetsStage`, `CompileLessonsStage` (v0.20.0),
-`CompileCurriculumStage` (v0.22.0), `LoadManifestStage`,
+`CompileCurriculumStage` (v0.22.0), `PublishGeneratedAssetsStage`,
+`PublishPackagesStage` (v0.23.0), `LoadManifestStage`,
 `RegisterBuiltinArtifactsStage`, `RenderTemplatesStage`,
-`PublishArtifactsStage`, `PublishGeneratedAssetsStage`,
-`PublishCharactersStage` (not currently wired into
-`FoundationCompiler` -- nothing populates `context.characters` in that
-pipeline).
+`PublishArtifactsStage`, `PublishCharactersStage` (not currently wired
+into `FoundationCompiler` -- nothing populates `context.characters` in
+that pipeline).
 
 ## CompilerContext
 
@@ -253,6 +288,13 @@ stage. The fields that matter most:
   Typed loosely (`Any` / a bare `tuple[str, ...]`), matching
   `loaded_canon`'s existing style, rather than importing
   `numeria_forge.semantics.SemanticGraph` into `CompilerContext`.
+- `published_packages` (v0.23.0) — populated by `PublishPackagesStage`.
+  One `packaging.result.PackageResult` per package declared in
+  `numeria.yaml`'s `publishing.packages` block; empty when none are
+  declared. Typed loosely (`tuple[Any, ...]`) for the same reason as
+  `semantic_graph`/`knowledge_model` above. Distinct from `artifacts`
+  (the legacy, manifest.yaml-driven package output) — see
+  `MULTI_PACKAGE_PUBLISHING.md`.
 - `knowledge_model` (v0.16.0) — populated by `BuildKnowledgeModelStage`;
   a `CanonicalKnowledgeModel` wrapping `loaded_canon` + `semantic_graph`
   + the ontology behind one stable `query` API (see
@@ -485,6 +527,53 @@ instead of a package directory, and always appends a `PublishResult`
 Also always overwrites — `build/` is treated as a fully disposable,
 regenerated-every-run directory, unlike hand-authored `knowledge/` or
 `packages/` content.
+
+## PublishPackagesStage (v0.23.0)
+
+Runs immediately after `PublishGeneratedAssetsStage`, still gated by
+the same `if context.success:` block, and immediately before the
+legacy per-`manifest.yaml` loop. Constructed with three things
+`FoundationCompiler` already has in hand:
+`manifest.publishing.packages` (empty for any Foundation without a
+`publishing:` block), `manifest.publishing.output_root`, and
+`template_root` (for the `"markdown"` publisher type's `TemplateRenderer`).
+
+A no-op when `packages` is empty — the common case for every
+Foundation today. Otherwise:
+
+1. `PackagePlanner.plan(...)` validates every declared package against
+   `context.loaded_canon` and `PublisherTypeRegistry`, producing a
+   `PackagePlan` for each package that's safe to run, plus which
+   packages were skipped (`enabled: false`) and which failed planning
+   outright (PKG001-PKG007).
+2. `PackageExecutor.execute(plan, ...)` runs each planned package's
+   publishers in declared order, honoring its `PackagePolicy.on_error`
+   (`"fail-fast"`, the default, or `"continue"`), and returns one
+   `PackageResult` (status, `ArtifactRecord`s with checksums,
+   diagnostics).
+3. One `PackageResult` — covering every declared package, not just the
+   ones that ran — lands on `context.published_packages`, ordered to
+   match manifest declaration order. Every planning-time and
+   execution-time `ERROR`/`WARNING` diagnostic is folded into
+   `context.diagnostics`, exactly like every other stage's findings —
+   this is what makes a required package failure turn
+   `context.success` (and therefore the eventual `CompilationReport.
+   success`) `False`, with no special-casing anywhere else in the
+   pipeline.
+
+Selects Canon entities directly (`PackageSelector` over
+`context.loaded_canon.non_relationships()`), independent of whatever
+`GenerateMissingAssetsStage`/`CompileLessonsStage`/
+`CompileCurriculumStage` already queued — a package's output is not
+derived from `build/canon|lessons|curriculum/...`, it's derived from
+the Canon itself, so this stage has no ordering dependency on them
+beyond running after Canon validation succeeds.
+
+See `docs/architecture/MULTI_PACKAGE_PUBLISHING.md` for the full
+design: the `publishing:` manifest schema, the three builtin publisher
+types (`"yaml"`, `"markdown"`, `"json-index"`), the PKG001-PKG011
+diagnostic table, the four-state package status model, and every
+deliberate deviation from the governing spec's literal text.
 
 ## The `build/` output layout
 

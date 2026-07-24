@@ -8,11 +8,17 @@ from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.diagnostics import Severity as DiagnosticSeverity
 from numeria_forge.knowledge.statistics import GraphStatistics
+from numeria_forge.packaging.record import CompilationProvenance
+from numeria_forge.packaging.result import PackageResult
 
 
 @dataclass(slots=True, frozen=True)
 class CompilationReport:
     """Summary of a Forge compilation."""
+
+    #: v0.23.0 -- matches the spec's "Recommended report shape"
+    #: (section 8): `{"schema": "numeria.compile-report.v1", ...}`.
+    REPORT_SCHEMA = "numeria.compile-report.v1"
 
     stages_executed: int = 0
 
@@ -60,6 +66,21 @@ class CompilationReport:
     # "yaml", "markdown", "json"), from context.published_assets.
     published_by_format: dict[str, int] = field(default_factory=dict)
 
+    # v0.23.0 -- Multi-Package Publishing. One `PackageResult` per
+    # package declared in numeria.yaml's `publishing.packages` block
+    # (empty when none are declared -- see PublishPackagesStage).
+    packages: tuple[PackageResult, ...] = ()
+
+    # v0.23.0 -- compile-wide provenance (project/forge/schema
+    # versions, a fresh compilation_id/compiled_at pair). Always
+    # populated by FoundationCompiler regardless of whether any
+    # packages are declared, since it describes the compile itself,
+    # not specifically the packaging feature. See
+    # `packaging.record.CompilationProvenance`'s docstring for why
+    # this lives once here instead of being repeated on every
+    # `ArtifactRecord`.
+    provenance: CompilationProvenance | None = None
+
     @property
     def errors(self) -> tuple[Diagnostic, ...]:
         return tuple(
@@ -91,6 +112,7 @@ class CompilationReport:
         context: CompilerContext,
         stages_executed: int = 0,
         duration_seconds: float | None = None,
+        provenance: CompilationProvenance | None = None,
     ) -> "CompilationReport":
         """Build a report by summarizing a compiled context."""
 
@@ -125,10 +147,13 @@ class CompilationReport:
             entity_counts=entity_counts,
             relationship_count=relationship_count,
             published_by_format=published_by_format,
+            packages=tuple(context.published_packages),
+            provenance=provenance,
         )
 
     def to_dict(self) -> dict:
         return {
+            "schema": self.REPORT_SCHEMA,
             "success": self.success,
             "stages_executed": self.stages_executed,
             "duration_seconds": self.duration_seconds,
@@ -158,6 +183,10 @@ class CompilationReport:
                 }
                 for diagnostic in self.diagnostics
             ],
+            "packages": [package.to_dict() for package in self.packages],
+            "provenance": (
+                self.provenance.to_dict() if self.provenance is not None else None
+            ),
         }
 
     def to_json(self, *, indent: int = 2) -> str:
@@ -201,6 +230,14 @@ class CompilationReport:
                 f"{stats.orphaned_node_count} orphaned entit"
                 f"{'y' if stats.orphaned_node_count == 1 else 'ies'}."
             )
+
+        if self.packages:
+            lines.append("Packages:")
+            for package in self.packages:
+                lines.append(
+                    f"  - {package.name} v{package.version}: "
+                    f"{package.status} ({len(package.artifacts)} artifact(s))"
+                )
 
         lines.append("")
 

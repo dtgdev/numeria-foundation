@@ -60,6 +60,13 @@ class CompilerContext:
     # concrete shape.
     knowledge_model: Any | None = None
 
+    # Populated by PublishPackagesStage (v0.23.0 -- "Multi-Package
+    # Publishing"). One `packaging.result.PackageResult` per package
+    # declared in `numeria.yaml`'s `publishing.packages` block --
+    # empty when none are declared. Typed loosely for the same reason
+    # as `semantic_graph`/`knowledge_model` above.
+    published_packages: tuple[Any, ...] = ()
+
     def __post_init__(self) -> None:
         if self.source_directory is None:
             self.source_directory = self.project_root
