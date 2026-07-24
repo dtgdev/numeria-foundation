@@ -34,6 +34,23 @@ Scenes belong to this story," which the Canon does not have yet
 membership boundaries; see `docs/architecture/CANONICAL_KNOWLEDGE_MODEL.md`).
 Deferred rather than guessed at, the same way ADR-0007 deferred
 learner state rather than build something half-specified.
+
+v0.33.0 ("Validation Hardening") adds one additional, narrower check
+that *is* fully answerable with what the Canon has today: a `Book`'s
+own Scenes (matched via each Scene's `book` field) should all lie in
+the same story-traversal-connected component as each other. Two
+Scenes both belonging to the same Book but reachable from different,
+disconnected `FOLLOWS_SCENE` chains (or one of them touched by no
+`FOLLOWS_SCENE` edge at all) is a genuine continuity break -- readers
+would have no path from one to the other. This does not need a
+first-class "story membership" concept the way the deferred checks
+above do, because `Scene.book` already *is* exactly that: an existing,
+already-authored field naming which Book a Scene belongs to. Verified
+against the real Canon: all six real Scenes belonging to
+`NUM-BOOK-000001` form one single connected chain via five real
+`FOLLOWS_SCENE` relationships -- clean today, ready to catch a future
+Scene that gets added to a Book without also being wired into its
+`FOLLOWS_SCENE` sequence.
 """
 
 from __future__ import annotations
@@ -44,6 +61,20 @@ from numeria_forge.domain.canon.validation.context import ValidationContext
 from numeria_forge.domain.canon.validation.result import ValidationResult
 from numeria_forge.semantics.graph import SemanticGraph
 from numeria_forge.semantics.ontology import OntologyError, RelationshipOntology
+
+
+def _reference_id(value: object) -> str | None:
+    """Accepts both real `Scene.book` shapes seen in the Canon: a bare
+    ID string, or a `{"id": ...}` mapping (real Scenes omit `type`
+    here, unlike relationship `source`/`target`)."""
+
+    if isinstance(value, str):
+        return value
+
+    if isinstance(value, dict) and isinstance(value.get("id"), str):
+        return value["id"]
+
+    return None
 
 
 class StoryValidator(CanonValidator):
@@ -109,7 +140,61 @@ class StoryValidator(CanonValidator):
                     )
                 )
 
+        diagnostics.extend(self._book_continuity_diagnostics(canon, components))
+
         return ValidationResult(validator=self.name, diagnostics=tuple(diagnostics))
+
+    def _book_continuity_diagnostics(
+        self, canon, components: tuple[frozenset[str], ...]
+    ) -> list[Diagnostic]:
+        """A Book's own Scenes should all lie in the same
+        story-traversal-connected component. See the module docstring
+        (v0.33.0) for why this is answerable today without a
+        first-class "story membership" concept."""
+
+        node_to_component: dict[str, frozenset[str]] = {}
+
+        for component in components:
+            for node_id in component:
+                node_to_component[node_id] = component
+
+        scenes_by_book: dict[str, list[str]] = {}
+
+        for scene in canon.by_type("Scene"):
+            book_id = _reference_id(scene.get("book"))
+
+            if book_id is not None:
+                scenes_by_book.setdefault(book_id, []).append(scene.id)
+
+        diagnostics: list[Diagnostic] = []
+
+        for book_id, scene_ids in scenes_by_book.items():
+            if len(scene_ids) < 2:
+                continue
+
+            groups = {
+                node_to_component.get(scene_id, frozenset((scene_id,)))
+                for scene_id in scene_ids
+            }
+
+            if len(groups) > 1:
+                book = canon.entities.get(book_id)
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=self.name,
+                        message=(
+                            f"Book '{book_id}' has Scenes "
+                            f"{sorted(scene_ids)} split across "
+                            f"{len(groups)} disconnected story chains "
+                            "-- some Scenes may be missing a "
+                            "FOLLOWS_SCENE link"
+                        ),
+                        location=book.source_path if book is not None else None,
+                    )
+                )
+
+        return diagnostics
 
     def _diagnostic(self, canon, component: frozenset[str], detail: str) -> Diagnostic:
         anchor = min(component)

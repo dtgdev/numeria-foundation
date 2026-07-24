@@ -3,7 +3,11 @@ from numeria_forge.diagnostics import Diagnostic, Severity
 from .base import CanonValidator
 from .canon_law import CanonLawValidator
 from .canon_rules import CanonRulesValidator
+from .character_lifecycle import CharacterLifecycleValidator
 from .context import ValidationContext
+from .cross_book_consistency import CrossBookConsistencyValidator
+from .cross_reference_integrity import CrossReferenceIntegrityValidator
+from .duplicate_concept import DuplicateConceptValidator
 from .descriptor import ValidatorDescriptor
 from .duplicate_id import DuplicateIdValidator
 from .duplicate_slug import DuplicateSlugValidator
@@ -38,7 +42,11 @@ __all__ = [
     "CanonValidationRunner",
     "CanonValidator",
     "CanonValidatorRegistry",
+    "CharacterLifecycleValidator",
+    "CrossBookConsistencyValidator",
+    "CrossReferenceIntegrityValidator",
     "Diagnostic",
+    "DuplicateConceptValidator",
     "DuplicateIdValidator",
     "DuplicateSlugValidator",
     "DuplicateValidatorIdError",

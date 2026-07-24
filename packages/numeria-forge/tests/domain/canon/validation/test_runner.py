@@ -81,7 +81,7 @@ def test_run_populates_validator_summaries_for_every_default_validator(
 
     report = CanonValidationRunner().run(tmp_path)
 
-    assert len(report.validator_summaries) == 16
+    assert len(report.validator_summaries) == 20
     ids = {s.id for s in report.validator_summaries}
     assert "canon.schema" in ids
     assert "canon.semantics.story-structure" in ids

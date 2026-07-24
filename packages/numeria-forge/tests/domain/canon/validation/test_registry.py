@@ -2,7 +2,10 @@
 validators as a literal tuple; the "Canon Validator Registry" follow-up
 replaced that tuple with `CanonValidatorRegistry` and promoted
 `StoryValidator` (previously opt-in) into the default set too, making
-16. `create_default_canon_validators()` is kept as a thin,
+16. v0.33.0 ("Validation Hardening") added four more --
+`CrossReferenceIntegrityValidator`, `CrossBookConsistencyValidator`,
+`CharacterLifecycleValidator`, `DuplicateConceptValidator` -- making
+20. `create_default_canon_validators()` is kept as a thin,
 backward-compatible wrapper -- these tests pin both the old contract
 (still 100% working) and the new registry surface (categories,
 descriptors, selective `active_pipeline`).
@@ -31,19 +34,23 @@ EXPECTED_IDS = {
     "canon.relationships",
     "canon.business-rules",
     "canon.semantic",
+    "canon.cross-reference-integrity",
+    "canon.cross-book-consistency",
     "canon.semantics.dependency-cycle",
     "canon.semantics.orphaned-entity",
     "canon.semantics.invalid-learning-path",
     "canon.lessons.orphan",
     "canon.illustration.missing",
     "canon.semantics.story-structure",
+    "canon.character-lifecycle",
+    "canon.duplicate-concept",
 }
 
 
-def test_default_validators_are_exactly_the_expected_sixteen() -> None:
+def test_default_validators_are_exactly_the_expected_twenty() -> None:
     validators = create_default_canon_validators()
 
-    assert len(validators) == 16
+    assert len(validators) == 20
     assert {v.name for v in validators} == EXPECTED_IDS
 
 
@@ -65,17 +72,17 @@ def test_default_registry_descriptor_ids_match_validator_names() -> None:
         assert descriptor.build().name == descriptor.id
 
 
-def test_categories_partition_all_sixteen_validators() -> None:
+def test_categories_partition_all_twenty_validators() -> None:
     registry = build_default_registry()
 
     structural = registry.by_category("structural")
     educational = registry.by_category("educational")
     creative = registry.by_category("creative")
 
-    assert len(structural) == 10
+    assert len(structural) == 12
     assert len(educational) == 4
-    assert len(creative) == 2
-    assert len(structural) + len(educational) + len(creative) == 16
+    assert len(creative) == 4
+    assert len(structural) + len(educational) + len(creative) == 20
 
 
 def test_story_validator_is_now_default_enabled() -> None:
@@ -105,7 +112,7 @@ def test_active_pipeline_exclude() -> None:
     )
 
     assert "canon.semantics.story-structure" not in {v.name for v in pipeline}
-    assert len(pipeline) == 15
+    assert len(pipeline) == 19
 
 
 def test_active_pipeline_include_adds_a_non_default_validator() -> None:

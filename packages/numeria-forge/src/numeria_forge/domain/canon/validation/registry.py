@@ -14,6 +14,13 @@ pipeline-shaped order as before, and is now implemented as
 `build_default_registry().active_pipeline()` instead of a literal
 tuple.
 
+v0.33.0 ("Validation Hardening") adds four more --
+`CrossReferenceIntegrityValidator`, `CrossBookConsistencyValidator`,
+`CharacterLifecycleValidator`, `DuplicateConceptValidator` -- bringing
+the default set to twenty. See
+`docs/architecture/VALIDATION_HARDENING.md` for what each one checks
+and why.
+
 Not named `ValidatorRegistry`: `numeria_forge.domain.validators.registry`
 already defines a class with that exact name, for a completely
 unrelated, pre-existing "Forge extensions" concept (plain
@@ -157,16 +164,30 @@ def _stable_topological_order(
 
 
 def build_default_registry() -> CanonValidatorRegistry:
-    """The registry Forge ships with: sixteen validators (all fifteen
-    from v0.21.0's initial "Canon Validator" pass, plus `StoryValidator`
-    -- previously opt-in, promoted to `default_enabled` here now that
-    it's registered with the rest rather than living as a separate,
-    undiscoverable opt-in special case). See
-    `docs/architecture/CANON_VALIDATOR.md` for the category reasoning.
+    """The registry Forge ships with: twenty validators (the sixteen
+    from v0.21.0/v0.32.0 -- fifteen from v0.21.0's initial "Canon
+    Validator" pass, plus `StoryValidator`, previously opt-in, promoted
+    to `default_enabled` -- plus four more added in v0.33.0's
+    "Validation Hardening" pass). See
+    `docs/architecture/CANON_VALIDATOR.md` for the category reasoning
+    and `docs/architecture/VALIDATION_HARDENING.md` for the v0.33.0
+    additions.
     """
 
     from numeria_forge.domain.canon.validation.canon_law import CanonLawValidator
     from numeria_forge.domain.canon.validation.canon_rules import CanonRulesValidator
+    from numeria_forge.domain.canon.validation.character_lifecycle import (
+        CharacterLifecycleValidator,
+    )
+    from numeria_forge.domain.canon.validation.cross_book_consistency import (
+        CrossBookConsistencyValidator,
+    )
+    from numeria_forge.domain.canon.validation.cross_reference_integrity import (
+        CrossReferenceIntegrityValidator,
+    )
+    from numeria_forge.domain.canon.validation.duplicate_concept import (
+        DuplicateConceptValidator,
+    )
     from numeria_forge.domain.canon.validation.duplicate_id import DuplicateIdValidator
     from numeria_forge.domain.canon.validation.duplicate_slug import (
         DuplicateSlugValidator,
@@ -209,6 +230,16 @@ def build_default_registry() -> CanonValidatorRegistry:
         ("canon.relationships", "Relationship Integrity", RelationshipValidator),
         ("canon.business-rules", "Business Rules", CanonRulesValidator),
         ("canon.semantic", "Semantic Rules", SemanticValidator),
+        (
+            "canon.cross-reference-integrity",
+            "Cross-Reference Integrity",
+            CrossReferenceIntegrityValidator,
+        ),
+        (
+            "canon.cross-book-consistency",
+            "Cross-Book Consistency",
+            CrossBookConsistencyValidator,
+        ),
     )
 
     for validator_id, name, validator_class in structural:
@@ -253,6 +284,16 @@ def build_default_registry() -> CanonValidatorRegistry:
     creative = (
         ("canon.illustration.missing", "Illustration", IllustrationValidator),
         ("canon.semantics.story-structure", "Story Structure", StoryValidator),
+        (
+            "canon.character-lifecycle",
+            "Character Lifecycle",
+            CharacterLifecycleValidator,
+        ),
+        (
+            "canon.duplicate-concept",
+            "Duplicate Concept",
+            DuplicateConceptValidator,
+        ),
     )
 
     for validator_id, name, validator_class in creative:
