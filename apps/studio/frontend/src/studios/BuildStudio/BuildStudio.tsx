@@ -27,7 +27,30 @@ import {
 
 import DependencyGraph from "../../components/DependencyGraph";
 
+import BooksTab from "./tabs/BooksTab";
+import CanonDiffTab from "./tabs/CanonDiffTab";
+import GraphExplorerTab from "./tabs/GraphExplorerTab";
+import HistoryTab from "./tabs/HistoryTab";
+import LessonsTab from "./tabs/LessonsTab";
+
 import "./BuildStudio.css";
+
+type BuildStudioTab =
+  | "overview"
+  | "books"
+  | "lessons"
+  | "graph"
+  | "history"
+  | "canon-diff";
+
+const TABS: { id: BuildStudioTab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "books", label: "Books" },
+  { id: "lessons", label: "Lessons" },
+  { id: "graph", label: "Knowledge Graph" },
+  { id: "history", label: "History" },
+  { id: "canon-diff", label: "Canon Diff" },
+];
 
 function severityTone(
   severity: "info" | "warning" | "error",
@@ -62,6 +85,8 @@ export default function BuildStudio() {
   const [compiling, setCompiling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<BuildStudioTab>("overview");
 
   const [selectedEntityId, setSelectedEntityId] = useState("");
   const [dependencyDirection, setDependencyDirection] =
@@ -210,13 +235,32 @@ export default function BuildStudio() {
         </div>
       </header>
 
-      {error && (
+      <div className="build-studio-tabs">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={activeTab === tab.id ? "active" : ""}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "books" && <BooksTab />}
+      {activeTab === "lessons" && <LessonsTab />}
+      {activeTab === "graph" && <GraphExplorerTab />}
+      {activeTab === "history" && <HistoryTab />}
+      {activeTab === "canon-diff" && <CanonDiffTab />}
+
+      {activeTab === "overview" && error && (
         <StatusMessage tone="danger" title="Something went wrong">
           {error}
         </StatusMessage>
       )}
 
-      {loading ? (
+      {activeTab === "overview" && (loading ? (
         <div className="build-studio-loading">
           Loading Forge project…
         </div>
@@ -504,7 +548,7 @@ export default function BuildStudio() {
             )}
           </Card>
         </div>
-      )}
+      ))}
     </div>
   );
 }

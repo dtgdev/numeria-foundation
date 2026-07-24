@@ -26,6 +26,10 @@ version. See `docs/architecture/STUDIO_INTEGRATION.md`.
 
 from __future__ import annotations
 
+import json
+import subprocess
+import uuid
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -96,6 +100,15 @@ class CompilerService:
     def _clear_knowledge_model_cache(cls) -> None:
         cls._cached_knowledge_model.cache_clear()
         cls._cached_knowledge_model_summary.cache_clear()
+
+    def get_knowledge_model(self) -> CanonicalKnowledgeModel:
+        """Public accessor for the same cached knowledge model
+        `get_canon_tree()`/`get_dependency_graph()` already use --
+        v0.32.0 ("Visual Build Explorer") reuses it from
+        `build_explorer_service.py` for books/lessons/full-graph
+        browsing rather than loading a second, independent copy."""
+
+        return self._cached_knowledge_model()
 
     @staticmethod
     @lru_cache(maxsize=1)
@@ -201,6 +214,39 @@ class CompilerService:
             ],
         )
 
+    def get_full_graph(self):
+        """The whole Canon graph -- every non-relationship entity and
+        every edge between them (v0.32.0 -- "Visual Build Explorer":
+        "explore generated knowledge graphs"). Distinct from
+        `get_dependency_graph()`, which is scoped to one entity's
+        ancestors/descendants; this has no root and no direction."""
+
+        from app.models.build_explorer import FullGraphResponse
+
+        model = self._cached_knowledge_model()
+        root = repository_root()
+
+        nodes = [
+            _to_canon_entity(entity, root)
+            for entity in sorted(
+                model.query.non_relationships(), key=lambda e: (e.type, e.id)
+            )
+        ]
+        node_ids = {node.id for node in nodes}
+
+        edges = [
+            DependencyGraphEdge(
+                id=edge.id,
+                type=edge.type,
+                source=edge.source_id,
+                target=edge.target_id,
+            )
+            for edge in sorted(model.graph.edges, key=lambda e: e.id)
+            if edge.source_id in node_ids and edge.target_id in node_ids
+        ]
+
+        return FullGraphResponse(nodes=nodes, edges=edges)
+
     # -- Compile -------------------------------------------------------
 
     def compile(self, *, incremental: bool = False) -> dict:
@@ -216,7 +262,19 @@ class CompilerService:
         # so always refresh the cache after a real compile.
         self._clear_knowledge_model_cache()
 
-        return self._report_payload(result)
+        payload = self._report_payload(result)
+
+        # v0.32.0 -- "Visual Build Explorer": "compare build outputs
+        # across versions". numeria_forge itself has no notion of
+        # compile history -- every build/ write is unconditionally
+        # overwritten (see PublishGeneratedAssetsStage's own
+        # docstring) -- so Studio keeps its own append-only log,
+        # recorded regardless of success/failure (a failed compile is
+        # meaningful history too, same reasoning write_build_reports
+        # already applies to diagnostics.md).
+        self._record_history(payload)
+
+        return payload
 
     def get_report(self) -> dict | None:
         if self._last_result is None:
@@ -263,6 +321,138 @@ class CompilerService:
             loaded=loaded,
             discovery_enabled=True,
         )
+
+    # -- Build history (v0.32.0 -- "Visual Build Explorer") -----------
+
+    @staticmethod
+    def _history_path() -> Path:
+        return repository_root() / "build" / "studio" / "history.jsonl"
+
+    def _record_history(self, report_payload: dict) -> None:
+        path = self._history_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        provenance = report_payload.get("provenance") or {}
+
+        entry = {
+            "id": provenance.get("compilation_id") or str(uuid.uuid4()),
+            "compiled_at": (
+                provenance.get("compiled_at")
+                or datetime.now(timezone.utc).isoformat()
+            ),
+            "success": report_payload["success"],
+            "incremental": report_payload["incremental"],
+            "stages_executed": report_payload["stages_executed"],
+            "duration_seconds": report_payload["duration_seconds"],
+            "error_count": report_payload["error_count"],
+            "warning_count": report_payload["warning_count"],
+            "entity_counts": report_payload["entity_counts"],
+            "relationship_count": report_payload["relationship_count"],
+            "affected_entity_count": report_payload["affected_entity_count"],
+            "git_commit": _current_git_commit(repository_root()),
+        }
+
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+
+    def list_history(self, *, limit: int = 50):
+        from app.models.build_explorer import BuildHistoryEntry
+
+        path = self._history_path()
+
+        if not path.is_file():
+            return []
+
+        entries: list[BuildHistoryEntry] = []
+
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+
+            if not line:
+                continue
+
+            try:
+                entries.append(BuildHistoryEntry(**json.loads(line)))
+            except (json.JSONDecodeError, TypeError, ValueError):
+                # A corrupt/partial line (e.g. a process killed
+                # mid-write) is skipped, not fatal to the whole
+                # listing -- this file is Studio's own append-only
+                # log, not hand-authored Canon content.
+                continue
+
+        entries.sort(key=lambda entry: entry.compiled_at, reverse=True)
+
+        return entries[:limit]
+
+    def compare_history(self, from_id: str, to_id: str):
+        from app.models.build_explorer import (
+            BuildHistoryComparison,
+            BuildHistoryDelta,
+        )
+
+        entries = {entry.id: entry for entry in self.list_history(limit=1000)}
+        before = entries.get(from_id)
+        after = entries.get(to_id)
+
+        if before is None or after is None:
+            return None
+
+        deltas: list[BuildHistoryDelta] = []
+
+        for field_name in (
+            "success",
+            "incremental",
+            "stages_executed",
+            "duration_seconds",
+            "error_count",
+            "warning_count",
+            "relationship_count",
+            "affected_entity_count",
+        ):
+            before_value = getattr(before, field_name)
+            after_value = getattr(after, field_name)
+
+            if before_value != after_value:
+                deltas.append(
+                    BuildHistoryDelta(
+                        field=field_name, before=before_value, after=after_value
+                    )
+                )
+
+        entity_types = set(before.entity_counts) | set(after.entity_counts)
+
+        for entity_type in sorted(entity_types):
+            before_count = before.entity_counts.get(entity_type, 0)
+            after_count = after.entity_counts.get(entity_type, 0)
+
+            if before_count != after_count:
+                deltas.append(
+                    BuildHistoryDelta(
+                        field=f"entity_counts.{entity_type}",
+                        before=before_count,
+                        after=after_count,
+                    )
+                )
+
+        return BuildHistoryComparison(before=before, after=after, deltas=deltas)
+
+
+def _current_git_commit(root: Path) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+    if result.returncode != 0:
+        return None
+
+    return result.stdout.strip() or None
 
 
 def _to_canon_entity(entity: ForgeCanonEntity, root: Path) -> CanonEntity:
