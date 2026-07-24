@@ -42,10 +42,41 @@ What this does *not* handle (deliberately, matching this session's
 depends on regenerating an entity that no longer exists, and anything
 that referenced it must have had the connecting relationship entity
 also removed in the same edit, which step 3 above already accounts
-for via that relationship's previous endpoints. Stale `build/` output
-for a removed entity's own former artifacts is not deleted -- the
-same pre-existing, already-documented gap `governance/COMPILER_LAWS.md`
-notes for `build/` in general (never cleared, only overwritten).
+for via that relationship's previous endpoints.
+
+v0.34.0 -- "Incremental Compilation Completion" closes the "stale
+`build/` output for a removed entity is not deleted" gap this
+docstring used to end on. `IncrementalState` now also persists
+`entity_destinations` (entity id -> the build/-relative destination
+paths that entity's own artifacts were written to) and
+`grade_bands` (the set of grade bands discovered among Lesson entities
+this compile -- see `CompileCurriculumStage`, whose curriculum plan
+artifacts belong to a whole band rather than one entity, and are
+tracked under a synthetic `__grade_band__:<band>` pseudo-id in
+`entity_destinations` for exactly this reason). `plan_incremental_compile`
+now also returns `stale_destinations`: every destination path
+`FoundationCompiler` should delete this run -- one entity's former
+artifacts for each entity in `removed`, plus one grade band's former
+curriculum artifacts for each band that has disappeared entirely
+(every Lesson that used to declare it was removed or changed away
+from it).
+
+Still deliberately scoped, not fully general: a *rename* (an entity
+whose id stays the same but whose `slug`/`title` changes, changing its
+own destination folder name) is not detected as needing invalidation
+of its *old* folder -- the new state's `entity_destinations` simply
+overwrites that entity's entry with its freshly-rendered destinations,
+so the old folder is orphaned exactly like it always has been.
+Likewise, removing one Lesson from a grade band that still has other
+Lessons remaining does not retrigger that band's regeneration unless
+one of the *surviving* Lessons also happens to be independently
+affected -- true band-membership-diff tracking (not just "did the
+band disappear entirely") is real, valuable future work, but a
+heavier mechanism than this version's scoped core. Both boundaries are
+the direct descendants of this same module's original, narrower
+"stale output for a removed entity is not deleted" gap -- extending
+the explanation to cover them is the same reasoning applied
+consistently, not a new exception.
 """
 
 from __future__ import annotations
@@ -70,6 +101,13 @@ STATE_FILENAME = ".forge-incremental-state.json"
 STATE_SCHEMA = "numeria.incremental-state.v1"
 
 
+#: Prefix marking a synthetic pseudo-id in `IncrementalState.entity_destinations`
+#: for artifacts that belong to a whole grade band (CompileCurriculumStage's
+#: curriculum-plan.md/.yaml) rather than to any single entity -- see
+#: the module docstring's v0.34.0 section.
+GRADE_BAND_PSEUDO_ID_PREFIX = "__grade_band__:"
+
+
 @dataclass(frozen=True, slots=True)
 class IncrementalState:
     """One compile's worth of change-detection state, persisted to
@@ -83,6 +121,18 @@ class IncrementalState:
     #: information only exists in the previous state, not the current
     #: Canon.
     relationship_endpoints: dict[str, tuple[str, str]] = field(default_factory=dict)
+    #: v0.34.0 -- "Incremental Compilation Completion". Entity id (or
+    #: a `GRADE_BAND_PSEUDO_ID_PREFIX`-prefixed band name) -> the
+    #: build/-relative destination paths its artifacts were written to
+    #: as of this compile. The one piece of state that makes artifact
+    #: invalidation possible: when an entity/band disappears, this is
+    #: the only place its former destinations are still recorded.
+    entity_destinations: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: v0.34.0. Every grade band discovered among Lesson entities this
+    #: compile -- diffed against the previous compile's set to detect
+    #: a band that has disappeared entirely (every Lesson that used to
+    #: declare it was removed or changed away from it).
+    grade_bands: frozenset[str] = field(default_factory=frozenset)
 
     def to_dict(self) -> dict:
         return {
@@ -93,6 +143,11 @@ class IncrementalState:
                 rel_id: list(endpoints)
                 for rel_id, endpoints in sorted(self.relationship_endpoints.items())
             },
+            "entity_destinations": {
+                entity_id: sorted(destinations)
+                for entity_id, destinations in sorted(self.entity_destinations.items())
+            },
+            "grade_bands": sorted(self.grade_bands),
         }
 
     @classmethod
@@ -104,6 +159,13 @@ class IncrementalState:
                 rel_id: (endpoints[0], endpoints[1])
                 for rel_id, endpoints in data.get("relationship_endpoints", {}).items()
             },
+            entity_destinations={
+                entity_id: tuple(destinations)
+                for entity_id, destinations in data.get(
+                    "entity_destinations", {}
+                ).items()
+            },
+            grade_bands=frozenset(data.get("grade_bands", ())),
         )
 
 
@@ -127,10 +189,35 @@ class IncrementalPlan:
     changed_count: int = 0
     removed_count: int = 0
 
+    #: v0.34.0. The actual removed entity ids (previously only exposed
+    #: as `removed_count`) -- `FoundationCompiler` needs these to look
+    #: up each removed entity's former destinations in `previous_state`
+    #: for artifact invalidation.
+    removed_entity_ids: frozenset[str] = field(default_factory=frozenset)
+
     #: This run's freshly-computed state -- always present, so the
     #: caller can persist it after a successful compile regardless of
-    #: whether this run itself was able to filter anything.
+    #: whether this run itself was able to filter anything. Note this
+    #: is the *pre-generation* snapshot (hashes + grade_bands only,
+    #: computed before any stage renders anything) -- `entity_destinations`
+    #: is always empty here; see `finalize_incremental_state`, which
+    #: `FoundationCompiler` calls after generation to build the state
+    #: that actually gets persisted.
     current_state: IncrementalState | None = None
+
+    #: v0.34.0. The previous compile's state, if one was found and
+    #: trusted (None on the first-ever incremental compile or a
+    #: forge_version mismatch, matching `is_incremental`) -- kept so
+    #: `finalize_incremental_state` doesn't need to reload it from disk
+    #: a second time.
+    previous_state: IncrementalState | None = None
+
+    #: v0.34.0. build/-relative destination paths `FoundationCompiler`
+    #: should delete this run -- computed from `previous_state`, so
+    #: this is populated even though generation (which would actually
+    #: create fresh files at some of these same-looking paths for
+    #: entities that still exist) hasn't run yet.
+    stale_destinations: tuple[str, ...] = ()
 
 
 def _hash_entity(entity: CanonEntity) -> str:
@@ -148,10 +235,19 @@ def _hash_entity(entity: CanonEntity) -> str:
 def compute_state(canon: Canon, forge_version: str) -> IncrementalState:
     """This compile's content-hash snapshot of every entity in `canon`
     (relationships included -- see module docstring for why their
-    endpoints, not their own hash, are what matters downstream)."""
+    endpoints, not their own hash, are what matters downstream).
+
+    `entity_destinations` is deliberately left empty here -- this
+    function runs *before* generation, so this compile's actual
+    destinations don't exist yet. `grade_bands` (v0.34.0), unlike
+    destinations, needs no generation step to know -- it's a plain
+    read of each Lesson's own `grade_band` field, same as
+    `CompileCurriculumStage`'s own `_discover_grade_bands`.
+    """
 
     entity_hashes: dict[str, str] = {}
     relationship_endpoints: dict[str, tuple[str, str]] = {}
+    grade_bands: set[str] = set()
 
     for entity in canon.entities.values():
         entity_hashes[entity.id] = _hash_entity(entity)
@@ -160,11 +256,16 @@ def compute_state(canon: Canon, forge_version: str) -> IncrementalState:
             endpoints = _relationship_endpoints(entity)
             if endpoints is not None:
                 relationship_endpoints[entity.id] = endpoints
+        elif entity.type == "Lesson":
+            grade_band = entity.get("grade_band")
+            if isinstance(grade_band, str) and grade_band:
+                grade_bands.add(grade_band)
 
     return IncrementalState(
         forge_version=forge_version,
         entity_hashes=entity_hashes,
         relationship_endpoints=relationship_endpoints,
+        grade_bands=frozenset(grade_bands),
     )
 
 
@@ -336,11 +437,100 @@ def plan_incremental_compile(
 
     affected = expand_affected(directly_changed, query)
 
+    stale_destinations = _stale_destinations(
+        previous_state=previous_state,
+        current_grade_bands=current_state.grade_bands,
+        removed_entity_ids=removed,
+    )
+
     return IncrementalPlan(
         is_incremental=True,
         affected_entity_ids=affected,
         added_count=len(added),
         changed_count=len(changed),
         removed_count=len(removed),
+        removed_entity_ids=removed,
         current_state=current_state,
+        previous_state=previous_state,
+        stale_destinations=stale_destinations,
+    )
+
+
+def _stale_destinations(
+    *,
+    previous_state: IncrementalState,
+    current_grade_bands: frozenset[str],
+    removed_entity_ids: frozenset[str],
+) -> tuple[str, ...]:
+    """build/-relative destination paths that no longer have an owner
+    as of this compile (v0.34.0 -- "Incremental Compilation
+    Completion"): every destination a now-removed entity used to own,
+    plus every destination a now-vanished grade band's curriculum plan
+    used to own (see `GRADE_BAND_PSEUDO_ID_PREFIX`). Both are looked
+    up in `previous_state` -- the only place this information still
+    exists, since the removed entity/band is gone from the current
+    Canon by definition.
+    """
+
+    stale: set[str] = set()
+
+    for entity_id in removed_entity_ids:
+        stale.update(previous_state.entity_destinations.get(entity_id, ()))
+
+    vanished_bands = previous_state.grade_bands - current_grade_bands
+
+    for grade_band in vanished_bands:
+        pseudo_id = f"{GRADE_BAND_PSEUDO_ID_PREFIX}{grade_band}"
+        stale.update(previous_state.entity_destinations.get(pseudo_id, ()))
+
+    return tuple(sorted(stale))
+
+
+def finalize_incremental_state(
+    plan: IncrementalPlan, entity_destinations: dict[str, list[str]]
+) -> IncrementalState:
+    """The state to actually persist after a successful compile
+    (v0.34.0). `plan.current_state` is only a pre-generation snapshot
+    (hashes + grade_bands, no destinations -- generation hasn't run
+    yet when `plan_incremental_compile` builds it). This merges in
+    what generation actually produced: every entity/band regenerated
+    this run gets `entity_destinations`' fresh entry; everything else
+    carries its destinations forward unchanged from `plan.previous_state`
+    (their files are still sitting on disk, untouched, exactly where
+    the previous compile left them); anything removed this run (entity
+    or vanished grade band) is dropped, since `stale_destinations`
+    already deleted those files.
+    """
+
+    base = plan.current_state
+
+    if base is None:
+        raise ValueError(
+            "finalize_incremental_state requires plan.current_state "
+            "(always set by plan_incremental_compile)."
+        )
+
+    if plan.previous_state is None:
+        merged = {
+            entity_id: tuple(destinations)
+            for entity_id, destinations in entity_destinations.items()
+        }
+    else:
+        merged = dict(plan.previous_state.entity_destinations)
+
+        for entity_id in plan.removed_entity_ids:
+            merged.pop(entity_id, None)
+
+        for grade_band in plan.previous_state.grade_bands - base.grade_bands:
+            merged.pop(f"{GRADE_BAND_PSEUDO_ID_PREFIX}{grade_band}", None)
+
+        for entity_id, destinations in entity_destinations.items():
+            merged[entity_id] = tuple(destinations)
+
+    return IncrementalState(
+        forge_version=base.forge_version,
+        entity_hashes=base.entity_hashes,
+        relationship_endpoints=base.relationship_endpoints,
+        entity_destinations=merged,
+        grade_bands=base.grade_bands,
     )

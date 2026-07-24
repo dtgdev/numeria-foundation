@@ -192,28 +192,41 @@ class CompileLessonsStage(CompilerStage):
 
             template_context = _template_context(compiled)
 
+            entity_destination_paths: list[str] = []
+
             for artifact_name in ("lesson_body", "teacher_guide"):
                 definition = self._registry.lookup(artifact_name)
                 content = self._renderer.render(definition.template, template_context)
+                destination = destination_root / definition.default_destination
 
                 context.generated_assets.append(
                     Artifact(
-                        destination=destination_root / definition.default_destination,
+                        destination=destination,
                         content=content,
                         media_type=definition.media_type,
                     )
                 )
+                entity_destination_paths.append(str(destination))
 
             metadata_content = yaml.safe_dump(
                 _metadata_dict(compiled), sort_keys=False
             )
+            metadata_destination = destination_root / "metadata.yaml"
 
             context.generated_assets.append(
                 Artifact(
-                    destination=destination_root / "metadata.yaml",
+                    destination=metadata_destination,
                     content=metadata_content,
                     media_type="application/yaml",
                 )
+            )
+            entity_destination_paths.append(str(metadata_destination))
+
+            # v0.34.0 -- "Incremental Compilation Completion": see
+            # GenerateMissingAssetsStage's identical addition and
+            # `numeria_forge.compiler.incremental.finalize_incremental_state`.
+            context.entity_destinations.setdefault(entity.id, []).extend(
+                entity_destination_paths
             )
 
         context.diagnostics.extend(new_diagnostics)

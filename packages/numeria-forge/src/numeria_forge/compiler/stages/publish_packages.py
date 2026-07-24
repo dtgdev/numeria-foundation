@@ -28,6 +28,15 @@ and passes `context.knowledge_model.query` into `PackagePlanner.plan()`
 instead of `context.loaded_canon` directly -- the same change
 `GenerateMissingAssetsStage` gets in the same release. See
 `docs/architecture/ROADMAP_GAP_ANALYSIS.md`.
+
+v0.34.0 -- "Incremental Compilation Completion": passes
+`context.incremental_affected_entity_ids` through to
+`PackageExecutor.execute()` unchanged -- planning (which entities
+*would* be selected) always runs in full regardless, only execution
+(actually calling each publisher) is filtered. See
+`PackageExecutor`'s own module docstring for exactly how per-entity
+vs. per-package publishers are each affected, and for why artifact
+invalidation isn't covered here.
 """
 
 from __future__ import annotations
@@ -82,8 +91,14 @@ class PublishPackagesStage(CompilerStage):
         definitions_by_name = {definition.name: definition for definition in self._packages}
         results: list[PackageResult] = []
 
+        affected_ids = context.incremental_affected_entity_ids
+
         for plan in planning.plans:
-            result = self._executor.execute(plan, output_root=self._output_root)
+            result = self._executor.execute(
+                plan,
+                output_root=self._output_root,
+                affected_entity_ids=affected_ids,
+            )
             results.append(result)
             # Execution-time diagnostics only (PKG009/010/011) --
             # planning-time diagnostics for this same package (if any,

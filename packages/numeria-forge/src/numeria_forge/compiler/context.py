@@ -81,6 +81,21 @@ class CompilerContext:
     # entities not in this set. See `numeria_forge.compiler.incremental`.
     incremental_affected_entity_ids: frozenset[str] | None = None
 
+    # Populated by GenerateMissingAssetsStage / CompileLessonsStage /
+    # CompileCurriculumStage as they queue artifacts into
+    # `generated_assets` (v0.34.0 -- "Incremental Compilation
+    # Completion"). Maps entity id (or, for CompileCurriculumStage's
+    # whole-band artifacts, a `GRADE_BAND_PSEUDO_ID_PREFIX`-prefixed
+    # pseudo-id -- see `numeria_forge.compiler.incremental`) to every
+    # build/-relative destination path produced for it this run. Used
+    # by `FoundationCompiler` to build the next `IncrementalState` via
+    # `finalize_incremental_state`, so a future compile can find and
+    # delete an entity's stale output after it's removed. Always
+    # populated during generation, even on a non-incremental compile --
+    # cheap to collect and it's what makes the *next* compile able to
+    # go incremental with a complete destinations baseline.
+    entity_destinations: dict[str, list[str]] = field(default_factory=dict)
+
     # Populated by FoundationCompiler.compile() (v0.28.0 -- "Extension
     # System"): the names of every extension that was successfully
     # discovered/registered for this compile, in the order

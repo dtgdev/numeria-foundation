@@ -7,6 +7,21 @@ once per selected entity (stable id order, from `PackageSelector`), a
 `"per-package"` publisher runs once over every selected entity at
 once -- see `ResolvedPublisher.granularity`.
 
+v0.34.0 -- "Incremental Compilation Completion": `execute()` takes an
+optional `affected_entity_ids`. A `"per-entity"` publisher skips any
+entity not in that set -- unlike `GenerateMissingAssetsStage`, calling
+a publisher *is* the write (`resolved.publisher.publish()` writes the
+file directly, there's no separate queue-then-publish step here), so
+skipping means never calling it, not filtering a queue afterward. A
+`"per-package"` publisher still runs whenever *any* of the plan's
+selected entities is affected -- it aggregates across all of them, the
+same reasoning `CompileCurriculumStage` applies per grade band.
+Artifact invalidation (deleting a removed entity's former package
+output) is deliberately not covered here -- the real `numeria.yaml`
+in this Foundation declares zero packages today (`publishing.packages`
+is empty), so there is no real data to design or verify that against;
+see `docs/architecture/INCREMENTAL_COMPILATION.md`.
+
 Two diagnostics from the spec's table are checked here, since they
 depend on what a publisher actually produced and can't be known before
 it runs:
@@ -61,11 +76,26 @@ class _RunOutcome:
 class PackageExecutor:
     """Execute one `PackagePlan`, honoring its `PackagePolicy.on_error`."""
 
-    def execute(self, plan: PackagePlan, *, output_root: Path) -> PackageResult:
+    def execute(
+        self,
+        plan: PackagePlan,
+        *,
+        output_root: Path,
+        affected_entity_ids: frozenset[str] | None = None,
+    ) -> PackageResult:
         diagnostics: list[Diagnostic] = []
         artifacts: list[ArtifactRecord] = []
         had_failure = False
         stopped_early = False
+
+        # v0.34.0: whether the "per-package" (aggregate) publishers
+        # below should run at all this compile -- None means no
+        # filtering (every compile before this version, and every
+        # non-incremental compile since); otherwise, only when at
+        # least one of this plan's own selected entities changed.
+        package_is_affected = affected_entity_ids is None or any(
+            entity.id in affected_entity_ids for entity in plan.selected_entities
+        )
 
         # Every builtin publisher already creates its own destination's
         # parent directory before writing, but a package's output
@@ -82,6 +112,15 @@ class PackageExecutor:
                 for entity in plan.selected_entities:
                     if stopped_early:
                         break
+
+                    if (
+                        affected_entity_ids is not None
+                        and entity.id not in affected_entity_ids
+                    ):
+                        # v0.34.0: unaffected -- this entity's package
+                        # output is already current, skip re-publishing it.
+                        continue
+
                     outcome = self._run_one(resolved, entity, plan, output_root)
                     diagnostics.extend(outcome.diagnostics)
                     if outcome.record is not None:
@@ -90,7 +129,7 @@ class PackageExecutor:
                         had_failure = True
                         if plan.definition.policy.stops_on_first_failure:
                             stopped_early = True
-            else:  # "per-package"
+            elif package_is_affected:  # "per-package"
                 outcome = self._run_one(
                     resolved, plan.selected_entities, plan, output_root
                 )

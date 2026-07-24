@@ -2,6 +2,20 @@
 `curriculum-plan.md` and `curriculum-plan.yaml` (v0.22.0 -- "Curriculum
 Compiler, scoped core").
 
+v0.34.0 -- "Incremental Compilation Completion": unlike
+`GenerateMissingAssetsStage`/`CompileLessonsStage`, a single entity id
+can't be checked against `context.incremental_affected_entity_ids`
+directly here -- a curriculum plan aggregates an entire grade band's
+worth of Lessons into one artifact, so a Lesson elsewhere in the same
+band changing (even one whose own id isn't otherwise "affected") can
+still change that band's sequencing/pacing output. The check is
+therefore band-level: a band is regenerated when
+`incremental_affected_entity_ids` is None (no filtering -- every
+compile before v0.27.0 and every non-incremental compile since), or
+when at least one of *that band's own Lesson ids* is in the affected
+set. Diagnostics are, as before, always fully recomputed regardless --
+only the render-and-queue step is skipped.
+
     Canon
       |
       v
@@ -55,6 +69,7 @@ from typing import Any
 import yaml
 
 from numeria_forge.compiler.context import CompilerContext
+from numeria_forge.compiler.incremental import GRADE_BAND_PSEUDO_ID_PREFIX
 from numeria_forge.compiler.stage import CompilerStage
 from numeria_forge.curriculum.model import CurriculumPlan
 from numeria_forge.curriculum.planner import CurriculumPlanner
@@ -189,6 +204,8 @@ class CompileCurriculumStage(CompilerStage):
         grade_bands = _discover_grade_bands(query.entities_of_type("Lesson"))
         new_diagnostics: list[Diagnostic] = []
 
+        affected_ids = context.incremental_affected_entity_ids
+
         for grade_band in grade_bands:
             plan = self._planner.plan(query, topological_order, grade_band)
             new_diagnostics.extend(plan.diagnostics)
@@ -202,11 +219,27 @@ class CompileCurriculumStage(CompilerStage):
                 # still surface above, failing the build.
                 continue
 
+            if affected_ids is not None:
+                band_lesson_ids = {
+                    lesson.id for lesson in query.entities_of_type("Lesson")
+                    if lesson.get("grade_band") == grade_band
+                }
+
+                if band_lesson_ids.isdisjoint(affected_ids):
+                    # v0.34.0: unaffected -- no Lesson in this band
+                    # changed, so this band's sequencing/pacing output
+                    # can't have changed either. Diagnostics above
+                    # were still fully recomputed.
+                    continue
+
             destination_root = Path(CURRICULUM_BUCKET) / _slugify(grade_band)
+
+            markdown_destination = destination_root / "curriculum-plan.md"
+            yaml_destination = destination_root / "curriculum-plan.yaml"
 
             context.generated_assets.append(
                 Artifact(
-                    destination=destination_root / "curriculum-plan.md",
+                    destination=markdown_destination,
                     content=_format_plan_markdown(plan),
                     media_type="text/markdown",
                 )
@@ -214,10 +247,21 @@ class CompileCurriculumStage(CompilerStage):
 
             context.generated_assets.append(
                 Artifact(
-                    destination=destination_root / "curriculum-plan.yaml",
+                    destination=yaml_destination,
                     content=yaml.safe_dump(_plan_dict(plan), sort_keys=False),
                     media_type="application/yaml",
                 )
+            )
+
+            # v0.34.0 -- "Incremental Compilation Completion": these
+            # two artifacts belong to the whole band, not to any one
+            # Lesson, so they're tracked under a synthetic
+            # GRADE_BAND_PSEUDO_ID_PREFIX-prefixed pseudo-id rather
+            # than any Lesson's own id -- see
+            # `numeria_forge.compiler.incremental`'s module docstring.
+            pseudo_id = f"{GRADE_BAND_PSEUDO_ID_PREFIX}{grade_band}"
+            context.entity_destinations.setdefault(pseudo_id, []).extend(
+                [str(markdown_destination), str(yaml_destination)]
             )
 
         context.diagnostics.extend(new_diagnostics)

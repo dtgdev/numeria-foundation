@@ -38,6 +38,11 @@ into `context.generated_assets`, so `PublishGeneratedAssetsStage`
 never rewrites its already-current `build/` output. This stage has no
 diagnostic logic of its own, so skipping unaffected entities loses
 nothing -- see `numeria_forge.compiler.incremental`.
+
+v0.34.0: every entity actually rendered also has its destinations
+recorded into `context.entity_destinations`, regardless of whether
+this compile is incremental -- see that field's docstring on
+`CompilerContext`.
 """
 
 from __future__ import annotations
@@ -150,6 +155,15 @@ class GenerateMissingAssetsStage(CompilerStage):
 
                 context.generated_assets.append(
                     Artifact(destination=destination, content=content)
+                )
+
+                # v0.34.0 -- "Incremental Compilation Completion":
+                # record this entity's own destinations so a future
+                # compile can find and delete them if this entity is
+                # later removed. See
+                # `numeria_forge.compiler.incremental.finalize_incremental_state`.
+                context.entity_destinations.setdefault(entity.id, []).append(
+                    str(destination)
                 )
 
         return context

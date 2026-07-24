@@ -825,17 +825,23 @@ Runs the full pipeline (`FoundationCompiler().compile(target)`) against
 `result.report.to_json()`. Exits with code 1 if `result.success` is
 `False`.
 
-`--incremental` (v0.27.0 -- "Incremental Compilation") skips
-regenerating output for entities unaffected since the last incremental
-compile -- see `docs/architecture/INCREMENTAL_COMPILATION.md` for the
-full design. Diagnostics are always fully recomputed regardless of
-this flag; only the render-and-write step for
-`GenerateMissingAssetsStage`/`CompileLessonsStage` is conditionally
-skipped. The first `--incremental` run (or the first one after a
-`forge` version change) behaves exactly like a normal compile and
-saves a fresh baseline (`build/.forge-incremental-state.json`) for the
-next run to diff against. Omitting `--incremental` is unchanged from
-every prior version: full regeneration, every entity, every run.
+`--incremental` (v0.27.0 -- "Incremental Compilation"; extended to
+every generating stage in v0.34.0 -- "Incremental Compilation
+Completion") skips regenerating output for entities unaffected since
+the last incremental compile -- see
+`docs/architecture/INCREMENTAL_COMPILATION.md` for the full design.
+Diagnostics are always fully recomputed regardless of this flag; the
+render-and-write step is conditionally skipped for
+`GenerateMissingAssetsStage`/`CompileLessonsStage` (entity-level,
+v0.27.0), `CompileCurriculumStage` (grade-band-level, v0.34.0), and
+`PublishPackagesStage` (per-entity or per-package depending on the
+package's `publish_scope`, v0.34.0). As of v0.34.0, removed entities'
+stale `build/` output is also deleted, not just left unregenerated.
+The first `--incremental` run (or the first one after a `forge`
+version change) behaves exactly like a normal compile and saves a
+fresh baseline (`build/.forge-incremental-state.json`) for the next
+run to diff against. Omitting `--incremental` is unchanged from every
+prior version: full regeneration, every entity, every run.
 
 Unlike `forge validate`, `compile_command` does not yet have directory-
 resolution smarts (`_resolve_knowledge_root`'s fallback logic): it

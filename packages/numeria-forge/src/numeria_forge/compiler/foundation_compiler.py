@@ -152,6 +152,7 @@ from numeria_forge.compiler.foundation_result import FoundationCompilationResult
 from numeria_forge.compiler.incremental import (
     STATE_FILENAME,
     IncrementalPlan,
+    finalize_incremental_state,
     plan_incremental_compile,
     save_state,
 )
@@ -268,6 +269,19 @@ class FoundationCompiler:
                     else None
                 )
 
+                # v0.34.0 -- "Incremental Compilation Completion":
+                # artifact invalidation. Delete build/ output that no
+                # longer has an owner -- a removed entity's former
+                # artifacts, or a vanished grade band's former
+                # curriculum plan (see `_stale_destinations` in
+                # `numeria_forge.compiler.incremental`). Best-effort,
+                # same as every other incremental-compilation path:
+                # a file that's already gone, or a permissions hiccup,
+                # never turns a compile that would otherwise succeed
+                # into a failure.
+                if incremental_plan is not None:
+                    self._invalidate_stale_artifacts(context, incremental_plan)
+
             self._run_hooks(compiler_hooks, HookPoint.BEFORE_GENERATE, context)
 
             GenerateMissingAssetsStage(template_root).execute(context)
@@ -351,9 +365,21 @@ class FoundationCompiler:
                 and incremental_plan.current_state is not None
                 and context.success
             ):
+                # v0.34.0: persist the *post-generation* state --
+                # `incremental_plan.current_state` alone only has
+                # hashes/grade_bands (computed before generation ran);
+                # `finalize_incremental_state` merges in what
+                # generation actually produced
+                # (`context.entity_destinations`) plus whatever
+                # unaffected entities' destinations carried forward
+                # unchanged from the previous state, so the *next*
+                # incremental compile has a complete destinations
+                # baseline to invalidate against.
                 save_state(
                     context.build_directory / STATE_FILENAME,
-                    incremental_plan.current_state,
+                    finalize_incremental_state(
+                        incremental_plan, context.entity_destinations
+                    ),
                 )
 
         # Fires regardless of context.success -- an extension may
@@ -495,6 +521,44 @@ class FoundationCompiler:
             )
         except Exception:
             return None
+
+    @staticmethod
+    def _invalidate_stale_artifacts(
+        context: CompilerContext, incremental_plan: IncrementalPlan
+    ) -> None:
+        """v0.34.0 -- "Incremental Compilation Completion". Delete
+        every path in `incremental_plan.stale_destinations` (already
+        resolved to build/-relative strings by
+        `numeria_forge.compiler.incremental._stale_destinations`).
+        Best-effort per file: a path that's already gone (e.g. `build/`
+        was wiped since the last compile, the common "give me a clean
+        rebuild" action) or that can't be removed for some other
+        reason is silently skipped rather than failing the compile --
+        the file not existing is, if anything, exactly the outcome
+        this method was trying to achieve.
+        """
+
+        if context.build_directory is None:
+            return
+
+        for destination in incremental_plan.stale_destinations:
+            path = context.build_directory / destination
+
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                continue
+
+            # Best-effort tidiness: an entity/band's destination
+            # folder (e.g. `canon/concept/NUM-CON-000002/`) has no
+            # other purpose once its last file is gone. `rmdir()`
+            # only succeeds on an empty directory, so this is a no-op
+            # (correctly) whenever anything else still lives there --
+            # no need to check emptiness first.
+            try:
+                path.parent.rmdir()
+            except OSError:
+                pass
 
     def _resolve_template_root(self, foundation_root: Path) -> Path:
         if self._template_root is not None:
