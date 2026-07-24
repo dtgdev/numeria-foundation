@@ -98,9 +98,14 @@ and narrative relationships," "expose a stable query API" — lives in
 |---|---|
 | `get(entity_id)` | The full entity behind an id, or `None` |
 | `entities_of_type(type_name)` | Every entity of one Canon type |
+| `non_relationships()` | Every non-relationship entity in the Canon (v0.25.0) |
 | `related(entity_id, relationship_type, direction=)` | Entities directly connected by one relationship type, either direction |
 | `traverse(start_id, types=, direction=, max_depth=)` | Breadth-first walk over one or more relationship types |
 | `prerequisites_of(entity_id)` | Everything transitively required before this entity, nearest first |
+| `dependents(entity_id)` | Everything that transitively requires this entity, nearest first (v0.26.0) |
+| `descendants(entity_id, types=, max_depth=)` | Everything transitively reachable via outgoing edges, any type by default (v0.26.0) |
+| `ancestors(entity_id, types=, max_depth=)` | Everything that transitively points at this entity via incoming edges, any type by default (v0.26.0) |
+| `impact_analysis(entity_id)` | `ancestors()`'s result grouped by entity type -- "what breaks if this changes" (v0.26.0) |
 | `orphaned_entities()` | Every entity touched by zero relationships in either direction (v0.17.0) |
 | `learning_path(entity_id)` | The ordered sequence to learn, prerequisites first, ending with this entity (v0.18.0) |
 | `story_path(scene_id)` | The ordered reading sequence of Scenes, earliest first, ending with this scene (v0.19.0) |
@@ -138,6 +143,54 @@ whether the relationship types involved are declared `acyclic` in the
 ontology: already-visited nodes are never re-queued, so a malformed
 Canon with an actual cycle in a non-acyclic relationship type still
 terminates rather than hanging.
+
+## Unified Semantic API (v0.26.0)
+
+Four more methods, all built entirely on `traverse()` -- no second
+graph engine, no new storage:
+
+* **`dependents(entity_id)`** -- the mirror of `prerequisites_of`.
+  Where `prerequisites_of(X)` answers "what does X need",
+  `dependents(X)` answers "what needs X" -- driven by the same
+  `REQUIRES`/`traversal: "learning"` scoping.
+* **`descendants(entity_id, types=, max_depth=)`** / **`ancestors(entity_id,
+  types=, max_depth=)`** -- named, self-documenting wrappers over
+  `traverse(direction="outgoing")` / `traverse(direction="incoming")`,
+  defaulting to *every* relationship type rather than being scoped to
+  one traversal. `ancestors` is `dependents`' general-purpose
+  counterpart: `ancestors("NUM-CON-000001")` also picks up a Lesson
+  that `TEACHES_CONCEPT` it, which `dependents` (REQUIRES-only) would
+  not.
+* **`impact_analysis(entity_id)`** -- returns an `ImpactAnalysis`
+  (`entity_id`, `affected`, `affected_by_type`, `affected_count`):
+  `ancestors(entity_id)`'s result grouped by `CanonEntity.type`, so
+  "what breaks if I change this Concept" reads as "3 Lessons, 1
+  Curriculum" instead of a flat, uncategorized list.
+
+These close the gap `docs/architecture/ROADMAP_GAP_ANALYSIS.md`'s
+v0.26 section identified: five separate, independently-derived
+dependency-graph checks (`TopologicalOrderStage`, `resolve_lesson`,
+`CurriculumPlanner`'s unfilled-prerequisite warning,
+`DuplicateIdValidator`/`DuplicateSlugValidator`,
+`OrphanedEntityValidator`) existed with no single, general "ask the
+dependency graph a question" entry point to unify them under. Rather
+than force every one of those five into this API (some, like the two
+duplicate-name validators, are Canon-integrity checks with no graph
+traversal to unify, and `TopologicalOrderStage`/the two
+`CanonValidator`s legitimately run before `context.knowledge_model`
+exists in the compile pipeline, so they can't consume it), v0.26.0
+did two concrete things: added the query methods above, and fixed
+`CurriculumPlanner`/`CompileCurriculumStage` -- which, like
+`PackageSelector`/`GenerateMissingAssetsStage` before v0.25.0, still
+took a raw `Canon` parameter alongside `KnowledgeQuery` purely to call
+`canon.by_type("Lesson")` and read `canon.root`. `plan()` now takes
+only `query: KnowledgeQuery`, using `query.entities_of_type("Lesson")`
+and `query.canon.root` instead -- one query surface, the same
+principle v0.25.0 established for packaging.
+
+Exposed over `forge graph query`: `dependents`, `descendants`,
+`ancestors`, and `impact` (see `docs/architecture/FORGE_COMPILER.md`'s
+CLI section, or `forge graph query --help`).
 
 ## Semantic integrity: orphaned entities (v0.17.0)
 

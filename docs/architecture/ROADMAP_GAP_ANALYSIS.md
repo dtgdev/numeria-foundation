@@ -97,6 +97,25 @@ separately. That is a real, bounded change -- not a new layer.
 
 ## v0.26 "Dependency Resolution": also mostly already built
 
+> **Status: shipped as v0.26.0 "Unified Semantic API".** Added four
+> new `KnowledgeQuery` methods (`dependents`, `descendants`,
+> `ancestors`, `impact_analysis`), all built on the existing
+> `traverse()` primitive -- no new graph engine. Of the five
+> pre-existing implementations catalogued below, two
+> (`DuplicateIdValidator`/`DuplicateSlugValidator`) turned out to be
+> Canon-integrity checks with no graph traversal to unify, and three
+> (`TopologicalOrderStage`, `DependencyGraphValidator`,
+> `OrphanedEntityValidator`) legitimately run before
+> `context.knowledge_model` exists in the compile pipeline, so
+> rewriting them to consume `KnowledgeQuery` isn't possible without
+> reordering the pipeline itself -- out of scope here. Also closed a
+> concrete graph-bypass gap found while implementing this:
+> `CurriculumPlanner.plan()` still took a raw `Canon` alongside
+> `KnowledgeQuery`, the same pattern v0.25.0 fixed for
+> `PackageSelector`/`GenerateMissingAssetsStage`. See
+> `docs/architecture/CANONICAL_KNOWLEDGE_MODEL.md`'s "Unified Semantic
+> API" section for the full account.
+
 Checked item by item against existing validators and stages:
 
 | Proposed | Already exists |
@@ -227,9 +246,11 @@ never cleared" known gap. Worth a one-paragraph update to
 1. **v0.25, rescoped -- shipped.** Closed the two graph-bypass gaps
    (`PackageSelector`, `GenerateMissingAssetsStage`) rather than build
    a new layer. Small, bounded, immediately useful.
-2. **v0.26, rescoped**: consolidate the five existing dependency-graph
-   checks behind one queryable surface, rather than build dependency
-   resolution from scratch.
+2. **v0.26, rescoped -- shipped.** Added `dependents`/`descendants`/
+   `ancestors`/`impact_analysis` to `KnowledgeQuery`, and closed
+   `CurriculumPlanner`'s graph-bypass gap. Did not force the three
+   pipeline-order-constrained validators/stages onto the query
+   surface -- see the v0.26 section above for why.
 3. **v0.27, as proposed**: the real, fully-unbuilt, highest-leverage
    feature. Build on the graph traversal that already exists.
 4. **v0.28, rescoped**: wire up the existing (currently dead)

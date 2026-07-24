@@ -6,12 +6,13 @@ See `numeria_forge.knowledge.model` for the full write-up and
 
 from numeria_forge.knowledge.export import to_dict, to_graphml, to_json, to_yaml
 from numeria_forge.knowledge.model import CanonicalKnowledgeModel
-from numeria_forge.knowledge.query import KnowledgeQuery
+from numeria_forge.knowledge.query import ImpactAnalysis, KnowledgeQuery
 from numeria_forge.knowledge.statistics import GraphStatistics
 
 __all__ = [
     "CanonicalKnowledgeModel",
     "GraphStatistics",
+    "ImpactAnalysis",
     "KnowledgeQuery",
     "to_dict",
     "to_graphml",

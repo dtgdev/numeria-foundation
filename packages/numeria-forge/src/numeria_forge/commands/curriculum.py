@@ -88,7 +88,7 @@ def plan_command(
 
     model, topological_order = _model_and_order(path)
     planner = CurriculumPlanner(weekly_minutes=weekly_minutes or DEFAULT_WEEKLY_MINUTES)
-    plan = planner.plan(model.query.canon, model.query, topological_order, grade_band)
+    plan = planner.plan(model.query, topological_order, grade_band)
 
     if as_json:
         console.print_json(

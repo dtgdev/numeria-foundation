@@ -31,6 +31,25 @@ Direction = str  # "outgoing" | "incoming"
 
 
 @dataclass(frozen=True, slots=True)
+class ImpactAnalysis:
+    """What would be directly or transitively affected if one entity
+    changed or were removed (v0.26.0 -- "Unified Semantic API"). A
+    thin, formatted view over `KnowledgeQuery.ancestors()` -- not a
+    new traversal, just `ancestors()`'s result grouped by entity type,
+    since "how many Lessons does this touch vs. how many Concepts"
+    is the question `impact_analysis` exists to answer quickly.
+    """
+
+    entity_id: str
+    affected: tuple[CanonEntity, ...]
+    affected_by_type: dict[str, tuple[CanonEntity, ...]]
+
+    @property
+    def affected_count(self) -> int:
+        return len(self.affected)
+
+
+@dataclass(frozen=True, slots=True)
 class KnowledgeQuery:
     """Query operations over one loaded Canon + its semantic graph."""
 
@@ -203,6 +222,116 @@ class KnowledgeQuery:
         """
 
         return self._predecessors(entity_id, traversal="learning")
+
+    def dependents(self, entity_id: str) -> tuple[CanonEntity, ...]:
+        """Every entity that transitively requires ``entity_id``,
+        nearest first -- the mirror of `prerequisites_of` (v0.26.0 --
+        "Unified Semantic API"). Where `prerequisites_of(X)` answers
+        "everything X needs", `dependents(X)` answers "everything
+        that needs X" -- e.g. `dependents("CON-FUNCTION")` returns
+        every Concept that transitively `REQUIRES` Function, including
+        ones that require it indirectly through a chain of other
+        Concepts. Scoped the same way `prerequisites_of` is: driven by
+        whichever relationship types the ontology marks `acyclic:
+        true` *and* `traversal: "learning"`; returns an empty tuple if
+        none are declared.
+        """
+
+        acyclic_types = self.ontology.acyclic_type_names(traversal="learning")
+
+        if not acyclic_types:
+            return ()
+
+        ids = self.traverse(entity_id, types=acyclic_types, direction="incoming")
+
+        return tuple(
+            entity
+            for entity in (self.get(entity_id) for entity_id in ids)
+            if entity is not None
+        )
+
+    def descendants(
+        self,
+        entity_id: str,
+        *,
+        types: Iterable[str] | None = None,
+        max_depth: int | None = None,
+    ) -> tuple[CanonEntity, ...]:
+        """Every entity transitively reachable from ``entity_id`` by
+        following outgoing edges -- "everything this entity points
+        at, directly or indirectly" (v0.26.0). Unlike
+        `prerequisites_of`, not scoped to any particular traversal or
+        acyclic-ness: a named, self-documenting wrapper over
+        `.traverse(direction="outgoing")` for callers who want "walk
+        forward from X" in domain terms rather than needing to know
+        `traverse`'s `direction` parameter. Defaults to every
+        relationship type; pass `types` to narrow it, exactly like
+        `.traverse`.
+        """
+
+        ids = self.traverse(
+            entity_id, types=types, direction="outgoing", max_depth=max_depth
+        )
+
+        return tuple(
+            entity
+            for entity in (self.get(entity_id) for entity_id in ids)
+            if entity is not None
+        )
+
+    def ancestors(
+        self,
+        entity_id: str,
+        *,
+        types: Iterable[str] | None = None,
+        max_depth: int | None = None,
+    ) -> tuple[CanonEntity, ...]:
+        """Every entity that transitively points at ``entity_id`` --
+        "everything that points at this entity, directly or
+        indirectly" (v0.26.0). The mirror of `descendants`: a named
+        wrapper over `.traverse(direction="incoming")`. Defaults to
+        every relationship type; pass `types` to narrow it. This is
+        the general-purpose counterpart to `dependents` (which is
+        scoped to just the "learning"/`REQUIRES` traversal) -- e.g.
+        `ancestors("CON-DERIVATIVE")` also picks up the Lesson that
+        `TEACHES_CONCEPT` it, which `dependents` would not.
+        """
+
+        ids = self.traverse(
+            entity_id, types=types, direction="incoming", max_depth=max_depth
+        )
+
+        return tuple(
+            entity
+            for entity in (self.get(entity_id) for entity_id in ids)
+            if entity is not None
+        )
+
+    def impact_analysis(self, entity_id: str) -> ImpactAnalysis:
+        """What would be directly or transitively affected if
+        ``entity_id`` changed or were removed (v0.26.0). Built
+        entirely on `ancestors(entity_id)` -- every entity connected
+        to `entity_id` by any relationship type, in either direction
+        of authorship (i.e. anything with an edge *pointing at*
+        `entity_id`) -- grouped by `CanonEntity.type` so a caller can
+        see "3 Lessons, 1 Curriculum" at a glance instead of having to
+        count a flat list themselves.
+        """
+
+        affected = self.ancestors(entity_id)
+
+        by_type: dict[str, list[CanonEntity]] = {}
+        for entity in affected:
+            by_type.setdefault(entity.type, []).append(entity)
+
+        return ImpactAnalysis(
+            entity_id=entity_id,
+            affected=affected,
+            affected_by_type={
+                entity_type: tuple(entities)
+                for entity_type, entities in sorted(by_type.items())
+            },
+        )
 
     def _predecessors(
         self, entity_id: str, *, traversal: str

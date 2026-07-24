@@ -1,5 +1,12 @@
 """`CurriculumPlanner`: what should students learn, when, in what order
-(v0.22.0 -- "Curriculum Compiler, scoped core").
+(v0.22.0 -- "Curriculum Compiler, scoped core"; updated in v0.26.0 --
+"Unified Semantic API" -- to take only a `KnowledgeQuery`, dropping
+the redundant `canon: Canon` parameter it previously took alongside
+it. `query.canon` already has everything `canon` was used for
+(`.root`, `.by_type("Lesson")` -> `query.entities_of_type("Lesson")`)
+-- this closes the same graph-bypass gap v0.25.0 closed for
+`PackageSelector`/`GenerateMissingAssetsStage`, one version later,
+for curriculum planning specifically).
 
 Answers exactly the three questions the v0.22 proposal's Curriculum
 Planner/Dependency Resolver/Sequencer/Pacing Engine sections ask, for
@@ -38,7 +45,6 @@ from numeria_forge.curriculum.model import CurriculumPlan
 from numeria_forge.curriculum.pacing import DEFAULT_WEEKLY_MINUTES, build_pacing_schedule
 from numeria_forge.curriculum.sequencing import sequence_lessons
 from numeria_forge.diagnostics import Diagnostic, Severity
-from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.lessons.resolver import resolve_lesson
 
@@ -58,7 +64,6 @@ class CurriculumPlanner:
 
     def plan(
         self,
-        canon: Canon,
         query: KnowledgeQuery,
         topological_order: tuple[str, ...],
         target_grade_band: str,
@@ -66,7 +71,7 @@ class CurriculumPlanner:
         diagnostics: list[Diagnostic] = []
 
         try:
-            catalog = load_grade_bands(canon.root)
+            catalog = load_grade_bands(query.canon.root)
         except GradeBandCatalogError as exc:
             diagnostics.append(
                 Diagnostic(
@@ -97,7 +102,7 @@ class CurriculumPlanner:
 
         lessons_in_band = tuple(
             lesson
-            for lesson in canon.by_type("Lesson")
+            for lesson in query.entities_of_type("Lesson")
             if lesson.get("grade_band") == target_grade_band
         )
 

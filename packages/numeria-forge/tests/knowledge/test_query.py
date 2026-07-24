@@ -255,3 +255,165 @@ def test_prerequisites_of_does_not_cross_into_the_story_traversal(model) -> None
     prerequisites = model.query.prerequisites_of("CON-DERIVATIVE")
 
     assert all(e.type == "Concept" for e in prerequisites)
+
+
+# --------------------------------------------------------- v0.26.0 --
+# "Unified Semantic API": dependents / descendants / ancestors /
+# impact_analysis, all built on top of the traversal machinery already
+# exercised above -- no new graph engine, just named views over it.
+
+
+def test_dependents_is_the_mirror_of_prerequisites_of(model) -> None:
+    # CON-FUNCTION is required (directly or transitively) by
+    # CON-LIMIT and CON-DERIVATIVE -- the reverse of
+    # prerequisites_of("CON-DERIVATIVE") including CON-FUNCTION.
+    dependents = [e.id for e in model.query.dependents("CON-FUNCTION")]
+
+    assert set(dependents) == {"CON-LIMIT", "CON-DERIVATIVE"}
+    # Nearest first, same ordering contract as prerequisites_of.
+    assert dependents.index("CON-LIMIT") < dependents.index("CON-DERIVATIVE")
+
+
+def test_dependents_of_a_leaf_of_the_requires_chain(model) -> None:
+    # CON-DERIVATIVE requires nothing that in turn requires it back --
+    # nothing transitively requires CON-DERIVATIVE itself.
+    assert model.query.dependents("CON-DERIVATIVE") == ()
+
+
+def test_dependents_of_an_unknown_id_is_empty(model) -> None:
+    assert model.query.dependents("does-not-exist") == ()
+
+
+def test_dependents_is_empty_when_ontology_declares_no_acyclic_learning_type(
+    tmp_path,
+) -> None:
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+
+    root = tmp_path / "knowledge"
+    (root / "concepts" / "a").mkdir(parents=True)
+    entity_yaml = (
+        "id: CON-A\n"
+        "type: Concept\n"
+        "status: CANON\n"
+        "version: '1.0.0'\n"
+        "name: A\n"
+    )
+    (root / "concepts" / "a" / "entity.yaml").write_text(entity_yaml, encoding="utf-8")
+
+    (root / "ontology").mkdir(parents=True)
+    ontology_yaml = (
+        "version: '1.0.0'\n"
+        "status: CANON\n"
+        "relationship_types: {}\n"
+    )
+    (root / "ontology" / "relationship-types.yaml").write_text(
+        ontology_yaml, encoding="utf-8"
+    )
+
+    no_ontology_model = CanonicalKnowledgeModel.build_from_root(root)
+
+    assert no_ontology_model.query.dependents("CON-A") == ()
+
+
+def test_descendants_defaults_to_every_relationship_type(model) -> None:
+    # Unlike prerequisites_of (REQUIRES/"learning" only),
+    # descendants() with no `types` filter follows *every* outgoing
+    # edge -- CON-DERIVATIVE also has a REPRESENTED_BY edge to
+    # CHR-DETECTIVE, which prerequisites_of() would never surface.
+    descendants = {e.id for e in model.query.descendants("CON-DERIVATIVE")}
+
+    assert descendants == {
+        "CON-LIMIT", "CON-FUNCTION", "CON-VARIABLE", "CON-CONSTANT",
+        "CHR-DETECTIVE",
+    }
+
+
+def test_descendants_can_be_scoped_to_specific_types(model) -> None:
+    descendants = {
+        e.id for e in model.query.descendants("CON-DERIVATIVE", types=("REQUIRES",))
+    }
+
+    assert descendants == {"CON-LIMIT", "CON-FUNCTION", "CON-VARIABLE", "CON-CONSTANT"}
+
+
+def test_descendants_respects_max_depth(model) -> None:
+    one_hop = model.query.descendants(
+        "CON-DERIVATIVE", types=("REQUIRES",), max_depth=1
+    )
+    assert [e.id for e in one_hop] == ["CON-LIMIT"]
+
+
+def test_descendants_of_an_unknown_id_is_empty(model) -> None:
+    assert model.query.descendants("does-not-exist") == ()
+
+
+def test_ancestors_defaults_to_every_relationship_type(model) -> None:
+    # CON-DERIVATIVE is pointed at by LESSON-INTRO (TEACHES_CONCEPT)
+    # -- something dependents() (REQUIRES-only) would never surface.
+    ancestors = {e.id for e in model.query.ancestors("CON-DERIVATIVE")}
+
+    assert ancestors == {"LESSON-INTRO"}
+
+
+def test_ancestors_of_a_deep_prerequisite_finds_everything_that_needs_it(
+    model,
+) -> None:
+    # CON-VARIABLE is required (transitively) by CON-FUNCTION,
+    # CON-LIMIT, and CON-DERIVATIVE.
+    ancestors = {e.id for e in model.query.ancestors("CON-VARIABLE", types=("REQUIRES",))}
+
+    assert ancestors == {"CON-FUNCTION", "CON-LIMIT", "CON-DERIVATIVE"}
+
+
+def test_ancestors_of_an_unknown_id_is_empty(model) -> None:
+    assert model.query.ancestors("does-not-exist") == ()
+
+
+def test_descendants_and_ancestors_are_mirror_images(model) -> None:
+    # Everything CON-DERIVATIVE can reach going outward, CON-DERIVATIVE
+    # itself should be reachable from, going the other direction.
+    for descendant in model.query.descendants("CON-DERIVATIVE"):
+        assert any(
+            a.id == "CON-DERIVATIVE"
+            for a in model.query.ancestors(descendant.id)
+        )
+
+
+def test_impact_analysis_groups_affected_entities_by_type(model) -> None:
+    impact = model.query.impact_analysis("CON-DERIVATIVE")
+
+    assert impact.entity_id == "CON-DERIVATIVE"
+    assert {e.id for e in impact.affected} == {"LESSON-INTRO"}
+    assert impact.affected_count == 1
+    assert set(impact.affected_by_type) == {"Lesson"}
+    assert [e.id for e in impact.affected_by_type["Lesson"]] == ["LESSON-INTRO"]
+
+
+def test_impact_analysis_of_a_leaf_prerequisite_is_the_full_transitive_chain(
+    model,
+) -> None:
+    # CON-VARIABLE sits at the bottom of the REQUIRES chain -- changing
+    # it transitively affects everything above it (CON-FUNCTION,
+    # CON-LIMIT, CON-DERIVATIVE), plus LESSON-INTRO one hop further
+    # out via TEACHES_CONCEPT -- impact_analysis() is unscoped by
+    # relationship type (unlike dependents(), which is REQUIRES-only),
+    # so it correctly reaches past the Concept chain into the Lesson
+    # that teaches its top-level Concept.
+    impact = model.query.impact_analysis("CON-VARIABLE")
+
+    assert {e.id for e in impact.affected} == {
+        "CON-FUNCTION", "CON-LIMIT", "CON-DERIVATIVE", "LESSON-INTRO",
+    }
+    assert set(impact.affected_by_type) == {"Concept", "Lesson"}
+    assert [e.id for e in impact.affected_by_type["Lesson"]] == ["LESSON-INTRO"]
+    assert {e.id for e in impact.affected_by_type["Concept"]} == {
+        "CON-FUNCTION", "CON-LIMIT", "CON-DERIVATIVE",
+    }
+
+
+def test_impact_analysis_of_an_unknown_id_is_empty(model) -> None:
+    impact = model.query.impact_analysis("does-not-exist")
+
+    assert impact.affected == ()
+    assert impact.affected_count == 0
+    assert impact.affected_by_type == {}

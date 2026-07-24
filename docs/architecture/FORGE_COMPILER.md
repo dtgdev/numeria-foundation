@@ -490,10 +490,17 @@ value present among Lesson entities (there is no separate "which
 grades does this Foundation teach" declaration to read instead), and
 for each one:
 
-- Runs `CurriculumPlanner.plan(canon, query, context.topological_order,
+- Runs `CurriculumPlanner.plan(query, context.topological_order,
   grade_band)` — sequences that band's Lessons by their taught
   Concept's position in `context.topological_order` and paces them
-  into weeks (`curriculum.pacing`, default 225 minutes/week).
+  into weeks (`curriculum.pacing`, default 225 minutes/week). As of
+  v0.26.0 ("Unified Semantic API"), `plan()` takes only `query` --
+  previously also took a raw `canon: Canon` alongside it, purely to
+  call `canon.by_type("Lesson")`/`canon.root`, which
+  `query.entities_of_type("Lesson")`/`query.canon.root` already
+  cover -- the same graph-bypass gap v0.25.0 closed for
+  `PackageSelector`/`GenerateMissingAssetsStage`, closed here for
+  curriculum planning specifically.
 - If the plan fails — in practice, only a Lesson dependency ERROR
   from `resolve_lesson` — the band is skipped entirely, "no orphan
   curricula allowed," the same standard applied to Lessons above,
@@ -832,10 +839,24 @@ forge graph export [path] [--output DIR] [--format json|yaml|graphml|all] [--std
 forge graph query get ENTITY_ID [path] [--json]
 forge graph query related ENTITY_ID RELATIONSHIP_TYPE [path] [--direction outgoing|incoming] [--json]
 forge graph query prerequisites ENTITY_ID [path] [--json]
+forge graph query dependents ENTITY_ID [path] [--json]
+forge graph query descendants ENTITY_ID [path] [--types t1,t2] [--max-depth N] [--json]
+forge graph query ancestors ENTITY_ID [path] [--types t1,t2] [--max-depth N] [--json]
+forge graph query impact ENTITY_ID [path] [--json]
 forge graph query traverse ENTITY_ID [path] [--types t1,t2] [--direction] [--max-depth N] [--json]
 forge graph query orphans [path] [--json]
 forge graph query stats [path] [--json]
 ```
+
+`dependents`/`descendants`/`ancestors`/`impact` (v0.26.0 -- "Unified
+Semantic API") are thin CLI wrappers over `KnowledgeQuery`'s four new
+façade methods -- see `docs/architecture/CANONICAL_KNOWLEDGE_MODEL.md`'s
+"Unified Semantic API" section for what each one answers and why they
+exist. `dependents` and `prerequisites` share the same
+`REQUIRES`/`traversal: "learning"` scoping; `descendants`/`ancestors`
+default to every relationship type, narrowed with `--types` the same
+way `traverse` is. `impact` prints `ancestors ENTITY_ID`'s result
+grouped by entity type.
 
 - **`build`** — loads the Canon + ontology, builds the `SemanticGraph`,
   and checks every `acyclic`-declared relationship type for cycles

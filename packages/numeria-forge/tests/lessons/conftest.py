@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from numeria_forge.knowledge import CanonicalKnowledgeModel
@@ -191,5 +192,6 @@ relationship_types:
     return root
 
 
+@pytest.fixture
 def model(tmp_path: Path) -> CanonicalKnowledgeModel:
     return CanonicalKnowledgeModel.build_from_root(knowledge_root(tmp_path))

@@ -17,9 +17,13 @@ Compiler, scoped core").
       |     read instead; the Lessons that actually exist define it.
       |
       +-- for each grade band:
-      |     CurriculumPlanner().plan(canon, query, topological_order,
+      |     CurriculumPlanner().plan(query, topological_order,
       |       grade_band) -> CurriculumPlan (sequenced, paced Lessons +
-      |       diagnostics -- see numeria_forge.curriculum)
+      |       diagnostics -- see numeria_forge.curriculum). As of
+      |       v0.26.0 ("Unified Semantic API"), `plan()` takes only
+      |       `query` -- previously took `canon` alongside it, purely
+      |       to call `canon.by_type("Lesson")`, which
+      |       `query.entities_of_type("Lesson")` already covers.
       |     if CurriculumPlan.success: queue curriculum-plan.md /
       |       curriculum-plan.yaml into context.generated_assets under
       |       build/curriculum/<slug>/
@@ -179,15 +183,14 @@ class CompileCurriculumStage(CompilerStage):
                 "run first."
             )
 
-        canon = context.loaded_canon
         query = context.knowledge_model.query
         topological_order = context.topological_order
 
-        grade_bands = _discover_grade_bands(canon.by_type("Lesson"))
+        grade_bands = _discover_grade_bands(query.entities_of_type("Lesson"))
         new_diagnostics: list[Diagnostic] = []
 
         for grade_band in grade_bands:
-            plan = self._planner.plan(canon, query, topological_order, grade_band)
+            plan = self._planner.plan(query, topological_order, grade_band)
             new_diagnostics.extend(plan.diagnostics)
 
             if not plan.success:

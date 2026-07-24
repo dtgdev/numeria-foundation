@@ -282,3 +282,84 @@ def test_graph_query_stats_json(tmp_path: Path) -> None:
     data = json.loads(result.stdout)
     assert data["node_count"] == 3
     assert data["orphaned_node_count"] == 1
+
+
+def test_graph_query_dependents(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+
+    # NUM-CON-000001 (Function) REQUIRES NUM-CON-000002 (Variable) --
+    # Variable's dependents include Function.
+    result = runner.invoke(
+        app, ["graph", "query", "dependents", "NUM-CON-000002", str(tmp_path)]
+    )
+
+    assert result.exit_code == 0
+    assert "NUM-CON-000001" in result.stdout
+
+
+def test_graph_query_dependents_of_a_leaf_is_empty(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+
+    result = runner.invoke(
+        app, ["graph", "query", "dependents", "NUM-CON-000001", str(tmp_path)]
+    )
+
+    assert result.exit_code == 0
+    assert "(none)" in result.stdout
+
+
+def test_graph_query_descendants_with_types(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+
+    result = runner.invoke(
+        app,
+        [
+            "graph", "query", "descendants", "NUM-CON-000001", str(tmp_path),
+            "--types", "REQUIRES",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert "NUM-CON-000002" in result.stdout
+
+
+def test_graph_query_ancestors_with_types(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+
+    result = runner.invoke(
+        app,
+        [
+            "graph", "query", "ancestors", "NUM-CON-000002", str(tmp_path),
+            "--types", "REQUIRES",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert "NUM-CON-000001" in result.stdout
+
+
+def test_graph_query_impact_json(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+
+    result = runner.invoke(
+        app, ["graph", "query", "impact", "NUM-CON-000002", str(tmp_path), "--json"]
+    )
+
+    assert result.exit_code == 0
+    data = json.loads(result.stdout)
+    assert data["entity_id"] == "NUM-CON-000002"
+    assert data["affected_count"] == 1
+    assert data["affected_by_type"]["Concept"][0]["id"] == "NUM-CON-000001"
+
+
+def test_graph_query_impact_of_an_unaffected_entity_prints_nothing_affected(
+    tmp_path: Path,
+) -> None:
+    _seed_foundation(tmp_path)
+
+    result = runner.invoke(
+        app, ["graph", "query", "impact", "NUM-CON-000003", str(tmp_path)]
+    )
+
+    assert result.exit_code == 0
+    assert "nothing affected" in result.stdout

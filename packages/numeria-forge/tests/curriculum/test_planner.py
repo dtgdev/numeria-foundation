@@ -21,7 +21,7 @@ def test_plan_sequences_and_paces_lessons_in_the_target_band(
     planner = CurriculumPlanner(weekly_minutes=150)
     topo = _topological_order(model)
 
-    plan = planner.plan(model.query.canon, model.query, topo, "Early")
+    plan = planner.plan(model.query, topo, "Early")
 
     lesson_ids = [lesson.id for lesson in plan.lessons]
     # LESSON-A (teaches CON-A, no prerequisites) must come before
@@ -40,7 +40,7 @@ def test_plan_flags_unfilled_prerequisite(model: CanonicalKnowledgeModel) -> Non
     planner = CurriculumPlanner()
     topo = _topological_order(model)
 
-    plan = planner.plan(model.query.canon, model.query, topo, "Early")
+    plan = planner.plan(model.query, topo, "Early")
 
     # LESSON-B teaches CON-B, which REQUIRES CON-A (taught in-band by
     # LESSON-A -- no warning) and CON-C (taught nowhere -- warning).
@@ -54,7 +54,7 @@ def test_plan_flags_missing_lesson_duration(model: CanonicalKnowledgeModel) -> N
     planner = CurriculumPlanner()
     topo = _topological_order(model)
 
-    plan = planner.plan(model.query.canon, model.query, topo, "Early")
+    plan = planner.plan(model.query, topo, "Early")
 
     missing = [d for d in plan.diagnostics if d.code == "curriculum.pacing.missing-duration"]
     assert len(missing) == 1
@@ -71,7 +71,7 @@ def test_plan_for_undeclared_grade_band_warns_but_succeeds(
     planner = CurriculumPlanner()
     topo = _topological_order(model)
 
-    plan = planner.plan(model.query.canon, model.query, topo, "Nonexistent")
+    plan = planner.plan(model.query, topo, "Nonexistent")
 
     assert plan.success
     assert plan.lessons == ()
@@ -87,7 +87,7 @@ def test_plan_for_empty_declared_band_warns_but_succeeds(
 
     # "Scholar" is declared in grade-bands.yaml but no Lesson is
     # tagged with it.
-    plan = planner.plan(model.query.canon, model.query, topo, "Scholar")
+    plan = planner.plan(model.query, topo, "Scholar")
 
     assert plan.success
     assert plan.lessons == ()
@@ -100,18 +100,28 @@ def test_plan_scopes_to_the_requested_grade_band_only(
     planner = CurriculumPlanner()
     topo = _topological_order(model)
 
-    plan = planner.plan(model.query.canon, model.query, topo, "Explorer")
+    plan = planner.plan(model.query, topo, "Explorer")
 
     assert [lesson.id for lesson in plan.lessons] == ["LESSON-EXPLORER"]
 
 
 def test_grade_band_catalog_missing_warns_but_succeeds(tmp_path: Path) -> None:
     from numeria_forge.domain.canon.canon import Canon
+    from numeria_forge.knowledge.model import CanonicalKnowledgeModel as _Model
+    from numeria_forge.semantics.ontology import RelationshipOntology as _Ontology
 
+    # v0.26.0: `plan()` takes only a `KnowledgeQuery` now, not a raw
+    # `Canon` -- build one over an empty Canon (no grade-bands.yaml,
+    # no ontology file on disk) the same way
+    # `tests/packaging/test_selector.py`'s `_query` helper does.
     empty_canon = Canon(root=tmp_path)
+    empty_ontology = _Ontology(
+        path=tmp_path / "unused", version="1.0.0", status="CANON", types={}
+    )
+    query = _Model.build(empty_canon, empty_ontology).query
     planner = CurriculumPlanner()
 
-    plan = planner.plan(empty_canon, query=None, topological_order=(), target_grade_band="Early")
+    plan = planner.plan(query, topological_order=(), target_grade_band="Early")
 
     assert plan.success
     assert any(d.code == "curriculum.grade-band-catalog-error" for d in plan.warnings)

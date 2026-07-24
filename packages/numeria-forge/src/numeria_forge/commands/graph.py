@@ -9,8 +9,10 @@ and export formats built on top of it).
     forge graph validate    -- run the two semantics validators
                                 (dependency cycles, orphaned entities)
     forge graph export      -- write/print knowledge.{json,yaml,graphml}
-    forge graph query ...   -- get / related / prerequisites / traverse
-                                / orphans / stats, over KnowledgeQuery
+    forge graph query ...   -- get / related / prerequisites / dependents
+                                / descendants / ancestors / impact /
+                                traverse / orphans / stats, over
+                                KnowledgeQuery
 """
 
 from __future__ import annotations
@@ -326,6 +328,127 @@ def query_prerequisites(
     model = _model(path)
     entities = model.query.prerequisites_of(entity_id)
     _print_entities(entities, as_json)
+
+
+@query_app.command("dependents")
+def query_dependents(
+    entity_id: str,
+    path: Path = typer.Argument(None, help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Everything that transitively requires ENTITY_ID, nearest first.
+
+    The mirror of `prerequisites` (v0.26.0 -- "Unified Semantic API"):
+    where `prerequisites ENTITY_ID` answers "what does this need",
+    `dependents ENTITY_ID` answers "what needs this". Scoped to the
+    same `REQUIRES`/`traversal: learning` relationship types as
+    `prerequisites`.
+    """
+
+    model = _model(path)
+    entities = model.query.dependents(entity_id)
+    _print_entities(entities, as_json)
+
+
+@query_app.command("descendants")
+def query_descendants(
+    entity_id: str,
+    path: Path = typer.Argument(None, help=PATH_HELP),
+    types: str = typer.Option(
+        None,
+        "--types",
+        help="Comma-separated relationship types. Default: every type.",
+    ),
+    max_depth: int = typer.Option(
+        None, "--max-depth", help="Limit how many hops to walk."
+    ),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Everything ENTITY_ID transitively points at, following outgoing
+    edges (v0.26.0). Unlike `prerequisites`, not scoped to any one
+    traversal or acyclic-ness -- a named wrapper over `traverse
+    --direction outgoing` for every relationship type by default.
+    """
+
+    model = _model(path)
+    type_tuple = (
+        tuple(t.strip() for t in types.split(",") if t.strip()) if types else None
+    )
+    entities = model.query.descendants(entity_id, types=type_tuple, max_depth=max_depth)
+    _print_entities(entities, as_json)
+
+
+@query_app.command("ancestors")
+def query_ancestors(
+    entity_id: str,
+    path: Path = typer.Argument(None, help=PATH_HELP),
+    types: str = typer.Option(
+        None,
+        "--types",
+        help="Comma-separated relationship types. Default: every type.",
+    ),
+    max_depth: int = typer.Option(
+        None, "--max-depth", help="Limit how many hops to walk."
+    ),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Everything that transitively points at ENTITY_ID, following
+    incoming edges (v0.26.0). The mirror of `descendants`; the
+    general-purpose counterpart to `dependents` (every relationship
+    type by default, not just REQUIRES).
+    """
+
+    model = _model(path)
+    type_tuple = (
+        tuple(t.strip() for t in types.split(",") if t.strip()) if types else None
+    )
+    entities = model.query.ancestors(entity_id, types=type_tuple, max_depth=max_depth)
+    _print_entities(entities, as_json)
+
+
+@query_app.command("impact")
+def query_impact(
+    entity_id: str,
+    path: Path = typer.Argument(None, help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """What would be affected if ENTITY_ID changed or were removed
+    (v0.26.0). `ancestors ENTITY_ID`'s result, grouped by entity type
+    -- "3 Lessons, 1 Curriculum" at a glance.
+    """
+
+    model = _model(path)
+    impact = model.query.impact_analysis(entity_id)
+
+    if as_json:
+        console.print_json(
+            data={
+                "entity_id": impact.entity_id,
+                "affected_count": impact.affected_count,
+                "affected_by_type": {
+                    entity_type: [_entity_dict(e) for e in entities]
+                    for entity_type, entities in impact.affected_by_type.items()
+                },
+            }
+        )
+        return
+
+    if not impact.affected:
+        console.print("(nothing affected)")
+        return
+
+    console.print(
+        f"[bold]{impact.affected_count}[/bold] entit"
+        f"{'y' if impact.affected_count == 1 else 'ies'} affected:"
+    )
+
+    for entity_type, entities in impact.affected_by_type.items():
+        console.print()
+        console.print(f"  [bold]{entity_type}[/bold] ({len(entities)}):")
+
+        for entity in entities:
+            name = entity.get("name") or ""
+            console.print(f"    {entity.id}  {name}")
 
 
 @query_app.command("traverse")
