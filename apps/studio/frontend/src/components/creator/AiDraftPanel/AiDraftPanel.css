@@ -1,0 +1,16 @@
+.ai-draft-panel {
+  display: grid;
+  gap: var(--numeria-space-3);
+  background: linear-gradient(180deg, #faf7ff 0%, #ffffff 55%);
+  border-color: #e4d9fb;
+}
+
+.ai-draft-panel-button {
+  justify-self: start;
+}
+
+.ai-draft-panel-context {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}

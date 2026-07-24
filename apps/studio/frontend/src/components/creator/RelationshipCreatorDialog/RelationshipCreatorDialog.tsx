@@ -25,6 +25,7 @@ import {
 } from "../../ui";
 
 import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+import AiDraftPanel from "../AiDraftPanel/AiDraftPanel";
 
 import "./RelationshipCreatorDialog.css";
 
@@ -51,6 +52,10 @@ const RELATIONSHIP_TYPES = [
   "PART_OF",
   "RELATED_TO",
 ];
+
+function str(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
 
 export default function RelationshipCreatorDialog({
   open,
@@ -153,6 +158,12 @@ export default function RelationshipCreatorDialog({
     setValidation(null);
     setPublished(null);
     setError("");
+  }
+
+  function applyAiDraft(fields: Record<string, unknown>) {
+    setRelationshipType(str(fields.type, relationshipType));
+    setSummary(str(fields.summary, summary));
+    clearResult();
   }
 
   async function handleValidate() {
@@ -379,6 +390,17 @@ export default function RelationshipCreatorDialog({
               </p>
             )}
           </div>
+
+          <AiDraftPanel
+            entityType="Relationship"
+            partial={{
+              source: sourceEntity?.id ?? "",
+              target: targetId,
+            }}
+            onApply={applyAiDraft}
+            disabled={!sourceEntity || !targetId}
+            disabledReason="Choose a source and target above before drafting with AI."
+          />
 
           <FormField
             label="Relationship summary"

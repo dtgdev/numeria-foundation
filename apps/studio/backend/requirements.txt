@@ -21,3 +21,12 @@ PyYAML==6.0.3
 starlette==0.38.6
 typing_extensions==4.16.0
 uvicorn==0.30.6
+
+# v0.31.0 -- "AI-Assisted Authoring": the Anthropic Python SDK,
+# used by app/services/ai_assist_service.py to draft Character/
+# Concept/Scene/Relationship fields. Only imported (lazily) when
+# an AI draft is actually requested, and only ever called when
+# ANTHROPIC_API_KEY is set -- Studio runs fully without it.
+# Version floor only: pin exactly after installing if you want a
+# fully reproducible environment.
+anthropic>=0.39.0

@@ -20,6 +20,7 @@ import {
 } from "../../ui";
 
 import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+import AiDraftPanel from "../AiDraftPanel/AiDraftPanel";
 
 // Reuses CharacterCreatorDialog's two-column form/preview layout.
 import "../CharacterCreatorDialog/CharacterCreatorDialog.css";
@@ -64,6 +65,16 @@ function getFieldErrors(draft: SceneDraft): FieldErrors {
   return errors;
 }
 
+function str(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function strArray(value: unknown): string[] | null {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : null;
+}
+
 export default function SceneCreatorDialog({
   open,
   onClose,
@@ -100,6 +111,29 @@ export default function SceneCreatorDialog({
 
   function updateField(field: keyof SceneDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
+    setValidation(null);
+    setPublished(null);
+    setError("");
+  }
+
+  function applyAiDraft(fields: Record<string, unknown>) {
+    setDraft((current) => ({
+      ...current,
+      name: str(fields.name, current.name),
+      summary: str(fields.summary, current.summary),
+      book: str(fields.book, current.book ?? ""),
+    }));
+
+    const participants = strArray(fields.participants);
+    if (participants) {
+      setParticipantsText(participants.join(", "));
+    }
+
+    const concepts = strArray(fields.concepts);
+    if (concepts) {
+      setConceptsText(concepts.join(", "));
+    }
+
     setValidation(null);
     setPublished(null);
     setError("");
@@ -206,6 +240,18 @@ export default function SceneCreatorDialog({
     >
       <div className="character-creator-layout">
         <div className="character-form">
+          <AiDraftPanel
+            entityType="Scene"
+            partial={{
+              name: draft.name,
+              summary: draft.summary,
+              book: draft.book,
+              participants: normalizedDraft.participants,
+              concepts: normalizedDraft.concepts,
+            }}
+            onApply={applyAiDraft}
+          />
+
           {!formIsComplete && showFieldErrors && (
             <StatusMessage tone="warning" title="Complete the required fields">
               Fix the highlighted fields before validating the draft.

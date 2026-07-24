@@ -23,6 +23,7 @@ import {
 } from "../../ui";
 
 import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+import AiDraftPanel from "../AiDraftPanel/AiDraftPanel";
 
 // Reuses CharacterCreatorDialog's two-column form/preview layout
 // classes rather than duplicating them -- Concept's editor follows
@@ -82,6 +83,16 @@ function getFieldErrors(draft: ConceptDraft): FieldErrors {
   return errors;
 }
 
+function str(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function strArray(value: unknown): string[] | null {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : null;
+}
+
 export default function ConceptCreatorDialog({
   open,
   onClose,
@@ -118,6 +129,36 @@ export default function ConceptCreatorDialog({
 
   function updateField(field: keyof ConceptDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
+    setValidation(null);
+    setPublished(null);
+    setError("");
+  }
+
+  function applyAiDraft(fields: Record<string, unknown>) {
+    setDraft((current) => ({
+      ...current,
+      name: str(fields.name, current.name),
+      summary: str(fields.summary, current.summary),
+      formal_definition: str(
+        fields.formal_definition,
+        current.formal_definition,
+      ),
+      kid_friendly_definition: str(
+        fields.kid_friendly_definition,
+        current.kid_friendly_definition,
+      ),
+    }));
+
+    const examples = strArray(fields.real_world_examples);
+    if (examples) {
+      setExamplesText(examples.join(", "));
+    }
+
+    const related = strArray(fields.related_concepts);
+    if (related) {
+      setRelatedText(related.join(", "));
+    }
+
     setValidation(null);
     setPublished(null);
     setError("");
@@ -224,6 +265,19 @@ export default function ConceptCreatorDialog({
     >
       <div className="character-creator-layout">
         <div className="character-form">
+          <AiDraftPanel
+            entityType="Concept"
+            partial={{
+              name: draft.name,
+              summary: draft.summary,
+              formal_definition: draft.formal_definition,
+              kid_friendly_definition: draft.kid_friendly_definition,
+              real_world_examples: normalizedDraft.real_world_examples,
+              related_concepts: normalizedDraft.related_concepts,
+            }}
+            onApply={applyAiDraft}
+          />
+
           {!formIsComplete && showFieldErrors && (
             <StatusMessage tone="warning" title="Complete the required fields">
               Fix the highlighted fields before validating the draft.

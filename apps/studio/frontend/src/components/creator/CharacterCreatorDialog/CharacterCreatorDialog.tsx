@@ -23,6 +23,7 @@ import {
 } from "../../ui";
 
 import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+import AiDraftPanel from "../AiDraftPanel/AiDraftPanel";
 
 import "./CharacterCreatorDialog.css";
 
@@ -87,6 +88,16 @@ function getFieldErrors(
   return errors;
 }
 
+function str(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function strArray(value: unknown): string[] | null {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : null;
+}
+
 export default function CharacterCreatorDialog({
   open,
   onClose,
@@ -136,6 +147,39 @@ export default function CharacterCreatorDialog({
       ...current,
       [field]: value,
     }));
+
+    setValidation(null);
+    setPublished(null);
+    setError("");
+  }
+
+  function applyAiDraft(fields: Record<string, unknown>) {
+    setDraft((current) => ({
+      ...current,
+      name: str(fields.name, current.name),
+      nickname: str(fields.nickname, current.nickname ?? ""),
+      role: str(fields.role, current.role),
+      summary: str(fields.summary, current.summary),
+      power: str(fields.power, current.power),
+      educational_mission: str(
+        fields.educational_mission,
+        current.educational_mission,
+      ),
+      color_theme: str(
+        fields.color_theme,
+        current.color_theme ?? "",
+      ),
+      artwork_prompt: str(
+        fields.artwork_prompt,
+        current.artwork_prompt ?? "",
+      ),
+    }));
+
+    const personality = strArray(fields.personality);
+
+    if (personality) {
+      setPersonalityText(personality.join(", "));
+    }
 
     setValidation(null);
     setPublished(null);
@@ -259,6 +303,22 @@ export default function CharacterCreatorDialog({
     >
       <div className="character-creator-layout">
         <div className="character-form">
+          <AiDraftPanel
+            entityType="Character"
+            partial={{
+              name: draft.name,
+              nickname: draft.nickname,
+              role: draft.role,
+              summary: draft.summary,
+              personality: normalizedDraft.personality,
+              power: draft.power,
+              educational_mission: draft.educational_mission,
+              color_theme: draft.color_theme,
+              artwork_prompt: draft.artwork_prompt,
+            }}
+            onApply={applyAiDraft}
+          />
+
           {!formIsComplete && showFieldErrors && (
             <StatusMessage
               tone="warning"

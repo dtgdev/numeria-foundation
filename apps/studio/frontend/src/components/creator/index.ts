@@ -1,6 +1,9 @@
 export { default as CanonDiagnosticsList } from
   "./CanonDiagnosticsList/CanonDiagnosticsList";
 
+export { default as AiDraftPanel } from
+  "./AiDraftPanel/AiDraftPanel";
+
 export { default as CharacterCreatorDialog } from
   "./CharacterCreatorDialog/CharacterCreatorDialog";
 
