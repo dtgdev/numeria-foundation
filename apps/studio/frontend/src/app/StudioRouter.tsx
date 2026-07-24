@@ -1,6 +1,7 @@
 import DashboardStudio from "../studios/DashboardStudio";
 import UniverseExplorer from "../studios/UniverseExplorer";
 import type { NumeriaEntity } from "../engine";
+import { BuildStudio } from "../studios/BuildStudio";
 import { CanonStudio } from "../studios/CanonStudio";
 import { CharacterStudio } from "../studios/CharacterStudio";
 import { StoryStudio } from "../studios/StoryStudio";
@@ -58,6 +59,9 @@ export default function StudioRouter({
 
     case "canon":
       return <CanonStudio />;
+
+    case "build":
+      return <BuildStudio />;
 
     case "dashboard":
     default:

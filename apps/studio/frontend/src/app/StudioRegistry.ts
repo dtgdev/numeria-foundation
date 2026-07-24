@@ -5,7 +5,8 @@ export type StudioSection =
   | "stories"
   | "world"
   | "canon"
-  | "relationships";
+  | "relationships"
+  | "build";
 
 export interface StudioDefinition {
   id: StudioSection;
@@ -56,6 +57,12 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Relationships",
     icon: "🔗",
     description: "Canon Graph",
+  },
+  {
+    id: "build",
+    title: "Build",
+    icon: "🛠️",
+    description: "Compiler Studio",
   },
 ];
 

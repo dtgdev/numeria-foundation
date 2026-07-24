@@ -140,6 +140,13 @@ export default function StudioApplication() {
       );
     }
 
+    if (activeSection === "build") {
+      // Build Studio has its own "Run Compile" action inside its
+      // own header -- the global Add Relationship / Create Character
+      // toolbar buttons don't apply here.
+      return null;
+    }
+
     return (
       <>
         <Button
