@@ -7,6 +7,7 @@ from typing import Any
 from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.diagnostics import Severity as DiagnosticSeverity
 from numeria_forge.domain.artifacts import ArtifactCollection
+from numeria_forge.domain.canon.validation.report import ValidatorSummary
 from numeria_forge.publishing import PublishResult
 
 
@@ -39,6 +40,15 @@ class CompilerContext:
     build_directory: Path | None = None
 
     diagnostics: list[Diagnostic] = field(default_factory=list)
+
+    # Populated by ValidateCanonStage (v0.35.0 -- "Diagnostics"): one
+    # ValidatorSummary per Canon validator that ran this compile,
+    # mirroring what CanonValidationReport (the `forge validate` path)
+    # has had since v0.21.0 -- the per-validator/per-category
+    # breakdown a flat `diagnostics` list can't answer on its own.
+    # Empty until ValidateCanonStage runs; empty forever for a
+    # compile that never reaches it.
+    validator_summaries: list[ValidatorSummary] = field(default_factory=list)
 
     generated_assets: list[Any] = field(default_factory=list)
 

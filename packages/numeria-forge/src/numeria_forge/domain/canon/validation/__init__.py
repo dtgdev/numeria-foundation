@@ -23,7 +23,7 @@ from .registry import (
     create_default_canon_validators,
 )
 from .relationships import RelationshipValidator
-from .report import CanonValidationReport, ValidatorSummary
+from .report import CanonValidationReport, ValidatorSummary, summarize_validation_results
 from .result import ValidationResult
 from .runner import CanonValidationRunner
 from .semantic import SemanticValidator
@@ -63,5 +63,6 @@ __all__ = [
     "ValidatorDescriptor",
     "ValidatorSummary",
     "build_default_registry",
+    "summarize_validation_results",
     "create_default_canon_validators",
 ]

@@ -36,8 +36,10 @@ def test_validate_canon_stage_records_diagnostics(tmp_path: Path) -> None:
     assert context.success is False
     assert len(context.diagnostics) > 0
     codes = {d.code for d in context.diagnostics}
-    assert "canon.law-1-identity-agreement" in codes  # directory doesn't match id
-    assert "canon.semantic" in codes  # status must be CANON
+    # v0.35.0 -- "Diagnostics": these validators now report per-finding
+    # codes instead of one code per validator.
+    assert "canon.law-1-identity-agreement.legacy-directory-mismatch" in codes  # directory doesn't match id
+    assert "canon.semantic.status-not-canonical" in codes  # status must be CANON
 
 
 def write_ontology(tmp_path: Path) -> None:

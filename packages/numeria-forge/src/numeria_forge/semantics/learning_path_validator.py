@@ -64,6 +64,12 @@ class LearningPathValidator(CanonValidator):
     that would silently break `KnowledgeQuery.learning_path()` /
     `.prerequisites_of()`."""
 
+    #: v0.35.0 -- "Diagnostics": an ontology misconfiguration and a
+    #: query/graph inconsistency are different findings that used to
+    #: share DIAGNOSTIC_CODE.
+    _MISSING_TRAVERSAL = f"{DIAGNOSTIC_CODE}.missing-traversal"
+    _QUERY_GRAPH_MISMATCH = f"{DIAGNOSTIC_CODE}.query-graph-mismatch"
+
     @property
     def name(self) -> str:
         return DIAGNOSTIC_CODE
@@ -90,7 +96,7 @@ class LearningPathValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._MISSING_TRAVERSAL,
                         message=(
                             f"relationship type '{relationship_type.name}' is "
                             "declared acyclic: true, category: learning, "
@@ -118,7 +124,7 @@ class LearningPathValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.ERROR,
-                            code=self.name,
+                            code=self._QUERY_GRAPH_MISMATCH,
                             message=(
                                 f"'{concept.id}' has at least one outgoing "
                                 "learning-traversal relationship in the "

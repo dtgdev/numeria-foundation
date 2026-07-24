@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from numeria_forge.diagnostics import Diagnostic, Severity
+from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.domain.canon.validation.base import CanonValidator
 from numeria_forge.domain.canon.validation.context import ValidationContext
@@ -21,18 +21,9 @@ from numeria_forge.domain.canon.validation.registry import (
 )
 from numeria_forge.domain.canon.validation.report import (
     CanonValidationReport,
-    ValidatorSummary,
+    summarize_validation_results,
 )
 from numeria_forge.domain.canon.validation.result import ValidationResult
-
-#: Used for any validator the runner doesn't recognize -- a hand-built
-#: `CanonValidator` passed directly to `CanonValidationRunner(validators=...)`
-#: that was never registered anywhere (a test double, or a future
-#: plugin validator run ad hoc before it's formally registered). The
-#: report still needs *a* category to bucket it under; "custom" says
-#: plainly that the registry has no opinion about it, rather than
-#: guessing "structural" and being wrong.
-_UNKNOWN_CATEGORY = "custom"
 
 
 class CanonValidationRunner:
@@ -64,34 +55,18 @@ class CanonValidationRunner:
             validator.validate(context) for validator in self._validators
         ]
 
-        diagnostics: list[Diagnostic] = []
-        summaries: list[ValidatorSummary] = []
+        diagnostics: list[Diagnostic] = [
+            diagnostic for result in results for diagnostic in result.diagnostics
+        ]
 
-        for result in results:
-            diagnostics.extend(result.diagnostics)
-
-            error_count = sum(
-                1 for d in result.diagnostics if d.severity is Severity.ERROR
-            )
-            warning_count = sum(
-                1 for d in result.diagnostics if d.severity is Severity.WARNING
-            )
-
-            descriptor = self._registry.get(result.validator)
-
-            summaries.append(
-                ValidatorSummary(
-                    id=result.validator,
-                    name=descriptor.name if descriptor else result.validator,
-                    category=descriptor.category if descriptor else _UNKNOWN_CATEGORY,
-                    error_count=error_count,
-                    warning_count=warning_count,
-                )
-            )
+        # v0.35.0 -- "Diagnostics": shared with ValidateCanonStage
+        # (the forge compile path) via summarize_validation_results,
+        # instead of two copies of the same summarization logic.
+        summaries = summarize_validation_results(results, self._registry)
 
         return CanonValidationReport(
             knowledge_root=knowledge_root,
             entity_count=len(canon),
             diagnostics=tuple(diagnostics),
-            validator_summaries=tuple(summaries),
+            validator_summaries=summaries,
         )

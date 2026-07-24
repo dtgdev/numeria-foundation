@@ -31,6 +31,14 @@ PREREQUISITE_RELATIONSHIP_TYPES = frozenset({"REQUIRES"})
 class SemanticValidator(CanonValidator):
     """Lifecycle status, version format, and prerequisite resolution."""
 
+    #: v0.35.0 -- "Diagnostics": four genuinely different findings
+    #: (status, version format, missing prerequisite, non-canonical
+    #: prerequisite) instead of every one collapsing onto `self.name`.
+    _STATUS_NOT_CANONICAL = "canon.semantic.status-not-canonical"
+    _VERSION_NOT_SEMVER = "canon.semantic.version-not-semver"
+    _MISSING_PREREQUISITE = "canon.semantic.missing-prerequisite"
+    _PREREQUISITE_NOT_CANONICAL = "canon.semantic.prerequisite-not-canonical"
+
     @property
     def name(self) -> str:
         return "canon.semantic"
@@ -46,7 +54,7 @@ class SemanticValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._STATUS_NOT_CANONICAL,
                         message=(
                             f"status must be '{CANONICAL_STATUS}' "
                             f"(found '{status}')"
@@ -61,7 +69,7 @@ class SemanticValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.WARNING,
-                        code=self.name,
+                        code=self._VERSION_NOT_SEMVER,
                         message=(
                             f"version '{version}' does not look like "
                             "semantic versioning (MAJOR.MINOR.PATCH)"
@@ -85,7 +93,7 @@ class SemanticValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._MISSING_PREREQUISITE,
                         message=f"Missing prerequisite: {target_id}",
                         location=relationship.source_path,
                     )
@@ -94,7 +102,7 @@ class SemanticValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.WARNING,
-                        code=self.name,
+                        code=self._PREREQUISITE_NOT_CANONICAL,
                         message=(
                             f"prerequisite {target_id} exists but is "
                             f"not {CANONICAL_STATUS} "

@@ -84,6 +84,12 @@ class DuplicateConceptValidator(CanonValidator):
     """Flag Concepts that are exact-name duplicates, or whose
     descriptive text is a near-duplicate of another Concept's."""
 
+    #: v0.35.0 -- "Diagnostics": exact-name duplication (ERROR) and
+    #: near-duplicate text (WARNING) are different findings with
+    #: different severities -- each gets its own code.
+    _EXACT_NAME_DUPLICATE = "canon.duplicate-concept.exact-name-duplicate"
+    _NEAR_DUPLICATE_TEXT = "canon.duplicate-concept.near-duplicate-text"
+
     @property
     def name(self) -> str:
         return "canon.duplicate-concept"
@@ -108,7 +114,7 @@ class DuplicateConceptValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._EXACT_NAME_DUPLICATE,
                         message=(
                             f"Concept '{concept.id}' has the same name "
                             f"as Concept '{existing_id}' "
@@ -142,7 +148,7 @@ class DuplicateConceptValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.WARNING,
-                            code=self.name,
+                            code=self._NEAR_DUPLICATE_TEXT,
                             message=(
                                 f"Concept '{left.id}' and Concept "
                                 f"'{right.id}' have highly overlapping "

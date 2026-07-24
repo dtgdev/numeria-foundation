@@ -75,6 +75,13 @@ class CrossReferenceIntegrityValidator(CanonValidator):
     """Every bare-ID-shaped reference must resolve to a real entity of
     the matching type."""
 
+    #: v0.35.0 -- "Diagnostics": a dangling reference and a
+    #: type-mismatched reference are different findings.
+    _REFERENCE_NOT_FOUND = "canon.cross-reference-integrity.reference-not-found"
+    _REFERENCE_TYPE_MISMATCH = (
+        "canon.cross-reference-integrity.reference-type-mismatch"
+    )
+
     @property
     def name(self) -> str:
         return "canon.cross-reference-integrity"
@@ -91,7 +98,7 @@ class CrossReferenceIntegrityValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.ERROR,
-                            code=self.name,
+                            code=self._REFERENCE_NOT_FOUND,
                             message=(
                                 f"field '{field_path}' references "
                                 f"'{reference_id}', which does not exist "
@@ -113,7 +120,7 @@ class CrossReferenceIntegrityValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.ERROR,
-                            code=self.name,
+                            code=self._REFERENCE_TYPE_MISMATCH,
                             message=(
                                 f"field '{field_path}' references "
                                 f"'{reference_id}' as if it were a "

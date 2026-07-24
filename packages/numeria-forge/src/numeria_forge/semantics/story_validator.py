@@ -80,6 +80,16 @@ def _reference_id(value: object) -> str | None:
 class StoryValidator(CanonValidator):
     """Report every story-traversal component missing a beginning or an ending."""
 
+    #: v0.35.0 -- "Diagnostics": three genuinely different findings
+    #: (no beginning, no ending, a Book's Scenes split across
+    #: disconnected chains) instead of every one collapsing onto
+    #: `self.name`.
+    _NO_BEGINNING = "canon.semantics.story-structure.no-beginning"
+    _NO_ENDING = "canon.semantics.story-structure.no-ending"
+    _BOOK_CONTINUITY_SPLIT = (
+        "canon.semantics.story-structure.book-continuity-split"
+    )
+
     def __init__(self, ontology: RelationshipOntology | None = None) -> None:
         self._ontology = ontology
 
@@ -127,6 +137,7 @@ class StoryValidator(CanonValidator):
                         component,
                         "has no beginning (every scene follows another -- "
                         "likely a cycle; see DependencyGraphValidator)",
+                        code=self._NO_BEGINNING,
                     )
                 )
 
@@ -137,6 +148,7 @@ class StoryValidator(CanonValidator):
                         component,
                         "has no ending (every scene is followed by another -- "
                         "likely a cycle; see DependencyGraphValidator)",
+                        code=self._NO_ENDING,
                     )
                 )
 
@@ -182,7 +194,7 @@ class StoryValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.WARNING,
-                        code=self.name,
+                        code=self._BOOK_CONTINUITY_SPLIT,
                         message=(
                             f"Book '{book_id}' has Scenes "
                             f"{sorted(scene_ids)} split across "
@@ -196,12 +208,14 @@ class StoryValidator(CanonValidator):
 
         return diagnostics
 
-    def _diagnostic(self, canon, component: frozenset[str], detail: str) -> Diagnostic:
+    def _diagnostic(
+        self, canon, component: frozenset[str], detail: str, *, code: str
+    ) -> Diagnostic:
         anchor = min(component)
 
         return Diagnostic(
             severity=Severity.WARNING,
-            code=self.name,
+            code=code,
             message=f"story component {sorted(component)} {detail}",
             location=canon.entities[anchor].source_path
             if anchor in canon.entities

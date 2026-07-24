@@ -7,6 +7,11 @@ from dataclasses import dataclass, field
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.diagnostics import Severity as DiagnosticSeverity
+from numeria_forge.domain.canon.validation.report import (
+    ValidatorSummary,
+    format_validator_breakdown,
+    sorted_diagnostics_for_display,
+)
 from numeria_forge.knowledge.statistics import GraphStatistics
 from numeria_forge.packaging.record import CompilationProvenance
 from numeria_forge.packaging.result import PackageResult
@@ -92,6 +97,35 @@ class CompilationReport:
     incremental: bool = False
     affected_entity_count: int | None = None
 
+    # v0.35.0 -- "Diagnostics": one ValidatorSummary per Canon
+    # validator that ran (populated from context.validator_summaries,
+    # itself populated by ValidateCanonStage) -- the per-validator/
+    # per-category breakdown CanonValidationReport (forge validate)
+    # has had since v0.21.0, now also on the forge compile path.
+    # Empty when ValidateCanonStage never ran (e.g. a report built by
+    # hand in a test), same "nothing invented" pattern as
+    # graph_statistics being None rather than a fabricated zero value.
+    validator_summaries: tuple[ValidatorSummary, ...] = ()
+
+    def category_summary(self) -> dict[str, dict[str, int]]:
+        """`{category: {"error_count": N, "warning_count": N}}`, one
+        entry per distinct category present in `validator_summaries`,
+        in first-seen order. Mirrors
+        `CanonValidationReport.category_summary()` -- see that
+        docstring for why this lives per-summary rather than on
+        `Diagnostic` itself."""
+
+        summary: dict[str, dict[str, int]] = {}
+
+        for validator_summary in self.validator_summaries:
+            bucket = summary.setdefault(
+                validator_summary.category, {"error_count": 0, "warning_count": 0}
+            )
+            bucket["error_count"] += validator_summary.error_count
+            bucket["warning_count"] += validator_summary.warning_count
+
+        return summary
+
     @property
     def errors(self) -> tuple[Diagnostic, ...]:
         return tuple(
@@ -166,6 +200,7 @@ class CompilationReport:
             affected_entity_count=(
                 len(affected_ids) if affected_ids is not None else None
             ),
+            validator_summaries=tuple(context.validator_summaries),
         )
 
     def to_dict(self) -> dict:
@@ -206,6 +241,20 @@ class CompilationReport:
             ),
             "incremental": self.incremental,
             "affected_entity_count": self.affected_entity_count,
+            # v0.35.0 -- "Diagnostics": same shape as
+            # CanonValidationReport.to_dict()'s "validators"/
+            # "categories" keys.
+            "validators": [
+                {
+                    "id": summary.id,
+                    "name": summary.name,
+                    "category": summary.category,
+                    "error_count": summary.error_count,
+                    "warning_count": summary.warning_count,
+                }
+                for summary in self.validator_summaries
+            ],
+            "categories": self.category_summary(),
         }
 
     def to_json(self, *, indent: int = 2) -> str:
@@ -270,7 +319,18 @@ class CompilationReport:
         if not self.diagnostics:
             lines.append("No diagnostics.")
         else:
-            for diagnostic in self.diagnostics:
+            # v0.35.0 -- "Diagnostics": surface the per-validator
+            # breakdown this report already computes, before the flat
+            # diagnostics list -- previously only visible via --json,
+            # and previously not computed at all on this report (only
+            # on CanonValidationReport, the forge validate path).
+            breakdown = format_validator_breakdown(self.validator_summaries)
+
+            if breakdown:
+                lines.extend(breakdown)
+                lines.append("")
+
+            for diagnostic in sorted_diagnostics_for_display(self.diagnostics):
                 location = (
                     f" ({diagnostic.location})"
                     if diagnostic.location is not None

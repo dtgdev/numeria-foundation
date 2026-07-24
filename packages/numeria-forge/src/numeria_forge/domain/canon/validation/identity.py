@@ -31,6 +31,13 @@ from numeria_forge.domain.canon.validation.result import ValidationResult
 class IdentityValidator(CanonValidator):
     """Validate ID format and per-type display-name uniqueness."""
 
+    #: v0.35.0 -- "Diagnostics": this validator reports two genuinely
+    #: different kinds of problem (a malformed id vs. two entities
+    #: sharing a display name) -- each gets its own code instead of
+    #: both collapsing onto `self.name`.
+    _BAD_ID_FORMAT = "canon.identity.bad-id-format"
+    _DUPLICATE_DISPLAY_NAME = "canon.identity.duplicate-display-name"
+
     @property
     def name(self) -> str:
         return "canon.identity"
@@ -53,7 +60,7 @@ class IdentityValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._BAD_ID_FORMAT,
                         message=(
                             f"id '{entity.id}' must match "
                             f"'{expected_prefix}-######'"
@@ -79,7 +86,7 @@ class IdentityValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.WARNING,
-                            code=self.name,
+                            code=self._DUPLICATE_DISPLAY_NAME,
                             message=(
                                 f"duplicate {entity.type} name "
                                 f"'{entity_name}' also used by "

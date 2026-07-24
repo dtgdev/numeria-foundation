@@ -311,7 +311,9 @@ def test_golden_foundation_detects_canon_law_1_violation(tmp_path: Path) -> None
 
     assert report.success is False
     codes = {d.code for d in report.diagnostics}
-    assert "canon.law-1-identity-agreement" in codes
+    # v0.35.0 -- "Diagnostics": per-finding code (this entity declares
+    # a slug, so the slug-mismatch branch fires, not the legacy one).
+    assert "canon.law-1-identity-agreement.slug-mismatch" in codes
 
 
 def test_golden_foundation_detects_canon_law_3_violation(tmp_path: Path) -> None:

@@ -315,6 +315,16 @@ and the Compiler import this same type, so a diagnostic produced by a
 `CanonValidator` and one produced by a compiler stage look identical
 and can be reported together without translation.
 
+As of v0.35.0 ("Diagnostics"), `code` is a stable, per-*finding*
+identifier for every default Canon validator, not just a per-validator
+one — see `docs/architecture/DIAGNOSTIC_CODES.md` for the full catalog
+and `docs/architecture/DIAGNOSTICS.md` for why this changed. Both
+`CanonValidationReport` (`forge validate`) and `CompilationReport`
+(`forge compile`) also now carry a `validator_summaries`/
+`category_summary()` breakdown and render it in their human-readable
+text output (previously computed but only visible via `--json`, and
+only on the validate-side report).
+
 ## ValidateCanonStage
 
 `ValidateCanonStage` is the compiler-side integration point for the
@@ -322,11 +332,13 @@ Canon Validation Engine (full detail in `CANON_MODEL.md`). It requires
 `context.loaded_canon` to already be populated (raises `RuntimeError`
 otherwise — always run `LoadCanonStage` first), wraps it in a
 `ValidationContext`, runs each configured `CanonValidator` (the default
-set of sixteen from `create_default_canon_validators()` unless
-overridden -- see `CANON_MODEL.md` and, for the six added/promoted
-across v0.21.0 and its "Canon Validator Registry" follow-up,
-`CANON_VALIDATOR.md`), and extends `context.diagnostics` with
-every result's diagnostics.
+set of twenty from `create_default_canon_validators()` unless
+overridden -- see `CANON_MODEL.md`, `CANON_VALIDATOR.md`, and
+`VALIDATION_HARDENING.md` for how that set grew), extends
+`context.diagnostics` with every result's diagnostics, and (v0.35.0)
+also builds `context.validator_summaries` from the same results, so
+`CompilationReport` can report the identical per-validator/per-category
+breakdown `CanonValidationReport` has had since v0.21.0.
 
 ## DependencyGraphStage and TopologicalOrderStage
 

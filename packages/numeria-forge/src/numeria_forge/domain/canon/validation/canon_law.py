@@ -22,6 +22,14 @@ from numeria_forge.domain.canon.validation.result import ValidationResult
 class CanonLawValidator(CanonValidator):
     """Validate the ID/slug/directory identity triple (Canon Law #1)."""
 
+    #: v0.35.0 -- "Diagnostics": the slug-based check and the legacy
+    #: fallback check are two different enforcement paths for the
+    #: same law -- distinct codes let a caller tell which one fired.
+    _SLUG_MISMATCH = "canon.law-1-identity-agreement.slug-mismatch"
+    _LEGACY_DIRECTORY_MISMATCH = (
+        "canon.law-1-identity-agreement.legacy-directory-mismatch"
+    )
+
     @property
     def name(self) -> str:
         return "canon.law-1-identity-agreement"
@@ -40,7 +48,7 @@ class CanonLawValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.ERROR,
-                            code=self.name,
+                            code=self._SLUG_MISMATCH,
                             message=(
                                 f"directory '{directory_name}' must be "
                                 f"named exactly "
@@ -54,7 +62,7 @@ class CanonLawValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._LEGACY_DIRECTORY_MISMATCH,
                         message=(
                             f"directory '{directory_name}' must begin "
                             f"with entity id '{entity.id}'"

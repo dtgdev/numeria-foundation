@@ -80,7 +80,8 @@ def test_acyclic_learning_type_missing_traversal_is_an_error(
     assert len(result.diagnostics) == 1
     diagnostic = result.diagnostics[0]
     assert diagnostic.severity is Severity.ERROR
-    assert diagnostic.code == "canon.semantics.invalid-learning-path"
+    # v0.35.0 -- "Diagnostics": per-finding code.
+    assert diagnostic.code == "canon.semantics.invalid-learning-path.missing-traversal"
     assert "REQUIRES" in diagnostic.message
     assert "traversal" in diagnostic.message
 

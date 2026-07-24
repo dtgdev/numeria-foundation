@@ -60,6 +60,15 @@ class CrossBookConsistencyValidator(CanonValidator):
     """A Book's declared primary_characters/primary_location must each
     appear in at least one of that Book's own Scenes."""
 
+    #: v0.35.0 -- "Diagnostics": an unused declared character and an
+    #: unused declared location are different findings.
+    _CHARACTER_NOT_USED_IN_SCENES = (
+        "canon.cross-book-consistency.character-not-used-in-scenes"
+    )
+    _LOCATION_NOT_USED_IN_SCENES = (
+        "canon.cross-book-consistency.location-not-used-in-scenes"
+    )
+
     @property
     def name(self) -> str:
         return "canon.cross-book-consistency"
@@ -97,7 +106,7 @@ class CrossBookConsistencyValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.WARNING,
-                            code=self.name,
+                            code=self._CHARACTER_NOT_USED_IN_SCENES,
                             message=(
                                 f"Book '{book.id}' declares "
                                 f"primary_characters includes "
@@ -114,7 +123,7 @@ class CrossBookConsistencyValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.WARNING,
-                            code=self.name,
+                            code=self._LOCATION_NOT_USED_IN_SCENES,
                             message=(
                                 f"Book '{book.id}' declares "
                                 f"primary_location includes "

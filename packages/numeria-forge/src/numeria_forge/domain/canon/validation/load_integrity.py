@@ -25,7 +25,12 @@ class LoadIntegrityValidator(CanonValidator):
         diagnostics = tuple(
             Diagnostic(
                 severity=Severity.ERROR,
-                code=self.name,
+                # v0.35.0 -- "Diagnostics": one code per load-error
+                # *kind* (`CanonLoadErrorCode` already distinguishes
+                # them -- a missing root is not the same problem as a
+                # parse error), instead of every kind collapsing onto
+                # `self.name`.
+                code=f"{self.name}.{error.code.value}",
                 message=error.message,
                 location=error.path,
             )

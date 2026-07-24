@@ -22,6 +22,23 @@ from numeria_forge.domain.canon.validation.result import ValidationResult
 class CanonRulesValidator(CanonValidator):
     """Port of the six rules from the old validate_canon_rules.py."""
 
+    #: v0.35.0 -- "Diagnostics": one code per rule (seven distinct
+    #: checks across six numbered rules -- rule 2 checks two things)
+    #: instead of every rule collapsing onto `self.name`.
+    _MISSING_VERSION = "canon.business-rules.missing-version"
+    _CHARACTER_MISSING_NAME = "canon.business-rules.character-missing-name"
+    _CHARACTER_MISSING_ROLE_OR_DOMAIN = (
+        "canon.business-rules.character-missing-role-or-domain"
+    )
+    _ARTIFACT_MISSING_PURPOSE = "canon.business-rules.artifact-missing-purpose"
+    _BOOK_MISSING_CONCEPTS = "canon.business-rules.book-missing-concepts"
+    _RELATIONSHIP_SELF_REFERENCE = (
+        "canon.business-rules.relationship-self-reference"
+    )
+    _FRIEND_OF_NOT_BIDIRECTIONAL = (
+        "canon.business-rules.friend-of-not-bidirectional"
+    )
+
     @property
     def name(self) -> str:
         return "canon.business-rules"
@@ -37,7 +54,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._MISSING_VERSION,
                         message=(
                             f"canonical entity {entity.id} is missing "
                             "version"
@@ -53,7 +70,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._CHARACTER_MISSING_NAME,
                         message=f"Character {entity.id} is missing name",
                         location=entity.source_path,
                     )
@@ -63,7 +80,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._CHARACTER_MISSING_ROLE_OR_DOMAIN,
                         message=(
                             f"Character {entity.id} needs role or "
                             "mathematical_domain"
@@ -87,7 +104,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.WARNING,
-                        code=self.name,
+                        code=self._ARTIFACT_MISSING_PURPOSE,
                         message=(
                             f"Artifact {entity.id} needs purpose, "
                             "abilities, or educational_meaning"
@@ -109,7 +126,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.WARNING,
-                        code=self.name,
+                        code=self._BOOK_MISSING_CONCEPTS,
                         message=(
                             f"Book {entity.id} must define educational "
                             "concepts"
@@ -128,7 +145,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._RELATIONSHIP_SELF_REFERENCE,
                         message=(
                             f"relationship cannot connect {source_id} "
                             "to itself"
@@ -149,7 +166,7 @@ class CanonRulesValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.WARNING,
-                        code=self.name,
+                        code=self._FRIEND_OF_NOT_BIDIRECTIONAL,
                         message=(
                             "FRIEND_OF must set "
                             "relationship_properties.bidirectional to "

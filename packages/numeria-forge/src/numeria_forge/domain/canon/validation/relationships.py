@@ -22,6 +22,20 @@ from numeria_forge.domain.canon.validation.result import ValidationResult
 class RelationshipValidator(CanonValidator):
     """Validate every relationship entity's type, endpoints, and types."""
 
+    #: v0.35.0 -- "Diagnostics": nine genuinely different findings
+    #: (missing/malformed ontology, unknown type, invalid
+    #: source/target type, missing source/target entity, source/target
+    #: type mismatch) instead of every one collapsing onto `self.name`.
+    _ONTOLOGY_FILE_NOT_FOUND = "canon.relationships.ontology-file-not-found"
+    _ONTOLOGY_INVALID_YAML = "canon.relationships.ontology-invalid-yaml"
+    _UNKNOWN_RELATIONSHIP_TYPE = "canon.relationships.unknown-relationship-type"
+    _INVALID_SOURCE_TYPE = "canon.relationships.invalid-source-type"
+    _INVALID_TARGET_TYPE = "canon.relationships.invalid-target-type"
+    _SOURCE_NOT_FOUND = "canon.relationships.source-not-found"
+    _SOURCE_TYPE_MISMATCH = "canon.relationships.source-type-mismatch"
+    _TARGET_NOT_FOUND = "canon.relationships.target-not-found"
+    _TARGET_TYPE_MISMATCH = "canon.relationships.target-type-mismatch"
+
     def __init__(self, ontology_path: Path | None = None) -> None:
         self._ontology_path = ontology_path
 
@@ -42,7 +56,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics=(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._ONTOLOGY_FILE_NOT_FOUND,
                         message="relationship ontology file not found",
                         location=ontology_path,
                     ),
@@ -60,7 +74,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics=(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._ONTOLOGY_INVALID_YAML,
                         message=f"invalid YAML: {exc}",
                         location=ontology_path,
                     ),
@@ -77,7 +91,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._UNKNOWN_RELATIONSHIP_TYPE,
                         message=f"unknown relationship type '{rel_type}'",
                         location=relationship.source_path,
                     )
@@ -107,7 +121,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._INVALID_SOURCE_TYPE,
                         message=(
                             f"invalid source type '{source_type}' for "
                             f"{rel_type}; expected one of {allowed_source}"
@@ -120,7 +134,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._INVALID_TARGET_TYPE,
                         message=(
                             f"invalid target type '{target_type}' for "
                             f"{rel_type}; expected one of {allowed_target}"
@@ -133,7 +147,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._SOURCE_NOT_FOUND,
                         message=(
                             f"source entity '{source_id}' does not exist"
                         ),
@@ -147,7 +161,7 @@ class RelationshipValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.ERROR,
-                            code=self.name,
+                            code=self._SOURCE_TYPE_MISMATCH,
                             message=(
                                 f"source '{source_id}' is declared as "
                                 f"'{source_type}' but actual type is "
@@ -161,7 +175,7 @@ class RelationshipValidator(CanonValidator):
                 diagnostics.append(
                     Diagnostic(
                         severity=Severity.ERROR,
-                        code=self.name,
+                        code=self._TARGET_NOT_FOUND,
                         message=(
                             f"target entity '{target_id}' does not exist"
                         ),
@@ -175,7 +189,7 @@ class RelationshipValidator(CanonValidator):
                     diagnostics.append(
                         Diagnostic(
                             severity=Severity.ERROR,
-                            code=self.name,
+                            code=self._TARGET_TYPE_MISMATCH,
                             message=(
                                 f"target '{target_id}' is declared as "
                                 f"'{target_type}' but actual type is "
