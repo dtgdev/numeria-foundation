@@ -89,6 +89,21 @@ export interface ExtensionsResponse {
   discovery_enabled: boolean;
 }
 
+export interface DependencyGraphEdge {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+}
+
+export interface DependencyGraph {
+  entity_id: string;
+  nodes: CompilerCanonEntity[];
+  edges: DependencyGraphEdge[];
+}
+
+export type DependencyDirection = "ancestors" | "descendants" | "both";
+
 const API_BASE_URL = "http://127.0.0.1:8001";
 
 async function getJson<T>(
@@ -159,4 +174,25 @@ export function getDiagnostics(): Promise<DiagnosticsResponse> {
 
 export function getExtensions(): Promise<ExtensionsResponse> {
   return getJson<ExtensionsResponse>("/api/compiler/extensions");
+}
+
+export function getDependencyGraph(
+  entityId: string,
+  options: {
+    direction?: DependencyDirection;
+    maxDepth?: number;
+  } = {},
+): Promise<DependencyGraph> {
+  const params: Record<string, string | boolean> = {
+    direction: options.direction ?? "both",
+  };
+
+  if (options.maxDepth !== undefined) {
+    params.max_depth = String(options.maxDepth);
+  }
+
+  return getJson<DependencyGraph>(
+    `/api/compiler/entity/${encodeURIComponent(entityId)}/dependencies`,
+    params,
+  );
 }

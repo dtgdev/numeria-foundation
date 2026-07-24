@@ -1,5 +1,14 @@
+export { default as CanonDiagnosticsList } from
+  "./CanonDiagnosticsList/CanonDiagnosticsList";
+
 export { default as CharacterCreatorDialog } from
   "./CharacterCreatorDialog/CharacterCreatorDialog";
 
+export { default as ConceptCreatorDialog } from
+  "./ConceptCreatorDialog/ConceptCreatorDialog";
+
 export { default as RelationshipCreatorDialog } from
   "./RelationshipCreatorDialog/RelationshipCreatorDialog";
+
+export { default as SceneCreatorDialog } from
+  "./SceneCreatorDialog/SceneCreatorDialog";

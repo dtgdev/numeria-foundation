@@ -1,0 +1,368 @@
+import { useMemo, useState } from "react";
+
+import { publishScene, validateScene } from "../../../api/scenes";
+
+import type {
+  PublishedScene,
+  SceneDraft,
+  SceneValidationResult,
+} from "../../../api/scenes";
+
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  FormField,
+  StatusMessage,
+  TextArea,
+  TextInput,
+} from "../../ui";
+
+import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+
+// Reuses CharacterCreatorDialog's two-column form/preview layout.
+import "../CharacterCreatorDialog/CharacterCreatorDialog.css";
+
+interface SceneCreatorDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onPublished: (scene: PublishedScene) => void;
+}
+
+interface FieldErrors {
+  name?: string;
+  summary?: string;
+}
+
+const EMPTY_DRAFT: SceneDraft = {
+  name: "",
+  summary: "",
+  book: "",
+  participants: [],
+  concepts: [],
+};
+
+function splitList(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function getFieldErrors(draft: SceneDraft): FieldErrors {
+  const errors: FieldErrors = {};
+
+  if (draft.name.trim().length < 2) {
+    errors.name = "Scene name must contain at least 2 characters.";
+  }
+
+  if (draft.summary.trim().length < 10) {
+    errors.summary = "Summary must contain at least 10 characters.";
+  }
+
+  return errors;
+}
+
+export default function SceneCreatorDialog({
+  open,
+  onClose,
+  onPublished,
+}: SceneCreatorDialogProps) {
+  const [draft, setDraft] = useState<SceneDraft>(EMPTY_DRAFT);
+  const [participantsText, setParticipantsText] = useState("");
+  const [conceptsText, setConceptsText] = useState("");
+
+  const [validation, setValidation] =
+    useState<SceneValidationResult | null>(null);
+  const [published, setPublished] = useState<PublishedScene | null>(null);
+
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+
+  const normalizedDraft = useMemo<SceneDraft>(
+    () => ({
+      ...draft,
+      book: draft.book?.trim() || undefined,
+      participants: splitList(participantsText),
+      concepts: splitList(conceptsText),
+    }),
+    [draft, participantsText, conceptsText],
+  );
+
+  const fieldErrors = useMemo(
+    () => getFieldErrors(normalizedDraft),
+    [normalizedDraft],
+  );
+
+  const formIsComplete = Object.keys(fieldErrors).length === 0;
+
+  function updateField(field: keyof SceneDraft, value: string) {
+    setDraft((current) => ({ ...current, [field]: value }));
+    setValidation(null);
+    setPublished(null);
+    setError("");
+  }
+
+  function reset() {
+    setDraft(EMPTY_DRAFT);
+    setParticipantsText("");
+    setConceptsText("");
+    setValidation(null);
+    setPublished(null);
+    setError("");
+    setBusy(false);
+    setShowFieldErrors(false);
+  }
+
+  function closeDialog() {
+    reset();
+    onClose();
+  }
+
+  async function handleValidate() {
+    setShowFieldErrors(true);
+    setError("");
+    setPublished(null);
+
+    if (!formIsComplete) {
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const result = await validateScene(normalizedDraft);
+      setValidation(result);
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Scene validation failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePublish() {
+    setShowFieldErrors(true);
+    setError("");
+
+    if (!formIsComplete || !validation?.valid) {
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const result = await publishScene(normalizedDraft);
+      setPublished(result);
+      onPublished(result);
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Scene publication failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const previewName = draft.name.trim() || "Unnamed Scene";
+
+  return (
+    <Dialog
+      open={open}
+      title="Forge a Story Scene"
+      description="Write a new scene and validate it against real Canon rules."
+      width="large"
+      onClose={closeDialog}
+      footer={
+        <>
+          <Button variant="secondary" onClick={closeDialog} disabled={busy}>
+            Close
+          </Button>
+
+          <Button variant="secondary" onClick={handleValidate} disabled={busy}>
+            {busy ? "Working..." : "Validate Draft"}
+          </Button>
+
+          <Button
+            onClick={handlePublish}
+            disabled={
+              busy ||
+              !formIsComplete ||
+              !validation?.valid ||
+              Boolean(published)
+            }
+          >
+            Publish to Canon
+          </Button>
+        </>
+      }
+    >
+      <div className="character-creator-layout">
+        <div className="character-form">
+          {!formIsComplete && showFieldErrors && (
+            <StatusMessage tone="warning" title="Complete the required fields">
+              Fix the highlighted fields before validating the draft.
+            </StatusMessage>
+          )}
+
+          <FormField
+            label="Scene name"
+            htmlFor="scene-name"
+            required
+            error={showFieldErrors ? fieldErrors.name : undefined}
+          >
+            <TextInput
+              id="scene-name"
+              value={draft.name}
+              invalid={showFieldErrors && Boolean(fieldErrors.name)}
+              onChange={(event) => updateField("name", event.target.value)}
+              placeholder="Derivative Meets Delta"
+            />
+          </FormField>
+
+          <FormField
+            label="Summary"
+            htmlFor="scene-summary"
+            required
+            error={showFieldErrors ? fieldErrors.summary : undefined}
+          >
+            <TextArea
+              id="scene-summary"
+              value={draft.summary}
+              invalid={showFieldErrors && Boolean(fieldErrors.summary)}
+              onChange={(event) => updateField("summary", event.target.value)}
+              placeholder="What happens in this scene?"
+              rows={4}
+            />
+          </FormField>
+
+          <FormField
+            label="Book ID"
+            htmlFor="scene-book"
+            description="The Canon Book this scene belongs to, e.g. NUM-BOOK-000001."
+          >
+            <TextInput
+              id="scene-book"
+              value={draft.book ?? ""}
+              onChange={(event) => updateField("book", event.target.value)}
+              placeholder="NUM-BOOK-000001"
+            />
+          </FormField>
+
+          <FormField
+            label="Participants"
+            htmlFor="scene-participants"
+            description="Character IDs, separated by commas."
+          >
+            <TextInput
+              id="scene-participants"
+              value={participantsText}
+              onChange={(event) => {
+                setParticipantsText(event.target.value);
+                setValidation(null);
+                setPublished(null);
+              }}
+              placeholder="NUM-CHR-000001, NUM-CHR-000002"
+            />
+          </FormField>
+
+          <FormField
+            label="Concepts taught"
+            htmlFor="scene-concepts"
+            description="Concept IDs, separated by commas."
+          >
+            <TextInput
+              id="scene-concepts"
+              value={conceptsText}
+              onChange={(event) => {
+                setConceptsText(event.target.value);
+                setValidation(null);
+                setPublished(null);
+              }}
+              placeholder="NUM-CON-000002"
+            />
+          </FormField>
+        </div>
+
+        <aside className="character-preview-column">
+          <Card title="Live Preview" description="The scene as you type.">
+            <div className="character-preview">
+              <div className="character-preview-symbol">📖</div>
+
+              <Badge tone="brand">Scene</Badge>
+
+              <h3>{previewName}</h3>
+
+              <p>
+                {draft.summary.trim() ||
+                  "This scene's summary will appear here."}
+              </p>
+
+              {normalizedDraft.participants.length > 0 && (
+                <div className="character-traits">
+                  {normalizedDraft.participants.map((participant) => (
+                    <Badge key={participant}>{participant}</Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {error && (
+            <StatusMessage tone="danger" title="Creator error">
+              {error}
+            </StatusMessage>
+          )}
+
+          {validation && (
+            <StatusMessage
+              tone={validation.valid ? "success" : "danger"}
+              title={
+                validation.valid
+                  ? "Draft is ready"
+                  : "Draft requires changes"
+              }
+            >
+              {validation.proposed_id && (
+                <p>Proposed ID: {validation.proposed_id}</p>
+              )}
+
+              {validation.proposed_path && (
+                <p>{validation.proposed_path}</p>
+              )}
+
+              {validation.errors.map((message) => (
+                <p key={message}>{message}</p>
+              ))}
+
+              {validation.warnings.map((message) => (
+                <p key={message}>Warning: {message}</p>
+              ))}
+            </StatusMessage>
+          )}
+
+          {validation && (
+            <CanonDiagnosticsList diagnostics={validation.diagnostics} />
+          )}
+
+          {published && (
+            <StatusMessage tone="success" title="Published to Canon">
+              <p>{published.message}</p>
+              <p>
+                {published.name} — {published.id}
+              </p>
+              <p>{published.path}</p>
+            </StatusMessage>
+          )}
+        </aside>
+      </div>
+    </Dialog>
+  );
+}

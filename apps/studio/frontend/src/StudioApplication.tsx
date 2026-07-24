@@ -12,9 +12,19 @@ import type {
   PublishedRegion,
 } from "./api/world";
 
+import type {
+  PublishedConcept,
+} from "./api/concepts";
+
+import type {
+  PublishedScene,
+} from "./api/scenes";
+
 import {
   CharacterCreatorDialog,
+  ConceptCreatorDialog,
   RelationshipCreatorDialog,
+  SceneCreatorDialog,
 } from "./components/creator";
 
 import {
@@ -66,6 +76,16 @@ export default function StudioApplication() {
     setRegionCreatorOpen,
   ] = useState(false);
 
+  const [
+    conceptCreatorOpen,
+    setConceptCreatorOpen,
+  ] = useState(false);
+
+  const [
+    sceneCreatorOpen,
+    setSceneCreatorOpen,
+  ] = useState(false);
+
   async function handleCharacterPublished(
     character: PublishedCharacter,
   ) {
@@ -90,6 +110,22 @@ export default function StudioApplication() {
     await refreshStudio(region.id);
 
     setRegionCreatorOpen(false);
+  }
+
+  async function handleConceptPublished(
+    concept: PublishedConcept,
+  ) {
+    await refreshStudio(concept.id);
+
+    setConceptCreatorOpen(false);
+  }
+
+  async function handleScenePublished(
+    scene: PublishedScene,
+  ) {
+    await refreshStudio(scene.id);
+
+    setSceneCreatorOpen(false);
   }
 
   function renderToolbar() {
@@ -145,6 +181,55 @@ export default function StudioApplication() {
       // own header -- the global Add Relationship / Create Character
       // toolbar buttons don't apply here.
       return null;
+    }
+
+    if (activeSection === "stories") {
+      // v0.30.0 -- "Canon Authoring": Story Forge's own "+ Forge
+      // Story" button (rendered inline by StoryStudio itself when no
+      // story is selected) and this toolbar button both open the
+      // same SceneCreatorDialog.
+      return (
+        <Button
+          onClick={() => setSceneCreatorOpen(true)}
+        >
+          + Forge Story
+        </Button>
+      );
+    }
+
+    if (activeSection === "canon") {
+      // v0.30.0 -- Concept creation lives here rather than its own
+      // studio section: Concepts don't have a dedicated Forge the
+      // way Characters/Regions do, and Canon Explorer is already the
+      // generic browser for every canon object type.
+      return (
+        <>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              setRelationshipCreatorOpen(true)
+            }
+            disabled={!selectedEntity}
+          >
+            + Add Relationship
+          </Button>
+
+          <Button
+            variant="secondary"
+            onClick={() => setConceptCreatorOpen(true)}
+          >
+            + Create Concept
+          </Button>
+
+          <Button
+            onClick={() =>
+              setCharacterCreatorOpen(true)
+            }
+          >
+            + Create Character
+          </Button>
+        </>
+      );
     }
 
     return (
@@ -354,6 +439,9 @@ export default function StudioApplication() {
           onAddRelationship={() =>
             setRelationshipCreatorOpen(true)
           }
+          onCreateStory={() =>
+            setSceneCreatorOpen(true)
+          }
         />
       </StudioShell>
 
@@ -392,6 +480,26 @@ export default function StudioApplication() {
         }
         onPublished={
           handleRegionPublished
+        }
+      />
+
+      <ConceptCreatorDialog
+        open={conceptCreatorOpen}
+        onClose={() =>
+          setConceptCreatorOpen(false)
+        }
+        onPublished={
+          handleConceptPublished
+        }
+      />
+
+      <SceneCreatorDialog
+        open={sceneCreatorOpen}
+        onClose={() =>
+          setSceneCreatorOpen(false)
+        }
+        onPublished={
+          handleScenePublished
         }
       />
     </>

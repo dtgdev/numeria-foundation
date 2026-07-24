@@ -40,6 +40,8 @@ from app.core import repository_root
 from app.models import CanonEntity, CanonSummary
 from app.models.compiler import (
     CanonTreeResponse,
+    DependencyGraphEdge,
+    DependencyGraphResponse,
     DiagnosticsResponse,
     ExtensionOut,
     ExtensionsResponse,
@@ -82,14 +84,26 @@ class CompilerService:
 
     @staticmethod
     @lru_cache(maxsize=1)
+    def _cached_knowledge_model() -> CanonicalKnowledgeModel:
+        root = repository_root()
+        manifest = FoundationLoader().load(root)
+
+        return CanonicalKnowledgeModel.build_from_root(
+            manifest.knowledge_root
+        )
+
+    @classmethod
+    def _clear_knowledge_model_cache(cls) -> None:
+        cls._cached_knowledge_model.cache_clear()
+        cls._cached_knowledge_model_summary.cache_clear()
+
+    @staticmethod
+    @lru_cache(maxsize=1)
     def _cached_knowledge_model_summary() -> tuple[
         tuple[CanonEntity, ...], CanonSummary
     ]:
         root = repository_root()
-        manifest = FoundationLoader().load(root)
-        model = CanonicalKnowledgeModel.build_from_root(
-            manifest.knowledge_root
-        )
+        model = CompilerService._cached_knowledge_model()
 
         entities = tuple(
             _to_canon_entity(entity, root)
@@ -121,10 +135,71 @@ class CompilerService:
 
     def get_canon_tree(self, *, refresh: bool = False) -> CanonTreeResponse:
         if refresh:
-            self._cached_knowledge_model_summary.cache_clear()
+            self._clear_knowledge_model_cache()
 
         entities, summary = self._cached_knowledge_model_summary()
         return CanonTreeResponse(entities=list(entities), summary=summary)
+
+    def get_dependency_graph(
+        self,
+        entity_id: str,
+        *,
+        direction: str = "both",
+        max_depth: int | None = None,
+    ) -> DependencyGraphResponse | None:
+        """The induced subgraph over `entity_id`'s ancestors and/or
+        descendants (v0.30.0 -- "Canon Authoring"). `None` if
+        `entity_id` isn't in the Canon at all, so the router can
+        answer 404 rather than an empty, misleading graph.
+        """
+
+        model = self._cached_knowledge_model()
+        root_entity = model.query.get(entity_id)
+
+        if root_entity is None:
+            return None
+
+        root = repository_root()
+
+        ancestors = (
+            model.query.ancestors(entity_id, max_depth=max_depth)
+            if direction in ("both", "ancestors")
+            else ()
+        )
+        descendants = (
+            model.query.descendants(entity_id, max_depth=max_depth)
+            if direction in ("both", "descendants")
+            else ()
+        )
+
+        node_by_id = {root_entity.id: root_entity}
+        for entity in (*ancestors, *descendants):
+            node_by_id[entity.id] = entity
+
+        edges = tuple(
+            edge
+            for edge in model.graph.edges
+            if edge.source_id in node_by_id and edge.target_id in node_by_id
+        )
+
+        return DependencyGraphResponse(
+            entity_id=entity_id,
+            nodes=[
+                _to_canon_entity(entity, root)
+                for entity in sorted(
+                    node_by_id.values(), key=lambda e: (e.type, e.id)
+                )
+            ],
+            edges=[
+                DependencyGraphEdge(
+                    id=edge.id,
+                    type=edge.type,
+                    source=edge.source_id,
+                    target=edge.target_id,
+                )
+                for edge in sorted(edges, key=lambda e: e.id)
+            ],
+        )
 
     # -- Compile -------------------------------------------------------
 
@@ -139,7 +214,7 @@ class CompilerService:
         # be the *reason* Studio's cached tree was stale (the user
         # edited entity.yaml files out of band, then hit Compile) --
         # so always refresh the cache after a real compile.
-        self._cached_knowledge_model_summary.cache_clear()
+        self._clear_knowledge_model_cache()
 
         return self._report_payload(result)
 

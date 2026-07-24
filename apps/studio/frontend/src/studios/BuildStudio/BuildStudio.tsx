@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   getCanonTree,
+  getDependencyGraph,
   getDiagnostics,
   getExtensions,
   getProjectInfo,
@@ -10,6 +11,8 @@ import {
   type CanonTree,
   type CompilationReport,
   type CompileReportResponse,
+  type DependencyDirection,
+  type DependencyGraph as DependencyGraphData,
   type ExtensionsResponse,
   type ProjectInfo,
 } from "../../api/compiler";
@@ -21,6 +24,8 @@ import {
   StatusMessage,
   type StatusTone,
 } from "../../components/ui";
+
+import DependencyGraph from "../../components/DependencyGraph";
 
 import "./BuildStudio.css";
 
@@ -57,6 +62,16 @@ export default function BuildStudio() {
   const [compiling, setCompiling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [selectedEntityId, setSelectedEntityId] = useState("");
+  const [dependencyDirection, setDependencyDirection] =
+    useState<DependencyDirection>("both");
+  const [dependencyGraph, setDependencyGraph] =
+    useState<DependencyGraphData | null>(null);
+  const [dependencyLoading, setDependencyLoading] = useState(false);
+  const [dependencyError, setDependencyError] = useState<string | null>(
+    null,
+  );
 
   const loadEverything = useCallback(async () => {
     setLoading(true);
@@ -124,6 +139,38 @@ export default function BuildStudio() {
       setCompiling(false);
     }
   }
+
+  const loadDependencyGraph = useCallback(
+    async (entityId: string, direction: DependencyDirection) => {
+      if (!entityId) {
+        setDependencyGraph(null);
+        setDependencyError(null);
+        return;
+      }
+
+      setDependencyLoading(true);
+      setDependencyError(null);
+
+      try {
+        const graph = await getDependencyGraph(entityId, { direction });
+        setDependencyGraph(graph);
+      } catch (err) {
+        setDependencyGraph(null);
+        setDependencyError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load the dependency graph.",
+        );
+      } finally {
+        setDependencyLoading(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    void loadDependencyGraph(selectedEntityId, dependencyDirection);
+  }, [selectedEntityId, dependencyDirection, loadDependencyGraph]);
 
   const hasCompiled = report?.has_compiled === true;
   const compiledReport = hasCompiled
@@ -234,9 +281,84 @@ export default function BuildStudio() {
                     ),
                   )}
                 </ul>
+
+                <label
+                  className="build-studio-entity-picker"
+                  htmlFor="build-studio-dependency-entity"
+                >
+                  Inspect dependencies for
+
+                  <select
+                    id="build-studio-dependency-entity"
+                    value={selectedEntityId}
+                    onChange={(event) =>
+                      setSelectedEntityId(event.target.value)
+                    }
+                  >
+                    <option value="">Select an entity...</option>
+
+                    {canonTree.entities.map((entity) => (
+                      <option key={entity.id} value={entity.id}>
+                        {entity.type} · {entity.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </>
             ) : (
               <p>No Canon loaded yet.</p>
+            )}
+          </Card>
+
+          <Card
+            title="Dependency Graph"
+            description="Ancestors and descendants of the selected entity, from KnowledgeQuery."
+            padding="small"
+            className="build-studio-dependency-card"
+          >
+            {!selectedEntityId ? (
+              <p>Select an entity above to see its dependency graph.</p>
+            ) : (
+              <>
+                <div className="build-studio-dependency-controls">
+                  {(["ancestors", "descendants", "both"] as const).map(
+                    (direction) => (
+                      <button
+                        key={direction}
+                        type="button"
+                        className={
+                          dependencyDirection === direction
+                            ? "active"
+                            : ""
+                        }
+                        onClick={() => setDependencyDirection(direction)}
+                      >
+                        {direction}
+                      </button>
+                    ),
+                  )}
+                </div>
+
+                {dependencyLoading ? (
+                  <div className="build-studio-loading">
+                    Loading dependency graph…
+                  </div>
+                ) : dependencyError ? (
+                  <StatusMessage tone="danger">
+                    {dependencyError}
+                  </StatusMessage>
+                ) : dependencyGraph && dependencyGraph.edges.length > 0 ? (
+                  <DependencyGraph
+                    graph={dependencyGraph}
+                    onSelectEntity={setSelectedEntityId}
+                  />
+                ) : (
+                  <p>
+                    No dependency edges found for this entity in the
+                    selected direction.
+                  </p>
+                )}
+              </>
             )}
           </Card>
 

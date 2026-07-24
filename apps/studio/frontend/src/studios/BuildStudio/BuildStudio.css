@@ -151,6 +151,105 @@
   gap: var(--numeria-space-3);
 }
 
+.build-studio-entity-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-4);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+}
+
+.build-studio-entity-picker select {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 400;
+}
+
+.build-studio-dependency-card {
+  grid-column: 1 / -1;
+}
+
+.build-studio-dependency-controls {
+  display: flex;
+  gap: var(--numeria-space-2);
+  margin-bottom: var(--numeria-space-3);
+}
+
+.build-studio-dependency-controls button {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.build-studio-dependency-controls button.active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+  color: var(--numeria-canon-blue-dark);
+}
+
+.dependency-graph {
+  width: 100%;
+  height: 480px;
+  overflow: hidden;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+}
+
+.dependency-graph-node {
+  display: grid;
+  gap: 5px;
+  width: 170px;
+  padding: 13px;
+  border: 2px solid var(--numeria-border);
+  border-radius: 13px;
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-sm);
+  text-align: center;
+}
+
+.dependency-graph-node span {
+  color: var(--numeria-text-muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dependency-graph-node strong {
+  overflow: hidden;
+  color: var(--numeria-text-primary);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dependency-graph-node-root {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+  box-shadow: 0 0 0 3px rgba(89, 105, 216, 0.12);
+}
+
+.dependency-graph-node-ancestor {
+  border-color: var(--numeria-danger, #c94b4b);
+}
+
+.dependency-graph-node-descendant {
+  border-color: var(--numeria-canon-blue-dark);
+}
+
 @media (max-width: 900px) {
   .build-studio-header {
     flex-direction: column;

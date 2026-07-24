@@ -70,6 +70,31 @@ class ExtensionOut(BaseModel):
     entry_point: str | None = None
 
 
+class DependencyGraphEdge(BaseModel):
+    """One edge in a dependency-graph subgraph (v0.30.0 -- "Canon
+    Authoring", the "graph visualization of dependencies" capability).
+    Mirrors `numeria_forge.semantics.edge.GraphEdge`'s public fields."""
+
+    id: str
+    type: str
+    source: str
+    target: str
+
+
+class DependencyGraphResponse(BaseModel):
+    """The induced subgraph over one entity's ancestors/descendants
+    (v0.26.0's `KnowledgeQuery.ancestors`/`.descendants`) -- every
+    node reachable within `max_depth`, plus every edge from
+    `model.graph.edges` whose endpoints are both in that node set.
+    Distinct from `/api/graph/entity/{id}/neighbors` (1-hop only):
+    this walks the full transitive dependency chain, the same
+    traversal `forge graph query ancestors`/`descendants` uses."""
+
+    entity_id: str
+    nodes: list[CanonEntity] = Field(default_factory=list)
+    edges: list[DependencyGraphEdge] = Field(default_factory=list)
+
+
 class ExtensionsResponse(BaseModel):
     """Installed vs. actually-loaded is a real distinction worth
     keeping visible in Studio, not collapsing into one list: an

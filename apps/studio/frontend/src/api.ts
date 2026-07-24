@@ -1,3 +1,7 @@
+import type { CanonDiagnostic } from "./api/canon-diagnostic";
+
+export type { CanonDiagnostic };
+
 export interface CanonSummary {
   entities: number;
   relationships: number;
@@ -46,6 +50,7 @@ export interface CharacterValidationResult {
   warnings: string[];
   proposed_id: string | null;
   proposed_path: string | null;
+  diagnostics: CanonDiagnostic[];
 }
 
 export interface PublishedCharacter {

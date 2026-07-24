@@ -22,6 +22,8 @@ import {
   TextInput,
 } from "../../ui";
 
+import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+
 import "./CharacterCreatorDialog.css";
 
 interface CharacterCreatorDialogProps {
@@ -572,6 +574,12 @@ export default function CharacterCreatorDialog({
                 ),
               )}
             </StatusMessage>
+          )}
+
+          {validation && (
+            <CanonDiagnosticsList
+              diagnostics={validation.diagnostics}
+            />
           )}
 
           {published && (

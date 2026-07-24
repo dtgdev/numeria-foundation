@@ -187,3 +187,63 @@ def test_get_extensions_loaded_reflects_the_last_compiles_context(
     extensions = _fresh_compiler_service.get_extensions()
 
     assert extensions.loaded == ["fake-extension"]
+
+
+# -- Dependency graph (v0.30.0 -- "Canon Authoring") -----------------------
+
+
+def test_get_entity_dependencies_returns_the_induced_subgraph(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/api/compiler/entity/NUM-CON-000003/dependencies"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["entity_id"] == "NUM-CON-000003"
+    node_ids = {node["id"] for node in body["nodes"]}
+    assert "NUM-CON-000003" in node_ids
+    assert len(body["nodes"]) > 1
+    assert len(body["edges"]) > 0
+
+    for edge in body["edges"]:
+        assert edge["source"] in node_ids
+        assert edge["target"] in node_ids
+
+
+def test_get_entity_dependencies_404s_for_an_unknown_entity(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/api/compiler/entity/NUM-CON-999999999/dependencies"
+    )
+
+    assert response.status_code == 404
+
+
+def test_get_entity_dependencies_rejects_a_bad_direction(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/api/compiler/entity/NUM-CON-000003/dependencies",
+        params={"direction": "sideways"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_get_entity_dependencies_direction_ancestors_only(
+    client: TestClient,
+) -> None:
+    both = client.get(
+        "/api/compiler/entity/NUM-CON-000003/dependencies",
+        params={"direction": "both"},
+    ).json()
+    ancestors_only = client.get(
+        "/api/compiler/entity/NUM-CON-000003/dependencies",
+        params={"direction": "ancestors"},
+    ).json()
+
+    assert len(ancestors_only["nodes"]) <= len(both["nodes"])
+

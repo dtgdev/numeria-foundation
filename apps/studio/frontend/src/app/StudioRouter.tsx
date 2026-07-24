@@ -12,6 +12,7 @@ interface StudioRouterProps {
   onCreateRegion: () => void;
   onCreateCharacter: () => void;
   onAddRelationship: () => void;
+  onCreateStory?: () => void;
   onOpenEntity: (
     entity: NumeriaEntity,
   ) => void;
@@ -25,6 +26,7 @@ export default function StudioRouter({
   onCreateRegion,
   onCreateCharacter,
   onAddRelationship,
+  onCreateStory,
   onOpenEntity,
   onViewRelationships,
 }: StudioRouterProps) {
@@ -48,7 +50,11 @@ export default function StudioRouter({
       );
 
     case "stories":
-      return <StoryStudio />;
+      return (
+        <StoryStudio
+          onCreateStory={onCreateStory}
+        />
+      );
 
     case "world":
       return (

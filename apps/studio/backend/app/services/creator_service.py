@@ -16,6 +16,7 @@ from app.models.creator import (
     RelationshipValidationResult,
 )
 from app.services import graph_service
+from app.services.canon_validation import validate_draft
 
 
 CHARACTER_ID_PATTERN = re.compile(r"^NUM-CHR-(\d{6})$")
@@ -154,13 +155,62 @@ class CharacterCreatorService:
             / "entity.yaml"
         )
 
+        # v0.30.0 -- "Canon Authoring": run the same real Canon
+        # Validation Engine `forge validate` uses (ID format, required
+        # fields, Canon Law #1 directory agreement, duplicate
+        # name/slug, ...) against this draft as if it were already
+        # published -- the ad hoc checks above stay (they cover
+        # authoring-UX concerns like "give this character some
+        # personality traits" that aren't Canon rules at all), this
+        # adds what the real compiler would actually enforce.
+        diagnostics = validate_draft(
+            entity_type="Character",
+            entity_id=proposed_id,
+            data=self._entity_dict(proposed_id, draft),
+            proposed_path=proposed_path,
+        )
+
+        has_error_diagnostic = any(
+            diagnostic["severity"] == "error"
+            for diagnostic in diagnostics
+        )
+
         return CharacterValidationResult(
-            valid=not errors,
+            valid=not errors and not has_error_diagnostic,
             errors=errors,
             warnings=warnings,
             proposed_id=proposed_id,
             proposed_path=str(proposed_path),
+            diagnostics=diagnostics,
         )
+
+    @staticmethod
+    def _entity_dict(
+        character_id: str,
+        draft: CharacterDraft,
+    ) -> dict[str, Any]:
+        entity = {
+            "id": character_id,
+            "name": draft.name,
+            "type": "Character",
+            "status": "CANON",
+            "version": "1.0.0",
+            "nickname": draft.nickname,
+            "role": draft.role,
+            "summary": draft.summary,
+            "personality": draft.personality,
+            "power": draft.power,
+            "educational_mission":
+                draft.educational_mission,
+            "color_theme": draft.color_theme,
+            "artwork_prompt": draft.artwork_prompt,
+        }
+
+        return {
+            key: value
+            for key, value in entity.items()
+            if value is not None
+        }
 
     def publish(
         self,
@@ -171,6 +221,7 @@ class CharacterCreatorService:
         if not validation.valid:
             raise ValueError(
                 " ".join(validation.errors)
+                or "The draft failed real-time Canon validation."
             )
 
         character_id = validation.proposed_id
@@ -199,28 +250,7 @@ class CharacterCreatorService:
             exist_ok=False,
         )
 
-        entity = {
-            "id": character_id,
-            "name": draft.name,
-            "type": "Character",
-            "status": "CANON",
-            "version": "1.0.0",
-            "nickname": draft.nickname,
-            "role": draft.role,
-            "summary": draft.summary,
-            "personality": draft.personality,
-            "power": draft.power,
-            "educational_mission":
-                draft.educational_mission,
-            "color_theme": draft.color_theme,
-            "artwork_prompt": draft.artwork_prompt,
-        }
-
-        entity = {
-            key: value
-            for key, value in entity.items()
-            if value is not None
-        }
+        entity = self._entity_dict(character_id, draft)
 
         entity_path = directory / "entity.yaml"
         readme_path = directory / "README.md"
@@ -317,6 +347,11 @@ class RelationshipCreatorService:
             entity.id
             for entity in graph_service.get_entities()
         }
+
+    def _entity_type(self, entity_id: str) -> str | None:
+        entity = graph_service.get_entity(entity_id)
+
+        return entity.type if entity is not None else None
 
     def next_relationship_id(self) -> str:
         highest_number = 0
@@ -436,13 +471,75 @@ class RelationshipCreatorService:
             / "entity.yaml"
         )
 
+        # v0.30.0 -- "Canon Authoring": real-time Canon validation.
+        # Only attempted once the ad hoc endpoint-existence checks
+        # above already passed -- RelationshipValidator (the real
+        # validator that checks endpoint type agreement) assumes
+        # source/target actually exist, so running it against a
+        # draft with an unresolvable endpoint would just produce a
+        # second, more confusing "does not exist" diagnostic on top
+        # of the clearer one `errors` already has.
+        diagnostics: list[dict[str, Any]] = []
+
+        if not errors:
+            diagnostics = validate_draft(
+                entity_type=draft.type,
+                entity_id=proposed_id,
+                data=self._entity_dict(proposed_id, draft),
+                proposed_path=proposed_path,
+            )
+
+        has_error_diagnostic = any(
+            diagnostic["severity"] == "error"
+            for diagnostic in diagnostics
+        )
+
         return RelationshipValidationResult(
-            valid=not errors,
+            valid=not errors and not has_error_diagnostic,
             errors=errors,
             warnings=warnings,
             proposed_id=proposed_id,
             proposed_path=str(proposed_path),
+            diagnostics=diagnostics,
         )
+
+    def _entity_dict(
+        self,
+        relationship_id: str,
+        draft: RelationshipDraft,
+    ) -> dict[str, Any]:
+        # v0.30.0 fix: source/target now carry `type` alongside `id`.
+        # RelationshipValidator (domain.canon.validation.relationships)
+        # requires both -- it checks the declared endpoint type against
+        # the endpoint's actual type in the Canon -- and
+        # IdOnlyReferenceValidator only even recognizes a mapping as a
+        # reference at all when it has *both* `id` and `type` keys.
+        # Before this version, published relationships omitted `type`
+        # entirely, which a real `forge validate`/`forge compile` run
+        # would have flagged (`invalid source type 'None' for ...`) --
+        # this was never caught because Studio never ran real Canon
+        # validation until this version.
+        entity = {
+            "id": relationship_id,
+            "type": draft.type,
+            "status": "CANON",
+            "version": "1.0.0",
+            "source": {
+                "id": draft.source,
+                "type": self._entity_type(draft.source),
+            },
+            "target": {
+                "id": draft.target,
+                "type": self._entity_type(draft.target),
+            },
+            "summary": draft.summary,
+        }
+
+        return {
+            key: value
+            for key, value in entity.items()
+            if value is not None
+        }
 
     def publish(
         self,
@@ -453,6 +550,7 @@ class RelationshipCreatorService:
         if not validation.valid:
             raise ValueError(
                 " ".join(validation.errors)
+                or "The draft failed real-time Canon validation."
             )
 
         relationship_id = validation.proposed_id
@@ -489,25 +587,7 @@ class RelationshipCreatorService:
             exist_ok=False,
         )
 
-        entity = {
-            "id": relationship_id,
-            "type": draft.type,
-            "status": "CANON",
-            "version": "1.0.0",
-            "source": {
-                "id": draft.source,
-            },
-            "target": {
-                "id": draft.target,
-            },
-            "summary": draft.summary,
-        }
-
-        entity = {
-            key: value
-            for key, value in entity.items()
-            if value is not None
-        }
+        entity = self._entity_dict(relationship_id, draft)
 
         entity_path = directory / "entity.yaml"
 

@@ -24,6 +24,8 @@ import {
   TextInput,
 } from "../../ui";
 
+import CanonDiagnosticsList from "../CanonDiagnosticsList/CanonDiagnosticsList";
+
 import "./RelationshipCreatorDialog.css";
 
 interface RelationshipCreatorDialogProps {
@@ -493,6 +495,12 @@ export default function RelationshipCreatorDialog({
                 </p>
               ))}
             </StatusMessage>
+          )}
+
+          {validation && (
+            <CanonDiagnosticsList
+              diagnostics={validation.diagnostics}
+            />
           )}
 
           {published && (

@@ -1,3 +1,5 @@
+import type { CanonDiagnostic } from "./canon-diagnostic";
+
 export interface RelationshipDraft {
   type: string;
   source: string;
@@ -11,6 +13,7 @@ export interface RelationshipValidationResult {
   warnings: string[];
   proposed_id: string | null;
   proposed_path: string | null;
+  diagnostics: CanonDiagnostic[];
 }
 
 export interface PublishedRelationship {
