@@ -37,6 +37,12 @@ scheme ahead of actually running it, which isn't a generic property
 `PackagePlanner` can query. Two enabled packages resolving to the same
 output directory is the unambiguous, tractable case this class
 catches; anything narrower is deferred.
+
+v0.25.0 -- "Graph-Driven Compilation": takes a `KnowledgeQuery`
+rather than a `Canon` directly (both here and in the
+`PackageSelector.select()` call this class makes internally),
+removing this package's last direct `Canon` dependency. See
+`docs/architecture/ROADMAP_GAP_ANALYSIS.md`.
 """
 
 from __future__ import annotations
@@ -45,7 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from numeria_forge.diagnostics import Diagnostic, Severity
-from numeria_forge.domain.canon.canon import Canon
+from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.packaging.definition import PackageDefinition
 from numeria_forge.packaging.plan import PackagePlan, ResolvedPublisher
 from numeria_forge.packaging.registry import PublisherTypeRegistry
@@ -79,7 +85,7 @@ class PackagePlanner:
         self,
         definitions: tuple[PackageDefinition, ...],
         *,
-        canon: Canon,
+        query: KnowledgeQuery,
         publisher_registry: PublisherTypeRegistry,
         output_root: Path,
     ) -> PackagePlanningResult:
@@ -100,7 +106,7 @@ class PackagePlanner:
             diagnostics_by_package.setdefault(name, []).append(duplicate_diagnostic)
 
         known_types = {
-            entity.type.lower() for entity in canon.non_relationships()
+            entity.type.lower() for entity in query.non_relationships()
         }
         output_root_resolved = output_root.resolve()
 
@@ -120,7 +126,7 @@ class PackagePlanner:
 
             plan, package_diagnostics, ok = self._plan_one(
                 definition,
-                canon=canon,
+                query=query,
                 publisher_registry=publisher_registry,
                 known_types=known_types,
                 output_root=output_root,
@@ -162,7 +168,7 @@ class PackagePlanner:
         self,
         definition: PackageDefinition,
         *,
-        canon: Canon,
+        query: KnowledgeQuery,
         publisher_registry: PublisherTypeRegistry,
         known_types: set[str],
         output_root: Path,
@@ -241,7 +247,7 @@ class PackagePlanner:
             # package that's already known to be broken.
             return None, diagnostics, False
 
-        selected = definition.selectors.select(canon)
+        selected = definition.selectors.select(query)
 
         if not selected:
             diagnostics.append(

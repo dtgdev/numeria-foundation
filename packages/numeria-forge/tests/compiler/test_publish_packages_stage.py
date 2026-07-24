@@ -1,4 +1,4 @@
-"""Stage-level tests for `PublishPackagesStage` (v0.23.0)."""
+"""Stage-level tests for `PublishPackagesStage` (v0.23.0; updated in v0.25.0 -- "Graph-Driven Compilation" -- for the new `BuildKnowledgeModelStage` prerequisite)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,12 @@ from pathlib import Path
 import yaml
 
 from numeria_forge.compiler.context import CompilerContext
-from numeria_forge.compiler.stages import LoadCanonStage, PublishPackagesStage
+from numeria_forge.compiler.stages import (
+    BuildKnowledgeModelStage,
+    DependencyGraphStage,
+    LoadCanonStage,
+    PublishPackagesStage,
+)
 from numeria_forge.packaging.definition import PackageDefinition, PublisherSpec
 from numeria_forge.packaging.selector import PackageSelector, SelectorRule
 
@@ -50,6 +55,8 @@ def test_no_packages_declared_is_a_no_op(tmp_path: Path) -> None:
 def test_declared_package_is_planned_executed_and_recorded(tmp_path: Path) -> None:
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=_knowledge_root(tmp_path)).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
 
     package = PackageDefinition(
         name="canon",
@@ -77,6 +84,8 @@ def test_planning_failure_surfaces_as_an_error_diagnostic_on_context(
 ) -> None:
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=_knowledge_root(tmp_path)).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
 
     package = PackageDefinition(
         name="broken",
@@ -98,6 +107,8 @@ def test_planning_failure_surfaces_as_an_error_diagnostic_on_context(
 def test_results_are_ordered_by_manifest_declaration_order(tmp_path: Path) -> None:
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=_knowledge_root(tmp_path)).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
 
     selector = PackageSelector(include=SelectorRule(types=("character",)))
     packages = (

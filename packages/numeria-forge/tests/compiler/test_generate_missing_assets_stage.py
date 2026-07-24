@@ -3,7 +3,12 @@ from pathlib import Path
 import pytest
 
 from numeria_forge.compiler import CompilerContext
-from numeria_forge.compiler.stages import GenerateMissingAssetsStage, LoadCanonStage
+from numeria_forge.compiler.stages import (
+    BuildKnowledgeModelStage,
+    DependencyGraphStage,
+    GenerateMissingAssetsStage,
+    LoadCanonStage,
+)
 
 TEMPLATE_ROOT = Path(__file__).resolve().parents[2] / "templates"
 
@@ -16,6 +21,16 @@ def write_entity(path: Path, **fields) -> None:
 
 def test_requires_loaded_canon(tmp_path: Path) -> None:
     context = CompilerContext(project_root=tmp_path)
+
+    with pytest.raises(RuntimeError):
+        GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+
+def test_requires_knowledge_model(tmp_path: Path) -> None:
+    # v0.25.0: LoadCanonStage alone is no longer enough --
+    # BuildKnowledgeModelStage must also have run.
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
 
     with pytest.raises(RuntimeError):
         GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
@@ -34,6 +49,8 @@ def test_renders_readme_for_a_generic_entity(tmp_path: Path) -> None:
 
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
     GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
 
     assert len(context.generated_assets) == 1
@@ -58,6 +75,8 @@ def test_characters_also_get_a_character_card(tmp_path: Path) -> None:
 
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
     GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
 
     destinations = {a.destination.name for a in context.generated_assets}
@@ -84,6 +103,8 @@ def test_lesson_and_assessment_route_to_dedicated_buckets(tmp_path: Path) -> Non
 
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
     GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
 
     top_level_dirs = {a.destination.parts[0] for a in context.generated_assets}
@@ -103,6 +124,8 @@ def test_missing_title_and_slug_fall_back_gracefully(tmp_path: Path) -> None:
 
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
     GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
 
     assert len(context.generated_assets) == 1
@@ -136,6 +159,8 @@ def test_relationship_entities_are_not_rendered(tmp_path: Path) -> None:
 
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
     GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
 
     # 2 concepts * 1 readme each == 2, not 3.

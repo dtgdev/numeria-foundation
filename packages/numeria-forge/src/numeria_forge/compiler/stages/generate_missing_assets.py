@@ -16,6 +16,20 @@ rendered; there is no Story/Lesson/Assessment-specific template today.
 Entities missing `title`/`slug` (most of the real Canon predates
 Canon Law #1's slug requirement) fall back to `name`/`id` so rendering
 never fails on `StrictUndefined` -- see `_entity_view` below.
+
+v0.25.0 -- "Graph-Driven Compilation": iterates
+`context.knowledge_model.query.non_relationships()` rather than
+`context.loaded_canon.non_relationships()` directly -- the same
+change `PublishPackagesStage`/`PackageSelector` get in the same
+release, so every stage that needs "every canonical entity" goes
+through `KnowledgeQuery`, the one stable query surface, instead of
+some stages holding a `Canon` reference and others not. `Knowledge
+Query.non_relationships()` is a thin passthrough to the same
+`Canon.non_relationships()` this stage always called -- nothing about
+*which* entities get rendered changes. Requires
+`context.knowledge_model` in addition to `context.loaded_canon`, the
+same contract `CompileLessonsStage` already follows. See
+`docs/architecture/ROADMAP_GAP_ANALYSIS.md`.
 """
 
 from __future__ import annotations
@@ -93,7 +107,13 @@ class GenerateMissingAssetsStage(CompilerStage):
                 "GenerateMissingAssetsStage requires LoadCanonStage to run first."
             )
 
-        for entity in context.loaded_canon.non_relationships():
+        if context.knowledge_model is None:
+            raise RuntimeError(
+                "GenerateMissingAssetsStage requires BuildKnowledgeModelStage "
+                "to run first."
+            )
+
+        for entity in context.knowledge_model.query.non_relationships():
             artifact_names = BASE_ARTIFACT_NAMES + EXTRA_ARTIFACT_NAMES_BY_TYPE.get(
                 entity.type, ()
             )

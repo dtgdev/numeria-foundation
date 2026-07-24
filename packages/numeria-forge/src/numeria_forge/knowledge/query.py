@@ -46,6 +46,23 @@ class KnowledgeQuery:
     def entities_of_type(self, entity_type: str) -> tuple[CanonEntity, ...]:
         return self.canon.by_type(entity_type)
 
+    def non_relationships(self) -> tuple[CanonEntity, ...]:
+        """Every non-relationship entity in the Canon (v0.25.0 --
+        "Graph-Driven Compilation"). A thin passthrough to
+        `Canon.non_relationships()`, exactly like `entities_of_type`
+        is a thin passthrough to `Canon.by_type()` -- the point isn't
+        new data, it's making `KnowledgeQuery` the one place any
+        compiler stage or package selector reaches for "give me every
+        canonical entity," instead of some code going through
+        `KnowledgeQuery` and other code holding onto a `Canon`
+        reference directly. See `docs/architecture/
+        ROADMAP_GAP_ANALYSIS.md`'s v0.25 section for why this existed
+        as a gap: `PackageSelector`/`GenerateMissingAssetsStage`
+        previously called `canon.non_relationships()` directly.
+        """
+
+        return self.canon.non_relationships()
+
     def related(
         self,
         entity_id: str,

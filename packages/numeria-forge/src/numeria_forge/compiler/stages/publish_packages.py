@@ -20,6 +20,14 @@ this is what drives the spec's exit-code rule (section 9's CLI table
 / section 7's "the overall command exits non-zero when any required
 package fails"), without `PublishPackagesStage` needing any special
 casing of its own.
+
+v0.25.0 -- "Graph-Driven Compilation": requires `context.knowledge_model`
+(built by `BuildKnowledgeModelStage`, which already runs
+unconditionally before this stage in `FoundationCompiler`'s pipeline)
+and passes `context.knowledge_model.query` into `PackagePlanner.plan()`
+instead of `context.loaded_canon` directly -- the same change
+`GenerateMissingAssetsStage` gets in the same release. See
+`docs/architecture/ROADMAP_GAP_ANALYSIS.md`.
 """
 
 from __future__ import annotations
@@ -58,14 +66,15 @@ class PublishPackagesStage(CompilerStage):
         if not self._packages:
             return
 
-        if context.loaded_canon is None:
+        if context.knowledge_model is None:
             raise RuntimeError(
-                "PublishPackagesStage requires LoadCanonStage to run first."
+                "PublishPackagesStage requires BuildKnowledgeModelStage "
+                "to run first."
             )
 
         planning = self._planner.plan(
             self._packages,
-            canon=context.loaded_canon,
+            query=context.knowledge_model.query,
             publisher_registry=self._registry,
             output_root=self._output_root,
         )

@@ -32,38 +32,53 @@ diff would be suspect.
 
 Two layers:
 
-1. **Code audit.** No module under `numeria_forge` imports
-   `datetime`/`time`, `uuid`/`random`/`secrets`, or any networking
-   library (`requests`, `urllib`, `httpx`, `aiohttp`, raw `socket`).
-   No AI provider (`numeria_forge.ai`) is wired into
-   `FoundationCompiler`'s pipeline -- AI-assisted generation is a
-   separate, explicitly-invoked path (`forge new concept`, etc.), never
-   something `forge compile` triggers on its own. Every place that
-   groups or looks up canonical data by a derived key uses a `dict`
-   (Python dicts preserve insertion order) or a `list`, never a
-   `set`/`frozenset` whose contents are iterated directly into output
-   -- `set` iteration order depends on `PYTHONHASHSEED` and is *not*
-   guaranteed stable across process runs, unlike `dict`. Where a `set`
-   is used at all (e.g. `SemanticGraph.adjacency`'s `wanted` type
-   filter), it's used only for membership testing, never iterated.
-   File system walks (`CanonLoader`) sort paths explicitly rather than
-   relying on OS-reported directory order.
+1. **Code audit.** No networking library (`requests`, `urllib`,
+   `httpx`, `aiohttp`, raw `socket`) and no `random`/`secrets` appear
+   anywhere under `numeria_forge`. `time`, `uuid`, and `datetime` *are*
+   imported, but only for two narrowly-scoped, non-content fields that
+   are explicitly excluded from every determinism comparison (see
+   below), never for anything that affects generated output or
+   diagnostics: `foundation_compiler.py` imports `time` (since v0.19.0)
+   solely for `CompilationReport.duration_seconds` wall-clock timing,
+   and `uuid`/`datetime` (since v0.23.0) solely for
+   `CompilationProvenance.compilation_id`/`compiled_at`. Neither field
+   is read by any stage, validator, or artifact generator -- they exist
+   purely as human-facing metadata on the report itself. No AI provider
+   (`numeria_forge.ai`) is wired into `FoundationCompiler`'s pipeline --
+   AI-assisted generation is a separate, explicitly-invoked path
+   (`forge new concept`, etc.), never something `forge compile`
+   triggers on its own. Every place that groups or looks up canonical
+   data by a derived key uses a `dict` (Python dicts preserve insertion
+   order) or a `list`, never a `set`/`frozenset` whose contents are
+   iterated directly into output -- `set` iteration order depends on
+   `PYTHONHASHSEED` and is *not* guaranteed stable across process runs,
+   unlike `dict`. Where a `set` is used at all (e.g.
+   `SemanticGraph.adjacency`'s `wanted` type filter), it's used only
+   for membership testing, never iterated. File system walks
+   (`CanonLoader`) sort paths explicitly rather than relying on
+   OS-reported directory order.
 2. **A regression test that proves it, not just asserts it.**
    `tests/integration/test_compiler_determinism.py` builds an identical
    fixture Canon in two independent directories, compiles both, and
    asserts the `CompilationReport` JSON, every generated artifact's
    content, the topological order, and every byte written under
-   `build/` are identical between the two runs. A second test compiles
-   the same directory twice in a row and asserts the same. If a future
-   change introduces non-determinism, this is where it fails.
+   `build/` are identical between the two runs -- after excluding
+   `compilation_id`/`compiled_at`/`duration_seconds`, the same three
+   fields the code audit above carves out. A second test compiles the
+   same directory twice in a row and asserts the same. If a future
+   change introduces non-determinism anywhere else, this is where it
+   fails.
 
-### Verified (as of 2026-07-22)
+### Verified (as of 2026-07-23)
 
 Audited the full `numeria_forge` compiler and semantics packages
 against the above; found no violations. Ran the determinism test
 against both a synthetic fixture and the real 123-entity knowledge
 base (two consecutive `FoundationCompiler().compile()` calls,
-comparing `report.to_json()`) -- identical both times.
+comparing `report.to_json()`) -- identical both times. Re-verified
+after v0.25.0's `KnowledgeQuery` refactor (`GenerateMissingAssetsStage`,
+`PublishPackagesStage`, `PackageSelector`, `PackagePlanner`) -- no
+change in outcome.
 
 ### Known gap (not a Law #1 violation, but adjacent)
 

@@ -8,6 +8,18 @@ field lookups against `CanonEntity` (`entity.type`, `entity.id`,
 No new Canon schema is introduced -- a package selector reads exactly
 the same fields every validator already reads.
 
+v0.25.0 -- "Graph-Driven Compilation": `select()` takes a
+`KnowledgeQuery` rather than a `Canon` directly, resolving candidates
+via `KnowledgeQuery.non_relationships()` instead of
+`Canon.non_relationships()`. `KnowledgeQuery` wraps the same `Canon`
+underneath -- nothing about *which* entities get selected changes --
+this only removes `PackageSelector`'s direct `Canon` dependency, so
+every stage/selector that needs "give me the Canon's entities" goes
+through the one stable query surface `numeria_forge.knowledge.query`
+already exists to be, instead of two different code paths reaching
+into `Canon` independently. See `docs/architecture/
+ROADMAP_GAP_ANALYSIS.md`.
+
 Matching rule: an entity is selected if it matches every *specified*
 `include` dimension (dimensions left empty impose no constraint) and
 matches *no* specified `exclude` dimension. An `include` with every
@@ -31,8 +43,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.knowledge.query import KnowledgeQuery
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,23 +107,23 @@ class PackageSelector:
     include: SelectorRule = field(default_factory=SelectorRule)
     exclude: SelectorRule = field(default_factory=SelectorRule)
 
-    def select(self, canon: Canon) -> tuple[CanonEntity, ...]:
+    def select(self, query: KnowledgeQuery) -> tuple[CanonEntity, ...]:
         """Every non-relationship Canon entity this selector matches,
         in a stable order (sorted by id -- Compiler Law #1).
 
         Scoped to non-relationship entities: relationships aren't
         independently "published" as artifacts anywhere else in
         Forge (`GenerateMissingAssetsStage`/`CompileLessonsStage`
-        both operate on `canon.non_relationships()` /
-        `canon.by_type(...)` for real content types), so a package
-        selecting "Canon objects" means the entities a human would
-        recognize as content, not the graph edges between them.
+        both operate on non-relationship entities / `by_type(...)`
+        for real content types), so a package selecting "Canon
+        objects" means the entities a human would recognize as
+        content, not the graph edges between them.
         """
 
         if self.include.is_empty():
             return ()
 
-        candidates = sorted(canon.non_relationships(), key=lambda e: e.id)
+        candidates = sorted(query.non_relationships(), key=lambda e: e.id)
 
         return tuple(
             entity

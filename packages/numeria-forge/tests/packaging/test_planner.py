@@ -1,4 +1,6 @@
-"""Unit tests for `PackagePlanner` (v0.23.0 -- PKG001-PKG007)."""
+"""Unit tests for `PackagePlanner` (v0.23.0 -- PKG001-PKG007; updated
+in v0.25.0 -- "Graph-Driven Compilation" -- for `plan()`'s `Canon` ->
+`KnowledgeQuery` parameter change)."""
 
 from __future__ import annotations
 
@@ -7,10 +9,13 @@ from pathlib import Path
 
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.knowledge.model import CanonicalKnowledgeModel
+from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.packaging.definition import PackageDefinition, PublisherSpec
 from numeria_forge.packaging.planner import PackagePlanner
 from numeria_forge.packaging.publishers import create_builtin_publisher_registry
 from numeria_forge.packaging.selector import PackageSelector, SelectorRule
+from numeria_forge.semantics.ontology import RelationshipOntology
 
 TEMPLATE_ROOT = Path(str(resources.files("numeria_forge") / "templates"))
 
@@ -30,6 +35,17 @@ def _canon(tmp_path: Path) -> Canon:
         entity = _entity(entity_id)
         canon.entities[entity.id] = entity
     return canon
+
+
+def _query(canon: Canon) -> KnowledgeQuery:
+    """A `KnowledgeQuery` over `canon` with an empty ontology --
+    `PackagePlanner.plan()` only needs `.non_relationships()`, exactly
+    like `tests/packaging/test_selector.py`'s identical helper."""
+
+    ontology = RelationshipOntology(
+        path=Path("unused"), version="1.0.0", status="CANON", types={}
+    )
+    return CanonicalKnowledgeModel.build(canon, ontology).query
 
 
 def _registry():
@@ -52,7 +68,7 @@ def test_valid_package_produces_a_plan(tmp_path: Path) -> None:
     canon = _canon(tmp_path)
     result = PackagePlanner().plan(
         (_package("canon"),),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -66,7 +82,7 @@ def test_disabled_package_is_skipped_not_failed(tmp_path: Path) -> None:
     canon = _canon(tmp_path)
     result = PackagePlanner().plan(
         (_package("canon", enabled=False),),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -80,7 +96,7 @@ def test_pkg001_duplicate_package_names(tmp_path: Path) -> None:
     canon = _canon(tmp_path)
     result = PackagePlanner().plan(
         (_package("dup"), _package("dup")),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -94,7 +110,7 @@ def test_pkg002_output_escapes_output_root(tmp_path: Path) -> None:
     canon = _canon(tmp_path)
     result = PackagePlanner().plan(
         (_package("escape", output="../../etc"),),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -107,7 +123,7 @@ def test_pkg003_enabled_package_with_no_publishers(tmp_path: Path) -> None:
     canon = _canon(tmp_path)
     result = PackagePlanner().plan(
         (_package("no-publishers", publishers=()),),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -120,7 +136,7 @@ def test_pkg004_unknown_publisher_type(tmp_path: Path) -> None:
     canon = _canon(tmp_path)
     result = PackagePlanner().plan(
         (_package("bad-publisher", publishers=(PublisherSpec(type="not-a-type"),)),),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -137,7 +153,7 @@ def test_pkg005_unsupported_canon_type_in_selector(tmp_path: Path) -> None:
     )
     result = PackagePlanner().plan(
         (package,),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -154,7 +170,7 @@ def test_pkg006_two_packages_resolve_to_the_same_output_directory(
     second = _package("second", output="shared")
     result = PackagePlanner().plan(
         (first, second),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -174,7 +190,7 @@ def test_pkg007_zero_selected_objects_is_a_warning_not_a_failure(
     )
     result = PackagePlanner().plan(
         (package,),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )
@@ -194,7 +210,7 @@ def test_diagnostics_accumulate_across_multiple_broken_packages(
             _package("bad-1", publishers=(PublisherSpec(type="nope"),)),
             _package("bad-2", output="../escape"),
         ),
-        canon=canon,
+        query=_query(canon),
         publisher_registry=_registry(),
         output_root=tmp_path / "out",
     )

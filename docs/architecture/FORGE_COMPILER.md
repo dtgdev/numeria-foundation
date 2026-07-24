@@ -408,8 +408,14 @@ by `tests/integration/test_compiler_determinism.py`.
 ## GenerateMissingAssetsStage
 
 Renders default output directly from Canon entities, closing the
-generation gap described above. For every entity in
-`context.loaded_canon.non_relationships()`:
+generation gap described above. As of v0.25.0 ("Graph-Driven
+Compilation"), requires `context.knowledge_model` in addition to
+`context.loaded_canon` (raises `RuntimeError` otherwise -- run
+`BuildKnowledgeModelStage` first, same contract `CompileLessonsStage`
+already followed) and resolves entities via
+`context.knowledge_model.query.non_relationships()` rather than
+`context.loaded_canon.non_relationships()` directly -- see "The
+KnowledgeQuery refactor (v0.25.0)" below. For every entity returned:
 
 - Always renders the builtin `readme` artifact.
 - Characters additionally get `character_card`.
@@ -561,19 +567,63 @@ Foundation today. Otherwise:
    success`) `False`, with no special-casing anywhere else in the
    pipeline.
 
-Selects Canon entities directly (`PackageSelector` over
-`context.loaded_canon.non_relationships()`), independent of whatever
-`GenerateMissingAssetsStage`/`CompileLessonsStage`/
-`CompileCurriculumStage` already queued — a package's output is not
-derived from `build/canon|lessons|curriculum/...`, it's derived from
-the Canon itself, so this stage has no ordering dependency on them
-beyond running after Canon validation succeeds.
+Selects Canon entities via `PackageSelector` over
+`context.knowledge_model.query.non_relationships()` (as of v0.25.0 --
+previously `context.loaded_canon.non_relationships()` directly, see
+below), independent of whatever `GenerateMissingAssetsStage`/
+`CompileLessonsStage`/`CompileCurriculumStage` already queued — a
+package's output is not derived from `build/canon|lessons|curriculum/...`,
+it's derived from the Canon itself. As of v0.25.0 this stage requires
+`context.knowledge_model` rather than only `context.loaded_canon`
+(raises `RuntimeError` otherwise), so it now has an implicit ordering
+dependency on `BuildKnowledgeModelStage` having run — already
+guaranteed, since `BuildKnowledgeModelStage` runs unconditionally at
+step 7 of `compile()`, before the `if context.success:` gate this
+stage lives inside.
 
 See `docs/architecture/MULTI_PACKAGE_PUBLISHING.md` for the full
 design: the `publishing:` manifest schema, the three builtin publisher
 types (`"yaml"`, `"markdown"`, `"json-index"`), the PKG001-PKG011
 diagnostic table, the four-state package status model, and every
 deliberate deviation from the governing spec's literal text.
+
+## The KnowledgeQuery refactor (v0.25.0 "Graph-Driven Compilation")
+
+Before v0.25.0, two components resolved Canon entities two different
+ways: most stages (`CompileLessonsStage`, `CompileCurriculumStage`)
+already went through `context.knowledge_model.query`, but
+`GenerateMissingAssetsStage` and `packaging.selector.PackageSelector`
+(and by extension `PackagePlanner`/`PublishPackagesStage`, which call
+it) walked `context.loaded_canon`/a raw `Canon` directly. Both paths
+returned the same entities in practice -- `Canon.non_relationships()`
+and `KnowledgeQuery.non_relationships()` are equivalent -- but it meant
+there wasn't one single, uniform place every stage asked "give me the
+Canon's entities."
+
+v0.25.0 closes that gap without adding a new layer:
+
+- `KnowledgeQuery.non_relationships()` -- a new one-line passthrough to
+  `Canon.non_relationships()`, added purely so `KnowledgeQuery` covers
+  every lookup `PackageSelector`/`GenerateMissingAssetsStage` needed.
+- `PackageSelector.select()` now takes a `KnowledgeQuery` instead of a
+  `Canon`.
+- `PackagePlanner.plan()`/`_plan_one()` now take a `query:
+  KnowledgeQuery` keyword instead of `canon: Canon`.
+- `PublishPackagesStage.execute()` now requires
+  `context.knowledge_model` (not just `context.loaded_canon`) and
+  passes `context.knowledge_model.query` through to the planner.
+- `GenerateMissingAssetsStage.execute()` now also requires
+  `context.knowledge_model` and iterates
+  `context.knowledge_model.query.non_relationships()`.
+
+Both stages already only ever run inside `compile()`'s `if
+context.success:` block, which is always reached after
+`BuildKnowledgeModelStage` (step 7, unconditional) has already run --
+so this tightened prerequisite changes nothing about real compiler
+behavior, only what a stage is allowed to assume about `context` when
+tested in isolation. See `docs/architecture/ROADMAP_GAP_ANALYSIS.md`'s
+v0.25 section for the gap this closes and why it was scoped this way
+rather than as a new semantic layer.
 
 ## The `build/` output layout
 
