@@ -141,6 +141,19 @@ is "unify five things," not "build dependency resolution from zero."
 
 ## v0.27 "Incremental Compilation": the one genuine, fully-unbuilt gap
 
+> **Status: shipped as v0.27.0 "Incremental Compilation" (scoped
+> core).** `forge compile --incremental` now skips regenerating output
+> for entities unaffected since the last incremental compile, exactly
+> along the lines sketched below: content-hash change detection
+> (`numeria_forge.compiler.incremental`) plus graph expansion via
+> `KnowledgeQuery.ancestors()` (v0.26.0). Scoped to
+> `GenerateMissingAssetsStage`/`CompileLessonsStage` --
+> `CompileCurriculumStage` and `PublishPackagesStage` are deliberately
+> deferred (they aggregate many entities into one artifact, a
+> different kind of check than this version's per-entity filter). See
+> `docs/architecture/INCREMENTAL_COMPILATION.md` for the full design
+> and what's deferred.
+
 Checked directly: no file under `numeria_forge` references caching,
 `mtime`, content hashing for skip-decisions, or partial rebuilds
 (`grep -rln "cache\|incremental\|mtime\|st_mtime" .` -- zero hits
@@ -251,8 +264,11 @@ never cleared" known gap. Worth a one-paragraph update to
    `CurriculumPlanner`'s graph-bypass gap. Did not force the three
    pipeline-order-constrained validators/stages onto the query
    surface -- see the v0.26 section above for why.
-3. **v0.27, as proposed**: the real, fully-unbuilt, highest-leverage
-   feature. Build on the graph traversal that already exists.
+3. **v0.27, as proposed -- shipped.** Built on the graph traversal
+   that already existed (`KnowledgeQuery.ancestors()`, v0.26.0) plus
+   new content-hash change detection. Scoped to the two most
+   entity-direct generation stages; curriculum and package publishing
+   are deferred follow-ons.
 4. **v0.28, rescoped**: wire up the existing (currently dead)
    extension system into the real foundation-wide pipeline, add hook
    points that actually matter, before investing in distribution

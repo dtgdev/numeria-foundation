@@ -30,6 +30,14 @@ Query.non_relationships()` is a thin passthrough to the same
 `context.knowledge_model` in addition to `context.loaded_canon`, the
 same contract `CompileLessonsStage` already follows. See
 `docs/architecture/ROADMAP_GAP_ANALYSIS.md`.
+
+v0.27.0 -- "Incremental Compilation": when
+`context.incremental_affected_entity_ids` is not None, an entity whose
+id isn't in that set is skipped entirely -- no render, nothing queued
+into `context.generated_assets`, so `PublishGeneratedAssetsStage`
+never rewrites its already-current `build/` output. This stage has no
+diagnostic logic of its own, so skipping unaffected entities loses
+nothing -- see `numeria_forge.compiler.incremental`.
 """
 
 from __future__ import annotations
@@ -113,7 +121,12 @@ class GenerateMissingAssetsStage(CompilerStage):
                 "to run first."
             )
 
+        affected_ids = context.incremental_affected_entity_ids
+
         for entity in context.knowledge_model.query.non_relationships():
+            if affected_ids is not None and entity.id not in affected_ids:
+                continue
+
             artifact_names = BASE_ARTIFACT_NAMES + EXTRA_ARTIFACT_NAMES_BY_TYPE.get(
                 entity.type, ()
             )

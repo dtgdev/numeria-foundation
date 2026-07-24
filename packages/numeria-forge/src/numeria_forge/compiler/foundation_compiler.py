@@ -1,5 +1,16 @@
 """Top-level orchestrator: numeria.yaml -> ... -> Compilation Report.
 
+v0.27.0 -- "Incremental Compilation": `compile(foundation_root,
+incremental=True)` computes which entities actually need regenerating
+(content-hash diff against the previous compile's persisted state,
+expanded through the dependency graph -- see
+`numeria_forge.compiler.incremental`) and threads that set through
+`context.incremental_affected_entity_ids`, which
+`GenerateMissingAssetsStage`/`CompileLessonsStage` use to skip
+rewriting output for entities that didn't change and nothing that
+changed points at. Default (`incremental=False`) is unchanged from
+every prior version: full regeneration, every entity, every run.
+
 Wires together the full pipeline:
 
     numeria.yaml
@@ -123,6 +134,12 @@ from numeria_forge.compiler.build_reports import write_build_reports
 from numeria_forge.compiler.compiler import Compiler
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.foundation_result import FoundationCompilationResult
+from numeria_forge.compiler.incremental import (
+    STATE_FILENAME,
+    IncrementalPlan,
+    plan_incremental_compile,
+    save_state,
+)
 from numeria_forge.compiler.report import CompilationReport
 from numeria_forge.compiler.stage import CompilerStage
 from numeria_forge.packaging.record import CompilationProvenance
@@ -162,7 +179,9 @@ class FoundationCompiler:
         self._loader = loader or FoundationLoader()
         self._extra_stages = tuple(extra_stages)
 
-    def compile(self, foundation_root: Path) -> FoundationCompilationResult:
+    def compile(
+        self, foundation_root: Path, *, incremental: bool = False
+    ) -> FoundationCompilationResult:
         started_at = time.perf_counter()
 
         manifest = self._loader.load(foundation_root)
@@ -199,8 +218,17 @@ class FoundationCompiler:
             stages_executed += len(self._extra_stages)
 
         package_results: list[CompilerContext] = []
+        incremental_plan: IncrementalPlan | None = None
 
         if context.success:
+            if incremental:
+                incremental_plan = self._plan_incremental(context)
+                context.incremental_affected_entity_ids = (
+                    incremental_plan.affected_entity_ids
+                    if incremental_plan is not None
+                    else None
+                )
+
             GenerateMissingAssetsStage(template_root).execute(context)
             stages_executed += 1
 
@@ -268,6 +296,23 @@ class FoundationCompiler:
 
                     stages_executed += package_compiler.stage_count
 
+            # Persist this compile's state for the *next* incremental
+            # compile to diff against -- only when this compile
+            # actually succeeded end to end. A failed compile's
+            # snapshot is never baselined: if it were, fixing the
+            # error on the next run could be misread as "nothing
+            # changed" for whatever was already broken before the fix.
+            if (
+                incremental
+                and incremental_plan is not None
+                and incremental_plan.current_state is not None
+                and context.success
+            ):
+                save_state(
+                    context.build_directory / STATE_FILENAME,
+                    incremental_plan.current_state,
+                )
+
         duration_seconds = time.perf_counter() - started_at
 
         # v0.23.0 -- compile-wide provenance (section 8: "Required
@@ -305,6 +350,28 @@ class FoundationCompiler:
             report=report,
             package_results=tuple(package_results),
         )
+
+    @staticmethod
+    def _plan_incremental(context: CompilerContext) -> IncrementalPlan | None:
+        """Best-effort: any unexpected failure here (an unreadable
+        entity file mid-run, a corrupt cache with a schema this
+        version happens to parse but then chokes on, ...) falls back
+        to `None` -- treated by the caller exactly like
+        `incremental=False`, so a broken cache can never turn a
+        compile that would otherwise succeed into a failure. Matches
+        every other "best-effort, optional input" pattern already in
+        this pipeline (missing ontology, missing grade-band catalog).
+        """
+
+        try:
+            return plan_incremental_compile(
+                canon=context.loaded_canon,
+                query=context.knowledge_model.query,
+                state_path=context.build_directory / STATE_FILENAME,
+                forge_version=__version__,
+            )
+        except Exception:
+            return None
 
     def _resolve_template_root(self, foundation_root: Path) -> Path:
         if self._template_root is not None:

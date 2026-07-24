@@ -67,6 +67,20 @@ class CompilerContext:
     # as `semantic_graph`/`knowledge_model` above.
     published_packages: tuple[Any, ...] = ()
 
+    # Populated by FoundationCompiler.compile() when called with
+    # `incremental=True` (v0.27.0 -- "Incremental Compilation"). None
+    # means "no filtering" -- every entity-producing stage
+    # (GenerateMissingAssetsStage, CompileLessonsStage) generates
+    # output for every entity, exactly like every compile before
+    # v0.27.0. A `frozenset[str]` means "only regenerate output for
+    # entities whose id is in this set" -- everything else is left
+    # untouched on disk. Diagnostics are never gated on this: stages
+    # still resolve/validate every entity regardless, so a compile's
+    # reported diagnostics are always complete -- only the
+    # (potentially expensive) render-and-write step is skipped for
+    # entities not in this set. See `numeria_forge.compiler.incremental`.
+    incremental_affected_entity_ids: frozenset[str] | None = None
+
     def __post_init__(self) -> None:
         if self.source_directory is None:
             self.source_directory = self.project_root

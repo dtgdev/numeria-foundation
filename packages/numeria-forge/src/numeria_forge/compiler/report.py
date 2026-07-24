@@ -81,6 +81,17 @@ class CompilationReport:
     # `ArtifactRecord`.
     provenance: CompilationProvenance | None = None
 
+    # v0.27.0 -- "Incremental Compilation". `incremental` is True only
+    # when this compile actually filtered entity regeneration (i.e.
+    # `context.incremental_affected_entity_ids` was not None --
+    # `FoundationCompiler.compile(incremental=True)` found a usable
+    # previous state to diff against). `affected_entity_count` is the
+    # size of that set; None when `incremental` is False (nothing was
+    # filtered, so the concept doesn't apply -- not "zero", which
+    # would misleadingly suggest every entity was found unaffected).
+    incremental: bool = False
+    affected_entity_count: int | None = None
+
     @property
     def errors(self) -> tuple[Diagnostic, ...]:
         return tuple(
@@ -132,6 +143,8 @@ class CompilationReport:
             sorted(Counter(a.media_type for a in context.published_assets).items())
         )
 
+        affected_ids = context.incremental_affected_entity_ids
+
         return cls(
             stages_executed=stages_executed,
             characters_processed=len(context.characters),
@@ -149,6 +162,10 @@ class CompilationReport:
             published_by_format=published_by_format,
             packages=tuple(context.published_packages),
             provenance=provenance,
+            incremental=affected_ids is not None,
+            affected_entity_count=(
+                len(affected_ids) if affected_ids is not None else None
+            ),
         )
 
     def to_dict(self) -> dict:
@@ -187,6 +204,8 @@ class CompilationReport:
             "provenance": (
                 self.provenance.to_dict() if self.provenance is not None else None
             ),
+            "incremental": self.incremental,
+            "affected_entity_count": self.affected_entity_count,
         }
 
     def to_json(self, *, indent: int = 2) -> str:
@@ -199,11 +218,18 @@ class CompilationReport:
             else ""
         )
 
+        incremental_note = (
+            f" (incremental: {self.affected_entity_count} entit"
+            f"{'y' if self.affected_entity_count == 1 else 'ies'} affected)"
+            if self.incremental
+            else ""
+        )
+
         lines = [
             f"Compiled {self.stages_executed} stage(s){duration}: "
             f"{self.characters_processed} character(s) processed, "
             f"{self.generated_assets} asset(s) generated, "
-            f"{self.assets_published} asset(s) published.",
+            f"{self.assets_published} asset(s) published{incremental_note}.",
         ]
 
         if self.entity_counts or self.relationship_count:

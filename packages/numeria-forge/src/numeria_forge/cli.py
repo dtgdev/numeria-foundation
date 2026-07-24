@@ -108,6 +108,17 @@ def compile_command(
         "--json",
         help="Emit the compilation report as JSON instead of text.",
     ),
+    incremental: bool = typer.Option(
+        False,
+        "--incremental",
+        help=(
+            "Skip regenerating output for entities unaffected since "
+            "the last incremental compile (v0.27.0). Diagnostics are "
+            "always fully recomputed regardless. First run (or after "
+            "a compiler version change) behaves like a full compile "
+            "and saves a fresh baseline for the next run."
+        ),
+    ),
 ) -> None:
     """Run the full pipeline: load canon, validate, generate, publish."""
 
@@ -117,7 +128,7 @@ def compile_command(
 
     target = path if path is not None else _Path.cwd()
 
-    result = FoundationCompiler().compile(target)
+    result = FoundationCompiler().compile(target, incremental=incremental)
 
     if as_json:
         console.print_json(result.report.to_json())

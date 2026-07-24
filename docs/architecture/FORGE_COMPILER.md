@@ -415,7 +415,11 @@ Compilation"), requires `context.knowledge_model` in addition to
 already followed) and resolves entities via
 `context.knowledge_model.query.non_relationships()` rather than
 `context.loaded_canon.non_relationships()` directly -- see "The
-KnowledgeQuery refactor (v0.25.0)" below. For every entity returned:
+KnowledgeQuery refactor (v0.25.0)" below. As of v0.27.0 ("Incremental
+Compilation"), an entity whose id isn't in
+`context.incremental_affected_entity_ids` (when that's not `None`) is
+skipped entirely -- see `docs/architecture/INCREMENTAL_COMPILATION.md`.
+For every entity returned that isn't skipped:
 
 - Always renders the builtin `readme` artifact.
 - Characters additionally get `character_card`.
@@ -481,6 +485,13 @@ See `docs/architecture/LESSON_COMPILER.md` for the full design,
 including why this scoped-down core exists instead of the original
 nine-output-file proposal, and how the compiler is kept free of any
 AI dependency by construction (Compiler Law #1).
+
+As of v0.27.0 ("Incremental Compilation"), `resolve_lesson()` still
+runs for *every* Lesson regardless of
+`context.incremental_affected_entity_ids` -- diagnostics are never
+skipped -- but the render-and-queue step below it is skipped for a
+Lesson that resolved successfully and isn't in the affected set. See
+`docs/architecture/INCREMENTAL_COMPILATION.md`.
 
 ## CompileCurriculumStage (v0.22.0)
 
@@ -768,7 +779,7 @@ failed build's `diagnostics.md` is exactly when it's most useful.
 ## The `forge compile` command
 
 ```
-forge compile [path] [--json]
+forge compile [path] [--json] [--incremental]
 ```
 
 Runs the full pipeline (`FoundationCompiler().compile(target)`) against
@@ -776,6 +787,18 @@ Runs the full pipeline (`FoundationCompiler().compile(target)`) against
 `result.report.format_human_readable()` — or, with `--json`,
 `result.report.to_json()`. Exits with code 1 if `result.success` is
 `False`.
+
+`--incremental` (v0.27.0 -- "Incremental Compilation") skips
+regenerating output for entities unaffected since the last incremental
+compile -- see `docs/architecture/INCREMENTAL_COMPILATION.md` for the
+full design. Diagnostics are always fully recomputed regardless of
+this flag; only the render-and-write step for
+`GenerateMissingAssetsStage`/`CompileLessonsStage` is conditionally
+skipped. The first `--incremental` run (or the first one after a
+`forge` version change) behaves exactly like a normal compile and
+saves a fresh baseline (`build/.forge-incremental-state.json`) for the
+next run to diff against. Omitting `--incremental` is unchanged from
+every prior version: full regeneration, every entity, every run.
 
 Unlike `forge validate`, `compile_command` does not yet have directory-
 resolution smarts (`_resolve_knowledge_root`'s fallback logic): it

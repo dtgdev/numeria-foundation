@@ -1,6 +1,16 @@
 """Compiler stage: compile every Lesson entity into `lesson.md`,
 `teacher-guide.md`, and `metadata.yaml` (v0.20.0 -- "Lesson Compiler").
 
+v0.27.0 -- "Incremental Compilation": when
+`context.incremental_affected_entity_ids` is not None, a Lesson is
+still always resolved via `resolve_lesson` -- its diagnostics still
+fully accumulate into `context.diagnostics` every run, so an
+incremental compile's diagnostics are never less complete than a full
+compile's. Only the render-and-queue step (the part that actually
+costs anything and the part `PublishGeneratedAssetsStage` would
+rewrite) is skipped for a Lesson whose id isn't in the affected set.
+See `numeria_forge.compiler.incremental`.
+
     Canon
       |
       v
@@ -157,9 +167,10 @@ class CompileLessonsStage(CompilerStage):
             )
 
         query = context.knowledge_model.query
+        affected_ids = context.incremental_affected_entity_ids
         new_diagnostics: list[Diagnostic] = []
 
-        for entity in context.loaded_canon.by_type("Lesson"):
+        for entity in query.entities_of_type("Lesson"):
             compiled = resolve_lesson(entity, query)
             new_diagnostics.extend(compiled.diagnostics)
 
@@ -168,6 +179,12 @@ class CompileLessonsStage(CompilerStage):
                 # required dependency (Concept or LearningObjective)
                 # is not published. Its ERROR diagnostic(s) still
                 # surface above, failing the build.
+                continue
+
+            if affected_ids is not None and entity.id not in affected_ids:
+                # v0.27.0: unaffected by this incremental compile --
+                # diagnostics above were still fully recomputed, only
+                # the render-and-write step is skipped.
                 continue
 
             folder_name = _folder_name(entity)
