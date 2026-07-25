@@ -601,18 +601,31 @@ class FoundationCompiler:
         reason is silently skipped rather than failing the compile --
         the file not existing is, if anything, exactly the outcome
         this method was trying to achieve.
+
+        v0.42.0 -- "Stage Metrics": records how many files were
+        *actually* deleted (not just how many were candidates) onto
+        `context.stale_artifacts_deleted` -- `path.exists()` is
+        checked before the `unlink(missing_ok=True)` call specifically
+        so a stale-destination candidate that was already gone doesn't
+        inflate the count of real deletions this compile performed.
         """
 
         if context.build_directory is None:
             return
 
+        deleted_count = 0
+
         for destination in incremental_plan.stale_destinations:
             path = context.build_directory / destination
+            existed = path.exists()
 
             try:
                 path.unlink(missing_ok=True)
             except OSError:
                 continue
+
+            if existed:
+                deleted_count += 1
 
             # Best-effort tidiness: an entity/band's destination
             # folder (e.g. `canon/concept/NUM-CON-000002/`) has no
@@ -624,6 +637,8 @@ class FoundationCompiler:
                 path.parent.rmdir()
             except OSError:
                 pass
+
+        context.stale_artifacts_deleted += deleted_count
 
     def _resolve_template_root(self, foundation_root: Path) -> Path:
         if self._template_root is not None:

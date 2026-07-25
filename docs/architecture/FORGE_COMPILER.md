@@ -833,6 +833,14 @@ from `context.published_assets`, sorted by path) -- see
 `docs/architecture/BUILD_REPORTS.md` for why these were missing and
 what's still deferred (compile history, a `forge report` CLI).
 
+As of v0.42.0 ("Stage Metrics"), each `StageTiming` also carries a
+`metrics` dict -- structured counters (files read, cache hit rate,
+worker count, entities rendered/reused, bytes written, ...) explaining
+*why* a stage took the time `duration_seconds` reports, not just that
+it did -- and the report itself carries `stale_artifacts_deleted`
+(how many `build/` files an incremental compile actually removed). See
+`docs/architecture/STAGE_METRICS.md`.
+
 ## write_build_reports (Package)
 
 `numeria_forge.compiler.build_reports.write_build_reports(build_directory,

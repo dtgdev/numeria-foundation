@@ -170,7 +170,15 @@ class CompileLessonsStage(CompilerStage):
         affected_ids = context.incremental_affected_entity_ids
         new_diagnostics: list[Diagnostic] = []
 
+        # v0.42.0 -- "Stage Metrics".
+        entities_considered = 0
+        entities_rendered = 0
+        entities_reused = 0
+        entities_invalid = 0
+        bytes_written = 0
+
         for entity in query.entities_of_type("Lesson"):
+            entities_considered += 1
             compiled = resolve_lesson(entity, query)
             new_diagnostics.extend(compiled.diagnostics)
 
@@ -179,13 +187,17 @@ class CompileLessonsStage(CompilerStage):
                 # required dependency (Concept or LearningObjective)
                 # is not published. Its ERROR diagnostic(s) still
                 # surface above, failing the build.
+                entities_invalid += 1
                 continue
 
             if affected_ids is not None and entity.id not in affected_ids:
                 # v0.27.0: unaffected by this incremental compile --
                 # diagnostics above were still fully recomputed, only
                 # the render-and-write step is skipped.
+                entities_reused += 1
                 continue
+
+            entities_rendered += 1
 
             folder_name = _folder_name(entity)
             destination_root = Path(LESSON_BUCKET) / "lesson" / folder_name
@@ -197,6 +209,7 @@ class CompileLessonsStage(CompilerStage):
             for artifact_name in ("lesson_body", "teacher_guide"):
                 definition = self._registry.lookup(artifact_name)
                 content = self._renderer.render(definition.template, template_context)
+                bytes_written += len(content.encode("utf-8"))
                 destination = destination_root / definition.default_destination
 
                 context.generated_assets.append(
@@ -211,6 +224,7 @@ class CompileLessonsStage(CompilerStage):
             metadata_content = yaml.safe_dump(
                 _metadata_dict(compiled), sort_keys=False
             )
+            bytes_written += len(metadata_content.encode("utf-8"))
             metadata_destination = destination_root / "metadata.yaml"
 
             context.generated_assets.append(
@@ -230,5 +244,15 @@ class CompileLessonsStage(CompilerStage):
             )
 
         context.diagnostics.extend(new_diagnostics)
+
+        context.last_stage_metrics.update(
+            {
+                "entities_considered": entities_considered,
+                "entities_rendered": entities_rendered,
+                "entities_reused": entities_reused,
+                "entities_invalid": entities_invalid,
+                "bytes_written": bytes_written,
+            }
+        )
 
         return context

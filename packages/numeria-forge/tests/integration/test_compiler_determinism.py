@@ -74,6 +74,7 @@ def _report_dict_excluding_duration(report) -> dict:
         data["provenance"].pop("compiled_at", None)
     for timing in data.get("stage_timings", []):
         timing.pop("duration_seconds", None)
+        timing.pop("metrics", None)
     for artifact in data.get("published_artifacts", []):
         artifact["path"] = artifact["path"].split("/build/", 1)[-1]
     return data
@@ -387,6 +388,7 @@ def test_compile_is_deterministic_across_independent_directories(
             for data in (data_a, data_b):
                 for timing in data.get("stage_timings", []):
                     timing.pop("duration_seconds", None)
+                    timing.pop("metrics", None)
                 for artifact in data.get("published_artifacts", []):
                     artifact["path"] = artifact["path"].split("/build/", 1)[-1]
             assert data_a == data_b, (
@@ -454,6 +456,7 @@ def test_parallel_load_produces_identical_output_to_sequential(
             data["provenance"].pop("compiled_at", None)
         for timing in data.get("stage_timings", []):
             timing.pop("duration_seconds", None)
+            timing.pop("metrics", None)
         for artifact in data.get("published_artifacts", []):
             artifact["path"] = artifact["path"].split("/build/", 1)[-1]
 
@@ -490,6 +493,7 @@ def test_cache_produces_identical_output_to_no_cache(tmp_path: Path) -> None:
             data["provenance"].pop("compiled_at", None)
         for timing in data.get("stage_timings", []):
             timing.pop("duration_seconds", None)
+            timing.pop("metrics", None)
         for artifact in data.get("published_artifacts", []):
             artifact["path"] = artifact["path"].split("/build/", 1)[-1]
 
@@ -541,6 +545,7 @@ def test_profile_produces_identical_report_to_no_profile(tmp_path: Path) -> None
             data["provenance"].pop("compiled_at", None)
         for timing in data.get("stage_timings", []):
             timing.pop("duration_seconds", None)
+            timing.pop("metrics", None)
         for artifact in data.get("published_artifacts", []):
             artifact["path"] = artifact["path"].split("/build/", 1)[-1]
 

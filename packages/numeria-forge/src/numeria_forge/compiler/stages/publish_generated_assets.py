@@ -39,6 +39,9 @@ class PublishGeneratedAssetsStage(CompilerStage):
                 "to be set."
             )
 
+        artifacts_published = 0
+        bytes_written = 0
+
         for artifact in context.generated_assets:
             destination = context.build_directory / artifact.destination
 
@@ -55,5 +58,16 @@ class PublishGeneratedAssetsStage(CompilerStage):
                     media_type=artifact.media_type,
                 )
             )
+
+            artifacts_published += 1
+            bytes_written += len(artifact.content.encode("utf-8"))
+
+        # v0.42.0 -- "Stage Metrics".
+        context.last_stage_metrics.update(
+            {
+                "artifacts_published": artifacts_published,
+                "bytes_written": bytes_written,
+            }
+        )
 
         return context

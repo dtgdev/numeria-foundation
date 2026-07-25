@@ -27,7 +27,8 @@ The fix is deliberately the smallest mechanism that answers this: no
 `PassManager`, no stage-registry rework (the pipeline is still eleven
 literal, ordered calls in `foundation_compiler.py` -- that didn't
 change). `numeria_forge.compiler.timing` adds `StageTiming` (a frozen
-`name`/`duration_seconds` pair) and `execute_timed(context, stage)`, a
+`name`/`duration_seconds` pair -- as of v0.42.0, also a `metrics` dict;
+see below) and `execute_timed(context, stage)`, a
 thin wrapper around `stage.execute(context)` that records how long the
 call took onto `context.stage_timings`. Every inline stage call in
 `foundation_compiler.py` was rewritten to go through it, and
@@ -49,6 +50,14 @@ Recorded by class name (`type(stage).__name__`), not the
 other stage reference in this codebase (log lines, docstrings, this
 doc's own stage list) and stays stable even for a stage whose `name`
 is computed.
+
+**v0.42.0 -- "Stage Metrics"**: `duration_seconds` alone can say
+*which* stage was slow, not *why*. `StageTiming.metrics` (structured
+counters -- cache hit rate, worker count, entities rendered/reused,
+bytes read/written, ...) fills that gap for five of the eleven stages.
+See `docs/architecture/STAGE_METRICS.md` for the full design; this was
+the "richer per-stage metrics" item explicitly deferred by
+`COMPILER_PROFILING.md`'s own "What's deferred" section.
 
 ## No per-artifact manifest
 

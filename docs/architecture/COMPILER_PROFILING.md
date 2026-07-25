@@ -150,11 +150,11 @@ version.
   snapshot, not a trend. This was the middle option (of three
   presented) the user did not choose for this version -- left for a
   dedicated future version rather than folded in here unannounced.
-- **Richer per-stage metrics on the report itself.** Cache hit/miss
-  rate (v0.38.0's `LoadCache`), parallel worker count used, and
-  incremental-filtered-entity-count, each attributed to the specific
-  stage they affected -- the widest of the three options presented,
-  also not chosen for this version.
+- ~~**Richer per-stage metrics on the report itself.**~~ Built in
+  v0.42.0 -- "Stage Metrics": cache hit/miss rate, parallel worker
+  count, incremental entities/bands rendered vs. reused, bytes read/
+  written, each attributed to the specific stage that produced it, on
+  `StageTiming.metrics`. See `docs/architecture/STAGE_METRICS.md`.
 - **No raw `.prof` dump.** `pstats.Stats.dump_stats()` can write the
   profiler's raw binary data for tools like `snakeviz` or
   `gprof2dot` to visualize -- not built here, to keep this version's

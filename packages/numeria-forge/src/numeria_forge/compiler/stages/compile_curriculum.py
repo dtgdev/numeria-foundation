@@ -206,7 +206,15 @@ class CompileCurriculumStage(CompilerStage):
 
         affected_ids = context.incremental_affected_entity_ids
 
+        # v0.42.0 -- "Stage Metrics".
+        bands_considered = 0
+        bands_regenerated = 0
+        bands_reused = 0
+        bands_invalid = 0
+        bytes_written = 0
+
         for grade_band in grade_bands:
+            bands_considered += 1
             plan = self._planner.plan(query, topological_order, grade_band)
             new_diagnostics.extend(plan.diagnostics)
 
@@ -217,6 +225,7 @@ class CompileCurriculumStage(CompilerStage):
                 # (unknown/unloadable in the grade band catalog) isn't
                 # published as an empty stub. Its ERROR diagnostic(s)
                 # still surface above, failing the build.
+                bands_invalid += 1
                 continue
 
             if affected_ids is not None:
@@ -230,17 +239,26 @@ class CompileCurriculumStage(CompilerStage):
                     # changed, so this band's sequencing/pacing output
                     # can't have changed either. Diagnostics above
                     # were still fully recomputed.
+                    bands_reused += 1
                     continue
+
+            bands_regenerated += 1
 
             destination_root = Path(CURRICULUM_BUCKET) / _slugify(grade_band)
 
             markdown_destination = destination_root / "curriculum-plan.md"
             yaml_destination = destination_root / "curriculum-plan.yaml"
 
+            markdown_content = _format_plan_markdown(plan)
+            yaml_content = yaml.safe_dump(_plan_dict(plan), sort_keys=False)
+            bytes_written += len(markdown_content.encode("utf-8")) + len(
+                yaml_content.encode("utf-8")
+            )
+
             context.generated_assets.append(
                 Artifact(
                     destination=markdown_destination,
-                    content=_format_plan_markdown(plan),
+                    content=markdown_content,
                     media_type="text/markdown",
                 )
             )
@@ -248,7 +266,7 @@ class CompileCurriculumStage(CompilerStage):
             context.generated_assets.append(
                 Artifact(
                     destination=yaml_destination,
-                    content=yaml.safe_dump(_plan_dict(plan), sort_keys=False),
+                    content=yaml_content,
                     media_type="application/yaml",
                 )
             )
@@ -265,5 +283,15 @@ class CompileCurriculumStage(CompilerStage):
             )
 
         context.diagnostics.extend(new_diagnostics)
+
+        context.last_stage_metrics.update(
+            {
+                "bands_considered": bands_considered,
+                "bands_regenerated": bands_regenerated,
+                "bands_reused": bands_reused,
+                "bands_invalid": bands_invalid,
+                "bytes_written": bytes_written,
+            }
+        )
 
         return context

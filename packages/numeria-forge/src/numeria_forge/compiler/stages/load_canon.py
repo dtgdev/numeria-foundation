@@ -56,4 +56,10 @@ class LoadCanonStage(CompilerStage):
             knowledge_root, parallel=self._parallel, cache_path=cache_path
         )
 
+        # v0.42.0 -- "Stage Metrics": copy, not reassign -- a stage
+        # sets values *on* `context.last_stage_metrics`
+        # (`execute_timed()` already reset it to `{}` for this stage's
+        # run), rather than replacing the dict object outright.
+        context.last_stage_metrics.update(self._loader.last_load_metrics)
+
         return context

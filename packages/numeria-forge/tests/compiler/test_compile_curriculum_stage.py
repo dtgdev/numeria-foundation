@@ -208,3 +208,56 @@ def test_a_lesson_missing_its_concept_skips_only_its_band(tmp_path: Path) -> Non
     assert Path("curriculum/early/curriculum-plan.md") in destinations
     assert not any(d.parent.name == "broken" for d in destinations)
     assert any(d.code == "canon.lessons.orphan" for d in context.diagnostics)
+
+
+# v0.42.0 -- "Stage Metrics".
+
+
+def test_reports_bands_considered_regenerated_and_bytes_written(
+    tmp_path: Path,
+) -> None:
+    _write_one_lesson_canon(tmp_path)
+    context = _run_pipeline(tmp_path)
+
+    metrics = context.last_stage_metrics
+    assert metrics["bands_considered"] == 1
+    assert metrics["bands_regenerated"] == 1
+    assert metrics["bands_reused"] == 0
+    assert metrics["bands_invalid"] == 0
+    assert metrics["bytes_written"] > 0
+
+
+def test_reports_invalid_count_for_a_band_with_an_orphan_lesson(
+    tmp_path: Path,
+) -> None:
+    write_entity(
+        tmp_path / "lessons" / "lesson-orphan", id="LESSON-ORPHAN",
+        type="Lesson", status="CANON", version="1.0.0",
+        name="Orphan Lesson", grade_band="Broken",
+    )
+    _write_ontology(tmp_path)
+    _write_grade_bands(tmp_path)
+    context = _run_pipeline(tmp_path)
+
+    metrics = context.last_stage_metrics
+    assert metrics["bands_considered"] == 1
+    assert metrics["bands_regenerated"] == 0
+    assert metrics["bands_invalid"] == 1
+
+
+def test_reports_reused_count_when_no_lesson_in_the_band_is_affected(
+    tmp_path: Path,
+) -> None:
+    _write_one_lesson_canon(tmp_path)
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    TopologicalOrderStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    context.incremental_affected_entity_ids = frozenset({"SOME-OTHER-LESSON"})
+    CompileCurriculumStage().execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["bands_considered"] == 1
+    assert metrics["bands_regenerated"] == 0
+    assert metrics["bands_reused"] == 1

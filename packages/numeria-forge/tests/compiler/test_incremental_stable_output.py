@@ -65,6 +65,13 @@ _EXCLUDED_TOP_LEVEL_REPORT_FIELDS = (
     # an incremental compile legitimately republishes fewer (or zero)
     # artifacts than a full compile of the same state, by design.
     "published_artifacts",
+    # v0.42.0 -- "Stage Metrics": stale_artifacts_deleted only has
+    # anything to report when a *previous* compile's now-stale output
+    # actually existed on disk to delete -- an incremental compile
+    # following a removal legitimately deletes real files, while a
+    # from-scratch full compile of the same final state (this test's
+    # comparison baseline) never had anything stale to begin with.
+    "stale_artifacts_deleted",
 )
 
 
@@ -181,6 +188,7 @@ def _normalize_report_json(raw: bytes) -> bytes:
         data.pop(field, None)
     for timing in data.get("stage_timings", []):
         timing.pop("duration_seconds", None)
+        timing.pop("metrics", None)
     return json.dumps(data, sort_keys=True, indent=2).encode("utf-8")
 
 
@@ -342,3 +350,11 @@ def test_incremental_after_a_removal_matches_a_fresh_full_compile(
         path.startswith("lessons/lesson/NUM-LESSON-000001") for path in incremental_snapshot
     )
     assert full_snapshot == incremental_snapshot
+
+    # v0.42.0 -- "Stage Metrics": the fresh full compile never had
+    # NUM-LESSON-000001's files to begin with, so it deletes nothing;
+    # the incremental compile actually removes them from build/ on
+    # disk, which is exactly what context.stale_artifacts_deleted
+    # (surfaced on CompilationReport) exists to count.
+    assert full_result.report.stale_artifacts_deleted == 0
+    assert incremental_result.report.stale_artifacts_deleted > 0

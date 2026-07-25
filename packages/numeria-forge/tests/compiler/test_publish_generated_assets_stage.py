@@ -72,3 +72,40 @@ def test_published_assets_are_publish_results(tmp_path: Path) -> None:
     assert result.publisher == "publish-generated-assets"
     assert result.path == tmp_path / "build" / "canon" / "concept" / "x" / "README.md"
     assert result.media_type == "text/markdown"
+
+
+# v0.42.0 -- "Stage Metrics".
+
+
+def test_reports_artifacts_published_and_bytes_written(tmp_path: Path) -> None:
+    context = CompilerContext(
+        project_root=tmp_path, build_directory=tmp_path / "build"
+    )
+    context.generated_assets.append(
+        Artifact(destination=Path("canon/concept/x/README.md"), content="hi")
+    )
+    context.generated_assets.append(
+        Artifact(
+            destination=Path("stories/scene/y/README.md"), content="scene content"
+        )
+    )
+
+    PublishGeneratedAssetsStage().execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["artifacts_published"] == 2
+    assert metrics["bytes_written"] == len("hi".encode("utf-8")) + len(
+        "scene content".encode("utf-8")
+    )
+
+
+def test_reports_zero_when_nothing_to_publish(tmp_path: Path) -> None:
+    context = CompilerContext(
+        project_root=tmp_path, build_directory=tmp_path / "build"
+    )
+
+    PublishGeneratedAssetsStage().execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["artifacts_published"] == 0
+    assert metrics["bytes_written"] == 0

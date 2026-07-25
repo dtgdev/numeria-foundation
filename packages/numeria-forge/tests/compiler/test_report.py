@@ -281,8 +281,8 @@ def test_from_context_carries_stage_timings(tmp_path: Path) -> None:
         StageTiming(name="ValidateCanonStage", duration_seconds=0.02),
     )
     assert report.to_dict()["stage_timings"] == [
-        {"name": "LoadCanonStage", "duration_seconds": 0.01},
-        {"name": "ValidateCanonStage", "duration_seconds": 0.02},
+        {"name": "LoadCanonStage", "duration_seconds": 0.01, "metrics": {}},
+        {"name": "ValidateCanonStage", "duration_seconds": 0.02, "metrics": {}},
     ]
 
 

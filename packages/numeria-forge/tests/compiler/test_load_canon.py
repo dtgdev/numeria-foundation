@@ -149,3 +149,107 @@ def test_load_canon_stage_cache_true_without_a_build_directory_is_a_noop(
     LoadCanonStage(knowledge_root=tmp_path, cache=True).execute(context)
 
     assert len(context.loaded_canon) == 1
+
+
+# v0.42.0 -- "Stage Metrics": LoadCanonStage folds CanonLoader's
+# last_load_metrics onto context.last_stage_metrics.
+
+
+def test_load_canon_stage_reports_file_and_cache_metrics(tmp_path: Path) -> None:
+    for name in ("a", "b", "c"):
+        write_entity(
+            tmp_path / "concepts" / name,
+            id=f"NUM-CON-{name}", type="Concept", status="CANON",
+            version="1.0.0",
+        )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["files_discovered"] == 3
+    assert metrics["files_read"] == 3
+    assert metrics["cache_hits"] == 0
+    assert metrics["cache_misses"] == 3
+    assert metrics["cache_hit_rate"] == 0.0
+    assert metrics["cache_invalidations"] == 0
+    assert metrics["workers"] == 1
+    assert metrics["execution_mode"] == "sequential"
+    assert metrics["bytes_read"] > 0
+
+
+def test_load_canon_stage_reports_parallel_execution_mode(tmp_path: Path) -> None:
+    for name in ("a", "b", "c"):
+        write_entity(
+            tmp_path / "concepts" / name,
+            id=f"NUM-CON-{name}", type="Concept", status="CANON",
+            version="1.0.0",
+        )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path, parallel=True).execute(context)
+
+    assert context.last_stage_metrics["execution_mode"] == "parallel"
+    assert context.last_stage_metrics["workers"] > 1
+
+
+def test_load_canon_stage_reports_warm_cache_hits(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "knowledge" / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+
+    context_cold = CompilerContext(
+        project_root=tmp_path,
+        source_directory=tmp_path,
+        build_directory=tmp_path / "build",
+    )
+    LoadCanonStage(cache=True).execute(context_cold)
+    assert context_cold.last_stage_metrics["cache_hits"] == 0
+    assert context_cold.last_stage_metrics["cache_misses"] == 1
+
+    context_warm = CompilerContext(
+        project_root=tmp_path,
+        source_directory=tmp_path,
+        build_directory=tmp_path / "build",
+    )
+    LoadCanonStage(cache=True).execute(context_warm)
+    assert context_warm.last_stage_metrics["cache_hits"] == 1
+    assert context_warm.last_stage_metrics["cache_misses"] == 0
+    assert context_warm.last_stage_metrics["cache_hit_rate"] == 1.0
+
+
+def test_load_canon_stage_reports_cache_invalidations_when_content_changes(
+    tmp_path: Path,
+) -> None:
+    entity_dir = tmp_path / "knowledge" / "concepts" / "a"
+    write_entity(
+        entity_dir,
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+
+    build_directory = tmp_path / "build"
+
+    context_first = CompilerContext(
+        project_root=tmp_path, source_directory=tmp_path, build_directory=build_directory
+    )
+    LoadCanonStage(cache=True).execute(context_first)
+
+    # Change the file's content -- its old hash is no longer used by
+    # anything, so the next compile's fresh cache won't carry it
+    # forward.
+    write_entity(
+        entity_dir,
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="2.0.0",
+    )
+
+    context_second = CompilerContext(
+        project_root=tmp_path, source_directory=tmp_path, build_directory=build_directory
+    )
+    LoadCanonStage(cache=True).execute(context_second)
+
+    assert context_second.last_stage_metrics["cache_invalidations"] == 1
+    assert context_second.last_stage_metrics["cache_misses"] == 1

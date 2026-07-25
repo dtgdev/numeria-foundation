@@ -123,6 +123,21 @@ byte-identical `CompilationReport` JSON, and byte-identical `build/`
 output (excluding `build/reports/`, where `profile.txt` itself only
 exists when profiling). See `docs/architecture/COMPILER_PROFILING.md`.
 
+### Stage metrics (v0.42.0)
+
+`StageTiming.metrics` (files read, cache hit rate, entities rendered/
+reused, bytes written, ...) is read-only bookkeeping about counts
+already produced as a side effect of work a stage was already doing --
+nothing new is read to compute a metric, and no metric value ever
+feeds back into what gets rendered, skipped, or published. Metric
+*values* legitimately differ between different flag configurations or
+compile histories (a warm cache reports different `cache_hits` than a
+cold one, by design) the same way `duration_seconds` always has --
+metric *presence and structure* is what Law #1 actually governs here,
+and every determinism test that compares two configurations excludes
+metric values the same way it already excludes `duration_seconds`. See
+`docs/architecture/STAGE_METRICS.md`.
+
 ### Known gap (not a Law #1 violation, but adjacent)
 
 `build/` is never cleared before a compile, only overwritten

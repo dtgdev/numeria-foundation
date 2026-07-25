@@ -129,6 +129,31 @@ class CompilerContext:
     # child, not here).
     stage_timings: list[StageTiming] = field(default_factory=list)
 
+    # v0.42.0 -- "Stage Metrics". Scratch space a `CompilerStage`
+    # writes plain key/value counters into during its own
+    # `execute(context)` call (e.g. `context.last_stage_metrics["cache_hits"]
+    # = 9940`) -- reset to `{}` by `execute_timed()` immediately before
+    # each stage runs, and snapshotted into that stage's `StageTiming.metrics`
+    # immediately after. Deliberately not a parameter added to
+    # `CompilerStage.execute(context) -> None` (frozen by the v1 plugin
+    # API, `docs/architecture/PLUGIN_API.md`) -- a plain, untyped dict
+    # on `CompilerContext` (itself explicitly *not* part of that frozen
+    # surface, and already additive-only by convention) is the smallest
+    # change that lets a stage report anything without changing the
+    # interface every stage implements. Empty for a stage that never
+    # writes to it, same as before this version existed.
+    last_stage_metrics: dict[str, int | float | str] = field(default_factory=dict)
+
+    # v0.42.0 -- "Stage Metrics". How many `build/` files
+    # `FoundationCompiler._invalidate_stale_artifacts` (v0.34.0) actually
+    # deleted this compile -- a count of *successful* unlinks, not just
+    # `len(incremental_plan.stale_destinations)`, since that method is
+    # deliberately best-effort (a path that's already gone is silently
+    # skipped, not an error). Set once per compile; 0 whenever
+    # incremental compilation isn't in play, matching every other
+    # incremental-only field's "0/None means not applicable" convention.
+    stale_artifacts_deleted: int = 0
+
     def __post_init__(self) -> None:
         if self.source_directory is None:
             self.source_directory = self.project_root

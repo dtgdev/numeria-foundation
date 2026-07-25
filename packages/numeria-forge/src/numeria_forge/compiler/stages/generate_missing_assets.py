@@ -128,9 +128,20 @@ class GenerateMissingAssetsStage(CompilerStage):
 
         affected_ids = context.incremental_affected_entity_ids
 
+        # v0.42.0 -- "Stage Metrics".
+        entities_considered = 0
+        entities_rendered = 0
+        entities_reused = 0
+        bytes_written = 0
+
         for entity in context.knowledge_model.query.non_relationships():
+            entities_considered += 1
+
             if affected_ids is not None and entity.id not in affected_ids:
+                entities_reused += 1
                 continue
+
+            entities_rendered += 1
 
             artifact_names = BASE_ARTIFACT_NAMES + EXTRA_ARTIFACT_NAMES_BY_TYPE.get(
                 entity.type, ()
@@ -145,6 +156,7 @@ class GenerateMissingAssetsStage(CompilerStage):
                 content = self._renderer.render(
                     definition.template, {"entity": view}
                 )
+                bytes_written += len(content.encode("utf-8"))
 
                 destination = (
                     Path(bucket)
@@ -165,5 +177,18 @@ class GenerateMissingAssetsStage(CompilerStage):
                 context.entity_destinations.setdefault(entity.id, []).append(
                     str(destination)
                 )
+
+        context.last_stage_metrics.update(
+            {
+                "entities_considered": entities_considered,
+                "entities_rendered": entities_rendered,
+                # v0.27.0's incremental filtering: an entity "reused"
+                # here means its prior build/ output is left exactly
+                # as-is (unaffected, so never rendered this run) --
+                # not that anything was literally copied.
+                "entities_reused": entities_reused,
+                "bytes_written": bytes_written,
+            }
+        )
 
         return context

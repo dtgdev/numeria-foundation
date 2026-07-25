@@ -165,3 +165,58 @@ def test_relationship_entities_are_not_rendered(tmp_path: Path) -> None:
 
     # 2 concepts * 1 readme each == 2, not 3.
     assert len(context.generated_assets) == 2
+
+
+# v0.42.0 -- "Stage Metrics".
+
+
+def test_reports_considered_and_rendered_counts(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "concepts" / "NUM-CON-000001-derivative",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="Derivative", slug="derivative",
+    )
+    write_entity(
+        tmp_path / "concepts" / "NUM-CON-000002-limit",
+        id="NUM-CON-000002", type="Concept", status="CANON",
+        version="1.0.0", name="Limit", slug="limit",
+    )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["entities_considered"] == 2
+    assert metrics["entities_rendered"] == 2
+    assert metrics["entities_reused"] == 0
+    assert metrics["bytes_written"] > 0
+
+
+def test_reports_reused_count_when_incremental_filtering_skips_an_entity(
+    tmp_path: Path,
+) -> None:
+    write_entity(
+        tmp_path / "concepts" / "NUM-CON-000001-derivative",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="Derivative", slug="derivative",
+    )
+    write_entity(
+        tmp_path / "concepts" / "NUM-CON-000002-limit",
+        id="NUM-CON-000002", type="Concept", status="CANON",
+        version="1.0.0", name="Limit", slug="limit",
+    )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    context.incremental_affected_entity_ids = frozenset({"NUM-CON-000001"})
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["entities_considered"] == 2
+    assert metrics["entities_rendered"] == 1
+    assert metrics["entities_reused"] == 1

@@ -215,3 +215,55 @@ def test_no_lessons_in_canon_publishes_nothing(tmp_path: Path) -> None:
 
     assert context.generated_assets == []
     assert context.diagnostics == []
+
+
+# v0.42.0 -- "Stage Metrics".
+
+
+def test_reports_considered_rendered_and_bytes_written(tmp_path: Path) -> None:
+    _write_minimal_lesson_canon(tmp_path)
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    CompileLessonsStage(TEMPLATE_ROOT).execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["entities_considered"] == 1
+    assert metrics["entities_rendered"] == 1
+    assert metrics["entities_reused"] == 0
+    assert metrics["entities_invalid"] == 0
+    assert metrics["bytes_written"] > 0
+
+
+def test_reports_invalid_count_for_an_orphan_lesson(tmp_path: Path) -> None:
+    _write_orphan_lesson_canon(tmp_path)
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    CompileLessonsStage(TEMPLATE_ROOT).execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["entities_considered"] == 1
+    assert metrics["entities_rendered"] == 0
+    assert metrics["entities_invalid"] == 1
+    assert metrics["bytes_written"] == 0
+
+
+def test_reports_reused_count_when_incremental_filtering_skips_a_lesson(
+    tmp_path: Path,
+) -> None:
+    _write_minimal_lesson_canon(tmp_path)
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    context.incremental_affected_entity_ids = frozenset({"NOT-THIS-LESSON"})
+    CompileLessonsStage(TEMPLATE_ROOT).execute(context)
+
+    metrics = context.last_stage_metrics
+    assert metrics["entities_considered"] == 1
+    assert metrics["entities_rendered"] == 0
+    assert metrics["entities_reused"] == 1
+    assert metrics["bytes_written"] == 0

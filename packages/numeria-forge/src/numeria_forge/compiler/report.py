@@ -18,6 +18,36 @@ from numeria_forge.packaging.record import CompilationProvenance
 from numeria_forge.packaging.result import PackageResult
 from numeria_forge.publishing import PublishResult
 
+#: v0.42.0 -- "Stage Metrics" formatting helpers for
+#: `CompilationReport.format_human_readable()`. Deliberately simple,
+#: convention-based rendering rather than each stage supplying its own
+#: formatter -- every metric a stage reports is a plain int, float, or
+#: str (see `CompilerContext.last_stage_metrics`), and a small,
+#: predictable set of naming/typing conventions (a `_rate` suffix
+#: means "0.0-1.0, render as a percentage"; an int gets thousands
+#: separators; anything else renders via `str()`) covers every metric
+#: this version actually reports without needing a richer type.
+
+
+def _format_metric_key(key: str) -> str:
+    return key.replace("_", " ")
+
+
+def _format_metric_value(key: str, value: int | float | str) -> str:
+    if key.endswith("_rate") and isinstance(value, float):
+        return f"{value * 100:.1f}%"
+
+    if isinstance(value, bool):
+        return str(value)
+
+    if isinstance(value, int):
+        return f"{value:,}"
+
+    if isinstance(value, float):
+        return f"{value:.3f}"
+
+    return str(value)
+
 
 @dataclass(slots=True, frozen=True)
 class CompilationReport:
@@ -132,6 +162,15 @@ class CompilationReport:
     # intermediate state.
     published_artifacts: tuple[PublishResult, ...] = ()
 
+    # v0.42.0 -- "Stage Metrics": how many build/ files
+    # FoundationCompiler._invalidate_stale_artifacts actually deleted
+    # this compile (from context.stale_artifacts_deleted) -- a count
+    # of successful unlinks, not just how many were *candidates* for
+    # deletion. 0 whenever incremental compilation isn't in play or
+    # nothing needed deleting, matching the "0 means not applicable"
+    # convention `incremental`/`affected_entity_count` already use.
+    stale_artifacts_deleted: int = 0
+
     def category_summary(self) -> dict[str, dict[str, int]]:
         """`{category: {"error_count": N, "warning_count": N}}`, one
         entry per distinct category present in `validator_summaries`,
@@ -230,6 +269,7 @@ class CompilationReport:
             published_artifacts=tuple(
                 sorted(context.published_assets, key=lambda result: str(result.path))
             ),
+            stale_artifacts_deleted=context.stale_artifacts_deleted,
         )
 
     def to_dict(self) -> dict:
@@ -286,7 +326,12 @@ class CompilationReport:
             "categories": self.category_summary(),
             # v0.36.0 -- "Build Reports".
             "stage_timings": [
-                {"name": timing.name, "duration_seconds": timing.duration_seconds}
+                {
+                    "name": timing.name,
+                    "duration_seconds": timing.duration_seconds,
+                    # v0.42.0 -- "Stage Metrics".
+                    "metrics": timing.metrics,
+                }
                 for timing in self.stage_timings
             ],
             "published_artifacts": [
@@ -297,6 +342,8 @@ class CompilationReport:
                 }
                 for artifact in self.published_artifacts
             ],
+            # v0.42.0 -- "Stage Metrics".
+            "stale_artifacts_deleted": self.stale_artifacts_deleted,
         }
 
     def to_json(self, *, indent: int = 2) -> str:
@@ -354,6 +401,22 @@ class CompilationReport:
                 self.stage_timings, key=lambda t: t.duration_seconds, reverse=True
             ):
                 lines.append(f"  - {timing.name}: {timing.duration_seconds:.3f}s")
+                # v0.42.0 -- "Stage Metrics": nested under the stage
+                # that reported them, in the order each stage wrote
+                # them (dicts preserve insertion order) -- not
+                # alphabetized, so a stage can put its most-telling
+                # metric first (e.g. LoadCanonStage's cache hit rate).
+                for key, value in timing.metrics.items():
+                    lines.append(
+                        f"      {_format_metric_key(key)}: "
+                        f"{_format_metric_value(key, value)}"
+                    )
+
+        if self.stale_artifacts_deleted:
+            lines.append(
+                f"Deleted {self.stale_artifacts_deleted} stale build "
+                f"artifact(s)."
+            )
 
         if self.packages:
             lines.append("Packages:")

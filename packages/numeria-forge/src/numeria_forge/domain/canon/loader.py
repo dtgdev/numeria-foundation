@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
@@ -48,6 +49,14 @@ class CanonLoader:
     """
 
     ENTITY_FILENAME = "entity.yaml"
+
+    def __init__(self) -> None:
+        # v0.42.0 -- "Stage Metrics". Populated at the end of every
+        # `load()` call; empty before the first one. A plain instance
+        # attribute, not part of `load()`'s return value -- see
+        # `load()`'s own note on why (keeping `load()` -> `Canon`
+        # unchanged for every existing caller).
+        self.last_load_metrics: dict[str, int | float | str] = {}
 
     def load(
         self,
@@ -112,44 +121,109 @@ class CanonLoader:
 
         paths = sorted(knowledge_root.rglob(self.ENTITY_FILENAME))
 
-        def _work(path: Path) -> tuple[CanonEntity | CanonLoadError, tuple[str, dict] | None]:
+        def _work(
+            path: Path,
+        ) -> tuple[CanonEntity | CanonLoadError, tuple[str, dict] | None, int]:
             return self._read_and_parse(path, previous_cache)
 
-        if parallel and len(paths) > 1:
+        use_parallel = parallel and len(paths) > 1
+
+        if use_parallel:
             # `Executor.map` returns results in the *input* order
             # (`paths`' order), not completion order -- exactly the
             # guarantee `_merge`'s sequential, order-dependent pass
             # below relies on. `previous_cache` is only ever read from
             # inside `_read_and_parse`, never written to -- safe to
             # share across threads with no locking.
+            actual_workers = (
+                max_workers
+                if max_workers is not None
+                # Mirrors `ThreadPoolExecutor`'s own default formula
+                # (`min(32, (os.cpu_count() or 1) + 4)`) so a caller
+                # reading `workers` from `last_load_metrics` sees the
+                # thread count that was actually used, not `None`.
+                else min(32, (os.cpu_count() or 1) + 4)
+            )
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
                 results = list(executor.map(_work, paths))
         else:
+            actual_workers = 1
             results = [_work(path) for path in paths]
 
         fresh_cache: dict[str, dict] = {}
+        cache_hits = 0
+        cache_misses = 0
+        bytes_read = 0
 
-        for result, cache_entry in results:
+        for result, cache_entry, byte_count in results:
             self._merge(result, canon)
+            bytes_read += byte_count
             if cache_entry is not None:
                 content_hash, data = cache_entry
                 fresh_cache[content_hash] = data
+                if content_hash in previous_cache:
+                    cache_hits += 1
+                else:
+                    cache_misses += 1
 
         if cache_path is not None:
             save_cache(cache_path, fresh_cache)
+
+        # v0.42.0 -- "Stage Metrics". `LoadCanonStage` reads this
+        # right after calling `load()` and folds it into
+        # `context.last_stage_metrics` -- kept as a plain instance
+        # attribute rather than changing `load()`'s own return type
+        # (still just `Canon`, unchanged since before this version),
+        # so nothing that already calls `load()` for its `Canon` alone
+        # needs to change. Files whose read failed (a `CanonLoadError`
+        # with no bytes to hash) contribute to neither `cache_hits`
+        # nor `cache_misses` -- there was nothing to look up.
+        # `cache_invalidations`: entries the *previous* cache had that
+        # this run's fresh cache no longer carries forward -- content
+        # that changed, was renamed away from, or was removed
+        # entirely since the last `cache=True` compile. Always 0 when
+        # `cache_path` is None (nothing was ever loaded to invalidate).
+        cache_invalidations = (
+            len(previous_cache.keys() - fresh_cache.keys())
+            if cache_path is not None
+            else 0
+        )
+        files_discovered = len(paths)
+
+        self.last_load_metrics = {
+            "files_discovered": files_discovered,
+            # Every file's raw bytes are always read (cache hit or
+            # not -- see this method's docstring), so this is always
+            # equal to files_discovered; reported explicitly anyway
+            # since "how many files did this compile actually touch"
+            # is the more useful framing for a metrics reader than
+            # making them infer it equals files_discovered.
+            "files_read": files_discovered,
+            "cache_hits": cache_hits,
+            "cache_misses": cache_misses,
+            "cache_hit_rate": (
+                cache_hits / files_discovered if files_discovered else 0.0
+            ),
+            "cache_invalidations": cache_invalidations,
+            "workers": actual_workers,
+            "execution_mode": "parallel" if use_parallel else "sequential",
+            "bytes_read": bytes_read,
+        }
 
         return canon
 
     def _read_and_parse(
         self, path: Path, previous_cache: dict[str, dict]
-    ) -> tuple[CanonEntity | CanonLoadError, tuple[str, dict] | None]:
+    ) -> tuple[CanonEntity | CanonLoadError, tuple[str, dict] | None, int]:
         """Read and parse one `entity.yaml`, returning the usual
-        `CanonEntity | CanonLoadError` result plus, on a successful
+        `CanonEntity | CanonLoadError` result, plus, on a successful
         parse, `(content_hash, data)` for the caller to fold into this
         run's fresh cache (`None` for every other outcome -- a read
         failure has no bytes to hash, and error results are never
-        cached at all, see `load_cache`'s module docstring). Never
-        touches a `Canon`, and `previous_cache` is only ever read, not
+        cached at all, see `load_cache`'s module docstring), plus (v0.42.0
+        -- "Stage Metrics") the number of raw bytes read (`0` when the
+        read itself failed -- there's nothing to count). Never touches
+        a `Canon`, and `previous_cache` is only ever read, not
         written -- safe to call from any thread. Does *not* check for
         duplicate ids: that requires knowing what's already been
         merged, which only the sequential `_merge` step can know in a
@@ -165,8 +239,10 @@ class CanonLoader:
                     code=CanonLoadErrorCode.READ_ERROR,
                 ),
                 None,
+                0,
             )
 
+        byte_count = len(raw)
         content_hash = hashlib.sha256(raw).hexdigest()
         cached_data = previous_cache.get(content_hash)
 
@@ -201,6 +277,7 @@ class CanonLoader:
                         code=CanonLoadErrorCode.READ_ERROR,
                     ),
                     None,
+                    byte_count,
                 )
 
             try:
@@ -213,6 +290,7 @@ class CanonLoader:
                         code=CanonLoadErrorCode.PARSE_ERROR,
                     ),
                     None,
+                    byte_count,
                 )
 
         if not isinstance(data, dict):
@@ -223,6 +301,7 @@ class CanonLoader:
                     code=CanonLoadErrorCode.INVALID_SHAPE,
                 ),
                 None,
+                byte_count,
             )
 
         entity_id = data.get("id")
@@ -236,6 +315,7 @@ class CanonLoader:
                     code=CanonLoadErrorCode.MISSING_ID,
                 ),
                 None,
+                byte_count,
             )
 
         if not entity_type:
@@ -246,6 +326,7 @@ class CanonLoader:
                     code=CanonLoadErrorCode.MISSING_TYPE,
                 ),
                 None,
+                byte_count,
             )
 
         entity = CanonEntity(
@@ -262,7 +343,7 @@ class CanonLoader:
             content_hash=content_hash,
         )
 
-        return entity, (content_hash, data)
+        return entity, (content_hash, data), byte_count
 
     def _merge(self, result: CanonEntity | CanonLoadError, canon: Canon) -> None:
         """Apply one `_read_and_parse` result to `canon`. Always
