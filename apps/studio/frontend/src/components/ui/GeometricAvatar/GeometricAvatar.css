@@ -1,0 +1,35 @@
+.numeria-geometric-avatar {
+  display: block;
+  overflow: visible;
+}
+
+.numeria-geometric-avatar-facet-1 {
+  fill: #f1f3f6;
+}
+
+.numeria-geometric-avatar-facet-2 {
+  fill: #dbe0e7;
+}
+
+.numeria-geometric-avatar-facet-3 {
+  fill: #c2c9d3;
+}
+
+.numeria-geometric-avatar-facet-4 {
+  fill: #aeb6c3;
+}
+
+.numeria-geometric-avatar-facet-5 {
+  fill: #cdd3db;
+}
+
+.numeria-geometric-avatar-facet-6 {
+  fill: #e7eaee;
+}
+
+.numeria-geometric-avatar-outline {
+  fill: none;
+  stroke: color-mix(in srgb, var(--avatar-accent, var(--numeria-border-strong)) 60%, white);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}

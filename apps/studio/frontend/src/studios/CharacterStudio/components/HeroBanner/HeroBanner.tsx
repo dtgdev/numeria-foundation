@@ -2,10 +2,10 @@ import type { CSSProperties } from "react";
 
 import type { CanonEntity } from "../../../../api";
 
-import { Badge, Button, Icon } from "../../../../components/ui";
+import { Badge, Button, GeometricAvatar, Icon } from "../../../../components/ui";
 import type { BadgeTone } from "../../../../components/ui";
 
-import { getCharacterAccent } from "../../../../theme/characterAccent";
+import { getEntityAccent } from "../../../../theme/characterAccent";
 
 import type {
   CharacterArtworkSummary,
@@ -116,7 +116,7 @@ export default function HeroBanner({
 
   const { authoredCount, totalCount } = completeness;
 
-  const accent = getCharacterAccent(character.id);
+  const accent = getEntityAccent(character);
   const accentStyle = {
     "--character-accent": accent,
   } as CSSProperties;
@@ -177,9 +177,9 @@ export default function HeroBanner({
             className="hero-forge-portrait-pending"
             aria-label={`${character.name} portrait pending`}
           >
-            <Icon
-              name="portrait"
-              size={44}
+            <GeometricAvatar
+              size={56}
+              accent={accent}
               className="hero-forge-portrait-pending-icon"
             />
 

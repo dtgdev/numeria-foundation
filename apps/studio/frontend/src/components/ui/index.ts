@@ -16,3 +16,5 @@ export type { StatusTone } from "./StatusMessage/StatusMessage";
 
 export { default as Icon } from "./Icon/Icon";
 export type { IconName } from "./Icon/Icon";
+
+export { default as GeometricAvatar } from "./GeometricAvatar/GeometricAvatar";

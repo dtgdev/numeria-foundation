@@ -8,7 +8,7 @@ import type {
   CanonRelationship,
 } from "../api";
 
-import { getCharacterAccent } from "../theme/characterAccent";
+import { getEntityAccent } from "../theme/characterAccent";
 
 interface RelationshipGraphProps {
   selectedEntity: CanonEntity;
@@ -119,8 +119,8 @@ export default function RelationshipGraph({
   onSelectEntity,
 }: RelationshipGraphProps) {
   const accent = useMemo(
-    () => getCharacterAccent(selectedEntity.id),
-    [selectedEntity.id],
+    () => getEntityAccent(selectedEntity),
+    [selectedEntity],
   );
 
   const groups = useMemo<TypeGroup[]>(() => {

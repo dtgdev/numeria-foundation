@@ -689,3 +689,81 @@ leftover `.graph-node`/`.graph-node-selected`/React-Flow-specific
 classNames remain anywhere in this component's CSS. `vite build`
 remains blocked by the pre-existing sandbox native-binary issue;
 `tsc -b` is this round's automated check, as with every prior round.
+
+## v0.59 -- Character Studio polish: less empty, more alive, more theirs
+
+Feedback on v0.58's casting room and cinematic galaxy praised the
+structure but flagged three specific things: casting cards feel
+mostly-empty above the name, the Hero's "Portrait Coming Soon"
+silhouette reads as a stock placeholder rather than something
+designed, and the character-accent system is a pure hash -- Captain
+Chain Rule (whose own Canon text describes "linked silver rings" and
+"a violet cape") ends up on whatever color the hash lands on rather
+than one that reflects who he actually is. The user was explicit that
+this round should not add features -- it's the same three surfaces,
+made to feel considered instead of provisional. The Artwork Gallery's
+"this wants to become Lightroom" observation was explicitly deferred
+by the user ("you'll get there once images exist") and isn't part of
+this round.
+
+**Data-informed character accents.** `theme/characterAccent.ts` still
+falls back to the v0.55 deterministic hash (`getCharacterAccent`), but
+now tries real Canon text first. `deriveAccentFromText` scans a
+character's free-text identity fields for vivid-color keywords (blue,
+violet, emerald, crimson, and so on -- deliberately excluding
+metallic/neutral words like silver, gray, white, black, since those
+describe material, not the character's own hue) and picks whichever
+color is mentioned most, ties broken by first mention. `getEntityAccent
+(entity)` is the one function every consumer should call now: it reads
+`color_theme`, `artwork_prompt`, `visual_design`, and `symbol` off the
+entity's Canon data and hands the combined text to
+`deriveAccentFromText`, falling back to the old hash only when no
+color word is present. Verified against all 19 real characters via a
+standalone Python simulation (not just code review) before writing any
+TypeScript: 14 of 19 resolve to a real derived color, 5 fall back to
+the hash, and Captain Chain Rule resolves to Limit Violet exactly as
+his `artwork_prompt` ("...a violet cape...") and `visual_design`
+predict. `CharacterStudio.tsx`, `HeroBanner.tsx`, and
+`RelationshipGraph.tsx` all now call `getEntityAccent` instead of
+hashing on `id` alone -- "the application stays neutral, the hero
+changes" per the user's framing: this only touches per-character
+accent surfaces, not the chrome around them.
+
+**Casting-card empty space.** `.character-casting-portrait` was a 4:5
+panel built around a single 40px silhouette icon -- a tall box mostly
+full of gradient. It's 1:1 now, and holds a bigger, more detailed mark
+(see below) instead of a small icon, so the panel reads as
+deliberately minimal rather than emptied-out. Still square enough that
+real portrait artwork drops in later without a relayout.
+
+**Geometric silver avatar.** Replaces the literal person-silhouette
+icon (`Icon name="portrait"`) everywhere no real portrait exists yet
+-- the Hero banner's "Portrait Coming Soon" frame and every casting
+card. New `components/ui/GeometricAvatar`: a low-poly hexagonal gem,
+six triangular SVG facets radiating from a center point in six
+distinct silver-gray shades (simulating faceted light rather than a
+flat fill), with a thin outline stroked in a `color-mix` of the
+character's own accent -- "the application stays neutral, the hero
+changes" again, this time at the level of a single stroke rather than
+a whole surface. Deliberately abstract rather than figurative, per
+"very abstract, almost Pixar concept art" -- conservative SVG
+primitives only (`<polygon>`, no freehand bezier art), consistent with
+this project's standing caution around anything fancier without a live
+browser render to sanity-check it. The old `portrait` entry in
+`Icon.tsx`'s `IconName` union and `STROKE_PATHS` is now dead code with
+both call sites replaced, and has been removed.
+
+Verified: `tsc -b` clean (exit 0). Grepped for `"portrait"` across
+`src/` to confirm zero remaining references to the removed icon
+(the one unrelated hit, `artworkProfile.ts`'s `key: "portrait"`, is an
+Artwork Studio content-type key, not this icon). Cross-checked every
+`numeria-geometric-avatar*` className between `GeometricAvatar.tsx`
+and its `.css` in both directions -- all match. `vite build` remains
+blocked by the pre-existing sandbox native-binary issue; `tsc -b` is
+this round's automated check, as with every prior round.
+
+v0.60 -- "Motion": the user's next named request ("everything already
+exists, now make it feel alive" -- hover rises, hero fades, galaxy
+nodes animating into place, stats counting up, nav sliding, artwork
+cross-fading, cards breathing on hover) is scoped as a separate
+release, tracked but not started as of this round.

@@ -6,11 +6,11 @@ import { getRelationships } from "../../api";
 
 import RelationshipGraph from "../../components/RelationshipGraph";
 
-import { Badge, Button, Card, Icon } from "../../components/ui";
+import { Badge, Button, Card, GeometricAvatar, Icon } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
 
-import { getCharacterAccent } from "../../theme/characterAccent";
+import { getEntityAccent } from "../../theme/characterAccent";
 
 import type { NumeriaEntity } from "../../engine";
 
@@ -245,7 +245,7 @@ export default function CharacterStudio({
           {characters.map((character) => {
             const selected = selectedCharacter?.id === character.id;
             const charCompleteness = computeCompleteness(character);
-            const charAccent = getCharacterAccent(character.id);
+            const charAccent = getEntityAccent(character);
 
             return (
               <button
@@ -263,7 +263,7 @@ export default function CharacterStudio({
                 onClick={() => selectEntity(character.id)}
               >
                 <span className="character-casting-portrait">
-                  <Icon name="portrait" size={40} />
+                  <GeometricAvatar size={48} accent={charAccent} />
                 </span>
 
                 <span className="character-casting-body">

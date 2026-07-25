@@ -54,13 +54,20 @@
 }
 
 /* v0.58 -- "Imagine cards... hover animations... large portraits...
- * this page should be exciting." A vertical card, not a row: a big
- * portrait panel on top (the same silhouette-on-accent-gradient
- * treatment as the Hero's "Portrait Coming Soon" placeholder, at
- * card scale), name + role/progress badges below. Hover lifts with
- * a tiny scale and picks up the character's own accent as its
- * border -- consistent with the "character color" system elsewhere,
- * not a generic gray hover.
+ * this page should be exciting." A vertical card, not a row: a
+ * portrait panel on top (the accent-gradient treatment, at card
+ * scale), name + role/progress badges below. Hover lifts with a
+ * tiny scale and picks up the character's own accent as its border
+ * -- consistent with the "character color" system elsewhere, not a
+ * generic gray hover.
+ *
+ * v0.59 -- "enormous empty portrait areas": the panel was 4:5 (tall)
+ * around a single 40px silhouette icon, mostly empty gradient. Now
+ * 1:1 and holding the new GeometricAvatar (a faceted silver gem,
+ * bigger and more detailed than a flat icon so it earns more of the
+ * panel) -- still a placeholder, but a less empty-feeling one, and
+ * still square enough that real portrait artwork will drop in later
+ * without a relayout.
  */
 .character-casting-card {
   display: flex;
@@ -96,7 +103,7 @@
 .character-casting-portrait {
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   background:
     radial-gradient(
       circle at 35% 25%,

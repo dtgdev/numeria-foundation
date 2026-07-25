@@ -37,7 +37,6 @@ export type IconName =
   | "close"
   | "plus"
   | "arrow-right"
-  | "portrait"
   | "walk"
   | "entrance"
   | "transformation"
@@ -144,18 +143,12 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
     </>
   ),
 
-  /* v0.57 -- "Portrait Coming Soon" (portrait) and the eight
-   * Animation Canon cards (walk/entrance/transformation/voice/
-   * gestures/effects/catchphrases), so both scan by icon instead of
-   * by reading every heading -- same conservative primitives-only
-   * construction as the rest of this set. */
-  portrait: (
-    <>
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="9.5" r="3.2" />
-      <path d="M6 19c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5" />
-    </>
-  ),
+  /* v0.57 -- the eight Animation Canon cards (walk/entrance/
+   * transformation/voice/gestures/effects/catchphrases), so each
+   * scans by icon instead of by reading every heading -- same
+   * conservative primitives-only construction as the rest of this
+   * set. (v0.59 -- "portrait" removed: both its call sites were
+   * replaced by GeometricAvatar, the abstract silver placeholder.) */
   walk: (
     <>
       <circle cx="12" cy="4" r="2" />
