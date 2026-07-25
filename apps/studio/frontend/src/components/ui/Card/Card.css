@@ -50,3 +50,36 @@
 .numeria-card-action {
   flex: 0 0 auto;
 }
+
+/* v0.57 -- optional leading icon (Animation Canon cards, so far). */
+.numeria-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-3);
+  min-width: 0;
+}
+
+.numeria-card-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--numeria-radius-sm);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+}
+
+/* v0.57 -- "featured" emphasis: a firmer border and bigger title,
+ * for the one card per section that should outweigh its peers. */
+.numeria-card-featured {
+  border-color: var(--numeria-border-strong);
+}
+
+.numeria-card-featured > .numeria-card-header h2 {
+  font-size: var(--numeria-font-size-xl);
+}
+
+.numeria-card-featured > .numeria-card-header p {
+  font-size: var(--numeria-font-size-md);
+}

@@ -36,7 +36,16 @@ export type IconName =
   | "search"
   | "close"
   | "plus"
-  | "arrow-right";
+  | "arrow-right"
+  | "portrait"
+  | "walk"
+  | "entrance"
+  | "transformation"
+  | "voice"
+  | "gestures"
+  | "effects"
+  | "catchphrases"
+  | "expressions";
 
 interface IconProps extends Omit<SVGAttributes<SVGSVGElement>, "name"> {
   name: IconName;
@@ -132,6 +141,87 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
     <>
       <line x1="4" y1="12" x2="19" y2="12" />
       <polyline points="13 6 19 12 13 18" />
+    </>
+  ),
+
+  /* v0.57 -- "Portrait Coming Soon" (portrait) and the eight
+   * Animation Canon cards (walk/entrance/transformation/voice/
+   * gestures/effects/catchphrases), so both scan by icon instead of
+   * by reading every heading -- same conservative primitives-only
+   * construction as the rest of this set. */
+  portrait: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="9.5" r="3.2" />
+      <path d="M6 19c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5" />
+    </>
+  ),
+  walk: (
+    <>
+      <circle cx="12" cy="4" r="2" />
+      <line x1="12" y1="6" x2="12" y2="13" />
+      <line x1="12" y1="9" x2="8" y2="7" />
+      <line x1="12" y1="9" x2="16.5" y2="11" />
+      <line x1="12" y1="13" x2="8.5" y2="20" />
+      <line x1="12" y1="13" x2="15.5" y2="18" />
+    </>
+  ),
+  entrance: (
+    <>
+      <rect x="9" y="3" width="10" height="18" rx="1" />
+      <line x1="3" y1="12" x2="9" y2="12" />
+      <polyline points="6 9 9 12 6 15" />
+    </>
+  ),
+  transformation: (
+    <>
+      <path d="M12 3 20 12 12 21 4 12Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
+  voice: (
+    <>
+      <rect x="3" y="5" width="18" height="12" rx="3" />
+      <polyline points="7 21 8 17 12 17" />
+      <line x1="7" y1="9.5" x2="17" y2="9.5" />
+      <line x1="7" y1="13" x2="13" y2="13" />
+    </>
+  ),
+  gestures: (
+    <>
+      <rect x="7" y="12" width="10" height="9" rx="3" />
+      <line x1="9" y1="12" x2="8" y2="4" />
+      <line x1="11.3" y1="12" x2="10.8" y2="3" />
+      <line x1="13.7" y1="12" x2="14.2" y2="3" />
+      <line x1="16" y1="12" x2="17" y2="5" />
+    </>
+  ),
+  effects: (
+    <>
+      <line x1="12" y1="2" x2="12" y2="7" />
+      <line x1="12" y1="17" x2="12" y2="22" />
+      <line x1="2" y1="12" x2="7" y2="12" />
+      <line x1="17" y1="12" x2="22" y2="12" />
+      <line x1="5.5" y1="5.5" x2="9" y2="9" />
+      <line x1="15" y1="15" x2="18.5" y2="18.5" />
+      <line x1="18.5" y1="5.5" x2="15" y2="9" />
+      <line x1="9" y1="15" x2="5.5" y2="18.5" />
+    </>
+  ),
+  catchphrases: (
+    <>
+      <rect x="4" y="6" width="5" height="7" rx="2" />
+      <rect x="14" y="6" width="5" height="7" rx="2" />
+      <line x1="6.5" y1="13" x2="5" y2="18" />
+      <line x1="16.5" y1="13" x2="15" y2="18" />
+    </>
+  ),
+  expressions: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="8.5" cy="10" r="1" />
+      <circle cx="15.5" cy="10" r="1" />
+      <path d="M8 15c1.2 1 2.6 1.5 4 1.5s2.8-.5 4-1.5" />
     </>
   ),
 };

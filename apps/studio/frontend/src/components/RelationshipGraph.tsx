@@ -7,6 +7,7 @@ import {
   MarkerType,
   Position,
   ReactFlow,
+  ReactFlowProvider,
   useEdgesState,
   useNodesState,
   type Edge,
@@ -87,7 +88,22 @@ const nodeTypes = {
  * now shares one accent generated for the centered/selected
  * character (getCharacterAccent, theme/characterAccent.ts), so the
  * whole galaxy reads as "this character's graph" rather than a
- * type-coded legend. */
+ * type-coded legend.
+ *
+ * v0.57 -- investigated a report of the canvas rendering completely
+ * empty despite the card header correctly showing a real relationship
+ * count. Traced the data path end to end against the real backend
+ * (GraphService.get_neighbors builds `relationships` and `neighbors`
+ * from the exact same in-memory entity/relationship lists, so the
+ * IDs can never mismatch) and re-verified every memoized value here
+ * -- found no logic bug. Hardened the render path anyway against the
+ * two most likely real-world causes of "container exists, canvas
+ * empty": wrapped in <ReactFlowProvider> explicitly (previously
+ * relying on ReactFlow's implicit self-wrapping) and gave
+ * .relationship-graph an explicit `position: relative` + `min-height`
+ * instead of depending solely on an inline height. Also added a real
+ * empty state for the one case where "zero nodes" is legitimate data,
+ * not a bug: a character with no resolvable neighbors at all. */
 
 const VISIBLE_BY_DEFAULT_MAX = 6;
 
@@ -281,6 +297,17 @@ export default function RelationshipGraph({
     Math.max(420, 420 + visibleNodeCount * 5),
   );
 
+  if (visibleNodeCount === 0 && groups.length === 0) {
+    return (
+      <div className="relationship-galaxy">
+        <p className="relationship-galaxy-empty">
+          No relationships resolved from the Canon graph for this
+          hero yet.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="relationship-galaxy">
       {groups.length > 0 && (
@@ -329,24 +356,28 @@ export default function RelationshipGraph({
         className="relationship-graph"
         style={{ height: canvasHeight }}
       >
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          nodeTypes={nodeTypes}
-          fitView
-          minZoom={0.25}
-          maxZoom={1.8}
-          onNodeClick={(_, node) => {
-            if (node.id !== selectedEntity.id) {
-              onSelectEntity(node.id);
-            }
-          }}
-        >
-          <Background />
-          <Controls />
-        </ReactFlow>
+        <ReactFlowProvider>
+          <ReactFlow
+            key={selectedEntity.id}
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={{ padding: 0.3 }}
+            minZoom={0.25}
+            maxZoom={1.8}
+            onNodeClick={(_, node) => {
+              if (node.id !== selectedEntity.id) {
+                onSelectEntity(node.id);
+              }
+            }}
+          >
+            <Background />
+            <Controls />
+          </ReactFlow>
+        </ReactFlowProvider>
       </div>
     </div>
   );

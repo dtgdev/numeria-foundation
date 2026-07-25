@@ -138,47 +138,31 @@
     );
 }
 
-.hero-forge-portrait-pending-initials {
+/* v0.57 -- "a beautiful silhouette... much more premium," replacing
+ * the old initials + pipeline-status readout below. */
+.hero-forge-portrait-pending-icon {
   color: var(--numeria-text-inverse);
-  font-size: 1.3rem;
-  font-weight: var(--numeria-font-weight-black);
-  letter-spacing: var(--numeria-letter-spacing-tight);
+  opacity: 0.92;
 }
 
-.hero-forge-portrait-pending-eyebrow {
-  margin: 0;
-  color: var(--numeria-text-inverse-muted);
-  font-size: 0.52rem;
+.hero-forge-portrait-pending-label {
+  margin: 2px 0 0;
+  color: var(--numeria-text-inverse);
+  font-size: 0.62rem;
   font-weight: var(--numeria-font-weight-bold);
   letter-spacing: var(--numeria-letter-spacing-wider);
+  line-height: 1.35;
+  text-align: center;
   text-transform: uppercase;
 }
 
-.hero-forge-portrait-pending-facts {
-  display: flex;
-  gap: var(--numeria-space-2);
-  margin: 2px 0 0;
-}
-
-.hero-forge-portrait-pending-facts div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.hero-forge-portrait-pending-facts dt {
-  color: var(--numeria-text-inverse-soft);
-  font-size: 0.44rem;
-  font-weight: var(--numeria-font-weight-bold);
+.hero-forge-portrait-pending-meta {
+  margin: 0;
+  color: var(--numeria-text-inverse-muted);
+  font-size: 0.5rem;
+  font-weight: var(--numeria-font-weight-medium);
   letter-spacing: var(--numeria-letter-spacing-wide);
   text-transform: uppercase;
-}
-
-.hero-forge-portrait-pending-facts dd {
-  margin: 0;
-  color: var(--numeria-text-inverse);
-  font-size: 0.6rem;
-  font-weight: var(--numeria-font-weight-bold);
 }
 
 .hero-forge-portrait-orbit {

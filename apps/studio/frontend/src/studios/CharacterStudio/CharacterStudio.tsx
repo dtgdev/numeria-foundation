@@ -343,6 +343,7 @@ export default function CharacterStudio({
                 id="character-power"
                 title="Mathematical Power"
                 description="The mathematical ability this hero embodies."
+                emphasis="featured"
               >
                 {powerSummary.hasContent ? (
                   <>
@@ -430,9 +431,22 @@ export default function CharacterStudio({
                   No character bonds authored yet.
                 </p>
               ) : (
-                <ul className="character-bond-list">
+                // v0.57 -- timeline instead of a stacked list: a dot
+                // + connecting rail per bond so the row of names
+                // reads at a glance, the narrative dynamic underneath
+                // each one rather than competing with it for
+                // attention.
+                <ul className="character-bond-timeline">
                   {bonds.map((bond) => (
-                    <li key={bond.characterId}>
+                    <li
+                      key={bond.characterId}
+                      className="character-bond-timeline-item"
+                    >
+                      <span
+                        className="character-bond-timeline-marker"
+                        aria-hidden="true"
+                      />
+
                       <RefChip entity={bond.character} />
 
                       {bond.dynamic && <p>{bond.dynamic}</p>}
@@ -560,6 +574,7 @@ export default function CharacterStudio({
 
             <section className="character-detail-grid character-animation-grid">
               <Card
+                icon={<Icon name="walk" size={16} />}
                 title="Walk Cycle"
                 description="How this hero moves through the world."
               >
@@ -573,6 +588,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="entrance" size={16} />}
                 title="Signature Entrance"
                 description="How this hero arrives on screen."
               >
@@ -586,6 +602,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="transformation" size={16} />}
                 title="Transformation"
                 description="How this hero changes when their power is invoked."
               >
@@ -599,6 +616,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="voice" size={16} />}
                 title="Voice Timing"
                 description="Pacing and delivery for this hero's dialogue."
               >
@@ -612,6 +630,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="expressions" size={16} />}
                 title="Expressions"
                 description="Signature facial expressions and emotional beats."
               >
@@ -629,6 +648,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="gestures" size={16} />}
                 title="Gestures"
                 description="Physical mannerisms that define this hero on screen."
               >
@@ -645,6 +665,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="effects" size={16} />}
                 title="Visual Effects"
                 description="Effects that accompany this hero's mathematical power."
               >
@@ -662,6 +683,7 @@ export default function CharacterStudio({
               </Card>
 
               <Card
+                icon={<Icon name="catchphrases" size={16} />}
                 title="Catchphrases"
                 description="Lines this hero is known for."
               >

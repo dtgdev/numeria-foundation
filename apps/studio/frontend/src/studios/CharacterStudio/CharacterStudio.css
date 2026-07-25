@@ -91,11 +91,20 @@
   min-width: 0;
 }
 
+/* v0.57 -- "Mathematical Power should be visually larger than
+ * Visual Identity." Three columns instead of two: the featured card
+ * (Card emphasis="featured") spans the full row on its own, the
+ * three standard cards below it share an equal-weight row --
+ * one dominant card, not four identical boxes. */
 .character-detail-grid {
   display: grid;
   grid-template-columns:
-    repeat(2, minmax(0, 1fr));
+    repeat(3, minmax(0, 1fr));
   gap: var(--numeria-space-4);
+}
+
+.character-detail-grid > .numeria-card-featured {
+  grid-column: 1 / -1;
 }
 
 .character-detail-grid p {
@@ -318,27 +327,46 @@
   gap: var(--numeria-space-2);
 }
 
-.character-bond-list {
+/* v0.57 -- Character Bonds timeline: a dot + a vertical rail down
+ * the left edge, one bond per row, instead of the old stacked list
+ * with a full-width divider between every entry. */
+.character-bond-timeline {
+  position: relative;
   display: grid;
-  gap: var(--numeria-space-3);
+  gap: var(--numeria-space-4);
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 var(--numeria-space-5);
   list-style: none;
 }
 
-.character-bond-list li {
+.character-bond-timeline::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: 1px;
+  background: var(--numeria-border);
+}
+
+.character-bond-timeline-item {
+  position: relative;
   display: grid;
-  gap: var(--numeria-space-2);
-  padding-bottom: var(--numeria-space-3);
-  border-bottom: 1px solid var(--numeria-border);
+  gap: 4px;
 }
 
-.character-bond-list li:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+.character-bond-timeline-marker {
+  position: absolute;
+  top: 5px;
+  left: calc(-1 * var(--numeria-space-5) + 1px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--numeria-text-primary);
+  box-shadow: 0 0 0 3px var(--numeria-surface);
 }
 
-.character-bond-list li p {
+.character-bond-timeline-item p {
   margin: 0;
   color: var(--numeria-text-muted);
   line-height: 1.6;

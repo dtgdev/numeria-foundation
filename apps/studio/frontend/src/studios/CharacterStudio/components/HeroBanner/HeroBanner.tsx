@@ -32,17 +32,6 @@ interface HeroBannerProps {
   onForgeHero: () => void;
 }
 
-function getInitials(name: string): string {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-
-  return initials || "N";
-}
-
 function completenessTone(
   authoredCount: number,
   totalCount: number,
@@ -177,33 +166,34 @@ export default function HeroBanner({
           // silent initials fallback: no real character has an
           // approved portrait image yet, so this is the *normal*
           // state today, not a degraded one.
+          //
+          // v0.57 -- replaced the initials + status/records readout
+          // with a quieter, more premium placeholder per feedback
+          // that it was "the only part that feels unfinished": a
+          // silhouette icon on the soft character-accent gradient
+          // and one small caption, not a block of pipeline status
+          // text nobody asked to read.
           <div
             className="hero-forge-portrait-pending"
             aria-label={`${character.name} portrait pending`}
           >
-            <span className="hero-forge-portrait-pending-initials">
-              {getInitials(character.name)}
-            </span>
+            <Icon
+              name="portrait"
+              size={44}
+              className="hero-forge-portrait-pending-icon"
+            />
 
-            <p className="hero-forge-portrait-pending-eyebrow">
-              Artwork Pipeline Active
+            <p className="hero-forge-portrait-pending-label">
+              Portrait
+              <br />
+              Coming Soon
             </p>
 
-            <dl className="hero-forge-portrait-pending-facts">
-              <div>
-                <dt>Status</dt>
-                <dd>
-                  {portraitArtwork
-                    ? "Approved -- Art Pending"
-                    : "Waiting for Approval"}
-                </dd>
-              </div>
-
-              <div>
-                <dt>Records</dt>
-                <dd>{artworkCount > 0 ? artworkCount : "None Yet"}</dd>
-              </div>
-            </dl>
+            {portraitArtwork && (
+              <p className="hero-forge-portrait-pending-meta">
+                Approved -- art pending
+              </p>
+            )}
           </div>
         )}
       </div>

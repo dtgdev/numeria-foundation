@@ -537,3 +537,92 @@ accent` custom-property wiring after the Progress revert. `vite
 build` remains blocked by the pre-existing sandbox native-binary
 issue (documented since v0.29.0); `tsc -b` is this round's automated
 check, same as every release since.
+
+## v0.57 -- Character Studio polish round 1
+
+Round 1 of a two-round follow-up ("contained wins first, then the two
+big rewrites" -- confirmed via AskUserQuestion before starting): five
+scoped, low-risk items plus one investigation, deferring the
+Character Library casting-room grid, the cinematic Relationship
+Galaxy rewrite, and the floating AI assistant to a Round 2 release.
+
+**Relationship Galaxy investigation.** Reported: the card header
+correctly shows a real relationship count, but the canvas below it
+renders empty. Traced the data path end to end against the real
+backend rather than guessing: `GraphService.get_neighbors` (`apps/
+studio/backend/app/services/__init__.py`) builds both `neighbors` and
+`relationships` from the exact same in-memory entity/relationship
+list, so the two can never disagree on ID -- confirmed by direct
+code reading, not assumption. Re-verified every memoized value in
+`RelationshipGraph.tsx` (groups, visibleGroups, initialNodes,
+initialEdges) and found no logic bug; the v0.53.1 infinite-loop fix
+is still in place and correct. `RelationshipGraph` is also proven to
+remount fresh on every character switch (CharacterStudio.tsx swaps
+it for a `<p>Loading...</p>` element during the fetch, a different
+element type at the same JSX position, which forces React to
+unmount/remount rather than reuse the instance), which rules out a
+stale-viewport-after-switch explanation. Unable to reach a definitive
+root cause without a live browser in this sandbox, so the render path
+was hardened against the two most plausible real-world causes
+instead of leaving it unchanged: wrapped in `<ReactFlowProvider>`
+explicitly rather than relying on React Flow's implicit self-wrap,
+gave `.relationship-graph` an explicit `position: relative` +
+`min-height` instead of depending solely on an inline height, added
+`fitViewOptions={{ padding: 0.3 }}` and a `key={selectedEntity.id}`
+on `<ReactFlow>` for extra insurance against stale internal state,
+and added a real empty state (`.relationship-galaxy-empty`) for the
+one case where zero nodes is legitimate data, not a bug. If this
+persists after the fix, the next step is checking the browser
+console for a runtime error at the moment the card scrolls into
+view.
+
+**Portrait "Coming Soon."** Replaced the initials-plus-status-block
+placeholder (`DD` / "Artwork Pipeline Active" / a two-column Status/
+Records readout) with a quieter composition: a new `portrait` icon
+(a framed silhouette, built from the same primitives-only approach
+as the rest of the icon set) centered on the existing soft
+character-accent gradient, a two-line "Portrait / Coming Soon"
+caption, and one small line of meta text only when artwork is
+already approved and pending render. `getInitials()` was removed
+from `HeroBanner.tsx` since nothing calls it anymore.
+
+**Card hierarchy.** `Card` gained an `emphasis?: "standard" |
+"featured"` prop -- featured renders a larger title/description and
+a firmer border. `character-detail-grid` moved from a flat 2x2 to
+three columns with the featured card (`Mathematical Power`) spanning
+the full row via `.numeria-card-featured { grid-column: 1 / -1; }`,
+so Educational Mission, Personality, and Visual Identity share an
+equal-weight row beneath it -- one dominant card instead of four
+identical boxes.
+
+**Character Bonds timeline.** Replaced the stacked list (name,
+paragraph, divider, repeat) with `.character-bond-timeline`: a
+continuous vertical rail (`::before` on the `<ul>`) with a small dot
+per bond (`.character-bond-timeline-marker`), the character name and
+dynamic text to its right. Reads as a sequence rather than a stack of
+independent blocks.
+
+**Animation Canon icons.** `Card` gained an optional `icon` slot
+(`.numeria-card-icon`, a small rounded square left of the title) --
+opt-in, not applied anywhere except the eight Animation Canon cards
+this round. Nine new icons were added to the icon system (`portrait`
+plus `walk`/`entrance`/`transformation`/`voice`/`gestures`/`effects`/
+`catchphrases`/`expressions`), each built from the same conservative
+circle/rect/line/simple-path primitives every existing icon uses --
+no freehand illustration, consistent with the icon system's
+established approach given no live browser render is available to
+sanity-check anything fancier.
+
+Round 2 -- the Character Library "casting room" grid, a cinematic
+non-React-Flow rebuild of the Relationship Galaxy, and a floating
+"Ask [Character]" AI assistant (scripted greeting for its first
+pass, a real LLM-backed persona as an explicit follow-up) -- is
+scoped but intentionally not started this round, per the sequencing
+the user chose.
+
+Verified: `tsc -b` clean (exit 0). Grepped clean for dead classNames
+left behind by the portrait and bonds rewrites
+(`hero-forge-portrait-pending-initials/-eyebrow/-facts`,
+`character-bond-list`) -- zero remaining references anywhere.
+`vite build` still blocked by the pre-existing sandbox native-binary
+issue; `tsc -b` remains this round's automated check.
