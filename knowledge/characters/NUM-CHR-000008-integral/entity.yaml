@@ -1,5 +1,5 @@
 id: NUM-CHR-000008
-name: Integral
+name: Captain Integral
 title: Keeper of Wholes
 type: Character
 status: CANON
@@ -33,3 +33,60 @@ first_appearance:
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 2 -- Character Canon enrichment.
+symbol: A wide, gently curved basin slowly filling, drop by drop, until it holds one meaningful whole.
+
+visual_design: >
+  Broad-shouldered and unhurried, wearing a deep teal-and-gold uniform styled
+  after an old harbor shipbuilder -- someone who spends years assembling
+  something enormous from countless small pieces.
+
+signature_abilities:
+  - Gathering an unlimited number of tiny pieces into one meaningful total.
+  - Measuring the exact area or volume beneath any curved shape.
+  - Seeing the finished whole hidden inside a pile of scattered parts.
+
+weaknesses:
+  - Slow to act -- accumulation takes time, and he refuses to rush it.
+  - Can lose sight of any single piece while focused on the total.
+
+catchphrases:
+  - Great things are built one small piece at a time.
+  - Let it accumulate. The whole is worth the wait.
+  - Every drop counts toward the bucket.
+
+relationships:
+  - character: NUM-CHR-000001
+    dynamic: His opposite number in the Fundamental Theorem of Calculus -- Derivative breaks things down instantly, Integral builds them back up over time, and the two respect each other as complementary halves of the same truth.
+  - character: NUM-CHR-000006
+    dynamic: Learned patience itself from Lady Limit -- accumulation, like approaching, is built from infinitely many small steps.
+  - character: NUM-CHR-000009
+    dynamic: Frequently teams up with Captain Chain Rule on cases involving accumulation of composed, layered processes.
+
+teaching_objectives:
+  - Build intuition for accumulation as many small pieces summing to a meaningful total.
+  - 'Connect integration to real measurements: area, volume, total amount.'
+  - Show integration and differentiation as inverse operations.
+
+curriculum_mapping:
+  - NUM-CON-000008
+  - NUM-CON-000048
+  - NUM-CON-000049
+
+artwork_prompt: >
+  A patient, broad-built captain in a teal-and-gold harbor-master coat,
+  standing beside a large glowing basin filling with countless small drops of
+  light that merge into one steady total. Warm golden-hour lighting, a sense
+  of calm, deliberate accumulation.
+
+animation_notes: >
+  Deliberate, weighty movements -- nothing rushed. His signature gesture is
+  slowly cupping both hands together, as if gathering something scattered into
+  one unified shape.
+
+voice_and_dialogue_style: >
+  Warm, unhurried, and generous -- speaks in longer, patient sentences that
+  build toward a satisfying conclusion, mirroring the way an integral builds
+  toward a total.

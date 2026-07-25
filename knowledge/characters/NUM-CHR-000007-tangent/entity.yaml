@@ -32,3 +32,57 @@ first_appearance:
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 2 -- Character Canon enrichment.
+symbol: A single line touching a curve at exactly one point, perfectly aligned with its direction.
+
+visual_design: >
+  Lean and fast-moving, dressed in sleek racing-line silhouettes that echo a
+  single straight line brushing against a curve. Always positioned at an angle
+  that suggests momentum.
+
+signature_abilities:
+  - Instantly reading the exact direction something is heading, from just one point.
+  - Finding the single best straight-line approximation to any curved problem.
+  - Reacting to local information faster than anyone else in Numeria.
+
+weaknesses:
+  - Only sees what's happening right here, right now -- easily blindsided by what a curve does further away.
+  - Impatient with slow, big-picture thinkers like Captain Integral.
+
+catchphrases:
+  - One point, one touch, one direction.
+  - I don't need the whole curve -- just where it's headed.
+  - Local? I've got that covered before you finish asking.
+
+relationships:
+  - character: NUM-CHR-000001
+    dynamic: Derivative's closest working partner -- a tangent line at a point IS the derivative there, and the two are practically inseparable on a case.
+  - character: NUM-CHR-000006
+    dynamic: Learned everything he knows about 'exactly at this point' from Lady Limit's patient teaching on approaching values.
+
+teaching_objectives:
+  - Show that a tangent line is the best straight-line stand-in for a curve at one point.
+  - Connect direction and slope to real, physical motion.
+  - Build intuition for local behavior as distinct from a function's global shape.
+
+curriculum_mapping:
+  - NUM-CON-000007
+  - NUM-CON-000001
+
+artwork_prompt: >
+  A sleek, fast-postured character in streamlined silver-blue racing gear,
+  depicted mid-motion brushing against a glowing curved line at a single
+  bright point of contact. Dynamic diagonal composition, motion blur
+  suggesting speed and precision.
+
+animation_notes: >
+  Sharp, decisive movements -- snaps into position rather than drifting,
+  always aligned at an angle matching whatever curve or motion is nearby. His
+  signature pose is a single outstretched arm marking a precise direction.
+
+voice_and_dialogue_style: >
+  Fast, confident, competitive -- speaks in quick bursts, often finishing
+  other characters' sentences once he's already spotted where the logic is
+  headed.

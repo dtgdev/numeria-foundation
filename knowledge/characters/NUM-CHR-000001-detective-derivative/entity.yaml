@@ -24,3 +24,68 @@ creator:
 firstAppearance:
   project: Project Lantern
 tag: v0.3.0-project-lantern
+
+
+# Priority 2 -- Character Canon enrichment.
+symbol: A magnifying glass held over a slope -- the instant a line reveals its steepness.
+
+visual_design: >
+  A sharp-eyed detective in a long coat the color of graph paper, sleeves
+  rolled up, always mid-stride toward the next clue. A pocket watch hangs at
+  his side -- not for telling time, but for measuring how fast everything else
+  is changing.
+
+signature_abilities:
+  - Zooming in on any curve until it reveals a straight, honest slope.
+  - Reading a rate of change from the barest hint of motion.
+  - Spotting the exact instant something starts speeding up or slowing down.
+
+weaknesses:
+  - Can get so focused on the instant of change that he misses the bigger picture a case is telling.
+  - Struggles with anything that refuses to change smoothly -- sharp corners and sudden jumps throw off his instincts.
+
+catchphrases:
+  - Every change leaves a slope behind.
+  - Zoom in close enough, and the truth goes straight.
+  - Case closed -- at this exact instant, anyway.
+
+relationships:
+  - character: NUM-CHR-000002
+    dynamic: Delta taught him to notice differences before he ever learned to measure them instantly -- she remains his first and most trusted mentor.
+  - character: NUM-CHR-000006
+    dynamic: Lady Limit's patient 'getting closer' is the ground Derivative's instant answers stand on -- he leans on her whenever a case gets philosophically tricky.
+  - character: NUM-CHR-000007
+    dynamic: Tangent is his fastest working partner -- a tangent line IS a derivative, seen from a different angle, and the two solve cases together constantly.
+  - character: NUM-CHR-000008
+    dynamic: Captain Integral is his opposite number -- where Derivative asks 'how fast right now,' Integral asks 'how much building up over time' -- the two respect each other as two halves of one theorem.
+
+teaching_objectives:
+  - Build intuition for rate of change as 'how fast, right now.'
+  - Show that a derivative is a slope, zoomed in until it goes straight.
+  - Connect instantaneous change to the everyday experience of speed and motion.
+
+curriculum_mapping:
+  - NUM-CON-000001
+  - NUM-CON-000006
+  - NUM-CON-000058
+  - NUM-CON-000059
+  - NUM-CON-000060
+  - NUM-CON-000063
+
+artwork_prompt: >
+  A confident detective character in a graph-paper-patterned coat, magnifying
+  glass raised over a glowing curve that straightens into a slope line under
+  the lens. Muted blues and chalk-white, noir-mystery lighting, dynamic mid-
+  stride pose.
+
+animation_notes: >
+  Moves in quick, purposeful bursts -- a step, a pause to observe, then
+  another step, mirroring how a derivative samples change moment to moment.
+  His magnifying glass gesture (raising it to a curve) is his signature 'aha'
+  beat.
+
+voice_and_dialogue_style: >
+  Clipped, confident, noir-detective cadence -- short declarative sentences,
+  the occasional dry one-liner. Narrates his own reasoning out loud, the way a
+  detective narrates a case, turning 'how fast is this changing' into a
+  mystery being solved in real time.

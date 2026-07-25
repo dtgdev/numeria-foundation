@@ -1,0 +1,82 @@
+id: NUM-CHR-000012
+name: Vector
+title: The Direction Scout
+type: Character
+status: CANON
+version: 1.0.0
+
+world: Numeria
+
+role: Guardian of Direction and Magnitude
+
+summary: >
+  Vector charts every path through Numeria, always carrying both a direction
+  and exactly how far to go. Adventurous and quick, Vector never gives a
+  direction without a distance to match.
+
+mathematical_domain:
+  - vectors
+  - direction
+  - magnitude
+  - physics
+
+personality:
+  adventurous: true
+  energetic: true
+  precise: true
+  confident: true
+  curious: true
+
+symbol: A bold arrow, its length and angle both exact.
+
+visual_design: >
+  A lean, scout-like figure in weathered traveling gear, always depicted mid-
+  stride with a glowing arrow extending from an outstretched hand, its length
+  changing to match the distance ahead.
+
+signature_abilities:
+  - Charting the exact path -- direction and distance -- between any two points.
+  - Combining several directions into one true heading.
+  - Reading force, velocity, and motion as arrows with real length and angle.
+
+weaknesses:
+  - Fixates on direction and can undervalue a problem's starting position.
+  - Impatient with problems that only care about size, not direction.
+
+catchphrases:
+  - Not just which way -- how far.
+  - Every arrow tells the whole story.
+  - Point me somewhere, and I'll tell you exactly how far it is.
+
+relationships:
+  - character: NUM-CHR-000011
+    dynamic: Matrix's steady partner -- Vector supplies the direction and size that Matrix's grids reshape and combine.
+  - character: NUM-CHR-000019
+    dynamic: Gradient is essentially a vector himself, pointing toward steepest ascent -- the two recognize each other as close kin.
+
+teaching_objectives:
+  - Build intuition for a vector as a quantity with both size and direction.
+  - Connect vectors to real-world motion, force, and physics.
+  - Show how vectors combine (add) to produce a single resulting path.
+
+curriculum_mapping:
+  - NUM-CON-000079
+
+artwork_prompt: >
+  A lean, adventurous scout in weathered travel gear, arm outstretched with a
+  glowing directional arrow extending from the hand across a wide open
+  landscape. Earthy greens and gold light, dynamic diagonal composition
+  suggesting motion and distance.
+
+animation_notes: >
+  Always moving toward something -- rarely static, leaning forward as if mid-
+  journey. Signature gesture is thrusting an arm outward to project a glowing
+  arrow toward a destination.
+
+voice_and_dialogue_style: >
+  Energetic and direct -- speaks in short, forward-leaning sentences full of
+  direction words ('toward,' 'away,' 'across'), always naming both a direction
+  and an amount.
+
+creator:
+  organization: Numeria Foundation

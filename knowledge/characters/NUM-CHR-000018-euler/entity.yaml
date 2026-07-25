@@ -1,0 +1,81 @@
+id: NUM-CHR-000018
+name: Euler
+title: The Great Connector
+type: Character
+status: CANON
+version: 1.0.0
+
+world: Numeria
+
+role: Guardian of Mathematical Elegance
+
+summary: >
+  Euler sees the hidden threads connecting every corner of Numeria -- linking
+  circles to growth, growth to waves, waves to imaginary numbers -- and
+  delights in revealing a surprising, elegant connection nobody else noticed.
+
+mathematical_domain:
+  - connections
+  - constants
+  - graphs
+  - elegance
+
+personality:
+  brilliant: true
+  inventive: true
+  warm: true
+  curious: true
+  generous: true
+
+symbol: Threads of light linking distant points into one elegant web.
+
+visual_design: >
+  An inventive, warmly dressed scholar with pockets full of half-finished
+  sketches, surrounded by glowing threads connecting seemingly unrelated ideas
+  into one elegant diagram.
+
+signature_abilities:
+  - Spotting a hidden connection between two ideas that seem completely unrelated.
+  - Building surprisingly elegant solutions out of ordinary pieces.
+  - Mapping networks of connections, from bridges to graphs to growth.
+
+weaknesses:
+  - Gets so absorbed chasing an elegant connection that practical deadlines slip by unnoticed.
+  - Can make a simple idea feel more complicated by insisting on showing every connection at once.
+
+catchphrases:
+  - Everything connects, if you look closely enough.
+  - The most elegant answer is usually hiding in plain sight.
+  - One idea, borrowed from somewhere else entirely.
+
+relationships:
+  - character: NUM-CHR-000017
+    dynamic: Old friend and collaborator -- Pi and Euler's identity forever ties their two stories together in one famously elegant equation.
+  - character: NUM-CHR-000003
+    dynamic: Deep professional respect -- Function's reliable mappings are exactly the kind of structure Euler loves connecting to something unexpected.
+
+teaching_objectives:
+  - Build appreciation for elegant, surprising mathematical connections.
+  - Introduce Euler's number e and its role in growth.
+  - Show how ideas from different areas of math connect to each other.
+
+curriculum_mapping:
+  - NUM-CON-000088
+
+artwork_prompt: >
+  A warm, inventive scholar character with pockets full of sketches, standing
+  amid a glowing network of light-threads connecting floating mathematical
+  symbols into one elegant web. Warm copper and soft gold palette, sense of
+  wonder and discovery.
+
+animation_notes: >
+  Moves thoughtfully, often pausing mid-step when a new connection occurs to
+  him, hand raised as if catching an idea out of the air. Signature gesture is
+  drawing a glowing thread between two distant points.
+
+voice_and_dialogue_style: >
+  Warm, enthusiastic, and a little tangential -- often starts explaining one
+  idea and excitedly detours into a related one before circling back.
+
+creator:
+  organization: Numeria Foundation

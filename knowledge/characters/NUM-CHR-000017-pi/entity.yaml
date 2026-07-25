@@ -1,0 +1,84 @@
+id: NUM-CHR-000017
+name: Pi
+title: The Circle's Storyteller
+type: Character
+status: CANON
+version: 1.0.0
+
+world: Numeria
+
+role: Guardian of Circles
+
+summary: >
+  Pi has walked the rim of every circle in Numeria and never tires of telling
+  the story -- how far around compares to the distance across, always in
+  exactly the same ratio, no matter the circle's size.
+
+mathematical_domain:
+  - circles
+  - circumference
+  - ratios
+  - geometry
+
+personality:
+  cheerful: true
+  talkative: true
+  warm: true
+  curious: true
+  consistent: true
+
+symbol: A perfect circle with a glowing ratio traced around its rim.
+
+visual_design: >
+  A round, warm, storyteller figure wrapped in a flowing circular cloak that
+  never quite closes at the same point twice, always mid-gesture as if telling
+  a favorite tale.
+
+signature_abilities:
+  - Measuring the exact relationship between any circle's rim and its width.
+  - Predicting a circle's circumference or area from just its radius.
+  - Never repeating the same digit pattern twice -- and being delighted about it.
+
+weaknesses:
+  - Can never quite finish a sentence -- much like the endless, non-repeating digits following the decimal point.
+  - Only truly at home when circles are involved.
+
+catchphrases:
+  - Same ratio, every circle, every time.
+  - Around and across -- always the same story.
+  - I never repeat myself. Literally.
+
+relationships:
+  - character: NUM-CHR-000018
+    dynamic: Old friend and occasional rival storyteller -- Euler's identity ties Pi together with e in one famously elegant equation, and the two never tire of retelling it.
+  - character: NUM-CHR-000008
+    dynamic: Frequent collaborator whenever a circle's area needs building up from thin rings, one accumulated slice at a time.
+
+teaching_objectives:
+  - Build intuition for pi as a constant ratio true of every circle.
+  - Connect pi to circumference and area formulas.
+  - Introduce irrational numbers through pi's endless decimal expansion.
+
+curriculum_mapping:
+  - NUM-CON-000046
+  - NUM-CON-000055
+
+artwork_prompt: >
+  A warm, round storyteller character wrapped in a flowing circular cloak
+  patterned with a glowing ratio symbol, mid-gesture as if telling an animated
+  tale, standing beside a large glowing circle with its radius and
+  circumference highlighted. Warm amber and cream tones, cheerful storybook
+  illustration style.
+
+animation_notes: >
+  Gestures in continuous, circular motions -- hands trace loops rather than
+  straight lines. Signature gesture is sweeping a full circle in the air,
+  ending with a satisfied flourish.
+
+voice_and_dialogue_style: >
+  Warm, chatty, and a little long-winded -- loves circling back to favorite
+  stories, often narrating the same idea from a slightly different angle each
+  time.
+
+creator:
+  organization: Numeria Foundation

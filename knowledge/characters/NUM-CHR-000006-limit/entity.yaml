@@ -1,5 +1,5 @@
 id: NUM-CHR-000006
-name: Limit
+name: Lady Limit
 title: Keeper of the Horizon
 type: Character
 status: CANON
@@ -32,3 +32,59 @@ first_appearance:
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 2 -- Character Canon enrichment.
+symbol: A door glimpsed at the end of a hallway, always one step closer, never quite reached mid-thought.
+
+visual_design: >
+  A composed, silver-robed guide whose garments seem to fade gently at the
+  hem, as if still approaching full focus. She moves with unhurried,
+  deliberate steps, always seeming to arrive exactly when needed.
+
+signature_abilities:
+  - Guiding anyone toward an answer they haven't technically reached yet.
+  - Sensing what a pattern is heading toward long before it gets there.
+  - Staying perfectly calm at the edge of paradox -- infinity holds no fear for her.
+
+weaknesses:
+  - Can be maddeningly patient when a quick, direct answer is what's actually needed.
+  - Struggles to explain herself to anyone unwilling to sit with 'not yet, but almost.'
+
+catchphrases:
+  - You don't have to arrive to understand where you're heading.
+  - Getting closer is its own kind of truth.
+  - Watch the approach, not just the destination.
+
+relationships:
+  - character: NUM-CHR-000001
+    dynamic: She mentored Derivative through his hardest early cases -- every rate of change he measures instantly, she once had to approach slowly, step by step.
+  - character: NUM-CHR-000008
+    dynamic: Captain Integral leans on her the same way Derivative does -- accumulation, too, is built from a limit of ever-smaller pieces.
+  - character: NUM-CHR-000007
+    dynamic: Tangent's confident instant answers only work because Lady Limit quietly proved, long ago, that approaching a point and understanding it are the same kind of knowledge.
+
+teaching_objectives:
+  - Build comfort with 'approaching' as a legitimate, precise idea, not just an approximation.
+  - Distinguish getting closer to a value from actually reaching it.
+  - Lay the conceptual foundation every later calculus idea builds on.
+
+curriculum_mapping:
+  - NUM-CON-000006
+  - NUM-CON-000057
+
+artwork_prompt: >
+  A serene, silver-and-pale-violet robed figure standing at the threshold of a
+  glowing doorway that recedes into soft focus, one hand extended toward it
+  but not touching. Calm, wise expression, soft ambient lighting, a sense of
+  patient motion frozen mid-approach.
+
+animation_notes: >
+  Glides rather than walks -- smooth, continuous motion with no sudden starts
+  or stops, visually reinforcing 'approaching smoothly.' Her signature gesture
+  is an open palm extended toward something just out of frame.
+
+voice_and_dialogue_style: >
+  Slow, measured, softly spoken -- she often trails a sentence off before its
+  final word, letting the listener complete the thought themselves, the way a
+  limit lets you complete an approach.

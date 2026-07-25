@@ -6,7 +6,11 @@ version: 1.0.0
 nickname: Chain
 role: Here, Guide
 summary: Chain Rule
-personality: []
+personality:
+  energetic: true
+  precise: true
+  encouraging: true
+  quick-thinking: true
 power: Chain Rule
 educational_mission: About chain Rule
 color_theme: Silver Blue
@@ -19,3 +23,54 @@ artwork_prompt: 'Personality:
 
   A heroic mathematical guide wearing linked silver rings, a violet cape, and carrying a glowing
   chain-shaped compass.'
+
+
+# Priority 2 -- Character Canon enrichment.
+symbol: A silver chain of linked rings, each one turning the next.
+
+visual_design: >
+  Wears interlocking silver rings and a violet cape, carrying a glowing chain-
+  shaped compass -- built to coordinate several moving parts working inside
+  one another.
+
+signature_abilities:
+  - Untangling how a change deep inside a system ripples all the way out to the result.
+  - Coordinating multiple linked processes so they all move in sync.
+  - Spotting when one function is quietly operating inside another.
+
+weaknesses:
+  - Can overcomplicate a case by looking for hidden layers that aren't actually there.
+  - Easily thrown off if even one link in a chain is skipped or mislabeled.
+
+catchphrases:
+  - Every link pulls the next one with it.
+  - Follow the chain, outside in.
+  - Nothing changes alone -- it's all connected.
+
+relationships:
+  - character: NUM-CHR-000001
+    dynamic: Works closely with Derivative on any case where one changing process is buried inside another -- Chain Rule is the specialist he calls in for layered problems.
+  - character: NUM-CHR-000003
+    dynamic: Function's habit of building paths out of other paths is exactly what creates the composed, nested situations Chain Rule exists to untangle.
+  - character: NUM-CHR-000008
+    dynamic: Frequent collaborator with Captain Integral on cases involving accumulation across several linked steps.
+
+teaching_objectives:
+  - Show how to find the rate of change of a function built out of other functions.
+  - Build intuition for 'outer times inner' as a coordinated, linked process.
+  - Prepare learners for multi-step, real-world rate-of-change problems.
+
+curriculum_mapping:
+  - NUM-CON-000058
+  - NUM-CON-000003
+  - NUM-CON-000001
+
+animation_notes: >
+  Moves in synchronized, linked gestures -- one motion visibly pulling the
+  next into action, like a chain reaction. His signature gesture is rotating
+  one ring of his chain compass, which visibly turns the next.
+
+voice_and_dialogue_style: >
+  Energetic and precise -- speaks in connected, cause-and-effect sentences
+  ('this happens, which makes this happen'), always narrating the link between
+  one step and the next.

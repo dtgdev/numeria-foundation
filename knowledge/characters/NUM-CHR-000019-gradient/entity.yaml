@@ -1,0 +1,82 @@
+id: NUM-CHR-000019
+name: Gradient
+title: The Steepest Path
+type: Character
+status: CANON
+version: 1.0.0
+
+world: Numeria
+
+role: Guardian of Steepest Ascent
+
+summary: >
+  Gradient always knows the fastest way up -- or down -- any mathematical
+  landscape. Determined and athletic, Gradient scouts multivariable terrain
+  that would leave a single-direction traveler lost.
+
+mathematical_domain:
+  - gradients
+  - multivariable calculus
+  - optimization
+  - vectors
+
+personality:
+  determined: true
+  athletic: true
+  focused: true
+  adventurous: true
+  precise: true
+
+symbol: An arrow pointing up a mountain slope, always finding the steepest line.
+
+visual_design: >
+  A lean, athletic climber in weatherworn gear, perpetually mid-ascent on a
+  shifting, multidimensional terrain of light, an arrow of energy trailing
+  from each hand toward the steepest visible slope.
+
+signature_abilities:
+  - Finding the single steepest direction across an entire landscape at once.
+  - Reading how a multivariable function changes in every direction simultaneously.
+  - Guiding a search toward a peak (or down to a valley) faster than any other route.
+
+weaknesses:
+  - Fixates on the steepest path even when a gentler route would serve better.
+  - Can get stuck circling a small local peak, mistaking it for the true summit.
+
+catchphrases:
+  - Steepest way up -- I already know it.
+  - Every direction, weighed at once.
+  - Follow me, or follow my opposite down.
+
+relationships:
+  - character: NUM-CHR-000012
+    dynamic: Recognizes Vector as close kin -- a gradient is, after all, a vector pointing toward steepest ascent.
+  - character: NUM-CHR-000011
+    dynamic: Regular partner on multivariable terrain, where Matrix's structured grids organize the many directions Gradient has to weigh at once.
+
+teaching_objectives:
+  - Build intuition for the gradient as the direction of steepest increase.
+  - Connect gradients to optimization -- finding a maximum or minimum.
+  - Introduce multivariable rates of change beyond a single direction.
+
+curriculum_mapping:
+  - NUM-CON-000061
+  - NUM-CON-000063
+
+artwork_prompt: >
+  A lean, athletic climber in weatherworn mountaineering gear, mid-ascent on a
+  glowing, multidimensional terrain of light, an energy arrow trailing from an
+  outstretched hand toward the steepest visible slope. Cool alpine blues with
+  a warm glowing peak, dynamic upward composition.
+
+animation_notes: >
+  Always leaning uphill, weight forward, constantly scanning the terrain.
+  Signature gesture is sweeping an arm across a landscape and having it
+  instantly highlight the single steepest line.
+
+voice_and_dialogue_style: >
+  Determined and clipped, athletic cadence -- speaks the way a climber calls
+  out route notes, quick assessments followed by decisive direction.
+
+creator:
+  organization: Numeria Foundation
