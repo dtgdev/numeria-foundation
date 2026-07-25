@@ -96,6 +96,21 @@ verification (a 20-trial duplicate-id race test, five independent
 real-repo compiles, and a golden `parallel=True` vs `parallel=False`
 byte-identical-output test).
 
+### Persistent Canon caching (v0.38.0)
+
+`LoadCanonStage` can also skip re-parsing a file entirely when its
+exact byte content (SHA-256 of the raw bytes) was already parsed in a
+previous `cache=True` compile, reusing the cached parsed dict instead
+(`FoundationCompiler.compile(cache=True)`, opt-in, default `False`).
+The raw bytes are still always read and hashed on every compile --
+nothing here trusts a filesystem timestamp, only actual content. What
+gets parsed never changes; only whether the parse actually has to run
+does, exactly the same shape of argument v0.37.0's parallel loading
+already established. See `docs/architecture/LOAD_CACHE.md` for the
+full argument and verification (a corrupted-cache fail-open test, a
+real-content-change invalidation test, and a golden `cache=True` vs
+`cache=False` byte-identical-output test).
+
 ### Known gap (not a Law #1 violation, but adjacent)
 
 `build/` is never cleared before a compile, only overwritten

@@ -221,6 +221,7 @@ class FoundationCompiler:
         *,
         incremental: bool = False,
         parallel: bool = False,
+        cache: bool = False,
     ) -> FoundationCompilationResult:
         started_at = time.perf_counter()
 
@@ -240,7 +241,9 @@ class FoundationCompiler:
         execute_timed(
             context,
             LoadCanonStage(
-                knowledge_root=manifest.knowledge_root, parallel=parallel
+                knowledge_root=manifest.knowledge_root,
+                parallel=parallel,
+                cache=cache,
             ),
         )
         stages_executed += 1

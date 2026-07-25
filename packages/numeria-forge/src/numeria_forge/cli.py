@@ -128,6 +128,16 @@ def compile_command(
             "either way -- see docs/architecture/PARALLEL_COMPILATION.md."
         ),
     ),
+    cache: bool = typer.Option(
+        False,
+        "--cache",
+        help=(
+            "Skip re-parsing any entity.yaml whose exact byte content "
+            "was already parsed in a previous --cache compile "
+            "(v0.38.0). Output is identical either way -- see "
+            "docs/architecture/PARALLEL_COMPILATION.md."
+        ),
+    ),
 ) -> None:
     """Run the full pipeline: load canon, validate, generate, publish."""
 
@@ -138,7 +148,7 @@ def compile_command(
     target = path if path is not None else _Path.cwd()
 
     result = FoundationCompiler().compile(
-        target, incremental=incremental, parallel=parallel
+        target, incremental=incremental, parallel=parallel, cache=cache
     )
 
     if as_json:

@@ -225,3 +225,165 @@ def test_a_single_file_takes_the_sequential_path_even_when_parallel_is_true(
 
     assert len(canon) == 1
     assert "NUM-CON-000001" in canon
+
+
+# v0.38.0 -- "Persistent Canon Caching": cache_path= skips re-parsing
+# any file whose exact byte content was already parsed in a previous
+# call. Every file's raw bytes are still always read and hashed --
+# only the UTF-8 decode + YAML parse is skipped on a hit.
+
+def test_cache_miss_on_first_load_still_parses_correctly(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="First",
+    )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+
+    canon = CanonLoader().load(tmp_path, cache_path=cache_path)
+
+    assert len(canon) == 1
+    assert canon.entities["NUM-CON-000001"].data["name"] == "First"
+    assert cache_path.is_file()
+
+
+def test_warm_cache_produces_identical_canon_to_cold(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="Unchanged",
+    )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+    loader = CanonLoader()
+
+    canon_cold = loader.load(tmp_path, cache_path=cache_path)
+    canon_warm = loader.load(tmp_path, cache_path=cache_path)
+
+    assert canon_cold.entities["NUM-CON-000001"].data == (
+        canon_warm.entities["NUM-CON-000001"].data
+    )
+    assert not canon_warm.load_errors
+
+
+def test_cache_hit_data_is_not_the_same_object_as_the_cached_copy(
+    tmp_path: Path,
+) -> None:
+    """A cache hit must return its own independent dict, not an alias
+    of the cached one -- otherwise a future in-place mutation anywhere
+    downstream could silently corrupt the persisted cache."""
+
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+    loader = CanonLoader()
+
+    canon1 = loader.load(tmp_path, cache_path=cache_path)
+    canon2 = loader.load(tmp_path, cache_path=cache_path)
+
+    assert canon1.entities["NUM-CON-000001"].data == (
+        canon2.entities["NUM-CON-000001"].data
+    )
+    assert canon1.entities["NUM-CON-000001"].data is not (
+        canon2.entities["NUM-CON-000001"].data
+    )
+
+
+def test_changing_file_content_invalidates_the_cache(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="Before",
+    )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+    loader = CanonLoader()
+
+    loader.load(tmp_path, cache_path=cache_path)
+
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="After",
+    )
+
+    canon = loader.load(tmp_path, cache_path=cache_path)
+
+    assert canon.entities["NUM-CON-000001"].data["name"] == "After"
+
+
+def test_cache_is_self_pruning_after_a_file_is_removed(tmp_path: Path) -> None:
+    """A hash that's no longer backed by any current file must not
+    survive into the next saved cache -- otherwise the cache file
+    would grow forever across a long-lived project."""
+
+    import json
+
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+    loader = CanonLoader()
+
+    loader.load(tmp_path, cache_path=cache_path)
+    first_entries = json.loads(cache_path.read_text())["entries"]
+    assert len(first_entries) == 1
+
+    import shutil
+    shutil.rmtree(tmp_path / "concepts" / "a")
+
+    loader.load(tmp_path, cache_path=cache_path)
+    second_entries = json.loads(cache_path.read_text())["entries"]
+    assert second_entries == {}
+
+
+def test_corrupt_cache_file_falls_back_to_a_fresh_parse(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0", name="Fine",
+    )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+    cache_path.parent.mkdir(parents=True)
+    cache_path.write_text("{not valid json at all", encoding="utf-8")
+
+    canon = CanonLoader().load(tmp_path, cache_path=cache_path)
+
+    assert len(canon) == 1
+    assert canon.entities["NUM-CON-000001"].data["name"] == "Fine"
+
+
+def test_no_cache_path_never_reads_or_writes_a_cache_file(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+
+    canon = CanonLoader().load(tmp_path)
+
+    assert len(canon) == 1
+    assert not (tmp_path / "build" / ".forge-load-cache.json").exists()
+
+
+def test_cache_and_parallel_compose_without_conflict(tmp_path: Path) -> None:
+    for i in range(1, 11):
+        write_entity(
+            tmp_path / "concepts" / f"c{i}",
+            id=f"NUM-CON-{i:06d}", type="Concept", status="CANON",
+            version="1.0.0", name=f"Concept {i}",
+        )
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+    loader = CanonLoader()
+
+    canon_cold = loader.load(tmp_path, cache_path=cache_path, parallel=True)
+    canon_warm = loader.load(tmp_path, cache_path=cache_path, parallel=True)
+
+    assert set(canon_cold.entities) == set(canon_warm.entities)
+    for entity_id in canon_cold.entities:
+        assert canon_cold.entities[entity_id].data == (
+            canon_warm.entities[entity_id].data
+        )

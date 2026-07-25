@@ -121,7 +121,13 @@ Concretely, `FoundationCompiler.compile` does this:
    across a thread pool instead of one file at a time -- output is
    identical either way (Compiler Law #1); see
    `docs/architecture/PARALLEL_COMPILATION.md` for the determinism
-   argument and honest, measured performance results.
+   argument and honest, measured performance results. As of v0.38.0
+   ("Persistent Canon Caching"), `FoundationCompiler.compile(cache=True)`
+   (`forge compile --cache`) additionally skips re-parsing any file
+   whose exact byte content was already parsed in a previous `cache=True`
+   compile, persisting a content-hash-keyed cache to
+   `build/.forge-load-cache.json` -- see
+   `docs/architecture/LOAD_CACHE.md`.
 4. Run `ValidateCanonStage` — this runs the full Canon Validation Engine
    (all sixteen default validators, as of the v0.21.0 "Canon Validator
    Registry" follow-up) against `context.loaded_canon` and appends

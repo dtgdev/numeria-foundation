@@ -462,3 +462,53 @@ def test_parallel_load_produces_identical_output_to_sequential(
         "sequential compile of the identical Canon -- Compiler Law #1 "
         "violation"
     )
+
+
+# v0.38.0 -- "Persistent Canon Caching": cache=True must produce
+# byte-identical build/ output to cache=False, and a warm-cache
+# compile must match a cold-cache compile of the same Canon.
+
+def test_cache_produces_identical_output_to_no_cache(tmp_path: Path) -> None:
+    root_no_cache = tmp_path / "no-cache"
+    root_cache = tmp_path / "cache"
+    build_fixture(root_no_cache)
+    build_fixture(root_cache)
+
+    result_no_cache = FoundationCompiler().compile(root_no_cache, cache=False)
+    result_cache = FoundationCompiler().compile(root_cache, cache=True)
+
+    assert result_no_cache.success is True
+    assert result_cache.success is True
+
+    data_no_cache = json.loads(result_no_cache.report.to_json())
+    data_cache = json.loads(result_cache.report.to_json())
+
+    for data in (data_no_cache, data_cache):
+        data.pop("duration_seconds", None)
+        if data.get("provenance"):
+            data["provenance"].pop("compilation_id", None)
+            data["provenance"].pop("compiled_at", None)
+        for timing in data.get("stage_timings", []):
+            timing.pop("duration_seconds", None)
+        for artifact in data.get("published_artifacts", []):
+            artifact["path"] = artifact["path"].split("/build/", 1)[-1]
+
+    assert data_no_cache == data_cache, (
+        "forge compile --cache produced different output than an "
+        "uncached compile of the identical Canon -- Compiler Law #1 "
+        "violation"
+    )
+
+
+def test_warm_cache_compile_matches_cold_cache_compile(tmp_path: Path) -> None:
+    build_fixture(tmp_path)
+
+    first = FoundationCompiler().compile(tmp_path, cache=True)
+    second = FoundationCompiler().compile(tmp_path, cache=True)
+
+    assert first.success is True
+    assert second.success is True
+
+    assert _report_dict_excluding_duration(
+        first.report
+    ) == _report_dict_excluding_duration(second.report)

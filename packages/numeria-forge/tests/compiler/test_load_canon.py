@@ -88,3 +88,64 @@ def test_load_canon_stage_defaults_to_non_parallel(tmp_path: Path) -> None:
 
     stage.execute(context)
     assert len(context.loaded_canon) == 1
+
+
+# v0.38.0 -- "Persistent Canon Caching": cache= threads through to
+# CanonLoader.load(cache_path=...), computed from context.build_directory.
+
+def test_load_canon_stage_cache_writes_to_build_directory(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "knowledge" / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+
+    context = CompilerContext(
+        project_root=tmp_path,
+        source_directory=tmp_path,
+        build_directory=tmp_path / "build",
+    )
+    LoadCanonStage(cache=True).execute(context)
+
+    assert (tmp_path / "build" / ".forge-load-cache.json").is_file()
+    assert len(context.loaded_canon) == 1
+
+
+def test_load_canon_stage_cache_false_never_writes_a_cache_file(
+    tmp_path: Path,
+) -> None:
+    write_entity(
+        tmp_path / "knowledge" / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+
+    context = CompilerContext(
+        project_root=tmp_path,
+        source_directory=tmp_path,
+        build_directory=tmp_path / "build",
+    )
+    LoadCanonStage(cache=False).execute(context)
+
+    assert not (tmp_path / "build" / ".forge-load-cache.json").exists()
+
+
+def test_load_canon_stage_cache_true_without_a_build_directory_is_a_noop(
+    tmp_path: Path,
+) -> None:
+    """cache=True with no context.build_directory (e.g. a stage run
+    standalone, not through FoundationCompiler) must not crash --
+    caching is simply skipped, same "nothing invented, nothing
+    required" pattern every other optional-input path in this
+    pipeline follows."""
+
+    write_entity(
+        tmp_path / "concepts" / "a",
+        id="NUM-CON-000001", type="Concept", status="CANON",
+        version="1.0.0",
+    )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path, cache=True).execute(context)
+
+    assert len(context.loaded_canon) == 1

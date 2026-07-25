@@ -6,6 +6,7 @@ from pathlib import Path
 
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.stage import CompilerStage
+from numeria_forge.domain.canon.load_cache import LOAD_CACHE_FILENAME
 from numeria_forge.domain.canon.loader import CanonLoader
 
 
@@ -18,6 +19,7 @@ class LoadCanonStage(CompilerStage):
         loader: CanonLoader | None = None,
         *,
         parallel: bool = False,
+        cache: bool = False,
     ) -> None:
         self._knowledge_root = knowledge_root
         self._loader = loader or CanonLoader()
@@ -27,6 +29,13 @@ class LoadCanonStage(CompilerStage):
         # how CanonLoader.load() schedules its read+parse work -- see
         # that method's own docstring for the determinism argument.
         self._parallel = parallel
+        # v0.38.0 -- "Persistent Canon Caching": threaded through from
+        # FoundationCompiler.compile(cache=...), same opt-in shape.
+        # When True, the cache file lives at
+        # `context.build_directory / LOAD_CACHE_FILENAME` -- computed
+        # in `execute()`, since `context.build_directory` isn't known
+        # until then.
+        self._cache = cache
 
     @property
     def name(self) -> str:
@@ -37,8 +46,14 @@ class LoadCanonStage(CompilerStage):
             context.source_directory / "knowledge"
         )
 
+        cache_path = (
+            context.build_directory / LOAD_CACHE_FILENAME
+            if self._cache and context.build_directory is not None
+            else None
+        )
+
         context.loaded_canon = self._loader.load(
-            knowledge_root, parallel=self._parallel
+            knowledge_root, parallel=self._parallel, cache_path=cache_path
         )
 
         return context
