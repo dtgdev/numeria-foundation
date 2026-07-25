@@ -1,0 +1,17 @@
+id: NUM-REL-000587
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000006
+  type: Character
+  name: Lady Limit
+
+target:
+  id: NUM-ARTWORK-000007
+  type: Artwork
+  name: Lady Limit -- Prop (Threshold Doorway)
+
+description: >
+  Lady Limit's prop artwork record.

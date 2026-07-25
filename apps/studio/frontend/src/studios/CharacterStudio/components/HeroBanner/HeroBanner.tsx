@@ -4,6 +4,7 @@ import { Badge, Button } from "../../../../components/ui";
 import type { BadgeTone } from "../../../../components/ui";
 
 import type {
+  CharacterArtworkSummary,
   CompletenessResult,
   PowerSummary,
 } from "../../characterProfile";
@@ -19,6 +20,8 @@ interface HeroBannerProps {
   canonRelationshipCount: number;
   storyCount: number;
   lessonCount: number;
+  artworkCount: number;
+  portraitArtwork: CharacterArtworkSummary | null;
   onAddRelationship: () => void;
   onForgeHero: () => void;
 }
@@ -57,6 +60,8 @@ export default function HeroBanner({
   canonRelationshipCount,
   storyCount,
   lessonCount,
+  artworkCount,
+  portraitArtwork,
   onAddRelationship,
   onForgeHero,
 }: HeroBannerProps) {
@@ -82,7 +87,18 @@ export default function HeroBanner({
     "Canon Blue and Delta Silver",
   );
 
-  const portraitPath = readText(character, "portrait_path", "");
+  // v0.52.0 -- "Artwork Pipeline Foundation": an approved, portrait-
+  // slot Artwork record's `image_path` takes priority over the
+  // character's own legacy `portrait_path` field (no real character
+  // has ever set that field -- it's the original v0.15.0 placeholder
+  // hook). Neither is populated yet for any real character (this
+  // release is the Canon foundation, not image generation itself),
+  // so the initials placeholder below still renders today -- but now
+  // honestly, driven by whether approved art actually exists, not a
+  // field nothing has ever authored.
+  const portraitPath =
+    (portraitArtwork && portraitArtwork.imagePath) ||
+    readText(character, "portrait_path", "");
 
   const { authoredCount, totalCount } = completeness;
 
@@ -128,6 +144,14 @@ export default function HeroBanner({
         </div>
 
         <p className="hero-forge-color-theme">{colorTheme}</p>
+
+        {!portraitPath && (
+          <p className="hero-forge-artwork-status">
+            {portraitArtwork
+              ? `Portrait approved (${portraitArtwork.entity.name}) -- artwork pending`
+              : "No approved portrait artwork yet"}
+          </p>
+        )}
       </div>
 
       <div className="hero-forge-content">
@@ -186,6 +210,11 @@ export default function HeroBanner({
         >
           <strong>{lessonCount}</strong>
           <span>Lesson Appearances</span>
+        </a>
+
+        <a className="hero-forge-stat" href="#character-artwork-gallery">
+          <strong>{artworkCount}</strong>
+          <span>Artwork Records</span>
         </a>
       </div>
     </section>

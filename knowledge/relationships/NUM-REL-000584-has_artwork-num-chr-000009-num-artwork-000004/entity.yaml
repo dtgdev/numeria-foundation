@@ -1,0 +1,17 @@
+id: NUM-REL-000584
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000009
+  type: Character
+  name: Captain Chain Rule
+
+target:
+  id: NUM-ARTWORK-000004
+  type: Artwork
+  name: Captain Chain Rule -- Costume (Hero)
+
+description: >
+  Captain Chain Rule's costume artwork record.

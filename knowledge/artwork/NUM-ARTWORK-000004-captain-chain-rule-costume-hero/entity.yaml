@@ -1,0 +1,19 @@
+id: NUM-ARTWORK-000004
+name: Captain Chain Rule -- Costume (Hero)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: captain-chain-rule-costume-hero
+
+character:
+  id: NUM-CHR-000009
+
+category: costume
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  Captain Chain Rule in his primary hero costume, energetic and precise silhouette, bold primary colors, confident stance ready for action.
+
+notes: >
+  Primary costume reference, approved as the character's live portrait.

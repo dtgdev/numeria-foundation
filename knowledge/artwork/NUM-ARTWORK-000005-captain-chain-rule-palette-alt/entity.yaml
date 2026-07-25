@@ -1,0 +1,19 @@
+id: NUM-ARTWORK-000005
+name: Captain Chain Rule -- Palette (Alternate)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: captain-chain-rule-palette-alt
+
+character:
+  id: NUM-CHR-000009
+
+category: palette
+approval_status: draft
+portrait_slot: false
+
+source_prompt: >
+  Captain Chain Rule's costume rendered in an alternate cooler color palette, for comparison against the primary approved warm-tone costume.
+
+notes: >
+  Exploring a cooler alternate palette -- not yet reviewed against the primary costume.

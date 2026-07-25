@@ -1,0 +1,19 @@
+id: NUM-ARTWORK-000003
+name: Detective Derivative -- Pose (Mid-Stride)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: detective-derivative-pose-mid-stride
+
+character:
+  id: NUM-CHR-000001
+
+category: pose
+approval_status: draft
+portrait_slot: false
+
+source_prompt: >
+  Full-body dynamic mid-stride pose, coat trailing, magnifying glass swinging up to catch the light, graph-paper coat pattern visible.
+
+notes: >
+  Matches the signature entrance described in the Animation Canon.

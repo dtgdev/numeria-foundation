@@ -95,6 +95,8 @@ EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "Page": ("production_element",),
     "Asset": ("production_element",),
     "Sequence": ("production_element",),
+    # v0.52.0 -- "Artwork Pipeline Foundation".
+    "Artwork": ("artwork_record",),
 }
 
 
@@ -155,6 +157,25 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
     }
 
     if entity.type == "Character":
+        artworks: tuple = ()
+
+        if query is not None:
+            artworks = tuple(
+                sorted(
+                    (
+                        {
+                            "id": artwork.id,
+                            "name": artwork.get("name") or artwork.id,
+                            "category": artwork.get("category") or "",
+                            "approval_status": artwork.get("approval_status") or "",
+                            "portrait_slot": bool(artwork.get("portrait_slot")),
+                        }
+                        for artwork in query.related(entity.id, "HAS_ARTWORK")
+                    ),
+                    key=lambda a: a["id"],
+                )
+            )
+
         view.update(
             {
                 "role": entity.get("role") or "",
@@ -181,6 +202,13 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 ).strip(),
                 "transformation": (entity.get("transformation") or "").strip(),
                 "visual_effects": entity.get("visual_effects") or [],
+                # v0.52.0 -- "Artwork Pipeline Foundation": this
+                # character's Artwork gallery, resolved via HAS_ARTWORK
+                # (outgoing, Character -> Artwork) -- sorted by id for
+                # deterministic rendering (Compiler Law #1), the same
+                # convention Sequence's `shots` resolution already
+                # follows for its own graph-resolved list.
+                "artworks": artworks,
             }
         )
 
@@ -357,6 +385,33 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 "pacing": (entity.get("pacing") or "").strip(),
                 "transitions": (entity.get("transitions") or "").strip(),
                 "emotional_arc": (entity.get("emotional_arc") or "").strip(),
+            }
+        )
+
+    if entity.type == "Artwork":
+        character_ref = None
+
+        if query is not None:
+            characters = query.related(
+                entity.id, "HAS_ARTWORK", direction="incoming"
+            )
+            if characters:
+                character_ref = {
+                    "id": characters[0].id,
+                    "name": characters[0].get("name") or characters[0].id,
+                }
+
+        view.update(
+            {
+                "character": character_ref,
+                "category": entity.get("category") or "",
+                "approval_status": entity.get("approval_status") or "draft",
+                "portrait_slot": bool(entity.get("portrait_slot")),
+                "source_prompt": (entity.get("source_prompt") or "").strip(),
+                "generation_metadata": entity.get("generation_metadata") or {},
+                "supersedes": entity.get("supersedes"),
+                "image_path": (entity.get("image_path") or "").strip(),
+                "notes": (entity.get("notes") or "").strip(),
             }
         )
 

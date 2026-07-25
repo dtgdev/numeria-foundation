@@ -153,3 +153,14 @@ _Not yet authored in the Canon._
 
 {{ entity.artwork_prompt }}
 {% endif %}
+
+## Artwork Gallery
+
+{% if entity.artworks is defined and entity.artworks %}
+{% for artwork in entity.artworks %}
+- {{ "\u2605 " if artwork.portrait_slot else "" }}{{ artwork.name }} (`{{ artwork.id }}`) -- {{ artwork.category or "uncategorized" }}, {{ artwork.approval_status or "draft" }}{{ " -- portrait" if artwork.portrait_slot else "" }}
+{% endfor %}
+{% else %}
+_No approved or draft artwork recorded in the Canon yet -- this
+character's visual identity still falls back to initials in Studio._
+{% endif %}

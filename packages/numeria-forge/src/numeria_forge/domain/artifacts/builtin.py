@@ -48,6 +48,19 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.52.0 -- Artwork Pipeline Foundation. One record per piece of
+    # character art (turnaround/expression/pose/palette/costume/prop),
+    # approved vs. draft, with source prompt/generation metadata and
+    # version/provenance -- see docs/architecture/ARTWORK_PIPELINE.md.
+    registry.register(
+        ArtifactDefinition(
+            name="artwork_record",
+            template="concept/ARTWORK_RECORD.md.j2",
+            media_type="text/markdown",
+            default_destination="ARTWORK_RECORD.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

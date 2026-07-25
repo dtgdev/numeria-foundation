@@ -15,11 +15,11 @@ import type { CanonEntity, CanonRelationship } from "../../api";
  *   actually lives in `signature_abilities` (a list) -- 15 of 19
  *   characters have it; the four pre-Character-Canon-epic characters
  *   (Delta, Function, Variable, Constant) have neither.
- * - `personality` is a dict of `{trait: true}` on Chain Rule but a
- *   plain string array everywhere else -- `readTraitList` below
- *   handles both shapes rather than silently reporting "no
- *   personality" for whichever shape a naive array-only reader
- *   doesn't expect.
+ * - `personality` is a `{trait: true, ...}` dict for every one of the
+ *   17 characters that has it, never a plain array (corrected here --
+ *   v0.51.0's own docs briefly claimed otherwise without checking all
+ *   17; `readTraitList` below has always handled both shapes anyway,
+ *   so no code changed, only this comment).
  * - Character 1 (Detective Derivative) predates the snake_case
  *   convention the rest of the Canon settled on and still carries
  *   `educationalMission`/`mathematicalDomain` alongside (or instead
@@ -291,6 +291,72 @@ export function getStoryAppearances(
 
   return neighborEntities.filter(
     (entity) => entity.type === "Scene" && sceneIds.has(entity.id),
+  );
+}
+
+export interface CharacterArtworkSummary {
+  entity: CanonEntity;
+  category: string;
+  approvalStatus: string;
+  portraitSlot: boolean;
+  sourcePrompt: string;
+  imagePath: string;
+}
+
+/** This character's Artwork gallery -- v0.52.0 ("Artwork Pipeline
+ * Foundation"). `HAS_ARTWORK` is Character -> Artwork (outgoing), the
+ * same 1-hop shape `FEATURES_CHARACTER` has for Story Participation
+ * above, just with this character as the *source* instead of the
+ * target -- resolvable entirely from the character's own 1-hop
+ * `neighborData`, no extra fetch needed. Sorted by id for a stable
+ * display order (mirrors the compiler's own `_entity_view` Character
+ * branch, which resolves and sorts this same list for
+ * `CHARACTER_CARD.md`). */
+export function getCharacterArtworks(
+  characterId: string,
+  neighborRelationships: CanonRelationship[],
+  neighborEntities: CanonEntity[],
+): CharacterArtworkSummary[] {
+  const artworkIds = new Set(
+    neighborRelationships
+      .filter(
+        (relationship) =>
+          relationship.type === "HAS_ARTWORK" &&
+          relationship.source === characterId,
+      )
+      .map((relationship) => relationship.target),
+  );
+
+  return neighborEntities
+    .filter((entity) => entity.type === "Artwork" && artworkIds.has(entity.id))
+    .map((entity) => ({
+      entity,
+      category: readText(entity, "category", ""),
+      approvalStatus: readText(entity, "approval_status", "draft"),
+      portraitSlot: Boolean(entity.data.portrait_slot),
+      sourcePrompt: readText(entity, "source_prompt", ""),
+      imagePath: readText(entity, "image_path", ""),
+    }))
+    .sort((a, b) => a.entity.id.localeCompare(b.entity.id));
+}
+
+/** The one Artwork record (if any) that should resolve as this
+ * character's live portrait: `portrait_slot: true` AND
+ * `approval_status: approved` -- an unapproved or non-portrait-slot
+ * record should never override the hero header, even if one exists.
+ * `ArtworkValidator` (compiler-side) flags the case this deliberately
+ * doesn't handle here -- more than one qualifying record for the same
+ * character -- so by the time real content reaches this function,
+ * at most one should ever match; if validation was skipped or
+ * violated anyway, the first by sorted id wins rather than the UI
+ * crashing or picking unpredictably. */
+export function resolvePortraitArtwork(
+  artworks: CharacterArtworkSummary[],
+): CharacterArtworkSummary | null {
+  return (
+    artworks.find(
+      (artwork) => artwork.portraitSlot && artwork.approvalStatus === "approved",
+    ) ?? null
   );
 }
 

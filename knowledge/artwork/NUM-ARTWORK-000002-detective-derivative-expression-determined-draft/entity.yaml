@@ -1,0 +1,19 @@
+id: NUM-ARTWORK-000002
+name: Detective Derivative -- Expression (Determined, draft)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: detective-derivative-expression-determined-draft
+
+character:
+  id: NUM-CHR-000001
+
+category: expression
+approval_status: draft
+portrait_slot: false
+
+source_prompt: >
+  Close-up on Detective Derivative's face, determined narrowed-eyes expression mid-deduction, magnifying glass catching light at the edge of frame.
+
+notes: >
+  First pass at the 'determined' expression sheet -- awaiting review.

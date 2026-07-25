@@ -25,9 +25,15 @@ paper over:
   characters have it; the four characters that predate the Character
   Canon epic (Delta, Function, Variable, Constant) have neither, which
   is a genuine gap, not a reading bug.
-- **`personality` is a `{trait: true, ...}` dict on `Captain Chain
-  Rule`, a plain string array everywhere else.** A naive array-only
-  reader would report Chain Rule as having no personality at all.
+- **`personality` is a `{trait: true, ...}` dict for every one of the
+  17 characters that has it, never a plain array.** (Correction to
+  this doc's own first draft, which claimed only `Captain Chain Rule`
+  used the dict shape without checking the other 16 -- verified
+  directly in v0.52.0's research. `readTraitList` already handled
+  both shapes, so nothing about the actual behavior was wrong, only
+  this description of it.) A naive array-only reader would have
+  reported every character with a `personality` field as having none
+  at all.
 - **Character 1 (Detective Derivative) predates the snake_case
   convention** the rest of the Canon settled on -- it still carries
   `educationalMission`/`mathematicalDomain` (camelCase) and has no

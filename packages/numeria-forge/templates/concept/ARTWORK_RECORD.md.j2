@@ -1,0 +1,60 @@
+# {{ entity.title }} — Artwork Record
+
+## Identity
+
+- **ID:** `{{ entity.id }}`
+- **Slug:** `{{ entity.slug }}`
+- **Category:** {{ entity.category or "_Not yet authored._" }}
+- **Approval status:** {{ entity.approval_status }}
+- **Portrait slot:** {{ "Yes -- this is the character's live portrait" if entity.portrait_slot else "No" }}
+
+{% if entity.character is defined and entity.character %}
+## Character
+
+{{ entity.character.name }} (`{{ entity.character.id }}`)
+{% else %}
+## Character
+
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+{% if entity.source_prompt %}
+## Source Prompt
+
+{{ entity.source_prompt }}
+{% endif %}
+
+{% if entity.generation_metadata %}
+## Generation Metadata
+
+{% for key, value in entity.generation_metadata.items() %}
+- **{{ key }}:** {{ value }}
+{% endfor %}
+{% else %}
+## Generation Metadata
+
+_Hand-authored; no generation metadata recorded._
+{% endif %}
+
+{% if entity.supersedes %}
+## Provenance
+
+Supersedes `{{ entity.supersedes.id if entity.supersedes is mapping else entity.supersedes }}`.
+{% endif %}
+
+{% if entity.image_path %}
+## Image
+
+`{{ entity.image_path }}`
+{% else %}
+## Image
+
+_No image generated yet -- this release is the Canon foundation, not
+image generation itself._
+{% endif %}
+
+{% if entity.notes %}
+## Notes
+
+{{ entity.notes }}
+{% endif %}

@@ -129,6 +129,14 @@
   font-weight: 700;
 }
 
+.hero-forge-artwork-status {
+  margin: var(--numeria-space-1) 0 0;
+  max-width: 220px;
+  color: #9aa4d1;
+  font-size: var(--numeria-font-size-xs);
+  text-align: center;
+}
+
 .hero-forge-content {
   position: relative;
   z-index: 2;

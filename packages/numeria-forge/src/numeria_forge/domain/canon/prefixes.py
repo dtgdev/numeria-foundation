@@ -46,6 +46,14 @@ PREFIX_BY_TYPE: dict[str, str] = {
     "Page": "NUM-PAGE",
     "Asset": "NUM-ASSET",
     "Sequence": "NUM-SEQ",
+    # v0.52.0 -- "Artwork Pipeline Foundation": the canonical artwork
+    # asset type, one record per generated/authored piece of character
+    # art (turnaround, expression, pose, palette, costume, or prop).
+    # Distinct from "Artifact" (NUM-ART, a narrative in-world object
+    # like a magic sword) -- Artwork is a production/visual-identity
+    # record, not a story object, so it needs its own prefix rather
+    # than colliding with the existing one.
+    "Artwork": "NUM-ARTWORK",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -158,6 +166,28 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
     ),
     "Asset": ("id", "name", "type", "status", "version", "slug", "asset_type"),
     "Sequence": ("id", "name", "type", "status", "version", "slug", "scene"),
+    # v0.52.0 -- "Artwork Pipeline Foundation". Brand-new type, so (same
+    # as Realm/Shot/Page/Asset/Sequence) it requires `slug` from day
+    # one. `character` is the pointer back to the Character this piece
+    # of art belongs to (`{id: ...}`, same lightweight shape as Shot's
+    # `scene`). `category` is the required enum (turnaround/expression/
+    # pose/palette/costume/prop). `approval_status` (draft/approved) is
+    # deliberately a separate field from the Canon-lifecycle `status`
+    # every entity already has (which stays CANON) -- approval_status
+    # tracks whether this specific piece of art is ready to be shown as
+    # the character's live visual identity, not whether the record
+    # itself is canon.
+    "Artwork": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "character",
+        "category",
+        "approval_status",
+    ),
 }
 
 # Fields required of every non-relationship entity, regardless of type.

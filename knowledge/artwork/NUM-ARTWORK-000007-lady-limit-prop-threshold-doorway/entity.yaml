@@ -1,0 +1,19 @@
+id: NUM-ARTWORK-000007
+name: Lady Limit -- Prop (Threshold Doorway)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: lady-limit-prop-threshold-doorway
+
+character:
+  id: NUM-CHR-000006
+
+category: prop
+approval_status: draft
+portrait_slot: false
+
+source_prompt: >
+  The glowing threshold doorway Lady Limit approaches but never quite touches -- soft focus recession, ambient light spilling through the frame.
+
+notes: >
+  Prop-only study of the doorway motif, for consistency across scenes.

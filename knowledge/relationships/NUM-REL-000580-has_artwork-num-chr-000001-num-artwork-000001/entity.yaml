@@ -1,0 +1,17 @@
+id: NUM-REL-000580
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+target:
+  id: NUM-ARTWORK-000001
+  type: Artwork
+  name: Detective Derivative -- Turnaround (Front)
+
+description: >
+  Detective Derivative's turnaround artwork record.

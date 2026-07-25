@@ -1,0 +1,17 @@
+id: NUM-REL-000583
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+target:
+  id: NUM-ARTWORK-000008
+  type: Artwork
+  name: Detective Derivative -- Expression (Determined, approved revision)
+
+description: >
+  Detective Derivative's expression artwork record.

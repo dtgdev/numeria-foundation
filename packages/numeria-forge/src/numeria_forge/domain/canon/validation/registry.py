@@ -203,6 +203,7 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.load_integrity import (
         LoadIntegrityValidator,
     )
+    from numeria_forge.domain.canon.validation.artwork import ArtworkValidator
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
@@ -324,6 +325,21 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Production Planning",
             category="creative",
             factory=ProductionPlanningValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.52.0 -- "Artwork Pipeline Foundation". Same opt-in reasoning
+    # as Production Planning above: only a handful of proof-of-concept
+    # characters have any Artwork yet, so a missing edge or an
+    # unapproved portrait can't be build-blocking today. Promote once
+    # Artwork content covers more than a handful of characters.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.artwork.orphaned",
+            name="Artwork",
+            category="creative",
+            factory=ArtworkValidator,
             default_enabled=False,
         )
     )

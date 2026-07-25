@@ -1,0 +1,17 @@
+id: NUM-REL-000582
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+target:
+  id: NUM-ARTWORK-000003
+  type: Artwork
+  name: Detective Derivative -- Pose (Mid-Stride)
+
+description: >
+  Detective Derivative's pose artwork record.

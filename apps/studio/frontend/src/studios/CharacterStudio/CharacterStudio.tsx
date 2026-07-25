@@ -16,11 +16,13 @@ import { HeroBanner } from "./components/HeroBanner";
 import {
   computeCompleteness,
   computePowerSummary,
+  getCharacterArtworks,
   getCharacterBonds,
   getLessonAppearances,
   getStoryAppearances,
   readStringList,
   readText,
+  resolvePortraitArtwork,
 } from "./characterProfile";
 
 import "./CharacterStudio.css";
@@ -157,6 +159,27 @@ export default function CharacterStudio({
     [storyAppearances, usesSceneRelationships, entitiesById],
   );
 
+  // v0.52.0 -- "Artwork Pipeline Foundation": HAS_ARTWORK (Character ->
+  // Artwork, outgoing) is 1-hop from the character, same as
+  // FEATURES_CHARACTER is for Story Participation above -- resolvable
+  // entirely from the character's own `neighborData`, no extra fetch.
+  const artworks = useMemo(() => {
+    if (!selectedCharacter || !neighborData) {
+      return [];
+    }
+
+    return getCharacterArtworks(
+      selectedCharacter.id,
+      neighborData.relationships,
+      neighborData.neighbors,
+    );
+  }, [selectedCharacter, neighborData]);
+
+  const portraitArtwork = useMemo(
+    () => resolvePortraitArtwork(artworks),
+    [artworks],
+  );
+
   function openRef(entity: CanonEntity) {
     onOpenEntity?.(toNumeriaEntity(entity));
   }
@@ -260,6 +283,8 @@ export default function CharacterStudio({
               }
               storyCount={storyAppearances.length}
               lessonCount={lessonAppearances.length}
+              artworkCount={artworks.length}
+              portraitArtwork={portraitArtwork}
               onAddRelationship={onAddRelationship}
               onForgeHero={onCreateCharacter}
             />
@@ -440,6 +465,57 @@ export default function CharacterStudio({
                 )}
               </Card>
             </div>
+
+            <Card
+              id="character-artwork-gallery"
+              title="Artwork Gallery"
+              description="Canonical artwork records for this hero -- turnaround, expression, pose, palette, costume, and prop pieces, each draft or approved, resolved from the Canon graph (HAS_ARTWORK)."
+              action={
+                <Badge tone="brand">{artworks.length} records</Badge>
+              }
+            >
+              {artworks.length === 0 ? (
+                <p className="character-empty-state">
+                  No approved or draft artwork recorded yet -- this
+                  hero's visual identity still falls back to initials
+                  above.
+                </p>
+              ) : (
+                <ul className="character-artwork-list">
+                  {artworks.map((artwork) => (
+                    <li key={artwork.entity.id}>
+                      <div className="character-artwork-list-header">
+                        <strong>{artwork.entity.name}</strong>
+
+                        {artwork.portraitSlot && (
+                          <Badge tone="brand">Portrait</Badge>
+                        )}
+
+                        <Badge
+                          tone={
+                            artwork.approvalStatus === "approved"
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {artwork.approvalStatus}
+                        </Badge>
+
+                        <Badge tone="neutral">
+                          {artwork.category || "uncategorized"}
+                        </Badge>
+                      </div>
+
+                      {artwork.sourcePrompt && (
+                        <p className="character-artwork-prompt">
+                          {artwork.sourcePrompt}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
 
             <div className="character-studio-section-heading">
               <h3>Animation Canon</h3>

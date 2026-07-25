@@ -276,3 +276,13 @@ relationship_types:
     # character appears somewhere in the scene"): FOCUSES_ON is
     # Shot -> Character, "this specific shot's camera is on this
     # character."
+
+  # v0.52.0 -- "Artwork Pipeline Foundation": Character -> Artwork,
+  # dual-modeled the same way HAS_SHOT/HAS_PAGE are -- Artwork also
+  # carries an embedded `character: {id: ...}` pointer field, so
+  # ArtworkValidator can check the two agree (same orphan-check shape
+  # as ProductionPlanningValidator).
+  HAS_ARTWORK:
+    source: Character
+    target: Artwork
+    category: production

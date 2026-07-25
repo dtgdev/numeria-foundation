@@ -1,0 +1,17 @@
+id: NUM-REL-000586
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000006
+  type: Character
+  name: Lady Limit
+
+target:
+  id: NUM-ARTWORK-000006
+  type: Artwork
+  name: Lady Limit -- Expression (Serene)
+
+description: >
+  Lady Limit's expression artwork record.

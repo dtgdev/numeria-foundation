@@ -1,0 +1,19 @@
+id: NUM-ARTWORK-000006
+name: Lady Limit -- Expression (Serene)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: lady-limit-expression-serene
+
+character:
+  id: NUM-CHR-000006
+
+category: expression
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A serene, silver-and-pale-violet robed figure standing at the threshold of a glowing doorway that recedes into soft focus, one hand extended toward it but not touching. Calm, wise expression, soft ambient lighting, a sense of patient motion frozen mid-approach.
+
+notes: >
+  Approved as the character's live portrait -- captures her defining calm, patient presence.
