@@ -423,3 +423,42 @@ def test_recompiling_the_same_directory_overwrites_identically(
         / "README.md"
     )
     assert readme.is_file()
+
+
+# v0.37.0 -- "Parallel Compilation": parallel=True must produce
+# byte-identical build/ output to parallel=False for the same Canon --
+# threading only changes CanonLoader's read+parse scheduling, never
+# the deterministic, sequential order results get merged in.
+
+def test_parallel_load_produces_identical_output_to_sequential(
+    tmp_path: Path,
+) -> None:
+    root_sequential = tmp_path / "sequential"
+    root_parallel = tmp_path / "parallel"
+    build_fixture(root_sequential)
+    build_fixture(root_parallel)
+
+    result_sequential = FoundationCompiler().compile(root_sequential, parallel=False)
+    result_parallel = FoundationCompiler().compile(root_parallel, parallel=True)
+
+    assert result_sequential.success is True
+    assert result_parallel.success is True
+
+    data_sequential = json.loads(result_sequential.report.to_json())
+    data_parallel = json.loads(result_parallel.report.to_json())
+
+    for data in (data_sequential, data_parallel):
+        data.pop("duration_seconds", None)
+        if data.get("provenance"):
+            data["provenance"].pop("compilation_id", None)
+            data["provenance"].pop("compiled_at", None)
+        for timing in data.get("stage_timings", []):
+            timing.pop("duration_seconds", None)
+        for artifact in data.get("published_artifacts", []):
+            artifact["path"] = artifact["path"].split("/build/", 1)[-1]
+
+    assert data_sequential == data_parallel, (
+        "forge compile --parallel produced different output than a "
+        "sequential compile of the identical Canon -- Compiler Law #1 "
+        "violation"
+    )

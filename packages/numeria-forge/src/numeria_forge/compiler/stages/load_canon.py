@@ -16,9 +16,17 @@ class LoadCanonStage(CompilerStage):
         self,
         knowledge_root: Path | None = None,
         loader: CanonLoader | None = None,
+        *,
+        parallel: bool = False,
     ) -> None:
         self._knowledge_root = knowledge_root
         self._loader = loader or CanonLoader()
+        # v0.37.0 -- "Parallel Compilation": threaded through from
+        # FoundationCompiler.compile(parallel=...), same opt-in,
+        # default-False shape as `incremental` (v0.27.0). Only changes
+        # how CanonLoader.load() schedules its read+parse work -- see
+        # that method's own docstring for the determinism argument.
+        self._parallel = parallel
 
     @property
     def name(self) -> str:
@@ -29,6 +37,8 @@ class LoadCanonStage(CompilerStage):
             context.source_directory / "knowledge"
         )
 
-        context.loaded_canon = self._loader.load(knowledge_root)
+        context.loaded_canon = self._loader.load(
+            knowledge_root, parallel=self._parallel
+        )
 
         return context

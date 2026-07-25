@@ -119,6 +119,15 @@ def compile_command(
             "and saves a fresh baseline for the next run."
         ),
     ),
+    parallel: bool = typer.Option(
+        False,
+        "--parallel",
+        help=(
+            "Read and parse every entity.yaml across a thread pool "
+            "instead of one at a time (v0.37.0). Output is identical "
+            "either way -- see docs/architecture/PARALLEL_COMPILATION.md."
+        ),
+    ),
 ) -> None:
     """Run the full pipeline: load canon, validate, generate, publish."""
 
@@ -128,7 +137,9 @@ def compile_command(
 
     target = path if path is not None else _Path.cwd()
 
-    result = FoundationCompiler().compile(target, incremental=incremental)
+    result = FoundationCompiler().compile(
+        target, incremental=incremental, parallel=parallel
+    )
 
     if as_json:
         console.print_json(result.report.to_json())

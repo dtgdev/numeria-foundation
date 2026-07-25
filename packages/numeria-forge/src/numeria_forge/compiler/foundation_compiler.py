@@ -216,7 +216,11 @@ class FoundationCompiler:
         self._discover_extensions = discover_extensions
 
     def compile(
-        self, foundation_root: Path, *, incremental: bool = False
+        self,
+        foundation_root: Path,
+        *,
+        incremental: bool = False,
+        parallel: bool = False,
     ) -> FoundationCompilationResult:
         started_at = time.perf_counter()
 
@@ -233,7 +237,12 @@ class FoundationCompiler:
 
         stages_executed = 0
 
-        execute_timed(context, LoadCanonStage(knowledge_root=manifest.knowledge_root))
+        execute_timed(
+            context,
+            LoadCanonStage(
+                knowledge_root=manifest.knowledge_root, parallel=parallel
+            ),
+        )
         stages_executed += 1
         self._run_hooks(compiler_hooks, HookPoint.AFTER_LOAD_CANON, context)
 

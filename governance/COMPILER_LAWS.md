@@ -80,6 +80,22 @@ after v0.25.0's `KnowledgeQuery` refactor (`GenerateMissingAssetsStage`,
 `PublishPackagesStage`, `PackageSelector`, `PackagePlanner`) -- no
 change in outcome.
 
+### Parallel compilation (v0.37.0)
+
+`LoadCanonStage` can now read and parse every `entity.yaml` across a
+thread pool (`FoundationCompiler.compile(parallel=True)`, opt-in,
+default `False`) instead of one file at a time. This does not weaken
+Law #1: the threaded work is a pure, stateless per-file read+parse
+step with no shared mutable state; applying each result to the
+`Canon` (including the order-dependent duplicate-id check) always
+happens afterward, in a single-threaded pass over the same sorted
+path order the non-parallel path always used. Which thread finishes
+first never reaches that pass. See
+`docs/architecture/PARALLEL_COMPILATION.md` for the full argument and
+verification (a 20-trial duplicate-id race test, five independent
+real-repo compiles, and a golden `parallel=True` vs `parallel=False`
+byte-identical-output test).
+
 ### Known gap (not a Law #1 violation, but adjacent)
 
 `build/` is never cleared before a compile, only overwritten

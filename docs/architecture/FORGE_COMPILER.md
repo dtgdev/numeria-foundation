@@ -115,7 +115,13 @@ Concretely, `FoundationCompiler.compile` does this:
    `build_directory` set to `foundation_root / "build"`.
 3. Run `LoadCanonStage` against `manifest.knowledge_root` — this loads
    every `entity.yaml` under the knowledge root into a `Canon` object
-   (see `CANON_MODEL.md`) and stores it on `context.loaded_canon`.
+   (see `CANON_MODEL.md`) and stores it on `context.loaded_canon`. As
+   of v0.37.0 ("Parallel Compilation"), `FoundationCompiler.compile(parallel=True)`
+   (`forge compile --parallel`) runs this stage's read+parse work
+   across a thread pool instead of one file at a time -- output is
+   identical either way (Compiler Law #1); see
+   `docs/architecture/PARALLEL_COMPILATION.md` for the determinism
+   argument and honest, measured performance results.
 4. Run `ValidateCanonStage` — this runs the full Canon Validation Engine
    (all sixteen default validators, as of the v0.21.0 "Canon Validator
    Registry" follow-up) against `context.loaded_canon` and appends
