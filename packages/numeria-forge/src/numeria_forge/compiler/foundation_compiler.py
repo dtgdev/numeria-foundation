@@ -135,6 +135,7 @@ naming a companion proposal sketched.
 
 from __future__ import annotations
 
+import cProfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -144,6 +145,7 @@ from typing import Sequence
 
 from numeria_forge import __version__
 from numeria_forge.compiler.build_reports import write_build_reports
+from numeria_forge.compiler.profiling import write_profile_report
 from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.diagnostics import Severity as DiagnosticSeverity
 from numeria_forge.compiler.compiler import Compiler
@@ -216,6 +218,53 @@ class FoundationCompiler:
         self._discover_extensions = discover_extensions
 
     def compile(
+        self,
+        foundation_root: Path,
+        *,
+        incremental: bool = False,
+        parallel: bool = False,
+        cache: bool = False,
+        profile: bool = False,
+    ) -> FoundationCompilationResult:
+        """Run the full pipeline. `profile=True` (v0.41.0 -- "Compiler
+        Profiling") runs the entire call under `cProfile` and writes a
+        function-level report to `build/reports/profile.txt`
+        (`numeria_forge.compiler.profiling`) -- purely observational,
+        never changes what gets built or what `CompilationReport`
+        contains. See `docs/architecture/COMPILER_PROFILING.md`.
+        """
+
+        if not profile:
+            return self._compile_impl(
+                foundation_root,
+                incremental=incremental,
+                parallel=parallel,
+                cache=cache,
+            )
+
+        profiler = cProfile.Profile()
+        profiler.enable()
+        try:
+            result = self._compile_impl(
+                foundation_root,
+                incremental=incremental,
+                parallel=parallel,
+                cache=cache,
+            )
+        finally:
+            # Always disabled, even if `_compile_impl` raises -- but a
+            # raised exception means there's no `result.context` to
+            # write a report against, so (matching every other report
+            # this compiler writes) nothing is written for a compile
+            # that didn't get far enough to produce one.
+            profiler.disable()
+
+        if result.context.build_directory is not None:
+            write_profile_report(result.context.build_directory, profiler)
+
+        return result
+
+    def _compile_impl(
         self,
         foundation_root: Path,
         *,

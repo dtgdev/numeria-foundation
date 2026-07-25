@@ -132,3 +132,33 @@ def test_compile_appears_in_help(tmp_path: Path) -> None:
 
     assert result.exit_code == 0
     assert "compile" in result.stdout
+
+
+def test_compile_profile_writes_a_profile_report_and_says_so(tmp_path: Path) -> None:
+    init_result = runner.invoke(app, ["init", str(tmp_path)])
+    assert init_result.exit_code == 0
+
+    result = runner.invoke(app, ["compile", str(tmp_path), "--profile"])
+
+    assert result.exit_code == 0
+    assert "Build succeeded." in result.stdout
+
+    profile_path = tmp_path / "build" / "reports" / "profile.txt"
+    assert profile_path.is_file()
+    # Rich's console wraps long lines (and, for a long enough path, can
+    # even split a single word across the wrap), so only the stable
+    # message prefix is checked here -- the real assertion is that the
+    # file actually exists, above.
+    assert "Profile written to" in result.stdout
+
+
+def test_compile_without_profile_flag_never_writes_a_profile_report(
+    tmp_path: Path,
+) -> None:
+    init_result = runner.invoke(app, ["init", str(tmp_path)])
+    assert init_result.exit_code == 0
+
+    result = runner.invoke(app, ["compile", str(tmp_path)])
+
+    assert result.exit_code == 0
+    assert not (tmp_path / "build" / "reports" / "profile.txt").is_file()

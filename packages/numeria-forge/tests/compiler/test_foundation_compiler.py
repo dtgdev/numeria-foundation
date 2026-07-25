@@ -475,3 +475,79 @@ def test_compile_works_standalone_with_no_template_root_override(
     )
     assert readme.is_file()
     assert "Derivative" in readme.read_text(encoding="utf-8")
+
+
+# v0.41.0 -- "Compiler Profiling": FoundationCompiler(profile=True).
+
+
+def _minimal_foundation(root: Path) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    write_numeria_yaml(root, ["packages/example"])
+    write_entity(
+        root / "knowledge" / "concepts" / "NUM-CON-000001-derivative",
+        id="NUM-CON-000001",
+        type="Concept",
+        status="CANON",
+        version="1.0.0",
+        name="Derivative",
+    )
+
+    ontology_dir = root / "knowledge" / "ontology"
+    ontology_dir.mkdir(parents=True, exist_ok=True)
+    (ontology_dir / "relationship-types.yaml").write_text(
+        "version: 1.0.0\nstatus: CANON\nrelationship_types: {}\n",
+        encoding="utf-8",
+    )
+
+    return root
+
+
+def test_profile_false_never_writes_a_profile_report(tmp_path: Path) -> None:
+    root = _minimal_foundation(tmp_path)
+
+    result = FoundationCompiler().compile(root, profile=False)
+
+    assert result.success is True
+    assert not (root / "build" / "reports" / "profile.txt").is_file()
+
+
+def test_profile_true_writes_a_profile_report(tmp_path: Path) -> None:
+    root = _minimal_foundation(tmp_path)
+
+    result = FoundationCompiler().compile(root, profile=True)
+
+    assert result.success is True
+    profile_path = root / "build" / "reports" / "profile.txt"
+    assert profile_path.is_file()
+
+    content = profile_path.read_text(encoding="utf-8")
+    assert "Top 30 functions by cumulative time" in content
+    assert "Top 30 functions by own time" in content
+
+
+def test_profile_true_and_false_produce_the_same_build_output(tmp_path: Path) -> None:
+    """The one thing `--profile` must never do: change what gets
+    built. Compares every file under `build/` except `reports/` (the
+    report itself, and now the profile, both carry run-specific,
+    deliberately non-reproducible values -- see
+    `tests/integration/test_compiler_determinism.py` for the report
+    comparison that does the real determinism check on report
+    content)."""
+
+    root_a = tmp_path / "a"
+    root_b = tmp_path / "b"
+    _minimal_foundation(root_a)
+    _minimal_foundation(root_b)
+
+    FoundationCompiler().compile(root_a, profile=False)
+    FoundationCompiler().compile(root_b, profile=True)
+
+    def _tree(root: Path) -> dict[str, str]:
+        build = root / "build"
+        return {
+            str(p.relative_to(build)): p.read_text(encoding="utf-8")
+            for p in sorted(build.rglob("*"))
+            if p.is_file() and "reports" not in p.parts
+        }
+
+    assert _tree(root_a) == _tree(root_b)

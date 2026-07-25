@@ -512,3 +512,40 @@ def test_warm_cache_compile_matches_cold_cache_compile(tmp_path: Path) -> None:
     assert _report_dict_excluding_duration(
         first.report
     ) == _report_dict_excluding_duration(second.report)
+
+
+# v0.41.0 -- "Compiler Profiling": profile=True must produce a
+# byte-identical CompilationReport to profile=False -- profiling is
+# purely observational and must never change what gets built or what
+# the report says was built.
+
+def test_profile_produces_identical_report_to_no_profile(tmp_path: Path) -> None:
+    root_no_profile = tmp_path / "no-profile"
+    root_profile = tmp_path / "profile"
+    build_fixture(root_no_profile)
+    build_fixture(root_profile)
+
+    result_no_profile = FoundationCompiler().compile(root_no_profile, profile=False)
+    result_profile = FoundationCompiler().compile(root_profile, profile=True)
+
+    assert result_no_profile.success is True
+    assert result_profile.success is True
+
+    data_no_profile = json.loads(result_no_profile.report.to_json())
+    data_profile = json.loads(result_profile.report.to_json())
+
+    for data in (data_no_profile, data_profile):
+        data.pop("duration_seconds", None)
+        if data.get("provenance"):
+            data["provenance"].pop("compilation_id", None)
+            data["provenance"].pop("compiled_at", None)
+        for timing in data.get("stage_timings", []):
+            timing.pop("duration_seconds", None)
+        for artifact in data.get("published_artifacts", []):
+            artifact["path"] = artifact["path"].split("/build/", 1)[-1]
+
+    assert data_no_profile == data_profile, (
+        "forge compile --profile produced different output than an "
+        "unprofiled compile of the identical Canon -- Compiler Law #1 "
+        "violation"
+    )

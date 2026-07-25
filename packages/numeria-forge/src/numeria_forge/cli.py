@@ -138,6 +138,16 @@ def compile_command(
             "docs/architecture/PARALLEL_COMPILATION.md."
         ),
     ),
+    profile: bool = typer.Option(
+        False,
+        "--profile",
+        help=(
+            "Run the compile under cProfile and write a function-level "
+            "timing report to build/reports/profile.txt (v0.41.0). "
+            "Purely observational -- never changes what gets built. "
+            "See docs/architecture/COMPILER_PROFILING.md."
+        ),
+    ),
 ) -> None:
     """Run the full pipeline: load canon, validate, generate, publish."""
 
@@ -148,13 +158,23 @@ def compile_command(
     target = path if path is not None else _Path.cwd()
 
     result = FoundationCompiler().compile(
-        target, incremental=incremental, parallel=parallel, cache=cache
+        target,
+        incremental=incremental,
+        parallel=parallel,
+        cache=cache,
+        profile=profile,
     )
 
     if as_json:
         console.print_json(result.report.to_json())
     else:
         console.print(result.report.format_human_readable())
+
+    if profile and result.context.build_directory is not None:
+        console.print(
+            f"Profile written to "
+            f"{result.context.build_directory / 'reports' / 'profile.txt'}"
+        )
 
     if not result.success:
         raise typer.Exit(code=1)

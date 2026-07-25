@@ -887,6 +887,13 @@ fresh baseline (`build/.forge-incremental-state.json`) for the next
 run to diff against. Omitting `--incremental` is unchanged from every
 prior version: full regeneration, every entity, every run.
 
+`--profile` (v0.41.0 -- "Compiler Profiling") runs the whole compile
+under `cProfile` and writes a function-level timing report to
+`build/reports/profile.txt` -- purely observational, never changes
+`build/` output or the `CompilationReport` itself. See
+`docs/architecture/COMPILER_PROFILING.md` for the full design and how
+it relates to `stage_timings`.
+
 Unlike `forge validate`, `compile_command` does not yet have directory-
 resolution smarts (`_resolve_knowledge_root`'s fallback logic): it
 passes `target` straight to `FoundationCompiler().compile()`, which

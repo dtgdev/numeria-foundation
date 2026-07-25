@@ -111,6 +111,18 @@ full argument and verification (a corrupted-cache fail-open test, a
 real-content-change invalidation test, and a golden `cache=True` vs
 `cache=False` byte-identical-output test).
 
+### Compiler profiling (v0.41.0)
+
+`FoundationCompiler.compile(profile=True)` wraps the *entire* existing
+compile call in `cProfile.Profile()` without altering a single line of
+what that call does -- the profiler only observes function calls and
+returns; it reads no state the pipeline's own logic depends on and
+writes nothing the pipeline reads back. Two golden tests confirm this
+isn't just an argument: `profile=True` vs `profile=False` produce
+byte-identical `CompilationReport` JSON, and byte-identical `build/`
+output (excluding `build/reports/`, where `profile.txt` itself only
+exists when profiling). See `docs/architecture/COMPILER_PROFILING.md`.
+
 ### Known gap (not a Law #1 violation, but adjacent)
 
 `build/` is never cleared before a compile, only overwritten
