@@ -864,3 +864,44 @@ in any new `animation:` shorthand added this round, since there was
 no prior precedent for it in that context to lean on. `vite build`
 remains blocked by the pre-existing sandbox native-binary issue;
 `tsc -b` is this round's automated check, as with every prior round.
+
+## v0.60.1 -- casting-card follow-ups
+
+Three small, concrete fixes from a live look at the shipped v0.59/
+v0.60 build, plus one deliberately deferred idea.
+
+**Gem size.** The GeometricAvatar in each casting card was 48px
+against a full square panel -- correctly proportioned but too small to
+be the card's visual anchor. It's 68px now (+42%), still comfortably
+inside the panel with room for real portrait art later.
+
+**Signature quote content.** The Hero's quote for Detective Derivative
+was falling through to the generic fallback text
+("Every mathematical idea holds a story waiting to be discovered.")
+because no character in the Canon has ever had a `signature_quote`
+field -- not a code bug, a content gap. Added
+`signature_quote: Every change leaves a slope behind.` to Detective
+Derivative's `entity.yaml`, reusing his own first `catchphrases` entry
+rather than inventing new copy. Scoped to Detective Derivative only,
+per the feedback; the other 18 characters have the same gap and would
+need the same treatment as a separate content pass.
+
+**Selection outline.** `.character-casting-card.selected` used a full
+`var(--character-accent)` border plus a matching glow -- for a
+character whose own accent happens to be blue (Detective Derivative),
+this made the grid's selection state itself read as "blue," which
+runs against "the application stays neutral, the hero changes."
+Selected cards now get `--numeria-border-strong` (the same neutral
+firming every other emphasized element uses) plus one small 8px
+accent-colored dot in the corner -- the same "whisper, not a block of
+color" move the nav's active indicator already uses.
+
+**Deferred: per-domain sigil geometry.** "The placeholder geometry
+could eventually vary by character class or mathematical domain" was
+framed as a future idea, not a request for this round (the same
+"eventually" framing the user used for the Artwork Gallery's Lightroom
+redesign in v0.59, which stayed deferred). Noted here for whenever
+that round comes, not implemented now -- the single shared gem stays
+as the interim placeholder for all characters.
+
+Verified: `tsc -b` clean (exit 0).

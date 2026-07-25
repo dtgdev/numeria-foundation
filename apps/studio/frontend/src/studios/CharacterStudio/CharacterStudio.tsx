@@ -263,7 +263,7 @@ export default function CharacterStudio({
                 onClick={() => selectEntity(character.id)}
               >
                 <span className="character-casting-portrait">
-                  <GeometricAvatar size={48} accent={charAccent} />
+                  <GeometricAvatar size={68} accent={charAccent} />
                 </span>
 
                 <span className="character-casting-body">
