@@ -14,11 +14,13 @@ import type { NumeriaEntity } from "../../engine";
 import { HeroBanner } from "./components/HeroBanner";
 
 import {
+  computeAnimationCompleteness,
   computeCompleteness,
   computePowerSummary,
   getCharacterArtworks,
   getCharacterBonds,
   getLessonAppearances,
+  getPrimaryBook,
   getStoryAppearances,
   readStringList,
   readText,
@@ -121,6 +123,14 @@ export default function CharacterStudio({
     [selectedCharacter],
   );
 
+  const animationCompleteness = useMemo(
+    () =>
+      selectedCharacter
+        ? computeAnimationCompleteness(selectedCharacter)
+        : null,
+    [selectedCharacter],
+  );
+
   const bonds = useMemo(() => {
     if (!selectedCharacter) {
       return [];
@@ -148,6 +158,11 @@ export default function CharacterStudio({
       neighborData.neighbors,
     );
   }, [selectedCharacter, neighborData]);
+
+  const primaryBook = useMemo(
+    () => getPrimaryBook(storyAppearances),
+    [storyAppearances],
+  );
 
   const lessonAppearances = useMemo(
     () =>
@@ -272,19 +287,23 @@ export default function CharacterStudio({
       </aside>
 
       <main className="character-studio-canvas">
-        {selectedCharacter && completeness && powerSummary ? (
+        {selectedCharacter &&
+        completeness &&
+        powerSummary &&
+        animationCompleteness ? (
           <>
             <HeroBanner
               character={selectedCharacter}
               completeness={completeness}
               powerSummary={powerSummary}
-              bondCount={bonds.length}
               canonRelationshipCount={
                 neighborData?.relationships.length ?? 0
               }
               storyCount={storyAppearances.length}
               lessonCount={lessonAppearances.length}
               artworkCount={artworks.length}
+              animationCompleteness={animationCompleteness}
+              primaryBook={primaryBook}
               portraitArtwork={portraitArtwork}
               onAddRelationship={onAddRelationship}
               onForgeHero={onCreateCharacter}
@@ -315,6 +334,7 @@ export default function CharacterStudio({
 
             <section className="character-detail-grid">
               <Card
+                id="character-power"
                 title="Mathematical Power"
                 description="The mathematical ability this hero embodies."
               >
@@ -518,7 +538,10 @@ export default function CharacterStudio({
               )}
             </Card>
 
-            <div className="character-studio-section-heading">
+            <div
+              id="character-animation"
+              className="character-studio-section-heading"
+            >
               <h3>Animation Canon</h3>
 
               <p>

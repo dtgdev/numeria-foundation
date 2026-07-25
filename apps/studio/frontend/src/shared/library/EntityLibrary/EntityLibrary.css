@@ -47,7 +47,7 @@
 .entity-library-search:focus {
   border-color: var(--numeria-canon-blue);
   box-shadow:
-    0 0 0 3px rgba(89, 105, 216, 0.14);
+    0 0 0 3px rgba(79, 124, 255, 0.14);
 }
 
 .entity-library-list {
@@ -91,7 +91,7 @@
   border-color: var(--numeria-canon-blue);
   background: var(--numeria-surface-selected);
   box-shadow:
-    0 0 0 3px rgba(89, 105, 216, 0.12);
+    0 0 0 3px rgba(79, 124, 255, 0.12);
 }
 
 .entity-library-card-icon {

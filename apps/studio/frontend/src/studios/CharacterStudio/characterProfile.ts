@@ -401,3 +401,127 @@ export function getLessonAppearances(
 
   return Array.from(seen.values());
 }
+
+/** Eight fields mirroring the Animation Canon card grid in
+ * `CharacterStudio.tsx` (Walk Cycle, Signature Entrance,
+ * Transformation, Voice Timing, Expressions, Gestures, Visual
+ * Effects, Catchphrases) -- v0.53.2's Hero redesign wants an
+ * "Animation" stat tile alongside Power/Stories/Lessons/
+ * Relationships/Artwork, and this is the real completeness signal
+ * for it, the same "N/M authored" pattern `computeCompleteness`
+ * already uses for the profile-fields badge. */
+export function computeAnimationCompleteness(
+  entity: CanonEntity,
+): CompletenessResult {
+  const checks: CompletenessField[] = [
+    {
+      key: "walk_cycle",
+      label: "Walk Cycle",
+      present: Boolean(readText(entity, "walk_cycle", "")),
+    },
+    {
+      key: "signature_entrance",
+      label: "Signature Entrance",
+      present: Boolean(readText(entity, "signature_entrance", "")),
+    },
+    {
+      key: "transformation",
+      label: "Transformation",
+      present: Boolean(readText(entity, "transformation", "")),
+    },
+    {
+      key: "voice_timing",
+      label: "Voice Timing",
+      present: Boolean(readText(entity, "voice_timing", "")),
+    },
+    {
+      key: "expressions",
+      label: "Expressions",
+      present: readStringList(entity, "expressions").length > 0,
+    },
+    {
+      key: "gestures",
+      label: "Gestures",
+      present: readStringList(entity, "gestures").length > 0,
+    },
+    {
+      key: "visual_effects",
+      label: "Visual Effects",
+      present: readStringList(entity, "visual_effects").length > 0,
+    },
+    {
+      key: "catchphrases",
+      label: "Catchphrases",
+      present: readStringList(entity, "catchphrases").length > 0,
+    },
+  ];
+
+  return {
+    fields: checks,
+    authoredCount: checks.filter((field) => field.present).length,
+    totalCount: checks.length,
+  };
+}
+
+const ROMAN_NUMERALS: Record<number, string> = {
+  1: "I",
+  2: "II",
+  3: "III",
+  4: "IV",
+  5: "V",
+  6: "VI",
+  7: "VII",
+  8: "VIII",
+};
+
+export interface PrimaryBook {
+  id: string;
+  number: number;
+  roman: string;
+}
+
+/** Which Book this character's story appearances are actually drawn
+ * from, for the Hero tag row ("Detective * Living Canon * Book I").
+ * Every Scene entity carries an embedded `book: {id: NUM-BOOK-...}`
+ * pointer already present in the character's own `storyAppearances`
+ * (no extra fetch needed) -- this tallies the most common one and
+ * parses the trailing digits off its id for the number, rather than
+ * fetching the Book entity itself just to read `book_number`. Real
+ * characters can appear in more than one book's scenes; the most
+ * frequent one wins. Characters with zero story appearances (most of
+ * the Canon today) correctly resolve to `null` -- no book tag rather
+ * than a fabricated one. */
+export function getPrimaryBook(
+  storyAppearances: CanonEntity[],
+): PrimaryBook | null {
+  const counts = new Map<string, number>();
+
+  for (const scene of storyAppearances) {
+    const book = scene.data.book;
+    const id =
+      book && typeof book === "object"
+        ? (book as { id?: unknown }).id
+        : undefined;
+
+    if (typeof id === "string" && id) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+
+  if (counts.size === 0) {
+    return null;
+  }
+
+  const [topId] = Array.from(counts.entries()).sort(
+    (a, b) => b[1] - a[1],
+  )[0];
+
+  const match = topId.match(/(\d+)$/);
+  const number = match ? Number.parseInt(match[1], 10) : 0;
+
+  return {
+    id: topId,
+    number,
+    roman: ROMAN_NUMERALS[number] ?? String(number),
+  };
+}

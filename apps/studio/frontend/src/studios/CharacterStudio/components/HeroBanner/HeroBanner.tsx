@@ -7,6 +7,7 @@ import type {
   CharacterArtworkSummary,
   CompletenessResult,
   PowerSummary,
+  PrimaryBook,
 } from "../../characterProfile";
 import { readText } from "../../characterProfile";
 
@@ -16,11 +17,12 @@ interface HeroBannerProps {
   character: CanonEntity;
   completeness: CompletenessResult;
   powerSummary: PowerSummary;
-  bondCount: number;
   canonRelationshipCount: number;
   storyCount: number;
   lessonCount: number;
   artworkCount: number;
+  animationCompleteness: CompletenessResult;
+  primaryBook: PrimaryBook | null;
   portraitArtwork: CharacterArtworkSummary | null;
   onAddRelationship: () => void;
   onForgeHero: () => void;
@@ -52,15 +54,28 @@ function completenessTone(
   return "warning";
 }
 
+/**
+ * v0.53.2 -- "the dream UI". A ground-up rebuild of the Hero on the
+ * new Living White / Canon Blue / Delta Silver palette: a light,
+ * soft-glow card instead of the v0.51-v0.53.0 dark gradient banner,
+ * a centered name -> quote -> portrait -> tag-row column instead of
+ * a two-column split, and a 2x3 stat grid (Power, Stories, Lessons,
+ * Relationships, Artwork, Animation) replacing the old 5-stat row.
+ * "Character Bonds" is no longer one of the six tiles (the dream UI
+ * mockup only names six) -- that content hasn't disappeared, it's
+ * still a full Card of its own further down the page
+ * (`#character-bonds`), just no longer duplicated as a Hero stat.
+ */
 export default function HeroBanner({
   character,
   completeness,
   powerSummary,
-  bondCount,
   canonRelationshipCount,
   storyCount,
   lessonCount,
   artworkCount,
+  animationCompleteness,
+  primaryBook,
   portraitArtwork,
   onAddRelationship,
   onForgeHero,
@@ -87,15 +102,6 @@ export default function HeroBanner({
     "Canon Blue and Delta Silver",
   );
 
-  // v0.52.0 -- "Artwork Pipeline Foundation": an approved, portrait-
-  // slot Artwork record's `image_path` takes priority over the
-  // character's own legacy `portrait_path` field (no real character
-  // has ever set that field -- it's the original v0.15.0 placeholder
-  // hook). Neither is populated yet for any real character (this
-  // release is the Canon foundation, not image generation itself),
-  // so the initials placeholder below still renders today -- but now
-  // honestly, driven by whether approved art actually exists, not a
-  // field nothing has ever authored.
   const portraitPath =
     (portraitArtwork && portraitArtwork.imagePath) ||
     readText(character, "portrait_path", "");
@@ -104,93 +110,25 @@ export default function HeroBanner({
 
   return (
     <section className="hero-forge-banner">
-      <div className="hero-forge-background-symbol">Δ</div>
+      <div className="hero-forge-glow" aria-hidden="true" />
 
-      <div className="hero-forge-portrait-column">
-        <div className="hero-forge-portrait-frame">
-          <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
-          <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
+      <span
+        className="hero-forge-completeness"
+        title={
+          authoredCount === totalCount
+            ? "Every profile field is authored."
+            : `Missing: ${completeness.fields
+                .filter((field) => !field.present)
+                .map((field) => field.label)
+                .join(", ")}`
+        }
+      >
+        <Badge tone={completenessTone(authoredCount, totalCount)}>
+          {authoredCount}/{totalCount} authored
+        </Badge>
+      </span>
 
-          {portraitPath ? (
-            <img
-              className="hero-forge-portrait-image"
-              src={portraitPath}
-              alt={`${character.name} portrait`}
-            />
-          ) : (
-            // v0.52.1 -- a deliberate "Portrait Pending" card, not a
-            // silent initials fallback: no real character has an
-            // approved portrait image yet (the Artwork Pipeline
-            // Foundation is the Canon-first foundation, not image
-            // generation itself), so this state is the *normal* case
-            // today, not a degraded one -- it should read as
-            // intentional, not unfinished.
-            <div
-              className="hero-forge-portrait-pending"
-              aria-label={`${character.name} portrait pending`}
-            >
-              <span className="hero-forge-portrait-pending-initials">
-                {getInitials(character.name)}
-              </span>
-
-              <p className="hero-forge-portrait-pending-eyebrow">
-                Artwork Pipeline Active
-              </p>
-
-              <p className="hero-forge-portrait-pending-title">
-                Portrait Coming Soon
-              </p>
-
-              <dl className="hero-forge-portrait-pending-facts">
-                <div>
-                  <dt>Status</dt>
-                  <dd>
-                    {portraitArtwork
-                      ? "Approved -- Art Pending"
-                      : "Waiting for Approved Portrait"}
-                  </dd>
-                </div>
-
-                <div>
-                  <dt>Records</dt>
-                  <dd>
-                    {artworkCount > 0
-                      ? `${artworkCount} Artwork Record${
-                          artworkCount === 1 ? "" : "s"
-                        }`
-                      : "No Artwork Yet"}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          )}
-
-          <span
-            className="hero-forge-status"
-            title={
-              authoredCount === totalCount
-                ? "Every profile field is authored."
-                : `Missing: ${completeness.fields
-                    .filter((field) => !field.present)
-                    .map((field) => field.label)
-                    .join(", ")}`
-            }
-          >
-            <Badge tone={completenessTone(authoredCount, totalCount)}>
-              {authoredCount}/{totalCount} authored
-            </Badge>
-          </span>
-        </div>
-
-        <p className="hero-forge-color-theme">{colorTheme}</p>
-      </div>
-
-      <div className="hero-forge-content">
-        <div className="hero-forge-labels">
-          <Badge tone="brand">{role}</Badge>
-          <Badge tone="success">Living Canon</Badge>
-        </div>
-
+      <div className="hero-forge-identity">
         <h2>{character.name}</h2>
 
         {nickname && (
@@ -198,55 +136,119 @@ export default function HeroBanner({
         )}
 
         <blockquote>“{signatureQuote}”</blockquote>
+      </div>
 
-        <p className="hero-forge-summary">{summary}</p>
+      <div className="hero-forge-portrait-frame">
+        <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
+        <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
 
-        <p className="hero-forge-power-headline">
-          <strong>Power:</strong> {powerSummary.headline}
-        </p>
+        {portraitPath ? (
+          <img
+            className="hero-forge-portrait-image"
+            src={portraitPath}
+            alt={`${character.name} portrait`}
+          />
+        ) : (
+          // v0.52.1 -- a deliberate "Portrait Pending" card, not a
+          // silent initials fallback: no real character has an
+          // approved portrait image yet, so this is the *normal*
+          // state today, not a degraded one.
+          <div
+            className="hero-forge-portrait-pending"
+            aria-label={`${character.name} portrait pending`}
+          >
+            <span className="hero-forge-portrait-pending-initials">
+              {getInitials(character.name)}
+            </span>
 
-        <div className="hero-forge-actions">
-          <Button onClick={onAddRelationship}>
-            + Forge Relationship
-          </Button>
+            <p className="hero-forge-portrait-pending-eyebrow">
+              Artwork Pipeline Active
+            </p>
 
-          <Button variant="secondary" onClick={onForgeHero}>
-            <Icon name="sparkle" size={15} />
-            Forge Another Hero
-          </Button>
-        </div>
+            <dl className="hero-forge-portrait-pending-facts">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  {portraitArtwork
+                    ? "Approved -- Art Pending"
+                    : "Waiting for Approval"}
+                </dd>
+              </div>
+
+              <div>
+                <dt>Records</dt>
+                <dd>{artworkCount > 0 ? artworkCount : "None Yet"}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      </div>
+
+      <p className="hero-forge-color-theme">{colorTheme}</p>
+
+      <div className="hero-forge-tags">
+        <span>{role}</span>
+        <span className="hero-forge-tag-dot" aria-hidden="true" />
+        <span>Living Canon</span>
+
+        {primaryBook && (
+          <>
+            <span className="hero-forge-tag-dot" aria-hidden="true" />
+            <span>Book {primaryBook.roman}</span>
+          </>
+        )}
+      </div>
+
+      <p className="hero-forge-summary">{summary}</p>
+
+      <div className="hero-forge-actions">
+        <Button onClick={onAddRelationship}>
+          + Forge Relationship
+        </Button>
+
+        <Button variant="secondary" onClick={onForgeHero}>
+          <Icon name="sparkle" size={15} />
+          Forge Another Hero
+        </Button>
       </div>
 
       <div className="hero-forge-stats">
-        <a className="hero-forge-stat" href="#character-bonds">
-          <strong>{bondCount}</strong>
-          <span>Character Bonds</span>
+        <a className="hero-forge-stat" href="#character-power">
+          <span>Power</span>
+          <strong className="hero-forge-stat-text">
+            {powerSummary.headline}
+          </strong>
+        </a>
+
+        <a className="hero-forge-stat" href="#character-story-participation">
+          <span>Stories</span>
+          <strong>{storyCount}</strong>
+        </a>
+
+        <a className="hero-forge-stat" href="#character-lesson-participation">
+          <span>Lessons</span>
+          <strong>{lessonCount}</strong>
         </a>
 
         <a
           className="hero-forge-stat"
           href="#character-relationship-galaxy"
         >
+          <span>Relationships</span>
           <strong>{canonRelationshipCount}</strong>
-          <span>Canon Relationships</span>
-        </a>
-
-        <a className="hero-forge-stat" href="#character-story-participation">
-          <strong>{storyCount}</strong>
-          <span>Story Appearances</span>
-        </a>
-
-        <a
-          className="hero-forge-stat"
-          href="#character-lesson-participation"
-        >
-          <strong>{lessonCount}</strong>
-          <span>Lesson Appearances</span>
         </a>
 
         <a className="hero-forge-stat" href="#character-artwork-gallery">
+          <span>Artwork</span>
           <strong>{artworkCount}</strong>
-          <span>Artwork Records</span>
+        </a>
+
+        <a className="hero-forge-stat" href="#character-animation">
+          <span>Animation</span>
+          <strong>
+            {animationCompleteness.authoredCount}/
+            {animationCompleteness.totalCount}
+          </strong>
         </a>
       </div>
     </section>

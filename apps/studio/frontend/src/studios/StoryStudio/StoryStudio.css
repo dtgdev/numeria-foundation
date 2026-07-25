@@ -10,12 +10,12 @@
   align-items: center;
   gap: var(--numeria-space-5);
   padding: var(--numeria-space-6);
-  border: 1px solid rgba(117, 104, 245, 0.22);
+  border: 1px solid rgba(123, 97, 255, 0.22);
   border-radius: var(--numeria-radius-xl);
   background:
     radial-gradient(
       circle at 12% 25%,
-      rgba(255, 191, 66, 0.18),
+      rgba(244, 185, 66, 0.18),
       transparent 30%
     ),
     linear-gradient(

@@ -1,5 +1,5 @@
 /**
- * Numeria Design Language (v0.53.0)
+ * Numeria Design Language
  *
  * The single source of truth for spacing, type, color, radius, shadow
  * and motion across Studio. Every value below is a *decision*, not a
@@ -10,26 +10,41 @@
 
 :root {
   /* ---------------------------------------------------------------
-   * Brand
+   * Brand -- the Numeria palette (v0.53.2 refresh).
+   *
+   *   Canon Blue         --numeria-canon-blue          primary actions, navigation
+   *   Limit Violet        --numeria-discovery-purple    creative emphasis
+   *   Aurora Cyan          --numeria-aurora-cyan         interactive highlights, motion
+   *   Integral Gold        --numeria-story-gold          sparingly -- achievement/featured
+   *   Delta Silver          --numeria-delta-silver        surfaces, subtle depth
+   *   Living White          --numeria-background          canvas
+   *
+   * Token *names* kept stable from earlier rounds so every existing
+   * var(--numeria-canon-blue) etc. reference across the app picks up
+   * the new color automatically -- only the values (and the brand
+   * names attached to them) changed here.
    * ------------------------------------------------------------- */
-  --numeria-canon-blue: #5969d8;
-  --numeria-canon-blue-dark: #4657c7;
-  --numeria-canon-blue-soft: #eef1ff;
-  --numeria-discovery-purple: #7568f5;
-  --numeria-discovery-purple-soft: #f1effe;
-  --numeria-delta-silver: #c9d1df;
-  --numeria-story-gold: #ffbf42;
-  --numeria-story-gold-soft: #fff6e2;
+  --numeria-canon-blue: #4f7cff;
+  --numeria-canon-blue-dark: #3d63e5;
+  --numeria-canon-blue-soft: #eaf0ff;
+  --numeria-discovery-purple: #7b61ff;
+  --numeria-discovery-purple-soft: #f1edff;
+  --numeria-aurora-cyan: #2dd4ff;
+  --numeria-aurora-cyan-soft: #e3fbff;
+  --numeria-delta-silver: #e7edf7;
+  --numeria-story-gold: #f4b942;
+  --numeria-story-gold-soft: #fff3dc;
 
   /* ---------------------------------------------------------------
    * Semantic colors -- base hue + a bg/border/text trio each, so
    * components (Badge, StatusMessage, validation banners, ...) never
    * need to invent their own tone palette again.
    * ------------------------------------------------------------- */
-  --numeria-success: #2ca56b;
-  --numeria-success-bg: #eaf9f0;
-  --numeria-success-border: #b9dfc7;
-  --numeria-success-text: #216a42;
+  /* Probability Emerald */
+  --numeria-success: #00c896;
+  --numeria-success-bg: #e1fbf3;
+  --numeria-success-border: #9ee8d3;
+  --numeria-success-text: #027a5c;
 
   --numeria-warning: #f2a93b;
   --numeria-warning-bg: #fff8e9;
@@ -59,10 +74,11 @@
   /* ---------------------------------------------------------------
    * Surfaces
    * ------------------------------------------------------------- */
-  --numeria-background: #f3f6fb;
+  /* Living White */
+  --numeria-background: #fafbfd;
   --numeria-surface: #ffffff;
   --numeria-surface-soft: #f8faff;
-  --numeria-surface-selected: #eef1ff;
+  --numeria-surface-selected: #eaf0ff;
   --numeria-border: #dfe5ef;
   --numeria-border-strong: #c7d0de;
 
@@ -153,7 +169,7 @@
 
   --numeria-shadow-lg: 0 30px 90px rgba(10, 18, 38, 0.34);
 
-  --numeria-shadow-focus: 0 0 0 3px rgba(89, 105, 216, 0.24);
+  --numeria-shadow-focus: 0 0 0 3px rgba(79, 124, 255, 0.28);
 
   /* ---------------------------------------------------------------
    * Motion -- durations plus two easing curves. "emphasized" is the

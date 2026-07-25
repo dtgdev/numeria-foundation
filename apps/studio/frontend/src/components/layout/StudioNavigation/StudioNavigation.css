@@ -100,7 +100,7 @@
 
 .studio-navigation-item.active {
   border-color: rgba(143, 157, 255, 0.35);
-  background: rgba(89, 105, 216, 0.28);
+  background: rgba(79, 124, 255, 0.28);
   color: var(--numeria-text-inverse);
 }
 

@@ -266,3 +266,87 @@ honest about -- if anything here reads visually off once actually
 opened in a browser, the follow-up shouldn't need another full audit,
 just a targeted fix against a specific screenshot, the same pattern
 that resolved the v0.52.x bug reports.
+
+## v0.53.2 -- "The Dream UI" palette + Hero rebuild
+
+A direct follow-up to v0.53.0, driven by an explicit reference spec
+(exact hex values and an ASCII layout mockup) rather than an internal
+audit. Two changes, both global in scope by request:
+
+**Palette refresh.** Every brand/semantic token's *value* changed;
+token *names* did not, so every existing `var(--numeria-canon-blue)`
+etc. reference across the app -- nav, buttons, cards, badges, other
+Studios' hero-like banners -- picked up the new color automatically,
+with no per-component edits needed:
+
+| Brand name | Token | Old | New |
+| --- | --- | --- | --- |
+| Canon Blue | `--numeria-canon-blue` | `#5969d8` | `#4f7cff` |
+| Limit Violet | `--numeria-discovery-purple` | `#7568f5` | `#7b61ff` |
+| Integral Gold | `--numeria-story-gold` | `#ffbf42` | `#f4b942` |
+| Probability Emerald | `--numeria-success` | `#2ca56b` | `#00c896` |
+| Living White | `--numeria-background` | `#f3f6fb` | `#fafbfd` |
+| Delta Silver | `--numeria-delta-silver` | `#c9d1df` | `#e7edf7` |
+| Aurora Cyan (new) | `--numeria-aurora-cyan` | -- | `#2dd4ff` |
+
+`--numeria-delta-silver` was defined in `tokens.css` since v0.53.0 but
+had zero real consumers anywhere in the app (checked directly before
+touching it) -- so repurposing its value for "surfaces, subtle depth"
+carried no risk, and the Hero glow (below) is its first real use.
+Every hardcoded rgba() triplet elsewhere in the codebase that was
+quietly reusing the *old* Canon Blue/Limit Violet/Integral Gold RGB
+values for focus rings and decorative glows (`TextInput`, `TextArea`,
+`CanonStudio`, `WorldStudio`, `WorldMap`, `StoryStudio`,
+`BuildStudio`, `EntityLibrary`, `RelationshipCreatorDialog`,
+`StudioNavigation`, `index.css`'s global focus ring) was swept to the
+new values too -- otherwise those surfaces would have kept showing
+the old palette's exact color baked into a raw rgba() rather than a
+token, silently contradicting the "apply globally" intent.
+
+**Aurora Cyan's first job**: the Hero's stat-tile hover state (a
+cyan glow ring + lift) -- "interactive highlights and motion," used
+nowhere else yet, deliberately sparing per the brief.
+
+**Hero rebuild.** The v0.53.0 Hero was a dark navy/purple gradient
+banner with a two-column portrait+content layout and a flat 5-stat
+row. This is a ground-up replacement on the new palette's own terms:
+a light `--numeria-surface` card (not dark), rounded to
+`--numeria-radius-2xl`, a near-invisible border (`rgba(23,32,56,
+0.05)`) instead of a hard edge, and a soft blurred Canon-Blue-to-
+Delta-Silver radial glow behind the content instead of a saturated
+fill. Layout is now one centered column -- name, quote, portrait, a
+role/"Living Canon"/Book tag row, summary, actions -- ending in a 2x3
+stat grid (Power, Stories, Lessons, Relationships, Artwork,
+Animation), matching the reference mockup exactly rather than
+approximately.
+
+Two of those six tiles needed new data that didn't exist as a
+reusable helper before:
+
+- **Animation** -- `computeAnimationCompleteness` (new, in
+  `characterProfile.ts`), the same "N/M authored" pattern
+  `computeCompleteness` already uses, applied to the 8 Animation
+  Canon fields instead of the 8 profile fields.
+- **Book** (the tag row's "Book I") -- `getPrimaryBook` (new), which
+  tallies the `book: {id: ...}` pointer already embedded on every
+  Scene in the character's own `storyAppearances` (no extra fetch)
+  and picks the most frequent one. Verified against the real repo
+  directly rather than trusted on faith: Detective Derivative appears
+  in scenes across all 4 books (6/4/4/4), so "most frequent" resolves
+  to Book 1 -- "Book I" -- exactly matching what the reference mockup
+  showed for this character, not a coincidence manufactured to fit
+  it.
+
+"Character Bonds" is no longer one of the Hero's stat tiles -- the
+reference mockup only names six, and bonds already has its own full
+`Card` section further down the page (`#character-bonds`) that this
+change didn't touch. The content isn't gone, just no longer
+duplicated in the Hero.
+
+Verified: `tsc -b` clean (exit 0). Every class name in the rebuilt
+`HeroBanner.tsx`/`.css` cross-checked both directions (every
+`className` in the TSX has a matching CSS rule and vice versa) before
+and after the rewrite. `getPrimaryBook`'s output checked against a
+direct parse of the real repo's Scene/relationship YAML, not just
+unit-level trust in the code. As with v0.53.0, no live browser render
+was available -- the same limitation applies here.

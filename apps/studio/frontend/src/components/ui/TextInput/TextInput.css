@@ -18,7 +18,7 @@
 
 .numeria-text-input:focus {
   border-color: var(--numeria-canon-blue);
-  box-shadow: 0 0 0 3px rgba(89, 105, 216, 0.14);
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.14);
 }
 
 .numeria-text-input-invalid {

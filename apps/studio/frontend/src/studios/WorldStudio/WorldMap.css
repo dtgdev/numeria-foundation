@@ -69,22 +69,22 @@
   position: relative;
   min-height: 620px;
   overflow: hidden;
-  border: 1px solid rgba(117, 104, 245, 0.2);
+  border: 1px solid rgba(123, 97, 255, 0.2);
   border-radius: var(--numeria-radius-xl);
   background:
     radial-gradient(
       circle at 50% 50%,
-      rgba(89, 105, 216, 0.14),
+      rgba(79, 124, 255, 0.14),
       transparent 22%
     ),
     radial-gradient(
       circle at 14% 20%,
-      rgba(117, 104, 245, 0.13),
+      rgba(123, 97, 255, 0.13),
       transparent 22%
     ),
     radial-gradient(
       circle at 85% 72%,
-      rgba(255, 191, 66, 0.12),
+      rgba(244, 185, 66, 0.12),
       transparent 20%
     ),
     linear-gradient(
@@ -101,7 +101,7 @@
   background-image:
     radial-gradient(
       circle,
-      rgba(89, 105, 216, 0.65) 1px,
+      rgba(79, 124, 255, 0.65) 1px,
       transparent 1px
     );
   background-size: 26px 26px;
@@ -182,7 +182,7 @@
   border-color: var(--numeria-story-gold);
   background: #fffdf5;
   box-shadow:
-    0 0 0 4px rgba(255, 191, 66, 0.2),
+    0 0 0 4px rgba(244, 185, 66, 0.2),
     0 24px 60px rgba(42, 50, 110, 0.22);
 }
 
@@ -195,7 +195,7 @@
   background:
     radial-gradient(
       circle,
-      rgba(117, 104, 245, 0.25),
+      rgba(123, 97, 255, 0.25),
       transparent 70%
     );
   transition: opacity var(--numeria-transition-fast);
@@ -339,13 +339,13 @@
   0%,
   100% {
     box-shadow:
-      0 0 0 4px rgba(255, 191, 66, 0.18),
+      0 0 0 4px rgba(244, 185, 66, 0.18),
       0 24px 60px rgba(42, 50, 110, 0.22);
   }
 
   50% {
     box-shadow:
-      0 0 0 9px rgba(255, 191, 66, 0.08),
+      0 0 0 9px rgba(244, 185, 66, 0.08),
       0 28px 66px rgba(42, 50, 110, 0.28);
   }
 }
