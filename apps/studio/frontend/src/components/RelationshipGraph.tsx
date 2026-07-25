@@ -162,13 +162,19 @@ export default function RelationshipGraph({
     }));
   };
 
-  const visibleGroups = groups.filter((group) =>
-    isTypeVisible(group.type, group.entries.length),
+  const visibleGroups = useMemo(
+    () =>
+      groups.filter((group) =>
+        isTypeVisible(group.type, group.entries.length),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, manualOverrides],
   );
 
-  const visibleNodeCount = visibleGroups.reduce(
-    (sum, group) => sum + group.entries.length,
-    0,
+  const visibleNodeCount = useMemo(
+    () =>
+      visibleGroups.reduce((sum, group) => sum + group.entries.length, 0),
+    [visibleGroups],
   );
 
   const initialNodes = useMemo<Node<CanonNodeData>[]>(() => {
