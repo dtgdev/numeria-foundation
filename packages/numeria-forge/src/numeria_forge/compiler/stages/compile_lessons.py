@@ -1,5 +1,8 @@
 """Compiler stage: compile every Lesson entity into `lesson.md`,
-`teacher-guide.md`, and `metadata.yaml` (v0.20.0 -- "Lesson Compiler").
+`teacher-guide.md`, `worksheet.md`, `practice-questions.md`,
+`challenge-problems.md`, `discussion-prompts.md`, and `metadata.yaml`
+(v0.20.0 -- "Lesson Compiler"; the four content artifacts past
+`teacher-guide.md` added in v0.43.0 -- "Lesson Content Generation").
 
 v0.27.0 -- "Incremental Compilation": when
 `context.incremental_affected_entity_ids` is not None, a Lesson is
@@ -25,8 +28,9 @@ See `numeria_forge.compiler.incremental`.
       |          prerequisites, scenes, characters, activities,
       |          assessments, diagnostics)
       |     if CompiledLesson.success: render + queue lesson.md /
-      |       teacher-guide.md / metadata.yaml into
-      |       context.generated_assets
+      |       teacher-guide.md / worksheet.md / practice-questions.md /
+      |       challenge-problems.md / discussion-prompts.md /
+      |       metadata.yaml into context.generated_assets
       |     always: extend context.diagnostics with this lesson's
       |       diagnostics -- an ERROR (missing Concept or
       |       LearningObjective) surfaces in the CompilationReport
@@ -103,6 +107,12 @@ def _template_context(lesson: CompiledLesson) -> dict[str, Any]:
             "characters": [_entity_ref(c) for c in lesson.characters],
             "activities": [_entity_ref(a) for a in lesson.activities],
             "assessments": [_entity_ref(a) for a in lesson.assessments],
+            "teacher_notes": lesson.teacher_notes,
+            "worksheet_instructions": lesson.worksheet_instructions,
+            "worksheet_items": list(lesson.worksheet_items),
+            "practice_questions": [dict(pq) for pq in lesson.practice_questions],
+            "challenge_problems": [dict(cp) for cp in lesson.challenge_problems],
+            "discussion_prompts": list(lesson.discussion_prompts),
         }
     }
 
@@ -126,6 +136,11 @@ def _metadata_dict(lesson: CompiledLesson) -> dict[str, Any]:
         "characters": [_entity_ref(c) for c in lesson.characters],
         "activities": [_entity_ref(a) for a in lesson.activities],
         "assessments": [_entity_ref(a) for a in lesson.assessments],
+        "has_teacher_notes": bool(lesson.teacher_notes),
+        "worksheet_item_count": len(lesson.worksheet_items),
+        "practice_question_count": len(lesson.practice_questions),
+        "challenge_problem_count": len(lesson.challenge_problems),
+        "discussion_prompt_count": len(lesson.discussion_prompts),
         "diagnostics": [
             {
                 "severity": d.severity.value,
@@ -206,7 +221,14 @@ class CompileLessonsStage(CompilerStage):
 
             entity_destination_paths: list[str] = []
 
-            for artifact_name in ("lesson_body", "teacher_guide"):
+            for artifact_name in (
+                "lesson_body",
+                "teacher_guide",
+                "worksheet",
+                "practice_questions",
+                "challenge_problems",
+                "discussion_prompts",
+            ):
                 definition = self._registry.lookup(artifact_name)
                 content = self._renderer.render(definition.template, template_context)
                 bytes_written += len(content.encode("utf-8"))

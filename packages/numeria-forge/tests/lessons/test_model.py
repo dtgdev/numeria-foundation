@@ -65,3 +65,59 @@ def test_success_is_true_with_only_warnings() -> None:
 
 def test_success_is_true_with_no_diagnostics() -> None:
     assert CompiledLesson(lesson=_lesson_entity()).success is True
+
+
+# v0.43.0 -- "Lesson Content Generation": hand-authored content fields.
+
+
+def test_hand_authored_fields_default_sensibly_when_absent() -> None:
+    lesson = CompiledLesson(lesson=_lesson_entity())
+
+    assert lesson.teacher_notes == ""
+    assert lesson.worksheet_instructions == ""
+    assert lesson.worksheet_items == ()
+    assert lesson.practice_questions == ()
+    assert lesson.challenge_problems == ()
+    assert lesson.discussion_prompts == ()
+
+
+def test_teacher_notes_and_worksheet_instructions_are_stripped() -> None:
+    lesson = CompiledLesson(
+        lesson=_lesson_entity(
+            teacher_notes="  Watch for this misconception.\n",
+            worksheet_instructions="  Answer each question.\n",
+        )
+    )
+
+    assert lesson.teacher_notes == "Watch for this misconception."
+    assert lesson.worksheet_instructions == "Answer each question."
+
+
+def test_worksheet_items_and_discussion_prompts_are_read_as_tuples() -> None:
+    lesson = CompiledLesson(
+        lesson=_lesson_entity(
+            worksheet_items=["Count the blocks.", "Draw a picture."],
+            discussion_prompts=["Why does this matter?"],
+        )
+    )
+
+    assert lesson.worksheet_items == ("Count the blocks.", "Draw a picture.")
+    assert lesson.discussion_prompts == ("Why does this matter?",)
+
+
+def test_practice_questions_and_challenge_problems_are_read_as_tuples_of_dicts() -> (
+    None
+):
+    lesson = CompiledLesson(
+        lesson=_lesson_entity(
+            practice_questions=[{"question": "2 + 2?", "answer": "4"}],
+            challenge_problems=[
+                {"question": "10 - 7?", "hint": "Count back.", "answer": "3"}
+            ],
+        )
+    )
+
+    assert lesson.practice_questions == ({"question": "2 + 2?", "answer": "4"},)
+    assert lesson.challenge_problems == (
+        {"question": "10 - 7?", "hint": "Count back.", "answer": "3"},
+    )

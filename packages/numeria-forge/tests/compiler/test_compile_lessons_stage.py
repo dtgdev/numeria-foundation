@@ -118,6 +118,91 @@ target:
     _write_ontology(root)
 
 
+def _write_lesson_canon_with_hand_authored_content(root: Path) -> None:
+    """Same as `_write_minimal_lesson_canon`, but LESSON-1 also carries
+    the six v0.43.0 hand-authored content fields -- written as a raw
+    entity.yaml (like the relationship entities below) since
+    `write_entity`'s helper only expresses one level of dict nesting,
+    not the lists of dicts `practice_questions`/`challenge_problems`
+    need."""
+
+    write_entity(
+        root / "concepts" / "delta",
+        id="CON-DELTA", type="Concept", status="CANON", version="1.0.0",
+        name="Delta",
+    )
+    write_entity(
+        root / "objectives" / "recognize",
+        id="LO-RECOGNIZE", type="LearningObjective", status="CANON",
+        version="1.0.0", name="Recognize Change",
+    )
+    lesson_dir = root / "lessons" / "lesson-1"
+    lesson_dir.mkdir(parents=True, exist_ok=True)
+    (lesson_dir / "entity.yaml").write_text(
+        """
+id: LESSON-1
+type: Lesson
+status: CANON
+version: "1.0.0"
+name: Noticing Delta
+summary: A lesson about noticing change.
+teacher_notes: >
+  Keep manipulatives on hand so learners can count physically before
+  moving to numbers on paper.
+worksheet_instructions: Count carefully and write your answer.
+worksheet_items:
+  - Count the blocks in each pile.
+practice_questions:
+  - question: How many is three plus two?
+    answer: Five.
+challenge_problems:
+  - question: A stack of ten blocks is split into two equal piles. How many in each pile?
+    hint: Count in groups, not one at a time.
+    answer: Five in each pile.
+discussion_prompts:
+  - Why do you think counting matters?
+""".strip(),
+        encoding="utf-8",
+    )
+    (root / "relationships" / "lesson-teaches-delta").mkdir(
+        parents=True, exist_ok=True
+    )
+    (root / "relationships" / "lesson-teaches-delta" / "entity.yaml").write_text(
+        """
+id: REL-001
+type: TEACHES_CONCEPT
+status: CANON
+version: "1.0.0"
+source:
+  id: LESSON-1
+  type: Lesson
+target:
+  id: CON-DELTA
+  type: Concept
+""".strip(),
+        encoding="utf-8",
+    )
+    (root / "relationships" / "lesson-teaches-objective").mkdir(
+        parents=True, exist_ok=True
+    )
+    (root / "relationships" / "lesson-teaches-objective" / "entity.yaml").write_text(
+        """
+id: REL-002
+type: TEACHES_OBJECTIVE
+status: CANON
+version: "1.0.0"
+source:
+  id: LESSON-1
+  type: Lesson
+target:
+  id: LO-RECOGNIZE
+  type: LearningObjective
+""".strip(),
+        encoding="utf-8",
+    )
+    _write_ontology(root)
+
+
 def _write_orphan_lesson_canon(root: Path) -> None:
     """A single Lesson with no relationships at all."""
 
@@ -145,7 +230,16 @@ def test_requires_knowledge_model(tmp_path: Path) -> None:
         CompileLessonsStage(TEMPLATE_ROOT).execute(context)
 
 
-def test_valid_lesson_publishes_exactly_three_artifacts(tmp_path: Path) -> None:
+def test_valid_lesson_publishes_exactly_seven_artifacts(tmp_path: Path) -> None:
+    """v0.43.0 -- "Lesson Content Generation" added four artifacts
+    (worksheet.md, practice-questions.md, challenge-problems.md,
+    discussion-prompts.md) alongside the original lesson.md /
+    teacher-guide.md / metadata.yaml -- every valid Lesson now
+    publishes all seven, whether or not the hand-authored content
+    fields are actually present (an absent field renders a "not yet
+    authored" placeholder rather than being skipped -- see the
+    templates under numeria_forge/templates/lesson/)."""
+
     _write_minimal_lesson_canon(tmp_path)
     context = CompilerContext(project_root=tmp_path)
     LoadCanonStage(knowledge_root=tmp_path).execute(context)
@@ -153,13 +247,79 @@ def test_valid_lesson_publishes_exactly_three_artifacts(tmp_path: Path) -> None:
     BuildKnowledgeModelStage().execute(context)
     CompileLessonsStage(TEMPLATE_ROOT).execute(context)
 
-    assert len(context.generated_assets) == 3
+    assert len(context.generated_assets) == 7
     names = {a.destination.name for a in context.generated_assets}
-    assert names == {"lesson.md", "teacher-guide.md", "metadata.yaml"}
+    assert names == {
+        "lesson.md",
+        "teacher-guide.md",
+        "worksheet.md",
+        "practice-questions.md",
+        "challenge-problems.md",
+        "discussion-prompts.md",
+        "metadata.yaml",
+    }
     assert all(
         a.destination.parts[:2] == ("lessons", "lesson")
         for a in context.generated_assets
     )
+
+
+def test_missing_hand_authored_content_renders_placeholder_not_error(
+    tmp_path: Path,
+) -> None:
+    """The minimal fixture Lesson sets no teacher_notes/worksheet_items/
+    practice_questions/challenge_problems/discussion_prompts -- this
+    must never be an error (they are optional, hand-authored fields,
+    not required relationships); each template falls back to a "not
+    yet authored" placeholder instead."""
+
+    _write_minimal_lesson_canon(tmp_path)
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    CompileLessonsStage(TEMPLATE_ROOT).execute(context)
+
+    worksheet = next(
+        a for a in context.generated_assets if a.destination.name == "worksheet.md"
+    )
+    assert "Not yet authored in the Canon" in worksheet.content
+
+    teacher_guide = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "teacher-guide.md"
+    )
+    assert "Not yet authored in the Canon" in teacher_guide.content
+    assert "Companion Materials" not in teacher_guide.content
+
+
+def test_hand_authored_content_renders_into_all_four_new_artifacts(
+    tmp_path: Path,
+) -> None:
+    _write_lesson_canon_with_hand_authored_content(tmp_path)
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    CompileLessonsStage(TEMPLATE_ROOT).execute(context)
+
+    by_name = {a.destination.name: a.content for a in context.generated_assets}
+
+    assert "Count the blocks in each pile." in by_name["worksheet.md"]
+    assert "How many is three plus two?" in by_name["practice-questions.md"]
+    assert "Five." in by_name["practice-questions.md"]
+    assert "stack of ten blocks" in by_name["challenge-problems.md"]
+    assert "Count in groups, not one at a time" in by_name["challenge-problems.md"]
+    assert "Why do you think counting matters?" in by_name["discussion-prompts.md"]
+
+    teacher_guide = by_name["teacher-guide.md"]
+    assert "Keep manipulatives on hand" in teacher_guide
+    assert "Companion Materials" in teacher_guide
+    assert "worksheet.md" in teacher_guide
+    assert "practice-questions.md" in teacher_guide
+    assert "challenge-problems.md" in teacher_guide
+    assert "discussion-prompts.md" in teacher_guide
     # The fixture has no Scene, which is WARNING-severity (not an
     # ERROR) -- publishing still succeeds, but the diagnostic is still
     # recorded, matching resolve_lesson's "warn, don't block" contract

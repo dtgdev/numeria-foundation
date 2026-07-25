@@ -44,4 +44,44 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.43.0 -- Lesson Content Generation. Hand-authored content
+    # (CompiledLesson.worksheet_items/practice_questions/
+    # challenge_problems/discussion_prompts), templated the same way
+    # as every other lesson artifact above.
+    registry.register(
+        ArtifactDefinition(
+            name="worksheet",
+            template="lesson/WORKSHEET.md.j2",
+            media_type="text/markdown",
+            default_destination="worksheet.md",
+        )
+    )
+
+    registry.register(
+        ArtifactDefinition(
+            name="practice_questions",
+            template="lesson/PRACTICE_QUESTIONS.md.j2",
+            media_type="text/markdown",
+            default_destination="practice-questions.md",
+        )
+    )
+
+    registry.register(
+        ArtifactDefinition(
+            name="challenge_problems",
+            template="lesson/CHALLENGE_PROBLEMS.md.j2",
+            media_type="text/markdown",
+            default_destination="challenge-problems.md",
+        )
+    )
+
+    registry.register(
+        ArtifactDefinition(
+            name="discussion_prompts",
+            template="lesson/DISCUSSION_PROMPTS.md.j2",
+            media_type="text/markdown",
+            default_destination="discussion-prompts.md",
+        )
+    )
+
     return registry

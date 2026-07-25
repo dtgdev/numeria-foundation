@@ -51,7 +51,30 @@ This lesson is evaluated by:
 
 ## Teacher Notes
 
+{% if lesson.teacher_notes %}
+{{ lesson.teacher_notes }}
+{% else %}
 _Not yet authored in the Canon -- this section is a placeholder for
 hand-authored teaching notes, not AI-generated content (see ADR-0007
 and the Compiler Law #1 discussion in
 docs/architecture/LESSON_COMPILER.md)._
+{% endif %}
+
+{% if lesson.worksheet_items or lesson.practice_questions or lesson.challenge_problems or lesson.discussion_prompts %}
+## Companion Materials
+
+This lesson also has:
+
+{% if lesson.worksheet_items %}
+- A student worksheet (`worksheet.md`)
+{% endif %}
+{% if lesson.practice_questions %}
+- Practice questions with answers (`practice-questions.md`)
+{% endif %}
+{% if lesson.challenge_problems %}
+- Challenge problems for early finishers (`challenge-problems.md`)
+{% endif %}
+{% if lesson.discussion_prompts %}
+- Discussion prompts for group conversation (`discussion-prompts.md`)
+{% endif %}
+{% endif %}

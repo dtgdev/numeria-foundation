@@ -1,0 +1,13 @@
+# Discussion Prompts: {{ lesson.title }}
+
+Open-ended questions for group or class discussion after
+{{ lesson.title }}. There is no single correct answer -- the goal is
+reasoning out loud.
+
+{% if lesson.discussion_prompts %}
+{% for prompt in lesson.discussion_prompts %}
+- {{ prompt }}
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}

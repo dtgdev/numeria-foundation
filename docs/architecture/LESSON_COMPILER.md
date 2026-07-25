@@ -19,10 +19,14 @@ an extension of existing architecture. Rather than build all of that
 speculatively, v0.20.0 builds the part that composes cleanly with
 what already exists: dependency resolution via `KnowledgeQuery`, and
 publishing via the existing artifact-registry pattern. Three of the
-nine output files ship (`lesson.md`, `teacher-guide.md`,
-`metadata.yaml`); curriculum mappings, multi-language, worksheets,
-slides, and AI-authored content are explicitly deferred to
-later, separately-scoped passes.
+nine output files shipped at first (`lesson.md`, `teacher-guide.md`,
+`metadata.yaml`); curriculum mappings, multi-language, and
+AI-authored content remain explicitly deferred to later,
+separately-scoped passes, but `worksheet.md` and three further
+hand-authored artifacts (`practice-questions.md`,
+`challenge-problems.md`, `discussion-prompts.md`) shipped in v0.43.0
+-- "Lesson Content Generation" (see below) -- bringing the total to
+seven of the original nine.
 
 This mirrors the same discipline ADR-0008 ("Compiler Hardening")
 applied to the compiler's internals: finish what's load-bearing,
@@ -178,12 +182,44 @@ It is wired into `FoundationCompiler`'s default pipeline, gated behind
 and before `PublishGeneratedAssetsStage` -- see `FORGE_COMPILER.md`
 for the full pipeline diagram.
 
+## Lesson Content Generation (v0.43.0)
+
+The original nine-output-file proposal's `worksheet.md` is no longer
+deferred, and three further hand-authored artifacts joined it:
+`worksheet.md`, `practice-questions.md`, `challenge-problems.md`, and
+`discussion-prompts.md`. Each is templated from six new plain fields
+on the Lesson entity itself -- `teacher_notes`, `worksheet_
+instructions`, `worksheet_items`, `practice_questions`,
+`challenge_problems`, `discussion_prompts` -- read the same way
+`summary`/`grade_band` already are (`CompiledLesson` properties in
+`numeria_forge.lessons.model`, no relationship traversal involved).
+`teacher-guide.md`'s "Teacher Notes" section, previously always a
+static placeholder, now renders `teacher_notes` when present and
+lists which companion materials exist for that Lesson.
+
+This is still hand-authored content, not AI-generated -- the same
+determinism boundary described above applies unchanged. A lesson
+author writes `teacher_notes: >` and the rest directly into the
+Canon, in `knowledge/lessons/<id>/entity.yaml`, the same way they
+already write `summary`. `CompileLessonsStage` never invents this
+content; it only renders whatever the Canon actually contains, and
+falls back to a "Not yet authored in the Canon" placeholder in each
+template when a field is empty -- exactly as `teacher_notes` already
+did before this version, extended to the four new artifacts.
+
+All four Numeria lessons (`NUM-LESSON-000001` through `NUM-LESSON-
+000004`) have this content authored as of v0.43.0, drawing on their
+respective Concept/Character/Scene graph (e.g. Lesson 3's practice
+questions and discussion prompts reference the "halfway walk"
+demonstration from Book 3's Scene 12 and Lady Limit's own words).
+
 ## What's deferred
 
 Left for later, explicitly-scoped passes, not forgotten:
 
-- The remaining six output files (`worksheet.md`, `assessment.yaml`,
-  `activities.md`, `slides.md`, `tutor.md`, `animation.md`).
+- The remaining output files from the original nine-file proposal:
+  `assessment.yaml`, `activities.md`, `slides.md`, `tutor.md`,
+  `animation.md`.
 - Curriculum-standard mappings (Common Core, TEKS, IB, Cambridge,
   Custom) -- the data model for these was surveyed during the v0.20.0
   gap analysis and found unused by any code; wiring it in is future
@@ -192,10 +228,12 @@ Left for later, explicitly-scoped passes, not forgotten:
   Forge yet; this is a foundation-wide concern, not something to
   bolt onto the Lesson Compiler alone.
 - Audience-specific variants (student/teacher/parent framing beyond
-  the two documents already produced).
+  the documents already produced).
 - Any AI-generated content -- blocked architecturally, not just
   practically, by the AI/determinism boundary above, until an
-  AI-assisted authoring surface exists in Studio.
+  AI-assisted authoring surface exists in Studio. v0.43.0's content is
+  entirely hand-authored, matching this boundary rather than crossing
+  it.
 
 ## Tests
 
@@ -207,8 +245,15 @@ writing real `entity.yaml` files under a `tmp_path`, loaded through
 the real `CanonicalKnowledgeModel.build_from_root`, not a mock).
 `tests/compiler/test_compile_lessons_stage.py` covers the stage
 itself: the `RuntimeError` guards, that a valid Lesson publishes
-exactly three artifacts, and that an orphan Lesson is skipped while
-still recording its diagnostics. `tests/integration/test_learning_
+exactly seven artifacts (v0.43.0 -- up from three), that missing
+hand-authored content renders each template's placeholder rather than
+erroring, that present hand-authored content actually reaches all
+four new artifacts plus the Teacher Notes/Companion Materials sections
+of `teacher-guide.md`, and that an orphan Lesson is skipped while
+still recording its diagnostics. `tests/lessons/test_model.py` also
+covers `CompiledLesson`'s six new hand-authored-content properties:
+sensible empty defaults, stripping, and reading lists/dicts as
+immutable tuples. `tests/integration/test_learning_
 path.py`, `test_knowledge_model.py`, and `test_compiler_determinism.
 py` all include a real Lesson entity that now resolves cleanly end to
 end through the full `FoundationCompiler` pipeline (each fixture's

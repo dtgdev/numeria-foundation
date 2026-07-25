@@ -58,7 +58,11 @@ Compile Lessons              (CompileLessonsStage, v0.20.0 -- resolves
                              every Lesson's Concept/LearningObjective/
                              Scenes/Characters/Activities/Assessments
                              via KnowledgeQuery and queues lesson.md,
-                             teacher-guide.md, metadata.yaml; a Lesson
+                             teacher-guide.md, worksheet.md,
+                             practice-questions.md,
+                             challenge-problems.md,
+                             discussion-prompts.md (four added in
+                             v0.43.0), and metadata.yaml; a Lesson
                              missing its Concept or LearningObjective
                              fails the build -- see LESSON_COMPILER.md)
     |
@@ -167,8 +171,11 @@ Concretely, `FoundationCompiler.compile` does this:
     Characters, Activities, Assessments, prerequisite Concepts) via
     `context.knowledge_model.query`, and, for every Lesson that
     resolves without an ERROR, queues `lesson.md`, `teacher-guide.md`,
-    and `metadata.yaml` onto `context.generated_assets` alongside
-    whatever step 10 already queued. A Lesson missing its Concept or
+    `worksheet.md`, `practice-questions.md`, `challenge-problems.md`,
+    `discussion-prompts.md` (the four hand-authored-content artifacts
+    added in v0.43.0 -- "Lesson Content Generation"), and
+    `metadata.yaml` onto `context.generated_assets` alongside whatever
+    step 10 already queued. A Lesson missing its Concept or
     LearningObjective is skipped (not published) but still contributes
     its diagnostics to `context.diagnostics` — see
     `LESSON_COMPILER.md` for the full design and the "no orphan
@@ -498,11 +505,13 @@ the same `if context.success:` block. For every Lesson entity in
   outcome, so a broken Lesson still surfaces in the Compilation
   Report even though nothing is published for it.
 - For a Lesson that resolves cleanly, queues `lesson.md`,
-  `teacher-guide.md` (both rendered via the two new
-  `lesson_body`/`teacher_guide` `ArtifactDefinition`s in
-  `domain.artifacts.builtin`), and `metadata.yaml` (written directly
-  via `yaml.safe_dump`, not templated) onto `context.generated_assets`
-  — published by the very next stage exactly like
+  `teacher-guide.md`, `worksheet.md`, `practice-questions.md`,
+  `challenge-problems.md`, and `discussion-prompts.md` (six
+  `ArtifactDefinition`s in `domain.artifacts.builtin` -- the first two
+  from v0.20.0, the other four from v0.43.0 -- "Lesson Content
+  Generation"), and `metadata.yaml` (written directly via
+  `yaml.safe_dump`, not templated) onto `context.generated_assets` —
+  published by the very next stage exactly like
   `GenerateMissingAssetsStage`'s output.
 
 See `docs/architecture/LESSON_COMPILER.md` for the full design,

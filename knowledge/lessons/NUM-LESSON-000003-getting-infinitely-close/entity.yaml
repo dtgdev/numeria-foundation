@@ -16,3 +16,54 @@ primary_learning_objective:
 estimated_duration_minutes: 20
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Lesson Content Generation (v0.43.0): hand-authored
+# teaching material, rendered into worksheet.md / practice-questions.md /
+# challenge-problems.md / discussion-prompts.md and the Teacher Notes
+# section of teacher-guide.md by CompileLessonsStage.
+teacher_notes: >
+  This is the most abstract lesson in the series so far -- resist the urge to
+  introduce limit notation. The goal is the intuition that repeatedly halving
+  a distance gets you closer and closer to a target without technically
+  reaching it, and that this still tells you something meaningful. Use the
+  'walk halfway' physical demonstration from Scene 12 as a real classroom
+  activity before assigning the worksheet. Common misconception: students may
+  think 'never arriving' means the value doesn't matter -- emphasize that we
+  can still know exactly what it's approaching.
+
+worksheet_instructions: >
+  Try the 'halfway walk' yourself before answering: pick a wall, walk halfway
+  to it, then walk half of what's left, several times. Then answer the
+  questions below.
+
+worksheet_items:
+  - After walking halfway five times, are you standing at the wall? Why or why not?
+  - 'Write the sequence of distances remaining if you start 8 feet away and always walk halfway: 8, 4, 2, ...'
+  - What number do you think that sequence is heading toward?
+  - Draw the horizon road from Book 3 and mark where the landmark is.
+  - Explain in your own words what Lady Limit means by 'getting infinitely close.'
+
+practice_questions:
+  - question: If you start 16 feet from a wall and always walk halfway, how far away are you after 2 steps?
+    answer: 4 feet (16 to 8 to 4).
+  - question: Will you ever actually reach the wall by always walking halfway?
+    answer: No -- there will always be some distance left, no matter how small.
+  - question: What value is the sequence 1, 1/2, 1/4, 1/8, ... approaching?
+    answer: '0.'
+  - question: Why is knowing what a pattern approaches still useful, even if it never arrives?
+    answer: Because it tells you exactly where the pattern is heading, which is enough to predict and understand it, even without arriving.
+
+challenge_problems:
+  - question: A sequence starts at 5 and always moves halfway toward 2. What is it approaching?
+    hint: It's not moving toward 0 this time.
+    answer: 2 -- the sequence gets closer and closer to 2 without ever quite reaching it.
+  - question: Lady Limit says a road 'never touches' the landmark it approaches. Can you think of a real-life example where getting close counts as good enough, even without touching?
+    hint: Think about parking a car.
+    answer: Answers will vary -- for example, parking close to a curb, aiming an arrow at a target's center, or filling a cup almost to the brim.
+
+discussion_prompts:
+  - Why do you think Lady Limit is so patient?
+  - Is it strange that a value can matter even if nothing ever technically reaches it? Why or why not?
+  - Can you think of something in real life you can get closer and closer to, but never fully finish?
+  - How is 'approaching' different from 'arriving'?

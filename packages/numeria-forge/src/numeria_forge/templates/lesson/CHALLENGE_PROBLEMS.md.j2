@@ -1,0 +1,24 @@
+# Challenge Problems: {{ lesson.title }}
+
+Extension problems for learners ready to go beyond
+{{ lesson.learning_objective.name }}.
+
+{% if lesson.challenge_problems %}
+{% for cp in lesson.challenge_problems %}
+**{{ loop.index }}.** {{ cp.question }}
+
+{% if cp.hint %}
+_Hint: {{ cp.hint }}_
+{% endif %}
+
+<details>
+<summary>Answer</summary>
+
+{{ cp.answer }}
+
+</details>
+
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}

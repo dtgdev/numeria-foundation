@@ -11,15 +11,21 @@ to walk the graph itself.
 Deliberately scoped to what the real Canon actually models today. The
 original "Lesson Compiler" vision sketched a richer model (activities,
 teacher_notes, student_notes, extensions as first-class Lesson fields;
-curriculum-standard mappings; multi-language) -- none of that exists as
-real Canon data yet (see the v0.20.0 gap analysis this package
-originates from), so `CompiledLesson` does not invent placeholder
-fields for it. What's here is exactly what's resolvable from the real
-relationship types a Lesson participates in: `TEACHES_CONCEPT`,
-`TEACHES_OBJECTIVE`, `USES_SCENE`, `EVALUATES_LESSON` (incoming),
-`PART_OF_LESSON` (incoming), plus `REQUIRES` (via
-`KnowledgeQuery.prerequisites_of`) and `FEATURES_CHARACTER` on each
-resolved Scene.
+curriculum-standard mappings; multi-language) -- graph-resolved parts
+of that vision (activities, assessments, prerequisites, scenes,
+characters) come from the real relationship types a Lesson
+participates in: `TEACHES_CONCEPT`, `TEACHES_OBJECTIVE`, `USES_SCENE`,
+`EVALUATES_LESSON` (incoming), `PART_OF_LESSON` (incoming), plus
+`REQUIRES` (via `KnowledgeQuery.prerequisites_of`) and
+`FEATURES_CHARACTER` on each resolved Scene.
+
+v0.43.0 -- "Lesson Content Generation" adds the hand-authored half of
+that original vision: `teacher_notes`, `worksheet_instructions`,
+`worksheet_items`, `practice_questions`, `challenge_problems`, and
+`discussion_prompts` are plain fields on the Lesson entity itself (no
+relationship traversal needed), read the same way `summary` and
+`grade_band` already are. Still never AI-generated at compile time --
+a lesson author writes this content directly into the Canon.
 """
 
 from __future__ import annotations
@@ -89,6 +95,37 @@ class CompiledLesson:
     @property
     def estimated_duration_minutes(self) -> int | None:
         return self.lesson.get("estimated_duration_minutes")
+
+    # v0.43.0 -- "Lesson Content Generation": hand-authored teaching
+    # material, direct pass-through reads from the Lesson entity's own
+    # fields (same pattern as `summary`/`grade_band` above) -- never
+    # AI-generated at compile time (Compiler Law #1 / the AI content
+    # boundary documented in LESSON_COMPILER.md); a lesson author
+    # writes these into the Canon the same way they write `summary`.
+
+    @property
+    def teacher_notes(self) -> str:
+        return (self.lesson.get("teacher_notes") or "").strip()
+
+    @property
+    def worksheet_instructions(self) -> str:
+        return (self.lesson.get("worksheet_instructions") or "").strip()
+
+    @property
+    def worksheet_items(self) -> tuple[str, ...]:
+        return tuple(self.lesson.get("worksheet_items") or ())
+
+    @property
+    def practice_questions(self) -> tuple[dict, ...]:
+        return tuple(self.lesson.get("practice_questions") or ())
+
+    @property
+    def challenge_problems(self) -> tuple[dict, ...]:
+        return tuple(self.lesson.get("challenge_problems") or ())
+
+    @property
+    def discussion_prompts(self) -> tuple[str, ...]:
+        return tuple(self.lesson.get("discussion_prompts") or ())
 
     @property
     def errors(self) -> tuple[Diagnostic, ...]:

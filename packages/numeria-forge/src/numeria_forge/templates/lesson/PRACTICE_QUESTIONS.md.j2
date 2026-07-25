@@ -1,0 +1,20 @@
+# Practice Questions: {{ lesson.title }}
+
+Use these after the lesson to check for understanding of
+{{ lesson.concept.name }}.
+
+{% if lesson.practice_questions %}
+{% for pq in lesson.practice_questions %}
+**{{ loop.index }}.** {{ pq.question }}
+
+<details>
+<summary>Answer</summary>
+
+{{ pq.answer }}
+
+</details>
+
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}

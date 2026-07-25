@@ -22,3 +22,52 @@ estimated_duration_minutes: 20
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Lesson Content Generation (v0.43.0): hand-authored
+# teaching material, rendered into worksheet.md / practice-questions.md /
+# challenge-problems.md / discussion-prompts.md and the Teacher Notes
+# section of teacher-guide.md by CompileLessonsStage.
+teacher_notes: >
+  This is learners' very first exposure to the idea of 'change' as something
+  you can name and notice, before any arithmetic of change is introduced.
+  Emphasize noticing before measuring. Common misconception: children may
+  assume change always means 'getting bigger' -- use examples of decreasing
+  change too (ice melting, a water level dropping). Use the Observatory of
+  Change story (Scenes 1-2) as the hook before assigning independent worksheet
+  work.
+
+worksheet_instructions: >
+  Look closely at the situations below. In your own words, write down what
+  changed between the 'before' and the 'after.'
+
+worksheet_items:
+  - Draw something before it changes, then draw the same thing after it changes. Label what is different.
+  - A plant is 3 inches tall on Monday. By Friday it is 5 inches tall. What changed?
+  - List three things in your classroom that could change during the school day.
+  - List one thing in your classroom that probably will NOT change during the school day.
+  - 'Circle the word that best describes change: the same / different / invisible.'
+
+practice_questions:
+  - question: A cup has 8 crayons before recess and 5 crayons after recess. What changed?
+    answer: The number of crayons went down by 3 -- some were taken or moved during recess.
+  - question: Is the color of the sky an example of change? Explain.
+    answer: Yes -- the sky changes color throughout the day, from blue to orange or pink at sunset to dark at night.
+  - question: 'True or false: something has to get bigger to count as a change.'
+    answer: False -- change can mean getting bigger, smaller, or just different in some way, like color or shape.
+  - question: Why did Derivative need Delta's help in 'Derivative Meets Delta'?
+    answer: Derivative noticed something was different but didn't yet have a way to name or describe it -- Delta showed him that change itself could be identified and studied.
+
+challenge_problems:
+  - question: A candle is 10 inches tall when lit. After burning for a while it is shorter. Is 'how much shorter' the same kind of question as 'did it change'?
+    hint: Think about naming a change versus measuring a change.
+    answer: No -- noticing that the candle changed (got shorter) is different from measuring exactly how much shorter it got. Delta is about noticing the change exists; measuring it exactly comes later.
+  - question: Can something change and then change back to exactly how it started? Give an example.
+    hint: Think about something that goes away and comes back.
+    answer: Yes -- for example, a classroom door can be open, then closed, then open again. Even though it ends up the same, a change still happened in between.
+
+discussion_prompts:
+  - What is something in your own life that changed today?
+  - Can you think of a change that happened so slowly you almost didn't notice it?
+  - Why do you think it's useful for a detective, or a scientist, to notice change before trying to explain it?
+  - Delta says change is 'the difference between a before and an after.' Do you agree with that description? Can you think of a better one?

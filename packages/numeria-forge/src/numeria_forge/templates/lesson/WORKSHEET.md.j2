@@ -1,0 +1,16 @@
+# Worksheet: {{ lesson.title }}
+
+{% if lesson.worksheet_instructions %}
+{{ lesson.worksheet_instructions }}
+{% endif %}
+
+**Name:** _______________________  **Date:** _______________________
+
+{% if lesson.worksheet_items %}
+{% for item in lesson.worksheet_items %}
+{{ loop.index }}. {{ item }}
+
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}

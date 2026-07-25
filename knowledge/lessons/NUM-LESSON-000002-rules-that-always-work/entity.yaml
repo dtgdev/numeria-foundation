@@ -16,3 +16,54 @@ primary_learning_objective:
 estimated_duration_minutes: 20
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Lesson Content Generation (v0.43.0): hand-authored
+# teaching material, rendered into worksheet.md / practice-questions.md /
+# challenge-problems.md / discussion-prompts.md and the Teacher Notes
+# section of teacher-guide.md by CompileLessonsStage.
+teacher_notes: >
+  This lesson introduces functions informally as 'reliable rules,' well before
+  any formal notation. Keep the vocabulary concrete: input and output, not yet
+  x and f(x). Watch for the misconception that a rule must be a math formula
+  -- everyday rules, like a vending machine or lining up by height, count too.
+  Use Function's Bridgeworks story (Scenes 7-10) to anchor the idea that a
+  rule connects one input to exactly one output, and Constant's role in Scene
+  9 to show that not everything has to move for a rule to work.
+
+worksheet_instructions: >
+  For each situation below, decide whether it is a 'reliable rule' -- one that
+  always gives the same kind of answer for the same starting point.
+
+worksheet_items:
+  - 'A vending machine: press B4, always get the same snack. Reliable rule? Explain.'
+  - 'A weather guess: ''if it''s cloudy, it might rain.'' Reliable rule? Explain.'
+  - Draw an input-output diagram for 'add 2' using three different starting numbers.
+  - Name one thing in your day that is like Variable (it changes) and one thing that is like Constant (it stays the same).
+  - Write your own rule that always gives the same output for the same input.
+
+practice_questions:
+  - question: If a rule says 'double the input,' what is the output when the input is 4?
+    answer: '8.'
+  - question: A machine always adds 3 to whatever number goes in. If 7 goes in, what comes out?
+    answer: '10.'
+  - question: Is 'today's temperature' a Constant or something that changes like Variable?
+    answer: It's like Variable -- it changes from day to day, and even hour to hour.
+  - question: In the Bridgeworks, why did the bridge 'always know where you'll end up'?
+    answer: Because Function's rule reliably pairs each starting point with exactly one ending point, every time -- it isn't magic, it's consistency.
+  - question: Give one example of something that behaves like Constant in real life.
+    answer: Answers will vary -- for example, the number of days in a week, or the freezing point of water.
+
+challenge_problems:
+  - question: A rule takes an input, doubles it, then adds 1. What is the output for an input of 5?
+    hint: Do the steps in order.
+    answer: 5 doubled is 10, plus 1 is 11.
+  - question: Can two different inputs ever give the same output under a reliable rule?
+    hint: Think about the rule 'how many letters are in the word.'
+    answer: Yes -- for example, 'cat' and 'dog' both have 3 letters, so two different inputs can share the same output. What can't happen is one input giving two different outputs.
+
+discussion_prompts:
+  - Can you think of a 'rule' from your own life that always works the same way?
+  - Why do you think Function calls herself the 'Builder of Paths'?
+  - What would happen if a bridge sometimes led one place and sometimes led somewhere else? Why does reliability matter?
+  - Variable keeps changing but Constant never does -- why do you think Numeria needs both?

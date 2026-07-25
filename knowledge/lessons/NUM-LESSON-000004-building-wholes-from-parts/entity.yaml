@@ -16,3 +16,54 @@ primary_learning_objective:
 estimated_duration_minutes: 20
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Lesson Content Generation (v0.43.0): hand-authored
+# teaching material, rendered into worksheet.md / practice-questions.md /
+# challenge-problems.md / discussion-prompts.md and the Teacher Notes
+# section of teacher-guide.md by CompileLessonsStage.
+teacher_notes: >
+  This lesson introduces accumulation as the counterpart to the instantaneous-
+  change idea learners built in Lesson 1. Keep the focus concrete: adding up
+  many small pieces, like rainfall per hour or planks in a ship, to build one
+  total. Common misconception: students may think you need to know the 'final
+  answer' before you can start adding pieces -- emphasize that the total is
+  only known once you finish adding, one slice at a time. Use Captain
+  Integral's harbor and shipbuilding scenes as the anchor, and if time allows,
+  briefly connect back to Lesson 1's Derivative to preview that accumulating
+  and instant change are related -- the full connection comes later in the
+  curriculum.
+
+worksheet_instructions: >
+  Add up the small pieces below to find each total, one piece at a time.
+
+worksheet_items:
+  - Rainfall was recorded as 1 inch, 2 inches, and 1 inch over three days. What was the total rainfall?
+  - A ship is built from 4 sections of 6 planks each. How many total planks were used?
+  - Draw a shape made of small square tiles and count the tiles to find its total area.
+  - List three small pieces that, when added together, make up something whole -- for example, pages make a book.
+  - Explain in your own words how Captain Integral measures the tide.
+
+practice_questions:
+  - question: If a tank fills by 2 gallons each hour for 5 hours, how much water is in it after 5 hours?
+    answer: 10 gallons.
+  - question: A wall is built with 3 rows of 8 bricks each. How many bricks total?
+    answer: 24 bricks.
+  - question: Why couldn't Derivative measure the day's total water flow with his usual tools?
+    answer: His tools measure instantaneous change at a single moment, not an accumulated total built from many changing moments.
+  - question: What does it mean to build a total 'one thin slice at a time'?
+    answer: It means breaking a big total into many small pieces and adding them together, rather than trying to measure the whole thing at once.
+
+challenge_problems:
+  - question: A garden's area is estimated by covering it with 6 strips, each 2 feet wide and of lengths 3, 4, 5, 4, 3, and 2 feet. What is the garden's approximate total area?
+    hint: Find the area of each strip, then add them up.
+    answer: The strip areas are 6, 8, 10, 8, 6, and 4 square feet -- total is 42 square feet.
+  - question: Captain Integral and Derivative are described as 'two sides of the same coin.' Based on what you know of both characters, why might that be true?
+    hint: Think about what each one is especially good at.
+    answer: Derivative is skilled at catching instantaneous change at a single moment, while Captain Integral is skilled at accumulating many moments into a whole -- they approach the same changing world from opposite directions.
+
+discussion_prompts:
+  - Can you think of something in your own life that is built up from many small pieces?
+  - Why do you think Captain Integral is so patient and thoughtful?
+  - Is it easier for you to think about one big total, or many small pieces added together? Why?
+  - How are Derivative and Captain Integral similar, and how are they different?
