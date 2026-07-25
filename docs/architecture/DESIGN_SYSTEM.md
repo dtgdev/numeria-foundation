@@ -443,3 +443,97 @@ the app before being replaced. `vite build` itself is still blocked
 in this sandbox by the pre-existing native-binary issue (documented
 since v0.29.0); `tsc -b` is this round's automated check, consistent
 with every prior release here.
+
+## v0.56 -- refining "Character Color"
+
+A follow-up mockup landed the day after v0.55 shipped, tightening
+five specific things the first pass got only approximately right.
+Read together with v0.55's brief, the net effect is: v0.55 decided
+*which* surfaces get color (Hero, Relationship Graph) versus stay
+neutral (everything else); v0.56 tunes *how* neutral "neutral" reads,
+and walks back one call -- Progress isn't character-colored after
+all, it's emotionally-toned.
+
+**Buttons.** "White -> Gray border -> Tiny shadow" is softer than
+what shipped: v0.55's primary button was a solid near-black fill,
+which read more like "the one colored thing chrome has left" than
+neutral. `Button.css`'s primary variant is now the same white surface
+every card uses, distinguished only by a firmer `--numeria-border-
+strong` border and `--numeria-shadow-small` -- visually closer to
+secondary than to a CTA, which is the point: *most* buttons are
+neutral now, full stop.
+
+**Navigation.** The v0.55 rail used a silver gradient as its resting
+background. This mockup draws three distinct states -- Living White
+at rest, Delta Silver on hover, a slightly deeper silver when
+selected -- plus one new detail: a 3px Canon Blue indicator bar on
+the active item, "a whisper" of color on an otherwise fully neutral
+rail. `StudioNavigation.css`: background back to `--numeria-
+background`; `.studio-navigation-item:hover` / `.active` now resolve
+through `--numeria-surface-silver` / `-silver-elevated`; the
+indicator is an absolutely-positioned `::before` (so it never shifts
+layout) using `--numeria-canon-blue` directly, uniformly across every
+studio -- not a per-section color, matching the one example the
+mockup actually gave ("Characters... the blue is a whisper").
+
+**Shadows.** "Only two." The v0.55 four-step scale (`shadow-card`/
+`-sm`/`-md`/`-lg`) collapses into `--numeria-shadow-small` (every
+ordinary surface -- cards, buttons, chips, dialogs, the nav mark) and
+`--numeria-shadow-hero` (the one component it's named after). Every
+consumer across all ~19 CSS files that referenced the old four tokens
+was repointed, not aliased -- grepped clean before and after, no
+token left with zero consumers, consistent with this project's
+running "no dead CSS" discipline. `--numeria-shadow-focus` stayed
+separate; a focus ring isn't an elevation shadow.
+
+**Motion.** "Very subtle, Apple-level: 180-220ms, ease-out, tiny
+scale, soft fade." `--numeria-transition-fast`/`-normal`/`-slow` moved
+from a 160/240/360ms spread on plain `ease` to 200/220/320ms on
+`cubic-bezier(0, 0, 0.2, 1)` (a true decelerate/ease-out curve, no
+bounce). Button and nav-item hover/active states moved from
+translate-based "lifts" (`translateY`/`translateX`) to a tiny
+`scale()` -- 1.015 on button hover, 0.985 on press, 1.01 on nav-item
+hover -- which is what "tiny scale" in the brief was asking for
+literally, not just in spirit.
+
+**Progress, reverted.** v0.55 made completeness/authored-count
+indicators render in the selected character's own accent color. This
+mockup calls that out directly: "Progress: never blue. Completion is
+emotional," followed by a five-way palette -- Success (Probability
+Emerald), Learning (Canon Blue), Creative (Limit Violet), Warning
+(Integral Gold), Error (Soft Crimson). Clarified directly rather than
+assumed: this replaces the character-accent treatment for the three
+Progress sites (Hero's authored-count badge, the sidebar's per-
+character badge, the Profile Completeness checklist), while Hero and
+Relationship Graph keep their character accent -- those were never
+"Progress." `HeroBanner.tsx` restored a `completenessTone()` helper
+(full -> success, zero -> danger, partial -> warning) and switched its
+Badge back from `accentColor` to `tone`; `CharacterStudio.tsx`'s
+sidebar badge did the same; `.character-completeness-present span`
+in `CharacterStudio.css` went from `var(--character-accent, ...)` to
+a flat `var(--numeria-success)` -- each authored field reads as its
+own small win, independent of the character or the overall ratio.
+`--numeria-danger` itself softened from a harsher alarm-red to "Soft
+Crimson" so Error reads as one register among five emotional tones,
+not a severity siren. `Badge` gained two new tones, `learning` and
+`creative` (Canon Blue / Limit Violet bg-border-text trios), completing
+the five-way palette as available options -- only success/warning/
+danger have a concrete consumer this round; learning/creative are
+ready for whichever surface needs them next, the same way `brand`/
+`neutral` already sat unused by some Studios before they adopted them.
+
+Two clarifying questions were asked before touching code, since both
+would have meant redoing work if guessed wrong: whether "Progress"
+reverting to semantic tones should touch Hero/Relationship Graph too
+(answer: no, only the completeness/authored-count sites), and whether
+the nav indicator should be one color for every studio or one per
+studio (answer: one Canon Blue whisper for all). Both were answered
+with the recommended option before implementation began.
+
+Verified: `tsc -b` clean (exit 0). Grepped clean for dead shadow
+tokens (`shadow-sm`/`-md`/`-lg`/`-card` no longer referenced anywhere
+outside their own removed declarations) and for orphaned `--character-
+accent` custom-property wiring after the Progress revert. `vite
+build` remains blocked by the pre-existing sandbox native-binary
+issue (documented since v0.29.0); `tsc -b` is this round's automated
+check, same as every release since.

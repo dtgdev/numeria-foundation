@@ -11,7 +11,9 @@ export type BadgeTone =
   | "brand"
   | "success"
   | "warning"
-  | "danger";
+  | "danger"
+  | "learning"
+  | "creative";
 
 interface BadgeProps
   extends HTMLAttributes<HTMLSpanElement> {

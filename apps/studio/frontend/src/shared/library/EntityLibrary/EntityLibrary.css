@@ -84,7 +84,7 @@
 .entity-library-card:hover {
   transform: translateY(-2px);
   border-color: var(--numeria-canon-blue);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .entity-library-card.selected {

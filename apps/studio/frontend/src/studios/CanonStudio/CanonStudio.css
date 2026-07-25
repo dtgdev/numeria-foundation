@@ -16,7 +16,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-lg);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .canon-studio-browser-header h2 {
@@ -73,7 +73,7 @@
 .canon-studio-card:hover {
   transform: translateY(-2px);
   border-color: var(--numeria-canon-blue);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .canon-studio-card.selected {
@@ -133,7 +133,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-lg);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .canon-studio-canvas-header h2 {
@@ -177,7 +177,7 @@
 .canon-neighbor-card:hover {
   transform: translateY(-2px);
   border-color: var(--numeria-canon-blue);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .canon-neighbor-card span {

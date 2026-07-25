@@ -87,7 +87,7 @@
   border-left: 3px solid var(--node-accent);
   border-radius: var(--numeria-radius-md);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-card);
+  box-shadow: var(--numeria-shadow-small);
   text-align: left;
   transition: box-shadow var(--numeria-transition-fast);
 }
@@ -111,7 +111,7 @@
 .graph-node-selected {
   border-color: var(--node-accent);
   background: color-mix(in srgb, var(--node-accent) 8%, white);
-  box-shadow: var(--numeria-shadow-md);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .react-flow__edge-text {

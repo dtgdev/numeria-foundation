@@ -11,7 +11,7 @@
 
   background: var(--numeria-surface);
 
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .forge-toolbar-search {

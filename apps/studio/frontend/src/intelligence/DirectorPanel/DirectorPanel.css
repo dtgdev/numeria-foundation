@@ -65,7 +65,7 @@
     var(--numeria-canon-blue);
   border-radius: 50%;
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .director-score-ring strong {

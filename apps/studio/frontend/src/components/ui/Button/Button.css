@@ -19,12 +19,15 @@
     box-shadow var(--numeria-transition-fast);
 }
 
+/* v0.56 -- "Apple-level, very subtle" motion: a tiny scale instead
+ * of a translate-based lift, on the shared 180-220ms ease-out
+ * transition tokens. */
 .numeria-button:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: scale(1.015);
 }
 
 .numeria-button:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.985);
 }
 
 .numeria-button:focus-visible {
@@ -37,22 +40,22 @@
   opacity: 0.5;
 }
 
-/* v0.55 -- "Buttons: Gray". Primary (including CTAs like "Forge
- * Relationship" and "Create Character") moved off Canon Blue onto a
- * solid neutral near-black fill -- the only remaining color in
- * Studio's buttons lives in the three explicitly character-colored
- * surfaces (Hero, Relationship Galaxy, Progress), not in generic
- * chrome like this. */
+/* v0.56 -- "Most buttons become neutral. Primary: White -> Gray
+ * border -> Tiny shadow." Softer than the v0.55 solid near-black
+ * fill: primary is now the same white surface as every other card
+ * in Studio, distinguished only by a firmer border, bolder text
+ * weight (inherited from .numeria-button's own font-weight), and
+ * --numeria-shadow-small -- the one shadow ordinary chrome gets. */
 .numeria-button-primary {
-  border-color: var(--numeria-text-primary);
-  background: var(--numeria-text-primary);
-  color: var(--numeria-text-inverse);
-  box-shadow: var(--numeria-shadow-sm);
+  border-color: var(--numeria-border-strong);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .numeria-button-primary:hover:not(:disabled) {
-  border-color: #000000;
-  background: #000000;
+  border-color: var(--numeria-text-primary);
+  background: var(--numeria-surface-soft);
 }
 
 .numeria-button-secondary {

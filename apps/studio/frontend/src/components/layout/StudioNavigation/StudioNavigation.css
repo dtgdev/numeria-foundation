@@ -1,9 +1,13 @@
 /**
  * v0.55 -- "Navigation: Silver". Flipped from the v0.53.2 dark navy
- * gradient rail (--numeria-surface-dark -> -dark-elevated, white/
- * inverse text) to a full light silver rail: --numeria-surface-silver
- * background, dark neutral text, and a gray (not Canon-Blue) active-
- * item highlight, matching the rest of this release's neutral chrome.
+ * gradient rail to a light rail with dark neutral text.
+ *
+ * v0.56 -- refined per a follow-up mockup: the rail's resting state
+ * is Living White (--numeria-background), not a silver gradient --
+ * Delta Silver only shows up as the hover/selected state, and the
+ * active item gets one small addition: a 3px Canon Blue indicator
+ * bar, "a whisper" of color on an otherwise fully neutral rail, not
+ * a colored background.
  */
 
 .studio-navigation {
@@ -12,12 +16,7 @@
   min-height: 100vh;
   padding: var(--numeria-space-4);
   border-right: 1px solid var(--numeria-border);
-  background:
-    linear-gradient(
-      180deg,
-      var(--numeria-surface-silver) 0%,
-      var(--numeria-surface-silver-elevated) 100%
-    );
+  background: var(--numeria-background);
   color: var(--numeria-text-primary);
 }
 
@@ -42,7 +41,7 @@
   color: var(--numeria-text-inverse);
   font-size: var(--numeria-font-size-md);
   font-weight: var(--numeria-font-weight-black);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .studio-navigation-header div {
@@ -78,6 +77,7 @@
 }
 
 .studio-navigation-item {
+  position: relative;
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
@@ -92,18 +92,31 @@
   transition:
     background var(--numeria-transition-fast),
     border-color var(--numeria-transition-fast),
-    transform var(--numeria-transition-fast) var(--numeria-ease-emphasized);
+    transform var(--numeria-transition-fast) var(--numeria-ease-standard);
 }
 
 .studio-navigation-item:hover {
-  transform: translateX(2px);
-  background: rgba(23, 23, 23, 0.06);
+  transform: scale(1.01);
+  background: var(--numeria-surface-silver);
 }
 
 .studio-navigation-item.active {
-  border-color: var(--numeria-border-strong);
-  background: var(--numeria-surface);
+  background: var(--numeria-surface-silver-elevated);
   color: var(--numeria-text-primary);
+}
+
+/* v0.56 -- "the blue is a whisper": one small, consistent indicator
+ * for every studio, not a per-section color. Absolutely positioned
+ * so it never shifts layout the way a visible border would. */
+.studio-navigation-item.active::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -1px;
+  width: 3px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-canon-blue);
 }
 
 .studio-navigation-icon {
@@ -120,7 +133,7 @@
 }
 
 .studio-navigation-item.active .studio-navigation-icon {
-  background: rgba(23, 23, 23, 0.08);
+  background: var(--numeria-surface);
   color: var(--numeria-text-primary);
 }
 

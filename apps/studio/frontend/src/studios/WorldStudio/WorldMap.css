@@ -5,7 +5,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-xl);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .numeria-world-map-header {
@@ -143,7 +143,7 @@
   background: rgba(255, 255, 255, 0.94);
   color: var(--numeria-text-primary);
   text-align: center;
-  box-shadow: var(--numeria-shadow-md);
+  box-shadow: var(--numeria-shadow-small);
   backdrop-filter: blur(12px);
   transition:
     transform var(--numeria-transition-normal),

@@ -34,6 +34,19 @@
   color: var(--numeria-danger-text);
 }
 
+/* v0.56 -- "Progress: completion is emotional." Learning (Canon
+ * Blue) and Creative (Limit Violet) complete the 5-way Progress
+ * palette alongside success/warning/danger above. */
+.numeria-badge-learning {
+  background: var(--numeria-learning-bg);
+  color: var(--numeria-learning-text);
+}
+
+.numeria-badge-creative {
+  background: var(--numeria-creative-bg);
+  color: var(--numeria-creative-text);
+}
+
 /* v0.55 -- "Progress: Character color". A tint/text pair derived at
  * render time from an arbitrary --badge-accent hex via color-mix(),
  * rather than a fixed tone -- so a Progress badge can render in any

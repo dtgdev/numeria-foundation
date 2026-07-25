@@ -14,7 +14,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-xl);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .character-studio-library h2 {
@@ -157,7 +157,7 @@
 }
 
 .character-animation-grid > .numeria-card:hover {
-  box-shadow: var(--numeria-shadow-md);
+  box-shadow: var(--numeria-shadow-small);
   transform: translateY(-2px);
 }
 
@@ -255,8 +255,12 @@
   font-size: var(--numeria-font-size-sm);
 }
 
+/* v0.56 -- "Progress: completion is emotional." Each authored field
+ * is its own small win, colored success green regardless of overall
+ * ratio (the ratio itself shows up as a tone on the Badge above,
+ * not here) -- reverted from the v0.55 character-accent treatment. */
 .character-completeness-present span {
-  color: var(--character-accent, var(--numeria-text-primary));
+  color: var(--numeria-success);
   font-weight: 900;
 }
 

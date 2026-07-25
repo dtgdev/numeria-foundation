@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 
 import type { CanonEntity, CanonRelationship } from "../../api";
 import { getRelationships } from "../../api";
@@ -70,15 +69,6 @@ export default function CharacterStudio({
       : characters.find((character) => character.id === selectedId) ??
         characters[0] ??
         null;
-
-  // v0.55 -- "Progress: Character color". One accent, computed once
-  // for the selected character, threaded through both the Profile
-  // Completeness checklist below and the per-character library
-  // cards in the sidebar (each of those computes its own, for its
-  // own character).
-  const selectedAccent = selectedCharacter
-    ? getCharacterAccent(selectedCharacter.id)
-    : null;
 
   // USES_SCENE (Lesson -> Scene) is fetched once, independent of which
   // character is selected -- there are only a handful in the whole
@@ -277,7 +267,16 @@ export default function CharacterStudio({
                       {readText(character, "role", "Canon Hero")}
                     </Badge>
 
-                    <Badge accentColor={charAccent}>
+                    <Badge
+                      tone={
+                        charCompleteness.authoredCount ===
+                        charCompleteness.totalCount
+                          ? "success"
+                          : charCompleteness.authoredCount === 0
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
                       {charCompleteness.authoredCount}/
                       {charCompleteness.totalCount}
                     </Badge>
@@ -320,16 +319,7 @@ export default function CharacterStudio({
               title="Profile Completeness"
               description="Which of this hero's profile fields are authored in the Canon, checked directly against the real data (not assumed)."
             >
-              <ul
-                className="character-completeness-list"
-                style={
-                  selectedAccent
-                    ? ({
-                        "--character-accent": selectedAccent,
-                      } as CSSProperties)
-                    : undefined
-                }
-              >
+              <ul className="character-completeness-list">
                 {completeness.fields.map((field) => (
                   <li
                     key={field.key}

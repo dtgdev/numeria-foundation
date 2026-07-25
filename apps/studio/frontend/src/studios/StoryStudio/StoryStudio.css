@@ -23,7 +23,7 @@
       #ffffff,
       #f3f5ff
     );
-  box-shadow: var(--numeria-shadow-md);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .story-forge-symbol {
@@ -39,7 +39,7 @@
       var(--numeria-discovery-purple)
     );
   font-size: 3.6rem;
-  box-shadow: var(--numeria-shadow-md);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .story-forge-hero h2 {

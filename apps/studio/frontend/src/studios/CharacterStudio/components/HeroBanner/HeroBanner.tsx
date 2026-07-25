@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { CanonEntity } from "../../../../api";
 
 import { Badge, Button, Icon } from "../../../../components/ui";
+import type { BadgeTone } from "../../../../components/ui";
 
 import { getCharacterAccent } from "../../../../theme/characterAccent";
 
@@ -42,6 +43,21 @@ function getInitials(name: string): string {
   return initials || "N";
 }
 
+function completenessTone(
+  authoredCount: number,
+  totalCount: number,
+): BadgeTone {
+  if (authoredCount === totalCount) {
+    return "success";
+  }
+
+  if (authoredCount === 0) {
+    return "danger";
+  }
+
+  return "warning";
+}
+
 /**
  * v0.53.2 -- "the dream UI". A ground-up rebuild of the Hero on the
  * new Living White / Canon Blue / Delta Silver palette: a light,
@@ -55,11 +71,19 @@ function getInitials(name: string): string {
  * (`#character-bonds`), just no longer duplicated as a Hero stat.
  *
  * v0.55 -- "Hero: Character color". The glow, the portrait-pending
- * gradient, the stat-tile hover highlight, and the authored-count
- * badge all now derive from this character's own generated accent
- * (theme/characterAccent.ts) via a `--character-accent` custom
- * property on the root section, instead of the fixed Canon-Blue/
- * Limit-Violet/Aurora-Cyan brand colors the v0.53.2 build hardcoded.
+ * gradient, and the stat-tile hover highlight all derive from this
+ * character's own generated accent (theme/characterAccent.ts) via a
+ * `--character-accent` custom property on the root section, instead
+ * of the fixed Canon-Blue/Limit-Violet/Aurora-Cyan brand colors the
+ * v0.53.2 build hardcoded.
+ *
+ * v0.56 -- "Progress: never blue, completion is emotional." The
+ * authored-count badge reverted off the character accent onto the
+ * 5-tone Progress palette: fully authored -> success (Probability
+ * Emerald), zero authored -> error (Soft Crimson), partial ->
+ * warning (Integral Gold). Hero itself is still character-colored --
+ * only the thing that's literally labeled "Progress" moved back to
+ * emotional/semantic tones.
  */
 export default function HeroBanner({
   character,
@@ -123,7 +147,7 @@ export default function HeroBanner({
                 .join(", ")}`
         }
       >
-        <Badge accentColor={accent}>
+        <Badge tone={completenessTone(authoredCount, totalCount)}>
           {authoredCount}/{totalCount} authored
         </Badge>
       </span>

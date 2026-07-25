@@ -16,7 +16,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-xl);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .artwork-studio-gallery-header {

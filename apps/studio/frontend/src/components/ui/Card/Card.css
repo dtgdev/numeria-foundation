@@ -2,7 +2,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-lg);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-card);
+  box-shadow: var(--numeria-shadow-small);
   transition:
     box-shadow var(--numeria-transition-normal) var(--numeria-ease-emphasized),
     border-color var(--numeria-transition-normal);

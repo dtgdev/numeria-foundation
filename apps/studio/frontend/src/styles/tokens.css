@@ -51,10 +51,28 @@
   --numeria-warning-border: #efd39f;
   --numeria-warning-text: #85550d;
 
-  --numeria-danger: #d54e45;
-  --numeria-danger-bg: #fff2f1;
-  --numeria-danger-border: #efc0bc;
-  --numeria-danger-text: #8d2821;
+  /* v0.56 -- "Error: Soft Crimson", softened from the earlier,
+   * harsher alarm-red so the 5-way Progress palette (Success/
+   * Learning/Creative/Warning/Error) reads as emotional register,
+   * not literal severity. */
+  --numeria-danger: #e2645d;
+  --numeria-danger-bg: #fdf1f0;
+  --numeria-danger-border: #f0c4c0;
+  --numeria-danger-text: #9a3a34;
+
+  /* v0.56 -- "Progress: completion is emotional." Two new tones
+   * completing the 5-way Progress palette (Success=Emerald above,
+   * Warning=Gold above, Error=Crimson above): Learning reuses Canon
+   * Blue's existing bg/dark tokens, Creative reuses Limit Violet's --
+   * both already existed as brand colors, just not yet exposed as a
+   * Badge tone. */
+  --numeria-learning-bg: var(--numeria-canon-blue-soft);
+  --numeria-learning-border: #c7d6ff;
+  --numeria-learning-text: var(--numeria-canon-blue-dark);
+
+  --numeria-creative-bg: var(--numeria-discovery-purple-soft);
+  --numeria-creative-border: #d7c9ff;
+  --numeria-creative-text: #5b3fd1;
 
   --numeria-info: #3f7dd9;
   --numeria-info-bg: #eef5ff;
@@ -168,33 +186,32 @@
    * sits below md/lg) instead of every component picking its own
    * one-off shadow value.
    * ------------------------------------------------------------- */
-  /* v0.55 -- Cards asked for "white + tiny shadow": shadow-card
-   * shrunk from a soft 24px-blur elevation down to a barely-there
-   * 6px one, and every other shadow step lost its blue tint in favor
-   * of a true neutral black, matching the rest of this release's
-   * chrome. --numeria-shadow-focus also moved off Canon Blue since
-   * all interactive chrome (buttons, inputs) is gray now. */
-  --numeria-shadow-card: 0 1px 2px rgba(20, 20, 23, 0.04),
-    0 1px 6px rgba(20, 20, 23, 0.05);
+  /* v0.56 -- "Only two." The v0.55 four-step elevation scale
+   * (card/sm/md/lg) collapses into exactly two shadows: Small for
+   * every ordinary surface (cards, buttons, chips, dialogs, the nav
+   * rail) and Hero, reserved for the one component it's named after
+   * (HeroBanner.css). --numeria-shadow-focus is a focus ring, not an
+   * elevation shadow, so it stays a separate concept. */
+  --numeria-shadow-small: 0 2px 8px rgba(20, 20, 23, 0.08);
 
-  --numeria-shadow-sm: 0 8px 20px rgba(20, 20, 23, 0.08);
-
-  --numeria-shadow-md: 0 14px 40px rgba(20, 20, 23, 0.1);
-
-  --numeria-shadow-lg: 0 30px 90px rgba(10, 10, 12, 0.34);
+  --numeria-shadow-hero: 0 16px 48px rgba(20, 20, 23, 0.16);
 
   --numeria-shadow-focus: 0 0 0 3px rgba(23, 23, 23, 0.22);
 
   /* ---------------------------------------------------------------
-   * Motion -- durations plus two easing curves. "emphasized" is the
-   * Apple-ish decelerate curve (fast start, gentle settle) for
-   * anything that should feel alive rather than mechanical: hover
-   * lifts, expand/collapse, entrance transitions.
+   * Motion -- v0.56 "Apple-level, very subtle": every interactive
+   * transition now resolves to something in the 180-220ms band on a
+   * true ease-out curve (fast start, no bounce, settles quickly)
+   * instead of the earlier 160/240/360ms spread. "emphasized" is
+   * kept as the one exception for expand/collapse-style motion that
+   * benefits from a gentler decelerate tail (the Relationship Graph
+   * canvas height animation, hover lifts that still want a little
+   * life to them).
    * ------------------------------------------------------------- */
-  --numeria-transition-fast: 160ms ease;
-  --numeria-transition-normal: 240ms ease;
-  --numeria-transition-slow: 360ms ease;
-  --numeria-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --numeria-transition-fast: 200ms cubic-bezier(0, 0, 0.2, 1);
+  --numeria-transition-normal: 220ms cubic-bezier(0, 0, 0.2, 1);
+  --numeria-transition-slow: 320ms cubic-bezier(0, 0, 0.2, 1);
+  --numeria-ease-standard: cubic-bezier(0, 0, 0.2, 1);
   --numeria-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ---------------------------------------------------------------

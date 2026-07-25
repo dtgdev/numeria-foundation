@@ -13,7 +13,7 @@
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-lg);
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 .build-studio-header h2 {
@@ -216,7 +216,7 @@
   border: 2px solid var(--numeria-border);
   border-radius: 13px;
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
   text-align: center;
 }
 
@@ -522,7 +522,7 @@
   border: 2px solid var(--numeria-border);
   border-radius: 10px;
   background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-sm);
+  box-shadow: var(--numeria-shadow-small);
   text-align: center;
 }
 
