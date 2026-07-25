@@ -697,6 +697,15 @@ deferred, and a real, separately pip-installable reference extension
 end to end. Default behavior (no extensions installed or passed) is
 unchanged from every prior version.
 
+v0.39.0 -- "Plugin API v1": `CompilerStage`, `CanonValidator`,
+`Publisher`, `Artifact`/`ArtifactDefinition`/`ArtifactRegistry`, and
+`Extension`/`ExtensionContext`/`HookPoint` are now formally frozen and
+re-exported from a single blessed import surface,
+`numeria_forge.api` -- see `docs/architecture/PLUGIN_API.md` for the
+full contract and its change policy. Nothing above changed behavior;
+this only adds a documented, tested compatibility promise on top of
+interfaces that already existed.
+
 ## The `build/` output layout
 
 ```

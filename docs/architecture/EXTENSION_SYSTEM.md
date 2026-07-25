@@ -224,6 +224,16 @@ An extension's `register()` can also call
 pre-v0.28.0 `ForgeRegistries` capabilities) -- this version didn't
 change those, only added `register_compiler_hook`'s real wiring.
 
+## Related: Plugin API v1 (v0.39.0)
+
+`Extension` and `ExtensionContext`, along with `HookPoint`, are now
+part of the frozen `numeria_forge.api` surface -- re-exported there
+unchanged, alongside `CompilerStage`, `CanonValidator`, `Publisher`,
+and the artifact-generation types. See
+`docs/architecture/PLUGIN_API.md` for the compatibility contract and
+change policy this adds on top of everything below, which is
+otherwise unchanged by that version.
+
 ## What's deferred
 
 - **The legacy six `HookPoint`s remain unwired.** The per-`manifest.yaml`
