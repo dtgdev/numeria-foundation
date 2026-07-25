@@ -32,3 +32,32 @@ learning_objectives:
 
 previous_scene:
   NUM-SCN-000004
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Careful satisfaction -- the pleasure of doing something properly and
+  watching it pay off.
+dialogue_objective: >
+  Derivative must state the comparison precisely enough (an earlier height, a
+  later height, the difference between them) that the Book of Change accepts
+  it as real evidence.
+visual_action: >
+  Derivative marks the sunflower's earlier height on a stake, then measures
+  its current height against it, and speaks the difference aloud as the Book's
+  page begins to fill with ink.
+animation_cues:
+  - Measuring stake gets a subtle glow at the exact height markers
+  - Ink spreads across the Book's page in sync with Derivative's spoken numbers
+  - Hold on the completed page before cutting away, letting the achievement land
+misconception_addressed: >
+  Shows that 'measuring' means comparing two specific points, not just
+  estimating -- addresses the temptation to eyeball a change rather than pin
+  down before-and-after values.
+transition_to_lesson: >
+  Gives Lesson 1's worksheet its evidentiary model: state the before, state
+  the after, state the difference -- exactly the structure the worksheet items
+  ask learners to follow.
+video_adaptation: >
+  0:00-0:20 the measuring stake and marks; 0:20-0:45 Derivative speaking the
+  numbers as ink fills the page; 0:45-0:55 the completed page, held for
+  emphasis.

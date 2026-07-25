@@ -50,8 +50,9 @@ Publish Knowledge Graph      (PublishKnowledgeGraphStage, v0.17.0 --
     |
     v
 Generate Missing Assets      (GenerateMissingAssetsStage, v0.15.0 --
-                             renders readme/character_card directly
-                             from every Canon entity)
+                             renders readme/character_card/
+                             scene_production_card directly from
+                             every Canon entity)
     |
     v
 Compile Lessons              (CompileLessonsStage, v0.20.0 -- resolves
@@ -164,8 +165,9 @@ Concretely, `FoundationCompiler.compile` does this:
    `build/reports/diagnostics.md` explains why).
    **Only a valid, acyclic Canon proceeds to generation.**
 10. Otherwise: run `GenerateMissingAssetsStage` — renders `readme` (and
-    `character_card` for Characters) directly from every non-relationship
-    Canon entity into `context.generated_assets`.
+    `character_card` for Characters, `scene_production_card` for Scenes)
+    directly from every non-relationship Canon entity into
+    `context.generated_assets`.
 11. Run `CompileLessonsStage` (v0.20.0) — resolves every Lesson
     entity's dependency graph (Concept, LearningObjective, Scenes,
     Characters, Activities, Assessments, prerequisite Concepts) via
@@ -454,6 +456,8 @@ For every entity returned that isn't skipped:
 
 - Always renders the builtin `readme` artifact.
 - Characters additionally get `character_card`.
+- Scenes additionally get `scene_production_card` (v0.46.0 -- "Story
+  Experience Expansion").
 - The template context is a plain dict, not the entity's raw data —
   `{"id", "type", "title", "slug"}` for every entity type (`title`
   falls back to `name` then `id`, and `slug` falls back to `id`, so
@@ -471,13 +475,30 @@ For every entity returned that isn't skipped:
   keys, and Jinja templates simply don't look at keys they don't
   reference, so the richer view is harmless for it. See
   `_entity_view` in `generate_missing_assets.py`.
-- Only the `readme`/`character_card` templates
+- As of v0.46.0 ("Story Experience Expansion"), Scene entities
+  similarly get a richer view: seven hand-authored production fields
+  (emotional_beat, dialogue_objective, visual_action, animation_cues,
+  misconception_addressed, transition_to_lesson, video_adaptation)
+  read directly off the Scene's own Canon data, plus three
+  graph-resolved fields -- characters_present, concepts_taught, and
+  setting -- read via `context.knowledge_model.query.related()` off
+  the FEATURES_CHARACTER/INTRODUCES_CONCEPT/OCCURS_AT relationships
+  every Scene already carries (the same `KnowledgeQuery` surface
+  `lessons/resolver.py` uses, not a new graph traversal), plus the
+  Lesson that `USES_SCENE` this Scene (incoming direction), if any.
+  `_entity_view` now takes an optional `query: KnowledgeQuery | None`
+  parameter for this reason -- `execute()` always passes
+  `context.knowledge_model.query`; the parameter defaults to `None`
+  only so the function stays easy to call without a full compiler
+  context. `readme` and `character_card` are unaffected for the same
+  reason as above.
+- Only the `readme`/`character_card`/`scene_production_card` templates
   (`domain.artifacts.create_builtin_registry`) are rendered here —
   this stage has no Lesson-specific output of its own. As of v0.20.0,
   `CompileLessonsStage` (below) runs immediately after this one and
   adds the dedicated `lesson_body`/`teacher_guide` templates for
-  Lesson entities specifically; Story and Assessment still have no
-  dedicated template.
+  Lesson entities specifically; Assessment still has no dedicated
+  template.
 - **v0.20.0 packaging fix:** templates now ship inside the installed
   package (`numeria_forge/templates/`, declared as package data in
   `pyproject.toml`) and are located via `importlib.resources`

@@ -28,3 +28,33 @@ learning_objectives:
 
 previous_scene:
   NUM-SCN-000003
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Quiet, focused discovery -- the first real 'aha' of the story, small in
+  scale but genuine.
+dialogue_objective: >
+  Delta must redirect Derivative from a vague observation ('something looks
+  different') toward a specific, comparable claim ('this one is taller than
+  before').
+visual_action: >
+  Derivative crouches beside a row of sunflowers, then stops at one that
+  stands visibly above the rest; Delta crouches beside him and asks him to
+  describe exactly what he sees now versus what he remembers.
+animation_cues:
+  - Rack focus from the row of sunflowers to the one standing taller
+  - Derivative's hand hovers near the tall sunflower without touching it
+  - Match cut between Derivative's memory (flashback, desaturated) and the present (full color)
+misconception_addressed: >
+  Targets the exact misconception Lesson 1's teacher notes flag: change isn't
+  automatically 'something got bigger' -- this scene deliberately frames it as
+  a comparison between two specific moments in time, which also makes room for
+  decrease later.
+transition_to_lesson: >
+  This is the direct story hook for Lesson 1's worksheet item about the plant
+  growing from 3 to 5 inches -- the sunflower comparison is the same reasoning
+  move in narrative form.
+video_adaptation: >
+  0:00-0:15 wide shot of the sunflower row; 0:15-0:40 rack focus and
+  Derivative's realization; 0:40-0:55 Delta's prompting question, ending on
+  Derivative's answer.

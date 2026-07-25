@@ -26,3 +26,31 @@ learning_objectives:
 
 previous_scene:
   NUM-SCN-000001
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Wonder tipping into stakes -- what began as a gentle challenge now feels
+  like it might actually matter.
+dialogue_objective: >
+  Delta must reveal the Silver Delta's rule (it glows for real change) clearly
+  enough that the audience understands the test Derivative is about to be
+  measured against.
+visual_action: >
+  Delta lifts the pendant from beneath her collar; it catches the light but
+  stays dark until she finishes speaking, then flickers once, deliberately, as
+  a promise rather than proof.
+animation_cues:
+  - Pendant reveal is a slow reveal, not a flash -- withhold the glow
+  - Single flicker on Delta's closing line, then cut to black
+  - Camera holds tight on the pendant, not on the characters, during the reveal
+misconception_addressed: >
+  Prevents the assumption that the pendant is a magic answer key -- it only
+  responds to genuine, explained change, not to guessing or to anything that
+  merely looks impressive.
+transition_to_lesson: >
+  Sets up the stakes for Lesson 1's worksheet: learners now know that 'change'
+  has to be explained, not just pointed at, before it counts.
+video_adaptation: >
+  0:00-0:15 pendant reveal in close-up; 0:15-0:40 Delta's explanation as
+  voiceover over a slow orbit shot of the pendant; 0:40-0:50 single flicker,
+  hard cut to black.

@@ -21,3 +21,32 @@ location:
 learning_objectives:
 - NUM-LO-000004
 previous_scene: NUM-SCN-000016
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Expansive delight -- the idea suddenly feels bigger than the harbor,
+  applicable everywhere Derivative looks.
+dialogue_objective: >
+  Captain Integral must generalize the slicing idea beyond water flow, showing
+  Derivative that the same accumulation reasoning explains a ship's hull built
+  plank by plank.
+visual_action: >
+  In the shipyard, workers fit planks one at a time onto a hull's frame;
+  Captain Integral gestures between the growing hull and the earlier water-
+  flow chart, drawing a visible parallel between the two accumulations.
+animation_cues:
+  - Planks attach to the hull in a steady rhythm, echoing the earlier slice-by-slice pacing
+  - Split-screen or wipe transition connects the hull's growth to the earlier flow chart
+  - Wide shot of the finished ship alongside the completed chart, visually equating the two
+misconception_addressed: >
+  Prevents the idea that accumulation is a one-off trick specific to water
+  flow -- generalizing it to shipbuilding shows the pattern applies anywhere
+  small pieces build toward a whole.
+transition_to_lesson: >
+  Gives Lesson 4's worksheet a second real-world grounding example (beyond
+  rainfall) for teachers who want to extend the 'add up the small pieces'
+  activity into a new context.
+video_adaptation: >
+  0:00-0:20 planks attaching to the hull in rhythm; 0:20-0:40 the wipe
+  transition linking hull and chart; 0:40-0:55 the finished ship beside the
+  completed chart, held for parallel emphasis.

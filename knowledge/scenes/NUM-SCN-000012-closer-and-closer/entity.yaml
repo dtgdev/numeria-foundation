@@ -21,3 +21,32 @@ location:
 learning_objectives:
 - NUM-LO-000003
 previous_scene: NUM-SCN-000011
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Meditative persistence -- each step is small, but repetition builds a quiet,
+  growing certainty.
+dialogue_objective: >
+  Lady Limit must get Derivative to state out loud what value the walk is
+  heading toward, even though he never technically reaches it -- proving the
+  destination is knowable without arrival.
+visual_action: >
+  Derivative walks halfway to the landmark, stops, walks half of the remaining
+  distance, and repeats; each step is visibly smaller than the last, forming a
+  shrinking sequence of footprints.
+animation_cues:
+  - Each successive step is animated at exactly half the distance and half the duration of the last
+  - Footprints left behind form a visible, shrinking sequence in the dust
+  - Camera holds a fixed frame on the landmark throughout, letting Derivative's steps shrink toward it without ever touching it
+misconception_addressed: >
+  This is the physical demonstration Lesson 3's teacher notes call out by name
+  -- it directly rehearses the idea that 'never arriving' does not mean 'the
+  destination doesn't matter,' since Derivative can name it precisely.
+transition_to_lesson: >
+  Feeds Lesson 3's worksheet instructions verbatim: 'walk halfway to a wall,
+  then half of what's left' -- this scene is the story version of the exact
+  classroom activity learners are asked to perform before answering questions.
+video_adaptation: >
+  0:00-0:30 the shrinking-step walk in a single unbroken shot, sped up
+  slightly toward the end; 0:30-0:50 Derivative naming the destination aloud,
+  landmark glowing softly; freeze frame on his final footprint.

@@ -23,3 +23,33 @@ location:
 
 learning_objectives:
   - NUM-LO-000001
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Curiosity meeting invitation -- Derivative is alert and a little unsure of
+  himself, and Delta's calm confidence makes the unfamiliar feel safe to
+  explore.
+dialogue_objective: >
+  Delta must convince Derivative that noticing is itself a skill worth taking
+  seriously, without yet naming any vocabulary or math -- the scene earns
+  permission to look closely before it teaches anything.
+visual_action: >
+  Derivative stands at the edge of the Observatory of Change, scanning the
+  garden with visible effort; Delta steps out of shadow, unhurried, and
+  gestures for him to look again, slower this time.
+animation_cues:
+  - Slow push-in on Derivative's eyes as he re-scans the garden
+  - Delta's entrance is a single unhurried step, no flourish
+  - Hold on a beat of silence before Delta's first line lands
+misconception_addressed: >
+  Establishes, before any content is taught, that 'noticing' is not the same
+  as 'seeing' -- Derivative has looked at the garden before without
+  registering anything worth naming.
+transition_to_lesson: >
+  This is the cold open Lesson 1 (Noticing Change) hooks its worksheet on --
+  learners meet Derivative at the exact moment he hasn't yet learned to
+  notice, so the lesson can start from the same blank slate.
+video_adaptation: >
+  0:00-0:10 establishing shot of the Observatory; 0:10-0:35 Derivative
+  scanning, Delta's entrance; 0:35-0:55 Delta's challenge line delivered
+  direct to camera; end on a title card reading 'Can you notice it too?'

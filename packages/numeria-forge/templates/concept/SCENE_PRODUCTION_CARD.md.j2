@@ -1,0 +1,94 @@
+# {{ entity.title }} — Scene Production Card
+
+## Identity
+
+- **Scene:** {{ entity.title }}
+- **Type:** {{ entity.type }}
+- **ID:** `{{ entity.id }}`
+- **Slug:** `{{ entity.slug }}`
+
+{% if entity.summary is defined and entity.summary %}
+## Scene Summary
+
+{{ entity.summary }}
+{% endif %}
+
+## Characters Present
+
+{% if entity.characters_present is defined and entity.characters_present %}
+{% for character in entity.characters_present %}
+- {{ character.name }} (`{{ character.id }}`)
+{% endfor %}
+{% else %}
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+## Concepts Taught
+
+{% if entity.concepts_taught is defined and entity.concepts_taught %}
+{% for concept in entity.concepts_taught %}
+- {{ concept.name }} (`{{ concept.id }}`)
+{% endfor %}
+{% else %}
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+## Setting
+
+{% if entity.setting is defined and entity.setting %}
+{{ entity.setting.name }} (`{{ entity.setting.id }}`)
+{% else %}
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+{% if entity.emotional_beat is defined and entity.emotional_beat %}
+## Emotional Beat
+
+{{ entity.emotional_beat }}
+{% endif %}
+
+{% if entity.dialogue_objective is defined and entity.dialogue_objective %}
+## Dialogue Objective
+
+{{ entity.dialogue_objective }}
+{% endif %}
+
+{% if entity.visual_action is defined and entity.visual_action %}
+## Visual Action
+
+{{ entity.visual_action }}
+{% endif %}
+
+{% if entity.animation_cues is defined and entity.animation_cues %}
+## Animation Cues
+
+{% for cue in entity.animation_cues %}
+- {{ cue }}
+{% endfor %}
+{% endif %}
+
+{% if entity.misconception_addressed is defined and entity.misconception_addressed %}
+## Misconception Addressed
+
+{{ entity.misconception_addressed }}
+{% endif %}
+
+{% set has_transition = (entity.transition_to_lesson is defined and entity.transition_to_lesson)
+   or (entity.lesson is defined and entity.lesson) %}
+{% if has_transition %}
+## Transition to Lesson
+
+{% if entity.lesson is defined and entity.lesson %}
+**Lesson:** {{ entity.lesson.name }} (`{{ entity.lesson.id }}`)
+
+{% endif %}
+{% if entity.transition_to_lesson is defined and entity.transition_to_lesson %}
+{{ entity.transition_to_lesson }}
+{% endif %}
+{% endif %}
+
+{% if entity.video_adaptation is defined and entity.video_adaptation %}
+## Short-Form Video Adaptation
+
+{{ entity.video_adaptation }}
+{% endif %}

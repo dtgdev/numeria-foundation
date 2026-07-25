@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from numeria_forge.compiler import CompilerContext
 from numeria_forge.compiler.stages import (
@@ -338,3 +339,220 @@ def test_readme_is_unaffected_by_character_view_enrichment(tmp_path: Path) -> No
     assert "Derivative" in readme.content
     assert "Animation Canon" not in readme.content
     assert "Quick, purposeful bursts" not in readme.content
+
+
+# v0.46.0 -- "Story Experience Expansion".
+
+
+def _write_relationship(
+    directory: Path,
+    *,
+    rel_id: str,
+    rel_type: str,
+    source_id: str,
+    source_type: str,
+    target_id: str,
+    target_type: str,
+) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "entity.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "id": rel_id,
+                "type": rel_type,
+                "status": "CANON",
+                "version": "1.0.0",
+                "source": {"id": source_id, "type": source_type},
+                "target": {"id": target_id, "type": target_type},
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+
+def _write_scene_production_fixture(root: Path) -> None:
+    """A Scene with two Characters, a Concept, a Location, and a Lesson
+    that USES_SCENE it -- one of every relationship
+    `scene_production_card` resolves, plus the Scene's own
+    hand-authored production fields."""
+
+    write_entity(
+        root / "characters" / "NUM-CHR-000001-derivative",
+        id="NUM-CHR-000001", type="Character", status="CANON",
+        version="1.0.0", name="Derivative",
+    )
+    write_entity(
+        root / "characters" / "NUM-CHR-000002-delta",
+        id="NUM-CHR-000002", type="Character", status="CANON",
+        version="1.0.0", name="Delta",
+    )
+    write_entity(
+        root / "concepts" / "NUM-CON-000002-change",
+        id="NUM-CON-000002", type="Concept", status="CANON",
+        version="1.0.0", name="Change",
+    )
+    write_entity(
+        root / "locations" / "NUM-LOC-000001-observatory",
+        id="NUM-LOC-000001", type="Location", status="CANON",
+        version="1.0.0", name="Observatory of Change",
+    )
+    write_entity(
+        root / "lessons" / "NUM-LESSON-000001",
+        id="NUM-LESSON-000001", type="Lesson", status="CANON",
+        version="1.0.0", name="Noticing Change",
+    )
+
+    scene_dir = root / "scenes" / "NUM-SCN-000001-derivative-meets-delta"
+    scene_dir.mkdir(parents=True, exist_ok=True)
+    (scene_dir / "entity.yaml").write_text(
+        """
+id: NUM-SCN-000001
+type: Scene
+status: CANON
+version: "1.0.0"
+name: Derivative Meets Delta
+slug: derivative-meets-delta
+summary: Derivative first encounters Delta.
+emotional_beat: Curiosity meeting invitation.
+dialogue_objective: Delta must earn Derivative's trust.
+visual_action: Derivative scans the garden as Delta steps forward.
+animation_cues:
+  - Slow push-in on Derivative's eyes.
+misconception_addressed: Noticing is not the same as seeing.
+transition_to_lesson: Hooks Lesson 1's worksheet.
+video_adaptation: 0:00-0:55 cold open at the Observatory.
+""".strip(),
+        encoding="utf-8",
+    )
+
+    _write_relationship(
+        root / "relationships" / "REL-001",
+        rel_id="REL-001", rel_type="FEATURES_CHARACTER",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-CHR-000001", target_type="Character",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-002",
+        rel_id="REL-002", rel_type="FEATURES_CHARACTER",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-CHR-000002", target_type="Character",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-003",
+        rel_id="REL-003", rel_type="INTRODUCES_CONCEPT",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-CON-000002", target_type="Concept",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-004",
+        rel_id="REL-004", rel_type="OCCURS_AT",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-LOC-000001", target_type="Location",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-005",
+        rel_id="REL-005", rel_type="USES_SCENE",
+        source_id="NUM-LESSON-000001", source_type="Lesson",
+        target_id="NUM-SCN-000001", target_type="Scene",
+    )
+
+
+def test_scenes_also_get_a_scene_production_card(tmp_path: Path) -> None:
+    write_entity(
+        tmp_path / "scenes" / "NUM-SCN-000099",
+        id="NUM-SCN-000099", type="Scene", status="CANON",
+        version="1.0.0", name="A Bare Scene",
+    )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    destinations = {a.destination.name for a in context.generated_assets}
+    assert destinations == {"README.md", "SCENE_PRODUCTION_CARD.md"}
+
+
+def test_scene_production_card_resolves_graph_and_hand_authored_fields(
+    tmp_path: Path,
+) -> None:
+    _write_scene_production_fixture(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "SCENE_PRODUCTION_CARD.md"
+    )
+
+    # Graph-resolved fields (characters, concepts, setting, lesson).
+    assert "Derivative" in card.content
+    assert "Delta" in card.content
+    assert "Change" in card.content
+    assert "Observatory of Change" in card.content
+    assert "Noticing Change" in card.content
+    assert "NUM-LESSON-000001" in card.content
+
+    # Hand-authored production fields.
+    assert "Curiosity meeting invitation." in card.content
+    assert "Delta must earn Derivative's trust." in card.content
+    assert "Slow push-in on Derivative's eyes." in card.content
+    assert "Noticing is not the same as seeing." in card.content
+    assert "Hooks Lesson 1's worksheet." in card.content
+    assert "cold open at the Observatory." in card.content
+
+
+def test_scene_production_card_falls_back_gracefully_when_bare(
+    tmp_path: Path,
+) -> None:
+    # No relationships, no hand-authored fields -- must not raise, and
+    # must show the "not yet resolved" fallbacks rather than empty
+    # sections claiming data that doesn't exist.
+    write_entity(
+        tmp_path / "scenes" / "NUM-SCN-000099",
+        id="NUM-SCN-000099", type="Scene", status="CANON",
+        version="1.0.0", name="A Bare Scene",
+    )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "SCENE_PRODUCTION_CARD.md"
+    )
+    assert card.content.count("_Not yet resolved in the Canon graph._") == 3
+    assert "Emotional Beat" not in card.content
+    assert "Animation Cues" not in card.content
+    assert "Transition to Lesson" not in card.content
+
+
+def test_readme_is_unaffected_by_scene_view_enrichment(tmp_path: Path) -> None:
+    _write_scene_production_fixture(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    readme = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "README.md" and "scene" in a.destination.parts
+    )
+    assert "Derivative Meets Delta" in readme.content
+    assert "Emotional Beat" not in readme.content
+    assert "Curiosity meeting invitation" not in readme.content
+

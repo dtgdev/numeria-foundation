@@ -26,3 +26,34 @@ location:
 learning_objectives:
 - NUM-LO-000002
 previous_scene: NUM-SCN-000009
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Triumphant clarity -- the pieces click into place and the 'mystery'
+  dissolves into understanding.
+dialogue_objective: >
+  Derivative must narrate the solution himself, connecting Function's rule,
+  Variable's shifting values, and Constant's steadiness into one coherent
+  explanation, proving he's internalized it rather than just watched it
+  happen.
+visual_action: >
+  In the Bridgeworks control tower, Derivative gestures at a wall of levers
+  and dials representing the bridge's workings, tracing the connections
+  between Function, Variable, and Constant as he explains the case's
+  resolution.
+animation_cues:
+  - Wide shot of the control tower revealing the full mechanism at once
+  - Derivative's tracing gesture leaves glowing connective lines between the three characters' symbols
+  - Final shot pulls back through the tower window to the bridge below, now calm
+misconception_addressed: >
+  Closes the loop on the misconception a rule must look like a formula -- the
+  resolution explicitly names Function's rule, Variable's freedom, and
+  Constant's steadiness as three parts of one ordinary, reliable system.
+transition_to_lesson: >
+  Wraps Book 2's arc and hands directly to Lesson 2's worksheet, giving
+  learners the full vocabulary (rule, input, output, reliable) they need
+  before judging the everyday examples on their own.
+video_adaptation: >
+  0:00-0:20 the control tower reveal; 0:20-0:45 Derivative's gesture-and-
+  explain with glowing connective lines; 0:45-0:55 pull-back to the calm
+  bridge, case closed.

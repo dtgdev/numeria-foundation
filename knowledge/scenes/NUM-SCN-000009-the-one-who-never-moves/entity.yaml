@@ -26,3 +26,31 @@ location:
 learning_objectives:
 - NUM-LO-000002
 previous_scene: NUM-SCN-000008
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  A settling calm after Variable's chaos -- relief in finding something that
+  simply doesn't move.
+dialogue_objective: >
+  Constant must explain, without sounding boring, why staying the same is
+  exactly what makes it possible to notice what else is moving.
+visual_action: >
+  Amid the bridge's shifting traffic, Derivative's attention snags on one
+  length of railing that never changes; Constant stands beside it, unmoving,
+  as everything else streams past in motion blur.
+animation_cues:
+  - Everything in the frame is in motion blur except Constant and the railing, held pin-sharp
+  - Derivative's eye-line is drawn deliberately toward the one static element
+  - Cut to the Book of Change opening briefly to confirm the observation, then closing
+misconception_addressed: >
+  Counters the idea that only changing things are mathematically interesting
+  -- shows that a fixed reference point is what makes change measurable at
+  all, seeding later understanding of constants in a rule.
+transition_to_lesson: >
+  Feeds Lesson 2's teacher notes directly: 'Constant's role in Scene 9 shows
+  that not everything has to move for a rule to work' -- this scene is the
+  story evidence behind that teaching point.
+video_adaptation: >
+  0:00-0:15 motion-blur bridge traffic with the static railing cutting through
+  it; 0:15-0:40 Constant's explanation, shot in a still, locked-off frame;
+  0:40-0:50 the Book confirming beat.

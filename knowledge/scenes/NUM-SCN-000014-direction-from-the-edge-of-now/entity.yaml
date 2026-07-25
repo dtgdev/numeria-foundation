@@ -25,3 +25,33 @@ location:
 learning_objectives:
 - NUM-LO-000003
 previous_scene: NUM-SCN-000013
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Reflective self-recognition -- Derivative realizes the story has been about
+  him all along.
+dialogue_objective: >
+  Derivative must connect his own instinct for catching the exact moment
+  something changes to Tangent's single perfect touch, and trace that back to
+  Lady Limit's approaching idea -- naming the chain of reasoning himself.
+visual_action: >
+  Derivative stands at the Horizon Overlook once more, reviewing the case in
+  his mind; ghostly echoes of Lady Limit's road and Tangent's freeze-frame
+  line appear briefly around him as he narrates the connection.
+animation_cues:
+  - Ghostly translucent replays of Scene 12's steps and Scene 13's line overlay the present frame
+  - Derivative's own outline gets a faint tangent-line glow as he makes the connection to himself
+  - Final wide shot of the Overlook at a calmer hour, case closed
+misconception_addressed: >
+  Resolves the arc's central misconception by having Derivative state it in
+  his own words: getting infinitely close isn't a lesser substitute for
+  arriving -- it's the actual mechanism behind his own power to catch
+  instantaneous change.
+transition_to_lesson: >
+  Closes Book 3 and hands off to Lesson 3's worksheet with the full intuition
+  in place, so learners answering the halfway-walk questions understand why
+  the exercise matters, not just how to do it.
+video_adaptation: >
+  0:00-0:25 ghostly replay overlays as Derivative narrates; 0:25-0:45 the
+  tangent-line glow moment on Derivative himself; end on the calm wide shot of
+  the Overlook.

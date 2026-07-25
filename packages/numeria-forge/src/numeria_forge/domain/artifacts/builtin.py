@@ -25,6 +25,16 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.46.0 -- Story Experience Expansion.
+    registry.register(
+        ArtifactDefinition(
+            name="scene_production_card",
+            template="concept/SCENE_PRODUCTION_CARD.md.j2",
+            media_type="text/markdown",
+            default_destination="SCENE_PRODUCTION_CARD.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

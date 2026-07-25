@@ -21,3 +21,33 @@ location:
   id: NUM-LOC-000002
 learning_objectives:
 - NUM-LO-000002
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Skeptical intrigue -- a claim that sounds like magic, met with a hero who
+  wants to debunk it and instead finds something more interesting than magic.
+dialogue_objective: >
+  Function must dismantle the 'magic bridge' framing and replace it with a
+  plain, checkable claim: one dependable rule, one input, one output, every
+  time.
+visual_action: >
+  Derivative and Delta approach a bridge shrouded in local rumor; Function
+  meets them partway across and walks the bridge's length as she explains,
+  each footstep landing on an identical plank.
+animation_cues:
+  - Establishing shot of the bridge with townsfolk murmuring rumors in the background
+  - Function's footsteps land in a steady, identical rhythm as she walks and talks
+  - Close-up on a single plank glowing briefly as her rule is stated
+misconception_addressed: >
+  Sets up the misconception Lesson 2's teacher notes name directly: that a
+  'rule' must be a math formula. Function's bridge behaves like a rule before
+  any equation appears, priming the everyday-rules framing (vending machine,
+  lining up by height) the lesson uses.
+transition_to_lesson: >
+  This is Lesson 2's primary anchor scene -- the whole 'reliable rule'
+  vocabulary the lesson introduces starts here, before input/output notation
+  is ever mentioned.
+video_adaptation: >
+  0:00-0:15 bridge establishing shot with rumor voiceover; 0:15-0:45
+  Function's walk-and-explain; 0:45-0:55 the glowing-plank beat, ending on her
+  line about one rule.

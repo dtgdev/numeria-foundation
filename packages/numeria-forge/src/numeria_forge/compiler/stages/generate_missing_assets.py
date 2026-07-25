@@ -6,9 +6,10 @@ ever produces output for hand-authored `packages/*/manifest.yaml`
 files, which use a completely different identity scheme
 (`numeria:type:slug`) than the real Canon's `NUM-XXX-000001` entities
 under `knowledge/`. This stage renders a default artifact set --
-`readme`, plus `character_card` for Characters -- directly from each
-Canon entity's own data, so the real Canon produces build output
-without requiring every entity to also have a hand-authored manifest.
+`readme`, plus `character_card` for Characters and
+`scene_production_card` for Scenes -- directly from each Canon
+entity's own data, so the real Canon produces build output without
+requiring every entity to also have a hand-authored manifest.
 
 Deliberately simple: only the two builtin artifact templates that
 already exist (`domain.artifacts.create_builtin_registry`) are
@@ -53,6 +54,7 @@ from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.stage import CompilerStage
 from numeria_forge.domain.artifacts import Artifact, create_builtin_registry
 from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.rendering import TemplateEnvironment, TemplateRenderer
 
 #: Where each entity type's generated output lands under `build/`.
@@ -72,7 +74,9 @@ DEFAULT_TYPE_DIRECTORY = "canon"
 #: entity, plus extra artifacts rendered only for specific types.
 BASE_ARTIFACT_NAMES: tuple[str, ...] = ("readme",)
 EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
-    "Character": ("character_card",)
+    "Character": ("character_card",),
+    # v0.46.0 -- "Story Experience Expansion".
+    "Scene": ("scene_production_card",),
 }
 
 
@@ -80,7 +84,7 @@ def _bucket_for(entity_type: str) -> str:
     return TYPE_DIRECTORY_BY_ENTITY_TYPE.get(entity_type, DEFAULT_TYPE_DIRECTORY)
 
 
-def _entity_view(entity: CanonEntity) -> dict:
+def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> dict:
     """A template-friendly dict for `entity` -- Jinja2's dot syntax
     (`entity.title`) works against dict keys just as well as
     attributes, so no dedicated adapter class is needed. Falls back
@@ -103,6 +107,26 @@ def _entity_view(entity: CanonEntity) -> dict:
     never raises on `StrictUndefined` for a Character that predates
     this version's fields (see WORKSHEET.md.j2's same "not yet
     authored" convention for the equivalent Lesson-side gap).
+
+    v0.46.0 -- "Story Experience Expansion": for Scene entities, merges
+    in the seven hand-authored production fields (emotional_beat,
+    dialogue_objective, visual_action, animation_cues,
+    misconception_addressed, transition_to_lesson, video_adaptation)
+    plus three graph-resolved fields -- characters_present,
+    concepts_taught, and setting -- read via `query.related()` off the
+    same FEATURES_CHARACTER/INTRODUCES_CONCEPT/OCCURS_AT relationships
+    `KnowledgeQuery` already exposes for every other consumer (see
+    `lessons/resolver.py`'s identical reasoning: reuse the existing
+    graph query surface rather than re-walk `participants`/`concepts`/
+    `location` id lists by hand). Also resolves the Lesson that uses
+    this Scene (`USES_SCENE`, incoming direction) as `lesson`, for the
+    "transition to lesson" section to point at a real entity as well
+    as its own hand-authored prose. `query` is optional (defaults to
+    `None`) only so this function stays easy to call from a test or
+    script without a full `KnowledgeQuery` in hand; the real compiler
+    stage always passes one -- see `execute()` below. When `query` is
+    `None` for a Scene, the three resolved fields come back empty
+    rather than raising.
     """
 
     view = {
@@ -139,6 +163,66 @@ def _entity_view(entity: CanonEntity) -> dict:
                 ).strip(),
                 "transformation": (entity.get("transformation") or "").strip(),
                 "visual_effects": entity.get("visual_effects") or [],
+            }
+        )
+
+    if entity.type == "Scene":
+        characters_present: tuple = ()
+        concepts_taught: tuple = ()
+        setting = None
+        lesson = None
+
+        if query is not None:
+            characters_present = tuple(
+                {
+                    "id": character.id,
+                    "name": character.get("name") or character.id,
+                }
+                for character in query.related(entity.id, "FEATURES_CHARACTER")
+            )
+            concepts_taught = tuple(
+                {
+                    "id": concept.id,
+                    "name": concept.get("title")
+                    or concept.get("name")
+                    or concept.id,
+                }
+                for concept in query.related(entity.id, "INTRODUCES_CONCEPT")
+            )
+            locations = query.related(entity.id, "OCCURS_AT")
+            if locations:
+                setting = {
+                    "id": locations[0].id,
+                    "name": locations[0].get("name") or locations[0].id,
+                }
+            lessons_using_scene = query.related(
+                entity.id, "USES_SCENE", direction="incoming"
+            )
+            if lessons_using_scene:
+                found_lesson = lessons_using_scene[0]
+                lesson = {
+                    "id": found_lesson.id,
+                    "name": found_lesson.get("name") or found_lesson.id,
+                }
+
+        view.update(
+            {
+                "summary": (entity.get("summary") or "").strip(),
+                "characters_present": characters_present,
+                "concepts_taught": concepts_taught,
+                "setting": setting,
+                "lesson": lesson,
+                "emotional_beat": (entity.get("emotional_beat") or "").strip(),
+                "dialogue_objective": (entity.get("dialogue_objective") or "").strip(),
+                "visual_action": (entity.get("visual_action") or "").strip(),
+                "animation_cues": entity.get("animation_cues") or [],
+                "misconception_addressed": (
+                    entity.get("misconception_addressed") or ""
+                ).strip(),
+                "transition_to_lesson": (
+                    entity.get("transition_to_lesson") or ""
+                ).strip(),
+                "video_adaptation": (entity.get("video_adaptation") or "").strip(),
             }
         )
 
@@ -196,7 +280,7 @@ class GenerateMissingAssetsStage(CompilerStage):
             )
             bucket = _bucket_for(entity.type)
             folder_name = _folder_name(entity)
-            view = _entity_view(entity)
+            view = _entity_view(entity, context.knowledge_model.query)
 
             for artifact_name in artifact_names:
                 definition = self._registry.lookup(artifact_name)

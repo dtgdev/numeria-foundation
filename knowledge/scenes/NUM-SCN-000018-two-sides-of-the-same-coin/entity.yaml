@@ -22,3 +22,33 @@ location:
 learning_objectives:
 - NUM-LO-000004
 previous_scene: NUM-SCN-000017
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Warm, satisfied closure -- two very different-seeming ideas turn out to
+  belong together.
+dialogue_objective: >
+  Derivative must articulate, in his own words, that catching instantaneous
+  change and gathering small pieces into a whole are opposite processes that
+  fit together, closing the series' central throughline.
+visual_action: >
+  Standing beside Captain Integral at the harbor, Derivative holds up an
+  imagined coin with his own symbol on one face and Captain Integral's on the
+  other, turning it slowly to show both sides connect at the edge.
+animation_cues:
+  - The imagined coin is rendered translucent/glowing, clearly a conceptual visual rather than a literal object
+  - Slow rotation of the coin reveals both symbols meeting seamlessly at the rim
+  - Final wide shot pulls back over the harbor at golden hour, both characters silhouetted together
+misconception_addressed: >
+  Closes Lesson 4's arc and previews the deeper curriculum connection its
+  teacher notes flag -- that accumulating and instant change are related --
+  without overstating it, since the notes are explicit that the full
+  connection comes later.
+transition_to_lesson: >
+  Wraps Book 4 and the whole four-book arc's coin motif, handing off to Lesson
+  4's worksheet with the reassurance that today's total-building skill and
+  Lesson 1's noticing skill will meet again.
+video_adaptation: >
+  0:00-0:20 the glowing coin reveal and slow rotation; 0:20-0:40 Derivative's
+  closing line naming both processes; 0:40-0:55 the golden-hour pull-back,
+  ending on a four-book title card.

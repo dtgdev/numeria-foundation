@@ -20,3 +20,32 @@ location:
   id: NUM-LOC-000003
 learning_objectives:
 - NUM-LO-000003
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Puzzled fascination -- a road that seems to defy its own purpose, met with
+  patient, unhurried curiosity.
+dialogue_objective: >
+  Lady Limit must reframe 'never quite arriving' from a failure into a source
+  of real information, gently enough that the idea doesn't feel like a trick.
+visual_action: >
+  At the Horizon Overlook, a winding road approaches a distant landmark;
+  Derivative walks it and notices the landmark never seems to get any closer
+  at the very end, while Lady Limit watches from a calm vantage point.
+animation_cues:
+  - Landmark stays fixed in frame size even as Derivative appears to walk toward it -- an intentional visual paradox
+  - Lady Limit's entrance is slow and floating, unhurried compared to Derivative's urgency
+  - Soft glow builds around the landmark as she begins to explain, without ever letting it be 'reached'
+misconception_addressed: >
+  Directly targets Lesson 3's flagged misconception before it forms: this
+  scene shows the road as a genuine puzzle first, so the lesson's later
+  reassurance that 'never arriving' still tells you something lands as a
+  resolution, not a throwaway rule.
+transition_to_lesson: >
+  This is Lesson 3's primary anchor scene -- the road that never quite arrives
+  is the exact image the worksheop's 'halfway walk' activity is designed to
+  physically re-enact.
+video_adaptation: >
+  0:00-0:20 the winding road and fixed-size landmark paradox; 0:20-0:45 Lady
+  Limit's calm entrance and reframing line; end on the landmark's soft glow,
+  unresolved on purpose.

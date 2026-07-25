@@ -32,3 +32,30 @@ learning_objectives:
 
 previous_scene:
   NUM-SCN-000002
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Anticipation and gentle pressure -- the Book of Change is watching, and its
+  blankness feels like a held breath.
+dialogue_objective: >
+  Derivative must attempt an explanation out loud, and the scene must make
+  clear that a vague or unsupported claim isn't enough to satisfy the Book.
+visual_action: >
+  The Silver Delta glows, and the Book of Change lifts open on its own; its
+  pages stay pale and empty as Derivative tries a first explanation, waiting
+  for something more specific.
+animation_cues:
+  - Book pages ripple open in a slow cascade, not all at once
+  - Pages stay a flat, blank white -- no shimmer -- until ink is earned
+  - Cut to Derivative's face on his first attempt, catching the moment he realizes it wasn't enough
+misconception_addressed: >
+  Reinforces that noticing something is different from explaining it with
+  evidence -- the Book won't accept 'it just changed' as an answer.
+transition_to_lesson: >
+  Builds the classroom expectation Lesson 1's worksheet sets: 'what changed'
+  answers need to point at specific evidence, not just a feeling that
+  something is different.
+video_adaptation: >
+  0:00-0:20 pendant glow triggers the Book's opening, slow cascade; 0:20-0:45
+  Derivative's first attempt and the pages staying blank; end on a lingering
+  shot of the empty page.

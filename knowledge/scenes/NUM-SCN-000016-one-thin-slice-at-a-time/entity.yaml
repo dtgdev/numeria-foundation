@@ -23,3 +23,32 @@ location:
 learning_objectives:
 - NUM-LO-000004
 previous_scene: NUM-SCN-000015
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Methodical patience turning into genuine engagement -- slow at first, then
+  absorbing.
+dialogue_objective: >
+  Captain Integral must walk Derivative through slicing the day into small
+  time intervals and adding them, checking each slice against the Book of
+  Change so the process feels verified, not just asserted.
+visual_action: >
+  Captain Integral divides a chart of the day's water flow into narrow
+  vertical slices; Derivative reads off each slice's small contribution aloud
+  as the Book of Change logs a running total that grows with each addition.
+animation_cues:
+  - Chart divides into visibly narrower slices as the demonstration progresses, emphasizing 'thinner and thinner'
+  - Running total ticks upward in the Book of Change in sync with each slice being read
+  - Camera slowly zooms out as more slices accumulate, revealing the growing whole
+misconception_addressed: >
+  Directly targets Lesson 4's named misconception -- that you need to know the
+  final answer before you can start: this scene shows the total being built
+  with zero foreknowledge of the end value, one slice at a time.
+transition_to_lesson: >
+  Provides Lesson 4's worksheet its structural model -- add up small pieces
+  one at a time to reach a total -- exactly the instruction the worksheet
+  gives learners.
+video_adaptation: >
+  0:00-0:15 the chart dividing into slices; 0:15-0:45 the read-and-add
+  sequence with the running total, sped up slightly; 0:45-0:55 the zoom-out
+  reveal of the completed total.

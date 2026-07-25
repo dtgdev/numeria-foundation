@@ -25,3 +25,34 @@ location:
 learning_objectives:
 - NUM-LO-000003
 previous_scene: NUM-SCN-000012
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Sharp, energetic contrast -- Tangent's speed and confidence jolt the scene
+  after Lady Limit's patient stillness.
+dialogue_objective: >
+  Tangent must show that knowing a direction at one exact instant is enough to
+  predict where a curving path is headed, without needing to see the whole
+  path first.
+visual_action: >
+  Tangent races along a curving track and, at Derivative's signal, freezes at
+  one exact point; a single straight line extends from that point in the
+  direction Tangent was moving, revealing where the path leads next.
+animation_cues:
+  - Tangent's run is fast and fluid, then snaps to a hard freeze-frame on cue
+  - The extending line animates as a single decisive stroke, not a gradual fade-in
+  - Quick insert shot of the Book of Change confirming the connection to Scene 12's approaching idea
+misconception_addressed: >
+  Prevents the idea that you need to see an entire path to predict its
+  direction -- one precise instant, examined closely enough, is sufficient,
+  extending the 'infinitely close' reasoning from the previous scenes into a
+  new context.
+transition_to_lesson: >
+  Deepens Lesson 3 for learners who finish the worksheet early: it shows the
+  same 'approaching' idea from the halfway walk applied to a moving path,
+  previewing how limits and tangents connect without introducing new
+  vocabulary.
+video_adaptation: >
+  0:00-0:15 Tangent's fast run along the curve; 0:15-0:30 the freeze-frame and
+  single-stroke line reveal; 0:30-0:45 quick Book of Change insert, ending on
+  Tangent's confident grin.

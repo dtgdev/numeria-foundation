@@ -21,3 +21,34 @@ location:
   id: NUM-LOC-000004
 learning_objectives:
 - NUM-LO-000004
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Humbled uncertainty -- Derivative's usual confidence meets a problem his
+  tools weren't built for.
+dialogue_objective: >
+  Captain Integral must acknowledge that Derivative's instant-change instincts
+  genuinely don't apply here, without making him feel like his skills are
+  useless -- setting up a complementary tool rather than a replacement.
+visual_action: >
+  At the harbor, water flows steadily through a channel; Derivative tries to
+  catch its rate of change the way he always does and comes up empty, while
+  Captain Integral watches the whole day's flow with a patient, wide-angle
+  gaze.
+animation_cues:
+  - Derivative's usual 'catch the instant' gesture visibly fails to grab hold of anything on the flowing water
+  - Captain Integral's introduction uses a slow, wide establishing shot of the entire channel, day to dusk
+  - Close on Derivative's puzzled expression as he registers the tool mismatch
+misconception_addressed: >
+  Sets up Lesson 4's misconception directly by dramatizing its opposite: this
+  scene proves you cannot answer a whole-day total by only looking at
+  instants, motivating the need for accumulation before the lesson explains
+  it.
+transition_to_lesson: >
+  This is Lesson 4's primary anchor scene -- the harbor problem is the
+  concrete story version of the 'total from many small pieces' idea the
+  lesson's worksheet builds on.
+video_adaptation: >
+  0:00-0:20 the flowing channel, day to dusk time-lapse; 0:20-0:40
+  Derivative's failed instant-catch attempt; 0:40-0:55 Captain Integral's calm
+  introduction, ending on his offer to help.

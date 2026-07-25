@@ -33,3 +33,32 @@ learning_objectives:
 
 previous_scene:
   NUM-SCN-000005
+
+# Scene Production Card (v0.46.0 -- "Story Experience Expansion")
+emotional_beat: >
+  Dawning wonder -- one data point becomes several, and the shape of something
+  bigger starts to emerge.
+dialogue_objective: >
+  Delta must help Derivative see that a single comparison was only the
+  beginning -- several measurements together reveal a pattern that one alone
+  could never show.
+visual_action: >
+  Derivative lays several days of measurement marks side by side along the
+  same stake; stepping back, the marks trace a rising staircase shape that he
+  traces with his finger.
+animation_cues:
+  - Time-lapse style reveal of each day's mark appearing in sequence
+  - Finger trace along the staircase pattern, leaving a faint glowing line
+  - Wide shot pull-back to reveal the full week's pattern at once
+misconception_addressed: >
+  Corrects the idea that a single measurement tells the whole story -- change
+  over time needs repeated observation, seeding the idea that patterns require
+  more than one data point (foundational for later Function/rule thinking).
+transition_to_lesson: >
+  Closes Book 1's arc and hands off cleanly to Lesson 1's worksheet, which
+  asks learners to describe change from a single before/after pair, with this
+  scene's multi-day view available as an extension for faster finishers.
+video_adaptation: >
+  0:00-0:20 time-lapse reveal of each day's mark; 0:20-0:40 finger trace along
+  the staircase; 0:40-0:55 pull-back to the full pattern, ending on
+  Derivative's quiet 'oh.'
