@@ -1,24 +1,64 @@
+/**
+ * Numeria Design Language (v0.53.0)
+ *
+ * The single source of truth for spacing, type, color, radius, shadow
+ * and motion across Studio. Every value below is a *decision*, not a
+ * guess -- components should reference these tokens rather than
+ * hardcoding their own hex/px values. See docs/architecture/
+ * DESIGN_SYSTEM.md for the rationale behind each scale.
+ */
+
 :root {
-  /* Brand */
+  /* ---------------------------------------------------------------
+   * Brand
+   * ------------------------------------------------------------- */
   --numeria-canon-blue: #5969d8;
   --numeria-canon-blue-dark: #4657c7;
+  --numeria-canon-blue-soft: #eef1ff;
   --numeria-discovery-purple: #7568f5;
+  --numeria-discovery-purple-soft: #f1effe;
   --numeria-delta-silver: #c9d1df;
   --numeria-story-gold: #ffbf42;
+  --numeria-story-gold-soft: #fff6e2;
 
-  /* Semantic colors */
+  /* ---------------------------------------------------------------
+   * Semantic colors -- base hue + a bg/border/text trio each, so
+   * components (Badge, StatusMessage, validation banners, ...) never
+   * need to invent their own tone palette again.
+   * ------------------------------------------------------------- */
   --numeria-success: #2ca56b;
-  --numeria-warning: #f2a93b;
-  --numeria-danger: #d54e45;
-  --numeria-info: #3f7dd9;
+  --numeria-success-bg: #eaf9f0;
+  --numeria-success-border: #b9dfc7;
+  --numeria-success-text: #216a42;
 
-  /* Text */
+  --numeria-warning: #f2a93b;
+  --numeria-warning-bg: #fff8e9;
+  --numeria-warning-border: #efd39f;
+  --numeria-warning-text: #85550d;
+
+  --numeria-danger: #d54e45;
+  --numeria-danger-bg: #fff2f1;
+  --numeria-danger-border: #efc0bc;
+  --numeria-danger-text: #8d2821;
+
+  --numeria-info: #3f7dd9;
+  --numeria-info-bg: #eef5ff;
+  --numeria-info-border: #bfd4f2;
+  --numeria-info-text: #275a99;
+
+  /* ---------------------------------------------------------------
+   * Text
+   * ------------------------------------------------------------- */
   --numeria-text-primary: #182033;
   --numeria-text-secondary: #4d596d;
   --numeria-text-muted: #758094;
   --numeria-text-inverse: #ffffff;
+  --numeria-text-inverse-muted: rgba(255, 255, 255, 0.68);
+  --numeria-text-inverse-soft: rgba(255, 255, 255, 0.4);
 
-  /* Surfaces */
+  /* ---------------------------------------------------------------
+   * Surfaces
+   * ------------------------------------------------------------- */
   --numeria-background: #f3f6fb;
   --numeria-surface: #ffffff;
   --numeria-surface-soft: #f8faff;
@@ -26,19 +66,59 @@
   --numeria-border: #dfe5ef;
   --numeria-border-strong: #c7d0de;
 
-  /* Typography */
+  /* Dark surfaces -- the navigation rail and the Hero banner are the
+   * two dark-on-light exceptions in Studio; both should draw from
+   * the same two-stop scale rather than each inventing its own. */
+  --numeria-surface-dark: #111936;
+  --numeria-surface-dark-elevated: #18224a;
+
+  /* ---------------------------------------------------------------
+   * Typography
+   * ------------------------------------------------------------- */
   --numeria-font-family:
     Inter, ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --numeria-font-family-serif: Georgia, "Times New Roman", serif;
 
-  --numeria-font-size-xs: 0.75rem;
-  --numeria-font-size-sm: 0.875rem;
-  --numeria-font-size-md: 1rem;
-  --numeria-font-size-lg: 1.125rem;
-  --numeria-font-size-xl: 1.5rem;
-  --numeria-font-size-2xl: 2rem;
+  /* Scale -- each step is roughly the prior step x1.25-1.4, an
+   * Apple-Human-Interface-style major-third-ish progression rather
+   * than a flat linear one. xs..2xl existed before v0.53.0 and keep
+   * their exact values so no consuming component's layout shifts;
+   * 3xl/4xl/display are new, for Hero-scale moments only. */
+  --numeria-font-size-xs: 0.75rem; /* 12px */
+  --numeria-font-size-sm: 0.875rem; /* 14px */
+  --numeria-font-size-md: 1rem; /* 16px */
+  --numeria-font-size-lg: 1.125rem; /* 18px */
+  --numeria-font-size-xl: 1.5rem; /* 24px */
+  --numeria-font-size-2xl: 2rem; /* 32px */
+  --numeria-font-size-3xl: 2.75rem; /* 44px */
+  --numeria-font-size-4xl: 3.5rem; /* 56px */
+  --numeria-font-size-display: clamp(2.75rem, 4vw + 1rem, 5.5rem);
 
-  /* Spacing */
+  --numeria-font-weight-regular: 400;
+  --numeria-font-weight-medium: 500;
+  --numeria-font-weight-semibold: 600;
+  --numeria-font-weight-bold: 700;
+  --numeria-font-weight-heavy: 800;
+  --numeria-font-weight-black: 900;
+
+  --numeria-line-height-tight: 1.1;
+  --numeria-line-height-snug: 1.3;
+  --numeria-line-height-normal: 1.5;
+  --numeria-line-height-relaxed: 1.65;
+
+  --numeria-letter-spacing-tight: -0.03em;
+  --numeria-letter-spacing-normal: 0;
+  --numeria-letter-spacing-wide: 0.04em;
+  --numeria-letter-spacing-wider: 0.12em;
+
+  /* ---------------------------------------------------------------
+   * Spacing -- 4px base unit, the scale every layout gap/padding/
+   * margin in Studio should resolve to instead of an arbitrary px
+   * value. space-0/space-9 are new in v0.53.0 (zero-reset and a
+   * large hero-scale step); space-1..space-8 are unchanged.
+   * ------------------------------------------------------------- */
+  --numeria-space-0: 0px;
   --numeria-space-1: 4px;
   --numeria-space-2: 8px;
   --numeria-space-3: 12px;
@@ -47,30 +127,54 @@
   --numeria-space-6: 32px;
   --numeria-space-7: 40px;
   --numeria-space-8: 48px;
+  --numeria-space-9: 64px;
 
-  /* Radius */
+  /* ---------------------------------------------------------------
+   * Radius
+   * ------------------------------------------------------------- */
   --numeria-radius-sm: 8px;
   --numeria-radius-md: 12px;
   --numeria-radius-lg: 16px;
   --numeria-radius-xl: 22px;
+  --numeria-radius-2xl: 28px;
   --numeria-radius-pill: 999px;
 
-  /* Shadows */
-  --numeria-shadow-sm:
-    0 8px 20px rgba(31, 42, 68, 0.08);
+  /* ---------------------------------------------------------------
+   * Shadows -- a real elevation scale (card sits below sm, which
+   * sits below md/lg) instead of every component picking its own
+   * one-off shadow value.
+   * ------------------------------------------------------------- */
+  --numeria-shadow-card: 0 1px 2px rgba(23, 32, 56, 0.04),
+    0 8px 24px rgba(23, 32, 56, 0.05);
 
-  --numeria-shadow-md:
-    0 14px 40px rgba(31, 42, 68, 0.1);
+  --numeria-shadow-sm: 0 8px 20px rgba(31, 42, 68, 0.08);
 
-  --numeria-shadow-lg:
-    0 30px 90px rgba(10, 18, 38, 0.34);
+  --numeria-shadow-md: 0 14px 40px rgba(31, 42, 68, 0.1);
 
-  /* Motion */
+  --numeria-shadow-lg: 0 30px 90px rgba(10, 18, 38, 0.34);
+
+  --numeria-shadow-focus: 0 0 0 3px rgba(89, 105, 216, 0.24);
+
+  /* ---------------------------------------------------------------
+   * Motion -- durations plus two easing curves. "emphasized" is the
+   * Apple-ish decelerate curve (fast start, gentle settle) for
+   * anything that should feel alive rather than mechanical: hover
+   * lifts, expand/collapse, entrance transitions.
+   * ------------------------------------------------------------- */
   --numeria-transition-fast: 160ms ease;
   --numeria-transition-normal: 240ms ease;
+  --numeria-transition-slow: 360ms ease;
+  --numeria-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --numeria-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Layout */
-  --numeria-sidebar-width: 350px;
-  --numeria-header-height: 96px;
+  /* ---------------------------------------------------------------
+   * Layout -- kept in sync with the actual, live StudioShell.css
+   * grid (v0.52.x had these declared here but the shell hardcoded
+   * its own different px values instead of referencing them; v0.53.0
+   * fixes that in both directions).
+   * ------------------------------------------------------------- */
+  --numeria-sidebar-width: 264px;
+  --numeria-inspector-width: 320px;
+  --numeria-header-height: 76px;
   --numeria-content-max-width: 1440px;
 }

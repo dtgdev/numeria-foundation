@@ -5,7 +5,7 @@ import { getRelationships } from "../../api";
 
 import RelationshipGraph from "../../components/RelationshipGraph";
 
-import { Badge, Button, Card } from "../../components/ui";
+import { Badge, Button, Card, Icon } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
 
@@ -210,7 +210,8 @@ export default function CharacterStudio({
         </header>
 
         <Button fullWidth onClick={onCreateCharacter}>
-          ✨ Forge Hero
+          <Icon name="sparkle" size={15} />
+          Forge Hero
         </Button>
 
         <div className="character-studio-list">
@@ -681,7 +682,10 @@ export default function CharacterStudio({
             title="Forge the First Hero"
             description="Numeria is waiting for its next mathematical character."
           >
-            <Button onClick={onCreateCharacter}>✨ Forge Hero</Button>
+            <Button onClick={onCreateCharacter}>
+              <Icon name="sparkle" size={15} />
+              Forge Hero
+            </Button>
           </Card>
         )}
       </main>

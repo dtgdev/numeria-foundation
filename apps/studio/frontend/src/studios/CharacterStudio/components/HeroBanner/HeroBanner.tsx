@@ -1,6 +1,6 @@
 import type { CanonEntity } from "../../../../api";
 
-import { Badge, Button } from "../../../../components/ui";
+import { Badge, Button, Icon } from "../../../../components/ui";
 import type { BadgeTone } from "../../../../components/ui";
 
 import type {
@@ -211,7 +211,8 @@ export default function HeroBanner({
           </Button>
 
           <Button variant="secondary" onClick={onForgeHero}>
-            ✨ Forge Another Hero
+            <Icon name="sparkle" size={15} />
+            Forge Another Hero
           </Button>
         </div>
       </div>

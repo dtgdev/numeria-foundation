@@ -218,3 +218,45 @@
     max-height: 360px;
   }
 }
+
+/* v0.53.0 -- relocated from the legacy global index.css block, which
+ * was the only place these were ever actually styled. */
+.search-input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  outline: none;
+  transition: border-color var(--numeria-transition-fast);
+}
+
+.search-input:focus-visible {
+  border-color: var(--numeria-canon-blue);
+}
+
+.type-filter {
+  display: flex;
+  gap: var(--numeria-space-2);
+  overflow-x: auto;
+}
+
+.type-filter button {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  transition:
+    border-color var(--numeria-transition-fast),
+    background var(--numeria-transition-fast),
+    color var(--numeria-transition-fast);
+}
+
+.type-filter button.active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-canon-blue);
+  color: var(--numeria-text-inverse);
+}

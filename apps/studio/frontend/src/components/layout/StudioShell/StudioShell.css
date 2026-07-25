@@ -1,9 +1,9 @@
 .genesis-shell {
   display: grid;
   grid-template-columns:
-    230px
+    var(--numeria-sidebar-width)
     minmax(0, 1fr)
-    320px;
+    var(--numeria-inspector-width);
   min-height: 100vh;
   background: var(--numeria-background);
 }
@@ -20,7 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--numeria-space-5);
-  min-height: 88px;
+  min-height: var(--numeria-header-height);
   padding:
     var(--numeria-space-4)
     var(--numeria-space-5);
@@ -33,15 +33,16 @@
   margin: 0;
   color: var(--numeria-canon-blue);
   font-size: var(--numeria-font-size-xs);
-  font-weight: 900;
-  letter-spacing: 0.13em;
+  font-weight: var(--numeria-font-weight-black);
+  letter-spacing: var(--numeria-letter-spacing-wider);
 }
 
 .genesis-toolbar h1 {
   margin: var(--numeria-space-1) 0 0;
   color: var(--numeria-text-primary);
   font-size: 1.75rem;
-  letter-spacing: -0.04em;
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-tight);
 }
 
 .genesis-toolbar-actions {
@@ -74,7 +75,7 @@
 @media (max-width: 1120px) {
   .genesis-shell {
     grid-template-columns:
-      210px
+      220px
       minmax(0, 1fr);
   }
 
@@ -93,7 +94,7 @@
     border-right: 0;
   }
 
-  .studio-navigation-items {
+  .studio-navigation-list {
     display: flex;
     overflow-x: auto;
   }
@@ -101,10 +102,6 @@
   .studio-navigation-item {
     flex: 0 0 auto;
     width: auto;
-  }
-
-  .studio-navigation-footer {
-    display: none;
   }
 
   .genesis-toolbar {

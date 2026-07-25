@@ -1,3 +1,5 @@
+import type { IconName } from "../components/ui";
+
 export type StudioSection =
   | "dashboard"
   | "explorer"
@@ -11,7 +13,7 @@ export type StudioSection =
 export interface StudioDefinition {
   id: StudioSection;
   title: string;
-  icon: string;
+  icon: IconName;
   description: string;
 }
 
@@ -19,49 +21,49 @@ export const STUDIOS: StudioDefinition[] = [
   {
     id: "dashboard",
     title: "Dashboard",
-    icon: "🏛️",
+    icon: "dashboard",
     description: "Universe Mission Control",
   },
   {
     id: "explorer",
     title: "Explorer",
-    icon: "🔎",
+    icon: "explorer",
     description: "Universe Explorer",
   },
   {
     id: "characters",
     title: "Characters",
-    icon: "🦸",
+    icon: "characters",
     description: "Hero Forge",
   },
   {
     id: "stories",
     title: "Stories",
-    icon: "📖",
+    icon: "stories",
     description: "Story Forge",
   },
   {
     id: "world",
     title: "World",
-    icon: "🌍",
+    icon: "world",
     description: "World Forge",
   },
   {
     id: "canon",
     title: "Canon",
-    icon: "📚",
+    icon: "canon",
     description: "Canon Studio",
   },
   {
     id: "relationships",
     title: "Relationships",
-    icon: "🔗",
+    icon: "relationships",
     description: "Canon Graph",
   },
   {
     id: "build",
     title: "Build",
-    icon: "🛠️",
+    icon: "build",
     description: "Compiler Studio",
   },
 ];

@@ -135,15 +135,84 @@
     repeat(3, minmax(0, 1fr));
 }
 
+/* v0.53.0 -- Animation Canon card redesign: a thin top accent bar
+ * cycling through the same 8-color palette RelationshipGraph.tsx uses
+ * for its relationship-type legend, so the two most "canon graph"-ish
+ * surfaces in Studio read as visually related. Purely decorative --
+ * the accent doesn't encode any real data field. */
+.character-animation-grid > .numeria-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--numeria-transition-normal) var(--numeria-ease-emphasized),
+    box-shadow var(--numeria-transition-normal);
+}
+
+.character-animation-grid > .numeria-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--card-accent, var(--numeria-canon-blue));
+}
+
+.character-animation-grid > .numeria-card:hover {
+  box-shadow: var(--numeria-shadow-md);
+  transform: translateY(-2px);
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 1) {
+  --card-accent: #5969d8;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 2) {
+  --card-accent: #7568f5;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 3) {
+  --card-accent: #ffbf42;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 4) {
+  --card-accent: #2ca56b;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 5) {
+  --card-accent: #3f7dd9;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 6) {
+  --card-accent: #d54e45;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 7) {
+  --card-accent: #f2a93b;
+}
+
+.character-animation-grid > .numeria-card:nth-child(8n + 8) {
+  --card-accent: #8f6bd9;
+}
+
 .character-catchphrase-list {
   margin: 0;
-  padding-left: var(--numeria-space-5);
-  color: var(--numeria-text-muted);
-  line-height: 1.6;
+  padding-left: 0;
+  list-style: none;
+  color: var(--numeria-text-secondary);
+}
+
+.character-catchphrase-list li {
+  padding-left: var(--numeria-space-3);
+  border-left: 2px solid var(--numeria-story-gold);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-md);
+  font-style: italic;
+  line-height: var(--numeria-line-height-relaxed);
 }
 
 .character-catchphrase-list li + li {
-  margin-top: var(--numeria-space-1);
+  margin-top: var(--numeria-space-2);
 }
 
 @media (max-width: 900px) {

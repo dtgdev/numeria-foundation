@@ -1,5 +1,7 @@
 import "./StudioNavigation.css";
 
+import { Icon } from "../../ui";
+
 import {
   STUDIOS,
   type StudioSection,
@@ -19,8 +21,12 @@ export default function StudioNavigation({
   return (
     <nav className="studio-navigation">
       <header className="studio-navigation-header">
-        <h2>Numeria Studio</h2>
-        <p>Creative Operating System</p>
+        <span className="studio-navigation-mark">N</span>
+
+        <div>
+          <h2>Numeria Studio</h2>
+          <p>Creative Operating System</p>
+        </div>
       </header>
 
       <div className="studio-navigation-list">
@@ -37,7 +43,7 @@ export default function StudioNavigation({
             onClick={() => onSelect(studio.id)}
           >
             <span className="studio-navigation-icon">
-              {studio.icon}
+              <Icon name={studio.icon} size={18} />
             </span>
 
             <div>

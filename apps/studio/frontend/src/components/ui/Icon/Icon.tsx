@@ -1,0 +1,178 @@
+import type { ReactNode, SVGAttributes } from "react";
+
+/**
+ * Numeria's icon system (v0.53.0). Before this, every icon in Studio
+ * was a raw emoji inlined directly in JSX -- inconsistent glyph
+ * styles, the same emoji doing double or triple duty for unrelated
+ * meanings (see docs/architecture/DESIGN_SYSTEM.md's icon audit), and
+ * no way to control weight/size/color independently of the platform
+ * emoji font.
+ *
+ * This is a small, deliberately curated set of inline-SVG line icons
+ * -- monochrome, `stroke="currentColor"`, sized in `em`-relative px --
+ * covering Studio navigation and the handful of action glyphs
+ * (refresh, sparkle, check, ...) that get reused across Hero/Card
+ * surfaces. It does NOT attempt to replace every decorative emoji in
+ * the app (region-type icons in World Studio, entity-type icons in
+ * Universe Explorer) -- those are cataloged as deliberately deferred
+ * in DESIGN_SYSTEM.md, the same "scoped core first" precedent this
+ * project has followed all along.
+ */
+
+export type IconName =
+  | "dashboard"
+  | "explorer"
+  | "characters"
+  | "stories"
+  | "world"
+  | "canon"
+  | "relationships"
+  | "build"
+  | "refresh"
+  | "sparkle"
+  | "check"
+  | "circle"
+  | "search"
+  | "close"
+  | "plus"
+  | "arrow-right";
+
+interface IconProps extends Omit<SVGAttributes<SVGSVGElement>, "name"> {
+  name: IconName;
+  size?: number;
+}
+
+const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="8" height="8" rx="2" />
+      <rect x="13" y="3" width="8" height="8" rx="2" />
+      <rect x="3" y="13" width="8" height="8" rx="2" />
+      <rect x="13" y="13" width="8" height="8" rx="2" />
+    </>
+  ),
+  explorer: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <line x1="15.5" y1="15.5" x2="21" y2="21" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <line x1="15.5" y1="15.5" x2="21" y2="21" />
+    </>
+  ),
+  characters: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4.5 20c0-4.142 3.358-7 7.5-7s7.5 2.858 7.5 7" />
+    </>
+  ),
+  stories: (
+    <>
+      <path d="M12 6c-1.5-1.2-4-2-8-2v14c4 0 6.5.8 8 2 1.5-1.2 4-2 8-2V4c-4 0-6.5.8-8 2Z" />
+      <line x1="12" y1="6" x2="12" y2="20" />
+    </>
+  ),
+  world: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <ellipse cx="12" cy="12" rx="3.6" ry="8.5" />
+      <line x1="3.5" y1="12" x2="20.5" y2="12" />
+    </>
+  ),
+  canon: (
+    <>
+      <rect x="4" y="4" width="16" height="4" rx="1.5" />
+      <rect x="4" y="10" width="16" height="4" rx="1.5" />
+      <rect x="4" y="16" width="10" height="4" rx="1.5" />
+    </>
+  ),
+  relationships: (
+    <>
+      <rect x="3" y="8" width="10" height="8" rx="4" />
+      <rect x="11" y="8" width="10" height="8" rx="4" />
+    </>
+  ),
+  build: (
+    <path d="M21 7.5a5.5 5.5 0 0 1-7.44 5.16L6 20.2 3.8 18l7.54-7.56A5.5 5.5 0 1 1 21 7.5Z" />
+  ),
+  refresh: (
+    <>
+      <path d="M4 12a8 8 0 0 1 14.5-4.5" />
+      <path d="M20 12a8 8 0 0 1-14.5 4.5" />
+      <polyline points="18.5 3 18.5 7.5 14 7.5" />
+      <polyline points="5.5 21 5.5 16.5 10 16.5" />
+    </>
+  ),
+  check: <polyline points="4 12.5 9.5 18 20 6" />,
+  circle: <circle cx="12" cy="12" r="8" />,
+  close: (
+    <>
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </>
+  ),
+  plus: (
+    <>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </>
+  ),
+  "arrow-right": (
+    <>
+      <line x1="4" y1="12" x2="19" y2="12" />
+      <polyline points="13 6 19 12 13 18" />
+    </>
+  ),
+};
+
+/** `sparkle` is a filled glyph, not a stroked one -- at icon sizes a
+ * 4-point star reads far crisper filled than outlined. */
+const SPARKLE_PATH =
+  "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z";
+
+export default function Icon({
+  name,
+  size = 18,
+  strokeWidth = 1.75,
+  className = "",
+  ...props
+}: IconProps) {
+  const classes = ["numeria-icon", className].filter(Boolean).join(" ");
+
+  if (name === "sparkle") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        className={classes}
+        aria-hidden="true"
+        {...props}
+      >
+        <path d={SPARKLE_PATH} />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={classes}
+      aria-hidden="true"
+      {...props}
+    >
+      {STROKE_PATHS[name]}
+    </svg>
+  );
+}

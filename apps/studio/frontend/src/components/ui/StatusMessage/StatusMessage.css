@@ -11,11 +11,12 @@
 .numeria-status-message strong {
   display: block;
   margin-bottom: var(--numeria-space-1);
+  font-weight: var(--numeria-font-weight-bold);
 }
 
 .numeria-status-content {
   font-size: var(--numeria-font-size-sm);
-  line-height: 1.5;
+  line-height: var(--numeria-line-height-normal);
 }
 
 .numeria-status-content p {
@@ -23,27 +24,27 @@
 }
 
 .numeria-status-info {
-  border-color: #bfd4f2;
-  background: #eef5ff;
-  color: #275a99;
+  border-color: var(--numeria-info-border);
+  background: var(--numeria-info-bg);
+  color: var(--numeria-info-text);
 }
 
 .numeria-status-success {
-  border-color: #b9dfc7;
-  background: #eef9f2;
-  color: #245e39;
+  border-color: var(--numeria-success-border);
+  background: var(--numeria-success-bg);
+  color: var(--numeria-success-text);
 }
 
 .numeria-status-warning {
-  border-color: #efd39f;
-  background: #fff8e9;
-  color: #85550d;
+  border-color: var(--numeria-warning-border);
+  background: var(--numeria-warning-bg);
+  color: var(--numeria-warning-text);
 }
 
 .numeria-status-danger {
-  border-color: #efc0bc;
-  background: #fff2f1;
-  color: #8d2821;
+  border-color: var(--numeria-danger-border);
+  background: var(--numeria-danger-bg);
+  color: var(--numeria-danger-text);
 }
 
 .numeria-status-action {

@@ -1,0 +1,115 @@
+/**
+ * v0.53.0 -- previously RelationshipGraph had no CSS file of its own;
+ * its only styling (.graph-node / .relationship-graph / the
+ * react-flow overrides) lived inside the legacy global index.css
+ * block. Relocated here, alongside the new legend/chip styles for
+ * the type-filter row this redesign adds.
+ */
+
+.relationship-galaxy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.relationship-galaxy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.relationship-galaxy-chip {
+  --chip-accent: var(--numeria-canon-blue);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--numeria-space-1);
+  padding: 5px var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-muted);
+  font-size: 0.72rem;
+  font-weight: var(--numeria-font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  transition:
+    border-color var(--numeria-transition-fast),
+    background var(--numeria-transition-fast),
+    color var(--numeria-transition-fast);
+}
+
+.relationship-galaxy-chip:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.relationship-galaxy-chip.active {
+  border-color: var(--chip-accent);
+  background: color-mix(in srgb, var(--chip-accent) 12%, white);
+  color: var(--chip-accent);
+}
+
+.relationship-galaxy-chip span {
+  padding: 1px 6px;
+  border-radius: var(--numeria-radius-pill);
+  background: rgba(0, 0, 0, 0.06);
+  font-weight: var(--numeria-font-weight-heavy);
+}
+
+.relationship-galaxy-chip.active span {
+  background: color-mix(in srgb, var(--chip-accent) 22%, white);
+}
+
+.relationship-graph {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+  transition: height var(--numeria-transition-normal) var(--numeria-ease-standard);
+}
+
+.graph-node {
+  display: grid;
+  gap: 5px;
+  width: 170px;
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border-strong);
+  border-left: 3px solid var(--numeria-canon-blue);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card);
+  text-align: left;
+  transition: box-shadow var(--numeria-transition-fast);
+}
+
+.graph-node span {
+  color: var(--numeria-text-muted);
+  font-size: 0.64rem;
+  font-weight: var(--numeria-font-weight-heavy);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.graph-node strong {
+  overflow: hidden;
+  color: var(--numeria-text-primary);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-node-selected {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+  box-shadow: var(--numeria-shadow-md);
+}
+
+.react-flow__edge-text {
+  fill: var(--numeria-text-secondary);
+}
+
+.react-flow__edge-textbg {
+  fill: var(--numeria-surface);
+  fill-opacity: 0.9;
+}

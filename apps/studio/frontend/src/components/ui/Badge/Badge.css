@@ -2,15 +2,15 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 5px 9px;
+  padding: var(--numeria-space-1) var(--numeria-space-2);
   border-radius: var(--numeria-radius-pill);
   font-size: var(--numeria-font-size-xs);
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  font-weight: var(--numeria-font-weight-heavy);
+  letter-spacing: var(--numeria-letter-spacing-wide);
 }
 
 .numeria-badge-neutral {
-  background: #eef1f5;
+  background: var(--numeria-surface-soft);
   color: var(--numeria-text-secondary);
 }
 
@@ -20,16 +20,16 @@
 }
 
 .numeria-badge-success {
-  background: #e9f8ef;
-  color: #216a42;
+  background: var(--numeria-success-bg);
+  color: var(--numeria-success-text);
 }
 
 .numeria-badge-warning {
-  background: #fff4df;
-  color: #935b10;
+  background: var(--numeria-warning-bg);
+  color: var(--numeria-warning-text);
 }
 
 .numeria-badge-danger {
-  background: #fff0ef;
-  color: #982f28;
+  background: var(--numeria-danger-bg);
+  color: var(--numeria-danger-text);
 }

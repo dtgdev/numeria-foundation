@@ -1,44 +1,50 @@
 .numeria-card {
-  border: 1px solid #dfe5ef;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 14px 40px rgba(31, 42, 68, 0.06);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card);
+  transition:
+    box-shadow var(--numeria-transition-normal) var(--numeria-ease-emphasized),
+    border-color var(--numeria-transition-normal);
 }
 
 .numeria-card-padding-none {
-  padding: 0;
+  padding: var(--numeria-space-0);
 }
 
 .numeria-card-padding-small {
-  padding: 14px;
+  padding: var(--numeria-space-4);
 }
 
 .numeria-card-padding-medium {
-  padding: 22px;
+  padding: var(--numeria-space-5);
 }
 
 .numeria-card-padding-large {
-  padding: 30px;
+  padding: var(--numeria-space-6);
 }
 
 .numeria-card-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 18px;
+  gap: var(--numeria-space-4);
+  margin-bottom: var(--numeria-space-4);
 }
 
 .numeria-card-header h2 {
   margin: 0;
-  color: #1c2538;
-  font-size: 1.05rem;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-tight);
 }
 
 .numeria-card-header p {
-  margin: 5px 0 0;
-  color: #788398;
-  font-size: 0.9rem;
+  margin: var(--numeria-space-1) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  line-height: var(--numeria-line-height-normal);
 }
 
 .numeria-card-action {

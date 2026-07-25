@@ -8,14 +8,14 @@
   border: 1px solid transparent;
   border-radius: var(--numeria-radius-md);
   font: inherit;
-  font-weight: 800;
+  font-weight: var(--numeria-font-weight-heavy);
   line-height: 1;
   cursor: pointer;
   transition:
     background var(--numeria-transition-fast),
     border-color var(--numeria-transition-fast),
     color var(--numeria-transition-fast),
-    transform var(--numeria-transition-fast),
+    transform var(--numeria-transition-fast) var(--numeria-ease-emphasized),
     box-shadow var(--numeria-transition-fast);
 }
 
@@ -23,9 +23,13 @@
   transform: translateY(-1px);
 }
 
+.numeria-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
 .numeria-button:focus-visible {
-  outline: 3px solid rgba(89, 105, 216, 0.22);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--numeria-shadow-focus);
 }
 
 .numeria-button:disabled {

@@ -38,6 +38,7 @@ import {
   Badge,
   Button,
   Card,
+  Icon,
   StatusMessage,
 } from "./components/ui";
 
@@ -444,9 +445,18 @@ export default function StudioApplication() {
               disabled={refreshState === "loading"}
               title="Re-parse the Canon from disk -- content added by directly editing knowledge/**/entity.yaml doesn't appear until this runs."
             >
+              <Icon
+                name="refresh"
+                size={15}
+                className={
+                  refreshState === "loading"
+                    ? "numeria-icon-spinning"
+                    : ""
+                }
+              />
               {refreshState === "loading"
                 ? "Refreshing..."
-                : "🔄 Refresh Canon"}
+                : "Refresh Canon"}
             </Button>
 
             {refreshState === "success" && refreshSummary && (
