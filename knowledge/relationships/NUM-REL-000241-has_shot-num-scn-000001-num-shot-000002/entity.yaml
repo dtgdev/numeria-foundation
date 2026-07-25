@@ -1,0 +1,17 @@
+id: NUM-REL-000241
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000001
+  type: Scene
+  name: Derivative Meets Delta
+
+target:
+  id: NUM-SHOT-000002
+  type: Shot
+  name: Derivative Scans the Garden
+
+description: >
+  Derivative's scanning close-up.

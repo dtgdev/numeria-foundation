@@ -1,0 +1,18 @@
+id: NUM-SHOT-000003
+name: Delta's Entrance
+type: Shot
+status: CANON
+version: 1.0.0
+slug: deltas-entrance
+
+scene:
+  id: NUM-SCN-000001
+
+shot_number: 3
+camera_framing: Medium shot, shadow into light
+duration_seconds: 13
+transition: Cut on Delta's first movement
+motion: >
+  A single unhurried step out of shadow, no flourish.
+dialogue_reference: >
+  Delta's entrance line, "Look again -- slower this time."

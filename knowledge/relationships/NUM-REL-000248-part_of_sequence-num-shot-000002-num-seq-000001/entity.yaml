@@ -1,0 +1,17 @@
+id: NUM-REL-000248
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000002
+  type: Shot
+  name: Derivative Scans the Garden
+
+target:
+  id: NUM-SEQ-000001
+  type: Sequence
+  name: Opening Approach Sequence
+
+description: >
+  Second shot in the Opening Approach Sequence.

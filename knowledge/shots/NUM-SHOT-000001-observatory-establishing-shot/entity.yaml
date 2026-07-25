@@ -1,0 +1,19 @@
+id: NUM-SHOT-000001
+name: Observatory Establishing Shot
+type: Shot
+status: CANON
+version: 1.0.0
+slug: observatory-establishing-shot
+
+scene:
+  id: NUM-SCN-000001
+
+shot_number: 1
+camera_framing: Wide establishing shot
+duration_seconds: 10
+transition: Cut in from black
+motion: >
+  Slow push-in on the Observatory of Change as the garden comes into
+  view.
+dialogue_reference: >
+  None -- a silent establishing beat before any dialogue.

@@ -556,3 +556,173 @@ def test_readme_is_unaffected_by_scene_view_enrichment(tmp_path: Path) -> None:
     assert "Emotional Beat" not in readme.content
     assert "Curiosity meeting invitation" not in readme.content
 
+
+def _write_production_planning_fixture(root: Path) -> None:
+    """A Scene with a Shot (HAS_SHOT, FOCUSES_ON, USES_ASSET, and
+    PART_OF_SEQUENCE all resolved), a Page (HAS_PAGE), a Sequence
+    (HAS_SEQUENCE, grouping the one Shot), and an Asset the Shot uses
+    -- one of every relationship v0.48.0's `production_element` view
+    resolves."""
+
+    write_entity(
+        root / "scenes" / "NUM-SCN-000001",
+        id="NUM-SCN-000001", type="Scene", status="CANON",
+        version="1.0.0", name="Derivative Meets Delta",
+    )
+    write_entity(
+        root / "characters" / "NUM-CHR-000001",
+        id="NUM-CHR-000001", type="Character", status="CANON",
+        version="1.0.0", name="Detective Derivative",
+    )
+    write_entity(
+        root / "assets" / "NUM-ASSET-000001",
+        id="NUM-ASSET-000001", type="Asset", status="CANON",
+        version="1.0.0", name="Observatory Garden Backdrop",
+        slug="observatory-garden-backdrop", asset_type="background",
+    )
+    write_entity(
+        root / "sequences" / "NUM-SEQ-000001",
+        id="NUM-SEQ-000001", type="Sequence", status="CANON",
+        version="1.0.0", name="Opening Approach Sequence",
+        slug="opening-approach-sequence",
+    )
+    write_entity(
+        root / "shots" / "NUM-SHOT-000001",
+        id="NUM-SHOT-000001", type="Shot", status="CANON",
+        version="1.0.0", name="Observatory Establishing Shot",
+        slug="observatory-establishing-shot", shot_number=1,
+        camera_framing="Wide establishing shot",
+    )
+    write_entity(
+        root / "pages" / "NUM-PAGE-000001",
+        id="NUM-PAGE-000001", type="Page", status="CANON",
+        version="1.0.0", name="The Observatory Garden",
+        slug="the-observatory-garden", page_number=1,
+        layout="Full-page splash",
+    )
+
+    _write_relationship(
+        root / "relationships" / "REL-101",
+        rel_id="REL-101", rel_type="HAS_SHOT",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-SHOT-000001", target_type="Shot",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-102",
+        rel_id="REL-102", rel_type="HAS_PAGE",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-PAGE-000001", target_type="Page",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-103",
+        rel_id="REL-103", rel_type="HAS_SEQUENCE",
+        source_id="NUM-SCN-000001", source_type="Scene",
+        target_id="NUM-SEQ-000001", target_type="Sequence",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-104",
+        rel_id="REL-104", rel_type="PART_OF_SEQUENCE",
+        source_id="NUM-SHOT-000001", source_type="Shot",
+        target_id="NUM-SEQ-000001", target_type="Sequence",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-105",
+        rel_id="REL-105", rel_type="FOCUSES_ON",
+        source_id="NUM-SHOT-000001", source_type="Shot",
+        target_id="NUM-CHR-000001", target_type="Character",
+    )
+    _write_relationship(
+        root / "relationships" / "REL-106",
+        rel_id="REL-106", rel_type="USES_ASSET",
+        source_id="NUM-SHOT-000001", source_type="Shot",
+        target_id="NUM-ASSET-000001", target_type="Asset",
+    )
+
+
+def test_shot_page_asset_sequence_route_to_the_production_bucket(
+    tmp_path: Path,
+) -> None:
+    _write_production_planning_fixture(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    destinations = {str(a.destination) for a in context.generated_assets}
+    assert (
+        "production/shot/NUM-SHOT-000001-observatory-establishing-shot/"
+        "PRODUCTION_ELEMENT.md" in destinations
+    )
+    assert (
+        "production/page/NUM-PAGE-000001-the-observatory-garden/"
+        "PRODUCTION_ELEMENT.md" in destinations
+    )
+    assert (
+        "production/asset/NUM-ASSET-000001-observatory-garden-backdrop/"
+        "PRODUCTION_ELEMENT.md" in destinations
+    )
+    assert (
+        "production/sequence/NUM-SEQ-000001-opening-approach-sequence/"
+        "PRODUCTION_ELEMENT.md" in destinations
+    )
+
+
+def test_shot_production_element_resolves_scene_focus_character_sequence_and_asset(
+    tmp_path: Path,
+) -> None:
+    _write_production_planning_fixture(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    shot_card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "PRODUCTION_ELEMENT.md"
+        and "shot" in a.destination.parts
+    )
+    assert "Derivative Meets Delta" in shot_card.content
+    assert "Detective Derivative" in shot_card.content
+    assert "Opening Approach Sequence" in shot_card.content
+    assert "Wide establishing shot" in shot_card.content
+
+
+def test_asset_production_element_resolves_used_by(tmp_path: Path) -> None:
+    _write_production_planning_fixture(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    asset_card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "PRODUCTION_ELEMENT.md"
+        and "asset" in a.destination.parts
+    )
+    assert "Observatory Establishing Shot" in asset_card.content
+
+
+def test_sequence_production_element_resolves_its_shots(tmp_path: Path) -> None:
+    _write_production_planning_fixture(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    sequence_card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "PRODUCTION_ELEMENT.md"
+        and "sequence" in a.destination.parts
+    )
+    assert "Observatory Establishing Shot" in sequence_card.content

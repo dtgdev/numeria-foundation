@@ -1,0 +1,17 @@
+id: NUM-REL-000249
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000003
+  type: Shot
+  name: Delta's Entrance
+
+target:
+  id: NUM-SEQ-000001
+  type: Sequence
+  name: Opening Approach Sequence
+
+description: >
+  Third shot in the Opening Approach Sequence.

@@ -1,0 +1,18 @@
+id: NUM-SHOT-000002
+name: Derivative Scans the Garden
+type: Shot
+status: CANON
+version: 1.0.0
+slug: derivative-scans-the-garden
+
+scene:
+  id: NUM-SCN-000001
+
+shot_number: 2
+camera_framing: Close-up on Derivative's eyes
+duration_seconds: 12
+transition: Match cut from the establishing shot
+motion: >
+  Slow push-in on Derivative's eyes as he re-scans the garden.
+dialogue_reference: >
+  Silent beat immediately before Derivative's first line.

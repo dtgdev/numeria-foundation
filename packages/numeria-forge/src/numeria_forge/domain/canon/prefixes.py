@@ -36,6 +36,16 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # exists yet -- this only makes `forge validate` recognize the type
     # once someone authors one.
     "Realm": "NUM-RLM",
+    # v0.48.0 -- "Production Planning Canon": Shot/Page/Asset/Sequence
+    # are the medium-specific production plan that sits below Scene
+    # (Scene remains the one shared canonical unit -- see
+    # docs/architecture/PRODUCTION_PLANNING_CANON.md). All four are
+    # brand-new types with no legacy entities, so -- same as Realm --
+    # they require `slug` from day one in REQUIRED_FIELDS_BY_TYPE below.
+    "Shot": "NUM-SHOT",
+    "Page": "NUM-PAGE",
+    "Asset": "NUM-ASSET",
+    "Sequence": "NUM-SEQ",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -116,6 +126,38 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
     # falling back to the graduated enforcement the ~90 pre-existing
     # entities still rely on.
     "Realm": ("id", "name", "type", "status", "version", "slug"),
+    # v0.48.0 -- "Production Planning Canon". `scene` is the pointer
+    # back to the shared canonical unit every production plan hangs
+    # off of (`{id: ...}`, the same lightweight shape Scene itself
+    # uses for `book`/`location` -- see the entity.yaml files under
+    # knowledge/scenes/). Asset has no `scene` requirement: assets are
+    # explicitly reusable across scenes (backgrounds, props, sound
+    # cues), so nothing about being an Asset implies belonging to one
+    # particular Scene.
+    "Shot": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "scene",
+        "shot_number",
+        "camera_framing",
+    ),
+    "Page": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "scene",
+        "page_number",
+        "layout",
+    ),
+    "Asset": ("id", "name", "type", "status", "version", "slug", "asset_type"),
+    "Sequence": ("id", "name", "type", "status", "version", "slug", "scene"),
 }
 
 # Fields required of every non-relationship entity, regardless of type.

@@ -9,6 +9,14 @@ replaced that tuple with `CanonValidatorRegistry` and promoted
 backward-compatible wrapper -- these tests pin both the old contract
 (still 100% working) and the new registry surface (categories,
 descriptors, selective `active_pipeline`).
+
+v0.48.0 ("Production Planning Canon") registered a 21st descriptor,
+`ProductionPlanningValidator` -- but as opt-in (`default_enabled=
+False`, see its own module docstring for why), so `EXPECTED_IDS` and
+the "twenty" default-pipeline tests below are unaffected. Only tests
+that inspect *every registered descriptor* regardless of
+`default_enabled` (category partitioning, registration order) needed
+updating -- see the comments at each.
 """
 
 from __future__ import annotations
@@ -72,7 +80,13 @@ def test_default_registry_descriptor_ids_match_validator_names() -> None:
         assert descriptor.build().name == descriptor.id
 
 
-def test_categories_partition_all_twenty_validators() -> None:
+def test_categories_partition_every_registered_descriptor() -> None:
+    # `by_category()` returns every registered descriptor, not just
+    # `default_enabled` ones -- so this counts 21 (the twenty default
+    # validators plus v0.48.0's opt-in `ProductionPlanningValidator`,
+    # itself in the "creative" category), not the 20-validator default
+    # pipeline `test_default_validators_are_exactly_the_expected_twenty`
+    # above pins.
     registry = build_default_registry()
 
     structural = registry.by_category("structural")
@@ -81,8 +95,8 @@ def test_categories_partition_all_twenty_validators() -> None:
 
     assert len(structural) == 12
     assert len(educational) == 4
-    assert len(creative) == 4
-    assert len(structural) + len(educational) + len(creative) == 20
+    assert len(creative) == 5
+    assert len(structural) + len(educational) + len(creative) == 21
 
 
 def test_story_validator_is_now_default_enabled() -> None:
@@ -99,7 +113,11 @@ def test_active_pipeline_preserves_registration_order() -> None:
     registry = build_default_registry()
 
     pipeline = registry.active_pipeline()
-    registration_order = [d.id for d in registry.descriptors()]
+    # Only `default_enabled` descriptors ever reach `active_pipeline()`
+    # -- v0.48.0's opt-in `ProductionPlanningValidator` is registered
+    # but excluded from this comparison for the same reason it's
+    # excluded from `pipeline` itself.
+    registration_order = [d.id for d in registry.descriptors() if d.default_enabled]
 
     assert [v.name for v in pipeline] == registration_order
 

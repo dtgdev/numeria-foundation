@@ -1,0 +1,20 @@
+id: NUM-SHOT-000004
+name: Delta's Challenge to Camera
+type: Shot
+status: CANON
+version: 1.0.0
+slug: deltas-challenge-to-camera
+
+scene:
+  id: NUM-SCN-000001
+
+shot_number: 4
+camera_framing: Close-up, direct to camera
+duration_seconds: 20
+transition: Hold, then fade to title card
+motion: >
+  Hold on a beat of silence before Delta's first line lands, then hold
+  on her face through the challenge.
+dialogue_reference: >
+  Delta's challenge line delivered direct to camera, ending on the
+  title card "Can you notice it too?"

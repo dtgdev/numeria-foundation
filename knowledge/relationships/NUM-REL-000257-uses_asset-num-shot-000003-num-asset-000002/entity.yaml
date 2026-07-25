@@ -1,0 +1,17 @@
+id: NUM-REL-000257
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000003
+  type: Shot
+  name: Delta's Entrance
+
+target:
+  id: NUM-ASSET-000002
+  type: Asset
+  name: Delta's Entrance Chime
+
+description: >
+  Delta's entrance uses the entrance chime.

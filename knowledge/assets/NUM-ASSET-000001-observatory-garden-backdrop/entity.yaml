@@ -1,0 +1,12 @@
+id: NUM-ASSET-000001
+name: Observatory of Change Garden Backdrop
+type: Asset
+status: CANON
+version: 1.0.0
+slug: observatory-garden-backdrop
+
+asset_type: background
+description: >
+  The sunlit garden at the edge of the Observatory of Change -- the
+  recurring backdrop for Book 1's opening scenes.
+reusable: true

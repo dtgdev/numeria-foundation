@@ -1,0 +1,17 @@
+id: NUM-REL-000251
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000002
+  type: Shot
+  name: Derivative Scans the Garden
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Derivative for this shot.

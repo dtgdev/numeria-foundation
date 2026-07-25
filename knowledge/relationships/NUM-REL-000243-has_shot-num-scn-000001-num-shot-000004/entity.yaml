@@ -1,0 +1,17 @@
+id: NUM-REL-000243
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000001
+  type: Scene
+  name: Derivative Meets Delta
+
+target:
+  id: NUM-SHOT-000004
+  type: Shot
+  name: Delta's Challenge to Camera
+
+description: >
+  Delta's direct-to-camera challenge.

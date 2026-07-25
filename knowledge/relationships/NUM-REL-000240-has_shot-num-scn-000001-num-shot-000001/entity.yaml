@@ -1,0 +1,17 @@
+id: NUM-REL-000240
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000001
+  type: Scene
+  name: Derivative Meets Delta
+
+target:
+  id: NUM-SHOT-000001
+  type: Shot
+  name: Observatory Establishing Shot
+
+description: >
+  The establishing shot that opens the scene.

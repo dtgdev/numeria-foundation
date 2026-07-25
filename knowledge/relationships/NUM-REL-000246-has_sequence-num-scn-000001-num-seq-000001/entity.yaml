@@ -1,0 +1,17 @@
+id: NUM-REL-000246
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000001
+  type: Scene
+  name: Derivative Meets Delta
+
+target:
+  id: NUM-SEQ-000001
+  type: Sequence
+  name: Opening Approach Sequence
+
+description: >
+  The scene's single production sequence.

@@ -1,0 +1,17 @@
+id: NUM-REL-000247
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000001
+  type: Shot
+  name: Observatory Establishing Shot
+
+target:
+  id: NUM-SEQ-000001
+  type: Sequence
+  name: Opening Approach Sequence
+
+description: >
+  First shot in the Opening Approach Sequence.

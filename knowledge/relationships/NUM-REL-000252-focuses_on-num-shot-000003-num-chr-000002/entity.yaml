@@ -1,0 +1,17 @@
+id: NUM-REL-000252
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000003
+  type: Shot
+  name: Delta's Entrance
+
+target:
+  id: NUM-CHR-000002
+  type: Character
+  name: Delta
+
+description: >
+  Camera is on Delta for this shot.

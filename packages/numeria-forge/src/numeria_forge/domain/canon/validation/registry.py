@@ -203,6 +203,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.load_integrity import (
         LoadIntegrityValidator,
     )
+    from numeria_forge.domain.canon.validation.production_planning import (
+        ProductionPlanningValidator,
+    )
     from numeria_forge.domain.canon.validation.relationships import (
         RelationshipValidator,
     )
@@ -305,6 +308,25 @@ def build_default_registry() -> CanonValidatorRegistry:
                 factory=validator_class,
             )
         )
+
+    # v0.48.0 -- "Production Planning Canon". Opt-in (`default_enabled=
+    # False`), not part of the twenty-validator default set: today only
+    # Scene 1's proof-of-concept content exists, and every other Scene
+    # has zero Shots/Pages/Sequences, which this validator has nothing
+    # to say about either way (it only flags Shots/Pages/Sequences that
+    # *exist* and are missing their graph edge -- it never requires a
+    # Scene to have any). Promote to `default_enabled=True` once
+    # Production Planning content covers more than one scene, the same
+    # promotion `StoryValidator` itself got in v0.21.0's follow-up pass.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.production-planning.orphaned",
+            name="Production Planning",
+            category="creative",
+            factory=ProductionPlanningValidator,
+            default_enabled=False,
+        )
+    )
 
     return registry
 

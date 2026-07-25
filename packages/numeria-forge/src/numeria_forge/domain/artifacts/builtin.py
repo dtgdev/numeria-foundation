@@ -35,6 +35,19 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.48.0 -- Production Planning Canon. One shared template for
+    # all four new types (Shot/Page/Asset/Sequence), each rendering
+    # its own section based on entity.type -- see
+    # docs/architecture/PRODUCTION_PLANNING_CANON.md.
+    registry.register(
+        ArtifactDefinition(
+            name="production_element",
+            template="concept/PRODUCTION_ELEMENT.md.j2",
+            media_type="text/markdown",
+            default_destination="PRODUCTION_ELEMENT.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

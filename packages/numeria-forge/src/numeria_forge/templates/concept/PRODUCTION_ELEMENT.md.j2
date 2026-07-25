@@ -1,0 +1,120 @@
+# {{ entity.title }} — {{ entity.type }} Production Element
+
+## Identity
+
+- **Type:** {{ entity.type }}
+- **ID:** `{{ entity.id }}`
+- **Slug:** `{{ entity.slug }}`
+
+{% if entity.scene is defined and entity.scene %}
+## Scene
+
+{{ entity.scene.name }} (`{{ entity.scene.id }}`)
+{% endif %}
+
+{% if entity.type == "Shot" %}
+## Camera
+
+- **Shot number:** {{ entity.shot_number }}
+- **Framing:** {{ entity.camera_framing or "_Not yet authored._" }}
+- **Duration:** {{ (entity.duration_seconds ~ "s") if entity.duration_seconds else "_Not yet authored._" }}
+- **Transition:** {{ entity.transition or "_Not yet authored._" }}
+- **Motion:** {{ entity.motion or "_Not yet authored._" }}
+
+{% if entity.focus_character is defined and entity.focus_character %}
+## Focus Character
+
+{{ entity.focus_character.name }} (`{{ entity.focus_character.id }}`)
+{% else %}
+## Focus Character
+
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+{% if entity.dialogue_reference %}
+## Dialogue Reference
+
+{{ entity.dialogue_reference }}
+{% endif %}
+
+{% if entity.sequence is defined and entity.sequence %}
+## Sequence
+
+{{ entity.sequence.name }} (`{{ entity.sequence.id }}`)
+{% endif %}
+{% endif %}
+
+{% if entity.type == "Page" %}
+## Layout
+
+- **Page number:** {{ entity.page_number }}
+- **Layout:** {{ entity.layout or "_Not yet authored._" }}
+- **Panel count:** {{ entity.panel_count if entity.panel_count else "_Not yet authored._" }}
+- **Reading flow:** {{ entity.reading_flow or "_Not yet authored._" }}
+- **Page turn:** {{ entity.page_turn or "_Not yet authored._" }}
+
+{% if entity.illustration_prompt %}
+## Illustration Prompt
+
+{{ entity.illustration_prompt }}
+{% endif %}
+{% endif %}
+
+{% if entity.type == "Asset" %}
+## Asset
+
+- **Asset type:** {{ entity.asset_type }}
+- **Reusable:** {{ "Yes" if entity.reusable else "No" }}
+
+{% if entity.description %}
+## Description
+
+{{ entity.description }}
+{% endif %}
+
+{% if entity.sound_cue %}
+## Sound Cue
+
+{{ entity.sound_cue }}
+{% endif %}
+
+## Used By
+
+{% if entity.used_by is defined and entity.used_by %}
+{% for user in entity.used_by %}
+- {{ user.name }} (`{{ user.id }}`, {{ user.type }})
+{% endfor %}
+{% else %}
+_Not yet referenced by any Shot or Page in the Canon graph._
+{% endif %}
+{% endif %}
+
+{% if entity.type == "Sequence" %}
+{% if entity.pacing %}
+## Pacing
+
+{{ entity.pacing }}
+{% endif %}
+
+{% if entity.transitions %}
+## Transitions
+
+{{ entity.transitions }}
+{% endif %}
+
+{% if entity.emotional_arc %}
+## Emotional Arc
+
+{{ entity.emotional_arc }}
+{% endif %}
+
+## Shots
+
+{% if entity.shots is defined and entity.shots %}
+{% for shot in entity.shots %}
+- Shot {{ shot.shot_number }}: {{ shot.name }} (`{{ shot.id }}`)
+{% endfor %}
+{% else %}
+_Not yet resolved in the Canon graph._
+{% endif %}
+{% endif %}

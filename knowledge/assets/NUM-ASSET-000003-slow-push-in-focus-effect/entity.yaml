@@ -1,0 +1,12 @@
+id: NUM-ASSET-000003
+name: Slow Push-In Focus Effect
+type: Asset
+status: CANON
+version: 1.0.0
+slug: slow-push-in-focus-effect
+
+asset_type: effect
+description: >
+  A slow camera push-in paired with a gentle sharpening of focus, used
+  whenever a character notices something for the first time.
+reusable: true

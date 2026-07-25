@@ -6,10 +6,12 @@ ever produces output for hand-authored `packages/*/manifest.yaml`
 files, which use a completely different identity scheme
 (`numeria:type:slug`) than the real Canon's `NUM-XXX-000001` entities
 under `knowledge/`. This stage renders a default artifact set --
-`readme`, plus `character_card` for Characters and
-`scene_production_card` for Scenes -- directly from each Canon
-entity's own data, so the real Canon produces build output without
-requiring every entity to also have a hand-authored manifest.
+`readme`, plus `character_card` for Characters,
+`scene_production_card` for Scenes, and `production_element` for
+Shot/Page/Asset/Sequence (v0.48.0 -- "Production Planning Canon") --
+directly from each Canon entity's own data, so the real Canon produces
+build output without requiring every entity to also have a
+hand-authored manifest.
 
 Deliberately simple: only the two builtin artifact templates that
 already exist (`domain.artifacts.create_builtin_registry`) are
@@ -67,6 +69,17 @@ TYPE_DIRECTORY_BY_ENTITY_TYPE: dict[str, str] = {
     "Assessment": "assessments",
     "Scene": "stories",
     "Book": "stories",
+    # v0.48.0 -- "Production Planning Canon": Shot/Page/Asset/Sequence
+    # are the medium-specific production plan below Scene, routed to
+    # their own bucket rather than "stories" so `build/production/`
+    # reads as a distinct, downstream stage of the pipeline (Scene
+    # -> production plan), matching how "lessons"/"assessments" are
+    # already split out from "stories" rather than folded into
+    # "canon".
+    "Shot": "production",
+    "Page": "production",
+    "Asset": "production",
+    "Sequence": "production",
 }
 DEFAULT_TYPE_DIRECTORY = "canon"
 
@@ -77,6 +90,11 @@ EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "Character": ("character_card",),
     # v0.46.0 -- "Story Experience Expansion".
     "Scene": ("scene_production_card",),
+    # v0.48.0 -- "Production Planning Canon".
+    "Shot": ("production_element",),
+    "Page": ("production_element",),
+    "Asset": ("production_element",),
+    "Sequence": ("production_element",),
 }
 
 
@@ -223,6 +241,122 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                     entity.get("transition_to_lesson") or ""
                 ).strip(),
                 "video_adaptation": (entity.get("video_adaptation") or "").strip(),
+            }
+        )
+
+    if entity.type == "Shot":
+        scene_ref = None
+        focus_character = None
+        sequence_ref = None
+
+        if query is not None:
+            scenes = query.related(entity.id, "HAS_SHOT", direction="incoming")
+            if scenes:
+                scene_ref = {"id": scenes[0].id, "name": scenes[0].get("name") or scenes[0].id}
+
+            focus_characters = query.related(entity.id, "FOCUSES_ON")
+            if focus_characters:
+                focus_character = {
+                    "id": focus_characters[0].id,
+                    "name": focus_characters[0].get("name") or focus_characters[0].id,
+                }
+
+            sequences = query.related(entity.id, "PART_OF_SEQUENCE")
+            if sequences:
+                sequence_ref = {
+                    "id": sequences[0].id,
+                    "name": sequences[0].get("name") or sequences[0].id,
+                }
+
+        view.update(
+            {
+                "scene": scene_ref,
+                "shot_number": entity.get("shot_number"),
+                "camera_framing": (entity.get("camera_framing") or "").strip(),
+                "duration_seconds": entity.get("duration_seconds"),
+                "focus_character": focus_character,
+                "transition": (entity.get("transition") or "").strip(),
+                "motion": (entity.get("motion") or "").strip(),
+                "dialogue_reference": (entity.get("dialogue_reference") or "").strip(),
+                "sequence": sequence_ref,
+            }
+        )
+
+    if entity.type == "Page":
+        scene_ref = None
+
+        if query is not None:
+            scenes = query.related(entity.id, "HAS_PAGE", direction="incoming")
+            if scenes:
+                scene_ref = {"id": scenes[0].id, "name": scenes[0].get("name") or scenes[0].id}
+
+        view.update(
+            {
+                "scene": scene_ref,
+                "page_number": entity.get("page_number"),
+                "layout": (entity.get("layout") or "").strip(),
+                "illustration_prompt": (entity.get("illustration_prompt") or "").strip(),
+                "reading_flow": (entity.get("reading_flow") or "").strip(),
+                "page_turn": (entity.get("page_turn") or "").strip(),
+                "panel_count": entity.get("panel_count"),
+            }
+        )
+
+    if entity.type == "Asset":
+        used_by: tuple = ()
+
+        if query is not None:
+            used_by = tuple(
+                {
+                    "id": user.id,
+                    "name": user.get("name") or user.id,
+                    "type": user.type,
+                }
+                for user in query.related(entity.id, "USES_ASSET", direction="incoming")
+            )
+
+        view.update(
+            {
+                "asset_type": entity.get("asset_type") or "",
+                "description": (entity.get("description") or "").strip(),
+                "reusable": bool(entity.get("reusable")),
+                "sound_cue": (entity.get("sound_cue") or "").strip(),
+                "used_by": used_by,
+            }
+        )
+
+    if entity.type == "Sequence":
+        scene_ref = None
+        shots: tuple = ()
+
+        if query is not None:
+            scenes = query.related(entity.id, "HAS_SEQUENCE", direction="incoming")
+            if scenes:
+                scene_ref = {"id": scenes[0].id, "name": scenes[0].get("name") or scenes[0].id}
+
+            shots = tuple(
+                sorted(
+                    (
+                        {
+                            "id": shot.id,
+                            "name": shot.get("name") or shot.id,
+                            "shot_number": shot.get("shot_number") or 0,
+                        }
+                        for shot in query.related(
+                            entity.id, "PART_OF_SEQUENCE", direction="incoming"
+                        )
+                    ),
+                    key=lambda s: s["shot_number"],
+                )
+            )
+
+        view.update(
+            {
+                "scene": scene_ref,
+                "shots": shots,
+                "pacing": (entity.get("pacing") or "").strip(),
+                "transitions": (entity.get("transitions") or "").strip(),
+                "emotional_arc": (entity.get("emotional_arc") or "").strip(),
             }
         )
 

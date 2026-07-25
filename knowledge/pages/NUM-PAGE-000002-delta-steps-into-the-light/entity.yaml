@@ -1,0 +1,22 @@
+id: NUM-PAGE-000002
+name: Delta Steps Into the Light
+type: Page
+status: CANON
+version: 1.0.0
+slug: delta-steps-into-the-light
+
+scene:
+  id: NUM-SCN-000001
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  Delta emerges from shadow in three beats -- silhouette, half-lit,
+  then fully lit and gesturing for Derivative to look again.
+reading_flow: >
+  Top-to-bottom through the three panels, ending on Delta's
+  outstretched hand.
+page_turn: >
+  Ends on Delta's line, inviting the reader to turn the page expecting
+  Derivative's answer.
+panel_count: 3

@@ -228,3 +228,51 @@ relationship_types:
     # with `REQUIRES`'s.
     acyclic: true
     transitive: false
+
+  # v0.48.0 -- "Production Planning Canon": Scene remains the shared
+  # canonical unit; Shot/Page/Asset/Sequence are the medium-specific
+  # production plan below it (Scene -> Shot -> Camera/Timing for
+  # animation, Scene -> Page -> Illustration for books). See
+  # docs/architecture/PRODUCTION_PLANNING_CANON.md.
+
+  HAS_SHOT:
+    source: Scene
+    target: Shot
+    category: production
+
+  HAS_PAGE:
+    source: Scene
+    target: Page
+    category: production
+
+  HAS_SEQUENCE:
+    source: Scene
+    target: Sequence
+    category: production
+
+  USES_ASSET:
+    source:
+      - Shot
+      - Page
+    target: Asset
+    category: production
+
+  PART_OF_SEQUENCE:
+    source: Shot
+    target: Sequence
+    category: production
+    # Shot order within a Sequence is carried by each Shot's own
+    # `shot_number` field, not by relationship ordering -- unlike
+    # FOLLOWS_SCENE/REQUIRES, there is no `KnowledgeQuery` traversal
+    # that needs a topological order over Sequence membership, so this
+    # is deliberately left `ordered`/`acyclic`-free rather than
+    # declaring flags nothing consumes.
+
+  FOCUSES_ON:
+    source: Shot
+    target: Character
+    category: production
+    # Distinct from FEATURES_CHARACTER (Scene -> Character, "this
+    # character appears somewhere in the scene"): FOCUSES_ON is
+    # Shot -> Character, "this specific shot's camera is on this
+    # character."

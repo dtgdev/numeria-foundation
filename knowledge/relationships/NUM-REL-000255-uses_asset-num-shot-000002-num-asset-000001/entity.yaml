@@ -1,0 +1,17 @@
+id: NUM-REL-000255
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000002
+  type: Shot
+  name: Derivative Scans the Garden
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: Observatory of Change Garden Backdrop
+
+description: >
+  Derivative's scanning shot uses the garden backdrop.

@@ -458,6 +458,9 @@ For every entity returned that isn't skipped:
 - Characters additionally get `character_card`.
 - Scenes additionally get `scene_production_card` (v0.46.0 -- "Story
   Experience Expansion").
+- Shot/Page/Asset/Sequence entities additionally get
+  `production_element` (v0.48.0 -- "Production Planning Canon"; see
+  `docs/architecture/PRODUCTION_PLANNING_CANON.md`).
 - The template context is a plain dict, not the entity's raw data —
   `{"id", "type", "title", "slug"}` for every entity type (`title`
   falls back to `name` then `id`, and `slug` falls back to `id`, so
@@ -492,6 +495,17 @@ For every entity returned that isn't skipped:
   only so the function stays easy to call without a full compiler
   context. `readme` and `character_card` are unaffected for the same
   reason as above.
+- As of v0.48.0 ("Production Planning Canon"), Shot/Page/Asset/
+  Sequence entities get their own type-specific view, each resolving
+  its graph-connected fields the same way -- Shot resolves its parent
+  Scene (`HAS_SHOT`, incoming), focus Character (`FOCUSES_ON`),
+  Sequence (`PART_OF_SEQUENCE`); Page resolves its parent Scene
+  (`HAS_PAGE`, incoming); Asset resolves every Shot/Page that
+  references it (`USES_ASSET`, incoming); Sequence resolves its parent
+  Scene (`HAS_SEQUENCE`, incoming) and every Shot grouped into it
+  (`PART_OF_SEQUENCE`, incoming, sorted by `shot_number`). See
+  `docs/architecture/PRODUCTION_PLANNING_CANON.md` for the full field
+  reference.
 - Only the `readme`/`character_card`/`scene_production_card` templates
   (`domain.artifacts.create_builtin_registry`) are rendered here —
   this stage has no Lesson-specific output of its own. As of v0.20.0,
@@ -515,7 +529,8 @@ For every entity returned that isn't skipped:
 Each rendered `Artifact`'s `destination` already encodes where
 `PublishGeneratedAssetsStage` will write it:
 `<bucket>/<type>/<id-or-id-slug>/<filename>`, where `<bucket>` is
-`canon`, `stories`, `lessons`, or `assessments` (see below).
+`canon`, `stories`, `lessons`, `assessments`, or `production` (see
+below).
 
 ## CompileLessonsStage (v0.20.0)
 
@@ -768,6 +783,11 @@ build/
         book/<id>/README.md
     lessons/
         lesson/<id>/README.md
+    production/
+        shot/<id-or-id-slug>/{README.md,PRODUCTION_ELEMENT.md}
+        page/<id-or-id-slug>/{README.md,PRODUCTION_ELEMENT.md}
+        asset/<id-or-id-slug>/{README.md,PRODUCTION_ELEMENT.md}
+        sequence/<id-or-id-slug>/{README.md,PRODUCTION_ELEMENT.md}
     curriculum/
         <grade-band-slug>/
             curriculum-plan.md
@@ -790,7 +810,10 @@ Routing is by entity type
 `Lesson` -> `lessons/`, `Assessment` -> `assessments/`, `Scene` and
 `Book` -> `stories/` (the real Canon has no literal "Story" entity
 type; Scene and Book are the closest narrative-adjacent types, so
-they're mapped there to match the target layout), everything else ->
+they're mapped there to match the target layout), `Shot`/`Page`/
+`Asset`/`Sequence` -> `production/` (v0.48.0 -- these are the
+medium-specific production plan below Scene, routed to their own
+bucket rather than folded into `stories/`), everything else ->
 `canon/`.
 
 **No `website/` directory is produced.** The target layout sketches

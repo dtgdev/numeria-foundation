@@ -1,0 +1,24 @@
+id: NUM-PAGE-000001
+name: The Observatory Garden
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-observatory-garden
+
+scene:
+  id: NUM-SCN-000001
+
+page_number: 1
+layout: Full-page splash
+illustration_prompt: >
+  Derivative stands at the edge of the sunlit Observatory of Change
+  garden, scanning it with visible effort; wide, immersive framing
+  that invites the reader to search the page the way Derivative
+  searches the garden.
+reading_flow: >
+  Eye enters top-left on the Observatory's dome, sweeps down through
+  the garden, lands on Derivative at bottom-center.
+page_turn: >
+  No cliffhanger -- a quiet page turn into Delta's entrance on the
+  next spread.
+panel_count: 1

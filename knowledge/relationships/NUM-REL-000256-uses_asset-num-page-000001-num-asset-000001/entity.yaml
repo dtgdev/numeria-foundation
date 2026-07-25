@@ -1,0 +1,17 @@
+id: NUM-REL-000256
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000001
+  type: Page
+  name: The Observatory Garden
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: Observatory of Change Garden Backdrop
+
+description: >
+  The opening book page uses the garden backdrop.

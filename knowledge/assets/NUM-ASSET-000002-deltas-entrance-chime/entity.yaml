@@ -1,0 +1,13 @@
+id: NUM-ASSET-000002
+name: Delta's Entrance Chime
+type: Asset
+status: CANON
+version: 1.0.0
+slug: deltas-entrance-chime
+
+asset_type: sound
+description: >
+  A soft, single ambient chime marking Delta's first appearance --
+  reused whenever Delta enters a scene unannounced.
+reusable: true
+sound_cue: Soft chime, single note, no reverb tail

@@ -1,0 +1,17 @@
+id: NUM-REL-000254
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000001
+  type: Shot
+  name: Observatory Establishing Shot
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: Observatory of Change Garden Backdrop
+
+description: >
+  Establishing shot uses the garden backdrop.

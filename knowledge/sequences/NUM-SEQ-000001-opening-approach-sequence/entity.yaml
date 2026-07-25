@@ -1,0 +1,21 @@
+id: NUM-SEQ-000001
+name: Opening Approach Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: opening-approach-sequence
+
+scene:
+  id: NUM-SCN-000001
+
+pacing: >
+  Slow and observational for the first two shots, then a single
+  unhurried beat on Delta's entrance -- no quick cuts; this scene
+  earns its attention rather than grabbing it.
+transitions: >
+  The establishing shot match-cuts into Derivative's close-up; a plain
+  cut carries Delta's entrance; a hold-then-fade closes on the title
+  card.
+emotional_arc: >
+  Curiosity (establishing shot, scanning) into quiet unease (Delta's
+  entrance) into invitation (the direct-to-camera challenge).

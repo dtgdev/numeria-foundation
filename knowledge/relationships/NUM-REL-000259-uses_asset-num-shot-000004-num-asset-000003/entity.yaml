@@ -1,0 +1,17 @@
+id: NUM-REL-000259
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000004
+  type: Shot
+  name: Delta's Challenge to Camera
+
+target:
+  id: NUM-ASSET-000003
+  type: Asset
+  name: Slow Push-In Focus Effect
+
+description: >
+  Delta's challenge shot uses the push-in focus effect.

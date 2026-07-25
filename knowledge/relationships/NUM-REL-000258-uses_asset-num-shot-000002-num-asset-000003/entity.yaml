@@ -1,0 +1,17 @@
+id: NUM-REL-000258
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000002
+  type: Shot
+  name: Derivative Scans the Garden
+
+target:
+  id: NUM-ASSET-000003
+  type: Asset
+  name: Slow Push-In Focus Effect
+
+description: >
+  Derivative's scanning shot uses the push-in focus effect.
