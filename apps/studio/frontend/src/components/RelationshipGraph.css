@@ -16,6 +16,17 @@
  * active/hover states) is unchanged -- that part was never React
  * Flow's, and it still does its job of keeping the default view
  * readable.
+ *
+ * v0.62.0 -- "Living Galaxy". Edges now draw outward on entrance
+ * (stroke-dashoffset, `--edge-length`/`--edge-enter-delay` set inline
+ * per edge in RelationshipGraph.tsx); `.dimmed`/`.active` on both
+ * nodes and edges implement the hover/focus-brightens-one-path
+ * interaction; `.relationship-galaxy-detail` is the new type/
+ * description readout below the canvas; `.relationship-galaxy-voice-
+ * pulse` is the single-shot ripple the Hero's "Hear {name}" control
+ * triggers on the center node. No new pan/zoom/layout controls --
+ * every addition here is either a state-driven visual response or a
+ * one-shot entrance/trigger animation.
  */
 
 .relationship-galaxy {
@@ -116,6 +127,25 @@
   stroke-width: 1.1;
   stroke-linecap: round;
   opacity: 0.5;
+  stroke-dasharray: var(--edge-length);
+  stroke-dashoffset: var(--edge-length);
+  animation: relationship-galaxy-edge-draw var(--numeria-transition-slow)
+    var(--numeria-ease-standard) forwards;
+  animation-delay: var(--edge-enter-delay, 0ms);
+  transition: opacity var(--numeria-transition-fast) var(--numeria-ease-standard),
+    stroke-width var(--numeria-transition-fast) var(--numeria-ease-standard);
+}
+
+/* v0.62.0 -- hovering/focusing one neighbor node brightens only its
+ * own edge; every other edge dims so the one path reads clearly even
+ * in a 72-relationship galaxy. */
+.relationship-galaxy-edge.active {
+  stroke-width: 1.8;
+  opacity: 1;
+}
+
+.relationship-galaxy-edge.dimmed {
+  opacity: 0.1;
 }
 
 .relationship-galaxy-node {
@@ -179,6 +209,39 @@
   opacity: 0.95;
 }
 
+/* v0.62.0 -- hovering/focusing one neighbor node brightens only that
+ * node (and, via .relationship-galaxy-edge.active above, its one
+ * edge); everything else dims. Applied to the whole <g> so the halo,
+ * core, and both text labels dim together as one unit. */
+.relationship-galaxy-node {
+  transition: opacity var(--numeria-transition-fast) var(--numeria-ease-standard);
+}
+
+.relationship-galaxy-node.active .relationship-galaxy-node-halo {
+  opacity: 0.95;
+}
+
+.relationship-galaxy-node.active .relationship-galaxy-node-core {
+  fill: #ffffff;
+}
+
+.relationship-galaxy-node.dimmed {
+  opacity: 0.28;
+}
+
+/* v0.62.0 -- the single-shot ripple the Hero's "Hear {name}" control
+ * triggers. Lives only on the center node, only while a pulse signal
+ * is active (see RelationshipGraph.tsx) -- a plain, undecorated ring,
+ * not a repeating halo like .relationship-galaxy-node-halo's ambient
+ * pulse above. */
+.relationship-galaxy-voice-pulse {
+  fill: none;
+  stroke: var(--character-accent);
+  stroke-width: 2;
+  animation: relationship-galaxy-voice-pulse-ring 900ms
+    var(--numeria-ease-standard) forwards;
+}
+
 /* v0.60 -- "Relationship Galaxy nodes animate into place": opacity
  * only, deliberately, not a scale/transform "pop" -- the outer <g>
  * already carries a positioning `transform` (attribute, not CSS) per
@@ -207,6 +270,89 @@
   }
 }
 
+/* v0.62.0 -- "an edge draws outward from the hero," the connective-
+ * tissue counterpart to the node-enter fade above. `stroke-dasharray`/
+ * `stroke-dashoffset` are plain geometry-adjacent presentation
+ * attributes (not a `transform`), so this doesn't carry the same
+ * transform-origin risk the v0.60 doc comment above flagged for SVG
+ * transforms -- animating them via CSS is standard, well-supported
+ * behavior. */
+@keyframes relationship-galaxy-edge-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* v0.62.0 -- the single-shot ripple the Hero's "Hear {name}" control
+ * (HeroBanner.tsx) triggers on the center node. `r` is animated the
+ * same low-risk way -- a plain SVG geometry attribute, not a
+ * `transform: scale`. */
+@keyframes relationship-galaxy-voice-pulse-ring {
+  from {
+    r: 14;
+    opacity: 0.85;
+  }
+
+  to {
+    r: 48;
+    opacity: 0;
+  }
+}
+
+/* v0.62.0 -- the type/description readout below the canvas. A quiet
+ * dark strip matching the starfield panel above it (this is the one
+ * deliberately dark surface in Studio, per v0.58's own precedent),
+ * not a light Living-White card -- it reads as part of the galaxy,
+ * not a separate widget bolted underneath it. */
+.relationship-galaxy-detail {
+  min-height: 84px;
+  padding: var(--numeria-space-4);
+  border-radius: var(--numeria-radius-lg);
+  background: #0a0b12;
+}
+
+.relationship-galaxy-detail-empty {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: var(--numeria-font-size-sm);
+  text-align: center;
+}
+
+.relationship-galaxy-detail-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.relationship-galaxy-detail-type {
+  padding: 2px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  background: color-mix(in srgb, var(--character-accent) 30%, #0a0b12);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.68rem;
+  font-weight: var(--numeria-font-weight-heavy);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.relationship-galaxy-detail-description {
+  margin: var(--numeria-space-2) 0 0;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: var(--numeria-font-size-sm);
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.relationship-galaxy-detail-hint {
+  margin: var(--numeria-space-2) 0 0;
+  color: rgba(255, 255, 255, 0.38);
+  font-size: var(--numeria-font-size-xs);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .relationship-galaxy-node-halo {
     animation: none;
@@ -215,5 +361,20 @@
   .relationship-galaxy-node {
     opacity: 1;
     animation: none;
+  }
+
+  /* v0.62.0 -- the outward edge-draw, the hover dim/brighten
+   * cross-fade, and the voice-line ripple are all decorative motion
+   * the same way the ambient halo pulse above already was; the
+   * *result* of each (edge fully visible, correct dim/active state,
+   * ripple simply absent) still applies instantly. */
+  .relationship-galaxy-edge {
+    animation: none;
+    stroke-dashoffset: 0;
+    transition: none;
+  }
+
+  .relationship-galaxy-voice-pulse {
+    display: none;
   }
 }

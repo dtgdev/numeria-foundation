@@ -946,3 +946,79 @@ prop (`voiceProfile`, `primaryVoiceLine`), every new className
 (`hero-forge-hear`, `hero-forge-hear-control`,
 `hero-forge-hear-fallback`), and the new `"play"` icon name each have
 exactly the producer/consumer pairs intended.
+
+## v0.62.0 -- Living Galaxy
+
+Narrowly scoped to interaction and narrative meaning on top of the
+existing v0.58 cinematic Relationship Galaxy -- no graph editing, no
+new pan/zoom/layout controls. Six pieces:
+
+**Edges draw outward from the hero.** Each edge is a straight SVG
+line from the center node to its neighbor; `stroke-dasharray`/
+`stroke-dashoffset` (plain geometry-adjacent attributes, not a
+`transform` -- doesn't carry the transform-origin risk the v0.60
+Motion-pass doc comment flagged for SVG transforms) animate it from
+fully hidden to fully drawn, staggered with the same per-index delay
+formula the v0.60 node-enter fade already uses, so a node and its own
+connecting line arrive together. Switching the active hero replays
+this naturally -- React's keyed reconciliation unmounts the old node/
+edge set and mounts an entirely new one (every id changes), no extra
+wiring needed.
+
+**Hovering or keyboard-focusing a neighbor node brightens only that
+path.** A single `activeNodeId` piece of state, set on
+mouseenter/focus and cleared on mouseleave/blur (never for the center
+node, which has no relationship to itself). The hovered node and its
+one edge get `.active` (fuller opacity, thicker stroke); everything
+else gets `.dimmed` (opacity 0.28 for nodes, 0.1 for edges). Applied
+to the whole node `<g>` so halo, core, and both text labels dim as one
+unit, and to the transition between them like every other simple
+hover-state change in this app -- not gated behind `prefers-reduced-
+motion`, only the decorative entrance/pulse animations are.
+
+**A detail strip surfaces the relationship type and its real authored
+description.** Every relationship entity in the real Canon already
+carries a `description` field -- verified across `HAS_ARTWORK`,
+`GUIDED_BY`, `FRIEND_OF`, `FEATURES_CHARACTER`, and more, not assumed.
+Rather than a floating SVG tooltip (which would need viewBox-to-
+screen-pixel positioning math with no live browser here to verify
+against), this is a dedicated dark strip below the canvas -- matching
+the one deliberately dark "planetarium" surface v0.58 established --
+that updates on the same hover/focus state the brighten-one-path
+interaction already tracks. Keyboard users get this for free via the
+nodes' existing `onFocus`/`onBlur` support, which a hover-only tooltip
+wouldn't have provided.
+
+**Clicking a node switches the active hero.** Already existed
+(`onSelectEntity`, wired since v0.53.0's original React Flow version)
+-- confirmed working as-is, no changes needed. The detail strip's
+closing line ("Click {name} to make them the active hero") makes the
+existing behavior discoverable rather than adding a new one.
+
+**A voice-line pulse.** The Hero's "Hear {name}" control (v0.61.0)
+now calls an optional `onVoiceLineTriggered` prop on every click
+(audio playback or text-fallback reveal alike); `CharacterStudio.tsx`
+turns that into a monotonically increasing `voicePulseSignal` counter
+passed down to the Galaxy, which renders a single-shot expanding ring
+on the center node keyed by that counter (a fresh key each trigger
+replays the CSS animation declaratively, no `setTimeout`/JS-orchestrated
+cleanup needed -- consistent with this app's established animation
+style). The counter resets to 0 whenever the selected character
+changes, so a pulse from the previous hero can never replay against a
+freshly selected one.
+
+**Reduced motion.** The edge draw-in, the hover dim/brighten
+*transition* (the resulting dim/active state still applies, just
+instantly), and the voice-line ripple are all disabled under
+`prefers-reduced-motion: reduce`, joining the ambient halo pulse and
+node-enter fade v0.60 already gated. The click-to-switch and detail-
+strip behaviors have no motion to gate in the first place.
+
+Verified: `tsc -b` clean (exit 0). Confirmed every new prop
+(`voicePulseSignal`, `onVoiceLineTriggered`) and className
+(`.relationship-galaxy-detail*`, `.relationship-galaxy-voice-pulse`,
+`.active`/`.dimmed` on both nodes and edges) has exactly the producer/
+consumer pairs intended, with no orphaned rules. Confirmed via a
+direct sample of real relationship entities across five different
+types that `description` is populated on all of them, not assumed
+from a single example.

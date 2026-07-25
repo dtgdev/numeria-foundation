@@ -15,6 +15,13 @@ interface RelationshipGraphProps {
   neighbors: CanonEntity[];
   relationships: CanonRelationship[];
   onSelectEntity: (entityId: string) => void;
+  /** v0.62.0 -- a monotonically increasing counter. Every time it
+   * changes (and is truthy), a single ripple pulse plays from the
+   * center node -- the visual echo of the Hero's "Hear {name}"
+   * control (HeroBanner.tsx) being triggered. `undefined`/`0` renders
+   * no ripple, the same "optional, degrades to nothing" shape every
+   * other cross-surface signal in this app follows. */
+  voicePulseSignal?: number;
 }
 
 /* v0.53.0 -- "Relationship Galaxy redesign". Real production data
@@ -52,7 +59,28 @@ interface RelationshipGraphProps {
  * is also the one deliberate exception to this app's otherwise very
  * subtle 180-220ms motion language: the slow glow-pulse here is
  * intentionally more expressive, because this screen is meant to be
- * looked at, not just used. */
+ * looked at, not just used.
+ *
+ * v0.62.0 -- "Living Galaxy". Narrowly about interaction and
+ * narrative meaning, not new controls: edges now draw outward from
+ * the hero on entrance (a stroke-dashoffset reveal, staggered with
+ * the same per-index delay the v0.60 node-enter fade already uses,
+ * so a node and its own connecting line arrive together); hovering
+ * or keyboard-focusing a neighbor node brightens only that node and
+ * its one edge, dimming everything else, so a busy 72-relationship
+ * galaxy reads as "this one path" instead of a wall of equal lines;
+ * a detail strip below the canvas surfaces the hovered/focused
+ * relationship's type and its real authored `description` text (the
+ * same field every relationship entity in the Canon already carries
+ * -- verified across HAS_ARTWORK, GUIDED_BY, FRIEND_OF, FEATURES_
+ * CHARACTER, and more -- so nothing new needed to be authored for
+ * this); clicking a node to switch the active hero already existed
+ * (`onSelectEntity`, since v0.53.0) and needed no changes; and a new
+ * single-shot ripple emanates from the center node when the Hero's
+ * "Hear {name}" control (v0.61.0) is triggered, wiring the two
+ * surfaces together as one living scene rather than two unrelated
+ * widgets. No graph editing, no pan/zoom/layout controls were added
+ * -- this stays a cinematic Canon explorer, not a diagramming tool. */
 
 const VISIBLE_BY_DEFAULT_MAX = 6;
 
@@ -74,10 +102,20 @@ interface GalaxyNode {
   x: number;
   y: number;
   isCenter: boolean;
+  /** The relationship connecting this node to the center hero --
+   * empty for the center node itself, which has no relationship to
+   * itself. */
+  relationshipType: string;
+  /** The relationship entity's own authored `description` field --
+   * every real relationship in the Canon has one (narrative bonds
+   * like GUIDED_BY/FRIEND_OF and production edges like HAS_ARTWORK
+   * alike), so this is real content, not a placeholder. */
+  description: string;
 }
 
 interface GalaxyEdge {
   id: string;
+  targetId: string;
   x2: number;
   y2: number;
 }
@@ -117,6 +155,7 @@ export default function RelationshipGraph({
   neighbors,
   relationships,
   onSelectEntity,
+  voicePulseSignal,
 }: RelationshipGraphProps) {
   const accent = useMemo(
     () => getEntityAccent(selectedEntity),
@@ -199,6 +238,8 @@ export default function RelationshipGraph({
         x: 0,
         y: 0,
         isCenter: true,
+        relationshipType: "",
+        description: "",
       },
     ];
 
@@ -230,6 +271,8 @@ export default function RelationshipGraph({
         const x = Math.cos(angle) * radius;
         const y = Math.sin(angle) * radius;
 
+        const rawDescription = entry.relationship.data.description;
+
         nodes.push({
           id: entry.neighbor.id,
           name: entry.neighbor.name,
@@ -237,10 +280,14 @@ export default function RelationshipGraph({
           x,
           y,
           isCenter: false,
+          relationshipType: entry.relationship.type,
+          description:
+            typeof rawDescription === "string" ? rawDescription.trim() : "",
         });
 
         edges.push({
           id: entry.relationship.id,
+          targetId: entry.neighbor.id,
           x2: x,
           y2: y,
         });
@@ -300,6 +347,34 @@ export default function RelationshipGraph({
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       handleNodeActivate(node);
+    }
+  }
+
+  // v0.62.0 -- "Living Galaxy". Hover OR keyboard focus (not click,
+  // which already switches the active hero) sets which single node
+  // and its one edge should brighten while everything else dims, and
+  // which relationship's type/description the detail strip below the
+  // canvas shows. Only ever set for a non-center node -- the hero has
+  // no relationship to itself.
+  const [activeNodeId, setActiveNodeId] = useState<string | null>(null);
+
+  const activeNode = useMemo(
+    () =>
+      activeNodeId
+        ? layout.nodes.find((node) => node.id === activeNodeId) ?? null
+        : null,
+    [layout.nodes, activeNodeId],
+  );
+
+  function handleNodeFocusIn(node: GalaxyNode) {
+    if (!node.isCenter) {
+      setActiveNodeId(node.id);
+    }
+  }
+
+  function handleNodeFocusOut(node: GalaxyNode) {
+    if (activeNodeId === node.id) {
+      setActiveNodeId(null);
     }
   }
 
@@ -402,67 +477,141 @@ export default function RelationshipGraph({
           ))}
 
           <g className="relationship-galaxy-edges" filter="url(#galaxy-glow)">
-            {layout.edges.map((edge) => (
-              <line
-                key={edge.id}
-                className="relationship-galaxy-edge"
-                x1={0}
-                y1={0}
-                x2={edge.x2}
-                y2={edge.y2}
-              />
-            ))}
+            {layout.edges.map((edge, index) => {
+              const length = Math.hypot(edge.x2, edge.y2);
+              const isActive = activeNodeId === edge.targetId;
+              const isDimmed = activeNodeId !== null && !isActive;
+
+              return (
+                <line
+                  key={edge.id}
+                  className={`relationship-galaxy-edge ${
+                    isActive ? "active" : ""
+                  } ${isDimmed ? "dimmed" : ""}`}
+                  x1={0}
+                  y1={0}
+                  x2={edge.x2}
+                  y2={edge.y2}
+                  style={
+                    {
+                      "--edge-length": length,
+                      "--edge-enter-delay": `${
+                        Math.min(index + 1, 12) * 35
+                      }ms`,
+                    } as CSSProperties
+                  }
+                />
+              );
+            })}
           </g>
 
-          {layout.nodes.map((node, index) => (
-            <g
-              key={node.id}
-              className={`relationship-galaxy-node ${
-                node.isCenter ? "center" : ""
-              }`}
-              transform={`translate(${node.x}, ${node.y})`}
-              style={
-                {
-                  "--node-enter-delay": `${Math.min(index, 12) * 35}ms`,
-                } as CSSProperties
-              }
-              role={node.isCenter ? undefined : "button"}
-              tabIndex={node.isCenter ? undefined : 0}
-              aria-label={
-                node.isCenter ? undefined : `Open ${node.name}`
-              }
-              onClick={() => handleNodeActivate(node)}
-              onKeyDown={(event) => handleNodeKeyDown(event, node)}
-            >
-              <circle
-                className="relationship-galaxy-node-halo"
-                r={node.isCenter ? 22 : 12}
-                filter="url(#galaxy-glow)"
-              />
+          {layout.nodes.map((node, index) => {
+            const isActive = activeNodeId === node.id;
+            const isDimmed =
+              !node.isCenter && activeNodeId !== null && !isActive;
 
-              <circle
-                className="relationship-galaxy-node-core"
-                r={node.isCenter ? 10 : 5}
-              />
-
-              <text
-                className="relationship-galaxy-node-type"
-                y={node.isCenter ? 34 : 20}
-                textAnchor="middle"
+            return (
+              <g
+                key={node.id}
+                className={`relationship-galaxy-node ${
+                  node.isCenter ? "center" : ""
+                } ${isActive ? "active" : ""} ${isDimmed ? "dimmed" : ""}`}
+                transform={`translate(${node.x}, ${node.y})`}
+                style={
+                  {
+                    "--node-enter-delay": `${Math.min(index, 12) * 35}ms`,
+                  } as CSSProperties
+                }
+                role={node.isCenter ? undefined : "button"}
+                tabIndex={node.isCenter ? undefined : 0}
+                aria-label={
+                  node.isCenter
+                    ? undefined
+                    : `${node.name} -- ${node.relationshipType.replaceAll(
+                        "_",
+                        " ",
+                      )}. Open ${node.name}.`
+                }
+                onClick={() => handleNodeActivate(node)}
+                onKeyDown={(event) => handleNodeKeyDown(event, node)}
+                onMouseEnter={() => handleNodeFocusIn(node)}
+                onMouseLeave={() => handleNodeFocusOut(node)}
+                onFocus={() => handleNodeFocusIn(node)}
+                onBlur={() => handleNodeFocusOut(node)}
               >
-                {node.type}
-              </text>
+                <circle
+                  className="relationship-galaxy-node-halo"
+                  r={node.isCenter ? 22 : 12}
+                  filter="url(#galaxy-glow)"
+                />
 
-              <text
-                className="relationship-galaxy-node-label"
-                y={node.isCenter ? 50 : 34}
-                textAnchor="middle"
-              >
-                {node.name}
-              </text>
-            </g>
-          ))}
+                {node.isCenter && voicePulseSignal ? (
+                  <circle
+                    key={voicePulseSignal}
+                    className="relationship-galaxy-voice-pulse"
+                    r={22}
+                  />
+                ) : null}
+
+                <circle
+                  className="relationship-galaxy-node-core"
+                  r={node.isCenter ? 10 : 5}
+                />
+
+                <text
+                  className="relationship-galaxy-node-type"
+                  y={node.isCenter ? 34 : 20}
+                  textAnchor="middle"
+                >
+                  {node.type}
+                </text>
+
+                <text
+                  className="relationship-galaxy-node-label"
+                  y={node.isCenter ? 50 : 34}
+                  textAnchor="middle"
+                >
+                  {node.name}
+                </text>
+              </g>
+            );
+          })}
         </svg>
+      </div>
+
+      {/* v0.62.0 -- "Living Galaxy". A dedicated readout for the
+       * hovered/focused relationship's type and its real authored
+       * `description`, instead of a floating SVG tooltip -- avoids
+       * fragile viewBox-to-screen-pixel positioning math with no live
+       * browser to verify it against, and comes for free with the
+       * keyboard-focus support the nodes already have (onFocus/
+       * onBlur), which a hover-only tooltip wouldn't. */}
+      <div className="relationship-galaxy-detail" aria-live="polite">
+        {activeNode ? (
+          <div key={activeNode.id} className="numeria-fade-in">
+            <p className="relationship-galaxy-detail-heading">
+              {selectedEntity.name}
+              <span className="relationship-galaxy-detail-type">
+                {activeNode.relationshipType.replaceAll("_", " ")}
+              </span>
+              {activeNode.name}
+            </p>
+
+            <p className="relationship-galaxy-detail-description">
+              {activeNode.description ||
+                "No description authored for this relationship yet."}
+            </p>
+
+            <p className="relationship-galaxy-detail-hint">
+              Click {activeNode.name} to make them the active hero.
+            </p>
+          </div>
+        ) : (
+          <p className="relationship-galaxy-detail-empty">
+            Hover or focus a connection to see how it shapes{" "}
+            {selectedEntity.name}&rsquo;s story.
+          </p>
+        )}
       </div>
     </div>
   );

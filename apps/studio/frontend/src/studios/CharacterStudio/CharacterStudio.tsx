@@ -228,6 +228,24 @@ export default function CharacterStudio({
     [voiceLines],
   );
 
+  // v0.62.0 -- "Living Galaxy". A monotonically increasing counter,
+  // bumped every time the Hero's "Hear {name}" control fires -- the
+  // Relationship Galaxy watches it and plays a single ripple from
+  // its center node in response. Reset on character switch so a
+  // pulse from the *previous* hero never replays against the newly
+  // selected one (the center node's own key changes on switch, so
+  // without this reset a stale nonzero signal would immediately
+  // retrigger the ripple on the freshly mounted node).
+  const [voicePulseSignal, setVoicePulseSignal] = useState(0);
+
+  useEffect(() => {
+    setVoicePulseSignal(0);
+  }, [selectedCharacter?.id]);
+
+  function handleVoiceLineTriggered() {
+    setVoicePulseSignal((previous) => previous + 1);
+  }
+
   function openRef(entity: CanonEntity) {
     onOpenEntity?.(toNumeriaEntity(entity));
   }
@@ -349,6 +367,7 @@ export default function CharacterStudio({
               primaryVoiceLine={primaryVoiceLine}
               onAddRelationship={onAddRelationship}
               onForgeHero={onCreateCharacter}
+              onVoiceLineTriggered={handleVoiceLineTriggered}
             />
 
             <Card
@@ -760,6 +779,7 @@ export default function CharacterStudio({
                   neighbors={neighborData?.neighbors ?? []}
                   relationships={neighborData?.relationships ?? []}
                   onSelectEntity={selectEntity}
+                  voicePulseSignal={voicePulseSignal}
                 />
               )}
             </Card>

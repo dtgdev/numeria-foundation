@@ -37,6 +37,14 @@ interface HeroBannerProps {
   primaryVoiceLine: CharacterVoiceLineSummary | null;
   onAddRelationship: () => void;
   onForgeHero: () => void;
+  /** v0.62.0 -- "Living Galaxy". Called every time the "Hear {name}"
+   * control is actually triggered (audio playback or a text-fallback
+   * reveal alike), so the Relationship Galaxy can play its own
+   * ripple in response -- the two surfaces reacting to one moment
+   * instead of two disconnected widgets. Optional so HeroBanner keeps
+   * working standalone (tests, future reuse) without a Galaxy nearby
+   * to notify. */
+  onVoiceLineTriggered?: () => void;
 }
 
 function completenessTone(
@@ -107,6 +115,7 @@ export default function HeroBanner({
   primaryVoiceLine,
   onAddRelationship,
   onForgeHero,
+  onVoiceLineTriggered,
 }: HeroBannerProps) {
   // v0.60 -- "Statistics count up from zero." One useCountUp per
   // numeric tile; this component remounts per character (see the
@@ -162,6 +171,8 @@ export default function HeroBanner({
   const hasVoiceContent = hasAudio || Boolean(voiceFallbackText);
 
   function handleHear() {
+    onVoiceLineTriggered?.();
+
     if (hasAudio && audioRef.current) {
       audioRef.current.currentTime = 0;
       void audioRef.current.play();
