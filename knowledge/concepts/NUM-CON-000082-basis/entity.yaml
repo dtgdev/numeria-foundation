@@ -1,0 +1,36 @@
+id: NUM-CON-000082
+name: Basis
+title: The Minimum Building Blocks
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A basis is a minimal set of vectors that can be combined to build every
+  other vector in a space, with no basis vector being redundant.
+
+formal_definition: >
+  A basis of a vector space is a set of linearly independent vectors that span
+  the entire space.
+
+kid_friendly_definition: >
+  Two arrows: one pointing east, one pointing north.
+
+  Combine them in different amounts, and you can reach any point on a flat
+  map.
+
+  Those two arrows are a basis for the whole flat map.
+
+real_world_examples:
+  - Red, green, and blue light combining to create every color on a screen.
+  - East-west and north-south directions describing any location on a map.
+  - Basic ingredient amounts that combine to build any recipe variation.
+  - Primary colors of paint mixed to create a whole palette.
+
+common_misconceptions:
+  - A basis must be the smallest possible building-block set -- adding an extra, unnecessary vector to a basis makes it redundant, not a 'bigger' basis.
+  - A vector space can have many different valid bases, not just one 'correct' set of building blocks.
+
+related_concepts:
+  - NUM-CON-000079
+  - NUM-CON-000080

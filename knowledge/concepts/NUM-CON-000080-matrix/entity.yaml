@@ -1,0 +1,36 @@
+id: NUM-CON-000080
+name: Matrix
+title: A Grid of Numbers
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A matrix is a rectangular grid of numbers arranged in rows and columns, used
+  to organize data and represent transformations.
+
+formal_definition: >
+  A matrix is a rectangular array of numbers, symbols, or expressions arranged
+  in rows and columns, used to represent linear transformations and systems of
+  equations.
+
+kid_friendly_definition: >
+  A spreadsheet of numbers, neatly organized into rows and columns.
+
+  Each row and column has a specific job.
+
+  Together, the whole grid acts like a single mathematical object.
+
+real_world_examples:
+  - A spreadsheet of student grades across several subjects.
+  - Pixel color values that make up a digital image.
+  - A seating chart with rows and columns of assigned seats.
+  - Data used by video games to rotate and move 3D characters.
+
+common_misconceptions:
+  - Matrix multiplication does not work like ordinary multiplication -- the order matters, and A times B usually isn't the same as B times A.
+  - Only matrices with matching dimensions can be added together or multiplied, unlike ordinary numbers, which can always combine.
+
+related_concepts:
+  - NUM-CON-000079
+  - NUM-CON-000081

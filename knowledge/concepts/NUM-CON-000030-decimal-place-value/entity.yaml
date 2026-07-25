@@ -1,0 +1,37 @@
+id: NUM-CON-000030
+name: Decimal Place Value
+title: Beyond the Ones Place
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Decimal place value extends whole-number place value to the right of a
+  decimal point, naming tenths, hundredths, and smaller parts of a whole.
+
+formal_definition: >
+  In a decimal number, each digit's value is determined by its position
+  relative to the decimal point, with positions to the right representing
+  successive negative powers of ten (tenths, hundredths, thousandths...).
+
+kid_friendly_definition: >
+  Whole numbers count wholes. Decimals count pieces smaller than one.
+
+  0.1 is one tenth of a whole.
+
+  Move one more place right, and it's ten times smaller again.
+
+real_world_examples:
+  - A price tag reading $4.99.
+  - 'A runner''s time: 12.35 seconds.'
+  - A rainfall total of 0.75 inches.
+  - A digital scale reading 2.4 kilograms.
+
+common_misconceptions:
+  - More digits after the decimal point does not automatically mean a bigger number -- 0.5 is greater than 0.25, not smaller.
+  - The decimal point is not just a separator -- it marks where place values switch from wholes to fractional parts.
+
+related_concepts:
+  - NUM-CON-000015
+  - NUM-CON-000009
+  - NUM-CON-000021

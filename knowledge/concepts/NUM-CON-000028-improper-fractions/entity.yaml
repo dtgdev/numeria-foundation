@@ -1,0 +1,35 @@
+id: NUM-CON-000028
+name: Improper Fractions
+title: More Than a Whole
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An improper fraction has a numerator greater than or equal to its
+  denominator, representing an amount of one whole or more.
+
+formal_definition: >
+  An improper fraction is a fraction a/b in which a is greater than or equal
+  to b.
+
+kid_friendly_definition: >
+  11/4 means 11 quarter-pieces.
+
+  That's more pieces than one whole pizza needs.
+
+  'Improper' doesn't mean wrong -- just bigger than a whole.
+
+real_world_examples:
+  - 9/4 cups of flour needed for a big batch of cookies.
+  - 7/3 laps of a running track.
+  - 5/5 -- exactly one whole pizza, written as a fraction.
+  - A recipe scaled up until its fraction passes 1.
+
+common_misconceptions:
+  - '''Improper'' is just a math name, not a judgment -- improper fractions are perfectly valid and useful.'
+  - An improper fraction and its matching mixed number are equal, not two different amounts.
+
+related_concepts:
+  - NUM-CON-000027
+  - NUM-CON-000021

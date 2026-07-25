@@ -1,0 +1,37 @@
+id: NUM-CON-000063
+name: Optimization
+title: Finding the Best Possible Value
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Optimization uses derivatives to find the largest or smallest possible value
+  a function can take, often subject to real-world constraints.
+
+formal_definition: >
+  Optimization finds the maximum or minimum value of a function by locating
+  points where its derivative is zero or undefined, then checking which of
+  those points are true extrema.
+
+kid_friendly_definition: >
+  Walk along a hilly path.
+
+  Every peak and every valley is a moment where you're not climbing or
+  descending -- just level.
+
+  Those flat moments are exactly where optimization looks.
+
+real_world_examples:
+  - Designing a box shape that uses the least material for a given volume.
+  - Choosing a price that maximizes a store's total profit.
+  - Finding the fastest route that uses the least fuel.
+  - Scheduling a factory's production for maximum output.
+
+common_misconceptions:
+  - A point where the derivative equals zero is not automatically a maximum or minimum -- it could be a flat 'saddle' point that is neither.
+  - The best value found by optimization is often the best *within given limits*, not an unlimited, unrestricted best.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000006

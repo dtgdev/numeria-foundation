@@ -1,0 +1,35 @@
+id: NUM-CON-000042
+name: Ray
+title: One Direction Forever
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A ray starts at one fixed point and extends forever in a single direction.
+
+formal_definition: >
+  A ray is a part of a line that has one fixed endpoint and extends infinitely
+  in one direction.
+
+kid_friendly_definition: >
+  A flashlight beam has a starting point --
+
+  the bulb --
+
+  but the light travels onward without ever stopping.
+
+real_world_examples:
+  - A sunbeam starting at the sun and reaching outward.
+  - A flashlight's beam of light.
+  - An arrow shot from a bow, imagined never landing.
+  - The hands of a clock, extended outward from the center.
+
+common_misconceptions:
+  - A ray has exactly one endpoint, not two -- confusing it with a segment (which has two) is a common slip.
+  - The direction a ray is drawn in matters -- ray AB and ray BA point opposite ways from different starting points.
+
+related_concepts:
+  - NUM-CON-000041
+  - NUM-CON-000043
+  - NUM-CON-000044

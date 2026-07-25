@@ -1,0 +1,36 @@
+id: NUM-CON-000055
+name: Radians
+title: Measuring Angles by Arc Length
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A radian is a unit for measuring angles based on the length of the arc it
+  traces on a circle, offering an alternative to degrees that connects
+  naturally to circle math.
+
+formal_definition: >
+  One radian is the angle subtended at the center of a circle by an arc whose
+  length equals the circle's radius; a full circle measures 2*pi radians.
+
+kid_friendly_definition: >
+  Take the circle's radius. Bend it around the edge of the circle.
+
+  The angle it sweeps out is exactly one radian.
+
+  A whole trip around the circle takes about 6.28 of those bends.
+
+real_world_examples:
+  - Engineers calculating the speed of a spinning wheel.
+  - Physics formulas describing circular motion.
+  - Programming a robot arm's rotation angle.
+  - Astronomers measuring angular distances across the sky.
+
+common_misconceptions:
+  - Radians and degrees are two different units for the same idea (angle size), not two different kinds of angles -- 180 degrees always equals pi radians.
+  - A radian is not a rounder, simpler number than a degree -- it just happens to connect more directly to a circle's own geometry.
+
+related_concepts:
+  - NUM-CON-000054
+  - NUM-CON-000044

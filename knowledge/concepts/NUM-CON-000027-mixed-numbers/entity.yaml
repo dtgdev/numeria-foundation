@@ -1,0 +1,35 @@
+id: NUM-CON-000027
+name: Mixed Numbers
+title: Wholes and Parts Together
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A mixed number combines a whole number and a fraction to show an amount
+  greater than one whole.
+
+formal_definition: >
+  A mixed number is a number written as the sum of a whole number and a proper
+  fraction, e.g. 2 3/4 meaning 2 + 3/4.
+
+kid_friendly_definition: >
+  Two whole pizzas, plus three more slices of a pizza cut into four.
+
+  Instead of writing 11/4,
+
+  you can write 2 3/4 -- easier to picture at a glance.
+
+real_world_examples:
+  - A recipe needing 1 1/2 cups of flour.
+  - A board measuring 3 3/8 inches.
+  - Running 2 1/4 laps around a track.
+  - A pitcher holding 1 3/4 liters of juice.
+
+common_misconceptions:
+  - A mixed number is not addition written with a missing plus sign in disguise -- but that is exactly what it means underneath.
+  - Mixed numbers and improper fractions describe the same amounts, just in different, equally valid forms.
+
+related_concepts:
+  - NUM-CON-000028
+  - NUM-CON-000021

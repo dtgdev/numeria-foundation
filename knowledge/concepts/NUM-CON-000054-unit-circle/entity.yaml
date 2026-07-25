@@ -1,0 +1,39 @@
+id: NUM-CON-000054
+name: Unit Circle
+title: A Circle of Radius One
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The unit circle is a circle with radius exactly 1, centered at the origin,
+  used to define sine and cosine for any angle, not just angles inside a
+  triangle.
+
+formal_definition: >
+  The unit circle is the set of points (x, y) satisfying x^2 + y^2 = 1, where
+  the cosine and sine of an angle correspond to a point's x- and
+  y-coordinates.
+
+kid_friendly_definition: >
+  A perfectly round circle, exactly one unit from center to edge.
+
+  Walk around it, angle by angle.
+
+  Your x position is the cosine; your y position is the sine.
+
+real_world_examples:
+  - A clock's minute hand tracing angles around its face.
+  - A Ferris wheel car's height as it rotates.
+  - Modeling a rotating fan blade's position over time.
+  - Animating circular motion in a video game.
+
+common_misconceptions:
+  - The unit circle extends sine and cosine beyond right-triangle angles (0-90 degrees) to any angle at all, including negative ones and those greater than 360 degrees.
+  - The radius of the unit circle is always exactly 1 -- that's what makes 'unit' the right word, not an arbitrary size.
+
+related_concepts:
+  - NUM-CON-000051
+  - NUM-CON-000052
+  - NUM-CON-000055
+  - NUM-CON-000046

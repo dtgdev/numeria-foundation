@@ -1,0 +1,35 @@
+id: NUM-CON-000073
+name: Event
+title: An Outcome You're Watching For
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An event is a specific outcome or set of outcomes from a chance situation
+  that probability is being measured for.
+
+formal_definition: >
+  An event is a subset of the sample space -- one or more possible outcomes of
+  a random experiment.
+
+kid_friendly_definition: >
+  Roll a die. Lots of things could happen.
+
+  'Rolling an even number' picks out just some of those outcomes.
+
+  That chosen group is the event.
+
+real_world_examples:
+  - Drawing a red card from a deck.
+  - Rolling a number greater than 4 on a die.
+  - Flipping heads on a coin.
+  - Picking a rainy day at random from a year's calendar.
+
+common_misconceptions:
+  - An event can include more than one outcome -- 'rolling an even number' is one event made of three possible die results (2, 4, 6).
+  - An event is not the same as an outcome -- an outcome is one specific result; an event is the category being asked about.
+
+related_concepts:
+  - NUM-CON-000072
+  - NUM-CON-000074

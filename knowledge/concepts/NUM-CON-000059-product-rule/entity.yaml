@@ -1,0 +1,35 @@
+id: NUM-CON-000059
+name: Product Rule
+title: Derivatives of Multiplied Functions
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The product rule finds the derivative of two functions multiplied together,
+  combining how fast each one changes.
+
+formal_definition: >
+  If y = f(x) * g(x), then the product rule states that dy/dx = f'(x) * g(x) +
+  f(x) * g'(x).
+
+kid_friendly_definition: >
+  A rectangle's area is width times height.
+
+  If both the width and the height are changing at once,
+
+  the area's rate of change depends on both changes together.
+
+real_world_examples:
+  - A growing rectangular garden with both width and length increasing over time.
+  - Revenue that changes as both price and quantity sold change.
+  - A population that changes as both birth rate and average family size shift.
+  - Total force from an object with both changing mass and changing acceleration.
+
+common_misconceptions:
+  - The derivative of a product is not simply the product of the derivatives -- that shortcut only works for addition, not multiplication.
+  - Both terms in the product rule formula matter -- dropping either one gives an incomplete, incorrect derivative.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000060

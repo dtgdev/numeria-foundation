@@ -1,0 +1,35 @@
+id: NUM-CON-000019
+name: Composite Numbers
+title: Built From Smaller Pieces
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A composite number is a whole number greater than 1 that can be built by
+  multiplying two smaller whole numbers together.
+
+formal_definition: >
+  A composite number is a natural number greater than 1 that has at least one
+  positive divisor other than 1 and itself.
+
+kid_friendly_definition: >
+  12 objects can be arranged into 2 rows of 6, or 3 rows of 4.
+
+  More than one way to split it evenly.
+
+  That's what makes 12 composite.
+
+real_world_examples:
+  - 4, 6, 8, 9, and 12 -- everyday composite numbers.
+  - Arranging 20 desks into several different equal-row layouts.
+  - A multiplication table full of composite products.
+  - Packing a dozen donuts into two boxes of six.
+
+common_misconceptions:
+  - Every whole number greater than 1 is either prime or composite -- there is no third category, and no whole number is both.
+  - A number is composite because of how it can be *built*, not because of how large it looks.
+
+related_concepts:
+  - NUM-CON-000016
+  - NUM-CON-000018

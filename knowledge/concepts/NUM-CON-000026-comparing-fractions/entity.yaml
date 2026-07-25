@@ -1,0 +1,35 @@
+id: NUM-CON-000026
+name: Comparing
+title: Which Piece Is Bigger?
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Comparing fractions determines which of two fractions represents a larger
+  amount, especially when their denominators differ.
+
+formal_definition: >
+  To compare fractions a/b and c/d, rewrite them with a common denominator (or
+  cross-multiply) and compare the resulting numerators.
+
+kid_friendly_definition: >
+  Is 2/3 of a pizza more than 3/5 of the same pizza?
+
+  You can't tell just by looking at the numbers.
+
+  Line the pieces up the same size first, then compare.
+
+real_world_examples:
+  - 'Deciding which of two recipes uses more sugar: 1/3 cup or 1/4 cup.'
+  - Comparing 3/8 of a mile to 1/2 of a mile on a run.
+  - 'Choosing the bigger slice: 1/6 or 1/8 of the same cake.'
+  - Ranking runners by fraction of the race completed.
+
+common_misconceptions:
+  - A bigger denominator does not mean a bigger fraction -- 1/8 is smaller than 1/3, not larger.
+  - Fractions can't be compared just by comparing numerators or just denominators alone -- both numbers matter together.
+
+related_concepts:
+  - NUM-CON-000024
+  - NUM-CON-000021

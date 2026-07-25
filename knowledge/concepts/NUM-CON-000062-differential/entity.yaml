@@ -1,0 +1,38 @@
+id: NUM-CON-000062
+name: Differential
+title: A Tiny Change
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A differential represents an infinitesimally small change in a variable,
+  used to describe how one quantity shifts in response to a tiny shift in
+  another.
+
+formal_definition: >
+  The differential dy of a function y = f(x) is defined as dy = f'(x) dx,
+  approximating the change in y caused by an infinitesimally small change dx
+  in x.
+
+kid_friendly_definition: >
+  Not a big step -- the tiniest nudge imaginable.
+
+  dx is a tiny nudge in x.
+
+  dy is how much y nudges in response.
+
+real_world_examples:
+  - Estimating how much a balloon's volume changes for a tiny increase in radius.
+  - Approximating error in a measurement caused by a tiny instrument imprecision.
+  - Modeling how a small price change affects total revenue.
+  - Physics equations describing motion over infinitesimally short time steps.
+
+common_misconceptions:
+  - dx and dy are not ordinary variables that can be manipulated like whole numbers -- they represent a limiting process, even though they're often used as if they were tiny numbers.
+  - A differential is not the same as a derivative -- the derivative dy/dx is a ratio; dy alone is an approximate change.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000006
+  - NUM-CON-000085

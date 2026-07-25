@@ -1,0 +1,36 @@
+id: NUM-CON-000079
+name: Vector
+title: Size and Direction Together
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A vector is a quantity that has both size (magnitude) and direction, unlike
+  a plain number, which only has size.
+
+formal_definition: >
+  A vector is an element of a vector space, typically represented as an
+  ordered list of numbers (components) or as an arrow with magnitude and
+  direction.
+
+kid_friendly_definition: >
+  'Walk 5 steps' isn't quite enough information.
+
+  'Walk 5 steps north' is.
+
+  That extra direction is what turns a plain number into a vector.
+
+real_world_examples:
+  - Wind described by both its speed and direction.
+  - An arrow on a map showing a ship's course and speed.
+  - A video game character's movement each frame.
+  - A force pushing an object, described by strength and angle.
+
+common_misconceptions:
+  - A vector's starting position usually doesn't matter -- two arrows pointing the same way and the same length represent the same vector, no matter where they're drawn.
+  - A vector is not the same as a point -- a point marks a location; a vector describes a displacement or direction.
+
+related_concepts:
+  - NUM-CON-000080
+  - NUM-CON-000061

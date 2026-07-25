@@ -1,0 +1,35 @@
+id: NUM-CON-000022
+name: Numerator
+title: How Many You Have
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The numerator is the top number in a fraction -- it counts how many equal
+  parts are being described.
+
+formal_definition: >
+  In a fraction a/b, the numerator is a, the count of equal parts under
+  consideration.
+
+kid_friendly_definition: >
+  In 3/4, the 3 is the numerator.
+
+  It says: 'I have 3 of these pieces.'
+
+  It never says how big each piece is -- that's the other number's job.
+
+real_world_examples:
+  - 3 out of 4 quarters of a game played.
+  - 5 slices eaten from an 8-slice pizza.
+  - The '2' in 2/3 cup of sugar.
+  - Counting completed chapters out of a book's total.
+
+common_misconceptions:
+  - A bigger numerator does not always mean a bigger fraction -- it depends on the denominator too (3/10 is smaller than 3/4).
+  - The numerator on its own is just a count, not the value of the fraction.
+
+related_concepts:
+  - NUM-CON-000021
+  - NUM-CON-000023

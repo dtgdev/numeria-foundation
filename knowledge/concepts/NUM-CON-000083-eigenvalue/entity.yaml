@@ -1,0 +1,36 @@
+id: NUM-CON-000083
+name: Eigenvalue
+title: How Much a Direction Stretches
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An eigenvalue tells how much a transformation stretches or shrinks a special
+  direction (its eigenvector) that doesn't change direction under that
+  transformation.
+
+formal_definition: >
+  For a square matrix A, a scalar lambda is an eigenvalue if there exists a
+  nonzero vector v (an eigenvector) such that Av = lambda * v.
+
+kid_friendly_definition: >
+  Most arrows change direction when a transformation is applied.
+
+  A few special ones just get longer or shorter, pointing the same way.
+
+  The eigenvalue is exactly how much longer or shorter they get.
+
+real_world_examples:
+  - Vibration frequencies of a bridge under stress.
+  - Google's early search-ranking algorithm using eigenvalues to rank web pages.
+  - Population growth models predicting a stable long-term ratio.
+  - Quantum physics describing possible measured energy levels.
+
+common_misconceptions:
+  - An eigenvalue is a single number, while its matching eigenvector is a whole direction -- they always come as a linked pair, not interchangeably.
+  - A negative eigenvalue does not mean an error -- it means the special direction flips to point the opposite way while still scaling.
+
+related_concepts:
+  - NUM-CON-000084
+  - NUM-CON-000080

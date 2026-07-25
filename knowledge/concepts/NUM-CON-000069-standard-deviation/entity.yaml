@@ -1,0 +1,36 @@
+id: NUM-CON-000069
+name: Standard Deviation
+title: Typical Distance From Average
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Standard deviation measures the typical distance data points fall from the
+  mean, expressed in the same units as the original data.
+
+formal_definition: >
+  Standard deviation is the square root of the variance, representing the
+  typical amount by which data points deviate from the mean.
+
+kid_friendly_definition: >
+  Variance measures spread, but in squared, hard-to-picture units.
+
+  Take its square root,
+
+  and it turns back into a number you can compare directly to the original
+  data.
+
+real_world_examples:
+  - How consistent a manufacturing process is at hitting a target size.
+  - How much students' test scores typically vary from the class average.
+  - How steady an athlete's race times are from meet to meet.
+  - How much daily temperatures typically stray from the seasonal average.
+
+common_misconceptions:
+  - A low standard deviation means data clusters tightly around the mean, not that the mean itself is small.
+  - Standard deviation and range both describe spread, but standard deviation accounts for every data point, not just the two extremes.
+
+related_concepts:
+  - NUM-CON-000068
+  - NUM-CON-000064

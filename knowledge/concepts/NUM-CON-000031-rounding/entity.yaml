@@ -1,0 +1,35 @@
+id: NUM-CON-000031
+name: Rounding
+title: Close Enough
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Rounding replaces a number with a simpler, nearby number that is easier to
+  work with, based on a chosen place value.
+
+formal_definition: >
+  Rounding approximates a number to a specified place value by examining the
+  digit immediately to its right: 5 or above rounds up, below 5 rounds down.
+
+kid_friendly_definition: >
+  3.7 is closer to 4 than to 3.
+
+  So rounded to the nearest whole number, it becomes 4.
+
+  A little bit of precision traded for a lot of simplicity.
+
+real_world_examples:
+  - Rounding a $19.85 total up to $20 to estimate.
+  - A weather report rounding 71.4 degrees to 71.
+  - Rounding a stopwatch time to the nearest second.
+  - Estimating a grocery bill before reaching the register.
+
+common_misconceptions:
+  - Rounding does not mean 'always round up' -- the direction depends on the digit being examined.
+  - Rounding changes a number's precision, not its actual value -- the rounded number is an approximation, not a replacement fact.
+
+related_concepts:
+  - NUM-CON-000030
+  - NUM-CON-000009

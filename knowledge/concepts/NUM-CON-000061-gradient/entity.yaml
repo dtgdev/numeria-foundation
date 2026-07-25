@@ -1,0 +1,37 @@
+id: NUM-CON-000061
+name: Gradient
+title: Steepest Way Up
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The gradient is a vector that points in the direction a multi-variable
+  function increases fastest, with its length showing how steep that increase
+  is.
+
+formal_definition: >
+  The gradient of a scalar function f(x, y, ...) is the vector of its partial
+  derivatives with respect to each variable, pointing in the direction of
+  steepest ascent.
+
+kid_friendly_definition: >
+  Stand on a hillside with your eyes closed.
+
+  Feel with your feet which direction goes uphill fastest.
+
+  That direction -- and how steep it is -- is the gradient.
+
+real_world_examples:
+  - A hiker choosing the steepest path up a mountain.
+  - Water finding the steepest downhill path (the negative gradient) as it flows.
+  - A machine-learning model adjusting itself by following a gradient toward better accuracy.
+  - Weather maps showing pressure gradients that drive wind.
+
+common_misconceptions:
+  - A gradient is a vector (with both direction and size), not a single number like an ordinary one-variable derivative.
+  - The gradient points toward increase, not decrease -- moving opposite the gradient is what decreases a function fastest.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000079

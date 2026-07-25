@@ -1,0 +1,36 @@
+id: NUM-CON-000077
+name: Bayes
+title: Updating Beliefs With Evidence
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Bayes' theorem is a rule for updating the probability of an event when new
+  evidence becomes available.
+
+formal_definition: >
+  Bayes' theorem states that P(A|B) = (P(B|A) * P(A)) / P(B), relating the
+  conditional probability of A given B to the conditional probability of B
+  given A.
+
+kid_friendly_definition: >
+  Start with a guess about how likely something is.
+
+  Get new evidence.
+
+  Bayes' theorem shows exactly how to update that guess.
+
+real_world_examples:
+  - Doctors updating disease likelihood after a test result.
+  - Spam filters updating the chance an email is spam based on its words.
+  - Detectives updating a suspect's likelihood of guilt as new clues appear.
+  - Weather models updating storm predictions as new data arrives.
+
+common_misconceptions:
+  - A positive test result does not automatically mean a high chance of actually having a rare condition -- Bayes' theorem accounts for how rare the condition was to begin with.
+  - Bayes' theorem is not a guess -- it is an exact mathematical rule for combining prior belief with new evidence.
+
+related_concepts:
+  - NUM-CON-000076
+  - NUM-CON-000072

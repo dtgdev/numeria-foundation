@@ -1,0 +1,36 @@
+id: NUM-CON-000047
+name: Polygon
+title: Many Straight Sides
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A polygon is any closed shape made entirely of straight sides connected end
+  to end, with no curves and no gaps.
+
+formal_definition: >
+  A polygon is a closed, two-dimensional figure bounded by a finite number of
+  straight line segments.
+
+kid_friendly_definition: >
+  Connect straight lines, end to end,
+
+  until you arrive right back where you started.
+
+  Close the loop, and you've drawn a polygon.
+
+real_world_examples:
+  - A stop sign's eight-sided outline.
+  - A honeycomb's six-sided cells.
+  - A baseball diamond's four corners.
+  - The Pentagon building's five sides.
+
+common_misconceptions:
+  - A shape with a curved edge, like a circle, is not a polygon -- every side must be perfectly straight.
+  - A polygon's sides cannot cross each other and must close completely -- an open zigzag is not a polygon.
+
+related_concepts:
+  - NUM-CON-000045
+  - NUM-CON-000048
+  - NUM-CON-000050

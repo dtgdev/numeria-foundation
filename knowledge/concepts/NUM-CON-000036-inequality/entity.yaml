@@ -1,0 +1,36 @@
+id: NUM-CON-000036
+name: Inequality
+title: More, Less, or Not Quite Equal
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An inequality compares two expressions using less than, greater than, or
+  similar relations, describing a range of possible values rather than a
+  single exact one.
+
+formal_definition: >
+  An inequality is a mathematical statement that compares two expressions
+  using <, >, <=, >=, or != instead of an equals sign.
+
+kid_friendly_definition: >
+  An equation is a seesaw balanced flat.
+
+  An inequality is a seesaw tipped to one side --
+
+  and it stays true for a whole range of values, not just one.
+
+real_world_examples:
+  - A roller coaster requiring riders to be taller than 48 inches.
+  - 'A speed limit sign: speed <= 55 mph.'
+  - 'A budget rule: spending < income.'
+  - A minimum age requirement for a movie.
+
+common_misconceptions:
+  - Multiplying or dividing an inequality by a negative number flips the direction of the sign -- a step that has no equivalent in solving equations.
+  - An inequality usually has infinitely many solutions, not just one, unlike most equations.
+
+related_concepts:
+  - NUM-CON-000035
+  - NUM-CON-000034

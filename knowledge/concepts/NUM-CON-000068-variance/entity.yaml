@@ -1,0 +1,35 @@
+id: NUM-CON-000068
+name: Variance
+title: Average Squared Spread
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Variance measures how spread out a data set is by averaging the squared
+  distance of each value from the mean.
+
+formal_definition: >
+  Variance is the average of the squared differences between each data point
+  and the mean of the data set.
+
+kid_friendly_definition: >
+  Measure how far each value strays from the average.
+
+  Square each distance so negatives don't cancel positives.
+
+  Average those squared distances -- that's the variance.
+
+real_world_examples:
+  - Comparing how consistent two basketball players' scoring is.
+  - Measuring how much a factory machine's output varies from target.
+  - Comparing the reliability of two delivery services' arrival times.
+  - Analyzing how much stock prices fluctuate.
+
+common_misconceptions:
+  - Variance is measured in squared units, which is why standard deviation (its square root) is often used instead for a more intuitive, same-unit measure of spread.
+  - A variance of zero means every value in the data set is identical -- not just similar, but exactly the same.
+
+related_concepts:
+  - NUM-CON-000064
+  - NUM-CON-000069

@@ -1,0 +1,35 @@
+id: NUM-CON-000067
+name: Data Range
+title: Highest Minus Lowest
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  In statistics, the range is the difference between the largest and smallest
+  values in a data set, showing how spread out the data is.
+
+formal_definition: >
+  The range of a data set is the difference between its maximum and minimum
+  values.
+
+kid_friendly_definition: >
+  The tallest student in class minus the shortest.
+
+  That gap is the range --
+
+  a quick sense of how spread out everyone's heights are.
+
+real_world_examples:
+  - The temperature range between a day's high and low.
+  - The range of test scores in a classroom.
+  - The price range of shoes at a store.
+  - The range of finishing times in a race.
+
+common_misconceptions:
+  - This statistical range (a single number describing spread) is a different idea from the algebraic 'range' of a function (the set of possible outputs), even though they share the word.
+  - A small range doesn't guarantee the data is clustered evenly -- it only describes the two extreme values, not the shape in between.
+
+related_concepts:
+  - NUM-CON-000064
+  - NUM-CON-000068

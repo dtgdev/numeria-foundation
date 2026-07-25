@@ -1,0 +1,35 @@
+id: NUM-CON-000086
+name: Initial Value Problem
+title: Where You Start Matters
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An initial value problem pairs a differential equation with a known starting
+  condition, pinning down exactly one solution out of many possible ones.
+
+formal_definition: >
+  An initial value problem consists of a differential equation together with a
+  specified value of the unknown function at a given starting point.
+
+kid_friendly_definition: >
+  A differential equation alone describes a whole family of possible stories.
+
+  Add 'at time zero, the value was exactly this.'
+
+  Now only one story in the family actually fits.
+
+real_world_examples:
+  - Knowing a cup of coffee started at 190 degrees before modeling its cooling.
+  - Knowing a rocket's starting speed before predicting its flight path.
+  - Knowing today's population size before predicting next year's.
+  - Knowing a pendulum's starting angle before predicting its swing.
+
+common_misconceptions:
+  - Without the starting condition, a differential equation describes infinitely many possible solutions, not just one -- the initial value is what narrows it down.
+  - The starting condition is a known fact, not something solved for -- it's given, and the rest of the solution is built from it.
+
+related_concepts:
+  - NUM-CON-000085
+  - NUM-CON-000087

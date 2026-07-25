@@ -1,0 +1,38 @@
+id: NUM-CON-000087
+name: Slope Field
+title: A Map of Directions
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A slope field is a diagram of short line segments showing the direction a
+  solution to a differential equation would move at many different points,
+  without solving the equation itself.
+
+formal_definition: >
+  A slope field (or direction field) is a graphical representation showing, at
+  each point in a grid, a short line segment with slope equal to the
+  differential equation's rate of change at that point.
+
+kid_friendly_definition: >
+  Sprinkle a grid of tiny arrows across a graph.
+
+  Each arrow points the way a solution would flow through that exact spot.
+
+  Follow the arrows, and you can sketch a solution without ever solving the
+  equation.
+
+real_world_examples:
+  - Weather maps showing wind direction arrows across a region.
+  - A river's current direction sketched at many points on a map.
+  - Predicting a ball's rolling path across a bumpy field just from local slopes.
+  - Visualizing how a population might grow or shrink from any starting size.
+
+common_misconceptions:
+  - A slope field shows direction, not distance -- the arrows are usually drawn the same short length everywhere, regardless of how fast change is actually happening.
+  - A slope field represents every possible solution at once, not just one particular one -- picking a starting point traces out just one path through it.
+
+related_concepts:
+  - NUM-CON-000085
+  - NUM-CON-000061

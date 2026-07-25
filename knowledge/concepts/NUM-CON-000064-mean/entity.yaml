@@ -1,0 +1,36 @@
+id: NUM-CON-000064
+name: Mean
+title: The Balanced Average
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The mean is the sum of a set of values divided by how many values there are
+  -- the everyday 'average.'
+
+formal_definition: >
+  The mean of a data set is the sum of all values divided by the number of
+  values in the set.
+
+kid_friendly_definition: >
+  Five friends' heights, all poured into one measuring cup.
+
+  Split the total evenly among all five.
+
+  That even split is the mean.
+
+real_world_examples:
+  - A student's average test score across a semester.
+  - The average temperature over a week.
+  - A basketball player's average points per game.
+  - The average price of gas across several stations.
+
+common_misconceptions:
+  - The mean is not always one of the actual data values -- it can land on a number nobody in the set actually has.
+  - A single extreme value (an outlier) can pull the mean far away from where most of the data actually sits.
+
+related_concepts:
+  - NUM-CON-000065
+  - NUM-CON-000066
+  - NUM-CON-000067

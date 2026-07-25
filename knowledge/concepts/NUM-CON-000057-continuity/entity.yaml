@@ -1,0 +1,35 @@
+id: NUM-CON-000057
+name: Continuity
+title: No Breaks, No Jumps
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Continuity describes a function whose graph can be drawn without ever
+  lifting the pencil -- no holes, jumps, or breaks.
+
+formal_definition: >
+  A function f is continuous at a point a if the limit of f(x) as x approaches
+  a exists, equals f(a), and f(a) is defined.
+
+kid_friendly_definition: >
+  Trace a function's graph with your finger.
+
+  If you never have to lift it, the function is continuous.
+
+  Any jump, hole, or gap breaks the trace -- and breaks continuity.
+
+real_world_examples:
+  - A car's smooth speed over time, with no instant teleporting.
+  - Water temperature warming gradually on a stove, never skipping degrees.
+  - A ramp's height rising smoothly with no sudden step.
+  - A dimmer switch fading light smoothly instead of flickering.
+
+common_misconceptions:
+  - A function does not need to be a straight line to be continuous -- smooth curves are continuous too, as long as there are no breaks.
+  - A function can be defined everywhere and still fail to be continuous, if it jumps suddenly at some point.
+
+related_concepts:
+  - NUM-CON-000006
+  - NUM-CON-000003

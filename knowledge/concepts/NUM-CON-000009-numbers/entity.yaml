@@ -1,0 +1,36 @@
+id: NUM-CON-000009
+name: Numbers
+title: The First Idea
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A number is a way of naming an amount -- how many, how much, or in what
+  position -- so that quantities can be counted, compared, and reasoned about
+  instead of just looked at.
+
+formal_definition: >
+  A number is an abstract mathematical object used to count, measure, or
+  label, existing independently of any particular set of objects it describes.
+
+kid_friendly_definition: >
+  Three apples and three stars have nothing in common --
+
+  except the idea of three.
+
+  A number is that idea, set free from whatever it's counting.
+
+real_world_examples:
+  - Three cookies on a plate.
+  - The 7 on a soccer jersey.
+  - Room number 12 down the hall.
+  - Zero candies left in the jar.
+
+common_misconceptions:
+  - A number is not the same as the digits used to write it -- '12' and 'twelve' are two names for one number.
+  - Bigger-looking numerals do not always mean bigger numbers (a long decimal like 0.001 is smaller than 2).
+
+related_concepts:
+  - NUM-CON-000010
+  - NUM-CON-000015

@@ -1,0 +1,40 @@
+id: NUM-CON-000056
+name: Triangle Relationships
+title: How Sides and Angles Connect
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Triangle relationships are the rules -- like the Pythagorean theorem and the
+  Law of Sines -- that connect a triangle's side lengths to its angle
+  measures.
+
+formal_definition: >
+  Triangle relationships encompass the theorems (such as the Pythagorean
+  theorem for right triangles, and the Law of Sines and Law of Cosines for
+  general triangles) that relate side lengths and angle measures within a
+  triangle.
+
+kid_friendly_definition: >
+  Change one angle in a triangle, and the sides must change too.
+
+  They're not independent -- they're locked together by rules.
+
+  Know a few sides and angles, and the rules reveal the rest.
+
+real_world_examples:
+  - Surveyors calculating distances across a canyon without crossing it.
+  - Navigators finding a ship's position using known angles.
+  - Architects checking that a triangular roof brace fits exactly.
+  - GPS systems triangulating a location from satellite angles.
+
+common_misconceptions:
+  - The Pythagorean theorem (a^2 + b^2 = c^2) only applies to right triangles -- other triangle relationships are needed for triangles without a right angle.
+  - Knowing all three angles of a triangle is not enough to find its side lengths -- similar triangles share angles but can be any size.
+
+related_concepts:
+  - NUM-CON-000045
+  - NUM-CON-000051
+  - NUM-CON-000052
+  - NUM-CON-000053

@@ -1,0 +1,35 @@
+id: NUM-CON-000075
+name: Independent Events
+title: One Doesn't Affect the Other
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Independent events are events where the outcome of one has no effect on the
+  probability of the other.
+
+formal_definition: >
+  Two events A and B are independent if the occurrence of A does not affect
+  the probability of B, formally P(A and B) = P(A) * P(B).
+
+kid_friendly_definition: >
+  Flip a coin, then flip it again.
+
+  The first flip has zero memory --
+
+  it doesn't nudge the second flip toward heads or tails at all.
+
+real_world_examples:
+  - Two separate coin flips.
+  - Rolling a die twice in a row.
+  - Drawing a card, replacing it, then drawing again.
+  - The weather today and a coin flip tomorrow.
+
+common_misconceptions:
+  - After several tails in a row, heads is not 'due' -- each independent flip still has the exact same probability as before, a mistake known as the gambler's fallacy.
+  - Independent events are different from mutually exclusive events -- independence is about influence, not about whether both can happen at once.
+
+related_concepts:
+  - NUM-CON-000072
+  - NUM-CON-000076

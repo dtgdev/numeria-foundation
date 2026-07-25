@@ -1,0 +1,36 @@
+id: NUM-CON-000013
+name: Multiplication
+title: Groups of Groups
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Multiplication finds the total when a quantity is repeated a number of times
+  -- a shortcut for repeated addition.
+
+formal_definition: >
+  Multiplication is the operation that combines a number a with a number b to
+  produce their product, equivalent to adding a to itself b times.
+
+kid_friendly_definition: >
+  Four bags. Three apples in each.
+
+  Instead of counting one by one,
+
+  multiplication counts the bags and the apples together at once.
+
+real_world_examples:
+  - 3 rows of 4 chairs in a classroom.
+  - Doubling a recipe for a bigger dinner party.
+  - Buying 5 tickets at $12 each.
+  - 'A rectangle''s area: length times width.'
+
+common_misconceptions:
+  - Multiplication does not always make numbers bigger -- multiplying by a fraction less than 1 makes the result smaller.
+  - '''Times'' is not the same word-shape as ''plus'', but many learners try to solve multiplication problems by adding once and stopping.'
+
+related_concepts:
+  - NUM-CON-000011
+  - NUM-CON-000014
+  - NUM-CON-000016

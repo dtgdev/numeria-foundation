@@ -1,0 +1,35 @@
+id: NUM-CON-000046
+name: Circle
+title: Every Point the Same Distance
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A circle is the set of all points that are exactly the same distance from a
+  single fixed center point.
+
+formal_definition: >
+  A circle is the locus of all points in a plane that are equidistant (the
+  radius) from a fixed point called the center.
+
+kid_friendly_definition: >
+  Tie a string to a pin. Pull it tight.
+
+  Walk all the way around, keeping the string taut.
+
+  The path you trace is a perfect circle.
+
+real_world_examples:
+  - A pizza before it's sliced.
+  - The rim of a basketball hoop.
+  - A clock's face.
+  - Ripples spreading out from a dropped stone.
+
+common_misconceptions:
+  - A circle is a curve, not a solid disk -- the filled-in shape is technically called a disk, though the two words are often used loosely together.
+  - Every point on a circle's edge is exactly the same distance from the center -- not just approximately, but exactly.
+
+related_concepts:
+  - NUM-CON-000053
+  - NUM-CON-000054

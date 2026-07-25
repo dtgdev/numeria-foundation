@@ -1,0 +1,35 @@
+id: NUM-CON-000017
+name: Multiples
+title: Skipping Ahead
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A multiple of a number is what you get by multiplying it by a whole number
+  -- the results you land on when counting by that number.
+
+formal_definition: >
+  A multiple of an integer a is any number of the form a times n, where n is
+  an integer.
+
+kid_friendly_definition: >
+  Skip-count by 5: 5, 10, 15, 20...
+
+  Every number you land on is a multiple of 5.
+
+  You never land anywhere else.
+
+real_world_examples:
+  - Skip-counting by twos to count shoes in a pile.
+  - A bus that comes every 15 minutes -- the arrival times are multiples of 15.
+  - Stacking egg cartons of 12 to reach a total.
+  - Grid lines on graph paper every 5 squares.
+
+common_misconceptions:
+  - Multiples get bigger (or stay the same for zero) -- they are the mirror image of factors, which get smaller.
+  - Every number has infinitely many multiples, but only finitely many factors.
+
+related_concepts:
+  - NUM-CON-000013
+  - NUM-CON-000016

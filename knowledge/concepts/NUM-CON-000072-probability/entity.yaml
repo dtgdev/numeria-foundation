@@ -1,0 +1,35 @@
+id: NUM-CON-000072
+name: Probability
+title: How Likely Something Is
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Probability measures how likely an event is to happen, on a scale from
+  impossible to certain.
+
+formal_definition: >
+  Probability is a number between 0 and 1 (inclusive) representing the
+  likelihood of an event, where 0 means impossible and 1 means certain.
+
+kid_friendly_definition: >
+  A coin flip has two equally likely outcomes.
+
+  Heads happens about half the time.
+
+  Probability is the number that captures 'about half.'
+
+real_world_examples:
+  - A weather forecast saying a 70% chance of rain.
+  - The odds of drawing an ace from a deck of cards.
+  - A spinner landing on a particular color.
+  - The likelihood of rolling a six on a die.
+
+common_misconceptions:
+  - A 50% probability does not guarantee the event happens exactly half the time in a small number of trials -- it describes the long-run tendency, not a fixed pattern.
+  - Probability of 0 is not the same as 'rare' -- it specifically means impossible, and probability of 1 means certain, not just 'likely.'
+
+related_concepts:
+  - NUM-CON-000073
+  - NUM-CON-000074

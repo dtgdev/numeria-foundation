@@ -1,0 +1,36 @@
+id: NUM-CON-000088
+name: Exponential Growth
+title: Growing Faster the Bigger It Gets
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Exponential growth describes a quantity that increases at a rate
+  proportional to its current size, growing faster and faster over time.
+
+formal_definition: >
+  Exponential growth occurs when a quantity's rate of change is proportional
+  to its current value, modeled by the differential equation dy/dt = ky (k >
+  0), with solution y = y0 * e^(kt).
+
+kid_friendly_definition: >
+  One bacterium splits into two. Two split into four.
+
+  The bigger the colony gets, the faster new bacteria appear.
+
+  That snowballing pattern is exponential growth.
+
+real_world_examples:
+  - Bacteria doubling in a petri dish.
+  - Compound interest growing a bank balance.
+  - A viral video's early share count.
+  - An invasive species population spreading unchecked.
+
+common_misconceptions:
+  - Exponential growth is not the same as fast growth in general -- it specifically means the growth rate itself increases as the quantity grows.
+  - Exponential growth cannot continue forever in the real world -- limited resources eventually slow it, a pattern captured by more realistic growth models.
+
+related_concepts:
+  - NUM-CON-000085
+  - NUM-CON-000017

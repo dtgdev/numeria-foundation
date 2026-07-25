@@ -1,0 +1,35 @@
+id: NUM-CON-000065
+name: Median
+title: The Middle Value
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The median is the middle value in a data set when all values are arranged in
+  order, splitting the data exactly in half.
+
+formal_definition: >
+  The median of an ordered data set is the middle value if the count is odd,
+  or the mean of the two middle values if the count is even.
+
+kid_friendly_definition: >
+  Line everyone up shortest to tallest.
+
+  Find the person standing exactly in the middle.
+
+  Their height is the median.
+
+real_world_examples:
+  - The median home price in a neighborhood.
+  - The median score on a test, less swayed by one very low or high grade.
+  - The middle finishing time in a race.
+  - Median household income across a country.
+
+common_misconceptions:
+  - The median is not the same as the mean -- they can be quite different, especially when the data has extreme outliers.
+  - With an even number of values, the median isn't one single data point -- it's the average of the two middle ones.
+
+related_concepts:
+  - NUM-CON-000064
+  - NUM-CON-000066

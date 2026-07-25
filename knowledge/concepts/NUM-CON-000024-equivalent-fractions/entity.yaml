@@ -1,0 +1,36 @@
+id: NUM-CON-000024
+name: Equivalent Fractions
+title: Different Names, Same Amount
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Equivalent fractions are fractions that look different but represent exactly
+  the same amount.
+
+formal_definition: >
+  Two fractions a/b and c/d are equivalent if a times d equals c times b,
+  meaning they represent the same rational number.
+
+kid_friendly_definition: >
+  Cut a pizza into 2 slices, eat 1 -- that's 1/2.
+
+  Cut the same pizza into 4 slices, eat 2 -- that's 2/4.
+
+  You ate the exact same amount of pizza both times.
+
+real_world_examples:
+  - 1/2 of a dollar equals 2/4 of a dollar -- both are 50 cents.
+  - Folding a paper strip in half twice shows 1/2 = 2/4.
+  - 'A recipe scaled up: 1/3 cup becomes 2/6 cup for a double batch.'
+  - Different fraction bars on a number line landing on the same point.
+
+common_misconceptions:
+  - Equivalent fractions do not have equal numerators and denominators -- they have the same *value*, expressed with different numbers.
+  - Multiplying (or dividing) only the numerator, not the denominator, changes the value -- both must be scaled together.
+
+related_concepts:
+  - NUM-CON-000021
+  - NUM-CON-000025
+  - NUM-CON-000017

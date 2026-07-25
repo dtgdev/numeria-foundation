@@ -1,0 +1,34 @@
+id: NUM-CON-000049
+name: Volume
+title: How Much Space It Fills
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Volume measures how much three-dimensional space a solid shape takes up or
+  how much it can hold, in cubic units.
+
+formal_definition: >
+  Volume is the measure of the three-dimensional space occupied by a solid or
+  enclosed by a surface, expressed in cubic units.
+
+kid_friendly_definition: >
+  Fill a box completely with 1-inch cubes, no gaps.
+
+  Count the cubes.
+
+  That count is the volume.
+
+real_world_examples:
+  - How much water a swimming pool holds.
+  - The size of a moving box for packing.
+  - How much air fills a balloon.
+  - The amount of soil needed to fill a planter.
+
+common_misconceptions:
+  - Volume applies to three-dimensional solids, while area applies to flat, two-dimensional shapes -- they answer different questions.
+  - A taller container does not always hold more volume than a wider one -- shape and all three dimensions matter together.
+
+related_concepts:
+  - NUM-CON-000048

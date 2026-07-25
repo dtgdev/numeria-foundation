@@ -1,0 +1,34 @@
+id: NUM-CON-000039
+name: Coordinate Plane
+title: A Map for Numbers
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The coordinate plane is a two-dimensional grid formed by a horizontal and
+  vertical number line, used to locate points using ordered pairs.
+
+formal_definition: >
+  The coordinate plane is the set of all points (x, y) formed by a horizontal
+  x-axis and vertical y-axis intersecting at the origin (0, 0).
+
+kid_friendly_definition: >
+  Two number lines crossing like a plus sign.
+
+  One measures left-right, the other up-down.
+
+  Together, they can pinpoint any location with just two numbers.
+
+real_world_examples:
+  - Battleship, where players call out coordinates like B4.
+  - A city map with numbered streets and avenues.
+  - Plotting a video game character's x-y position on screen.
+  - Graphing a plant's height over time.
+
+common_misconceptions:
+  - The x-coordinate always comes first in an ordered pair -- (3, 5) is not the same point as (5, 3).
+  - The plane has four quadrants, not just one -- coordinates can be negative, placing points left of or below the origin.
+
+related_concepts:
+  - NUM-CON-000009

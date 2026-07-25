@@ -1,0 +1,37 @@
+id: NUM-CON-000016
+name: Factors
+title: What Divides Evenly
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A factor is a number that divides another number exactly, with nothing left
+  over.
+
+formal_definition: >
+  An integer a is a factor of an integer b if there exists an integer c such
+  that a times c equals b.
+
+kid_friendly_definition: >
+  12 cookies can be split into 1, 2, 3, 4, 6, or 12 equal groups
+
+  with none left over.
+
+  Those numbers are all factors of 12.
+
+real_world_examples:
+  - Arranging 12 chairs into equal rows.
+  - Finding all the ways to split a class into equal teams.
+  - Packing 24 eggs into equal-sized cartons.
+  - Tiling a floor with square tiles that fit evenly.
+
+common_misconceptions:
+  - Every number is a factor of itself and of 1 -- that is not a special exception, it's built into the definition.
+  - Factors come in pairs that multiply to the original number, so finding one factor usually reveals another.
+
+related_concepts:
+  - NUM-CON-000013
+  - NUM-CON-000014
+  - NUM-CON-000017
+  - NUM-CON-000018

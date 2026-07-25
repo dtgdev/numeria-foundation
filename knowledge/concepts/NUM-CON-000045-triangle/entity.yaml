@@ -1,0 +1,36 @@
+id: NUM-CON-000045
+name: Triangle
+title: Three Sides, Three Angles
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A triangle is a closed shape made of three straight sides and three angles,
+  the simplest possible polygon.
+
+formal_definition: >
+  A triangle is a polygon with three vertices, three edges, and interior
+  angles that always sum to 180 degrees.
+
+kid_friendly_definition: >
+  Three straight sides. Three corners.
+
+  No matter how you stretch or squish it,
+
+  the three angles inside always add up to the same total.
+
+real_world_examples:
+  - A slice of pizza.
+  - A yield traffic sign.
+  - The roof of a house, seen from the front.
+  - A sailboat's sail.
+
+common_misconceptions:
+  - A triangle does not need to look 'balanced' -- a very thin, stretched triangle is still just as much a triangle as an equilateral one.
+  - The three interior angles of any triangle always sum to exactly 180 degrees, regardless of its size or shape.
+
+related_concepts:
+  - NUM-CON-000044
+  - NUM-CON-000047
+  - NUM-CON-000056

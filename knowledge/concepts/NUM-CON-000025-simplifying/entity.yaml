@@ -1,0 +1,35 @@
+id: NUM-CON-000025
+name: Simplifying
+title: The Simplest Name
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Simplifying a fraction rewrites it in lowest terms, using the smallest
+  possible numerator and denominator that still name the same amount.
+
+formal_definition: >
+  To simplify a fraction is to divide its numerator and denominator by their
+  greatest common factor, producing an equivalent fraction in lowest terms.
+
+kid_friendly_definition: >
+  4/8 and 1/2 name the same amount.
+
+  But 1/2 uses the smallest possible numbers.
+
+  That's the simplified form.
+
+real_world_examples:
+  - Writing 6/8 of a pizza eaten as 3/4.
+  - Reducing 50/100 of a dollar to 1/2.
+  - A recipe card rewritten with cleaner fraction amounts.
+  - Map scales reduced to their simplest ratio.
+
+common_misconceptions:
+  - Simplifying does not change the fraction's value -- only its appearance.
+  - A fraction is only 'simplified' when its numerator and denominator share no common factor besides 1 -- stopping early leaves it unfinished.
+
+related_concepts:
+  - NUM-CON-000024
+  - NUM-CON-000016

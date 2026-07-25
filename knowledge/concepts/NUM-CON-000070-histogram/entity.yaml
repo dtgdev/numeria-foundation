@@ -1,0 +1,36 @@
+id: NUM-CON-000070
+name: Histogram
+title: Bars That Show Frequency
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A histogram is a bar graph that shows how many data points fall into each of
+  several equal-width ranges, revealing the shape of a data set.
+
+formal_definition: >
+  A histogram is a graphical representation of the distribution of numerical
+  data, using adjacent bars whose heights represent the frequency of values
+  within each interval, or 'bin.'
+
+kid_friendly_definition: >
+  Sort test scores into buckets: 60s, 70s, 80s, 90s.
+
+  Count how many scores land in each bucket.
+
+  Draw a bar as tall as each bucket's count -- that's a histogram.
+
+real_world_examples:
+  - Grouping test scores by letter-grade range.
+  - Showing how many people fall into different age groups.
+  - Displaying how many days had rainfall within certain ranges.
+  - A photo editor's brightness histogram of an image.
+
+common_misconceptions:
+  - A histogram's bars touch each other because the data is continuous ranges, unlike a bar chart comparing separate categories, whose bars are usually drawn apart.
+  - Changing the bin width can make the same data look very differently shaped, even though nothing about the underlying data has changed.
+
+related_concepts:
+  - NUM-CON-000071
+  - NUM-CON-000064

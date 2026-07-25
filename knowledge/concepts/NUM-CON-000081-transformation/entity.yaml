@@ -1,0 +1,35 @@
+id: NUM-CON-000081
+name: Transformation
+title: Moving Everything at Once
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A transformation is a rule that moves, rotates, resizes, or otherwise
+  changes every point in a space in a consistent way.
+
+formal_definition: >
+  A linear transformation is a function between vector spaces that preserves
+  vector addition and scalar multiplication, often represented by a matrix.
+
+kid_friendly_definition: >
+  Grab a whole picture -- not just one point.
+
+  Stretch it, spin it, or slide it, all at once, by one clear rule.
+
+  That single, consistent rule is a transformation.
+
+real_world_examples:
+  - Rotating a photo in an editing app.
+  - Resizing a shape to fit a template.
+  - A video game camera panning across a scene.
+  - Reflecting a design to create a mirrored logo.
+
+common_misconceptions:
+  - Not every transformation is linear -- a linear transformation must keep straight lines straight and always send the origin to the origin.
+  - A transformation applies the exact same rule to every point in the space, not a different rule to each one.
+
+related_concepts:
+  - NUM-CON-000080
+  - NUM-CON-000079

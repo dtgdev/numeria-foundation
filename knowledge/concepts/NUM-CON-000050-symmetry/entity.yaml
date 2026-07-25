@@ -1,0 +1,35 @@
+id: NUM-CON-000050
+name: Symmetry
+title: Matching Halves
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Symmetry describes when a shape looks exactly the same after being flipped,
+  rotated, or reflected in a particular way.
+
+formal_definition: >
+  A figure has symmetry if there exists a transformation (such as a reflection
+  or rotation) under which the figure maps onto itself.
+
+kid_friendly_definition: >
+  Fold a paper butterfly right down the middle.
+
+  Both halves land on top of each other perfectly.
+
+  That fold line is a line of symmetry.
+
+real_world_examples:
+  - A butterfly's matching wings.
+  - A snowflake's six matching arms.
+  - A face, roughly symmetric left to right.
+  - A stop sign, symmetric no matter how it's rotated by 45 degrees.
+
+common_misconceptions:
+  - A shape can be symmetric in more than one way -- reflection symmetry (a mirror line) and rotational symmetry (spinning onto itself) are different kinds.
+  - Not every shape has any symmetry at all -- an irregular, lopsided shape can be perfectly valid without matching halves.
+
+related_concepts:
+  - NUM-CON-000047
+  - NUM-CON-000046

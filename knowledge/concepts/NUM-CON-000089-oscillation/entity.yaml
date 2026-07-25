@@ -1,0 +1,36 @@
+id: NUM-CON-000089
+name: Oscillation
+title: Back and Forth, Again and Again
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Oscillation describes a quantity that repeatedly swings back and forth
+  around a central value over time.
+
+formal_definition: >
+  Oscillation is periodic or repeated variation, typically around an
+  equilibrium value, often modeled by differential equations such as d^2y/dt^2
+  = -ky.
+
+kid_friendly_definition: >
+  A swing pushed once, gliding forward, then back, then forward again.
+
+  It keeps returning toward the same middle point.
+
+  That repeated back-and-forth is oscillation.
+
+real_world_examples:
+  - A pendulum swinging back and forth.
+  - A guitar string vibrating after being plucked.
+  - A weighted spring bouncing up and down.
+  - Alternating current electricity oscillating in a wire.
+
+common_misconceptions:
+  - Oscillation does not always keep the same size swing forever -- friction or resistance can gradually shrink it (damping) until it stops.
+  - Oscillation is not the same as random back-and-forth motion -- it follows a regular, repeating pattern.
+
+related_concepts:
+  - NUM-CON-000085
+  - NUM-CON-000051

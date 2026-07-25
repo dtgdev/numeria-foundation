@@ -1,0 +1,34 @@
+id: NUM-CON-000066
+name: Mode
+title: The Most Frequent Value
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The mode is the value that appears most often in a data set.
+
+formal_definition: >
+  The mode of a data set is the value (or values) that occur with the greatest
+  frequency.
+
+kid_friendly_definition: >
+  Ask a class their favorite color.
+
+  Whichever color gets picked the most times,
+
+  that's the mode.
+
+real_world_examples:
+  - The most common shoe size sold at a store.
+  - The most frequently rolled number on a set of dice.
+  - The most popular lunch item in a cafeteria survey.
+  - The most common word in a short story.
+
+common_misconceptions:
+  - A data set can have more than one mode (or none at all) if several values tie for most frequent, unlike mean and median, which always give exactly one value.
+  - The mode does not have to be a 'typical' or central value -- it just has to appear the most.
+
+related_concepts:
+  - NUM-CON-000064
+  - NUM-CON-000065

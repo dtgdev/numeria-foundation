@@ -1,0 +1,39 @@
+id: NUM-CON-000029
+name: Fraction Operations
+title: Adding, Subtracting, and More
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Fraction operations are the rules for adding, subtracting, multiplying, and
+  dividing fractions -- each with its own steps, unlike whole-number
+  arithmetic.
+
+formal_definition: >
+  Fraction operations extend addition, subtraction, multiplication, and
+  division to rational numbers expressed as a/b, typically requiring a common
+  denominator for addition and subtraction.
+
+kid_friendly_definition: >
+  You can't add 1/2 and 1/3 by just adding tops and bottoms.
+
+  First, cut both pizzas into matching-size pieces.
+
+  Then the parts can finally be combined.
+
+real_world_examples:
+  - Combining 1/4 cup and 1/3 cup of two ingredients.
+  - Splitting a recipe's fractional amount in half again.
+  - Comparing how much pizza two friends ate combined.
+  - Doubling a fractional measurement on a blueprint.
+
+common_misconceptions:
+  - Adding fractions is not 'add the tops, add the bottoms' -- that only works for multiplication, not addition or subtraction.
+  - Multiplying two fractions usually makes the result smaller, which surprises learners used to whole-number multiplication.
+
+related_concepts:
+  - NUM-CON-000021
+  - NUM-CON-000024
+  - NUM-CON-000011
+  - NUM-CON-000014

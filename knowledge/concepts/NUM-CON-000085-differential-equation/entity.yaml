@@ -1,0 +1,37 @@
+id: NUM-CON-000085
+name: Differential Equation
+title: An Equation About Change
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A differential equation is an equation that relates a function to its own
+  rate of change, describing how a quantity evolves rather than what its value
+  is directly.
+
+formal_definition: >
+  A differential equation is an equation involving an unknown function and one
+  or more of its derivatives.
+
+kid_friendly_definition: >
+  Most equations tell you a value directly.
+
+  A differential equation tells you how fast that value is changing instead.
+
+  Solving it means figuring out the value's whole story over time.
+
+real_world_examples:
+  - How a cup of coffee cools toward room temperature over time.
+  - How a population grows when births and deaths depend on its current size.
+  - How a swinging pendulum's angle changes moment to moment.
+  - How a radioactive substance decays over time.
+
+common_misconceptions:
+  - Solving a differential equation gives back a whole function describing behavior over time, not a single number.
+  - A differential equation isn't guessed by trial and error alone -- there are structured methods for finding (or approximating) its solution.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000086
+  - NUM-CON-000087

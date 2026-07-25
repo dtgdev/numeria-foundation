@@ -1,0 +1,38 @@
+id: NUM-CON-000058
+name: Chain Rule
+title: Derivatives of Functions Inside Functions
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The chain rule finds the derivative of a function composed of other
+  functions, by multiplying the derivatives of each layer.
+
+formal_definition: >
+  If y = f(g(x)), then the chain rule states that dy/dx = f'(g(x)) * g'(x) --
+  the derivative of the outer function evaluated at the inner function, times
+  the derivative of the inner function.
+
+kid_friendly_definition: >
+  A machine wrapped inside another machine.
+
+  To find how fast the outside changes,
+
+  multiply how fast the outside reacts by how fast the inside is changing.
+
+real_world_examples:
+  - How fast a balloon's surface area grows as it's inflated over time (area depends on radius, radius depends on time).
+  - How a car's fuel efficiency changes as speed changes, which itself changes with time.
+  - 'Ripple effects: one change in the economy causing changes in prices, which changes spending.'
+  - How temperature felt depends on altitude, which depends on how high a plane climbs over time.
+
+common_misconceptions:
+  - The chain rule is not just multiplying two random derivatives -- the inner function's derivative and the outer function's derivative (evaluated at the inner function's value) must both be used correctly.
+  - Forgetting the inner function's derivative entirely is the most common chain rule mistake -- it's easy to differentiate only the outside.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000003
+  - NUM-CON-000059
+  - NUM-CON-000060

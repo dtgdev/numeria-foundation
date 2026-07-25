@@ -1,0 +1,35 @@
+id: NUM-CON-000015
+name: Place Value
+title: Where a Digit Lives
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Place value is the idea that a digit's position in a number determines its
+  actual worth, not just its face value.
+
+formal_definition: >
+  Place value assigns each digit in a positional number system a value equal
+  to the digit multiplied by a power of the base determined by its position.
+
+kid_friendly_definition: >
+  The '5' in 50 is worth five tens.
+
+  The '5' in 500 is worth five hundreds.
+
+  Same digit, same shape -- a completely different amount.
+
+real_world_examples:
+  - Reading the difference between $15 and $150.
+  - A car's odometer rolling from 9 to 10.
+  - Reading a phone number one place at a time.
+  - Understanding why 0 in '203' still matters.
+
+common_misconceptions:
+  - A zero placeholder is not 'nothing' -- removing it changes the entire number's value.
+  - Longer numbers are not automatically bigger once decimals are involved (0.5 vs. 0.25).
+
+related_concepts:
+  - NUM-CON-000009
+  - NUM-CON-000030

@@ -1,0 +1,36 @@
+id: NUM-CON-000011
+name: Addition
+title: Putting Together
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Addition combines two or more quantities into a single total, answering the
+  question 'how many altogether?'
+
+formal_definition: >
+  Addition is the binary operation that combines two numbers, called addends,
+  into a single number called their sum.
+
+kid_friendly_definition: >
+  Two groups become one group.
+
+  Nothing is lost. Nothing is created.
+
+  Just pushed together and counted as a whole.
+
+real_world_examples:
+  - Combining two piles of blocks into one.
+  - Adding a new passenger to a full bus.
+  - Tracking a running total at the grocery store.
+  - Two teams' scores combined into a tournament total.
+
+common_misconceptions:
+  - Addition is not just 'the bigger number gets bigger' -- adding zero changes nothing at all.
+  - Order does not matter (3 + 5 and 5 + 3 give the same sum), which surprises learners used to subtraction, where order matters a lot.
+
+related_concepts:
+  - NUM-CON-000012
+  - NUM-CON-000013
+  - NUM-CON-000020

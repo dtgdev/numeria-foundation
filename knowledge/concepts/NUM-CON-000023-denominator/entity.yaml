@@ -1,0 +1,35 @@
+id: NUM-CON-000023
+name: Denominator
+title: How Many Pieces in the Whole
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The denominator is the bottom number in a fraction -- it says how many equal
+  parts the whole was split into.
+
+formal_definition: >
+  In a fraction a/b, the denominator is b, the number of equal parts the whole
+  is divided into.
+
+kid_friendly_definition: >
+  In 3/4, the 4 is the denominator.
+
+  It says: 'The whole was cut into 4 equal pieces.'
+
+  The bigger the denominator, the smaller each piece is.
+
+real_world_examples:
+  - Cutting a cake into 8 equal slices -- 8 is the denominator.
+  - A ruler split into 16ths of an inch.
+  - Splitting a class into 5 equal teams.
+  - A pie chart divided into equal wedges.
+
+common_misconceptions:
+  - A larger denominator makes each piece smaller, not bigger -- 1/8 is smaller than 1/2.
+  - The denominator cannot be zero -- splitting something into zero pieces makes no sense.
+
+related_concepts:
+  - NUM-CON-000021
+  - NUM-CON-000022

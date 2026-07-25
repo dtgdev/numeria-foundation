@@ -1,0 +1,37 @@
+id: NUM-CON-000051
+name: Sine
+title: Opposite Over Hypotenuse
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Sine is a ratio that relates an angle in a right triangle to the proportion
+  between its opposite side and the hypotenuse.
+
+formal_definition: >
+  For an acute angle in a right triangle, the sine of the angle is the ratio
+  of the length of the side opposite the angle to the length of the
+  hypotenuse.
+
+kid_friendly_definition: >
+  Pick an angle in a right triangle.
+
+  Compare the side across from it to the longest side.
+
+  That comparison, as a ratio, is the sine of the angle.
+
+real_world_examples:
+  - Finding the height of a ramp given its angle and length.
+  - Modeling the up-and-down motion of a swinging pendulum.
+  - Describing sound waves and their pitch.
+  - Calculating a ladder's height against a wall.
+
+common_misconceptions:
+  - Sine is a ratio between two side lengths, not a length or an angle by itself.
+  - Sine values only range from -1 to 1, no matter how large the angle or triangle gets.
+
+related_concepts:
+  - NUM-CON-000052
+  - NUM-CON-000044
+  - NUM-CON-000056

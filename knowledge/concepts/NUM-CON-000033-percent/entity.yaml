@@ -1,0 +1,36 @@
+id: NUM-CON-000033
+name: Percent
+title: Out of a Hundred
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Percent expresses a number as a fraction of 100, giving a common, easy-to-
+  compare way to describe parts of a whole.
+
+formal_definition: >
+  A percent is a ratio expressed as a fraction of 100, denoted with the %
+  symbol, equivalent to the decimal formed by dividing the value by 100.
+
+kid_friendly_definition: >
+  Imagine a whole cut into exactly 100 equal pieces.
+
+  50% means you have 50 of those pieces --
+
+  which is the same as half.
+
+real_world_examples:
+  - A shirt on sale for 20% off.
+  - Scoring 90% on a spelling test.
+  - A phone battery at 15%.
+  - Sales tax added as a percent of the price.
+
+common_misconceptions:
+  - 100% is not an unreachable maximum -- it simply means the entire whole, and percentages can even exceed 100% (like 150% growth).
+  - A percent, a fraction, and a decimal can all name the exact same amount -- 50%, 1/2, and 0.5 are three names for one value.
+
+related_concepts:
+  - NUM-CON-000032
+  - NUM-CON-000021
+  - NUM-CON-000030

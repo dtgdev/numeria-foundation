@@ -1,0 +1,37 @@
+id: NUM-CON-000032
+name: Decimal Operations
+title: Arithmetic With Tenths and Beyond
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Decimal operations apply addition, subtraction, multiplication, and division
+  to decimal numbers, taking care to track the decimal point correctly.
+
+formal_definition: >
+  Decimal operations extend whole-number arithmetic to base-ten fractional
+  numbers, requiring alignment of place values (for addition/subtraction) and
+  careful decimal-point placement (for multiplication/division).
+
+kid_friendly_definition: >
+  Line up the decimal points like lining up a ruler.
+
+  Add or subtract just like whole numbers underneath.
+
+  The decimal point in the answer lines up too.
+
+real_world_examples:
+  - 'Adding up a grocery receipt: $3.49 + $2.25.'
+  - Finding change from a $10 bill after a $6.75 purchase.
+  - Multiplying a price by a decimal tax rate.
+  - Splitting a $15.60 bill evenly between 4 friends.
+
+common_misconceptions:
+  - Lining up the rightmost digits (like whole numbers) instead of the decimal points gives a wrong answer for addition and subtraction.
+  - Multiplying two decimals less than 1 produces an even smaller decimal, which surprises learners expecting multiplication to always grow a number.
+
+related_concepts:
+  - NUM-CON-000030
+  - NUM-CON-000011
+  - NUM-CON-000012

@@ -1,0 +1,36 @@
+id: NUM-CON-000014
+name: Division
+title: Fair Shares
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Division splits a quantity into equal groups, or finds how many times one
+  quantity fits inside another.
+
+formal_definition: >
+  Division is the inverse operation of multiplication: for numbers a and b (b
+  not zero), a / b is the value that, multiplied by b, returns a.
+
+kid_friendly_definition: >
+  Twelve cookies. Four friends.
+
+  Share them out evenly, one at a time,
+
+  until every friend has the same amount.
+
+real_world_examples:
+  - Splitting a pizza into equal slices.
+  - Sharing a bag of marbles evenly among friends.
+  - Figuring out how many vans are needed for a class trip.
+  - Converting minutes into hours.
+
+common_misconceptions:
+  - Division by zero is not a very large number -- it is undefined, because no amount multiplied by zero can ever return the original number.
+  - Division does not always come out even -- leftovers (remainders) are a normal, expected outcome.
+
+related_concepts:
+  - NUM-CON-000013
+  - NUM-CON-000016
+  - NUM-CON-000017

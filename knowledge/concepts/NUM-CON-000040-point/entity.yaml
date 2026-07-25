@@ -1,0 +1,35 @@
+id: NUM-CON-000040
+name: Point
+title: An Exact Location
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A point marks an exact location in space, with no size, width, or length of
+  its own.
+
+formal_definition: >
+  A point is a fundamental, undefined geometric object representing a single,
+  precise location, having no dimension.
+
+kid_friendly_definition: >
+  Touch a pencil tip to paper without dragging it.
+
+  That mark shows where a point is --
+
+  not how big it is, because a point has no size at all.
+
+real_world_examples:
+  - A pin dropped on a map.
+  - A star in the night sky.
+  - The tip of a compass needle.
+  - A dot marking 'you are here'.
+
+common_misconceptions:
+  - A point is not a tiny dot with size -- the dot drawn on paper is only a symbol for the idea, which has no size at all.
+  - A point cannot be measured in length or width; only distances *between* points can be measured.
+
+related_concepts:
+  - NUM-CON-000041
+  - NUM-CON-000042

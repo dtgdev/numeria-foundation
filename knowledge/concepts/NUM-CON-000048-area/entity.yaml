@@ -1,0 +1,35 @@
+id: NUM-CON-000048
+name: Area
+title: How Much Surface It Covers
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Area measures how much flat surface a two-dimensional shape covers, in
+  square units.
+
+formal_definition: >
+  Area is the measure of the region enclosed within the boundary of a two-
+  dimensional shape, expressed in square units.
+
+kid_friendly_definition: >
+  Cover a shape completely with 1-inch tiles, no gaps, no overlaps.
+
+  Count the tiles.
+
+  That count is the area.
+
+real_world_examples:
+  - The amount of paint needed to cover a wall.
+  - How much grass a lawnmower must cut.
+  - The floor space of a bedroom.
+  - How much fabric is needed for a flag.
+
+common_misconceptions:
+  - Area and perimeter are not the same measurement -- one covers surface, the other traces an outline, and shapes with the same perimeter can have very different areas.
+  - Area is always measured in square units (like square feet), never plain length units.
+
+related_concepts:
+  - NUM-CON-000047
+  - NUM-CON-000049

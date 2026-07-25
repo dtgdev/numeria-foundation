@@ -1,0 +1,35 @@
+id: NUM-CON-000084
+name: Eigenvector
+title: A Direction That Doesn't Turn
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An eigenvector is a special direction that a transformation only stretches
+  or shrinks, never rotates away from itself.
+
+formal_definition: >
+  An eigenvector of a square matrix A is a nonzero vector v such that Av =
+  lambda * v for some scalar lambda (the corresponding eigenvalue).
+
+kid_friendly_definition: >
+  Spin, stretch, and squash a shape however a transformation wants.
+
+  A few special arrows still end up pointing exactly the same way as before.
+
+  Those arrows are the eigenvectors.
+
+real_world_examples:
+  - The stable axis a spinning top settles into.
+  - The dominant direction of spread in a scattered data cloud.
+  - The steady-state pattern a population model settles toward.
+  - Facial recognition software using eigenvectors ('eigenfaces') to identify key facial patterns.
+
+common_misconceptions:
+  - An eigenvector's exact length doesn't matter -- any nonzero multiple of an eigenvector is still an eigenvector for the same eigenvalue.
+  - Not every matrix transformation has eigenvectors made of real (non-imaginary) numbers -- some only exist in the realm of complex numbers.
+
+related_concepts:
+  - NUM-CON-000083
+  - NUM-CON-000079

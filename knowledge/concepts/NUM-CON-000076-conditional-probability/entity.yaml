@@ -1,0 +1,36 @@
+id: NUM-CON-000076
+name: Conditional Probability
+title: Probability Given What's Already Known
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Conditional probability measures the likelihood of an event occurring, given
+  that another event is already known to have happened.
+
+formal_definition: >
+  The conditional probability of event A given event B, written P(A|B), is P(A
+  and B) divided by P(B), assuming P(B) is greater than 0.
+
+kid_friendly_definition: >
+  What's the chance of drawing a king from a full deck? 4 in 52.
+
+  Now what if you already know the card is a face card?
+
+  The chance changes, because you've narrowed the possibilities.
+
+real_world_examples:
+  - The chance of rain, given it's already cloudy.
+  - The chance a patient has a disease, given a positive test result.
+  - The chance of winning a game, given you're already ahead.
+  - The chance a student passes, given they studied.
+
+common_misconceptions:
+  - Conditional probability is not the same as the original, unconditioned probability -- new information can raise or lower the likelihood significantly.
+  - P(A given B) is not automatically the same as P(B given A) -- the chance of rain given clouds differs from the chance of clouds given rain.
+
+related_concepts:
+  - NUM-CON-000072
+  - NUM-CON-000075
+  - NUM-CON-000077

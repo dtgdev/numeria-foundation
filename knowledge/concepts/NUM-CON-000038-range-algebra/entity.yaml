@@ -1,0 +1,35 @@
+id: NUM-CON-000038
+name: Range
+title: Every Possible Output
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The range of a function is the complete set of output values the function
+  can actually produce.
+
+formal_definition: >
+  The range of a function f is the set of all values f(x) can take as x varies
+  over the domain.
+
+kid_friendly_definition: >
+  Feed every allowed input into the vending machine.
+
+  Collect every snack that ever comes out.
+
+  That whole collection is the range.
+
+real_world_examples:
+  - Possible heights a growing plant reaches over a year.
+  - 'Prices a vending machine can charge: only its listed amounts.'
+  - Temperatures a thermostat can be set to.
+  - 'Scores possible on a 10-question quiz: 0 through 10.'
+
+common_misconceptions:
+  - The range is not the same as the domain -- one describes inputs, the other describes outputs.
+  - Not every number 'in between' two outputs is necessarily in the range -- it depends on whether the function actually reaches it.
+
+related_concepts:
+  - NUM-CON-000037
+  - NUM-CON-000003

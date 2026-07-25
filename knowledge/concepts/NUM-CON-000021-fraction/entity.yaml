@@ -1,0 +1,36 @@
+id: NUM-CON-000021
+name: Fraction
+title: Part of a Whole
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A fraction names a part of a whole, showing how many equal pieces you have
+  out of how many equal pieces make the whole.
+
+formal_definition: >
+  A fraction is a number expressed as a ratio a/b of two integers, where b is
+  not zero, representing a divided into b equal parts.
+
+kid_friendly_definition: >
+  Cut a pizza into 4 equal slices.
+
+  Eat 1. You ate 1/4 of the pizza --
+
+  one piece out of four equal pieces.
+
+real_world_examples:
+  - Half a sandwich.
+  - Three-quarters of a tank of gas.
+  - A recipe calling for 2/3 cup of flour.
+  - One slice of an 8-slice pizza.
+
+common_misconceptions:
+  - A fraction is not automatically less than 1 -- 5/4 names an amount greater than a whole.
+  - The pieces must be equal in size for a fraction to make sense; uneven slices don't count.
+
+related_concepts:
+  - NUM-CON-000022
+  - NUM-CON-000023
+  - NUM-CON-000014

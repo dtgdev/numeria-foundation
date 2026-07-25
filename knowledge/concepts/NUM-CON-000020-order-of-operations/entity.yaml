@@ -1,0 +1,38 @@
+id: NUM-CON-000020
+name: Order of Operations
+title: The Rules of the Road
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Order of operations is the agreed sequence for evaluating a math expression
+  with more than one operation, so that everyone gets the same answer.
+
+formal_definition: >
+  Order of operations is the convention specifying that expressions are
+  evaluated in the sequence: parentheses, exponents, multiplication and
+  division (left to right), then addition and subtraction (left to right).
+
+kid_friendly_definition: >
+  3 + 4 x 2 could mean two different things.
+
+  So mathematicians agreed on one shared set of traffic rules.
+
+  Follow them, and everyone arrives at the same answer.
+
+real_world_examples:
+  - A calculator following the same rules as a textbook.
+  - A recipe that says 'preheat, then mix, then bake' -- order changes the outcome.
+  - Reading a multi-step word problem in the right sequence.
+  - Computer code that evaluates expressions in a fixed order.
+
+common_misconceptions:
+  - Multiplication is not always done before division, nor addition always before subtraction -- each pair is resolved left to right.
+  - Parentheses are not optional decoration -- they can completely change the answer to an expression.
+
+related_concepts:
+  - NUM-CON-000011
+  - NUM-CON-000012
+  - NUM-CON-000013
+  - NUM-CON-000014

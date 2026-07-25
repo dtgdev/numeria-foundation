@@ -1,0 +1,37 @@
+id: NUM-CON-000053
+name: Tangent Ratio
+title: Opposite Over Adjacent
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  In trigonometry, tangent is a ratio that relates an angle in a right
+  triangle to the proportion between its opposite and adjacent sides.
+
+formal_definition: >
+  For an acute angle in a right triangle, the tangent of the angle is the
+  ratio of the length of the side opposite the angle to the length of the side
+  adjacent to it, equal to sine divided by cosine.
+
+kid_friendly_definition: >
+  Skip the longest side this time.
+
+  Compare the side across from the angle to the side next to it.
+
+  That ratio is the tangent.
+
+real_world_examples:
+  - Estimating a building's height from its shadow and the sun's angle.
+  - Finding the steepness (grade) of a road.
+  - Calculating a roof's pitch from rise and run.
+  - Aiming a skateboard ramp at a chosen steepness.
+
+common_misconceptions:
+  - This trigonometric tangent (a ratio between sides) is a different mathematical idea from the calculus tangent line (a line touching a curve), even though they share a name and are historically related.
+  - Tangent has no upper or lower bound the way sine and cosine do -- it can grow arbitrarily large as the angle approaches 90 degrees.
+
+related_concepts:
+  - NUM-CON-000051
+  - NUM-CON-000052
+  - NUM-CON-000007

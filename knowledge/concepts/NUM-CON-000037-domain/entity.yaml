@@ -1,0 +1,35 @@
+id: NUM-CON-000037
+name: Domain
+title: Every Allowed Input
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The domain of a function is the complete set of input values for which the
+  function is defined.
+
+formal_definition: >
+  The domain of a function f is the set of all values x for which f(x) is
+  defined.
+
+kid_friendly_definition: >
+  A vending machine only accepts certain buttons.
+
+  The domain is the list of buttons that actually work --
+
+  press anything else, and nothing comes out.
+
+real_world_examples:
+  - 'Ages a roller coaster allows: only 8 and up.'
+  - 'Days a store is open: Monday through Saturday, not Sunday.'
+  - 'Valid inputs for a square-root function: only numbers 0 or more.'
+  - 'Sizes a shoe store carries: only whole and half sizes in stock.'
+
+common_misconceptions:
+  - The domain is not automatically 'all numbers' -- functions like square root or 1/x exclude specific inputs on purpose.
+  - The domain describes inputs, not outputs -- outputs are the function's range instead.
+
+related_concepts:
+  - NUM-CON-000003
+  - NUM-CON-000038

@@ -1,0 +1,36 @@
+id: NUM-CON-000035
+name: Equation
+title: A Balanced Claim
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An equation states that two expressions are equal, forming a mathematical
+  sentence that can be true or false depending on the value of its variables.
+
+formal_definition: >
+  An equation is a mathematical statement asserting the equality of two
+  expressions, joined by an equals sign.
+
+kid_friendly_definition: >
+  A seesaw balanced perfectly level.
+
+  Whatever is on the left weighs exactly the same as the right.
+
+  Solving means finding the value that keeps it balanced.
+
+real_world_examples:
+  - A recipe scaled so both sides feed the same number of people.
+  - A budget where income equals expenses.
+  - A balance scale used to find an unknown weight.
+  - 'Converting temperature: F = 9/5 C + 32.'
+
+common_misconceptions:
+  - The equals sign does not mean 'the answer is coming' -- it means 'these two things are the same amount,' which is why 5 = 2 + 3 is just as valid as 2 + 3 = 5.
+  - Whatever you do to one side of an equation, you must do to the other -- otherwise the balance is broken.
+
+related_concepts:
+  - NUM-CON-000034
+  - NUM-CON-000036
+  - NUM-CON-000004

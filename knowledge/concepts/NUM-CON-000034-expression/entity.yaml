@@ -1,0 +1,36 @@
+id: NUM-CON-000034
+name: Expression
+title: A Math Phrase
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An expression combines numbers, variables, and operations into a
+  mathematical phrase -- but unlike an equation, it has no equals sign and no
+  claim to be true or false.
+
+formal_definition: >
+  A mathematical expression is a combination of numbers, variables, and
+  operators that represents a value, without an equals or inequality sign.
+
+kid_friendly_definition: >
+  3x + 5 is a phrase, not a full sentence.
+
+  It describes a value without stating what it equals.
+
+  Give x a number, and the expression finally has a value.
+
+real_world_examples:
+  - 'The cost of x tickets at $12 each: 12x.'
+  - 'A phone bill plus a per-text charge: 20 + 0.05t.'
+  - 'The perimeter of a square with side s: 4s.'
+  - 'Total distance after driving at speed r for time t: rt.'
+
+common_misconceptions:
+  - An expression cannot be 'solved' the way an equation can -- there is no equals sign making a claim to check.
+  - An expression can be simplified (combining like terms) without ever needing to know what the variable equals.
+
+related_concepts:
+  - NUM-CON-000004
+  - NUM-CON-000035

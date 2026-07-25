@@ -1,0 +1,36 @@
+id: NUM-CON-000044
+name: Angle
+title: The Space Between Two Rays
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  An angle is formed where two rays share a common endpoint, measuring how
+  much one ray is turned from the other.
+
+formal_definition: >
+  An angle is the figure formed by two rays, called sides, sharing a common
+  endpoint called the vertex, measured in degrees or radians.
+
+kid_friendly_definition: >
+  Open a book just a crack.
+
+  Open it wider, and wider still.
+
+  The angle measures exactly how far open it is.
+
+real_world_examples:
+  - The corner of a picture frame -- a right angle.
+  - The hands of a clock forming different angles through the day.
+  - A skateboard ramp's slope.
+  - Scissors opening and closing.
+
+common_misconceptions:
+  - A wider-looking drawing does not always mean a bigger angle -- angle size depends only on the amount of turning, not the length of the rays drawn.
+  - An angle is measured in degrees (or radians), not in length units like inches or centimeters.
+
+related_concepts:
+  - NUM-CON-000042
+  - NUM-CON-000045
+  - NUM-CON-000051

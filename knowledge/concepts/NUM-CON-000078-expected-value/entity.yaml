@@ -1,0 +1,35 @@
+id: NUM-CON-000078
+name: Expected Value
+title: The Long-Run Average Outcome
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Expected value is the long-run average result of a random situation, found
+  by weighting each possible outcome by its probability.
+
+formal_definition: >
+  The expected value of a random variable is the sum of each possible outcome
+  multiplied by its probability.
+
+kid_friendly_definition: >
+  Play a dice game a thousand times.
+
+  Average all your winnings and losses together.
+
+  That long-run average is the expected value.
+
+real_world_examples:
+  - A lottery ticket's average payout across millions of tickets sold.
+  - An insurance company estimating average payouts across many policyholders.
+  - A casino game's built-in long-run advantage.
+  - Estimating average dice-roll totals over many rolls.
+
+common_misconceptions:
+  - The expected value is not necessarily a possible single outcome -- a die's expected value is 3.5, a number the die can never actually show.
+  - Expected value describes the long-run average, not a prediction for any one single trial.
+
+related_concepts:
+  - NUM-CON-000072
+  - NUM-CON-000071

@@ -1,0 +1,35 @@
+id: NUM-CON-000060
+name: Quotient Rule
+title: Derivatives of Divided Functions
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  The quotient rule finds the derivative of one function divided by another,
+  accounting for how both the top and bottom change.
+
+formal_definition: >
+  If y = f(x) / g(x), then the quotient rule states that dy/dx = (f'(x) * g(x)
+  - f(x) * g'(x)) / g(x)^2.
+
+kid_friendly_definition: >
+  A fraction changing shape as both its top and bottom shift.
+
+  The quotient rule tracks both movements at once,
+
+  and divides by the bottom squared to keep the comparison fair.
+
+real_world_examples:
+  - Average speed as both distance and time both keep changing.
+  - A company's profit margin as both profit and revenue shift.
+  - Population density as both population and land area change.
+  - Batting average as both hits and at-bats increase over a season.
+
+common_misconceptions:
+  - The order of subtraction in the numerator matters -- swapping f and g gives the wrong sign for the answer.
+  - The quotient rule is not the product rule applied twice -- it is its own distinct formula, easy to derive from the product rule but different in form.
+
+related_concepts:
+  - NUM-CON-000001
+  - NUM-CON-000059

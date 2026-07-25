@@ -1,0 +1,36 @@
+id: NUM-CON-000010
+name: Counting
+title: One Step at a Time
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Counting is the act of matching each object in a group to exactly one number
+  word, in order, to find out how many there are.
+
+formal_definition: >
+  Counting is the process of establishing a one-to-one correspondence between
+  a set of objects and an ordered sequence of number names, ending with the
+  total.
+
+kid_friendly_definition: >
+  Point to one thing. Say one word. Move to the next.
+
+  Never skip. Never repeat.
+
+  The last word you say is how many there are.
+
+real_world_examples:
+  - Counting stairs on the way up.
+  - Counting out plates for dinner.
+  - A rocket launch counting down instead of up.
+  - Tally marks on a scoreboard.
+
+common_misconceptions:
+  - Counting faster does not change the total -- the order of counting does not matter, only that every object is counted exactly once.
+  - The last number said is the total count, not just a label on the last object.
+
+related_concepts:
+  - NUM-CON-000009
+  - NUM-CON-000011

@@ -1,0 +1,36 @@
+id: NUM-CON-000041
+name: Line
+title: Straight and Endless
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A line is a straight path of points that extends forever in both directions,
+  with no beginning and no end.
+
+formal_definition: >
+  A line is a straight, one-dimensional figure extending infinitely in two
+  opposite directions, containing infinitely many points.
+
+kid_friendly_definition: >
+  A perfectly straight road with no start and no finish,
+
+  stretching off the edge of the map in both directions,
+
+  forever.
+
+real_world_examples:
+  - The horizon on a flat ocean.
+  - A laser beam imagined stretching forever.
+  - A taut string pulled perfectly straight.
+  - The edge of a ruler, extended endlessly in imagination.
+
+common_misconceptions:
+  - A line segment drawn on paper is not the actual line -- it's a finite picture of an idea that truly never ends.
+  - A 'line' in casual speech (like a line of people) is different from the geometric line, which must be perfectly straight.
+
+related_concepts:
+  - NUM-CON-000040
+  - NUM-CON-000042
+  - NUM-CON-000043

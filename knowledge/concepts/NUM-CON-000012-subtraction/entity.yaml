@@ -1,0 +1,35 @@
+id: NUM-CON-000012
+name: Subtraction
+title: Taking Away
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  Subtraction finds what remains after part of a quantity is removed, or the
+  difference between two quantities.
+
+formal_definition: >
+  Subtraction is the inverse operation of addition: for numbers a and b, a - b
+  is the value that, added to b, returns a.
+
+kid_friendly_definition: >
+  Start with a pile. Take some away.
+
+  What's left is the answer.
+
+  Or: line two piles up and ask how far apart they are.
+
+real_world_examples:
+  - Eating 2 cookies from a plate of 8.
+  - Change owed after paying with a $20 bill.
+  - The gap between two runners' finishing times.
+  - Countdown minutes remaining on a timer.
+
+common_misconceptions:
+  - Unlike addition, order matters -- 8 - 3 and 3 - 8 are not the same.
+  - '''Take away'' and ''find the difference'' feel like different actions but are the same operation.'
+
+related_concepts:
+  - NUM-CON-000011
+  - NUM-CON-000020

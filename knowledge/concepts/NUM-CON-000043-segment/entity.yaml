@@ -1,0 +1,35 @@
+id: NUM-CON-000043
+name: Segment
+title: A Piece of a Line
+type: Concept
+status: CANON
+version: 1.0.0
+
+summary: >
+  A segment is a straight path between two fixed endpoints, with a definite,
+  measurable length.
+
+formal_definition: >
+  A line segment is a part of a line bounded by two distinct endpoints,
+  containing every point between them.
+
+kid_friendly_definition: >
+  A line goes on forever in both directions.
+
+  Snip it at two points, and keep only the piece between them.
+
+  That piece is a segment -- and now it has a length you can measure.
+
+real_world_examples:
+  - The edge of a piece of paper.
+  - A tightrope stretched between two poles.
+  - A pencil laid flat on a desk.
+  - The length marked on a ruler between two inch marks.
+
+common_misconceptions:
+  - A segment is not the same as a line or a ray -- only a segment has a measurable, finite length.
+  - The order of endpoints in the name doesn't change the segment itself -- segment AB and segment BA are the same piece.
+
+related_concepts:
+  - NUM-CON-000041
+  - NUM-CON-000042
