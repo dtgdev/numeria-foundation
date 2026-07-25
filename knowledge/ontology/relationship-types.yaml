@@ -74,6 +74,23 @@ relationship_types:
     target: Character
     category: learning
 
+  # v0.42.0-era Character Canon expansion: REPRESENTED_BY already
+  # covers strict personification (a Character *is* a Concept's
+  # in-story embodiment -- Derivative concept represented by
+  # Character Derivative). GUARDED_BY covers the broader, more common
+  # case a rich Character Canon actually needs: a Character teaches,
+  # guides, or has narrative responsibility for a Concept without
+  # literally personifying it (e.g. Concept Optimization
+  # GUARDED_BY Character Derivative, who teaches it, without being
+  # "the Optimization guardian" the way Gradient is for Concept
+  # Gradient). Same source/target shape as REPRESENTED_BY for
+  # consistency; a Concept may have many GUARDED_BY characters but at
+  # most one REPRESENTED_BY character.
+  GUARDED_BY:
+    source: Concept
+    target: Character
+    category: learning
+
   TEACHES:
     source: LearningObjective
     target: Concept

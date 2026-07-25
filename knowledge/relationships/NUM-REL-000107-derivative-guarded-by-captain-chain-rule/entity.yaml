@@ -1,0 +1,20 @@
+id: NUM-REL-000107
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000001
+  type: Concept
+  name: Derivative
+
+target:
+  id: NUM-CHR-000009
+  type: Character
+  name: Captain Chain Rule
+
+description: >
+  Captain Chain Rule teaches and guides learners through the concept of Derivative, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

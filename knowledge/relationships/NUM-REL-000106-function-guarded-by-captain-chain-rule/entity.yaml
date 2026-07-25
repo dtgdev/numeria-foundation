@@ -1,0 +1,20 @@
+id: NUM-REL-000106
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000003
+  type: Concept
+  name: Function
+
+target:
+  id: NUM-CHR-000009
+  type: Character
+  name: Captain Chain Rule
+
+description: >
+  Captain Chain Rule teaches and guides learners through the concept of Function, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

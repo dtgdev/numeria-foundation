@@ -1,0 +1,20 @@
+id: NUM-REL-000116
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000074
+  type: Concept
+  name: Sample Space
+
+target:
+  id: NUM-CHR-000015
+  type: Character
+  name: Professor Probability
+
+description: >
+  Professor Probability teaches and guides learners through the concept of Sample Space, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

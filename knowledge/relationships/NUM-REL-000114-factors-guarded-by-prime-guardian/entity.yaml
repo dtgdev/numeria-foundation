@@ -1,0 +1,20 @@
+id: NUM-REL-000114
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000016
+  type: Concept
+  name: Factors
+
+target:
+  id: NUM-CHR-000014
+  type: Character
+  name: Prime Guardian
+
+description: >
+  Prime Guardian teaches and guides learners through the concept of Factors, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

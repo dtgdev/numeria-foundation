@@ -1,0 +1,20 @@
+id: NUM-REL-000101
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000063
+  type: Concept
+  name: Optimization
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Detective Derivative teaches and guides learners through the concept of Optimization, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

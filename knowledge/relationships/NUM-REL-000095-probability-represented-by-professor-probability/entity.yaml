@@ -1,0 +1,21 @@
+id: NUM-REL-000095
+type: REPRESENTED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000072
+  type: Concept
+  name: Probability
+
+target:
+  id: NUM-CHR-000015
+  type: Character
+  name: Professor Probability
+
+description: >
+  The mathematical concept of Probability is personified in Numeria by the Guardian Professor Probability.
+
+relationship_properties:
+  canonical_representation: true
+  primary_character: true

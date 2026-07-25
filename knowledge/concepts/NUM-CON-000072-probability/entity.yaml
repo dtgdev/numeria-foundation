@@ -33,3 +33,7 @@ common_misconceptions:
 related_concepts:
   - NUM-CON-000073
   - NUM-CON-000074
+
+guardian:
+  id: NUM-CHR-000015
+  name: Professor Probability

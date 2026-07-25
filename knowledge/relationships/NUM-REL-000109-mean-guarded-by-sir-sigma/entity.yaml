@@ -1,0 +1,20 @@
+id: NUM-REL-000109
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000064
+  type: Concept
+  name: Mean
+
+target:
+  id: NUM-CHR-000010
+  type: Character
+  name: Sir Sigma
+
+description: >
+  Sir Sigma teaches and guides learners through the concept of Mean, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

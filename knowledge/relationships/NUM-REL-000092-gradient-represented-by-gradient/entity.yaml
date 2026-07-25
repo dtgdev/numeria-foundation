@@ -1,0 +1,21 @@
+id: NUM-REL-000092
+type: REPRESENTED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000061
+  type: Concept
+  name: Gradient
+
+target:
+  id: NUM-CHR-000019
+  type: Character
+  name: Gradient
+
+description: >
+  The mathematical concept of Gradient is personified in Numeria by the Guardian Gradient.
+
+relationship_properties:
+  canonical_representation: true
+  primary_character: true

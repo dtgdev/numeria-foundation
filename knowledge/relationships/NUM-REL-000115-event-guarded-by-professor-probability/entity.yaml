@@ -1,0 +1,20 @@
+id: NUM-REL-000115
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000073
+  type: Concept
+  name: Event
+
+target:
+  id: NUM-CHR-000015
+  type: Character
+  name: Professor Probability
+
+description: >
+  Professor Probability teaches and guides learners through the concept of Event, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

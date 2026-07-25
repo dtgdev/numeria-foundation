@@ -1,0 +1,21 @@
+id: NUM-REL-000091
+type: REPRESENTED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000080
+  type: Concept
+  name: Matrix
+
+target:
+  id: NUM-CHR-000011
+  type: Character
+  name: Matrix
+
+description: >
+  The mathematical concept of Matrix is personified in Numeria by the Guardian Matrix.
+
+relationship_properties:
+  canonical_representation: true
+  primary_character: true

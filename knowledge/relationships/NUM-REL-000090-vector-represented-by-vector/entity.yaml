@@ -1,0 +1,21 @@
+id: NUM-REL-000090
+type: REPRESENTED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000079
+  type: Concept
+  name: Vector
+
+target:
+  id: NUM-CHR-000012
+  type: Character
+  name: Vector
+
+description: >
+  The mathematical concept of Vector is personified in Numeria by the Guardian Vector.
+
+relationship_properties:
+  canonical_representation: true
+  primary_character: true

@@ -1,0 +1,20 @@
+id: NUM-REL-000119
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000055
+  type: Concept
+  name: Radians
+
+target:
+  id: NUM-CHR-000017
+  type: Character
+  name: Pi
+
+description: >
+  Pi teaches and guides learners through the concept of Radians, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

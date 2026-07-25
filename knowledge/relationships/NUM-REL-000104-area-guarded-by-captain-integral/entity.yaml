@@ -1,0 +1,20 @@
+id: NUM-REL-000104
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000048
+  type: Concept
+  name: Area
+
+target:
+  id: NUM-CHR-000008
+  type: Character
+  name: Captain Integral
+
+description: >
+  Captain Integral teaches and guides learners through the concept of Area, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

@@ -1,0 +1,21 @@
+id: NUM-REL-000096
+type: REPRESENTED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000046
+  type: Concept
+  name: Circle
+
+target:
+  id: NUM-CHR-000017
+  type: Character
+  name: Pi
+
+description: >
+  The mathematical concept of Circle is personified in Numeria by the Guardian Pi.
+
+relationship_properties:
+  canonical_representation: true
+  primary_character: true

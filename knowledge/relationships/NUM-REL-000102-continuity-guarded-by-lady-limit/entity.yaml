@@ -1,0 +1,20 @@
+id: NUM-REL-000102
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000057
+  type: Concept
+  name: Continuity
+
+target:
+  id: NUM-CHR-000006
+  type: Character
+  name: Lady Limit
+
+description: >
+  Lady Limit teaches and guides learners through the concept of Continuity, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

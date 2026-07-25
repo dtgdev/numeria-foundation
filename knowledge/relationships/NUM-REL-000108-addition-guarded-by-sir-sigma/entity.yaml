@@ -1,0 +1,20 @@
+id: NUM-REL-000108
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000011
+  type: Concept
+  name: Addition
+
+target:
+  id: NUM-CHR-000010
+  type: Character
+  name: Sir Sigma
+
+description: >
+  Sir Sigma teaches and guides learners through the concept of Addition, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false

@@ -1,0 +1,20 @@
+id: NUM-REL-000120
+type: GUARDED_BY
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CON-000088
+  type: Concept
+  name: Exponential Growth
+
+target:
+  id: NUM-CHR-000018
+  type: Character
+  name: Euler
+
+description: >
+  Euler teaches and guides learners through the concept of Exponential Growth, without personifying it the way its own dedicated guardian would.
+
+relationship_properties:
+  primary_character: false
