@@ -80,6 +80,63 @@ Canon -- consistent with the rest of Character Studio, which already
 reads `role`/`personality`/`artwork_prompt`/etc. the same way rather
 than through generated build output.
 
+### Scene Explorer (v0.47.0)
+
+The counterpart to Animation Canon's decision, but the opposite
+answer -- and deliberately so. Where Character Studio reads Animation
+Canon fields straight off live Canon YAML (no compile required, always
+current), Scene Production Cards are surfaced the other way: through a
+new read-only `/api/build/scenes` + `/api/build/scenes/{id}` pair,
+reading whatever the last real compile produced. The distinction this
+version establishes and keeps: **Story/Scene Studio is where you
+author** the Scene's own fields directly into Canon YAML; **Build
+Explorer's new Scenes tab is where you review the compiled result** --
+the same graph resolution, hand-authored prose, and rendered Markdown
+`GenerateMissingAssetsStage` already produces for
+`SCENE_PRODUCTION_CARD.md` (v0.46.0), now visible without opening
+`build/` on disk.
+
+The reason this bullet doesn't follow Animation Canon's "read it
+straight off Canon YAML" pattern: three of a Scene Production Card's
+fields (`characters_present`, `concepts_taught`, `setting`, plus the
+resolved `lesson`) aren't plain keys on the Scene's own entity data --
+they're relationships (`FEATURES_CHARACTER`, `INTRODUCES_CONCEPT`,
+`OCCURS_AT`, `USES_SCENE`) that only `KnowledgeQuery` can resolve.
+Character Studio's own `selectedCharacter.data` already had every
+Animation Canon field sitting right there; a Scene entity's raw YAML
+does not have "which characters are present" sitting in it as a
+plain field, so reading it live off `CanonEntity.data` the way
+Character Studio does isn't actually available here without
+reimplementing graph resolution in the frontend. Reusing
+`BuildExplorerService`'s existing `compiler_service.get_knowledge_model()`
+access (the same `KnowledgeQuery` `GenerateMissingAssetsStage` itself
+uses) was the natural, non-duplicating choice.
+
+`BuildSceneCardDetail` (`app/models/build_explorer.py`) returns:
+`book`/`characters_present`/`concepts_taught`/`setting`/`lesson` as a
+new lightweight `BuildEntityRef {id, name, type}` (not the full
+`CanonEntity` -- the frontend already holds the complete entity graph
+via `useStudio()`'s `/api/graph/entities`, so a UI only ever needs
+`id`/`type` to call the existing `onOpenEntity` navigation callback);
+the seven hand-authored production fields as plain strings/a string
+list; `missing_fields` -- names of any of the seven still empty on the
+Scene's own Canon data, a completeness indicator computed independent
+of whether a compile has run; and `readme`/`scene_production_card` as
+`GeneratedAsset`s (path + rendered content, `None` if no compile has
+produced them yet), for the "rendered Markdown preview" and "source
+artifact path" requirements.
+
+`ScenesTab.tsx` (new, `BuildStudio/tabs/`) renders this as a
+two-mode detail view -- an "Overview" mode with the resolved-entity
+chips (clickable, wired to the same `onOpenEntity` prop
+`UniverseExplorer` already uses, now threaded through
+`StudioRouter` -> `BuildStudio` -> `ScenesTab`) and the seven
+production fields laid out individually, plus "Rendered Card"/"Readme"
+modes showing the raw compiled Markdown -- matching `LessonsTab.tsx`'s
+existing view-toggle pattern for the latter, and adding the
+structured overview because the user's spec asked for both a
+structured view and a raw preview, not one or the other.
+
 ### Compare build outputs across versions
 
 `numeria_forge` itself has no notion of compile history --
@@ -179,6 +236,12 @@ call at all.
   (`limit`, default 50) but nothing prunes the file itself. Fine for a
   single local author's session; a shared/long-lived deployment would
   want rotation.
+- **Shot and page planning.** A Scene Production Card is still one
+  document per Scene. The natural next creative layer -- compiling a
+  card into an illustrated-page plan, an animation shot list, a
+  YouTube Short storyboard, a voice-performance sheet, and a lesson
+  transition card -- is real future work, not attempted in v0.47.0,
+  which only wired up review of the card that already exists.
 
 ## Tests and verification
 

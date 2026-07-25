@@ -67,7 +67,7 @@ export default function StudioRouter({
       return <CanonStudio />;
 
     case "build":
-      return <BuildStudio />;
+      return <BuildStudio onOpenEntity={onOpenEntity} />;
 
     case "dashboard":
     default:

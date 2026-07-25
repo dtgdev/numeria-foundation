@@ -13,6 +13,38 @@ export interface BuildSceneSummary {
   readme: GeneratedAsset | null;
 }
 
+export interface BuildEntityRef {
+  id: string;
+  name: string;
+  type: string;
+}
+
+export interface BuildSceneCardSummary {
+  id: string;
+  name: string;
+  book: BuildEntityRef | null;
+}
+
+export interface BuildSceneCardDetail extends BuildSceneCardSummary {
+  characters_present: BuildEntityRef[];
+  concepts_taught: BuildEntityRef[];
+  setting: BuildEntityRef | null;
+  lesson: BuildEntityRef | null;
+
+  emotional_beat: string | null;
+  dialogue_objective: string | null;
+  visual_action: string | null;
+  animation_cues: string[];
+  misconception_addressed: string | null;
+  transition_to_lesson: string | null;
+  video_adaptation: string | null;
+
+  missing_fields: string[];
+
+  readme: GeneratedAsset | null;
+  scene_production_card: GeneratedAsset | null;
+}
+
 export interface BuildBookSummary {
   id: string;
   title: string;
@@ -136,6 +168,16 @@ export function listBooks(): Promise<BuildBookSummary[]> {
 export function getBook(bookId: string): Promise<BuildBookDetail> {
   return getJson<BuildBookDetail>(
     `/api/build/books/${encodeURIComponent(bookId)}`,
+  );
+}
+
+export function listScenes(): Promise<BuildSceneCardSummary[]> {
+  return getJson<BuildSceneCardSummary[]>("/api/build/scenes");
+}
+
+export function getScene(sceneId: string): Promise<BuildSceneCardDetail> {
+  return getJson<BuildSceneCardDetail>(
+    `/api/build/scenes/${encodeURIComponent(sceneId)}`,
   );
 }
 

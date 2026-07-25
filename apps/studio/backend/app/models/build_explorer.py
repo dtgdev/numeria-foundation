@@ -41,6 +41,50 @@ class BuildBookDetail(BuildBookSummary):
     scenes: list[BuildSceneSummary] = Field(default_factory=list)
 
 
+class BuildEntityRef(BaseModel):
+    """A lightweight pointer to another Canon entity -- just enough
+    for a UI to display a name/type and navigate there (v0.47.0 --
+    "Scene Explorer"). Deliberately not the full `CanonEntity`: the
+    frontend already holds the full entity graph via `/api/graph/
+    entities` (`useStudio()`), so `onOpenEntity` only ever needs
+    `id`/`type` to select the entity and switch to its home studio --
+    see `StudioApplication.tsx`."""
+
+    id: str
+    name: str
+    type: str
+
+
+class BuildSceneCardSummary(BaseModel):
+    id: str
+    name: str
+    book: BuildEntityRef | None = None
+
+
+class BuildSceneCardDetail(BuildSceneCardSummary):
+    characters_present: list[BuildEntityRef] = Field(default_factory=list)
+    concepts_taught: list[BuildEntityRef] = Field(default_factory=list)
+    setting: BuildEntityRef | None = None
+    lesson: BuildEntityRef | None = None
+
+    emotional_beat: str | None = None
+    dialogue_objective: str | None = None
+    visual_action: str | None = None
+    animation_cues: list[str] = Field(default_factory=list)
+    misconception_addressed: str | None = None
+    transition_to_lesson: str | None = None
+    video_adaptation: str | None = None
+
+    # Names of the seven production fields above that are still empty
+    # in the Canon -- a validation/completeness indicator computed
+    # directly off the Scene's own data, independent of whether a
+    # compile has run.
+    missing_fields: list[str] = Field(default_factory=list)
+
+    readme: GeneratedAsset | None = None
+    scene_production_card: GeneratedAsset | None = None
+
+
 class BuildLessonSummary(BaseModel):
     id: str
     name: str

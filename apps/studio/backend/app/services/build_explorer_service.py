@@ -18,7 +18,8 @@ Real on-disk layout this module reads against (see
 the authoritative source):
 
     build/stories/book/<id>-<slug>/readme.md
-    build/stories/scene/<id>-<slug>/readme.md
+    build/stories/scene/<id>-<slug>/{readme.md, SCENE_PRODUCTION_CARD.md}
+        (the latter -- v0.46.0 Story Experience Expansion)
     build/lessons/lesson/<id>-<slug>/{lesson.md, teacher-guide.md,
         metadata.yaml, worksheet.md, practice-questions.md,
         challenge-problems.md, discussion-prompts.md} (last four --
@@ -40,12 +41,29 @@ from app.core import repository_root
 from app.models.build_explorer import (
     BuildBookDetail,
     BuildBookSummary,
+    BuildEntityRef,
     BuildLessonDetail,
     BuildLessonSummary,
+    BuildSceneCardDetail,
+    BuildSceneCardSummary,
     BuildSceneSummary,
     GeneratedAsset,
 )
 from app.services.compiler_service import compiler_service
+
+#: Scene fields v0.46.0 ("Story Experience Expansion") hand-authors
+#: directly into Canon YAML -- used both to populate
+#: `BuildSceneCardDetail` and to compute its `missing_fields`
+#: completeness indicator.
+_SCENE_PRODUCTION_FIELDS: tuple[str, ...] = (
+    "emotional_beat",
+    "dialogue_objective",
+    "visual_action",
+    "animation_cues",
+    "misconception_addressed",
+    "transition_to_lesson",
+    "video_adaptation",
+)
 
 
 def _read_asset(root: Path, name: str, relative_path: Path) -> GeneratedAsset:
@@ -86,6 +104,14 @@ def _book_id_of(scene: ForgeCanonEntity) -> str | None:
 
 def _concept_id_of(lesson: ForgeCanonEntity) -> str | None:
     return _reference_id(lesson.get("concept"))
+
+
+def _entity_ref(entity: ForgeCanonEntity) -> BuildEntityRef:
+    return BuildEntityRef(
+        id=entity.id,
+        name=str(entity.get("name") or entity.get("title") or entity.id),
+        type=entity.type,
+    )
 
 
 class BuildExplorerService:
@@ -164,6 +190,85 @@ class BuildExplorerService:
             scene_count=len(scene_summaries),
             readme=readme,
             scenes=scene_summaries,
+        )
+
+    # -- Scenes (v0.47.0 -- "Scene Explorer") -----------------------------
+
+    def list_scenes(self) -> list[BuildSceneCardSummary]:
+        model = compiler_service.get_knowledge_model()
+        entities = list(model.query.non_relationships())
+
+        scenes = [e for e in entities if e.type == "Scene"]
+        books_by_id = {e.id: e for e in entities if e.type == "Book"}
+
+        summaries = []
+
+        for scene in sorted(scenes, key=lambda e: e.id):
+            book_id = _book_id_of(scene)
+            book = books_by_id.get(book_id) if book_id else None
+
+            summaries.append(
+                BuildSceneCardSummary(
+                    id=scene.id,
+                    name=str(scene.get("name") or scene.id),
+                    book=_entity_ref(book) if book is not None else None,
+                )
+            )
+
+        return summaries
+
+    def get_scene(self, scene_id: str) -> BuildSceneCardDetail | None:
+        model = compiler_service.get_knowledge_model()
+        scene = model.query.get(scene_id)
+
+        if scene is None or scene.type != "Scene":
+            return None
+
+        query = model.query
+        root = repository_root()
+        folder = Path("build") / "stories" / "scene" / _folder_name(scene)
+
+        book_id = _book_id_of(scene)
+        book = query.get(book_id) if book_id else None
+
+        characters = query.related(scene.id, "FEATURES_CHARACTER")
+        concepts = query.related(scene.id, "INTRODUCES_CONCEPT")
+        locations = query.related(scene.id, "OCCURS_AT")
+        lessons_using_scene = query.related(
+            scene.id, "USES_SCENE", direction="incoming"
+        )
+
+        setting = locations[0] if locations else None
+        lesson = lessons_using_scene[0] if lessons_using_scene else None
+
+        missing_fields = [
+            field
+            for field in _SCENE_PRODUCTION_FIELDS
+            if not scene.get(field)
+        ]
+
+        return BuildSceneCardDetail(
+            id=scene.id,
+            name=str(scene.get("name") or scene.id),
+            book=_entity_ref(book) if book is not None else None,
+            characters_present=[_entity_ref(c) for c in characters],
+            concepts_taught=[_entity_ref(c) for c in concepts],
+            setting=_entity_ref(setting) if setting is not None else None,
+            lesson=_entity_ref(lesson) if lesson is not None else None,
+            emotional_beat=scene.get("emotional_beat"),
+            dialogue_objective=scene.get("dialogue_objective"),
+            visual_action=scene.get("visual_action"),
+            animation_cues=scene.get("animation_cues") or [],
+            misconception_addressed=scene.get("misconception_addressed"),
+            transition_to_lesson=scene.get("transition_to_lesson"),
+            video_adaptation=scene.get("video_adaptation"),
+            missing_fields=missing_fields,
+            readme=_read_asset(root, "readme", folder / "readme.md"),
+            scene_production_card=_read_asset(
+                root,
+                "scene-production-card",
+                folder / "SCENE_PRODUCTION_CARD.md",
+            ),
         )
 
     # -- Lessons ---------------------------------------------------------

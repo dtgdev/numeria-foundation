@@ -382,6 +382,99 @@
   color: var(--numeria-canon-blue-dark);
 }
 
+.scene-explorer-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-canon-blue-dark);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scene-explorer-ref-chip:hover:not(:disabled) {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+}
+
+.scene-explorer-ref-chip:disabled {
+  cursor: default;
+  color: var(--numeria-text-primary);
+}
+
+.scene-explorer-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.scene-explorer-refs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--numeria-space-4);
+  margin: var(--numeria-space-4) 0;
+}
+
+.scene-explorer-refs h4 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.scene-explorer-unresolved {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}
+
+.scene-explorer-production-fields {
+  display: grid;
+  gap: var(--numeria-space-4);
+  padding-top: var(--numeria-space-4);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.scene-explorer-production-fields h4 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.scene-explorer-production-fields p,
+.scene-explorer-production-fields ul {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  line-height: 1.55;
+}
+
+.scene-explorer-production-fields ul {
+  padding-left: var(--numeria-space-5);
+}
+
+.scene-explorer-completeness {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  margin-bottom: var(--numeria-space-3);
+}
+
+.scene-explorer-missing-list {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.scene-explorer-source-path {
+  margin-top: var(--numeria-space-4);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
 .build-explorer-graph-card {
   display: grid;
   gap: var(--numeria-space-3);

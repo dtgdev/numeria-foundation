@@ -16,6 +16,8 @@ from app.models.build_explorer import (
     BuildHistoryEntry,
     BuildLessonDetail,
     BuildLessonSummary,
+    BuildSceneCardDetail,
+    BuildSceneCardSummary,
     CanonDiffResponse,
     CanonRevision,
     FullGraphResponse,
@@ -50,6 +52,27 @@ def get_book(book_id: str) -> BuildBookDetail:
         )
 
     return book
+
+
+# -- Scenes -------------------------------------------------------------
+
+
+@router.get("/scenes", response_model=list[BuildSceneCardSummary])
+def list_scenes() -> list[BuildSceneCardSummary]:
+    return build_explorer_service.list_scenes()
+
+
+@router.get("/scenes/{scene_id}", response_model=BuildSceneCardDetail)
+def get_scene(scene_id: str) -> BuildSceneCardDetail:
+    scene = build_explorer_service.get_scene(scene_id)
+
+    if scene is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Scene '{scene_id}' not found",
+        )
+
+    return scene
 
 
 # -- Lessons ----------------------------------------------------------------

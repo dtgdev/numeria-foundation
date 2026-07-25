@@ -27,17 +27,21 @@ import {
 
 import DependencyGraph from "../../components/DependencyGraph";
 
+import type { NumeriaEntity } from "../../engine";
+
 import BooksTab from "./tabs/BooksTab";
 import CanonDiffTab from "./tabs/CanonDiffTab";
 import GraphExplorerTab from "./tabs/GraphExplorerTab";
 import HistoryTab from "./tabs/HistoryTab";
 import LessonsTab from "./tabs/LessonsTab";
+import ScenesTab from "./tabs/ScenesTab";
 
 import "./BuildStudio.css";
 
 type BuildStudioTab =
   | "overview"
   | "books"
+  | "scenes"
   | "lessons"
   | "graph"
   | "history"
@@ -46,6 +50,7 @@ type BuildStudioTab =
 const TABS: { id: BuildStudioTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "books", label: "Books" },
+  { id: "scenes", label: "Scenes" },
   { id: "lessons", label: "Lessons" },
   { id: "graph", label: "Knowledge Graph" },
   { id: "history", label: "History" },
@@ -73,7 +78,11 @@ function formatDuration(seconds: number | null): string {
   return `${seconds.toFixed(2)}s`;
 }
 
-export default function BuildStudio() {
+interface BuildStudioProps {
+  onOpenEntity?: (entity: NumeriaEntity) => void;
+}
+
+export default function BuildStudio({ onOpenEntity }: BuildStudioProps) {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [canonTree, setCanonTree] = useState<CanonTree | null>(null);
   const [extensions, setExtensions] =
@@ -249,6 +258,9 @@ export default function BuildStudio() {
       </div>
 
       {activeTab === "books" && <BooksTab />}
+      {activeTab === "scenes" && (
+        <ScenesTab onOpenEntity={onOpenEntity} />
+      )}
       {activeTab === "lessons" && <LessonsTab />}
       {activeTab === "graph" && <GraphExplorerTab />}
       {activeTab === "history" && <HistoryTab />}
