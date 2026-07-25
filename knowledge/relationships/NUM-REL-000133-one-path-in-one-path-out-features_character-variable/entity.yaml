@@ -1,0 +1,20 @@
+id: NUM-REL-000133
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000008
+  type: Scene
+  name: One Path In, One Path Out
+
+target:
+  id: NUM-CHR-000004
+  type: Character
+  name: Variable
+
+description: >
+  The scene features Variable, the Guardian at the heart of this case.
+
+relationship_properties:
+  primary_character: true

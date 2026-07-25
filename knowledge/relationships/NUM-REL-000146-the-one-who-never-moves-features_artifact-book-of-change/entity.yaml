@@ -1,0 +1,20 @@
+id: NUM-REL-000146
+type: FEATURES_ARTIFACT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-ART-000002
+  type: Artifact
+  name: Book of Change
+
+description: >
+  The Book of Change appears in this scene as a trusted reference.
+
+relationship_properties:
+  primary_artifact: false

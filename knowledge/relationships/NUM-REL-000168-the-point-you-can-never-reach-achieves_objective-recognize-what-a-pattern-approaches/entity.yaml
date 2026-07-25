@@ -1,0 +1,21 @@
+id: NUM-REL-000168
+type: ACHIEVES_OBJECTIVE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000011
+  type: Scene
+  name: The Point You Can Never Reach
+
+target:
+  id: NUM-LO-000003
+  type: LearningObjective
+  name: Recognize What a Pattern Approaches
+
+description: >
+  This scene fulfills the learning objective of "Recognize What a Pattern
+  Approaches."
+
+relationship_properties:
+  {}

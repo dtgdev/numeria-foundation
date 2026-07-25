@@ -1,0 +1,22 @@
+id: NUM-REL-000139
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-BOOK-000002
+  type: Book
+  name: The Mystery of the Reliable Bridge
+
+description: >
+  The One Who Never Moves is the scene 3 of The Mystery of the Reliable
+  Bridge.
+
+relationship_properties:
+  chapter: 1
+  scene_number: 3

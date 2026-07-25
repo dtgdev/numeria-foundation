@@ -1,0 +1,20 @@
+id: NUM-REL-000220
+type: ACHIEVES_OBJECTIVE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000017
+  type: Scene
+  name: Building the Whole Fleet
+
+target:
+  id: NUM-LO-000004
+  type: LearningObjective
+  name: Build a Whole From Small Parts
+
+description: >
+  The scene reinforces the objective of "Build a Whole From Small Parts."
+
+relationship_properties:
+  reinforcement: true

@@ -1,0 +1,18 @@
+id: NUM-LESSON-000003
+name: Getting Infinitely Close
+type: Lesson
+status: CANON
+version: 1.0.0
+summary: >
+  The learner discovers that a limit describes the value a pattern approaches,
+  even when it never technically arrives.
+grade_band: Early
+primary_concept:
+  id: NUM-CON-000006
+  name: Limit
+primary_learning_objective:
+  id: NUM-LO-000003
+  name: Recognize What a Pattern Approaches
+estimated_duration_minutes: 20
+creator:
+  organization: Numeria Foundation

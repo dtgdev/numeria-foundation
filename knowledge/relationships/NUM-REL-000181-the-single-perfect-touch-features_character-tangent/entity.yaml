@@ -1,0 +1,20 @@
+id: NUM-REL-000181
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-CHR-000007
+  type: Character
+  name: Tangent
+
+description: >
+  The scene features Tangent, the Guardian at the heart of this case.
+
+relationship_properties:
+  primary_character: true

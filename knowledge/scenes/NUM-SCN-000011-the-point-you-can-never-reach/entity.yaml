@@ -1,0 +1,22 @@
+id: NUM-SCN-000011
+name: The Point You Can Never Reach
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Derivative and Delta travel to the Horizon Overlook to investigate a road
+  that gets closer and closer to a landmark but never quite touches it. They
+  meet Lady Limit, who explains, gently and patiently, that getting infinitely
+  close to an idea can tell you just as much as arriving at it.
+book:
+  id: NUM-BOOK-000003
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000006
+concepts:
+- NUM-CON-000006
+location:
+  id: NUM-LOC-000003
+learning_objectives:
+- NUM-LO-000003

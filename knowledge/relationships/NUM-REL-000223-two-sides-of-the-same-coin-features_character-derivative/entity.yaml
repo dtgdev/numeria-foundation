@@ -1,0 +1,20 @@
+id: NUM-REL-000223
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000018
+  type: Scene
+  name: Two Sides of the Same Coin
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Derivative
+
+description: >
+  This scene features Derivative as the primary protagonist.
+
+relationship_properties:
+  primary_character: true

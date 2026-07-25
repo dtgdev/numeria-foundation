@@ -1,0 +1,20 @@
+id: NUM-REL-000157
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000010
+  type: Scene
+  name: The Pattern Holds
+
+target:
+  id: NUM-CON-000004
+  type: Concept
+  name: Variable
+
+description: >
+  The scene deepens the learner's understanding of Variable.
+
+relationship_properties:
+  reinforcement: true

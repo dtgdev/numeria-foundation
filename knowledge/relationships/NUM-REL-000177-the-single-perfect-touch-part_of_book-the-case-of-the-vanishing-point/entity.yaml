@@ -1,0 +1,21 @@
+id: NUM-REL-000177
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-BOOK-000003
+  type: Book
+  name: The Case of the Vanishing Point
+
+description: >
+  The Single Perfect Touch is the scene 3 of The Case of the Vanishing Point.
+
+relationship_properties:
+  chapter: 2
+  scene_number: 3

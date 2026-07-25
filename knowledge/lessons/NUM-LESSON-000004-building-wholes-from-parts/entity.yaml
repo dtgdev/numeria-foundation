@@ -1,0 +1,18 @@
+id: NUM-LESSON-000004
+name: Building Wholes From Parts
+type: Lesson
+status: CANON
+version: 1.0.0
+summary: >
+  The learner discovers that an integral builds a total by accumulating many
+  small, changing pieces.
+grade_band: Early
+primary_concept:
+  id: NUM-CON-000008
+  name: Integral
+primary_learning_objective:
+  id: NUM-LO-000004
+  name: Build a Whole From Small Parts
+estimated_duration_minutes: 20
+creator:
+  organization: Numeria Foundation

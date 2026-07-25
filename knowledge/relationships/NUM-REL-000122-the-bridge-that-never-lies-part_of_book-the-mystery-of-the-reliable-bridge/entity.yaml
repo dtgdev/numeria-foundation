@@ -1,0 +1,22 @@
+id: NUM-REL-000122
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-BOOK-000002
+  type: Book
+  name: The Mystery of the Reliable Bridge
+
+description: >
+  The Bridge That Never Lies is the scene 1 of The Mystery of the Reliable
+  Bridge.
+
+relationship_properties:
+  chapter: 1
+  scene_number: 1

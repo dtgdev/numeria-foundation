@@ -1,0 +1,26 @@
+id: NUM-SCN-000008
+name: One Path In, One Path Out
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Function tests her rule on a rolling cart whose speed keeps shifting, and
+  Derivative meets Variable, the restless quantity riding inside it.
+  Variable's value never sits still -- but Function shows that no matter how
+  much it changes, her rule still connects each of Variable's values to
+  exactly one destination.
+book:
+  id: NUM-BOOK-000002
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000003
+- NUM-CHR-000004
+concepts:
+- NUM-CON-000003
+- NUM-CON-000004
+location:
+  id: NUM-LOC-000002
+learning_objectives:
+- NUM-LO-000002
+previous_scene: NUM-SCN-000007

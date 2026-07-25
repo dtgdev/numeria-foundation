@@ -1,0 +1,23 @@
+id: NUM-SCN-000012
+name: Closer and Closer
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Lady Limit has Derivative walk halfway to the landmark, then half of what
+  remains, again and again. Each step lands closer without ever technically
+  arriving -- yet Derivative can see exactly what value the walk is heading
+  toward, and starts to understand why that is enough.
+book:
+  id: NUM-BOOK-000003
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000006
+concepts:
+- NUM-CON-000006
+location:
+  id: NUM-LOC-000003
+learning_objectives:
+- NUM-LO-000003
+previous_scene: NUM-SCN-000011

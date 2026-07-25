@@ -1,0 +1,20 @@
+id: NUM-REL-000125
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-CHR-000003
+  type: Character
+  name: Function
+
+description: >
+  The scene features Function, the Guardian at the heart of this case.
+
+relationship_properties:
+  primary_character: true

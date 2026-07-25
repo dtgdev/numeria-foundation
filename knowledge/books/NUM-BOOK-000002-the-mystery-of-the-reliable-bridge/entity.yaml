@@ -1,0 +1,36 @@
+id: NUM-BOOK-000002
+title: The Mystery of the Reliable Bridge
+series: Calculus Made Easy
+book_number: 2
+status: CANON
+world: Numeria
+summary: >
+  Derivative and Delta leave the Observatory to investigate a bridge that
+  travelers say "always knows exactly where you'll end up." The trail leads to
+  the Bridgeworks, home of Function, who reveals that her paths aren't magic
+  -- every one follows a single, dependable rule. Along the way Derivative
+  meets Variable, whose values never sit still, and Constant, who never moves
+  at all. By the end of the case Derivative understands that a reliable rule
+  is what turns a changing world into something he can predict.
+primary_characters:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000003
+- NUM-CHR-000004
+- NUM-CHR-000005
+primary_location:
+- NUM-LOC-000002
+primary_artifacts:
+- NUM-ART-000001
+- NUM-ART-000002
+educational_concepts:
+- function
+- variable
+- constant
+- rule
+- relationship
+target_age:
+  min: 7
+  max: 11
+version: 1.0.0
+type: Book

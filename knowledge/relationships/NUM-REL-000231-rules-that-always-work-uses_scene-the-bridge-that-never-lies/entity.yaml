@@ -1,0 +1,22 @@
+id: NUM-REL-000231
+type: USES_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000002
+  type: Lesson
+  name: Rules That Always Work
+
+target:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+description: >
+  The lesson Rules That Always Work uses the scene The Bridge That Never Lies
+  as its primary story-based learning experience.
+
+relationship_properties:
+  primary_scene: true
+  instructional_sequence: 1

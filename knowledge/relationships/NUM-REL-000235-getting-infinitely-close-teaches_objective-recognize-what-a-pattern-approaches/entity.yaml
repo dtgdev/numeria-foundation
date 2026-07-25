@@ -1,0 +1,21 @@
+id: NUM-REL-000235
+type: TEACHES_OBJECTIVE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000003
+  type: Lesson
+  name: Getting Infinitely Close
+
+target:
+  id: NUM-LO-000003
+  type: LearningObjective
+  name: Recognize What a Pattern Approaches
+
+description: >
+  Getting Infinitely Close is designed to achieve the learning objective
+  "Recognize What a Pattern Approaches."
+
+relationship_properties:
+  primary_objective: true

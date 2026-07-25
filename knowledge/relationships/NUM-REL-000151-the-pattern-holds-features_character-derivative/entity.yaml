@@ -1,0 +1,20 @@
+id: NUM-REL-000151
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000010
+  type: Scene
+  name: The Pattern Holds
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Derivative
+
+description: >
+  This scene features Derivative as the primary protagonist.
+
+relationship_properties:
+  primary_character: true

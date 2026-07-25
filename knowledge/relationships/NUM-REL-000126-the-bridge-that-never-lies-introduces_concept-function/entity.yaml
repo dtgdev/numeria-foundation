@@ -1,0 +1,20 @@
+id: NUM-REL-000126
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-CON-000003
+  type: Concept
+  name: Function
+
+description: >
+  The scene introduces the concept of Function.
+
+relationship_properties:
+  {}

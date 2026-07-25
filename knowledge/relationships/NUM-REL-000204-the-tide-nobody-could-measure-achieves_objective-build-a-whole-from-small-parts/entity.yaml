@@ -1,0 +1,21 @@
+id: NUM-REL-000204
+type: ACHIEVES_OBJECTIVE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+target:
+  id: NUM-LO-000004
+  type: LearningObjective
+  name: Build a Whole From Small Parts
+
+description: >
+  This scene fulfills the learning objective of "Build a Whole From Small
+  Parts."
+
+relationship_properties:
+  {}

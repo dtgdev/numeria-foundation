@@ -1,0 +1,22 @@
+id: NUM-REL-000237
+type: USES_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000004
+  type: Lesson
+  name: Building Wholes From Parts
+
+target:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+description: >
+  The lesson Building Wholes From Parts uses the scene The Tide Nobody Could
+  Measure as its primary story-based learning experience.
+
+relationship_properties:
+  primary_scene: true
+  instructional_sequence: 1

@@ -1,0 +1,22 @@
+id: NUM-REL-000234
+type: USES_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000003
+  type: Lesson
+  name: Getting Infinitely Close
+
+target:
+  id: NUM-SCN-000011
+  type: Scene
+  name: The Point You Can Never Reach
+
+description: >
+  The lesson Getting Infinitely Close uses the scene The Point You Can Never
+  Reach as its primary story-based learning experience.
+
+relationship_properties:
+  primary_scene: true
+  instructional_sequence: 1

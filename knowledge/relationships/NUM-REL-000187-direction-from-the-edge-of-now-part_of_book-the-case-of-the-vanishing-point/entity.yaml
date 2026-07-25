@@ -1,0 +1,22 @@
+id: NUM-REL-000187
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000014
+  type: Scene
+  name: Direction From the Edge of Now
+
+target:
+  id: NUM-BOOK-000003
+  type: Book
+  name: The Case of the Vanishing Point
+
+description: >
+  Direction From the Edge of Now is the scene 4 of The Case of the Vanishing
+  Point.
+
+relationship_properties:
+  chapter: 2
+  scene_number: 4

@@ -1,0 +1,21 @@
+id: NUM-REL-000176
+type: FOLLOWS_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000012
+  type: Scene
+  name: Closer and Closer
+
+target:
+  id: NUM-SCN-000011
+  type: Scene
+  name: The Point You Can Never Reach
+
+description: >
+  Closer and Closer follows directly after The Point You Can Never Reach.
+
+relationship_properties:
+  sequence: 2
+  direct_follow: true

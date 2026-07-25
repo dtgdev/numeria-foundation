@@ -1,0 +1,20 @@
+id: NUM-REL-000134
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000008
+  type: Scene
+  name: One Path In, One Path Out
+
+target:
+  id: NUM-CON-000003
+  type: Concept
+  name: Function
+
+description: >
+  The scene deepens the learner's understanding of Function.
+
+relationship_properties:
+  reinforcement: true

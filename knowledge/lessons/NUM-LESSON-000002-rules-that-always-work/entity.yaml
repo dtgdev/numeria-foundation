@@ -1,0 +1,18 @@
+id: NUM-LESSON-000002
+name: Rules That Always Work
+type: Lesson
+status: CANON
+version: 1.0.0
+summary: >
+  The learner discovers that a function is a dependable rule connecting each
+  input to exactly one output, even when the input keeps changing.
+grade_band: Early
+primary_concept:
+  id: NUM-CON-000003
+  name: Function
+primary_learning_objective:
+  id: NUM-LO-000002
+  name: Understand Reliable Rules
+estimated_duration_minutes: 20
+creator:
+  organization: Numeria Foundation

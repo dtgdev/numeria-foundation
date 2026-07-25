@@ -1,0 +1,23 @@
+id: NUM-SCN-000017
+name: Building the Whole Fleet
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Captain Integral demonstrates the same idea with the ships in the harbor,
+  built plank by plank, showing Derivative that accumulation is everywhere
+  once you know how to look for it -- from the area under a curve to the shape
+  of a hull.
+book:
+  id: NUM-BOOK-000004
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000008
+concepts:
+- NUM-CON-000008
+location:
+  id: NUM-LOC-000004
+learning_objectives:
+- NUM-LO-000004
+previous_scene: NUM-SCN-000016

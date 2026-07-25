@@ -1,0 +1,20 @@
+id: NUM-REL-000142
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-CHR-000003
+  type: Character
+  name: Function
+
+description: >
+  The scene features Function, the Guardian at the heart of this case.
+
+relationship_properties:
+  primary_character: true

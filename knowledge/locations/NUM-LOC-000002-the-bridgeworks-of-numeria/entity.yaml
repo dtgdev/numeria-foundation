@@ -1,0 +1,29 @@
+id: NUM-LOC-000002
+name: The Bridgeworks of Numeria
+type: Location
+status: CANON
+world: Numeria
+guardian: NUM-CHR-000003
+primary_resident:
+- NUM-CHR-000003
+first_appearance:
+  book: 2
+description: The Bridgeworks of Numeria is a sprawling network of bridges, roads, and rivers on the far side of the realm, kept running by Function. No two paths behave the same way -- one bridge only carries travelers uphill, another only ever crosses at dawn -- but each path is perfectly consistent with its own rule, every single time it is used.
+purpose:
+- Connect distant places by dependable rules
+- Demonstrate that each input leads to exactly one output
+- Host travelers exploring what changes and what stays the same
+- Anchor the Guild of Relationships
+related_artifacts: []
+related_locations:
+- NUM-LOC-000001
+keywords:
+- bridge
+- function
+- rule
+- path
+- relationship
+tags:
+- location
+- canon
+version: 1.0.0

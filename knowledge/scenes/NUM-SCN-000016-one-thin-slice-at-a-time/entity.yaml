@@ -1,0 +1,25 @@
+id: NUM-SCN-000016
+name: One Thin Slice at a Time
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Captain Integral shows Derivative how to break the day's flow into countless
+  thin slices of time and add them together to build the total, checking each
+  step against the Book of Change. Derivative begins to see how a whole can be
+  built from many small, changing pieces.
+book:
+  id: NUM-BOOK-000004
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000008
+concepts:
+- NUM-CON-000008
+artifacts:
+- NUM-ART-000002
+location:
+  id: NUM-LOC-000004
+learning_objectives:
+- NUM-LO-000004
+previous_scene: NUM-SCN-000015

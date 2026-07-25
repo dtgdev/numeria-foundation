@@ -1,0 +1,22 @@
+id: NUM-REL-000198
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+target:
+  id: NUM-BOOK-000004
+  type: Book
+  name: The Secret of the Overflowing Basin
+
+description: >
+  The Tide Nobody Could Measure is the scene 1 of The Secret of the
+  Overflowing Basin.
+
+relationship_properties:
+  chapter: 3
+  scene_number: 1

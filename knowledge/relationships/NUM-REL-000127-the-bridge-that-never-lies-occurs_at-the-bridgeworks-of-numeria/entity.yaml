@@ -1,0 +1,20 @@
+id: NUM-REL-000127
+type: OCCURS_AT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-LOC-000002
+  type: Location
+  name: The Bridgeworks of Numeria
+
+description: >
+  The scene takes place at The Bridgeworks of Numeria.
+
+relationship_properties:
+  primary_location: true

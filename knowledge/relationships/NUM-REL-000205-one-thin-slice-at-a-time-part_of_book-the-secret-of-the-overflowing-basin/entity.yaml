@@ -1,0 +1,22 @@
+id: NUM-REL-000205
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-BOOK-000004
+  type: Book
+  name: The Secret of the Overflowing Basin
+
+description: >
+  One Thin Slice at a Time is the scene 2 of The Secret of the Overflowing
+  Basin.
+
+relationship_properties:
+  chapter: 3
+  scene_number: 2

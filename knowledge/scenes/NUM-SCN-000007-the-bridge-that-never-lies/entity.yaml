@@ -1,0 +1,23 @@
+id: NUM-SCN-000007
+name: The Bridge That Never Lies
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Derivative and Delta cross into the Bridgeworks chasing reports of a bridge
+  that "always knows exactly where you'll end up." There they meet Function,
+  who calmly explains that her bridges aren't magic at all -- each one simply
+  follows a single dependable rule, so that every starting point leads to
+  exactly one ending point, every time.
+book:
+  id: NUM-BOOK-000002
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000003
+concepts:
+- NUM-CON-000003
+location:
+  id: NUM-LOC-000002
+learning_objectives:
+- NUM-LO-000002

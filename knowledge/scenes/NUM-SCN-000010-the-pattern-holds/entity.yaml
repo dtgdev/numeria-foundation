@@ -1,0 +1,28 @@
+id: NUM-SCN-000010
+name: The Pattern Holds
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Back at the Bridgeworks' control tower, Derivative pieces the mystery
+  together: the bridge always knows where a traveler will end up because
+  Function's rule reliably pairs each changing value of Variable with one
+  output, anchored by Constant's steady presence. Case closed -- Derivative
+  leaves with a new tool for understanding how change can still follow a rule.
+book:
+  id: NUM-BOOK-000002
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000003
+- NUM-CHR-000004
+- NUM-CHR-000005
+concepts:
+- NUM-CON-000003
+- NUM-CON-000004
+- NUM-CON-000005
+location:
+  id: NUM-LOC-000002
+learning_objectives:
+- NUM-LO-000002
+previous_scene: NUM-SCN-000009

@@ -1,0 +1,25 @@
+id: NUM-LO-000004
+name: Build a Whole From Small Parts
+type: LearningObjective
+status: CANON
+version: 1.0.0
+summary: >
+  Learners recognize that a total or whole can be built by accumulating many
+  small, changing pieces.
+objective: >
+  Combine a sequence of small changing amounts into a total, and explain why
+  adding thin slices together can measure something that changes constantly.
+grade_band: Early
+teaches:
+  concept:
+    id: NUM-CON-000008
+    name: Integral
+guardian:
+  id: NUM-CHR-000008
+  name: Captain Integral
+introduced_in:
+  work_id: NUM-BOOK-000004
+assessment_examples:
+- Add up a day's worth of hourly rainfall amounts to find the day's total.
+- Explain how a ship built plank by plank relates to a total made of small pieces.
+- Estimate the area of an odd shape by adding up the areas of thin strips.

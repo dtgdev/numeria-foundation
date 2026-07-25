@@ -1,0 +1,20 @@
+id: NUM-REL-000166
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000011
+  type: Scene
+  name: The Point You Can Never Reach
+
+target:
+  id: NUM-CON-000006
+  type: Concept
+  name: Limit
+
+description: >
+  The scene introduces the concept of Limit.
+
+relationship_properties:
+  {}

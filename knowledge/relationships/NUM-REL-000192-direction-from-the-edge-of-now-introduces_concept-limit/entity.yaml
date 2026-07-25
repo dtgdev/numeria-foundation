@@ -1,0 +1,20 @@
+id: NUM-REL-000192
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000014
+  type: Scene
+  name: Direction From the Edge of Now
+
+target:
+  id: NUM-CON-000006
+  type: Concept
+  name: Limit
+
+description: >
+  The scene deepens the learner's understanding of Limit.
+
+relationship_properties:
+  reinforcement: true

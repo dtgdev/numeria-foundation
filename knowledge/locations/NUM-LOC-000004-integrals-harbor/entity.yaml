@@ -1,0 +1,29 @@
+id: NUM-LOC-000004
+name: Integral's Harbor
+type: Location
+status: CANON
+world: Numeria
+guardian: NUM-CHR-000008
+primary_resident:
+- NUM-CHR-000008
+first_appearance:
+  book: 4
+description: Integral's Harbor is a working shipyard at the edge of Numeria, where Captain Integral keeps a whole fleet built entirely from small parts, plank by plank. Each tide, the Captain measures how much water has passed through the channel not by watching the flow all at once, but by adding up countless thin slices of it, one patient piece at a time.
+purpose:
+- Measure accumulated totals from many small changing pieces
+- Build ships and structures plank by plank, part by part
+- Demonstrate that area and volume can be built from thin slices
+- Anchor the Guild of Accumulation
+related_artifacts: []
+related_locations:
+- NUM-LOC-000001
+keywords:
+- integral
+- harbor
+- accumulation
+- area
+- wholes
+tags:
+- location
+- canon
+version: 1.0.0

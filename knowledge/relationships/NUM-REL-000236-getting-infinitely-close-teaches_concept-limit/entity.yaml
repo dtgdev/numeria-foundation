@@ -1,0 +1,20 @@
+id: NUM-REL-000236
+type: TEACHES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000003
+  type: Lesson
+  name: Getting Infinitely Close
+
+target:
+  id: NUM-CON-000006
+  type: Concept
+  name: Limit
+
+description: >
+  Getting Infinitely Close teaches the mathematical concept of Limit.
+
+relationship_properties:
+  primary_concept: true

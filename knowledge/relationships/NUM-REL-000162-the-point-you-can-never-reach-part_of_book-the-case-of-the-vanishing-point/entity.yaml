@@ -1,0 +1,22 @@
+id: NUM-REL-000162
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000011
+  type: Scene
+  name: The Point You Can Never Reach
+
+target:
+  id: NUM-BOOK-000003
+  type: Book
+  name: The Case of the Vanishing Point
+
+description: >
+  The Point You Can Never Reach is the scene 1 of The Case of the Vanishing
+  Point.
+
+relationship_properties:
+  chapter: 2
+  scene_number: 1

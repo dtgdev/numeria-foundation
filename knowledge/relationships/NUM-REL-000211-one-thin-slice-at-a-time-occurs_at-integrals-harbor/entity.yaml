@@ -1,0 +1,20 @@
+id: NUM-REL-000211
+type: OCCURS_AT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-LOC-000004
+  type: Location
+  name: Integral's Harbor
+
+description: >
+  The scene takes place at Integral's Harbor.
+
+relationship_properties:
+  primary_location: true

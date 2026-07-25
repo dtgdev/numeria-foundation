@@ -1,0 +1,23 @@
+id: NUM-SCN-000015
+name: The Tide Nobody Could Measure
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Derivative and Delta arrive at the harbor to investigate why nobody can say
+  how much water has flowed through the channel over an entire day -- his
+  usual tools for catching instantaneous change don't work on a total. Patient
+  and thoughtful, Captain Integral welcomes them and offers another way to
+  look at the problem.
+book:
+  id: NUM-BOOK-000004
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000008
+concepts:
+- NUM-CON-000008
+location:
+  id: NUM-LOC-000004
+learning_objectives:
+- NUM-LO-000004

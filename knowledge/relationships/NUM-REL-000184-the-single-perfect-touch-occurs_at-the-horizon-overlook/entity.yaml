@@ -1,0 +1,20 @@
+id: NUM-REL-000184
+type: OCCURS_AT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-LOC-000003
+  type: Location
+  name: The Horizon Overlook
+
+description: >
+  The scene takes place at The Horizon Overlook.
+
+relationship_properties:
+  primary_location: true

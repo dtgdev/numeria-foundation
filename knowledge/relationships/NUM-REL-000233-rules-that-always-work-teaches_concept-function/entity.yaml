@@ -1,0 +1,20 @@
+id: NUM-REL-000233
+type: TEACHES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000002
+  type: Lesson
+  name: Rules That Always Work
+
+target:
+  id: NUM-CON-000003
+  type: Concept
+  name: Function
+
+description: >
+  Rules That Always Work teaches the mathematical concept of Function.
+
+relationship_properties:
+  primary_concept: true

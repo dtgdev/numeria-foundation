@@ -1,0 +1,21 @@
+id: NUM-REL-000221
+type: FOLLOWS_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000017
+  type: Scene
+  name: Building the Whole Fleet
+
+target:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+description: >
+  Building the Whole Fleet follows directly after One Thin Slice at a Time.
+
+relationship_properties:
+  sequence: 3
+  direct_follow: true

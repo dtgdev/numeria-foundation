@@ -1,0 +1,25 @@
+id: NUM-LO-000003
+name: Recognize What a Pattern Approaches
+type: LearningObjective
+status: CANON
+version: 1.0.0
+summary: >
+  Learners recognize that repeatedly halving a distance approaches a fixed
+  value, even though it never technically reaches it.
+objective: >
+  Predict the value a step-by-step pattern is heading toward, and explain why
+  getting closer and closer is meaningful even without arriving.
+grade_band: Early
+teaches:
+  concept:
+    id: NUM-CON-000006
+    name: Limit
+guardian:
+  id: NUM-CHR-000006
+  name: Lady Limit
+introduced_in:
+  work_id: NUM-BOOK-000003
+assessment_examples:
+- Walk halfway to a wall, then half again, and predict where the steps are heading.
+- Look at a sequence of numbers getting closer to 10 and name the value they approach.
+- Explain why a value can be meaningful even if you never technically reach it.

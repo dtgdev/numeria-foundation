@@ -1,0 +1,20 @@
+id: NUM-REL-000185
+type: ACHIEVES_OBJECTIVE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-LO-000003
+  type: LearningObjective
+  name: Recognize What a Pattern Approaches
+
+description: >
+  The scene reinforces the objective of "Recognize What a Pattern Approaches."
+
+relationship_properties:
+  reinforcement: true

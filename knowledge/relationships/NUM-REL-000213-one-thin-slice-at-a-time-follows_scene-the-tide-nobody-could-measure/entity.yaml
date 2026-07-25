@@ -1,0 +1,22 @@
+id: NUM-REL-000213
+type: FOLLOWS_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+description: >
+  One Thin Slice at a Time follows directly after The Tide Nobody Could
+  Measure.
+
+relationship_properties:
+  sequence: 2
+  direct_follow: true

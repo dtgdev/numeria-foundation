@@ -1,0 +1,20 @@
+id: NUM-REL-000182
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-CON-000007
+  type: Concept
+  name: Tangent
+
+description: >
+  The scene introduces the concept of Tangent.
+
+relationship_properties:
+  {}

@@ -1,0 +1,20 @@
+id: NUM-REL-000239
+type: TEACHES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-LESSON-000004
+  type: Lesson
+  name: Building Wholes From Parts
+
+target:
+  id: NUM-CON-000008
+  type: Concept
+  name: Integral
+
+description: >
+  Building Wholes From Parts teaches the mathematical concept of Integral.
+
+relationship_properties:
+  primary_concept: true

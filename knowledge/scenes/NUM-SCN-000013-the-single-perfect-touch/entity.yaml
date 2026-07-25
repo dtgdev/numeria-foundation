@@ -1,0 +1,27 @@
+id: NUM-SCN-000013
+name: The Single Perfect Touch
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  Derivative meets Tangent, fast and confident, who shows how knowing the
+  direction at one exact instant on a curving path reveals exactly where it is
+  headed right then. Checking the Book of Change, Derivative sees how
+  Tangent's single perfect touch grows out of the same approaching idea Lady
+  Limit just taught him.
+book:
+  id: NUM-BOOK-000003
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000006
+- NUM-CHR-000007
+concepts:
+- NUM-CON-000007
+artifacts:
+- NUM-ART-000002
+location:
+  id: NUM-LOC-000003
+learning_objectives:
+- NUM-LO-000003
+previous_scene: NUM-SCN-000012

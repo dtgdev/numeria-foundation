@@ -1,0 +1,21 @@
+id: NUM-REL-000169
+type: PART_OF_BOOK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000012
+  type: Scene
+  name: Closer and Closer
+
+target:
+  id: NUM-BOOK-000003
+  type: Book
+  name: The Case of the Vanishing Point
+
+description: >
+  Closer and Closer is the scene 2 of The Case of the Vanishing Point.
+
+relationship_properties:
+  chapter: 2
+  scene_number: 2

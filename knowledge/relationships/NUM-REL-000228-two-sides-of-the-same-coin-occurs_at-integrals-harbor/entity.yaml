@@ -1,0 +1,20 @@
+id: NUM-REL-000228
+type: OCCURS_AT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000018
+  type: Scene
+  name: Two Sides of the Same Coin
+
+target:
+  id: NUM-LOC-000004
+  type: Location
+  name: Integral's Harbor
+
+description: >
+  The scene takes place at Integral's Harbor.
+
+relationship_properties:
+  primary_location: true

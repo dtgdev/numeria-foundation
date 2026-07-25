@@ -1,0 +1,20 @@
+id: NUM-REL-000202
+type: INTRODUCES_CONCEPT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+target:
+  id: NUM-CON-000008
+  type: Concept
+  name: Integral
+
+description: >
+  The scene introduces the concept of Integral.
+
+relationship_properties:
+  {}

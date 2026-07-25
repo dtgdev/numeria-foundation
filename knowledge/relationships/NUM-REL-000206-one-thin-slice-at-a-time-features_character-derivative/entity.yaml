@@ -1,0 +1,20 @@
+id: NUM-REL-000206
+type: FEATURES_CHARACTER
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Derivative
+
+description: >
+  This scene features Derivative as the primary protagonist.
+
+relationship_properties:
+  primary_character: true

@@ -1,0 +1,29 @@
+id: NUM-LOC-000003
+name: The Horizon Overlook
+type: Location
+status: CANON
+world: Numeria
+guardian: NUM-CHR-000006
+primary_resident:
+- NUM-CHR-000006
+first_appearance:
+  book: 3
+description: The Horizon Overlook is a high ridge at the edge of Numeria, where a long road stretches toward a distant landmark that never seems to get any closer -- and yet every traveler who walks it ends up understanding exactly where it leads. Lady Limit keeps watch here, welcoming anyone patient enough to look carefully at what a path is approaching.
+purpose:
+- Demonstrate how a value can be approached without being reached
+- Teach direction and instantaneous change at a single point
+- Host travelers learning to read what a pattern is heading toward
+- Anchor the Guild of Approaching
+related_artifacts: []
+related_locations:
+- NUM-LOC-000001
+keywords:
+- limit
+- horizon
+- approaching
+- tangent
+- direction
+tags:
+- location
+- canon
+version: 1.0.0

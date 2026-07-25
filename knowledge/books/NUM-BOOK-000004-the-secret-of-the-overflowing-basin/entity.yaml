@@ -1,0 +1,33 @@
+id: NUM-BOOK-000004
+title: The Secret of the Overflowing Basin
+series: Calculus Made Easy
+book_number: 4
+status: CANON
+world: Numeria
+summary: >
+  At a working harbor, Derivative and Delta face a case his usual tools can't
+  crack: nobody can say how much water has flowed through the channel over an
+  entire day, because the flow keeps changing moment to moment. Captain
+  Integral shows them how to slice the day into countless thin moments and add
+  them all together, building ships and totals alike from tiny parts. By the
+  case's end, Derivative sees that accumulating pieces and catching
+  instantaneous change are two sides of the very same coin.
+primary_characters:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000008
+primary_location:
+- NUM-LOC-000004
+primary_artifacts:
+- NUM-ART-000001
+- NUM-ART-000002
+educational_concepts:
+- integral
+- accumulation
+- area
+- wholes
+target_age:
+  min: 7
+  max: 11
+version: 1.0.0
+type: Book

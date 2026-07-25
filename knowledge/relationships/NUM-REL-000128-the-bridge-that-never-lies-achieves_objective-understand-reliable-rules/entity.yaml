@@ -1,0 +1,20 @@
+id: NUM-REL-000128
+type: ACHIEVES_OBJECTIVE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-LO-000002
+  type: LearningObjective
+  name: Understand Reliable Rules
+
+description: >
+  This scene fulfills the learning objective of "Understand Reliable Rules."
+
+relationship_properties:
+  {}

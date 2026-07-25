@@ -1,0 +1,21 @@
+id: NUM-REL-000138
+type: FOLLOWS_SCENE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000008
+  type: Scene
+  name: One Path In, One Path Out
+
+target:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+description: >
+  One Path In, One Path Out follows directly after The Bridge That Never Lies.
+
+relationship_properties:
+  sequence: 2
+  direct_follow: true

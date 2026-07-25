@@ -1,0 +1,28 @@
+id: NUM-SCN-000009
+name: The One Who Never Moves
+type: Scene
+status: CANON
+version: 1.0.0
+summary: >
+  While Variable zips from place to place, Derivative notices one length of
+  railing that never changes no matter what. He meets Constant, calm and
+  unwavering, who explains that not everything in Numeria changes -- and that
+  it is often the things that stay the same which let you notice what is truly
+  moving. Derivative checks the Book of Change to confirm what he is seeing.
+book:
+  id: NUM-BOOK-000002
+participants:
+- NUM-CHR-000001
+- NUM-CHR-000002
+- NUM-CHR-000003
+- NUM-CHR-000004
+- NUM-CHR-000005
+concepts:
+- NUM-CON-000005
+artifacts:
+- NUM-ART-000002
+location:
+  id: NUM-LOC-000002
+learning_objectives:
+- NUM-LO-000002
+previous_scene: NUM-SCN-000008
