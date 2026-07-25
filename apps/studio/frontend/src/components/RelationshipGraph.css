@@ -35,6 +35,33 @@
   gap: var(--numeria-space-3);
 }
 
+/* v0.62.2 -- the "Back to {name}" control for a Galaxy-driven
+ * navigation trail. Same quiet pill treatment as the Hero's "Hear
+ * {name}" control (v0.61.0) -- a hairline border, muted text, no
+ * filled background -- so it reads as a small wayfinding aid, not a
+ * new primary action competing with the rest of the page. */
+.relationship-galaxy-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast),
+    color var(--numeria-transition-fast);
+}
+
+.relationship-galaxy-back:hover {
+  border-color: var(--numeria-border-strong);
+  color: var(--numeria-text-primary);
+}
+
 .relationship-galaxy-legend {
   display: flex;
   flex-wrap: wrap;

@@ -246,6 +246,43 @@ export default function CharacterStudio({
     setVoicePulseSignal((previous) => previous + 1);
   }
 
+  // v0.62.2 -- "Living Galaxy" shipped click-to-switch-hero with no
+  // way back: a user who clicked a neighbor node into a character
+  // with zero relationships of their own had no path back to where
+  // they started short of re-finding them in the casting grid. A
+  // small back-stack, pushed to only when navigation happens *via
+  // the galaxy* -- picking a character from the casting grid directly
+  // is a deliberate fresh start and clears it, the same distinction a
+  // browser's own back button makes between following a link and
+  // typing a new URL.
+  const [galaxyHistory, setGalaxyHistory] = useState<string[]>([]);
+
+  function handleGalaxyNavigate(entityId: string) {
+    if (selectedCharacter && selectedCharacter.id !== entityId) {
+      setGalaxyHistory((previous) => [...previous, selectedCharacter.id]);
+    }
+
+    selectEntity(entityId);
+  }
+
+  function handleGalaxyBack() {
+    setGalaxyHistory((previous) => {
+      if (previous.length === 0) {
+        return previous;
+      }
+
+      const next = previous.slice(0, -1);
+      selectEntity(previous[previous.length - 1]);
+      return next;
+    });
+  }
+
+  const previousCharacterName =
+    galaxyHistory.length > 0
+      ? entitiesById.get(galaxyHistory[galaxyHistory.length - 1])?.name ??
+        null
+      : null;
+
   function openRef(entity: CanonEntity) {
     onOpenEntity?.(toNumeriaEntity(entity));
   }
@@ -308,7 +345,10 @@ export default function CharacterStudio({
                 style={
                   { "--character-accent": charAccent } as CSSProperties
                 }
-                onClick={() => selectEntity(character.id)}
+                onClick={() => {
+                  setGalaxyHistory([]);
+                  selectEntity(character.id);
+                }}
               >
                 <span className="character-casting-portrait">
                   <GeometricAvatar size={68} accent={charAccent} />
@@ -778,8 +818,10 @@ export default function CharacterStudio({
                   selectedEntity={selectedCharacter}
                   neighbors={neighborData?.neighbors ?? []}
                   relationships={neighborData?.relationships ?? []}
-                  onSelectEntity={selectEntity}
+                  onSelectEntity={handleGalaxyNavigate}
                   voicePulseSignal={voicePulseSignal}
+                  previousEntityName={previousCharacterName}
+                  onNavigateBack={handleGalaxyBack}
                 />
               )}
             </Card>

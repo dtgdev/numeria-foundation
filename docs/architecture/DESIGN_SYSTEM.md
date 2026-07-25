@@ -1068,3 +1068,29 @@ component. Could not re-verify visually against a live browser
 (still no connection available in this session) -- the fix is
 justified by mechanism (identical to proven-working node animation),
 not by a fresh screenshot, and should be spot-checked by the user.
+
+## v0.62.2 -- Living Galaxy navigation trail
+
+A live screenshot showed the real gap this closes: clicking a
+neighbor node in the Galaxy correctly switched the active hero (as
+designed since v0.53.0), but the newly selected character had zero
+relationships of their own -- a valid, expected Canon state -- and
+there was no way back except manually re-finding the previous
+character in the casting grid.
+
+Fix: `CharacterStudio.tsx` now tracks a small back-stack
+(`galaxyHistory`, an array of character ids) that is pushed to only
+when navigation happens *through the Galaxy* -- picking a character
+directly from the casting grid is a deliberate fresh start and clears
+it, the same distinction a browser makes between following a link and
+typing a new URL. `RelationshipGraph.tsx` renders a small "← Back to
+{name}" pill (same quiet, hairline-border treatment as the v0.61.0
+Hero "Hear" control) whenever that history is non-empty -- including,
+critically, in the zero-relationships empty state, which is exactly
+where the reported bug happened and where the previous version had no
+back affordance rendered at all.
+
+Verified: `tsc -b` clean; confirmed the back control renders in both
+the empty-state and populated-canvas render paths, and that
+`onNavigateBack` correctly pops one entry per click rather than
+clearing the whole trail.

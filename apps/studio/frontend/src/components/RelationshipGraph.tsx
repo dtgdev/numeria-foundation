@@ -22,6 +22,15 @@ interface RelationshipGraphProps {
    * no ripple, the same "optional, degrades to nothing" shape every
    * other cross-surface signal in this app follows. */
   voicePulseSignal?: number;
+  /** v0.62.2 -- the name of the character this Galaxy navigation
+   * trail came from, if any (`null`/`undefined` when the current
+   * hero was chosen directly from the casting grid rather than by
+   * clicking a node). Drives a small "back" control -- without it, a
+   * user who clicked into a neighbor with no relationships of their
+   * own had no way back except re-finding their previous hero in the
+   * grid by hand. */
+  previousEntityName?: string | null;
+  onNavigateBack?: () => void;
 }
 
 /* v0.53.0 -- "Relationship Galaxy redesign". Real production data
@@ -156,6 +165,8 @@ export default function RelationshipGraph({
   relationships,
   onSelectEntity,
   voicePulseSignal,
+  previousEntityName,
+  onNavigateBack,
 }: RelationshipGraphProps) {
   const accent = useMemo(
     () => getEntityAccent(selectedEntity),
@@ -378,9 +389,21 @@ export default function RelationshipGraph({
     }
   }
 
+  const backControl = previousEntityName && onNavigateBack ? (
+    <button
+      type="button"
+      className="relationship-galaxy-back"
+      onClick={onNavigateBack}
+    >
+      <span aria-hidden="true">&larr;</span> Back to {previousEntityName}
+    </button>
+  ) : null;
+
   if (visibleNodeCount === 0 && groups.length === 0) {
     return (
       <div className="relationship-galaxy">
+        {backControl}
+
         <p className="relationship-galaxy-empty">
           No relationships resolved from the Canon graph for this
           hero yet.
@@ -391,6 +414,7 @@ export default function RelationshipGraph({
 
   return (
     <div className="relationship-galaxy">
+      {backControl}
       {groups.length > 0 && (
         <div
           className="relationship-galaxy-legend"
