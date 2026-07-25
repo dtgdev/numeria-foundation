@@ -222,6 +222,164 @@ export default function CharacterStudio({
               </Card>
             </section>
 
+            <div className="character-studio-section-heading">
+              <h3>Animation Canon</h3>
+
+              <p>
+                The performance bible for this hero:
+                walk cycle, expressions, gestures,
+                voice timing, entrance, transformation,
+                and effects -- the foundation for shorts
+                and longer-form animation.
+              </p>
+            </div>
+
+            <section className="character-detail-grid character-animation-grid">
+              <Card
+                title="Walk Cycle"
+                description="How this hero moves through the world."
+              >
+                <p>
+                  {readText(
+                    selectedCharacter,
+                    "walk_cycle",
+                    "Not yet authored in the Canon.",
+                  )}
+                </p>
+              </Card>
+
+              <Card
+                title="Signature Entrance"
+                description="How this hero arrives on screen."
+              >
+                <p>
+                  {readText(
+                    selectedCharacter,
+                    "signature_entrance",
+                    "Not yet authored in the Canon.",
+                  )}
+                </p>
+              </Card>
+
+              <Card
+                title="Transformation"
+                description="How this hero changes when their power is invoked."
+              >
+                <p>
+                  {readText(
+                    selectedCharacter,
+                    "transformation",
+                    "Not yet authored in the Canon.",
+                  )}
+                </p>
+              </Card>
+
+              <Card
+                title="Voice Timing"
+                description="Pacing and delivery for this hero's dialogue."
+              >
+                <p>
+                  {readText(
+                    selectedCharacter,
+                    "voice_timing",
+                    "Not yet authored in the Canon.",
+                  )}
+                </p>
+              </Card>
+
+              <Card
+                title="Expressions"
+                description="Signature facial expressions and emotional beats."
+              >
+                <div className="character-trait-list">
+                  {readStringList(
+                    selectedCharacter,
+                    "expressions",
+                  ).length > 0 ? (
+                    readStringList(
+                      selectedCharacter,
+                      "expressions",
+                    ).map((item) => (
+                      <Badge key={item}>
+                        {item}
+                      </Badge>
+                    ))
+                  ) : (
+                    <p>Not yet authored in the Canon.</p>
+                  )}
+                </div>
+              </Card>
+
+              <Card
+                title="Gestures"
+                description="Physical mannerisms that define this hero on screen."
+              >
+                <div className="character-trait-list">
+                  {readStringList(
+                    selectedCharacter,
+                    "gestures",
+                  ).length > 0 ? (
+                    readStringList(
+                      selectedCharacter,
+                      "gestures",
+                    ).map((item) => (
+                      <Badge key={item}>
+                        {item}
+                      </Badge>
+                    ))
+                  ) : (
+                    <p>Not yet authored in the Canon.</p>
+                  )}
+                </div>
+              </Card>
+
+              <Card
+                title="Visual Effects"
+                description="Effects that accompany this hero's mathematical power."
+              >
+                <div className="character-trait-list">
+                  {readStringList(
+                    selectedCharacter,
+                    "visual_effects",
+                  ).length > 0 ? (
+                    readStringList(
+                      selectedCharacter,
+                      "visual_effects",
+                    ).map((item) => (
+                      <Badge key={item}>
+                        {item}
+                      </Badge>
+                    ))
+                  ) : (
+                    <p>Not yet authored in the Canon.</p>
+                  )}
+                </div>
+              </Card>
+
+              <Card
+                title="Catchphrases"
+                description="Lines this hero is known for."
+              >
+                {readStringList(
+                  selectedCharacter,
+                  "catchphrases",
+                ).length > 0 ? (
+                  <ul className="character-catchphrase-list">
+                    {readStringList(
+                      selectedCharacter,
+                      "catchphrases",
+                    ).map((line) => (
+                      <li key={line}>
+                        &ldquo;{line}&rdquo;
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Not yet authored in the Canon.</p>
+                )}
+              </Card>
+            </section>
+
             <Card
               title="Hero Relationship Galaxy"
               description="Explore this hero's place in the living Numeria canon."

@@ -19,7 +19,10 @@ the authoritative source):
 
     build/stories/book/<id>-<slug>/readme.md
     build/stories/scene/<id>-<slug>/readme.md
-    build/lessons/lesson/<id>-<slug>/{lesson.md, teacher-guide.md, metadata.yaml}
+    build/lessons/lesson/<id>-<slug>/{lesson.md, teacher-guide.md,
+        metadata.yaml, worksheet.md, practice-questions.md,
+        challenge-problems.md, discussion-prompts.md} (last four --
+        v0.43.0 Lesson Content Generation)
 
 `<slug>` is omitted (folder name is just `<id>`) for entities that
 predate Canon Law #1's slug requirement -- see `_folder_name` below,
@@ -201,6 +204,16 @@ class BuildExplorerService:
                 root, "teacher-guide", folder / "teacher-guide.md"
             ),
             metadata=_read_asset(root, "metadata", folder / "metadata.yaml"),
+            worksheet=_read_asset(root, "worksheet", folder / "worksheet.md"),
+            practice_questions=_read_asset(
+                root, "practice-questions", folder / "practice-questions.md"
+            ),
+            challenge_problems=_read_asset(
+                root, "challenge-problems", folder / "challenge-problems.md"
+            ),
+            discussion_prompts=_read_asset(
+                root, "discussion-prompts", folder / "discussion-prompts.md"
+            ),
         )
 
 

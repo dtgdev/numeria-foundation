@@ -52,6 +52,10 @@ class BuildLessonDetail(BuildLessonSummary):
     lesson: GeneratedAsset | None = None
     teacher_guide: GeneratedAsset | None = None
     metadata: GeneratedAsset | None = None
+    worksheet: GeneratedAsset | None = None
+    practice_questions: GeneratedAsset | None = None
+    challenge_problems: GeneratedAsset | None = None
+    discussion_prompts: GeneratedAsset | None = None
 
 
 class BuildHistoryEntry(BaseModel):

@@ -9,7 +9,9 @@ import type {
 import { Badge, Card, StatusMessage } from "../../../components/ui";
 
 /** "Preview lessons" (v0.32.0 -- "Visual Build Explorer"). Reads
- * lesson.md/teacher-guide.md/metadata.yaml from build/lessons/lesson/
+ * lesson.md/teacher-guide.md/metadata.yaml, plus worksheet.md/
+ * practice-questions.md/challenge-problems.md/discussion-prompts.md
+ * (v0.43.0 -- "Lesson Content Generation") from build/lessons/lesson/
  * -- CompileLessonsStage's own output -- whenever a real compile has
  * produced them. */
 export default function LessonsTab() {
@@ -19,9 +21,15 @@ export default function LessonsTab() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"lesson" | "teacher-guide" | "metadata">(
-    "lesson",
-  );
+  const [view, setView] = useState<
+    | "lesson"
+    | "teacher-guide"
+    | "metadata"
+    | "worksheet"
+    | "practice-questions"
+    | "challenge-problems"
+    | "discussion-prompts"
+  >("lesson");
 
   useEffect(() => {
     setLoading(true);
@@ -76,12 +84,17 @@ export default function LessonsTab() {
     );
   }
 
-  const activeAsset =
-    view === "lesson"
-      ? detail?.lesson
-      : view === "teacher-guide"
-        ? detail?.teacher_guide
-        : detail?.metadata;
+  const activeAsset = detail
+    ? {
+        lesson: detail.lesson,
+        "teacher-guide": detail.teacher_guide,
+        metadata: detail.metadata,
+        worksheet: detail.worksheet,
+        "practice-questions": detail.practice_questions,
+        "challenge-problems": detail.challenge_problems,
+        "discussion-prompts": detail.discussion_prompts,
+      }[view]
+    : null;
 
   return (
     <div className="build-explorer-split">
@@ -120,6 +133,10 @@ export default function LessonsTab() {
                   ["lesson", "Lesson"],
                   ["teacher-guide", "Teacher Guide"],
                   ["metadata", "Metadata"],
+                  ["worksheet", "Worksheet"],
+                  ["practice-questions", "Practice Questions"],
+                  ["challenge-problems", "Challenge Problems"],
+                  ["discussion-prompts", "Discussion Prompts"],
                 ] as const
               ).map(([key, label]) => (
                 <button

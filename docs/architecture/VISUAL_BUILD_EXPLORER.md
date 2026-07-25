@@ -52,10 +52,33 @@ collapsible panel.
 
 `CompileLessonsStage` (v0.20.0) writes `lesson.md`, `teacher-guide.md`,
 and `metadata.yaml` per Lesson entity to
-`build/lessons/lesson/<id>-<slug>/`. The Lessons tab lists every real
-Lesson entity (grade band, linked Concept) and a three-way toggle in
-the detail view switches between the three generated files' raw
-content.
+`build/lessons/lesson/<id>-<slug>/`. As of v0.43.0 ("Lesson Content
+Generation") it also writes `worksheet.md`, `practice-questions.md`,
+`challenge-problems.md`, and `discussion-prompts.md` to the same
+folder, and `BuildLessonDetail`/`get_lesson()` (Studio wiring round)
+read those four alongside the original three. The Lessons tab lists
+every real Lesson entity (grade band, linked Concept) and a seven-way
+toggle in the detail view switches between all seven generated files'
+raw content.
+
+### Animation Canon
+
+Not surfaced through Build Explorer. `GenerateMissingAssetsStage`'s
+v0.44.0 Character-view enrichment (walk cycle, expressions, gestures,
+voice timing, signature entrance, transformation, visual effects, plus
+catchphrases) writes those fields into the rendered `CHARACTER_CARD.md`
+-- but every one of those fields is also a plain, already-authored key
+on the Character entity's own Canon YAML, readable straight off
+`CanonEntity.data` from the existing `GET /api/graph/entities`
+endpoint that Character Studio already calls. Routing Animation Canon
+through a new `/api/build/characters` surface would mean it's only
+viewable after a real compile has run; reading it directly off
+`selectedCharacter.data` in `CharacterStudio.tsx` (a new "Animation
+Canon" card grid, frontend-only change, no backend route added) means
+it's viewable and immediately current the moment it's written to the
+Canon -- consistent with the rest of Character Studio, which already
+reads `role`/`personality`/`artwork_prompt`/etc. the same way rather
+than through generated build output.
 
 ### Compare build outputs across versions
 

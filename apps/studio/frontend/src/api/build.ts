@@ -37,6 +37,10 @@ export interface BuildLessonDetail extends BuildLessonSummary {
   lesson: GeneratedAsset | null;
   teacher_guide: GeneratedAsset | null;
   metadata: GeneratedAsset | null;
+  worksheet: GeneratedAsset | null;
+  practice_questions: GeneratedAsset | null;
+  challenge_problems: GeneratedAsset | null;
+  discussion_prompts: GeneratedAsset | null;
 }
 
 export interface BuildHistoryEntry {
