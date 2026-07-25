@@ -74,3 +74,41 @@ voice_and_dialogue_style: >
   Energetic and precise -- speaks in connected, cause-and-effect sentences
   ('this happens, which makes this happen'), always narrating the link between
   one step and the next.
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Synchronized, linked strides -- each step visibly pulling the next into
+  motion, like a chain reaction working down through his whole body.
+
+expressions:
+  - A sharp, satisfied grin when spotting a hidden nested layer.
+  - Focused intensity while tracing a chain outside in.
+  - A flicker of frustration when a single link is skipped.
+
+gestures:
+  - Rotating one ring of his chain compass, which visibly turns the next -- his signature gesture.
+  - Pulling an invisible thread that visibly tugs something else into motion.
+  - Interlocking his fingers to demonstrate two processes working inside one another.
+
+voice_timing: >
+  Energetic and precise, speaking in connected, cause-and-effect bursts --
+  'this happens, which makes this happen' -- rarely pausing between a link and
+  what it pulls along with it.
+
+signature_entrance: >
+  Swings in on a glowing chain of light that unlinks itself into his compass
+  and cape the moment he lands, already announcing which layer he's about to
+  untangle.
+
+transformation: >
+  His chain compass unwinds into a spiraling sequence of linked rings, each
+  one visibly turning the next, tracing a path from the outermost layer of a
+  problem down to its innermost core.
+
+visual_effects:
+  - A spiraling sequence of linked light-rings turning in cascading sequence.
+  - A glowing thread visibly tugging a second effect into motion.
+  - His violet cape rippling in sync with each linked gesture.

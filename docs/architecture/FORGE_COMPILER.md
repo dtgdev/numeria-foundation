@@ -454,11 +454,23 @@ For every entity returned that isn't skipped:
 
 - Always renders the builtin `readme` artifact.
 - Characters additionally get `character_card`.
-- The template context is a plain dict (`{"id", "type", "title",
-  "slug"}`), not the entity's raw data — `title` falls back to
-  `name` then `id`, and `slug` falls back to `id`, so rendering never
-  fails on Jinja2's `StrictUndefined` for the majority of the real
-  Canon that predates Canon Law #1's slug requirement.
+- The template context is a plain dict, not the entity's raw data —
+  `{"id", "type", "title", "slug"}` for every entity type (`title`
+  falls back to `name` then `id`, and `slug` falls back to `id`, so
+  rendering never fails on Jinja2's `StrictUndefined` for the majority
+  of the real Canon that predates Canon Law #1's slug requirement).
+  As of v0.44.0 ("Animation Canon"), Character entities get a much
+  richer view merged in on top of those four base keys -- personality,
+  symbol, visual_design, signature_abilities, weaknesses, catchphrases,
+  teaching_objectives, artwork_prompt, voice_and_dialogue_style, and
+  the seven Animation Canon dimensions (walk_cycle, expressions,
+  gestures, voice_timing, signature_entrance, transformation,
+  visual_effects) -- so `character_card` finally renders real Canon
+  data instead of the static placeholder prose it shipped with at
+  v0.15.0. `readme` is unaffected: it only ever reads the four base
+  keys, and Jinja templates simply don't look at keys they don't
+  reference, so the richer view is harmless for it. See
+  `_entity_view` in `generate_missing_assets.py`.
 - Only the `readme`/`character_card` templates
   (`domain.artifacts.create_builtin_registry`) are rendered here —
   this stage has no Lesson-specific output of its own. As of v0.20.0,

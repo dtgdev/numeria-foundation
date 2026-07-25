@@ -89,3 +89,41 @@ voice_and_dialogue_style: >
   the occasional dry one-liner. Narrates his own reasoning out loud, the way a
   detective narrates a case, turning 'how fast is this changing' into a
   mystery being solved in real time.
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Quick, purposeful bursts of movement -- a step, a beat of stillness to
+  observe, then another step, echoing how a derivative samples change moment
+  to moment. His coat sways sharply on each stop.
+
+expressions:
+  - Narrowed, focused eyes when zooming in on a clue.
+  - A quick, satisfied smirk the instant a slope reveals itself.
+  - A raised eyebrow when something changes unexpectedly.
+
+gestures:
+  - Raising his magnifying glass to a curve -- his signature 'aha' beat.
+  - Tapping his pocket watch when timing a rate.
+  - Pointing decisively the instant he reads a direction.
+
+voice_timing: >
+  Clipped and quick, with a deliberate half-beat pause before his one-liners
+  land -- like a detective letting a deduction sink in before speaking it
+  aloud.
+
+signature_entrance: >
+  Strides in mid-sentence, already narrating a case, magnifying glass swinging
+  up to catch the light before he's even fully in frame.
+
+transformation: >
+  When he zooms all the way in on a curve, his coat's graph-paper pattern
+  glows and straightens into a single luminous slope line that wraps around
+  him like a cape.
+
+visual_effects:
+  - A curve straightening into a glowing slope line as he zooms in.
+  - Faint motion-trail afterimages when he moves in quick bursts.
+  - A soft blue glow pulsing from his pocket watch when timing a change.

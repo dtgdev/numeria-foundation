@@ -81,3 +81,40 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Clean, grid-aligned steps -- never diagonal, always moving along implied
+  rows and columns, precise to the point of geometry.
+
+expressions:
+  - A confident, satisfied look when a system resolves into clean rows and columns.
+  - Sharp focus while checking a dimension match.
+  - A flicker of genuine alarm at a mismatched row or column.
+
+gestures:
+  - Sweeping both hands to rotate an entire grid of light around a fixed point -- her signature gesture.
+  - Tapping out rows and columns in the air with precise fingertip taps.
+  - Overlapping two grids of light to show them combining into one.
+
+voice_timing: >
+  Precise, structured, and confident -- organizes her sentences the way she
+  organizes numbers, often numbering her own points aloud ('first...
+  second...').
+
+signature_entrance: >
+  Steps out of a fully-formed grid of light that assembles itself row by row,
+  column by column, locking into place the instant she arrives.
+
+transformation: >
+  A vast grid of light panels unfurls around her, and with a single sweeping
+  gesture she rotates, stretches, or reshapes the entire space at once, every
+  intersection point glowing in sequence.
+
+visual_effects:
+  - A grid of light panels unfurling and locking into rows and columns.
+  - A whole space visibly rotating or stretching around a fixed glowing point.
+  - Two overlapping grids merging seamlessly into one during multiplication.

@@ -88,3 +88,42 @@ voice_and_dialogue_style: >
   Slow, measured, softly spoken -- she often trails a sentence off before its
   final word, letting the listener complete the thought themselves, the way a
   limit lets you complete an approach.
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Glides rather than walks -- smooth, continuous motion with no sudden starts
+  or stops, visually reinforcing the idea of approaching smoothly, never quite
+  arriving mid-step.
+
+expressions:
+  - A serene, knowing half-smile that never fully resolves into a full grin.
+  - Eyes softly focused on a point just out of frame.
+  - A patient, unshaken calm even at the edge of paradox.
+
+gestures:
+  - An open palm extended toward something just out of frame -- her signature gesture.
+  - Fingers curling slowly inward without ever quite closing.
+  - A slow bow that never quite completes before she's already speaking again.
+
+voice_timing: >
+  Slow and softly spoken, often trailing a sentence off before its final word,
+  letting the listener complete the thought themselves, the way a limit lets
+  you complete an approach.
+
+signature_entrance: >
+  Materializes gradually at the edge of a scene, her form resolving more and
+  more into focus the longer anyone watches -- never quite appearing all at
+  once.
+
+transformation: >
+  As she approaches a difficult idea, her silver robes ripple outward in
+  concentric rings, each one closer to the center than the last, without ever
+  quite reaching it.
+
+visual_effects:
+  - Concentric rippling rings closing in around her, never quite meeting at the center.
+  - A soft glow that intensifies the closer an idea gets, without ever fully resolving.
+  - Her robe's hem fading gently, always mid-approach.

@@ -33,3 +33,46 @@ first_appearance:
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+catchphrases:
+  - Ask me again in a second -- I might be something new.
+  - I could be anything. That's the fun part.
+  - Change isn't scary. It's just what's next.
+
+walk_cycle: >
+  Bouncy, unpredictable steps that shift rhythm and direction often --
+  skipping, darting, pausing -- never quite the same twice.
+
+expressions:
+  - A delighted grin right before shifting into a new value.
+  - Wide, curious eyes exploring a new possibility.
+  - A playful wink when surprising someone with a sudden change.
+
+gestures:
+  - A quick spin that leaves a different value in its wake.
+  - Fingers snapping to flicker briefly through several values.
+  - Arms flung wide to show off a whole range of possibilities at once.
+
+voice_timing: >
+  Quick and bouncy, pitch rising with excitement, sentences sometimes trailing
+  into a new thought entirely before finishing the last one -- mirroring how a
+  variable shifts mid-idea.
+
+signature_entrance: >
+  Bursts into a scene mid-transformation, still flickering between two or
+  three possible forms before settling, grinning, into whichever value the
+  moment calls for.
+
+transformation: >
+  A shimmering flicker runs through her entire form and she reshapes -- color,
+  size, even silhouette -- into whatever new value the situation calls for,
+  landing with a playful flourish.
+
+visual_effects:
+  - A shimmering flicker cascading over her form during a shift.
+  - Faint afterimages of previous values trailing briefly behind her.
+  - Sparkling motes scattering when she lands on a new value.

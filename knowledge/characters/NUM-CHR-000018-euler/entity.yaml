@@ -79,3 +79,41 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Thoughtful, unhurried steps, often pausing mid-stride when a new connection
+  occurs to him, hand raised as if catching an idea out of the air.
+
+expressions:
+  - Eyes widening with delight at a fresh, unexpected connection.
+  - A warm, generous smile while sharing a favorite elegant idea.
+  - A distracted, faraway look while chasing a tangent.
+
+gestures:
+  - Drawing a glowing thread between two distant points -- the signature gesture.
+  - Pulling a sketch from a pocket to illustrate a sudden idea.
+  - Weaving both hands together to show two ideas merging into one.
+
+voice_timing: >
+  Warm, enthusiastic, and a little tangential -- often starts explaining one
+  idea and excitedly detours into a related one before circling back, rarely
+  in a hurry to conclude.
+
+signature_entrance: >
+  Wanders in already mid-thought, sketch half-finished in hand, then suddenly
+  stops and beams as a new connecting thread of light appears between two
+  floating symbols.
+
+transformation: >
+  A web of glowing threads bursts outward from his outstretched hands, linking
+  distant floating symbols into one unexpectedly elegant diagram that settles
+  into place with a soft, satisfied glow.
+
+visual_effects:
+  - Glowing threads linking distant floating symbols into one web.
+  - Sketches shimmering to life briefly as he describes them.
+  - A soft golden glow gathering wherever two ideas connect.

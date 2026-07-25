@@ -87,14 +87,62 @@ def _entity_view(entity: CanonEntity) -> dict:
     `title` -> name -> id and `slug` -> id so rendering never raises
     on `StrictUndefined` for the ~90 real entities that predate Canon
     Law #1's slug requirement.
+
+    v0.44.0 -- "Animation Canon": for Character entities, merges in
+    the full Character Canon field set (personality, symbol,
+    visual_design, signature_abilities, weaknesses, catchphrases,
+    teaching_objectives, artwork_prompt, voice_and_dialogue_style, and
+    the seven animation dimensions -- walk_cycle, expressions,
+    gestures, voice_timing, signature_entrance, transformation,
+    visual_effects) so `character_card` can render real Canon data
+    instead of the static placeholder prose it shipped with at
+    v0.15.0. `readme` still only reads the four base keys above, so
+    this is additive and harmless for it -- Jinja templates only read
+    the keys they reference. Every merged-in field defaults to an
+    empty string/list/dict rather than being omitted, so rendering
+    never raises on `StrictUndefined` for a Character that predates
+    this version's fields (see WORKSHEET.md.j2's same "not yet
+    authored" convention for the equivalent Lesson-side gap).
     """
 
-    return {
+    view = {
         "id": entity.id,
         "type": entity.type,
         "title": entity.get("title") or entity.get("name") or entity.id,
         "slug": entity.get("slug") or entity.id,
     }
+
+    if entity.type == "Character":
+        view.update(
+            {
+                "role": entity.get("role") or "",
+                "summary": (entity.get("summary") or "").strip(),
+                "mathematical_domain": entity.get("mathematical_domain") or [],
+                "personality": entity.get("personality") or {},
+                "symbol": entity.get("symbol") or "",
+                "visual_design": (entity.get("visual_design") or "").strip(),
+                "signature_abilities": entity.get("signature_abilities") or [],
+                "weaknesses": entity.get("weaknesses") or [],
+                "catchphrases": entity.get("catchphrases") or [],
+                "teaching_objectives": entity.get("teaching_objectives") or [],
+                "artwork_prompt": (entity.get("artwork_prompt") or "").strip(),
+                "voice_and_dialogue_style": (
+                    entity.get("voice_and_dialogue_style") or ""
+                ).strip(),
+                # v0.44.0 -- "Animation Canon" dimensions.
+                "walk_cycle": (entity.get("walk_cycle") or "").strip(),
+                "expressions": entity.get("expressions") or [],
+                "gestures": entity.get("gestures") or [],
+                "voice_timing": (entity.get("voice_timing") or "").strip(),
+                "signature_entrance": (
+                    entity.get("signature_entrance") or ""
+                ).strip(),
+                "transformation": (entity.get("transformation") or "").strip(),
+                "visual_effects": entity.get("visual_effects") or [],
+            }
+        )
+
+    return view
 
 
 def _folder_name(entity: CanonEntity) -> str:

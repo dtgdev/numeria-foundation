@@ -220,3 +220,121 @@ def test_reports_reused_count_when_incremental_filtering_skips_an_entity(
     assert metrics["entities_considered"] == 2
     assert metrics["entities_rendered"] == 1
     assert metrics["entities_reused"] == 1
+
+
+# v0.44.0 -- "Animation Canon".
+
+
+def _write_character_with_animation_fields(root: Path) -> None:
+    char_dir = root / "characters" / "NUM-CHR-000001-derivative"
+    char_dir.mkdir(parents=True, exist_ok=True)
+    (char_dir / "entity.yaml").write_text(
+        """
+id: NUM-CHR-000001
+type: Character
+status: CANON
+version: "1.0.0"
+name: Derivative
+slug: derivative
+role: Detective
+summary: Detects change.
+personality:
+  curious: true
+symbol: A magnifying glass.
+signature_abilities:
+  - Zooming in on a curve.
+catchphrases:
+  - Case closed.
+walk_cycle: Quick, purposeful bursts of movement.
+expressions:
+  - A satisfied smirk.
+gestures:
+  - Raising his magnifying glass.
+voice_timing: Clipped and quick.
+signature_entrance: Strides in mid-sentence.
+transformation: A curve straightens into a slope line.
+visual_effects:
+  - A soft blue glow.
+""".strip(),
+        encoding="utf-8",
+    )
+
+
+def test_character_card_renders_animation_canon_fields_when_present(
+    tmp_path: Path,
+) -> None:
+    _write_character_with_animation_fields(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "CHARACTER_CARD.md"
+    )
+    assert "Animation Canon" in card.content
+    assert "Quick, purposeful bursts of movement." in card.content
+    assert "A satisfied smirk." in card.content
+    assert "Raising his magnifying glass." in card.content
+    assert "Clipped and quick." in card.content
+    assert "Strides in mid-sentence." in card.content
+    assert "A curve straightens into a slope line." in card.content
+    assert "A soft blue glow." in card.content
+    assert "Case closed." in card.content
+    assert "Zooming in on a curve." in card.content
+
+
+def test_character_card_falls_back_gracefully_without_animation_fields(
+    tmp_path: Path,
+) -> None:
+    # No animation-canon fields, no personality/symbol/abilities/
+    # catchphrases either -- must not raise (StrictUndefined would
+    # otherwise reject accessing .keys() on an empty dict, or
+    # iterating an empty list is fine, but the whole "Animation
+    # Canon" section must simply not appear).
+    write_entity(
+        tmp_path / "characters" / "NUM-CHR-000099",
+        id="NUM-CHR-000099", type="Character", status="CANON",
+        version="1.0.0", name="Bare Character",
+    )
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    card = next(
+        a
+        for a in context.generated_assets
+        if a.destination.name == "CHARACTER_CARD.md"
+    )
+    assert "Animation Canon" not in card.content
+    assert "Not yet authored in the Canon." in card.content
+
+
+def test_readme_is_unaffected_by_character_view_enrichment(tmp_path: Path) -> None:
+    """The richer Character view (v0.44.0) is merged into the same
+    `view` dict used for every artifact name -- confirm `readme`
+    (which only reads the four base keys) still renders cleanly and
+    doesn't leak Animation Canon content into a document that never
+    asked for it."""
+
+    _write_character_with_animation_fields(tmp_path)
+
+    context = CompilerContext(project_root=tmp_path)
+    LoadCanonStage(knowledge_root=tmp_path).execute(context)
+    DependencyGraphStage().execute(context)
+    BuildKnowledgeModelStage().execute(context)
+    GenerateMissingAssetsStage(TEMPLATE_ROOT).execute(context)
+
+    readme = next(
+        a for a in context.generated_assets if a.destination.name == "README.md"
+    )
+    assert "Derivative" in readme.content
+    assert "Animation Canon" not in readme.content
+    assert "Quick, purposeful bursts" not in readme.content

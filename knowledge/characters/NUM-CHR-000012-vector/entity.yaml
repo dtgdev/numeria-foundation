@@ -80,3 +80,40 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Always leaning forward mid-journey, purposeful strides that eat up distance
+  quickly, rarely pausing except to check a heading.
+
+expressions:
+  - An eager, determined look scanning toward the next destination.
+  - A quick grin when a combined path clicks into place.
+  - Mild impatience when a problem only cares about size, not direction.
+
+gestures:
+  - Thrusting an arm outward to project a glowing arrow toward a destination -- his signature gesture.
+  - Sweeping two arrows together to show them combining into one heading.
+  - Pacing off an exact distance with confident strides.
+
+voice_timing: >
+  Energetic and direct -- short, forward-leaning sentences full of direction
+  words ('toward,' 'away,' 'across'), always naming both a direction and an
+  amount.
+
+signature_entrance: >
+  Sprints into frame already mid-stride, a glowing arrow extending from his
+  outstretched hand before he's even come to a stop.
+
+transformation: >
+  Two or more glowing arrows extending from his hands swing together and merge
+  into a single combined arrow, its new length and angle snapping into place
+  with a confident flourish.
+
+visual_effects:
+  - A glowing directional arrow extending and adjusting in real time from his hand.
+  - Multiple arrows merging into one combined heading.
+  - A trailing dotted-line path marking exactly how far he's traveled.

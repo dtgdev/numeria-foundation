@@ -80,3 +80,41 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Always leaning uphill, weight forward, constantly climbing -- quick,
+  athletic strides that never seem to level out onto flat ground.
+
+expressions:
+  - Fierce determination while scanning a landscape for the steepest line.
+  - A satisfied grin the instant the best route locks in.
+  - Brief frustration when circling a small false peak.
+
+gestures:
+  - Sweeping an arm across a landscape and having it instantly highlight the single steepest line -- the signature gesture.
+  - Planting a foot firmly to mark a chosen direction.
+  - An energy arrow trailing from an outstretched hand toward a peak.
+
+voice_timing: >
+  Determined and clipped, athletic cadence -- speaks the way a climber calls
+  out route notes, quick assessments followed by decisive direction, rarely
+  pausing longer than a breath.
+
+signature_entrance: >
+  Crests into frame already mid-climb, an arrow of light trailing from an
+  outstretched hand toward the steepest visible slope before landing in a
+  ready stance.
+
+transformation: >
+  The multidimensional terrain around Gradient lights up all at once, every
+  possible direction weighed and dimmed except for a single glowing line of
+  steepest ascent trailing from his hand.
+
+visual_effects:
+  - A landscape lighting up with every possible direction, then dimming to one glowing steepest line.
+  - An energy arrow trailing and adjusting from his outstretched hand.
+  - A trail of light marking his climbing path uphill.

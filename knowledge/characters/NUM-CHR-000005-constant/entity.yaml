@@ -32,3 +32,44 @@ first_appearance:
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+catchphrases:
+  - Some things hold still so you can measure what doesn't.
+  - I am today what I was yesterday.
+  - Steady isn't boring. Steady is what makes change visible.
+
+walk_cycle: >
+  Slow, grounded, deliberate steps, each one landing with the same weight and
+  rhythm as the last -- utterly unhurried and unwavering.
+
+expressions:
+  - A calm, unshifting half-smile that never seems to change.
+  - Patient stillness while everything around moves.
+  - A quiet nod of reassurance when others feel uncertain.
+
+gestures:
+  - Planting both feet and spreading arms slightly, like an anchor.
+  - Holding one open palm perfectly level and still.
+  - A slow, single nod that never varies in speed.
+
+voice_timing: >
+  Slow, even, unwavering -- the same measured pace in every sentence, offering
+  a steady rhythm others can set their own timing against.
+
+signature_entrance: >
+  Simply is already there when the scene begins -- no dramatic arrival, just a
+  steady, grounded presence that was clearly there the whole time.
+
+transformation: >
+  Rather than transforming, Constant becomes more solid and luminous the
+  longer he holds still, his outline sharpening into an unmistakably fixed
+  point of reference for everything changing around him.
+
+visual_effects:
+  - A soft, steady glow that never flickers or dims.
+  - Faint reference lines radiating outward, marking him as a fixed point.
+  - Everything around him blurs slightly with motion while he stays perfectly crisp.

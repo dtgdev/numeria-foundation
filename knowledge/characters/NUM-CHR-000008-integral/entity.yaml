@@ -90,3 +90,40 @@ voice_and_dialogue_style: >
   Warm, unhurried, and generous -- speaks in longer, patient sentences that
   build toward a satisfying conclusion, mirroring the way an integral builds
   toward a total.
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Broad, unhurried, weighty steps -- nothing about him is rushed, each
+  footfall landing with the calm certainty of someone who knows the whole will
+  come together in time.
+
+expressions:
+  - A warm, patient smile while watching something slowly accumulate.
+  - A satisfied nod when the final piece completes a whole.
+  - Calm, unbothered stillness no matter how long a total takes to build.
+
+gestures:
+  - Slowly cupping both hands together, gathering something scattered into one unified shape -- his signature gesture.
+  - A gentle, repeated pouring motion, drop by drop.
+  - Spreading both arms wide to reveal a completed whole.
+
+voice_timing: >
+  Warm and unhurried, sentences lengthening and building toward a satisfying
+  conclusion, mirroring the way an integral itself builds toward a total.
+
+signature_entrance: >
+  Arrives already mid-gesture, cupping a scattering of small glowing drops
+  that are slowly, visibly merging into one steady total by the time he's
+  fully in frame.
+
+transformation: >
+  As he gathers, the basin at his side fills drop by drop with light until it
+  overflows into one single, glowing, unified shape held gently in his hands.
+
+visual_effects:
+  - Countless tiny drops of light merging into one steady glow.
+  - A basin slowly filling, then softly overflowing with unified light.
+  - A warm golden aura that grows steadily brighter as a total accumulates.

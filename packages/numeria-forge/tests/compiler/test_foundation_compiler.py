@@ -307,14 +307,17 @@ relationship_types:
     assert compile_data["success"] is True
     # 2 Character (readme + character_card) + 1 Lesson README + 1
     # LearningObjective README + 1 Concept README (all from
-    # GenerateMissingAssetsStage), plus 3 from CompileLessonsStage
-    # (lesson.md, teacher-guide.md, metadata.yaml -- v0.20.0), plus 2
-    # from CompileCurriculumStage (curriculum-plan.md,
-    # curriculum-plan.yaml -- v0.22.0; this fixture's Lesson is tagged
-    # grade_band: "6-8", which isn't declared in any
-    # knowledge/curriculum/grade-bands.yaml here -- advisory only, so
-    # it still plans and publishes, see CURRICULUM_COMPILER.md).
-    assert compile_data["generated_assets"] == 10
+    # GenerateMissingAssetsStage), plus 7 from CompileLessonsStage
+    # (lesson.md, teacher-guide.md, metadata.yaml from v0.20.0, plus
+    # worksheet.md, practice-questions.md, challenge-problems.md,
+    # discussion-prompts.md added in v0.43.0 -- "Lesson Content
+    # Generation"), plus 2 from CompileCurriculumStage
+    # (curriculum-plan.md, curriculum-plan.yaml -- v0.22.0; this
+    # fixture's Lesson is tagged grade_band: "6-8", which isn't
+    # declared in any knowledge/curriculum/grade-bands.yaml here --
+    # advisory only, so it still plans and publishes, see
+    # CURRICULUM_COMPILER.md). 5 + 7 + 2 = 14.
+    assert compile_data["generated_assets"] == 14
 
 
 

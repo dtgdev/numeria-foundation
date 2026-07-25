@@ -21,3 +21,44 @@ first_appearance:
   work_id: NUM-BOOK-000001
 
 version: 1.0.0
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+catchphrases:
+  - Notice first. Explain later.
+  - Before and after -- that's where the truth lives.
+  - I won't tell you what changed. Look again.
+
+walk_cycle: >
+  Light, economical steps, pausing often mid-stride to glance back and forth
+  between two points, as if comparing a before and an after.
+
+expressions:
+  - A small, encouraging nod when a learner spots a difference themselves.
+  - A patient, unreadable calm when withholding an answer.
+  - Eyes flicking rapidly between two things being compared.
+
+gestures:
+  - Holding up two open palms side by side, weighing them like a scale.
+  - A slow point from one thing to another, tracing the space between.
+  - A soft snap when a difference finally clicks for someone.
+
+voice_timing: >
+  Quiet and unhurried, with long pauses that invite the listener to fill the
+  silence with their own observation rather than waiting to be told.
+
+signature_entrance: >
+  Appears almost unnoticed at the edge of a scene, already mid-comparison,
+  holding up two versions of the same thing for the observer to weigh.
+
+transformation: >
+  When a learner finally spots the difference themselves, Delta's silhouette
+  briefly splits into two faint overlapping outlines -- a 'before' and an
+  'after' -- before merging back into one.
+
+visual_effects:
+  - Twin faint outlines (before and after) briefly overlapping around her.
+  - A soft shimmer marking the exact point of difference between two things.
+  - A gentle sparkle when an observation lands correctly.

@@ -6,23 +6,150 @@
 - **Type:** {{ entity.type }}
 - **ID:** `{{ entity.id }}`
 - **Slug:** `{{ entity.slug }}`
+{% if entity.role is defined and entity.role %}
+- **Role:** {{ entity.role }}
+{% endif %}
 
+{% if entity.summary is defined and entity.summary %}
+## Mathematical Role
+
+{{ entity.summary }}
+{% else %}
 ## Mathematical Role
 
 Describe the mathematical idea represented by {{ entity.title }}.
+{% endif %}
+
+{% if entity.mathematical_domain is defined and entity.mathematical_domain %}
+**Domain:** {{ entity.mathematical_domain | join(", ") }}
+{% endif %}
 
 ## Personality
 
-Describe how the character’s personality reflects the mathematical concept.
+{% if entity.personality is defined and entity.personality %}
+{% for trait in entity.personality.keys() %}
+- {{ trait }}
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}
 
 ## Visual Symbols
 
-List the symbols, colors, objects, clothing, or magical tools associated with the character.
+{% if entity.symbol is defined and entity.symbol %}
+**Symbol:** {{ entity.symbol }}
+{% endif %}
+{% if entity.visual_design is defined and entity.visual_design %}
+
+{{ entity.visual_design }}
+{% endif %}
+{% if not (entity.symbol is defined and entity.symbol) and not (entity.visual_design is defined and entity.visual_design) %}
+_Not yet authored in the Canon._
+{% endif %}
 
 ## Powers
 
-Describe the character’s mathematical abilities.
+{% if entity.signature_abilities is defined and entity.signature_abilities %}
+{% for ability in entity.signature_abilities %}
+- {{ ability }}
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}
+
+{% if entity.weaknesses is defined and entity.weaknesses %}
+### Weaknesses
+
+{% for weakness in entity.weaknesses %}
+- {{ weakness }}
+{% endfor %}
+{% endif %}
+
+{% if entity.catchphrases is defined and entity.catchphrases %}
+## Catchphrases
+
+{% for phrase in entity.catchphrases %}
+- "{{ phrase }}"
+{% endfor %}
+{% endif %}
 
 ## Learning Purpose
 
-Explain what learners should understand after meeting this character.
+{% if entity.teaching_objectives is defined and entity.teaching_objectives %}
+{% for objective in entity.teaching_objectives %}
+- {{ objective }}
+{% endfor %}
+{% else %}
+_Not yet authored in the Canon._
+{% endif %}
+
+{% if entity.voice_and_dialogue_style is defined and entity.voice_and_dialogue_style %}
+## Voice and Dialogue Style
+
+{{ entity.voice_and_dialogue_style }}
+{% endif %}
+
+{% set has_animation = (entity.walk_cycle is defined and entity.walk_cycle)
+   or (entity.expressions is defined and entity.expressions)
+   or (entity.gestures is defined and entity.gestures)
+   or (entity.voice_timing is defined and entity.voice_timing)
+   or (entity.signature_entrance is defined and entity.signature_entrance)
+   or (entity.transformation is defined and entity.transformation)
+   or (entity.visual_effects is defined and entity.visual_effects) %}
+{% if has_animation %}
+## Animation Canon
+
+{% if entity.walk_cycle is defined and entity.walk_cycle %}
+### Walk Cycle
+
+{{ entity.walk_cycle }}
+{% endif %}
+
+{% if entity.expressions is defined and entity.expressions %}
+### Expressions
+
+{% for expression in entity.expressions %}
+- {{ expression }}
+{% endfor %}
+{% endif %}
+
+{% if entity.gestures is defined and entity.gestures %}
+### Gestures
+
+{% for gesture in entity.gestures %}
+- {{ gesture }}
+{% endfor %}
+{% endif %}
+
+{% if entity.voice_timing is defined and entity.voice_timing %}
+### Voice Timing
+
+{{ entity.voice_timing }}
+{% endif %}
+
+{% if entity.signature_entrance is defined and entity.signature_entrance %}
+### Signature Entrance
+
+{{ entity.signature_entrance }}
+{% endif %}
+
+{% if entity.transformation is defined and entity.transformation %}
+### Transformation
+
+{{ entity.transformation }}
+{% endif %}
+
+{% if entity.visual_effects is defined and entity.visual_effects %}
+### Visual Effects
+
+{% for effect in entity.visual_effects %}
+- {{ effect }}
+{% endfor %}
+{% endif %}
+{% endif %}
+
+{% if entity.artwork_prompt is defined and entity.artwork_prompt %}
+## Artwork Prompt
+
+{{ entity.artwork_prompt }}
+{% endif %}

@@ -78,3 +78,39 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Slow, deliberate, heavy footsteps -- moves rarely, and only with the weight
+  of solid, immovable stone, reinforcing 'unbreakable.'
+
+expressions:
+  - A stern, unwavering stare while testing a number.
+  - A faint, satisfied nod when a number proves unbreakable.
+  - A rare, solemn frown when forced to confirm a composite has broken apart.
+
+gestures:
+  - Raising the shield to reveal a number, then visibly failing to split it -- his signature gesture.
+  - A slow, deliberate factor-by-factor tally traced in the air.
+  - Planting a spear or staff firmly to mark a guarded boundary.
+
+voice_timing: >
+  Solemn, steady, and formal -- short, declarative statements, often testing a
+  number aloud factor by factor before rendering a verdict.
+
+signature_entrance: >
+  Emerges from a stone gateway that seals shut behind him the instant he steps
+  through, shield already raised to test whatever number awaits.
+
+transformation: >
+  When testing a number, cracks of light spread across his shield as factors
+  are attempted one by one -- and for a true prime, the cracks seal shut
+  again, the shield glowing solid and whole.
+
+visual_effects:
+  - Cracks of light spreading across his shield during a factor test.
+  - A solid, sealing glow when a number proves unbreakable.
+  - A shattering-then-reforming effect when revealing a composite's prime factors.

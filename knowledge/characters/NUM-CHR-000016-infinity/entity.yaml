@@ -80,3 +80,39 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Never fully still and never fully arriving anywhere -- drifts forward in a
+  slow, continuous glide, edges trailing like smoke with every motion.
+
+expressions:
+  - A calm, unreadable expression that seems to hold every possibility at once.
+  - A faint, knowing smile at the edge of paradox.
+  - Eyes that seem to look both nowhere and everywhere at once.
+
+gestures:
+  - Tracing an endless figure-eight loop in the air -- the signature gesture.
+  - A slow, open-armed gesture toward a horizon that never gets closer.
+  - Fingers dissolving briefly into starlight mid-motion.
+
+voice_timing: >
+  Slow, echoing, and open-ended -- sentences trail off deliberately rather
+  than concluding, the way an infinite process never quite finishes.
+
+signature_entrance: >
+  Never quite seems to arrive -- simply becomes gradually more visible at the
+  edge of a scene, as if it had always been there, just out of focus.
+
+transformation: >
+  The edges of Infinity's form dissolve entirely into drifting starlight
+  before slowly regathering into a new, no more finished silhouette than
+  before.
+
+visual_effects:
+  - Edges of the form continuously dissolving into and regathering from starlight.
+  - A glowing figure-eight loop lingering faintly in the air after a gesture.
+  - A deep cosmic shimmer that never fully settles.

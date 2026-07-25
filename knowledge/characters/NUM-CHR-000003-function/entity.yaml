@@ -30,3 +30,45 @@ first_appearance:
   work_id: NUM-BOOK-000002
 
 version: 1.0.0
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+catchphrases:
+  - One input, one output, every time.
+  - Follow the rule, and the path never lies.
+  - A reliable path is still a kind of magic.
+
+walk_cycle: >
+  Steady, even strides along invisible straight lines, as though every step is
+  following a rule already laid out ahead of her.
+
+expressions:
+  - A calm, knowing smile when a rule holds up under testing.
+  - A curious tilt of the head when meeting a new kind of input.
+  - Patient stillness while a learner works out the rule themselves.
+
+gestures:
+  - Sweeping a hand along an unseen bridge to reveal its path.
+  - Tapping an input twice, then pointing once at its single output.
+  - Laying two palms flat and parallel to show a rule staying consistent.
+
+voice_timing: >
+  Even and dependable, each sentence landing at a steady, predictable rhythm
+  -- she never rushes an explanation and never leaves a rule half-stated.
+
+signature_entrance: >
+  Steps out from beneath a newly formed bridge of light that finishes
+  constructing itself the instant she arrives, as if she built the path just
+  by walking it.
+
+transformation: >
+  When she demonstrates her rule, a glowing bridge extends from her
+  outstretched hand, arcing from an input point to a single output point and
+  locking into place with a soft chime.
+
+visual_effects:
+  - A glowing bridge or path forming beneath her feet as she walks.
+  - A single point of light traveling from input to output along her arm.
+  - Soft rule-lines rippling outward when a pattern is confirmed.

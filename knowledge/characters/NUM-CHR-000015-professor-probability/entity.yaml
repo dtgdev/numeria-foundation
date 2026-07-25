@@ -82,3 +82,40 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Composed, measured steps, calm and even, while the tiny dials lining her
+  coat spin subtly and constantly even as she stands still.
+
+expressions:
+  - A thoughtful, calculating look while weighing outcomes.
+  - A small, satisfied smile when a prediction updates cleanly.
+  - Genuine mild frustration at a 'likely' being treated as a certainty.
+
+gestures:
+  - Flipping open her notebook to reveal a freshly updated percentage -- her signature gesture.
+  - A spinning motion echoing her coat's dials when a new outcome is added.
+  - Fanning out a set of possibilities like a hand of cards.
+
+voice_timing: >
+  Precise and thoughtful, hedging confidently -- speaks in terms of likelihood
+  ('probably,' 'more likely than not,' 'given what we know now') rather than
+  absolutes, pausing briefly before committing to a number.
+
+signature_entrance: >
+  Arrives already flipping through her notebook, the spinning wheel at her
+  side slowing to a stop on a single glowing section just as she looks up.
+
+transformation: >
+  Her spinning wheel accelerates into a blur of colored, unequal sections
+  before slowing to a definite stop, and the matching percentage glows to life
+  in her open notebook.
+
+visual_effects:
+  - A spinning wheel of unequal glowing sections slowing to a stop.
+  - Percentages shimmering into place across the pages of her notebook.
+  - Small spinning dial patterns glimmering along the lining of her coat.

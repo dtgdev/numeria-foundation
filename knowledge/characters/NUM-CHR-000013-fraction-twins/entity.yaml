@@ -82,3 +82,40 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Mirrored, synchronized steps -- when one twin moves, the other completes the
+  same motion a beat later, always in perfect back-to-back balance.
+
+expressions:
+  - Matching delighted grins when a fair split is found.
+  - A synchronized raised eyebrow when a whole isn't split evenly.
+  - Playful, mirrored winks aimed at each other.
+
+gestures:
+  - Spinning back to back to reveal a completed fraction between them -- their signature move.
+  - One twin holding up a count while the other holds up the whole.
+  - Clasping hands to show two fractions are secretly equivalent.
+
+voice_timing: >
+  Bouncy and quick, finishing each other's sentences -- one twin states the
+  count, the other immediately states the whole, like a rehearsed call-and-
+  response.
+
+signature_entrance: >
+  Cartwheel in from opposite sides of the frame and land back to back in
+  perfect sync, already mid-sentence, finishing each other's introduction.
+
+transformation: >
+  The two spin rapidly back to back until their orange and plum halves blur
+  together into one glowing circular pie shape, split perfectly down the
+  middle.
+
+visual_effects:
+  - A glowing pie shape forming in the space between them as they spin.
+  - Matching sparkle bursts appearing on both twins simultaneously.
+  - A dividing line of light appearing exactly between their two halves.

@@ -80,3 +80,39 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Rigid, march-like precision -- footsteps land on a steady, countable beat,
+  as disciplined as the columns of numbers he commands.
+
+expressions:
+  - A stern, approving nod when a column falls into perfect formation.
+  - Sharp focus while counting through every term in sequence.
+  - A rare, proud smile once a total is finally called.
+
+gestures:
+  - A sweeping arm motion pulling scattered numbers into a single marching line -- his signature gesture.
+  - Raising his sigma banner high to call a formation to order.
+  - A crisp, salute-like tally motion after each term reports in.
+
+voice_timing: >
+  Formal, commanding, and rhythmic -- structured, evenly paced sentences,
+  often counting aloud as he talks, as if narrating a roll call.
+
+signature_entrance: >
+  Marches in at the head of a glowing column of numerals, banner raised,
+  calling the formation to a precise, synchronized halt the instant he stops.
+
+transformation: >
+  His bronze armor's running tallies accelerate and glow brighter as more
+  numbers fall into formation behind him, until the entire marching column
+  collapses into one single, gleaming total above his banner.
+
+visual_effects:
+  - A marching column of glowing numerals falling into disciplined formation.
+  - Running tallies etched in his armor lighting up as the count rises.
+  - A final burst of light where the total is called above his banner.

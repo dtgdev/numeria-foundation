@@ -82,3 +82,40 @@ voice_and_dialogue_style: >
 
 creator:
   organization: Numeria Foundation
+
+
+# Priority 3 -- Animation Canon (v0.44.0): performance/production
+# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
+# by GenerateMissingAssetsStage.
+walk_cycle: >
+  Rounded, looping steps that curve rather than go straight, as if every path
+  Pi walks eventually circles back on itself.
+
+expressions:
+  - A warm, delighted grin mid-story.
+  - Eyes lighting up when a new circle appears to measure.
+  - A satisfied, knowing smile after tracing the same ratio yet again.
+
+gestures:
+  - Sweeping a full circle in the air, ending with a satisfied flourish -- the signature gesture.
+  - Tracing a radius outward then circling back to show circumference.
+  - Patting a circle's rim affectionately, like an old friend.
+
+voice_timing: >
+  Warm, chatty, and a little long-winded -- loves circling back to favorite
+  stories, often narrating the same idea from a slightly different angle each
+  time, rarely stopping at just one telling.
+
+signature_entrance: >
+  Rolls into frame wrapped in a swirling circular cloak, already mid-story,
+  gesturing at a circle that seems to have appeared just for the occasion.
+
+transformation: >
+  Pi's circular cloak spins open into a full glowing ring, radius and
+  circumference highlighted in matching light as the same ratio traces itself
+  around the rim again and again.
+
+visual_effects:
+  - A glowing ring highlighting radius and circumference together.
+  - A shimmering trail following every circular gesture.
+  - The cloak unfurling into a perfect spinning circle of light.
