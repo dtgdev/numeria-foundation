@@ -478,7 +478,6 @@ export default function RelationshipGraph({
 
           <g className="relationship-galaxy-edges" filter="url(#galaxy-glow)">
             {layout.edges.map((edge, index) => {
-              const length = Math.hypot(edge.x2, edge.y2);
               const isActive = activeNodeId === edge.targetId;
               const isDimmed = activeNodeId !== null && !isActive;
 
@@ -494,7 +493,6 @@ export default function RelationshipGraph({
                   y2={edge.y2}
                   style={
                     {
-                      "--edge-length": length,
                       "--edge-enter-delay": `${
                         Math.min(index + 1, 12) * 35
                       }ms`,

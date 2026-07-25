@@ -1022,3 +1022,49 @@ consumer pairs intended, with no orphaned rules. Confirmed via a
 direct sample of real relationship entities across five different
 types that `description` is populated on all of them, not assumed
 from a single example.
+
+## v0.62.1 -- Living Galaxy edge-draw regression fix
+
+A live screenshot from the user immediately after v0.62.0 shipped
+showed the Relationship Galaxy's edges completely invisible -- the
+graph looked disconnected even though the sidebar's own relationship
+count and the underlying `layout.edges` data (confirmed via code
+review, not just assumption) were both correct. Four nodes, zero
+visible lines between them.
+
+Root cause: the v0.62.0 "edges draw outward" entrance effect animated
+`stroke-dasharray`/`stroke-dashoffset` via a `--edge-length` custom
+property set inline per edge. This was shipped without any way to
+render-check it in this sandbox (no live browser connection, no
+headless browser available, no network to install one), and it broke
+-- almost certainly a browser-support/interpolation gap animating an
+SVG geometry-adjacent property whose *base* value depends on `var()`.
+This is exactly the risk category the v0.60 Motion-pass doc comment
+already named and avoided for SVG *transforms* ("stay conservative...
+without a live browser to sanity-check... A staggered fade reads as
+'arriving' without that risk") -- v0.62.0 didn't apply that same
+caution to dasharray/dashoffset, and should have.
+
+Fix: reverted the edge entrance effect to a plain opacity fade,
+mechanically identical to the already-shipped, unreported-as-broken
+`.relationship-galaxy-node-enter` animation nodes already use. Also
+pulled back the voice-line pulse ring's `r` (radius) animation to the
+same opacity-only approach out of caution, even though it hadn't been
+specifically reported broken -- `r` now stays a fixed, plain SVG
+attribute (the same pattern the halo/core circles already use
+safely) rather than something animated via CSS keyframes.
+
+Lesson for future rounds in this project: opacity is the only SVG/CSS
+animation target this codebase can ship with confidence without a
+live render to verify against. Geometry-adjacent properties
+(dasharray, dashoffset, r, cx, cy) and transforms both carry real,
+unverifiable-here risk and should default to a static value with only
+opacity animated around it, not the reverse.
+
+Verified: `tsc -b` clean (exit 0). Confirmed no remaining references
+to the removed `--edge-length` custom property or the old
+`relationship-galaxy-edge-draw` keyframe name anywhere in the
+component. Could not re-verify visually against a live browser
+(still no connection available in this session) -- the fix is
+justified by mechanism (identical to proven-working node animation),
+not by a fresh screenshot, and should be spot-checked by the user.

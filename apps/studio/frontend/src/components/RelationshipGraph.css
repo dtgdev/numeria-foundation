@@ -126,11 +126,9 @@
   stroke: var(--character-accent);
   stroke-width: 1.1;
   stroke-linecap: round;
-  opacity: 0.5;
-  stroke-dasharray: var(--edge-length);
-  stroke-dashoffset: var(--edge-length);
-  animation: relationship-galaxy-edge-draw var(--numeria-transition-slow)
-    var(--numeria-ease-standard) forwards;
+  opacity: 0;
+  animation: relationship-galaxy-edge-enter var(--numeria-transition-slow)
+    forwards;
   animation-delay: var(--edge-enter-delay, 0ms);
   transition: opacity var(--numeria-transition-fast) var(--numeria-ease-standard),
     stroke-width var(--numeria-transition-fast) var(--numeria-ease-standard);
@@ -271,30 +269,51 @@
 }
 
 /* v0.62.0 -- "an edge draws outward from the hero," the connective-
- * tissue counterpart to the node-enter fade above. `stroke-dasharray`/
- * `stroke-dashoffset` are plain geometry-adjacent presentation
- * attributes (not a `transform`), so this doesn't carry the same
- * transform-origin risk the v0.60 doc comment above flagged for SVG
- * transforms -- animating them via CSS is standard, well-supported
- * behavior. */
-@keyframes relationship-galaxy-edge-draw {
+ * tissue counterpart to the node-enter fade above.
+ *
+ * v0.62.1 -- this originally animated `stroke-dasharray`/
+ * `stroke-dashoffset` via a `--edge-length` custom property set
+ * inline per edge. Shipped without a way to render-check it in this
+ * sandbox, and it broke: a live screenshot showed every edge
+ * completely invisible -- the galaxy looked disconnected -- even
+ * though `layout.edges` was confirmed still correctly populated (the
+ * "4 connected edges" count elsewhere on the page matched). The most
+ * likely cause is a browser-support/interpolation gap animating an
+ * SVG geometry property whose *base* value depends on `var()`, which
+ * is exactly the category of risk the v0.60 doc comment above
+ * already flagged for SVG *transforms* -- this should have applied
+ * the same caution to dasharray/dashoffset and didn't. Reverted to a
+ * plain opacity fade, identical in mechanism to the already-proven
+ * `.relationship-galaxy-node-enter` above -- no custom-property-
+ * dependent geometry animation, same "stagger via animation-delay"
+ * feel, just without the risk. */
+@keyframes relationship-galaxy-edge-enter {
+  from {
+    opacity: 0;
+  }
+
   to {
-    stroke-dashoffset: 0;
+    opacity: 0.5;
   }
 }
 
 /* v0.62.0 -- the single-shot ripple the Hero's "Hear {name}" control
- * (HeroBanner.tsx) triggers on the center node. `r` is animated the
- * same low-risk way -- a plain SVG geometry attribute, not a
- * `transform: scale`. */
+ * (HeroBanner.tsx) triggers on the center node.
+ *
+ * v0.62.1 -- originally also animated `r` (14 -> 48) alongside
+ * opacity. Given the edge-draw bug above turned out to be exactly
+ * this class of "SVG-geometry-property-via-CSS-keyframes" risk,
+ * this was pulled back too, out of caution, even though it wasn't
+ * specifically reported broken: `r` now stays a fixed, plain SVG
+ * attribute (`r={22}` in RelationshipGraph.tsx, the same safe
+ * pattern the halo/core circles already use) and only `opacity` --
+ * a property with no browser-support ambiguity at all -- animates. */
 @keyframes relationship-galaxy-voice-pulse-ring {
   from {
-    r: 14;
     opacity: 0.85;
   }
 
   to {
-    r: 48;
     opacity: 0;
   }
 }
@@ -369,8 +388,8 @@
    * *result* of each (edge fully visible, correct dim/active state,
    * ripple simply absent) still applies instantly. */
   .relationship-galaxy-edge {
+    opacity: 0.5;
     animation: none;
-    stroke-dashoffset: 0;
     transition: none;
   }
 
