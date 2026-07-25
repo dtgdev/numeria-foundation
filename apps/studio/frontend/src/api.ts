@@ -90,6 +90,18 @@ export function getEntityNeighbors(
   );
 }
 
+export function getRelationships(
+  relationshipType?: string,
+): Promise<CanonRelationship[]> {
+  const query = relationshipType
+    ? `?type=${encodeURIComponent(relationshipType)}`
+    : "";
+
+  return getJson<CanonRelationship[]>(
+    `/api/graph/relationships${query}`,
+  );
+}
+
 export async function validateCharacter(
   draft: CharacterDraft,
 ): Promise<CharacterValidationResult> {

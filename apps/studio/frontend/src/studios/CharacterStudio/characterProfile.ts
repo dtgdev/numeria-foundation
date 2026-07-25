@@ -1,0 +1,337 @@
+import type { CanonEntity, CanonRelationship } from "../../api";
+
+/** Pure, side-effect-free helpers computing a Character's "liveness"
+ * signals -- completeness, power summary, story/lesson participation,
+ * and narrative bonds -- for v0.51.0 ("Living Character Studio").
+ *
+ * Ground truth from the real Canon (19 real characters as of this
+ * writing; one leftover empty `NUM-CHR-000001-derivative/` directory
+ * with no `entity.yaml` doesn't load and isn't counted): field usage
+ * genuinely varies per character, and that variance is the whole
+ * point of a completeness indicator, not a bug to paper over.
+ *
+ * - Only one character (`Captain Chain Rule`, the oldest demo-era
+ *   entry) has a literal `power` string field. Everyone else's power
+ *   actually lives in `signature_abilities` (a list) -- 15 of 19
+ *   characters have it; the four pre-Character-Canon-epic characters
+ *   (Delta, Function, Variable, Constant) have neither.
+ * - `personality` is a dict of `{trait: true}` on Chain Rule but a
+ *   plain string array everywhere else -- `readTraitList` below
+ *   handles both shapes rather than silently reporting "no
+ *   personality" for whichever shape a naive array-only reader
+ *   doesn't expect.
+ * - Character 1 (Detective Derivative) predates the snake_case
+ *   convention the rest of the Canon settled on and still carries
+ *   `educationalMission`/`mathematicalDomain` alongside (or instead
+ *   of) the modern keys -- `readTextMulti` checks known aliases in
+ *   order rather than assuming one canonical key.
+ * - Every character's inline `relationships: [{character, dynamic}]`
+ *   field (the character-to-character narrative bonds authored during
+ *   the Character Canon epic) is real, rich content that was, before
+ *   this version, rendered nowhere in Studio -- it's the primary
+ *   source for "Relationship counts" here, distinct from (and much
+ *   richer than) the formal Canon graph edges `neighborData` already
+ *   surfaces in the Hero Relationship Galaxy card below.
+ */
+
+export function readText(
+  entity: CanonEntity,
+  key: string,
+  fallback: string,
+): string {
+  const value = entity.data[key];
+
+  return typeof value === "string" && value.trim()
+    ? value.trim()
+    : fallback;
+}
+
+/** Tries each key in order, returning the first non-empty text value
+ * found -- for fields with more than one historical key name (e.g.
+ * Character 1's legacy camelCase `educationalMission` alongside the
+ * modern `educational_mission`). */
+export function readTextMulti(
+  entity: CanonEntity,
+  keys: string[],
+  fallback: string,
+): string {
+  for (const key of keys) {
+    const value = readText(entity, key, "");
+
+    if (value) {
+      return value;
+    }
+  }
+
+  return fallback;
+}
+
+export function readStringList(
+  entity: CanonEntity,
+  key: string,
+): string[] {
+  const value = entity.data[key];
+
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter(
+    (item): item is string =>
+      typeof item === "string" && Boolean(item.trim()),
+  );
+}
+
+/** Like `readStringList`, but also accepts a `{trait: true, ...}`
+ * dict shape (used by at least one real character's `personality`
+ * field) -- returns the truthy keys as the trait list instead of
+ * silently returning an empty list for a shape it didn't expect. */
+export function readTraitList(
+  entity: CanonEntity,
+  key: string,
+): string[] {
+  const value = entity.data[key];
+
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string =>
+        typeof item === "string" && Boolean(item.trim()),
+    );
+  }
+
+  if (value && typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .filter(([, enabled]) => Boolean(enabled))
+      .map(([trait]) => trait);
+  }
+
+  return [];
+}
+
+export interface CharacterBond {
+  characterId: string;
+  dynamic: string;
+}
+
+/** This character's own inline narrative bonds -- `{character:
+ * <id>, dynamic: <text>}` entries authored directly on the Character
+ * entity, not a formal graph relationship. Distinct from
+ * `neighborData.relationships`, which reflects the much sparser
+ * formal `GUIDED_BY`/`FRIEND_OF` graph edges. */
+export function getCharacterBonds(
+  entity: CanonEntity,
+): CharacterBond[] {
+  const value = entity.data.relationships;
+
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter(
+      (item): item is { character: string; dynamic?: string } =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as { character?: unknown }).character ===
+          "string",
+    )
+    .map((item) => ({
+      characterId: item.character,
+      dynamic:
+        typeof item.dynamic === "string" && item.dynamic.trim()
+          ? item.dynamic.trim()
+          : "",
+    }));
+}
+
+export interface PowerSummary {
+  headline: string;
+  abilities: string[];
+  hasContent: boolean;
+  source: "power" | "signature_abilities" | "none";
+}
+
+/** `power` (the literal field the original HeroBanner/CharacterStudio
+ * were written against) exists on exactly one real character.
+ * Everyone else's power is real, just filed under
+ * `signature_abilities` instead -- this reads whichever is actually
+ * present rather than reporting "undocumented" for the 15 characters
+ * whose power genuinely is documented, just not under that key. */
+export function computePowerSummary(
+  entity: CanonEntity,
+): PowerSummary {
+  const power = readText(entity, "power", "");
+  const abilities = readStringList(entity, "signature_abilities");
+
+  if (power) {
+    return {
+      headline: power,
+      abilities,
+      hasContent: true,
+      source: "power",
+    };
+  }
+
+  if (abilities.length > 0) {
+    return {
+      headline: abilities[0],
+      abilities: abilities.slice(1),
+      hasContent: true,
+      source: "signature_abilities",
+    };
+  }
+
+  return {
+    headline: "No mathematical power has been documented yet.",
+    abilities: [],
+    hasContent: false,
+    source: "none",
+  };
+}
+
+export interface CompletenessField {
+  key: string;
+  label: string;
+  present: boolean;
+}
+
+export interface CompletenessResult {
+  fields: CompletenessField[];
+  authoredCount: number;
+  totalCount: number;
+}
+
+/** Eight fields chosen specifically because they're the ones that
+ * genuinely vary across the real 19 characters (unlike e.g.
+ * `walk_cycle`/`role`, which every character already has -- scoring
+ * against those would always read 100% and tell a Studio user
+ * nothing). Mirrors `ScenesTab`'s "N/7 production fields authored"
+ * completeness pattern (v0.47.0). */
+export function computeCompleteness(
+  entity: CanonEntity,
+): CompletenessResult {
+  const checks: { key: string; label: string; present: boolean }[] = [
+    {
+      key: "summary",
+      label: "Summary",
+      present: Boolean(readText(entity, "summary", "")),
+    },
+    {
+      key: "personality",
+      label: "Personality",
+      present: readTraitList(entity, "personality").length > 0,
+    },
+    {
+      key: "power",
+      label: "Mathematical Power",
+      present: computePowerSummary(entity).hasContent,
+    },
+    {
+      key: "artwork_prompt",
+      label: "Visual Identity",
+      present: Boolean(readText(entity, "artwork_prompt", "")),
+    },
+    {
+      key: "bonds",
+      label: "Character Bonds",
+      present: getCharacterBonds(entity).length > 0,
+    },
+    {
+      key: "mission",
+      label: "Educational Mission",
+      present:
+        readStringList(entity, "teaching_objectives").length > 0 ||
+        Boolean(
+          readTextMulti(
+            entity,
+            ["educational_mission", "educationalMission"],
+            "",
+          ),
+        ),
+    },
+    {
+      key: "visual_identity",
+      label: "Symbol / Visual Design",
+      present:
+        Boolean(readText(entity, "symbol", "")) ||
+        Boolean(readText(entity, "visual_design", "")),
+    },
+    {
+      key: "curriculum",
+      label: "Curriculum Mapping",
+      present: readStringList(entity, "curriculum_mapping").length > 0,
+    },
+  ];
+
+  return {
+    fields: checks,
+    authoredCount: checks.filter((field) => field.present).length,
+    totalCount: checks.length,
+  };
+}
+
+/** Scenes that `FEATURES_CHARACTER` this character -- resolvable
+ * entirely from the character's own 1-hop `neighborData`, since
+ * `FEATURES_CHARACTER` (Scene -> Character) is a direct edge onto the
+ * Character node. No extra fetch needed. */
+export function getStoryAppearances(
+  characterId: string,
+  neighborRelationships: CanonRelationship[],
+  neighborEntities: CanonEntity[],
+): CanonEntity[] {
+  const sceneIds = new Set(
+    neighborRelationships
+      .filter(
+        (relationship) =>
+          relationship.type === "FEATURES_CHARACTER" &&
+          relationship.target === characterId,
+      )
+      .map((relationship) => relationship.source),
+  );
+
+  return neighborEntities.filter(
+    (entity) => entity.type === "Scene" && sceneIds.has(entity.id),
+  );
+}
+
+export interface LessonAppearance {
+  lesson: CanonEntity;
+  scene: CanonEntity;
+}
+
+/** Lessons that reach this character two hops out --
+ * `USES_SCENE` (Lesson -> Scene) into a Scene this character already
+ * appears in. `FEATURES_CHARACTER` alone (1-hop) can't see this;
+ * `usesSceneRelationships` must be fetched separately (there are only
+ * 4 in the whole Canon today) and `entitiesById` must include Lessons,
+ * which the already-loaded `entities` list does. */
+export function getLessonAppearances(
+  storyAppearances: CanonEntity[],
+  usesSceneRelationships: CanonRelationship[],
+  entitiesById: Map<string, CanonEntity>,
+): LessonAppearance[] {
+  const sceneIds = new Set(
+    storyAppearances.map((scene) => scene.id),
+  );
+
+  const seen = new Map<string, LessonAppearance>();
+
+  for (const relationship of usesSceneRelationships) {
+    if (relationship.type !== "USES_SCENE") {
+      continue;
+    }
+
+    if (!sceneIds.has(relationship.target)) {
+      continue;
+    }
+
+    const lesson = entitiesById.get(relationship.source);
+    const scene = entitiesById.get(relationship.target);
+
+    if (lesson && scene && !seen.has(lesson.id)) {
+      seen.set(lesson.id, { lesson, scene });
+    }
+  }
+
+  return Array.from(seen.values());
+}

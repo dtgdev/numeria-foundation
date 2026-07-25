@@ -1,59 +1,54 @@
-import type { CanonEntity } from "../../api";
+import { useEffect, useMemo, useState } from "react";
+
+import type { CanonEntity, CanonRelationship } from "../../api";
+import { getRelationships } from "../../api";
 
 import RelationshipGraph from "../../components/RelationshipGraph";
 
-import {
-  Badge,
-  Button,
-  Card,
-} from "../../components/ui";
+import { Badge, Button, Card } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
 
+import type { NumeriaEntity } from "../../engine";
+
 import { HeroBanner } from "./components/HeroBanner";
+
+import {
+  computeCompleteness,
+  computePowerSummary,
+  getCharacterBonds,
+  getLessonAppearances,
+  getStoryAppearances,
+  readStringList,
+  readText,
+} from "./characterProfile";
 
 import "./CharacterStudio.css";
 
 interface CharacterStudioProps {
   onCreateCharacter: () => void;
   onAddRelationship: () => void;
+  onOpenEntity?: (entity: NumeriaEntity) => void;
 }
 
-function readText(
-  entity: CanonEntity,
-  key: string,
-  fallback: string,
-): string {
-  const value = entity.data[key];
-
-  return typeof value === "string" && value.trim()
-    ? value.trim()
-    : fallback;
-}
-
-function readStringList(
-  entity: CanonEntity,
-  key: string,
-): string[] {
-  const value = entity.data[key];
-
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.filter(
-    (item): item is string =>
-      typeof item === "string" &&
-      Boolean(item.trim()),
-  );
+function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
+  return {
+    id: entity.id,
+    type: entity.type,
+    name: entity.name,
+    path: "",
+    data: {},
+  };
 }
 
 export default function CharacterStudio({
   onCreateCharacter,
   onAddRelationship,
+  onOpenEntity,
 }: CharacterStudioProps) {
   const {
     characters,
+    entities,
     neighborData,
     neighborsError,
     neighborsLoading,
@@ -65,40 +60,140 @@ export default function CharacterStudio({
   const selectedCharacter =
     selectedEntity?.type === "Character"
       ? selectedEntity
-      : characters.find(
-          (character) =>
-            character.id === selectedId,
-        ) ??
+      : characters.find((character) => character.id === selectedId) ??
         characters[0] ??
         null;
+
+  // USES_SCENE (Lesson -> Scene) is fetched once, independent of which
+  // character is selected -- there are only a handful in the whole
+  // Canon (4 as of v0.51.0), and it's the missing hop needed to work
+  // out Lesson participation from a character's own Scene appearances
+  // (FEATURES_CHARACTER, 1-hop, already covered by `neighborData`).
+  const [usesSceneRelationships, setUsesSceneRelationships] = useState<
+    CanonRelationship[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getRelationships("USES_SCENE")
+      .then((result) => {
+        if (!cancelled) {
+          setUsesSceneRelationships(result);
+        }
+      })
+      .catch(() => {
+        // Lesson participation degrades to "0 lessons" rather than
+        // blocking the rest of the studio -- same "honest, not
+        // fatal" pattern the rest of Studio uses for optional data.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const entitiesById = useMemo(() => {
+    const map = new Map<string, CanonEntity>();
+
+    for (const entity of entities) {
+      map.set(entity.id, entity);
+    }
+
+    return map;
+  }, [entities]);
+
+  const completeness = useMemo(
+    () =>
+      selectedCharacter
+        ? computeCompleteness(selectedCharacter)
+        : null,
+    [selectedCharacter],
+  );
+
+  const powerSummary = useMemo(
+    () =>
+      selectedCharacter
+        ? computePowerSummary(selectedCharacter)
+        : null,
+    [selectedCharacter],
+  );
+
+  const bonds = useMemo(() => {
+    if (!selectedCharacter) {
+      return [];
+    }
+
+    return getCharacterBonds(selectedCharacter)
+      .map((bond) => ({
+        ...bond,
+        character: entitiesById.get(bond.characterId) ?? null,
+      }))
+      .filter(
+        (bond): bond is typeof bond & { character: CanonEntity } =>
+          bond.character !== null,
+      );
+  }, [selectedCharacter, entitiesById]);
+
+  const storyAppearances = useMemo(() => {
+    if (!selectedCharacter || !neighborData) {
+      return [];
+    }
+
+    return getStoryAppearances(
+      selectedCharacter.id,
+      neighborData.relationships,
+      neighborData.neighbors,
+    );
+  }, [selectedCharacter, neighborData]);
+
+  const lessonAppearances = useMemo(
+    () =>
+      getLessonAppearances(
+        storyAppearances,
+        usesSceneRelationships,
+        entitiesById,
+      ),
+    [storyAppearances, usesSceneRelationships, entitiesById],
+  );
+
+  function openRef(entity: CanonEntity) {
+    onOpenEntity?.(toNumeriaEntity(entity));
+  }
+
+  function RefChip({ entity }: { entity: CanonEntity }) {
+    return (
+      <button
+        type="button"
+        className="character-ref-chip"
+        onClick={() => openRef(entity)}
+        disabled={!onOpenEntity}
+        title={onOpenEntity ? `Open ${entity.name}` : entity.name}
+      >
+        {entity.name}
+      </button>
+    );
+  }
 
   return (
     <div className="character-studio">
       <aside className="character-studio-library">
         <header>
-          <p className="character-studio-eyebrow">
-            HERO FORGE
-          </p>
+          <p className="character-studio-eyebrow">HERO FORGE</p>
 
           <h2>Character Library</h2>
 
-          <p>
-            Explore and forge the heroes of Numeria.
-          </p>
+          <p>Explore and forge the heroes of Numeria.</p>
         </header>
 
-        <Button
-          fullWidth
-          onClick={onCreateCharacter}
-        >
+        <Button fullWidth onClick={onCreateCharacter}>
           ✨ Forge Hero
         </Button>
 
         <div className="character-studio-list">
           {characters.map((character) => {
-            const selected =
-              selectedCharacter?.id ===
-              character.id;
+            const selected = selectedCharacter?.id === character.id;
+            const charCompleteness = computeCompleteness(character);
 
             return (
               <button
@@ -110,9 +205,7 @@ export default function CharacterStudio({
                 ]
                   .filter(Boolean)
                   .join(" ")}
-                onClick={() =>
-                  selectEntity(character.id)
-                }
+                onClick={() => selectEntity(character.id)}
               >
                 <div className="character-library-avatar">
                   {character.name
@@ -124,27 +217,29 @@ export default function CharacterStudio({
                 </div>
 
                 <div>
-                  <Badge
-                    tone={
-                      selected
-                        ? "brand"
-                        : "neutral"
-                    }
-                  >
-                    {readText(
-                      character,
-                      "role",
-                      "Canon Hero",
-                    )}
-                  </Badge>
+                  <div className="character-library-badges">
+                    <Badge tone={selected ? "brand" : "neutral"}>
+                      {readText(character, "role", "Canon Hero")}
+                    </Badge>
 
-                  <strong>
-                    {character.name}
-                  </strong>
+                    <Badge
+                      tone={
+                        charCompleteness.authoredCount ===
+                        charCompleteness.totalCount
+                          ? "success"
+                          : charCompleteness.authoredCount === 0
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {charCompleteness.authoredCount}/
+                      {charCompleteness.totalCount}
+                    </Badge>
+                  </div>
 
-                  <small>
-                    {character.id}
-                  </small>
+                  <strong>{character.name}</strong>
+
+                  <small>{character.id}</small>
                 </div>
               </button>
             );
@@ -153,30 +248,65 @@ export default function CharacterStudio({
       </aside>
 
       <main className="character-studio-canvas">
-        {selectedCharacter ? (
+        {selectedCharacter && completeness && powerSummary ? (
           <>
             <HeroBanner
               character={selectedCharacter}
-              onAddRelationship={
-                onAddRelationship
+              completeness={completeness}
+              powerSummary={powerSummary}
+              bondCount={bonds.length}
+              canonRelationshipCount={
+                neighborData?.relationships.length ?? 0
               }
-              onForgeHero={
-                onCreateCharacter
-              }
+              storyCount={storyAppearances.length}
+              lessonCount={lessonAppearances.length}
+              onAddRelationship={onAddRelationship}
+              onForgeHero={onCreateCharacter}
             />
+
+            <Card
+              title="Profile Completeness"
+              description="Which of this hero's profile fields are authored in the Canon, checked directly against the real data (not assumed)."
+            >
+              <ul className="character-completeness-list">
+                {completeness.fields.map((field) => (
+                  <li
+                    key={field.key}
+                    className={
+                      field.present
+                        ? "character-completeness-present"
+                        : "character-completeness-missing"
+                    }
+                  >
+                    <span aria-hidden="true">
+                      {field.present ? "✓" : "○"}
+                    </span>
+                    {field.label}
+                  </li>
+                ))}
+              </ul>
+            </Card>
 
             <section className="character-detail-grid">
               <Card
                 title="Mathematical Power"
                 description="The mathematical ability this hero embodies."
               >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "power",
-                    "No mathematical power has been documented yet.",
-                  )}
-                </p>
+                {powerSummary.hasContent ? (
+                  <>
+                    <p>{powerSummary.headline}</p>
+
+                    {powerSummary.abilities.length > 0 && (
+                      <ul className="character-ability-list">
+                        {powerSummary.abilities.map((ability) => (
+                          <li key={ability}>{ability}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  <p>{powerSummary.headline}</p>
+                )}
               </Card>
 
               <Card
@@ -187,9 +317,25 @@ export default function CharacterStudio({
                   {readText(
                     selectedCharacter,
                     "educational_mission",
-                    "No educational mission has been documented yet.",
+                    readText(
+                      selectedCharacter,
+                      "educationalMission",
+                      "No educational mission has been documented yet.",
+                    ),
                   )}
                 </p>
+
+                {readStringList(selectedCharacter, "teaching_objectives")
+                  .length > 0 && (
+                  <ul className="character-ability-list">
+                    {readStringList(
+                      selectedCharacter,
+                      "teaching_objectives",
+                    ).map((objective) => (
+                      <li key={objective}>{objective}</li>
+                    ))}
+                  </ul>
+                )}
               </Card>
 
               <Card
@@ -197,14 +343,11 @@ export default function CharacterStudio({
                 description="Traits that shape this hero's voice and behavior."
               >
                 <div className="character-trait-list">
-                  {readStringList(
-                    selectedCharacter,
-                    "personality",
-                  ).map((trait) => (
-                    <Badge key={trait}>
-                      {trait}
-                    </Badge>
-                  ))}
+                  {readStringList(selectedCharacter, "personality").map(
+                    (trait) => (
+                      <Badge key={trait}>{trait}</Badge>
+                    ),
+                  )}
                 </div>
               </Card>
 
@@ -222,15 +365,90 @@ export default function CharacterStudio({
               </Card>
             </section>
 
+            <Card
+              id="character-bonds"
+              title="Character Bonds"
+              description="Narrative dynamics this hero shares with the rest of the Canon -- authored directly on the character, distinct from the formal Canon graph below."
+              action={
+                <Badge tone="brand">{bonds.length} bonds</Badge>
+              }
+            >
+              {bonds.length === 0 ? (
+                <p className="character-empty-state">
+                  No character bonds authored yet.
+                </p>
+              ) : (
+                <ul className="character-bond-list">
+                  {bonds.map((bond) => (
+                    <li key={bond.characterId}>
+                      <RefChip entity={bond.character} />
+
+                      {bond.dynamic && <p>{bond.dynamic}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <div className="character-detail-grid character-participation-grid">
+              <Card
+                id="character-story-participation"
+                title="Story Participation"
+                description="Scenes that feature this hero (FEATURES_CHARACTER, resolved from the Canon graph)."
+                action={
+                  <Badge tone="brand">
+                    {storyAppearances.length} scenes
+                  </Badge>
+                }
+              >
+                {storyAppearances.length === 0 ? (
+                  <p className="character-empty-state">
+                    Not yet featured in any Scene.
+                  </p>
+                ) : (
+                  <div className="character-chip-list">
+                    {storyAppearances.map((scene) => (
+                      <RefChip key={scene.id} entity={scene} />
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card
+                id="character-lesson-participation"
+                title="Lesson Participation"
+                description="Lessons that reach this hero indirectly, through a Scene they already appear in (USES_SCENE -> FEATURES_CHARACTER)."
+                action={
+                  <Badge tone="brand">
+                    {lessonAppearances.length} lessons
+                  </Badge>
+                }
+              >
+                {lessonAppearances.length === 0 ? (
+                  <p className="character-empty-state">
+                    Not yet reached by any Lesson.
+                  </p>
+                ) : (
+                  <ul className="character-lesson-list">
+                    {lessonAppearances.map(({ lesson, scene }) => (
+                      <li key={lesson.id}>
+                        <RefChip entity={lesson} />
+                        <small>via {scene.name}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
+
             <div className="character-studio-section-heading">
               <h3>Animation Canon</h3>
 
               <p>
-                The performance bible for this hero:
-                walk cycle, expressions, gestures,
-                voice timing, entrance, transformation,
-                and effects -- the foundation for shorts
-                and longer-form animation.
+                The performance bible for this hero: walk cycle,
+                expressions, gestures, voice timing, entrance,
+                transformation, and effects -- the foundation for
+                shorts and longer-form animation.
               </p>
             </div>
 
@@ -292,18 +510,12 @@ export default function CharacterStudio({
                 description="Signature facial expressions and emotional beats."
               >
                 <div className="character-trait-list">
-                  {readStringList(
-                    selectedCharacter,
-                    "expressions",
-                  ).length > 0 ? (
+                  {readStringList(selectedCharacter, "expressions")
+                    .length > 0 ? (
                     readStringList(
                       selectedCharacter,
                       "expressions",
-                    ).map((item) => (
-                      <Badge key={item}>
-                        {item}
-                      </Badge>
-                    ))
+                    ).map((item) => <Badge key={item}>{item}</Badge>)
                   ) : (
                     <p>Not yet authored in the Canon.</p>
                   )}
@@ -315,18 +527,11 @@ export default function CharacterStudio({
                 description="Physical mannerisms that define this hero on screen."
               >
                 <div className="character-trait-list">
-                  {readStringList(
-                    selectedCharacter,
-                    "gestures",
-                  ).length > 0 ? (
-                    readStringList(
-                      selectedCharacter,
-                      "gestures",
-                    ).map((item) => (
-                      <Badge key={item}>
-                        {item}
-                      </Badge>
-                    ))
+                  {readStringList(selectedCharacter, "gestures")
+                    .length > 0 ? (
+                    readStringList(selectedCharacter, "gestures").map(
+                      (item) => <Badge key={item}>{item}</Badge>,
+                    )
                   ) : (
                     <p>Not yet authored in the Canon.</p>
                   )}
@@ -338,18 +543,12 @@ export default function CharacterStudio({
                 description="Effects that accompany this hero's mathematical power."
               >
                 <div className="character-trait-list">
-                  {readStringList(
-                    selectedCharacter,
-                    "visual_effects",
-                  ).length > 0 ? (
+                  {readStringList(selectedCharacter, "visual_effects")
+                    .length > 0 ? (
                     readStringList(
                       selectedCharacter,
                       "visual_effects",
-                    ).map((item) => (
-                      <Badge key={item}>
-                        {item}
-                      </Badge>
-                    ))
+                    ).map((item) => <Badge key={item}>{item}</Badge>)
                   ) : (
                     <p>Not yet authored in the Canon.</p>
                   )}
@@ -360,18 +559,14 @@ export default function CharacterStudio({
                 title="Catchphrases"
                 description="Lines this hero is known for."
               >
-                {readStringList(
-                  selectedCharacter,
-                  "catchphrases",
-                ).length > 0 ? (
+                {readStringList(selectedCharacter, "catchphrases")
+                  .length > 0 ? (
                   <ul className="character-catchphrase-list">
                     {readStringList(
                       selectedCharacter,
                       "catchphrases",
                     ).map((line) => (
-                      <li key={line}>
-                        &ldquo;{line}&rdquo;
-                      </li>
+                      <li key={line}>&ldquo;{line}&rdquo;</li>
                     ))}
                   </ul>
                 ) : (
@@ -381,13 +576,12 @@ export default function CharacterStudio({
             </section>
 
             <Card
+              id="character-relationship-galaxy"
               title="Hero Relationship Galaxy"
               description="Explore this hero's place in the living Numeria canon."
               action={
                 <Badge tone="brand">
-                  {neighborData?.relationships
-                    .length ?? 0}
-                  {" "}
+                  {neighborData?.relationships.length ?? 0}{" "}
                   relationships
                 </Badge>
               }
@@ -395,24 +589,13 @@ export default function CharacterStudio({
               {neighborsLoading ? (
                 <p>Loading hero graph...</p>
               ) : neighborsError ? (
-                <p className="inline-error">
-                  {neighborsError}
-                </p>
+                <p className="inline-error">{neighborsError}</p>
               ) : (
                 <RelationshipGraph
-                  selectedEntity={
-                    selectedCharacter
-                  }
-                  neighbors={
-                    neighborData?.neighbors ?? []
-                  }
-                  relationships={
-                    neighborData
-                      ?.relationships ?? []
-                  }
-                  onSelectEntity={
-                    selectEntity
-                  }
+                  selectedEntity={selectedCharacter}
+                  neighbors={neighborData?.neighbors ?? []}
+                  relationships={neighborData?.relationships ?? []}
+                  onSelectEntity={selectEntity}
                 />
               )}
             </Card>
@@ -422,11 +605,7 @@ export default function CharacterStudio({
             title="Forge the First Hero"
             description="Numeria is waiting for its next mathematical character."
           >
-            <Button
-              onClick={onCreateCharacter}
-            >
-              ✨ Forge Hero
-            </Button>
+            <Button onClick={onCreateCharacter}>✨ Forge Hero</Button>
           </Card>
         )}
       </main>

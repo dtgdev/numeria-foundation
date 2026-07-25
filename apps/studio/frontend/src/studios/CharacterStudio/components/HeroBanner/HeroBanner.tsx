@@ -1,29 +1,26 @@
 import type { CanonEntity } from "../../../../api";
 
-import {
-  Badge,
-  Button,
-} from "../../../../components/ui";
+import { Badge, Button } from "../../../../components/ui";
+import type { BadgeTone } from "../../../../components/ui";
+
+import type {
+  CompletenessResult,
+  PowerSummary,
+} from "../../characterProfile";
+import { readText } from "../../characterProfile";
 
 import "./HeroBanner.css";
 
 interface HeroBannerProps {
   character: CanonEntity;
+  completeness: CompletenessResult;
+  powerSummary: PowerSummary;
+  bondCount: number;
+  canonRelationshipCount: number;
+  storyCount: number;
+  lessonCount: number;
   onAddRelationship: () => void;
   onForgeHero: () => void;
-}
-
-function readText(
-  character: CanonEntity,
-  key: string,
-  fallback: string,
-): string {
-  const value = character.data[key];
-
-  return typeof value === "string" &&
-    value.trim()
-    ? value.trim()
-    : fallback;
 }
 
 function getInitials(name: string): string {
@@ -37,22 +34,35 @@ function getInitials(name: string): string {
   return initials || "N";
 }
 
+function completenessTone(
+  authoredCount: number,
+  totalCount: number,
+): BadgeTone {
+  if (authoredCount === totalCount) {
+    return "success";
+  }
+
+  if (authoredCount === 0) {
+    return "danger";
+  }
+
+  return "warning";
+}
+
 export default function HeroBanner({
   character,
+  completeness,
+  powerSummary,
+  bondCount,
+  canonRelationshipCount,
+  storyCount,
+  lessonCount,
   onAddRelationship,
   onForgeHero,
 }: HeroBannerProps) {
-  const role = readText(
-    character,
-    "role",
-    "Canon Hero",
-  );
+  const role = readText(character, "role", "Canon Hero");
 
-  const nickname = readText(
-    character,
-    "nickname",
-    "",
-  );
+  const nickname = readText(character, "nickname", "");
 
   const summary = readText(
     character,
@@ -72,17 +82,13 @@ export default function HeroBanner({
     "Canon Blue and Delta Silver",
   );
 
-  const portraitPath = readText(
-    character,
-    "portrait_path",
-    "",
-  );
+  const portraitPath = readText(character, "portrait_path", "");
+
+  const { authoredCount, totalCount } = completeness;
 
   return (
     <section className="hero-forge-banner">
-      <div className="hero-forge-background-symbol">
-        Δ
-      </div>
+      <div className="hero-forge-background-symbol">Δ</div>
 
       <div className="hero-forge-portrait-column">
         <div className="hero-forge-portrait-frame">
@@ -100,47 +106,48 @@ export default function HeroBanner({
               className="hero-forge-portrait-placeholder"
               aria-label={`${character.name} portrait placeholder`}
             >
-              <span>
-                {getInitials(character.name)}
-              </span>
+              <span>{getInitials(character.name)}</span>
             </div>
           )}
 
-          <span className="hero-forge-status">
-            Canon
+          <span
+            className="hero-forge-status"
+            title={
+              authoredCount === totalCount
+                ? "Every profile field is authored."
+                : `Missing: ${completeness.fields
+                    .filter((field) => !field.present)
+                    .map((field) => field.label)
+                    .join(", ")}`
+            }
+          >
+            <Badge tone={completenessTone(authoredCount, totalCount)}>
+              {authoredCount}/{totalCount} authored
+            </Badge>
           </span>
         </div>
 
-        <p className="hero-forge-color-theme">
-          {colorTheme}
-        </p>
+        <p className="hero-forge-color-theme">{colorTheme}</p>
       </div>
 
       <div className="hero-forge-content">
         <div className="hero-forge-labels">
-          <Badge tone="brand">
-            {role}
-          </Badge>
-
-          <Badge tone="success">
-            Living Canon
-          </Badge>
+          <Badge tone="brand">{role}</Badge>
+          <Badge tone="success">Living Canon</Badge>
         </div>
 
         <h2>{character.name}</h2>
 
         {nickname && (
-          <p className="hero-forge-nickname">
-            “{nickname}”
-          </p>
+          <p className="hero-forge-nickname">“{nickname}”</p>
         )}
 
-        <blockquote>
-          “{signatureQuote}”
-        </blockquote>
+        <blockquote>“{signatureQuote}”</blockquote>
 
-        <p className="hero-forge-summary">
-          {summary}
+        <p className="hero-forge-summary">{summary}</p>
+
+        <p className="hero-forge-power-headline">
+          <strong>Power:</strong> {powerSummary.headline}
         </p>
 
         <div className="hero-forge-actions">
@@ -148,13 +155,38 @@ export default function HeroBanner({
             + Forge Relationship
           </Button>
 
-          <Button
-            variant="secondary"
-            onClick={onForgeHero}
-          >
+          <Button variant="secondary" onClick={onForgeHero}>
             ✨ Forge Another Hero
           </Button>
         </div>
+      </div>
+
+      <div className="hero-forge-stats">
+        <a className="hero-forge-stat" href="#character-bonds">
+          <strong>{bondCount}</strong>
+          <span>Character Bonds</span>
+        </a>
+
+        <a
+          className="hero-forge-stat"
+          href="#character-relationship-galaxy"
+        >
+          <strong>{canonRelationshipCount}</strong>
+          <span>Canon Relationships</span>
+        </a>
+
+        <a className="hero-forge-stat" href="#character-story-participation">
+          <strong>{storyCount}</strong>
+          <span>Story Appearances</span>
+        </a>
+
+        <a
+          className="hero-forge-stat"
+          href="#character-lesson-participation"
+        >
+          <strong>{lessonCount}</strong>
+          <span>Lesson Appearances</span>
+        </a>
       </div>
     </section>
   );

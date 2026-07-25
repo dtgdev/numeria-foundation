@@ -46,6 +46,7 @@ export default function StudioRouter({
         <CharacterStudio
           onCreateCharacter={onCreateCharacter}
           onAddRelationship={onAddRelationship}
+          onOpenEntity={onOpenEntity}
         />
       );
 
