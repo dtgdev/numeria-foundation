@@ -1,0 +1,36 @@
+id: NUM-VOICE-000001
+name: Detective Derivative -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: detective-derivative-signature-line
+
+character:
+  id: NUM-CHR-000001
+
+approval_status: approved
+line_slot: true
+
+script: >
+  Every change leaves a slope behind. Zoom in close enough, and the
+  truth goes straight.
+
+fallback_text: Every change leaves a slope behind.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Detective Derivative --
+  `approval_status: approved` (this line's script and provenance have
+  been reviewed) but no audio file exists yet, the same "Canon
+  foundation, not generation itself" gap Artwork's `image_path`
+  documented at v0.52.0. The Hero's "Hear" control reads
+  `fallback_text` instead until real audio is generated or recorded --
+  approved doesn't mean audio exists, it means this record is ready to
+  be treated as the character's live voice line, in whichever form it
+  currently has (text today, audio later).

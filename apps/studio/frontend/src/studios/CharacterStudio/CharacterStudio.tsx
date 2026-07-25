@@ -22,12 +22,15 @@ import {
   computePowerSummary,
   getCharacterArtworks,
   getCharacterBonds,
+  getCharacterVoiceLines,
   getLessonAppearances,
   getPrimaryBook,
   getStoryAppearances,
   readStringList,
   readText,
+  readVoiceProfile,
   resolvePortraitArtwork,
+  resolvePrimaryVoiceLine,
 } from "./characterProfile";
 
 import "./CharacterStudio.css";
@@ -198,6 +201,33 @@ export default function CharacterStudio({
     [artworks],
   );
 
+  // v0.61.0 -- "Character Voice Canon": HAS_VOICE_LINE (Character ->
+  // VoiceLine, outgoing) is the same 1-hop shape as HAS_ARTWORK above,
+  // resolvable from the character's own `neighborData`. `voiceProfile`
+  // (the `voice:` block) is a plain field read, no relationship hop
+  // needed at all.
+  const voiceProfile = useMemo(
+    () => (selectedCharacter ? readVoiceProfile(selectedCharacter) : null),
+    [selectedCharacter],
+  );
+
+  const voiceLines = useMemo(() => {
+    if (!selectedCharacter || !neighborData) {
+      return [];
+    }
+
+    return getCharacterVoiceLines(
+      selectedCharacter.id,
+      neighborData.relationships,
+      neighborData.neighbors,
+    );
+  }, [selectedCharacter, neighborData]);
+
+  const primaryVoiceLine = useMemo(
+    () => resolvePrimaryVoiceLine(voiceLines),
+    [voiceLines],
+  );
+
   function openRef(entity: CanonEntity) {
     onOpenEntity?.(toNumeriaEntity(entity));
   }
@@ -315,6 +345,8 @@ export default function CharacterStudio({
               animationCompleteness={animationCompleteness}
               primaryBook={primaryBook}
               portraitArtwork={portraitArtwork}
+              voiceProfile={voiceProfile}
+              primaryVoiceLine={primaryVoiceLine}
               onAddRelationship={onAddRelationship}
               onForgeHero={onCreateCharacter}
             />

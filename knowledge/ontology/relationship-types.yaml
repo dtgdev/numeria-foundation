@@ -286,3 +286,12 @@ relationship_types:
     source: Character
     target: Artwork
     category: production
+
+  # v0.61.0 -- "Character Voice Canon": Character -> VoiceLine, the
+  # audio-asset counterpart to HAS_ARTWORK above -- same dual-modeled
+  # shape (VoiceLine also carries an embedded `character: {id: ...}`
+  # pointer field, so VoiceValidator can check the two agree).
+  HAS_VOICE_LINE:
+    source: Character
+    target: VoiceLine
+    category: production

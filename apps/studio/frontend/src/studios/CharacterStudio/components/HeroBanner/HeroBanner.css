@@ -96,6 +96,58 @@
   line-height: var(--numeria-line-height-snug);
 }
 
+/* v0.61.0 -- "Character Voice Canon". A small, quiet control -- a
+ * "whisper, not a block of color" (the same nav-indicator reasoning
+ * v0.56 established): a hairline-border pill, muted text, and the
+ * character accent shows up only as a tiny play-glyph tint, never as
+ * a filled background. */
+.hero-forge-hear {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-3);
+}
+
+.hero-forge-hear-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast),
+    color var(--numeria-transition-fast);
+}
+
+.hero-forge-hear-control:hover {
+  border-color: var(--character-accent);
+  color: var(--numeria-text-primary);
+}
+
+.hero-forge-hear-control .numeria-icon {
+  color: var(--character-accent);
+}
+
+.hero-forge-hear-fallback {
+  max-width: 460px;
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-sm);
+  font-style: italic;
+  line-height: var(--numeria-line-height-snug);
+  text-align: center;
+}
+
 .hero-forge-portrait-frame {
   position: relative;
   z-index: 1;

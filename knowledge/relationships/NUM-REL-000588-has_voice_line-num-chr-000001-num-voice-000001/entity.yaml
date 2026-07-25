@@ -1,0 +1,17 @@
+id: NUM-REL-000588
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+target:
+  id: NUM-VOICE-000001
+  type: VoiceLine
+  name: Detective Derivative -- Signature Line
+
+description: >
+  Detective Derivative's signature-line voice record.

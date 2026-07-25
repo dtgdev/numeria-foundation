@@ -1,0 +1,66 @@
+# {{ entity.title }} — Voice Line Record
+
+## Identity
+
+- **ID:** `{{ entity.id }}`
+- **Slug:** `{{ entity.slug }}`
+- **Approval status:** {{ entity.approval_status }}
+- **Line slot:** {{ "Yes -- this is the character's live voice line" if entity.line_slot else "No" }}
+
+{% if entity.character is defined and entity.character %}
+## Character
+
+{{ entity.character.name }} (`{{ entity.character.id }}`)
+{% else %}
+## Character
+
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+{% if entity.script %}
+## Script
+
+{{ entity.script }}
+{% endif %}
+
+{% if entity.fallback_text %}
+## Fallback Text
+
+{{ entity.fallback_text }}
+{% endif %}
+
+{% if entity.provenance %}
+## Provenance
+
+{% for key, value in entity.provenance.items() %}
+- **{{ key }}:** {{ value }}
+{% endfor %}
+{% else %}
+## Provenance
+
+_Hand-authored; no provenance recorded._
+{% endif %}
+
+{% if entity.supersedes %}
+## Version History
+
+Supersedes `{{ entity.supersedes.id if entity.supersedes is mapping else entity.supersedes }}`.
+{% endif %}
+
+{% if entity.audio_path %}
+## Audio
+
+`{{ entity.audio_path }}`
+{% else %}
+## Audio
+
+_No audio file generated or recorded yet -- this release is the Canon
+foundation, not audio generation itself. The Hero's "Hear" control
+falls back to Fallback Text above until one exists._
+{% endif %}
+
+{% if entity.notes %}
+## Notes
+
+{{ entity.notes }}
+{% endif %}

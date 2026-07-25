@@ -164,3 +164,56 @@ _Not yet authored in the Canon._
 _No approved or draft artwork recorded in the Canon yet -- this
 character's visual identity still falls back to initials in Studio._
 {% endif %}
+
+{% set has_voice = entity.voice is defined and entity.voice %}
+{% if has_voice %}
+## Voice Identity
+
+{% if entity.voice.archetype %}
+- **Archetype:** {{ entity.voice.archetype }}
+{% endif %}
+{% if entity.voice.age_impression %}
+- **Age impression:** {{ entity.voice.age_impression }}
+{% endif %}
+{% if entity.voice.energy %}
+- **Energy:** {{ entity.voice.energy }}
+{% endif %}
+{% if entity.voice.pace %}
+- **Pace:** {{ entity.voice.pace }}
+{% endif %}
+{% if entity.voice.warmth %}
+- **Warmth:** {{ entity.voice.warmth }}
+{% endif %}
+
+{% if entity.voice.signature_line %}
+### Signature Line
+
+"{{ entity.voice.signature_line }}"
+{% endif %}
+
+{% if entity.voice.pronunciation_notes %}
+### Pronunciation Notes
+
+{% for note in entity.voice.pronunciation_notes %}
+- {{ note }}
+{% endfor %}
+{% endif %}
+
+{% if entity.voice.sample_script %}
+### Sample Script
+
+{{ entity.voice.sample_script }}
+{% endif %}
+{% endif %}
+
+## Voice Lines
+
+{% if entity.voice_lines is defined and entity.voice_lines %}
+{% for voice_line in entity.voice_lines %}
+- {{ "\u2605 " if voice_line.line_slot else "" }}{{ voice_line.name }} (`{{ voice_line.id }}`) -- {{ voice_line.approval_status or "draft" }}{{ " -- live voice line" if voice_line.line_slot else "" }}
+{% endfor %}
+{% else %}
+_No approved or draft voice line recorded in the Canon yet -- see
+Voice Identity above for the structured `voice:` block this character
+already has, if any._
+{% endif %}

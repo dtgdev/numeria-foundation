@@ -44,7 +44,8 @@ export type IconName =
   | "gestures"
   | "effects"
   | "catchphrases"
-  | "expressions";
+  | "expressions"
+  | "play";
 
 interface IconProps extends Omit<SVGAttributes<SVGSVGElement>, "name"> {
   name: IconName;
@@ -224,6 +225,12 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
 const SPARKLE_PATH =
   "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z";
 
+/** `play` is also a filled glyph, same reasoning as `sparkle` -- a
+ * stroked triangle reads as an empty outline at 14-16px, not a
+ * recognizable play button. v0.61.0 -- "Character Voice Canon", for
+ * the Hero's "Hear {name}" control. */
+const PLAY_PATH = "M7 4.5v15l13 -7.5Z";
+
 export default function Icon({
   name,
   size = 18,
@@ -233,7 +240,7 @@ export default function Icon({
 }: IconProps) {
   const classes = ["numeria-icon", className].filter(Boolean).join(" ");
 
-  if (name === "sparkle") {
+  if (name === "sparkle" || name === "play") {
     return (
       <svg
         width={size}
@@ -244,7 +251,7 @@ export default function Icon({
         aria-hidden="true"
         {...props}
       >
-        <path d={SPARKLE_PATH} />
+        <path d={name === "sparkle" ? SPARKLE_PATH : PLAY_PATH} />
       </svg>
     );
   }

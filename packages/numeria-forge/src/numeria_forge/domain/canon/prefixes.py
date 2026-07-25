@@ -54,6 +54,13 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # record, not a story object, so it needs its own prefix rather
     # than colliding with the existing one.
     "Artwork": "NUM-ARTWORK",
+    # v0.61.0 -- "Character Voice Canon": one record per spoken audio
+    # line for a character (prerecorded or generated), the audio-asset
+    # counterpart to Artwork -- same production/approval-tracking shape,
+    # distinct from Artwork because a voice line is heard, not seen, and
+    # will eventually carry its own provenance (recorded-by/generated-by)
+    # rather than an image generator's metadata.
+    "VoiceLine": "NUM-VOICE",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -186,6 +193,26 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "slug",
         "character",
         "category",
+        "approval_status",
+    ),
+    # v0.61.0 -- "Character Voice Canon". Brand-new type, so (same as
+    # Artwork/Realm/Shot/Page/Asset/Sequence) it requires `slug` from
+    # day one. `character` is the pointer back to the Character this
+    # line belongs to, same lightweight shape as Artwork's `character`.
+    # `approval_status` (draft/approved) mirrors Artwork's field
+    # exactly -- whether *this specific line* is ready to be played as
+    # the character's voice, not whether the record itself is canon.
+    # No `category` requirement (unlike Artwork's six-way enum): v1 of
+    # this Canon models one voice-line record per script, not multiple
+    # categories of recording.
+    "VoiceLine": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "character",
         "approval_status",
     ),
 }

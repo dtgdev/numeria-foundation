@@ -360,6 +360,124 @@ export function resolvePortraitArtwork(
   );
 }
 
+export interface CharacterVoiceProfile {
+  archetype: string;
+  ageImpression: string;
+  energy: string;
+  pace: string;
+  warmth: string;
+  signatureLine: string;
+  pronunciationNotes: string[];
+  sampleScript: string;
+}
+
+/** This character's `voice:` block -- v0.61.0 ("Character Voice
+ * Canon"). Unlike every other profile field on this page, `voice` is
+ * a nested object rather than a flat string/list, so it isn't read
+ * with `readText`/`readStringList` directly -- this pulls the block
+ * out once and normalizes every sub-field the same defensive way
+ * those helpers do (missing block, or a block missing individual
+ * keys, both degrade to empty strings/lists rather than throwing).
+ * Returns `null` when the character has no `voice:` block at all, so
+ * call sites can distinguish "no voice identity authored yet" from
+ * "authored but some fields are blank". */
+export function readVoiceProfile(
+  entity: CanonEntity,
+): CharacterVoiceProfile | null {
+  const raw = entity.data.voice;
+
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+
+  const voice = raw as Record<string, unknown>;
+
+  const text = (key: string): string => {
+    const value = voice[key];
+    return typeof value === "string" && value.trim() ? value.trim() : "";
+  };
+
+  const notes = Array.isArray(voice.pronunciation_notes)
+    ? voice.pronunciation_notes.filter(
+        (item): item is string =>
+          typeof item === "string" && Boolean(item.trim()),
+      )
+    : [];
+
+  return {
+    archetype: text("archetype"),
+    ageImpression: text("age_impression"),
+    energy: text("energy"),
+    pace: text("pace"),
+    warmth: text("warmth"),
+    signatureLine: text("signature_line"),
+    pronunciationNotes: notes,
+    sampleScript: text("sample_script"),
+  };
+}
+
+export interface CharacterVoiceLineSummary {
+  entity: CanonEntity;
+  approvalStatus: string;
+  lineSlot: boolean;
+  script: string;
+  fallbackText: string;
+  audioPath: string;
+}
+
+/** This character's VoiceLine records -- v0.61.0 ("Character Voice
+ * Canon"), the audio-asset counterpart to `getCharacterArtworks`
+ * above, same `HAS_VOICE_LINE` (Character -> VoiceLine, outgoing)
+ * 1-hop shape as `HAS_ARTWORK`. Sorted by id for the same stable
+ * display order the compiler's `_entity_view` Character branch
+ * already resolves for `CHARACTER_CARD.md`'s "Voice Lines" section. */
+export function getCharacterVoiceLines(
+  characterId: string,
+  neighborRelationships: CanonRelationship[],
+  neighborEntities: CanonEntity[],
+): CharacterVoiceLineSummary[] {
+  const voiceLineIds = new Set(
+    neighborRelationships
+      .filter(
+        (relationship) =>
+          relationship.type === "HAS_VOICE_LINE" &&
+          relationship.source === characterId,
+      )
+      .map((relationship) => relationship.target),
+  );
+
+  return neighborEntities
+    .filter(
+      (entity) => entity.type === "VoiceLine" && voiceLineIds.has(entity.id),
+    )
+    .map((entity) => ({
+      entity,
+      approvalStatus: readText(entity, "approval_status", "draft"),
+      lineSlot: Boolean(entity.data.line_slot),
+      script: readText(entity, "script", ""),
+      fallbackText: readText(entity, "fallback_text", ""),
+      audioPath: readText(entity, "audio_path", ""),
+    }))
+    .sort((a, b) => a.entity.id.localeCompare(b.entity.id));
+}
+
+/** The one VoiceLine record (if any) that should resolve as this
+ * character's live "Hear {name}" line: `line_slot: true` AND
+ * `approval_status: approved` -- mirrors `resolvePortraitArtwork`'s
+ * exact reasoning, including the same "first by sorted id wins if
+ * validation was skipped" fallback (`VoiceValidator`'s
+ * ambiguous-line-slot check is the thing that should prevent more
+ * than one match from ever reaching real content). */
+export function resolvePrimaryVoiceLine(
+  voiceLines: CharacterVoiceLineSummary[],
+): CharacterVoiceLineSummary | null {
+  return (
+    voiceLines.find(
+      (line) => line.lineSlot && line.approvalStatus === "approved",
+    ) ?? null
+  );
+}
+
 export interface LessonAppearance {
   lesson: CanonEntity;
   scene: CanonEntity;

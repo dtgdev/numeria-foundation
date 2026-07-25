@@ -905,3 +905,44 @@ that round comes, not implemented now -- the single shared gem stays
 as the interim placeholder for all characters.
 
 Verified: `tsc -b` clean (exit 0).
+
+## v0.61.0 -- the "Hear {name}" control
+
+Character Voice Canon (see `docs/architecture/VOICE_CANON.md`) added a
+new Hero surface: a small control beneath the signature-quote
+blockquote that plays or reveals a character's voice line.
+
+**Visual treatment.** A hairline-border pill (`--numeria-border`,
+`--numeria-radius-pill`), muted secondary text
+(`--numeria-text-secondary`), and a small filled play glyph tinted
+with the character's own accent -- the same "whisper, not a block of
+color" restraint the nav active-indicator (v0.56) and the casting-card
+selection dot (v0.60.1) both already established for this app. On
+hover, the border and text pick up the character accent and primary
+text color respectively; the background never fills. No new color
+tokens were introduced -- this control is composed entirely from
+existing surface/border/text/accent tokens.
+
+**Three-state behavior, not a single click handler.** Real `<audio>`
+playback when an approved, line-slotted VoiceLine has a non-empty
+`audio_path`; a click-to-reveal italic text fallback (the VoiceLine's
+`fallback_text`, or the Character's own `voice.signature_line` if no
+VoiceLine record exists yet) when there's voice content but no audio;
+and the control simply doesn't render at all when a character has
+neither. That last state is a deliberate difference from the Artwork
+Gallery pattern (which always renders, with its own "no records yet"
+empty-state copy, because it's a whole section) -- a single small Hero
+control has no honest empty state worth the visual weight of always
+showing it.
+
+**New icon.** `Icon.tsx` gained `"play"`, a filled triangle glyph
+following the same "filled reads crisper than stroked at 10-16px"
+reasoning `sparkle` already established, rather than adding another
+stroked-line primitive to `STROKE_PATHS` that would look like a hollow
+outline at this control's small size.
+
+Verified: `tsc -b` clean (exit 0). Confirmed via grep that every new
+prop (`voiceProfile`, `primaryVoiceLine`), every new className
+(`hero-forge-hear`, `hero-forge-hear-control`,
+`hero-forge-hear-fallback`), and the new `"play"` icon name each have
+exactly the producer/consumer pairs intended.

@@ -61,6 +61,20 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.61.0 -- Character Voice Canon. One record per spoken audio
+    # line for a character (prerecorded or generated), the audio-asset
+    # counterpart to Artwork above -- approved vs. draft, with script/
+    # provenance and version/supersedes -- see
+    # docs/architecture/VOICE_CANON.md.
+    registry.register(
+        ArtifactDefinition(
+            name="voice_line_record",
+            template="concept/VOICE_LINE_RECORD.md.j2",
+            media_type="text/markdown",
+            default_destination="VOICE_LINE_RECORD.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

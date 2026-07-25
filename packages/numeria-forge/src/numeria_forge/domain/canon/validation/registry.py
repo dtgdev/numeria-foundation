@@ -204,6 +204,7 @@ def build_default_registry() -> CanonValidatorRegistry:
         LoadIntegrityValidator,
     )
     from numeria_forge.domain.canon.validation.artwork import ArtworkValidator
+    from numeria_forge.domain.canon.validation.voice import VoiceValidator
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
@@ -340,6 +341,21 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Artwork",
             category="creative",
             factory=ArtworkValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.61.0 -- "Character Voice Canon". Same opt-in reasoning as
+    # Artwork above -- today only Detective Derivative has any Voice
+    # Canon content at all, so a missing edge or an unapproved line
+    # slot can't be build-blocking. Promote once Voice content covers
+    # more than a handful of characters.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.voice.orphaned",
+            name="Voice",
+            category="creative",
+            factory=VoiceValidator,
             default_enabled=False,
         )
     )

@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import type { CanonEntity } from "../../../../api";
@@ -11,6 +12,8 @@ import { getEntityAccent } from "../../../../theme/characterAccent";
 
 import type {
   CharacterArtworkSummary,
+  CharacterVoiceLineSummary,
+  CharacterVoiceProfile,
   CompletenessResult,
   PowerSummary,
   PrimaryBook,
@@ -30,6 +33,8 @@ interface HeroBannerProps {
   animationCompleteness: CompletenessResult;
   primaryBook: PrimaryBook | null;
   portraitArtwork: CharacterArtworkSummary | null;
+  voiceProfile: CharacterVoiceProfile | null;
+  primaryVoiceLine: CharacterVoiceLineSummary | null;
   onAddRelationship: () => void;
   onForgeHero: () => void;
 }
@@ -75,6 +80,17 @@ function completenessTone(
  * warning (Integral Gold). Hero itself is still character-colored --
  * only the thing that's literally labeled "Progress" moved back to
  * emotional/semantic tones.
+ *
+ * v0.61.0 -- "Character Voice Canon". A small, quiet "Hear {name}"
+ * control beneath the signature quote -- real `<audio>` playback if
+ * an approved, line-slotted VoiceLine has an `audio_path`; otherwise
+ * a click reveals the character's fallback text (the VoiceLine's own
+ * `fallback_text`, or the `voice.signature_line` if no VoiceLine
+ * record exists yet) in place, rather than silently doing nothing.
+ * Unlike the Artwork Gallery stat (which always renders, even at
+ * zero records), this control doesn't render at all for a character
+ * with no voice content of any kind -- there's nothing honest to
+ * show yet, not even a pending state.
  */
 export default function HeroBanner({
   character,
@@ -87,6 +103,8 @@ export default function HeroBanner({
   animationCompleteness,
   primaryBook,
   portraitArtwork,
+  voiceProfile,
+  primaryVoiceLine,
   onAddRelationship,
   onForgeHero,
 }: HeroBannerProps) {
@@ -128,6 +146,31 @@ export default function HeroBanner({
     (portraitArtwork && portraitArtwork.imagePath) ||
     readText(character, "portrait_path", "");
 
+  // v0.61.0 -- "Character Voice Canon". `hasAudio` gates real
+  // `<audio>` playback; otherwise the control's fallback text is the
+  // VoiceLine's own `fallback_text` if one exists, or the raw
+  // `voice.signature_line` if only the Character's `voice:` block
+  // has been authored (no VoiceLine record yet). `hasVoiceContent`
+  // being false hides the control entirely -- there's nothing
+  // honest to surface.
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [voiceRevealed, setVoiceRevealed] = useState(false);
+
+  const hasAudio = Boolean(primaryVoiceLine?.audioPath);
+  const voiceFallbackText =
+    primaryVoiceLine?.fallbackText || voiceProfile?.signatureLine || "";
+  const hasVoiceContent = hasAudio || Boolean(voiceFallbackText);
+
+  function handleHear() {
+    if (hasAudio && audioRef.current) {
+      audioRef.current.currentTime = 0;
+      void audioRef.current.play();
+      return;
+    }
+
+    setVoiceRevealed((previous) => !previous);
+  }
+
   const { authoredCount, totalCount } = completeness;
 
   const accent = getEntityAccent(character);
@@ -163,6 +206,30 @@ export default function HeroBanner({
         )}
 
         <blockquote>“{signatureQuote}”</blockquote>
+
+        {hasVoiceContent && (
+          <div className="hero-forge-hear">
+            <button
+              type="button"
+              className="hero-forge-hear-control"
+              onClick={handleHear}
+              aria-expanded={hasAudio ? undefined : voiceRevealed}
+            >
+              <Icon name="play" size={10} />
+              Hear {character.name}
+            </button>
+
+            {!hasAudio && voiceRevealed && (
+              <p className="hero-forge-hear-fallback">
+                “{voiceFallbackText}”
+              </p>
+            )}
+
+            {hasAudio && (
+              <audio ref={audioRef} src={primaryVoiceLine?.audioPath} preload="none" />
+            )}
+          </div>
+        )}
       </div>
 
       <div className="hero-forge-portrait-frame">

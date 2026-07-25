@@ -129,3 +129,22 @@ visual_effects:
   - A curve straightening into a glowing slope line as he zooms in.
   - Faint motion-trail afterimages when he moves in quick bursts.
   - A soft blue glow pulsing from his pocket watch when timing a change.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, so an
+# eventual AI-conversation layer (or, today, the Hero's "Hear" control)
+# has real, authored parameters to draw from instead of inventing a
+# voice on the fly. `signature_line` deliberately reuses the same line
+# already added to `signature_quote` above and the first entry of
+# `catchphrases` -- one canonical line for this character, not three
+# different ones competing across the Canon.
+voice:
+  archetype: curious noir detective
+  age_impression: young adult
+  energy: focused and quick
+  pace: clipped with deliberate pauses
+  warmth: encouraging
+  signature_line: Every change leaves a slope behind.
+  pronunciation_notes: []
+  sample_script: >
+    Every change leaves a slope behind.
+    Zoom in close enough, and the truth goes straight.

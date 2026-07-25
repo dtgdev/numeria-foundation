@@ -97,6 +97,8 @@ EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "Sequence": ("production_element",),
     # v0.52.0 -- "Artwork Pipeline Foundation".
     "Artwork": ("artwork_record",),
+    # v0.61.0 -- "Character Voice Canon".
+    "VoiceLine": ("voice_line_record",),
 }
 
 
@@ -158,6 +160,7 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
 
     if entity.type == "Character":
         artworks: tuple = ()
+        voice_lines: tuple = ()
 
         if query is not None:
             artworks = tuple(
@@ -173,6 +176,28 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                         for artwork in query.related(entity.id, "HAS_ARTWORK")
                     ),
                     key=lambda a: a["id"],
+                )
+            )
+            # v0.61.0 -- "Character Voice Canon": this character's
+            # voice-line gallery, resolved via HAS_VOICE_LINE the same
+            # way `artworks` resolves via HAS_ARTWORK just above --
+            # same 1-hop, same sort-by-id determinism (Compiler Law
+            # #1).
+            voice_lines = tuple(
+                sorted(
+                    (
+                        {
+                            "id": voice_line.id,
+                            "name": voice_line.get("name") or voice_line.id,
+                            "approval_status": voice_line.get("approval_status")
+                            or "",
+                            "line_slot": bool(voice_line.get("line_slot")),
+                        }
+                        for voice_line in query.related(
+                            entity.id, "HAS_VOICE_LINE"
+                        )
+                    ),
+                    key=lambda v: v["id"],
                 )
             )
 
@@ -209,6 +234,16 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 # convention Sequence's `shots` resolution already
                 # follows for its own graph-resolved list.
                 "artworks": artworks,
+                # v0.61.0 -- "Character Voice Canon": the structured
+                # `voice:` identity block (archetype/age_impression/
+                # energy/pace/warmth/signature_line/
+                # pronunciation_notes/sample_script), same
+                # merge-in-as-is convention `personality` already
+                # follows -- an empty dict for the 18 characters that
+                # don't have one yet, never omitted, so template
+                # rendering never raises on `StrictUndefined`.
+                "voice": entity.get("voice") or {},
+                "voice_lines": voice_lines,
             }
         )
 
@@ -411,6 +446,40 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 "generation_metadata": entity.get("generation_metadata") or {},
                 "supersedes": entity.get("supersedes"),
                 "image_path": (entity.get("image_path") or "").strip(),
+                "notes": (entity.get("notes") or "").strip(),
+            }
+        )
+
+    # v0.61.0 -- "Character Voice Canon": the per-record view a
+    # rendered `voice_line_record` artifact needs -- mirrors the
+    # `Artwork` branch immediately above field-for-field (same
+    # incoming-edge character resolution, same "default to empty/
+    # draft rather than omit" convention), since `VoiceLine` is the
+    # audio-asset counterpart to `Artwork` and gets its own record
+    # template the same way.
+    if entity.type == "VoiceLine":
+        character_ref = None
+
+        if query is not None:
+            characters = query.related(
+                entity.id, "HAS_VOICE_LINE", direction="incoming"
+            )
+            if characters:
+                character_ref = {
+                    "id": characters[0].id,
+                    "name": characters[0].get("name") or characters[0].id,
+                }
+
+        view.update(
+            {
+                "character": character_ref,
+                "approval_status": entity.get("approval_status") or "draft",
+                "line_slot": bool(entity.get("line_slot")),
+                "script": (entity.get("script") or "").strip(),
+                "fallback_text": (entity.get("fallback_text") or "").strip(),
+                "provenance": entity.get("provenance") or {},
+                "supersedes": entity.get("supersedes"),
+                "audio_path": (entity.get("audio_path") or "").strip(),
                 "notes": (entity.get("notes") or "").strip(),
             }
         )
