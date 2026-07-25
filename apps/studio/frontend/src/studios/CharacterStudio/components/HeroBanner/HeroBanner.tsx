@@ -118,11 +118,50 @@ export default function HeroBanner({
               alt={`${character.name} portrait`}
             />
           ) : (
+            // v0.52.1 -- a deliberate "Portrait Pending" card, not a
+            // silent initials fallback: no real character has an
+            // approved portrait image yet (the Artwork Pipeline
+            // Foundation is the Canon-first foundation, not image
+            // generation itself), so this state is the *normal* case
+            // today, not a degraded one -- it should read as
+            // intentional, not unfinished.
             <div
-              className="hero-forge-portrait-placeholder"
-              aria-label={`${character.name} portrait placeholder`}
+              className="hero-forge-portrait-pending"
+              aria-label={`${character.name} portrait pending`}
             >
-              <span>{getInitials(character.name)}</span>
+              <span className="hero-forge-portrait-pending-initials">
+                {getInitials(character.name)}
+              </span>
+
+              <p className="hero-forge-portrait-pending-eyebrow">
+                Artwork Pipeline Active
+              </p>
+
+              <p className="hero-forge-portrait-pending-title">
+                Portrait Coming Soon
+              </p>
+
+              <dl className="hero-forge-portrait-pending-facts">
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    {portraitArtwork
+                      ? "Approved -- Art Pending"
+                      : "Waiting for Approved Portrait"}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt>Records</dt>
+                  <dd>
+                    {artworkCount > 0
+                      ? `${artworkCount} Artwork Record${
+                          artworkCount === 1 ? "" : "s"
+                        }`
+                      : "No Artwork Yet"}
+                  </dd>
+                </div>
+              </dl>
             </div>
           )}
 
@@ -144,14 +183,6 @@ export default function HeroBanner({
         </div>
 
         <p className="hero-forge-color-theme">{colorTheme}</p>
-
-        {!portraitPath && (
-          <p className="hero-forge-artwork-status">
-            {portraitArtwork
-              ? `Portrait approved (${portraitArtwork.entity.name}) -- artwork pending`
-              : "No approved portrait artwork yet"}
-          </p>
-        )}
       </div>
 
       <div className="hero-forge-content">

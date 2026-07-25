@@ -78,6 +78,28 @@ export function getSummary(): Promise<CanonSummary> {
   return getJson<CanonSummary>("/api/graph/summary");
 }
 
+/** POST /api/graph/refresh -- forces the backend's in-memory Canon
+ * graph (an `lru_cache(maxsize=1)` in `GraphService`, populated once
+ * per process and otherwise only invalidated by Studio's own creator/
+ * write endpoints) to re-parse every `knowledge/**\/entity.yaml` from
+ * disk. Needed because most of this project's real Canon content is
+ * authored by directly editing YAML (not through a Studio creator
+ * dialog) -- content added that way is invisible to a running Studio
+ * session until this is called, or the backend process restarts. */
+export function refreshGraph(): Promise<CanonSummary> {
+  return fetch(`${API_BASE_URL}/api/graph/refresh`, {
+    method: "POST",
+  }).then((response) => {
+    if (!response.ok) {
+      throw new Error(
+        `Request failed: ${response.status} ${response.statusText}`,
+      );
+    }
+
+    return response.json() as Promise<CanonSummary>;
+  });
+}
+
 export function getEntities(): Promise<CanonEntity[]> {
   return getJson<CanonEntity[]>("/api/graph/entities");
 }

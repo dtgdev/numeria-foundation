@@ -60,6 +60,7 @@
 }
 
 .hero-forge-portrait-placeholder,
+.hero-forge-portrait-pending,
 .hero-forge-portrait-image {
   position: relative;
   z-index: 3;
@@ -93,6 +94,82 @@
   font-size: 3.8rem;
   font-weight: 900;
   letter-spacing: -0.08em;
+}
+
+.hero-forge-portrait-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 28px;
+  border-style: dashed;
+  padding: var(--numeria-space-3);
+  text-align: center;
+  background:
+    radial-gradient(
+      circle at 35% 22%,
+      #aab5ff,
+      var(--numeria-canon-blue) 55%,
+      #2e286a
+    );
+}
+
+.hero-forge-portrait-pending-initials {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 1.1rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.hero-forge-portrait-pending-eyebrow {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero-forge-portrait-pending-title {
+  margin: 0;
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.hero-forge-portrait-pending-facts {
+  display: grid;
+  gap: 4px;
+  margin: var(--numeria-space-1) 0 0;
+  width: 100%;
+}
+
+.hero-forge-portrait-pending-facts div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.hero-forge-portrait-pending-facts dt {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.52rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hero-forge-portrait-pending-facts dd {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: white;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hero-forge-portrait-orbit {
@@ -129,13 +206,7 @@
   font-weight: 700;
 }
 
-.hero-forge-artwork-status {
-  margin: var(--numeria-space-1) 0 0;
-  max-width: 220px;
-  color: #9aa4d1;
-  font-size: var(--numeria-font-size-xs);
-  text-align: center;
-}
+
 
 .hero-forge-content {
   position: relative;
@@ -342,6 +413,7 @@
 }
 
 .hero-forge-portrait-placeholder,
+.hero-forge-portrait-pending,
 .hero-forge-portrait-image {
   width: 214px;
   height: 214px;
@@ -404,9 +476,31 @@
   }
 
   .hero-forge-portrait-placeholder,
+  .hero-forge-portrait-pending,
   .hero-forge-portrait-image {
     width: 168px;
     height: 168px;
+  }
+
+  .hero-forge-portrait-pending {
+    gap: 3px;
+    padding: var(--numeria-space-2);
+  }
+
+  .hero-forge-portrait-pending-initials {
+    font-size: 0.9rem;
+  }
+
+  .hero-forge-portrait-pending-title {
+    font-size: 0.78rem;
+  }
+
+  .hero-forge-portrait-pending-eyebrow {
+    font-size: 0.52rem;
+  }
+
+  .hero-forge-portrait-pending-facts dd {
+    font-size: 0.58rem;
   }
 
   .hero-forge-orbit-one {

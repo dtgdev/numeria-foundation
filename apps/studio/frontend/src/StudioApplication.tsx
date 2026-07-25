@@ -1,8 +1,11 @@
 import { useState } from "react";
 
 import type {
+  CanonSummary,
   PublishedCharacter,
 } from "./api";
+
+import { refreshGraph } from "./api";
 
 import type {
   PublishedRelationship,
@@ -35,6 +38,7 @@ import {
   Badge,
   Button,
   Card,
+  StatusMessage,
 } from "./components/ui";
 
 import {
@@ -60,6 +64,34 @@ export default function StudioApplication() {
     loadStudio,
     refreshStudio,
   } = useStudio();
+
+  // "Refresh Canon" -- the backend caches its whole in-memory Canon
+  // graph and only invalidates it from Studio's own creator/write
+  // endpoints (see `refreshGraph()` in `api.ts`). Most of this
+  // project's real Canon content is authored by directly editing
+  // `knowledge/**\/entity.yaml` rather than through a creator dialog,
+  // so a running Studio session can silently go stale (e.g. new
+  // Artwork/Character fields added by hand don't appear until this is
+  // called or the backend restarts). This state drives a small,
+  // always-visible header action so that's a one-click fix instead of
+  // a manual curl/restart.
+  const [
+    refreshState,
+    setRefreshState,
+  ] = useState<"idle" | "loading" | "success" | "error">("idle");
+
+  async function handleRefreshCanon() {
+    setRefreshState("loading");
+
+    try {
+      const summary: CanonSummary = await refreshGraph();
+      await refreshStudio(selectedEntity?.id);
+      setRefreshState("success");
+      void summary;
+    } catch {
+      setRefreshState("error");
+    }
+  }
 
   const [
     characterCreatorOpen,
@@ -390,6 +422,32 @@ export default function StudioApplication() {
           inspectorActions
         }
         toolbar={renderToolbar()}
+        refreshAction={
+          <div className="genesis-refresh-canon">
+            <Button
+              variant="ghost"
+              onClick={handleRefreshCanon}
+              disabled={refreshState === "loading"}
+              title="Re-parse the Canon from disk -- content added by directly editing knowledge/**/entity.yaml doesn't appear until this runs."
+            >
+              {refreshState === "loading"
+                ? "Refreshing..."
+                : "🔄 Refresh Canon"}
+            </Button>
+
+            {refreshState === "success" && (
+              <StatusMessage tone="success">
+                Canon refreshed.
+              </StatusMessage>
+            )}
+
+            {refreshState === "error" && (
+              <StatusMessage tone="danger">
+                Refresh failed -- is the backend running?
+              </StatusMessage>
+            )}
+          </div>
+        }
       >
         <StudioRouter
           activeSection={activeSection}

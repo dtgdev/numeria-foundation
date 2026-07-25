@@ -52,6 +52,18 @@
   flex-wrap: wrap;
 }
 
+.genesis-refresh-canon {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.genesis-refresh-canon .numeria-status-message {
+  padding: var(--numeria-space-1) var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+}
+
 .genesis-canvas {
   min-width: 0;
   flex: 1;

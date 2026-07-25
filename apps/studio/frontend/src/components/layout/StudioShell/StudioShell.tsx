@@ -23,6 +23,15 @@ interface StudioShellProps {
   inspectorContent?: ReactNode;
   inspectorActions?: ReactNode;
   toolbar?: ReactNode;
+  /** Always rendered in the header, regardless of `activeSection` --
+   * unlike `toolbar` (which StudioApplication swaps per-section), this
+   * slot is for actions that apply globally across every Studio. Used
+   * for the "Refresh Canon" action: content authored by directly
+   * editing knowledge/**\/entity.yaml (the normal way most of this
+   * project's real Canon content gets written) isn't visible in a
+   * running Studio session until the backend's cached graph is
+   * refreshed, and that's true no matter which Studio tab is open. */
+  refreshAction?: ReactNode;
 }
 
 export default function StudioShell({
@@ -33,6 +42,7 @@ export default function StudioShell({
   inspectorContent,
   inspectorActions,
   toolbar,
+  refreshAction,
   children,
 }: PropsWithChildren<StudioShellProps>) {
   return (
@@ -57,11 +67,10 @@ export default function StudioShell({
             </h1>
           </div>
 
-          {toolbar && (
-            <div className="genesis-toolbar-actions">
-              {toolbar}
-            </div>
-          )}
+          <div className="genesis-toolbar-actions">
+            {toolbar}
+            {refreshAction}
+          </div>
         </header>
 
         <main className="genesis-canvas">
