@@ -39,14 +39,23 @@ from numeria_forge.domain.canon.entity import CanonEntity as ForgeCanonEntity
 
 from app.core import repository_root
 from app.models.build_explorer import (
+    BuildAssetDetail,
+    BuildAssetSummary,
     BuildBookDetail,
     BuildBookSummary,
     BuildEntityRef,
     BuildLessonDetail,
     BuildLessonSummary,
+    BuildPageDetail,
+    BuildPageSummary,
+    BuildProductionSceneDetail,
+    BuildProductionSceneSummary,
     BuildSceneCardDetail,
     BuildSceneCardSummary,
     BuildSceneSummary,
+    BuildSequenceSummary,
+    BuildShotDetail,
+    BuildShotSummary,
     GeneratedAsset,
 )
 from app.services.compiler_service import compiler_service
@@ -64,6 +73,36 @@ _SCENE_PRODUCTION_FIELDS: tuple[str, ...] = (
     "transition_to_lesson",
     "video_adaptation",
 )
+
+
+#: The dialogue-heavy/action-heavy/concept-demonstration/transition/
+#: emotional-anchor classification v0.49.0 ("Production Planning
+#: Expansion") used to decide each Scene's Shot/Page/Sequence density
+#: -- see `docs/architecture/PRODUCTION_PLANNING_EXPANSION.md`. This
+#: mirrors the generator's own `SCENE_CATEGORY` mapping; it isn't
+#: stored on the Scene entity itself, so it's reproduced here as the
+#: real classification the content was generated from, not invented
+#: metadata. Scene 1 (v0.48.0's proof of concept) is dialogue-heavy.
+_SCENE_CATEGORY: dict[str, str] = {
+    "NUM-SCN-000001": "dialogue-heavy",
+    "NUM-SCN-000002": "emotional-anchor",
+    "NUM-SCN-000003": "concept-demonstration",
+    "NUM-SCN-000004": "concept-demonstration",
+    "NUM-SCN-000005": "concept-demonstration",
+    "NUM-SCN-000006": "concept-demonstration",
+    "NUM-SCN-000007": "dialogue-heavy",
+    "NUM-SCN-000008": "action-heavy",
+    "NUM-SCN-000009": "emotional-anchor",
+    "NUM-SCN-000010": "transition",
+    "NUM-SCN-000011": "concept-demonstration",
+    "NUM-SCN-000012": "action-heavy",
+    "NUM-SCN-000013": "action-heavy",
+    "NUM-SCN-000014": "emotional-anchor",
+    "NUM-SCN-000015": "dialogue-heavy",
+    "NUM-SCN-000016": "concept-demonstration",
+    "NUM-SCN-000017": "action-heavy",
+    "NUM-SCN-000018": "emotional-anchor",
+}
 
 
 def _read_asset(root: Path, name: str, relative_path: Path) -> GeneratedAsset:
@@ -318,6 +357,254 @@ class BuildExplorerService:
             ),
             discussion_prompts=_read_asset(
                 root, "discussion-prompts", folder / "discussion-prompts.md"
+            ),
+        )
+
+
+    # -- Production Planning (v0.50.0 -- "Production Planning Studio") --
+    #
+    # Read-only, additive, same as everything above: reads whatever
+    # v0.48.0/v0.49.0 authored into the Canon graph plus whatever the
+    # last real compile wrote under build/production/. Implements the
+    # exact user journey from PRODUCTION_PLANNING_EXPANSION.md's
+    # design recommendation: Scene overview -> open storyboard ->
+    # inspect shot -> jump to focus character/asset -> switch to page
+    # spread -> review compiled artifact. Sequences get no list/detail
+    # route of their own -- per that doc, a Sequence is the Shot
+    # timeline's header metadata, not a separate browsing surface, so
+    # it's only ever embedded inside `BuildProductionSceneDetail`.
+
+    def list_production_scenes(self) -> list[BuildProductionSceneSummary]:
+        model = compiler_service.get_knowledge_model()
+        query = model.query
+        entities = list(query.non_relationships())
+
+        scenes = [e for e in entities if e.type == "Scene"]
+        books_by_id = {e.id: e for e in entities if e.type == "Book"}
+
+        summaries = []
+
+        for scene in sorted(scenes, key=lambda e: e.id):
+            book_id = _book_id_of(scene)
+            book = books_by_id.get(book_id) if book_id else None
+
+            shots = query.related(scene.id, "HAS_SHOT")
+            pages = query.related(scene.id, "HAS_PAGE")
+            sequences = query.related(scene.id, "HAS_SEQUENCE")
+
+            asset_ids: set[str] = set()
+            for shot in shots:
+                asset_ids.update(a.id for a in query.related(shot.id, "USES_ASSET"))
+            for page in pages:
+                asset_ids.update(a.id for a in query.related(page.id, "USES_ASSET"))
+
+            summaries.append(
+                BuildProductionSceneSummary(
+                    id=scene.id,
+                    name=str(scene.get("name") or scene.id),
+                    book=_entity_ref(book) if book is not None else None,
+                    category=_SCENE_CATEGORY.get(scene.id),
+                    shot_count=len(shots),
+                    page_count=len(pages),
+                    has_sequence=len(sequences) > 0,
+                    asset_count=len(asset_ids),
+                )
+            )
+
+        return summaries
+
+    def get_production_scene(
+        self, scene_id: str
+    ) -> BuildProductionSceneDetail | None:
+        model = compiler_service.get_knowledge_model()
+        query = model.query
+        scene = query.get(scene_id)
+
+        if scene is None or scene.type != "Scene":
+            return None
+
+        book_id = _book_id_of(scene)
+        book = query.get(book_id) if book_id else None
+
+        shot_entities = sorted(
+            query.related(scene.id, "HAS_SHOT"),
+            key=lambda s: s.get("shot_number") or 0,
+        )
+        page_entities = sorted(
+            query.related(scene.id, "HAS_PAGE"),
+            key=lambda p: p.get("page_number") or 0,
+        )
+        sequence_entities = query.related(scene.id, "HAS_SEQUENCE")
+        sequence_entity = sequence_entities[0] if sequence_entities else None
+
+        shots = [self._shot_summary(shot, query) for shot in shot_entities]
+        pages = [self._page_summary(page) for page in page_entities]
+
+        sequence = None
+        if sequence_entity is not None:
+            sequence = BuildSequenceSummary(
+                id=sequence_entity.id,
+                name=str(sequence_entity.get("name") or sequence_entity.id),
+                pacing=sequence_entity.get("pacing"),
+                transitions=sequence_entity.get("transitions"),
+                emotional_arc=sequence_entity.get("emotional_arc"),
+            )
+
+        asset_ids: set[str] = set()
+        for shot in shot_entities:
+            asset_ids.update(a.id for a in query.related(shot.id, "USES_ASSET"))
+        for page in page_entities:
+            asset_ids.update(a.id for a in query.related(page.id, "USES_ASSET"))
+
+        return BuildProductionSceneDetail(
+            id=scene.id,
+            name=str(scene.get("name") or scene.id),
+            book=_entity_ref(book) if book is not None else None,
+            category=_SCENE_CATEGORY.get(scene.id),
+            shot_count=len(shots),
+            page_count=len(pages),
+            has_sequence=sequence is not None,
+            asset_count=len(asset_ids),
+            sequence=sequence,
+            shots=shots,
+            pages=pages,
+        )
+
+    def _shot_summary(self, shot: ForgeCanonEntity, query: Any) -> BuildShotSummary:
+        focus_characters = query.related(shot.id, "FOCUSES_ON")
+        focus_character = focus_characters[0] if focus_characters else None
+        dialogue = (shot.get("dialogue_reference") or "").strip()
+
+        return BuildShotSummary(
+            id=shot.id,
+            name=str(shot.get("name") or shot.id),
+            shot_number=shot.get("shot_number"),
+            camera_framing=shot.get("camera_framing"),
+            duration_seconds=shot.get("duration_seconds"),
+            transition=shot.get("transition"),
+            focus_character=(
+                _entity_ref(focus_character) if focus_character is not None else None
+            ),
+            has_dialogue=bool(dialogue) and not dialogue.lower().startswith("none"),
+        )
+
+    def _page_summary(self, page: ForgeCanonEntity) -> BuildPageSummary:
+        return BuildPageSummary(
+            id=page.id,
+            name=str(page.get("name") or page.id),
+            page_number=page.get("page_number"),
+            layout=page.get("layout"),
+            panel_count=page.get("panel_count"),
+        )
+
+    def get_shot(self, shot_id: str) -> BuildShotDetail | None:
+        model = compiler_service.get_knowledge_model()
+        query = model.query
+        shot = query.get(shot_id)
+
+        if shot is None or shot.type != "Shot":
+            return None
+
+        root = repository_root()
+        folder = Path("build") / "production" / "shot" / _folder_name(shot)
+
+        scenes = query.related(shot.id, "HAS_SHOT", direction="incoming")
+        scene = scenes[0] if scenes else None
+
+        sequences = query.related(shot.id, "PART_OF_SEQUENCE")
+        sequence = sequences[0] if sequences else None
+
+        summary = self._shot_summary(shot, query)
+        assets_used = query.related(shot.id, "USES_ASSET")
+
+        return BuildShotDetail(
+            **summary.model_dump(),
+            scene=_entity_ref(scene) if scene is not None else None,
+            sequence=_entity_ref(sequence) if sequence is not None else None,
+            motion=shot.get("motion"),
+            dialogue_reference=shot.get("dialogue_reference"),
+            assets_used=[_entity_ref(a) for a in assets_used],
+            readme=_read_asset(root, "readme", folder / "README.md"),
+            production_element=_read_asset(
+                root, "production-element", folder / "PRODUCTION_ELEMENT.md"
+            ),
+        )
+
+    def get_page(self, page_id: str) -> BuildPageDetail | None:
+        model = compiler_service.get_knowledge_model()
+        query = model.query
+        page = query.get(page_id)
+
+        if page is None or page.type != "Page":
+            return None
+
+        root = repository_root()
+        folder = Path("build") / "production" / "page" / _folder_name(page)
+
+        scenes = query.related(page.id, "HAS_PAGE", direction="incoming")
+        scene = scenes[0] if scenes else None
+
+        summary = self._page_summary(page)
+
+        return BuildPageDetail(
+            **summary.model_dump(),
+            scene=_entity_ref(scene) if scene is not None else None,
+            illustration_prompt=page.get("illustration_prompt"),
+            reading_flow=page.get("reading_flow"),
+            page_turn=page.get("page_turn"),
+            readme=_read_asset(root, "readme", folder / "README.md"),
+            production_element=_read_asset(
+                root, "production-element", folder / "PRODUCTION_ELEMENT.md"
+            ),
+        )
+
+    def list_assets(self) -> list[BuildAssetSummary]:
+        model = compiler_service.get_knowledge_model()
+        query = model.query
+        assets = [e for e in query.non_relationships() if e.type == "Asset"]
+
+        summaries = []
+
+        for asset in sorted(assets, key=lambda e: e.id):
+            used_by = query.related(asset.id, "USES_ASSET", direction="incoming")
+
+            summaries.append(
+                BuildAssetSummary(
+                    id=asset.id,
+                    name=str(asset.get("name") or asset.id),
+                    asset_type=asset.get("asset_type"),
+                    reusable=bool(asset.get("reusable")),
+                    used_by_count=len(used_by),
+                )
+            )
+
+        return summaries
+
+    def get_asset(self, asset_id: str) -> BuildAssetDetail | None:
+        model = compiler_service.get_knowledge_model()
+        query = model.query
+        asset = query.get(asset_id)
+
+        if asset is None or asset.type != "Asset":
+            return None
+
+        root = repository_root()
+        folder = Path("build") / "production" / "asset" / _folder_name(asset)
+
+        used_by = query.related(asset.id, "USES_ASSET", direction="incoming")
+
+        return BuildAssetDetail(
+            id=asset.id,
+            name=str(asset.get("name") or asset.id),
+            asset_type=asset.get("asset_type"),
+            reusable=bool(asset.get("reusable")),
+            used_by_count=len(used_by),
+            description=asset.get("description"),
+            sound_cue=asset.get("sound_cue"),
+            used_by=[_entity_ref(u) for u in used_by],
+            readme=_read_asset(root, "readme", folder / "README.md"),
+            production_element=_read_asset(
+                root, "production-element", folder / "PRODUCTION_ELEMENT.md"
             ),
         )
 

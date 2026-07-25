@@ -247,10 +247,9 @@ call at all.
   all 18 real scenes (see `docs/architecture/PRODUCTION_PLANNING_CANON.md`
   and `PRODUCTION_PLANNING_EXPANSION.md`, the latter recommending a
   Scene table + per-scene Shot timeline + Page spread reader + Asset
-  table as Build Explorer's UI shape for it) -- but no Build Explorer
-  surface for any of it has been built yet. That Studio-wiring round is
-  still the natural next step, now with a concrete UI recommendation
-  behind it instead of an open question.
+  table as Build Explorer's UI shape for it). **Done in v0.50.0:** a
+  fifth "Production" tab now implements exactly that shape, read-only
+  -- see `docs/architecture/PRODUCTION_PLANNING_STUDIO.md`.
 
 ## Tests and verification
 

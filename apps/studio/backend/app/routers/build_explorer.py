@@ -10,14 +10,20 @@ needed no new backend surface.)
 from fastapi import APIRouter, HTTPException, Query, status
 
 from app.models.build_explorer import (
+    BuildAssetDetail,
+    BuildAssetSummary,
     BuildBookDetail,
     BuildBookSummary,
     BuildHistoryComparison,
     BuildHistoryEntry,
     BuildLessonDetail,
     BuildLessonSummary,
+    BuildPageDetail,
+    BuildProductionSceneDetail,
+    BuildProductionSceneSummary,
     BuildSceneCardDetail,
     BuildSceneCardSummary,
+    BuildShotDetail,
     CanonDiffResponse,
     CanonRevision,
     FullGraphResponse,
@@ -73,6 +79,80 @@ def get_scene(scene_id: str) -> BuildSceneCardDetail:
         )
 
     return scene
+
+
+# -- Production Planning (v0.50.0 -- "Production Planning Studio") ------
+#
+# Sequences deliberately have no list/detail route -- per
+# PRODUCTION_PLANNING_EXPANSION.md, a Sequence is the Shot timeline's
+# header metadata, not a separate browsing surface, so it's only ever
+# embedded inside a scene's production detail.
+
+
+@router.get(
+    "/production/scenes", response_model=list[BuildProductionSceneSummary]
+)
+def list_production_scenes() -> list[BuildProductionSceneSummary]:
+    return build_explorer_service.list_production_scenes()
+
+
+@router.get(
+    "/production/scenes/{scene_id}", response_model=BuildProductionSceneDetail
+)
+def get_production_scene(scene_id: str) -> BuildProductionSceneDetail:
+    scene = build_explorer_service.get_production_scene(scene_id)
+
+    if scene is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Scene '{scene_id}' not found",
+        )
+
+    return scene
+
+
+@router.get("/production/shots/{shot_id}", response_model=BuildShotDetail)
+def get_shot(shot_id: str) -> BuildShotDetail:
+    shot = build_explorer_service.get_shot(shot_id)
+
+    if shot is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Shot '{shot_id}' not found",
+        )
+
+    return shot
+
+
+@router.get("/production/pages/{page_id}", response_model=BuildPageDetail)
+def get_page(page_id: str) -> BuildPageDetail:
+    page = build_explorer_service.get_page(page_id)
+
+    if page is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Page '{page_id}' not found",
+        )
+
+    return page
+
+
+@router.get("/production/assets", response_model=list[BuildAssetSummary])
+def list_assets() -> list[BuildAssetSummary]:
+    return build_explorer_service.list_assets()
+
+
+@router.get("/production/assets/{asset_id}", response_model=BuildAssetDetail)
+def get_asset(asset_id: str) -> BuildAssetDetail:
+    asset = build_explorer_service.get_asset(asset_id)
+
+    if asset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Asset '{asset_id}' not found",
+        )
+
+    return asset
 
 
 # -- Lessons ----------------------------------------------------------------

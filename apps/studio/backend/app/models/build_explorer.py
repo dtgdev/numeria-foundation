@@ -85,6 +85,120 @@ class BuildSceneCardDetail(BuildSceneCardSummary):
     scene_production_card: GeneratedAsset | None = None
 
 
+class BuildShotSummary(BaseModel):
+    """One row of a Scene's storyboard/timeline (v0.50.0 --
+    "Production Planning Studio"). Deliberately timeline-shaped, not
+    table-shaped -- `shot_number`/`duration_seconds`/`camera_framing`
+    are exactly the fields `PRODUCTION_PLANNING_EXPANSION.md`
+    identifies as what a duration-proportional timeline or storyboard
+    grid needs. See `BuildShotDetail` for the full inspect-shot view."""
+
+    id: str
+    name: str
+    shot_number: int | None = None
+    camera_framing: str | None = None
+    duration_seconds: float | None = None
+    transition: str | None = None
+    focus_character: BuildEntityRef | None = None
+    has_dialogue: bool = False
+
+
+class BuildShotDetail(BuildShotSummary):
+    scene: BuildEntityRef | None = None
+    sequence: BuildEntityRef | None = None
+    motion: str | None = None
+    dialogue_reference: str | None = None
+    assets_used: list[BuildEntityRef] = Field(default_factory=list)
+    readme: GeneratedAsset | None = None
+    production_element: GeneratedAsset | None = None
+
+
+class BuildPageSummary(BaseModel):
+    """One row of a Scene's page spread (v0.50.0). `page_number` and
+    `panel_count` are about reading order and layout, not time -- the
+    page-spread reader groups these side by side, the direct visual
+    analog `PRODUCTION_PLANNING_EXPANSION.md` recommends over a table
+    or timeline."""
+
+    id: str
+    name: str
+    page_number: int | None = None
+    layout: str | None = None
+    panel_count: int | None = None
+
+
+class BuildPageDetail(BuildPageSummary):
+    scene: BuildEntityRef | None = None
+    illustration_prompt: str | None = None
+    reading_flow: str | None = None
+    page_turn: str | None = None
+    readme: GeneratedAsset | None = None
+    production_element: GeneratedAsset | None = None
+
+
+class BuildSequenceSummary(BaseModel):
+    """A Sequence has no top-level Studio view of its own -- per
+    `PRODUCTION_PLANNING_EXPANSION.md` it's the *container* for a
+    Scene's Shot timeline, not a separate browsing surface. Embedded
+    directly into `BuildProductionSceneDetail` as the timeline's
+    header metadata (pacing/transitions/emotional_arc)."""
+
+    id: str
+    name: str
+    pacing: str | None = None
+    transitions: str | None = None
+    emotional_arc: str | None = None
+
+
+class BuildProductionSceneSummary(BaseModel):
+    """One row of the Production Planning Studio's entry-point
+    overview table (v0.50.0) -- the landing view the user's journey
+    starts from: "Scene overview -> open storyboard -> ...". `category`
+    mirrors the dialogue-heavy/action-heavy/concept-demonstration/
+    transition/emotional-anchor classification v0.49.0 used to decide
+    each Scene's production density -- see `_SCENE_CATEGORY` below.
+    Real classification the content was generated from, not invented
+    metadata; `None` for any Scene authored before that classification
+    existed."""
+
+    id: str
+    name: str
+    book: BuildEntityRef | None = None
+    category: str | None = None
+    shot_count: int = 0
+    page_count: int = 0
+    has_sequence: bool = False
+    asset_count: int = 0
+
+
+class BuildProductionSceneDetail(BuildProductionSceneSummary):
+    sequence: BuildSequenceSummary | None = None
+    shots: list[BuildShotSummary] = Field(default_factory=list)
+    pages: list[BuildPageSummary] = Field(default_factory=list)
+
+
+class BuildAssetSummary(BaseModel):
+    """One row of the Asset table (v0.50.0) -- per
+    `PRODUCTION_PLANNING_EXPANSION.md`, twelve Assets with real reuse
+    fan-out is exactly what a sortable/filterable table is for, with
+    `used_by_count` as the lightweight reuse indicator instead of a
+    force-directed graph."""
+
+    id: str
+    name: str
+    asset_type: str | None = None
+    reusable: bool = False
+    used_by_count: int = 0
+
+
+class BuildAssetDetail(BuildAssetSummary):
+    description: str | None = None
+    sound_cue: str | None = None
+    used_by: list[BuildEntityRef] = Field(default_factory=list)
+    readme: GeneratedAsset | None = None
+    production_element: GeneratedAsset | None = None
+
+
 class BuildLessonSummary(BaseModel):
     id: str
     name: str

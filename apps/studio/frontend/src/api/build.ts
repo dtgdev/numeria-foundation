@@ -58,6 +58,86 @@ export interface BuildBookDetail extends BuildBookSummary {
   scenes: BuildSceneSummary[];
 }
 
+export interface BuildShotSummary {
+  id: string;
+  name: string;
+  shot_number: number | null;
+  camera_framing: string | null;
+  duration_seconds: number | null;
+  transition: string | null;
+  focus_character: BuildEntityRef | null;
+  has_dialogue: boolean;
+}
+
+export interface BuildShotDetail extends BuildShotSummary {
+  scene: BuildEntityRef | null;
+  sequence: BuildEntityRef | null;
+  motion: string | null;
+  dialogue_reference: string | null;
+  assets_used: BuildEntityRef[];
+  readme: GeneratedAsset | null;
+  production_element: GeneratedAsset | null;
+}
+
+export interface BuildPageSummary {
+  id: string;
+  name: string;
+  page_number: number | null;
+  layout: string | null;
+  panel_count: number | null;
+}
+
+export interface BuildPageDetail extends BuildPageSummary {
+  scene: BuildEntityRef | null;
+  illustration_prompt: string | null;
+  reading_flow: string | null;
+  page_turn: string | null;
+  readme: GeneratedAsset | null;
+  production_element: GeneratedAsset | null;
+}
+
+export interface BuildSequenceSummary {
+  id: string;
+  name: string;
+  pacing: string | null;
+  transitions: string | null;
+  emotional_arc: string | null;
+}
+
+export interface BuildProductionSceneSummary {
+  id: string;
+  name: string;
+  book: BuildEntityRef | null;
+  category: string | null;
+  shot_count: number;
+  page_count: number;
+  has_sequence: boolean;
+  asset_count: number;
+}
+
+export interface BuildProductionSceneDetail
+  extends BuildProductionSceneSummary {
+  sequence: BuildSequenceSummary | null;
+  shots: BuildShotSummary[];
+  pages: BuildPageSummary[];
+}
+
+export interface BuildAssetSummary {
+  id: string;
+  name: string;
+  asset_type: string | null;
+  reusable: boolean;
+  used_by_count: number;
+}
+
+export interface BuildAssetDetail extends BuildAssetSummary {
+  description: string | null;
+  sound_cue: string | null;
+  used_by: BuildEntityRef[];
+  readme: GeneratedAsset | null;
+  production_element: GeneratedAsset | null;
+}
+
 export interface BuildLessonSummary {
   id: string;
   name: string;
@@ -178,6 +258,42 @@ export function listScenes(): Promise<BuildSceneCardSummary[]> {
 export function getScene(sceneId: string): Promise<BuildSceneCardDetail> {
   return getJson<BuildSceneCardDetail>(
     `/api/build/scenes/${encodeURIComponent(sceneId)}`,
+  );
+}
+
+export function listProductionScenes(): Promise<
+  BuildProductionSceneSummary[]
+> {
+  return getJson<BuildProductionSceneSummary[]>("/api/build/production/scenes");
+}
+
+export function getProductionScene(
+  sceneId: string,
+): Promise<BuildProductionSceneDetail> {
+  return getJson<BuildProductionSceneDetail>(
+    `/api/build/production/scenes/${encodeURIComponent(sceneId)}`,
+  );
+}
+
+export function getShot(shotId: string): Promise<BuildShotDetail> {
+  return getJson<BuildShotDetail>(
+    `/api/build/production/shots/${encodeURIComponent(shotId)}`,
+  );
+}
+
+export function getPage(pageId: string): Promise<BuildPageDetail> {
+  return getJson<BuildPageDetail>(
+    `/api/build/production/pages/${encodeURIComponent(pageId)}`,
+  );
+}
+
+export function listAssets(): Promise<BuildAssetSummary[]> {
+  return getJson<BuildAssetSummary[]>("/api/build/production/assets");
+}
+
+export function getAsset(assetId: string): Promise<BuildAssetDetail> {
+  return getJson<BuildAssetDetail>(
+    `/api/build/production/assets/${encodeURIComponent(assetId)}`,
   );
 }
 

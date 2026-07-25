@@ -34,6 +34,7 @@ import CanonDiffTab from "./tabs/CanonDiffTab";
 import GraphExplorerTab from "./tabs/GraphExplorerTab";
 import HistoryTab from "./tabs/HistoryTab";
 import LessonsTab from "./tabs/LessonsTab";
+import ProductionTab from "./tabs/ProductionTab";
 import ScenesTab from "./tabs/ScenesTab";
 
 import "./BuildStudio.css";
@@ -42,6 +43,7 @@ type BuildStudioTab =
   | "overview"
   | "books"
   | "scenes"
+  | "production"
   | "lessons"
   | "graph"
   | "history"
@@ -51,6 +53,7 @@ const TABS: { id: BuildStudioTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "books", label: "Books" },
   { id: "scenes", label: "Scenes" },
+  { id: "production", label: "Production" },
   { id: "lessons", label: "Lessons" },
   { id: "graph", label: "Knowledge Graph" },
   { id: "history", label: "History" },
@@ -260,6 +263,9 @@ export default function BuildStudio({ onOpenEntity }: BuildStudioProps) {
       {activeTab === "books" && <BooksTab />}
       {activeTab === "scenes" && (
         <ScenesTab onOpenEntity={onOpenEntity} />
+      )}
+      {activeTab === "production" && (
+        <ProductionTab onOpenEntity={onOpenEntity} />
       )}
       {activeTab === "lessons" && <LessonsTab />}
       {activeTab === "graph" && <GraphExplorerTab />}
