@@ -5,7 +5,24 @@
   box-shadow: var(--numeria-shadow-small);
   transition:
     box-shadow var(--numeria-transition-normal) var(--numeria-ease-emphasized),
-    border-color var(--numeria-transition-normal);
+    border-color var(--numeria-transition-normal),
+    transform var(--numeria-transition-normal) var(--numeria-ease-standard);
+}
+
+/* v0.60 -- "Cards gently rise on hover": one small, consistent lift
+ * for every Card in the app, not a one-off per section. Previously
+ * only `.character-animation-grid > .numeria-card:hover` had this
+ * (see CharacterStudio.css); that rule is now redundant with this
+ * one and has been removed. */
+.numeria-card:hover {
+  box-shadow: var(--numeria-shadow-hero);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .numeria-card:hover {
+    transform: none;
+  }
 }
 
 .numeria-card-padding-none {

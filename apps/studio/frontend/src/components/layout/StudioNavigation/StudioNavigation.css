@@ -107,8 +107,16 @@
 
 /* v0.56 -- "the blue is a whisper": one small, consistent indicator
  * for every studio, not a per-section color. Absolutely positioned
- * so it never shifts layout the way a visible border would. */
-.studio-navigation-item.active::before {
+ * so it never shifts layout the way a visible border would.
+ *
+ * v0.60 -- "Navigation slides subtly": the indicator now transitions
+ * in (opacity + a 3px slide from the left) instead of snapping on
+ * the instant a section becomes active, since every other section's
+ * still has ::before present (opacity 0) to transition from -- a
+ * shared-element slide between two different elements isn't possible
+ * in pure CSS, so this is the closest honest approximation: each
+ * item's own indicator arrives with a small, consistent motion. */
+.studio-navigation-item::before {
   content: "";
   position: absolute;
   top: 8px;
@@ -117,6 +125,16 @@
   width: 3px;
   border-radius: var(--numeria-radius-pill);
   background: var(--numeria-canon-blue);
+  opacity: 0;
+  transform: translateX(-3px);
+  transition:
+    opacity var(--numeria-transition-fast),
+    transform var(--numeria-transition-fast) var(--numeria-ease-standard);
+}
+
+.studio-navigation-item.active::before {
+  opacity: 1;
+  transform: translateX(0);
 }
 
 .studio-navigation-icon {
@@ -157,4 +175,11 @@
   font-size: 0.65rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-navigation-item::before {
+    transition: opacity var(--numeria-transition-fast);
+    transform: none;
+  }
 }

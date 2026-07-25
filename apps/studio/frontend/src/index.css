@@ -100,3 +100,31 @@ button {
     animation: none;
   }
 }
+
+/* v0.60 -- "Motion": one shared reveal used by every surface that
+ * should feel like it's arriving rather than just appearing (the
+ * Hero when switching characters, the Artwork Studio preview when
+ * switching records). A small opacity + upward-drift entrance,
+ * Apple-level short (see --numeria-transition-slow, 320ms) -- not a
+ * bespoke keyframe per component. */
+@keyframes numeria-fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.numeria-fade-in {
+  animation: numeria-fade-in-up var(--numeria-transition-slow) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .numeria-fade-in {
+    animation: none;
+  }
+}

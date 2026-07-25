@@ -767,3 +767,100 @@ exists, now make it feel alive" -- hover rises, hero fades, galaxy
 nodes animating into place, stats counting up, nav sliding, artwork
 cross-fading, cards breathing on hover) is scoped as a separate
 release, tracked but not started as of this round.
+
+## v0.60 -- Motion: "everything already exists, now make it feel alive"
+
+The user's own framing for this release, verbatim: no new features,
+just the seven specific moments they called out -- cards rising on
+hover, the Hero fading in on character change, Relationship Galaxy
+nodes animating into place, stat tiles counting up, the nav "sliding
+subtly," Artwork cross-fading, and casting cards breathing on hover.
+Every addition here reuses the v0.56 motion tokens
+(`--numeria-transition-fast/-normal/-slow`, 200/220/320ms on the same
+ease-out curve) rather than inventing new durations, and every new
+animation is gated behind `prefers-reduced-motion: reduce`, following
+the precedent already set by the Relationship Galaxy's pulse and the
+Hero's orbiting rings.
+
+**Cards gently rise on hover.** Previously only one grid
+(`.character-animation-grid > .numeria-card:hover`) had a hover lift;
+everywhere else, `Card` only changed its border color. `Card.css` now
+carries the lift itself (`box-shadow` -> `--numeria-shadow-hero`,
+`translateY(-2px)`) on the base `.numeria-card:hover` rule, so every
+Card in the app gets it consistently, and the one-off override in
+`CharacterStudio.css` was removed as now-redundant.
+
+**Character cards breathe on hover.** Deliberately distinct from the
+generic Card lift above -- the casting cards already had a static
+hover lift (`translateY(-3px) scale(1.012)`) from v0.58; that's now an
+infinite, very small (1.012 -> 1.02) scale oscillation over 2.4s
+(`character-casting-breathe`), so the cards read as alive rather than
+just elevated, matching "breathe slightly," not "rise."
+
+**Hero fades in when changing characters.** `HeroBanner` now carries
+the `key={character.id}` at its call site in `CharacterStudio.tsx`,
+so React fully remounts it per character (rather than patching props
+in place) -- exactly the behavior this reveal-on-change effect needs.
+A new shared utility, `.numeria-fade-in` (opacity + 6px upward drift,
+`index.css`), plays once on mount. This one utility class is reused
+by the Artwork Studio preview below, rather than each surface
+inventing its own keyframe.
+
+**Statistics count up from zero.** New `hooks/useCountUp.ts`: an
+ease-out-cubic count from 0 to a target integer over 700ms, skipping
+straight to the target under reduced motion. Applied to five of the
+Hero's six stat tiles (Stories, Lessons, Relationships, Artwork, and
+Animation's authored count -- Power's tile is free text, not a
+number, so it's untouched). Because the Hero now fully remounts per
+character (see above), this hook's "start at 0" behavior naturally
+recurs on every character switch without any extra wiring between the
+fade-in and the count-up.
+
+**Relationship Galaxy nodes animate into place.** Every node fades in
+with a small index-based stagger (35ms per node, capped at 12) via a
+new `relationship-galaxy-node-enter` keyframe. Deliberately
+opacity-only, not a scale/position "pop": the outer `<g>` per node
+already carries its layout position via an SVG `transform` attribute
+(not CSS), and this project's standing rule -- set when the Icon
+system was built -- is to stay conservative with SVG transform
+interactions given no live browser render available to sanity-check
+transform-origin edge cases against. A staggered fade reads as
+"arriving" without that risk, and doesn't touch the existing
+`relationship-galaxy-pulse` halo animation at all.
+
+**Navigation slides subtly.** The active-item indicator (the 3px
+Canon Blue bar) previously appeared and disappeared instantly with
+the `.active` class toggle. A true shared-element slide between two
+different nav buttons isn't possible in pure CSS; the honest
+approximation is that every item's own indicator now transitions in
+independently (opacity 0->1, `translateX(-3px)` -> `translateX(0)`)
+whenever it becomes active, so selecting a different studio reads as
+a small motion rather than a snap.
+
+**Artwork cross-fades.** The preview panel re-rendered in place on
+every thumbnail click with no transition. It now carries
+`key={selected.id}` plus the same shared `.numeria-fade-in` utility
+the Hero uses -- a fade-in on the new preview, not a true two-image
+cross-dissolve (that would need both the outgoing and incoming image
+mounted simultaneously, more moving parts for a first pass); documented
+here as the same kind of honest approximation as the nav indicator,
+not a claim of the more elaborate effect.
+
+Verified: `tsc -b` clean (exit 0). Grepped every new className,
+keyframe, and CSS custom property introduced this round
+(`numeria-fade-in`, `character-casting-breathe`,
+`relationship-galaxy-node-enter` / `--node-enter-delay`,
+`.studio-navigation-item::before`, `.numeria-card:hover`,
+`useCountUp`) to confirm each has exactly the producer/consumer pairs
+intended, with no orphaned rules left behind. Specifically checked
+every new `animation:` declaration only ever combines a single
+duration+easing source (never two `--numeria-ease-*`/
+`--numeria-transition-*` tokens together in one shorthand, which is
+invalid multi-value CSS) -- this project's existing `transition:`
+declarations elsewhere already combine a transition-token with a
+separate ease-token and that convention was left alone as pre-existing,
+working, browser-tested behavior; it was deliberately not repeated
+in any new `animation:` shorthand added this round, since there was
+no prior precedent for it in that context to lean on. `vite build`
+remains blocked by the pre-existing sandbox native-binary issue;
+`tsc -b` is this round's automated check, as with every prior round.

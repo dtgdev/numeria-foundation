@@ -88,9 +88,31 @@
 }
 
 .character-casting-card:hover {
-  transform: translateY(-3px) scale(1.012);
   border-color: var(--character-accent);
   box-shadow: var(--numeria-shadow-hero);
+  animation: character-casting-breathe 2.4s ease-in-out infinite;
+}
+
+/* v0.60 -- "Character cards breathe slightly on hover": a lift plus
+ * a slow, tiny scale oscillation, distinct from the flatter one-time
+ * lift every other Card gets (Card.css). Small enough amplitude
+ * (1.012 -> 1.02) that it reads as "alive," not distracting. */
+@keyframes character-casting-breathe {
+  0%,
+  100% {
+    transform: translateY(-3px) scale(1.012);
+  }
+
+  50% {
+    transform: translateY(-3px) scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-casting-card:hover {
+    animation: none;
+    transform: translateY(-3px) scale(1.012);
+  }
 }
 
 .character-casting-card.selected {
@@ -218,10 +240,9 @@
   background: var(--numeria-border-strong);
 }
 
-.character-animation-grid > .numeria-card:hover {
-  box-shadow: var(--numeria-shadow-small);
-  transform: translateY(-2px);
-}
+/* v0.60 -- the hover lift itself now lives on the base .numeria-card
+ * rule (Card.css) so every Card in the app gets it, not just this
+ * grid; nothing else to add here. */
 
 .character-catchphrase-list {
   margin: 0;

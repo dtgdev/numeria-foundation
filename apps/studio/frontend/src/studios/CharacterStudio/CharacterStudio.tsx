@@ -302,6 +302,7 @@ export default function CharacterStudio({
         animationCompleteness ? (
           <>
             <HeroBanner
+              key={selectedCharacter.id}
               character={selectedCharacter}
               completeness={completeness}
               powerSummary={powerSummary}

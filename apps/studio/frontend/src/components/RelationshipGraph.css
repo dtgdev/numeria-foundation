@@ -120,6 +120,9 @@
 
 .relationship-galaxy-node {
   cursor: default;
+  opacity: 0;
+  animation: relationship-galaxy-node-enter var(--numeria-transition-slow) forwards;
+  animation-delay: var(--node-enter-delay, 0ms);
 }
 
 .relationship-galaxy-node[role="button"] {
@@ -176,6 +179,23 @@
   opacity: 0.95;
 }
 
+/* v0.60 -- "Relationship Galaxy nodes animate into place": opacity
+ * only, deliberately, not a scale/transform "pop" -- the outer <g>
+ * already carries a positioning `transform` (attribute, not CSS) per
+ * node, and this project's standing rule is to stay conservative
+ * with SVG transforms/animations without a live browser to sanity-
+ * check transform-origin behavior against. A staggered fade reads as
+ * "arriving" without that risk. */
+@keyframes relationship-galaxy-node-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes relationship-galaxy-pulse {
   0%,
   100% {
@@ -189,6 +209,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .relationship-galaxy-node-halo {
+    animation: none;
+  }
+
+  .relationship-galaxy-node {
+    opacity: 1;
     animation: none;
   }
 }

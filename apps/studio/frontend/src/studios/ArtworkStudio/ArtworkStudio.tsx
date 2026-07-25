@@ -142,7 +142,10 @@ export default function ArtworkStudio() {
               </div>
             }
           >
-            <div className="artwork-studio-preview">
+            <div
+              key={selected.id}
+              className="artwork-studio-preview numeria-fade-in"
+            >
               {selected.imagePath ? (
                 <img
                   src={selected.imagePath}

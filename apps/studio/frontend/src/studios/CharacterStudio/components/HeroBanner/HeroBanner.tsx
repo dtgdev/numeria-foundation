@@ -5,6 +5,8 @@ import type { CanonEntity } from "../../../../api";
 import { Badge, Button, GeometricAvatar, Icon } from "../../../../components/ui";
 import type { BadgeTone } from "../../../../components/ui";
 
+import { useCountUp } from "../../../../hooks";
+
 import { getEntityAccent } from "../../../../theme/characterAccent";
 
 import type {
@@ -88,6 +90,18 @@ export default function HeroBanner({
   onAddRelationship,
   onForgeHero,
 }: HeroBannerProps) {
+  // v0.60 -- "Statistics count up from zero." One useCountUp per
+  // numeric tile; this component remounts per character (see the
+  // `key={character.id}` at its call site), so every reveal counts
+  // up fresh rather than only doing so once.
+  const storyCountDisplay = useCountUp(storyCount);
+  const lessonCountDisplay = useCountUp(lessonCount);
+  const relationshipCountDisplay = useCountUp(canonRelationshipCount);
+  const artworkCountDisplay = useCountUp(artworkCount);
+  const animationAuthoredDisplay = useCountUp(
+    animationCompleteness.authoredCount,
+  );
+
   const role = readText(character, "role", "Canon Hero");
 
   const nickname = readText(character, "nickname", "");
@@ -122,7 +136,7 @@ export default function HeroBanner({
   } as CSSProperties;
 
   return (
-    <section className="hero-forge-banner" style={accentStyle}>
+    <section className="hero-forge-banner numeria-fade-in" style={accentStyle}>
       <div className="hero-forge-glow" aria-hidden="true" />
 
       <span
@@ -236,12 +250,12 @@ export default function HeroBanner({
 
         <a className="hero-forge-stat" href="#character-story-participation">
           <span>Stories</span>
-          <strong>{storyCount}</strong>
+          <strong>{storyCountDisplay}</strong>
         </a>
 
         <a className="hero-forge-stat" href="#character-lesson-participation">
           <span>Lessons</span>
-          <strong>{lessonCount}</strong>
+          <strong>{lessonCountDisplay}</strong>
         </a>
 
         <a
@@ -249,18 +263,18 @@ export default function HeroBanner({
           href="#character-relationship-galaxy"
         >
           <span>Relationships</span>
-          <strong>{canonRelationshipCount}</strong>
+          <strong>{relationshipCountDisplay}</strong>
         </a>
 
         <a className="hero-forge-stat" href="#character-artwork-gallery">
           <span>Artwork</span>
-          <strong>{artworkCount}</strong>
+          <strong>{artworkCountDisplay}</strong>
         </a>
 
         <a className="hero-forge-stat" href="#character-animation">
           <span>Animation</span>
           <strong>
-            {animationCompleteness.authoredCount}/
+            {animationAuthoredDisplay}/
             {animationCompleteness.totalCount}
           </strong>
         </a>

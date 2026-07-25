@@ -414,13 +414,18 @@ export default function RelationshipGraph({
             ))}
           </g>
 
-          {layout.nodes.map((node) => (
+          {layout.nodes.map((node, index) => (
             <g
               key={node.id}
               className={`relationship-galaxy-node ${
                 node.isCenter ? "center" : ""
               }`}
               transform={`translate(${node.x}, ${node.y})`}
+              style={
+                {
+                  "--node-enter-delay": `${Math.min(index, 12) * 35}ms`,
+                } as CSSProperties
+              }
               role={node.isCenter ? undefined : "button"}
               tabIndex={node.isCenter ? undefined : 0}
               aria-label={
