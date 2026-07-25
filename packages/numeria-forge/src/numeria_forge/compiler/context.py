@@ -7,6 +7,7 @@ from typing import Any
 from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.diagnostics import Severity as DiagnosticSeverity
 from numeria_forge.domain.artifacts import ArtifactCollection
+from numeria_forge.compiler.timing import StageTiming
 from numeria_forge.domain.canon.validation.report import ValidatorSummary
 from numeria_forge.publishing import PublishResult
 
@@ -114,6 +115,19 @@ class CompilerContext:
     # common case for every Foundation today, matching every other
     # opt-in feature this session has added.
     loaded_extensions: tuple[str, ...] = ()
+
+    # Populated by every top-level stage call (v0.36.0 -- "Build
+    # Reports"), via `numeria_forge.compiler.timing.execute_timed()`.
+    # One `StageTiming` per `CompilerStage.execute()` call, in
+    # execution order -- the per-stage breakdown `duration_seconds`
+    # (v0.19.0, compile-wide only) could never answer. Also collects
+    # `extra_stages`/extension-contributed stages that run against
+    # this same context (see `Compiler.compile()`), but not stages run
+    # against a *different* `CompilerContext` (the legacy
+    # per-manifest.yaml package pipeline builds its own child
+    # context per workspace package -- its timings land on that
+    # child, not here).
+    stage_timings: list[StageTiming] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.source_directory is None:

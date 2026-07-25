@@ -3,6 +3,7 @@ from pathlib import Path
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.diagnostic import Diagnostic
 from numeria_forge.compiler.report import CompilationReport
+from numeria_forge.compiler.timing import StageTiming
 from numeria_forge.domain.canon import Canon, CanonEntity
 from numeria_forge.knowledge.statistics import GraphStatistics
 from numeria_forge.publishing import PublishResult
@@ -254,3 +255,94 @@ def test_from_context_attaches_the_provenance_it_is_given(tmp_path: Path) -> Non
     report = CompilationReport.from_context(context, provenance=provenance)
 
     assert report.provenance is provenance
+
+
+# v0.36.0 -- "Build Reports": stage_timings/published_artifacts on
+# CompilationReport.
+
+def test_stage_timings_default_to_empty() -> None:
+    report = CompilationReport()
+
+    assert report.stage_timings == ()
+    assert report.to_dict()["stage_timings"] == []
+
+
+def test_from_context_carries_stage_timings(tmp_path: Path) -> None:
+    context = CompilerContext(project_root=tmp_path)
+    context.stage_timings = [
+        StageTiming(name="LoadCanonStage", duration_seconds=0.01),
+        StageTiming(name="ValidateCanonStage", duration_seconds=0.02),
+    ]
+
+    report = CompilationReport.from_context(context)
+
+    assert report.stage_timings == (
+        StageTiming(name="LoadCanonStage", duration_seconds=0.01),
+        StageTiming(name="ValidateCanonStage", duration_seconds=0.02),
+    )
+    assert report.to_dict()["stage_timings"] == [
+        {"name": "LoadCanonStage", "duration_seconds": 0.01},
+        {"name": "ValidateCanonStage", "duration_seconds": 0.02},
+    ]
+
+
+def test_stage_timings_appear_in_human_readable_sorted_slowest_first() -> None:
+    report = CompilationReport(
+        stage_timings=(
+            StageTiming(name="Fast", duration_seconds=0.001),
+            StageTiming(name="Slow", duration_seconds=0.5),
+        ),
+    )
+
+    summary = report.format_human_readable()
+    slow_index = summary.index("Slow")
+    fast_index = summary.index("Fast")
+
+    assert "Stage timings:" in summary
+    assert slow_index < fast_index
+
+
+def test_no_stage_timings_omits_the_stage_timings_section() -> None:
+    report = CompilationReport()
+
+    assert "Stage timings:" not in report.format_human_readable()
+
+
+def test_published_artifacts_default_to_empty() -> None:
+    report = CompilationReport()
+
+    assert report.published_artifacts == ()
+    assert report.to_dict()["published_artifacts"] == []
+
+
+def test_from_context_carries_published_artifacts_sorted_by_path(
+    tmp_path: Path,
+) -> None:
+    context = CompilerContext(project_root=tmp_path)
+    context.published_assets = [
+        PublishResult(publisher="p", path=tmp_path / "z.yaml", media_type="yaml"),
+        PublishResult(publisher="p", path=tmp_path / "a.yaml", media_type="yaml"),
+    ]
+
+    report = CompilationReport.from_context(context)
+
+    assert [a.path.name for a in report.published_artifacts] == ["a.yaml", "z.yaml"]
+    assert report.to_dict()["published_artifacts"] == [
+        {"publisher": "p", "path": str(tmp_path / "a.yaml"), "media_type": "yaml"},
+        {"publisher": "p", "path": str(tmp_path / "z.yaml"), "media_type": "yaml"},
+    ]
+
+
+def test_published_artifacts_do_not_appear_in_human_readable(tmp_path: Path) -> None:
+    """Deliberately JSON-only (like package artifact detail) -- a
+    manifest can have hundreds of entries, which would clutter the
+    terminal summary; published_by_format already covers the
+    human-readable count."""
+
+    report = CompilationReport(
+        published_artifacts=(
+            PublishResult(publisher="p", path=tmp_path / "a.yaml", media_type="yaml"),
+        ),
+    )
+
+    assert "a.yaml" not in report.format_human_readable()

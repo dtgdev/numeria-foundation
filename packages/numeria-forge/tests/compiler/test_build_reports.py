@@ -72,3 +72,33 @@ def test_overwrites_on_repeated_calls(tmp_path: Path) -> None:
         (tmp_path / "build" / "reports" / "compile.json").read_text()
     )
     assert compile_data["stages_executed"] == 99
+
+
+# v0.36.0 -- "Build Reports": diagnostics.md is sorted for display
+# (errors before warnings, then by code) -- previously raw producer
+# order, inconsistent with CompilationReport.format_human_readable()'s
+# own v0.35.0 sort.
+
+def test_diagnostics_md_sorts_errors_before_warnings(tmp_path: Path) -> None:
+    report = CompilationReport(
+        stages_executed=1,
+        diagnostics=[
+            Diagnostic(
+                severity=Severity.WARNING,
+                code="canon.identity",
+                message="a warning, written first",
+            ),
+            Diagnostic(
+                severity=Severity.ERROR,
+                code="canon.schema",
+                message="an error, written second",
+            ),
+        ],
+    )
+
+    write_build_reports(tmp_path / "build", report)
+
+    markdown = (tmp_path / "build" / "reports" / "diagnostics.md").read_text()
+    error_index = markdown.index("an error, written second")
+    warning_index = markdown.index("a warning, written first")
+    assert error_index < warning_index

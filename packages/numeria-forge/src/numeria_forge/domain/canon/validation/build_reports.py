@@ -25,7 +25,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from numeria_forge.domain.canon.validation.report import CanonValidationReport
+from numeria_forge.domain.canon.validation.report import (
+    CanonValidationReport,
+    sorted_diagnostics_for_display,
+)
 from numeria_forge.infrastructure.repository import RepositoryWriter
 
 
@@ -76,7 +79,7 @@ def _format_diagnostics_markdown(report: CanonValidationReport) -> str:
     )
     lines.append("")
 
-    for diagnostic in report.diagnostics:
+    for diagnostic in sorted_diagnostics_for_display(report.diagnostics):
         location = (
             f" ({diagnostic.location})" if diagnostic.location is not None else ""
         )

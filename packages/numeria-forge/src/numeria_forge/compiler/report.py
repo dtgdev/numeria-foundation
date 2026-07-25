@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from numeria_forge.compiler.context import CompilerContext
+from numeria_forge.compiler.timing import StageTiming
 from numeria_forge.diagnostics import Diagnostic
 from numeria_forge.diagnostics import Severity as DiagnosticSeverity
 from numeria_forge.domain.canon.validation.report import (
@@ -15,6 +16,7 @@ from numeria_forge.domain.canon.validation.report import (
 from numeria_forge.knowledge.statistics import GraphStatistics
 from numeria_forge.packaging.record import CompilationProvenance
 from numeria_forge.packaging.result import PackageResult
+from numeria_forge.publishing import PublishResult
 
 
 @dataclass(slots=True, frozen=True)
@@ -106,6 +108,29 @@ class CompilationReport:
     # hand in a test), same "nothing invented" pattern as
     # graph_statistics being None rather than a fabricated zero value.
     validator_summaries: tuple[ValidatorSummary, ...] = ()
+
+    # v0.36.0 -- "Build Reports": one StageTiming per top-level
+    # CompilerStage.execute() call this compile made, in execution
+    # order. duration_seconds on each entry is real wall-clock time
+    # (same non-determinism caveat as the report's own top-level
+    # duration_seconds) -- but the set of stage *names* and their
+    # *order* is exactly as deterministic as everything else this
+    # compiler produces (Compiler Law #1), since the same Canon always
+    # runs the same stages in the same order.
+    stage_timings: tuple[StageTiming, ...] = ()
+
+    # v0.36.0 -- "Build Reports": every PublishResult this compile
+    # actually wrote to disk (from context.published_assets), sorted
+    # by path for a stable, scannable manifest -- previously only
+    # available as aggregate counts (published_by_format below), so a
+    # caller wanting "which exact files changed this compile" had to
+    # re-scan build/ by convention (see build_explorer_service.py)
+    # instead of reading it off the report. Deliberately built from
+    # published_assets (what actually landed on disk), not
+    # generated_assets (what was queued before publishing) -- the
+    # manifest describes the compile's real output, not its
+    # intermediate state.
+    published_artifacts: tuple[PublishResult, ...] = ()
 
     def category_summary(self) -> dict[str, dict[str, int]]:
         """`{category: {"error_count": N, "warning_count": N}}`, one
@@ -201,6 +226,10 @@ class CompilationReport:
                 len(affected_ids) if affected_ids is not None else None
             ),
             validator_summaries=tuple(context.validator_summaries),
+            stage_timings=tuple(context.stage_timings),
+            published_artifacts=tuple(
+                sorted(context.published_assets, key=lambda result: str(result.path))
+            ),
         )
 
     def to_dict(self) -> dict:
@@ -255,6 +284,19 @@ class CompilationReport:
                 for summary in self.validator_summaries
             ],
             "categories": self.category_summary(),
+            # v0.36.0 -- "Build Reports".
+            "stage_timings": [
+                {"name": timing.name, "duration_seconds": timing.duration_seconds}
+                for timing in self.stage_timings
+            ],
+            "published_artifacts": [
+                {
+                    "publisher": artifact.publisher,
+                    "path": str(artifact.path),
+                    "media_type": artifact.media_type,
+                }
+                for artifact in self.published_artifacts
+            ],
         }
 
     def to_json(self, *, indent: int = 2) -> str:
@@ -305,6 +347,13 @@ class CompilationReport:
                 f"{stats.orphaned_node_count} orphaned entit"
                 f"{'y' if stats.orphaned_node_count == 1 else 'ies'}."
             )
+
+        if self.stage_timings:
+            lines.append("Stage timings:")
+            for timing in sorted(
+                self.stage_timings, key=lambda t: t.duration_seconds, reverse=True
+            ):
+                lines.append(f"  - {timing.name}: {timing.duration_seconds:.3f}s")
 
         if self.packages:
             lines.append("Packages:")

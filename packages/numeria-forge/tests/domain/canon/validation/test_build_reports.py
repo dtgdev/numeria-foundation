@@ -65,3 +65,34 @@ def test_diagnostics_markdown_reports_no_diagnostics(tmp_path: Path) -> None:
         tmp_path / "build" / "reports" / "validate-diagnostics.md"
     ).read_text(encoding="utf-8")
     assert "No diagnostics." in content
+
+
+# v0.36.0 -- "Build Reports": validate-diagnostics.md sorted the same
+# way compiler/build_reports.py's diagnostics.md is.
+
+def test_validate_diagnostics_md_sorts_errors_before_warnings(
+    tmp_path: Path,
+) -> None:
+    report = _report(
+        diagnostics=(
+            Diagnostic(
+                severity=Severity.WARNING,
+                code="canon.identity",
+                message="a warning, written first",
+            ),
+            Diagnostic(
+                severity=Severity.ERROR,
+                code="canon.schema",
+                message="an error, written second",
+            ),
+        ),
+    )
+
+    write_validation_reports(tmp_path / "build", report)
+
+    markdown = (
+        tmp_path / "build" / "reports" / "validate-diagnostics.md"
+    ).read_text()
+    error_index = markdown.index("an error, written second")
+    warning_index = markdown.index("a warning, written first")
+    assert error_index < warning_index

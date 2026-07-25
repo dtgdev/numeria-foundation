@@ -4,6 +4,7 @@ from pathlib import Path
 
 from numeria_forge.compiler.context import CompilerContext
 from numeria_forge.compiler.stage import CompilerStage
+from numeria_forge.compiler.timing import execute_timed
 
 
 class Compiler:
@@ -26,7 +27,7 @@ class Compiler:
         context = self._resolve_context(target)
 
         for stage in self._stages:
-            stage.execute(context)
+            execute_timed(context, stage)
 
         return context
 

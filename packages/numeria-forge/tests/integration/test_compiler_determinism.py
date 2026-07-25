@@ -45,6 +45,23 @@ def _report_dict_excluding_duration(report) -> dict:
     inside `provenance` are left in place and still compared, since
     those genuinely must match between two compiles of the same Canon.
 
+    v0.36.0 -- "Build Reports" -- `stage_timings[*].duration_seconds`
+    is the same kind of per-run wall-clock value as the top-level
+    `duration_seconds` above and gets the same treatment: popped per
+    entry rather than dropping the whole `stage_timings` list, since
+    the stage *names* and their *order* are exactly the determinism
+    property this test exists to check. `published_artifacts` needs no
+    special handling -- this test recompiles the same directory twice,
+    so the exact same files are published both times, unlike the
+    full-vs-incremental comparison in `test_incremental_stable_output.py`
+    where fewer republished artifacts is the (correct) point.
+    `published_artifacts[*].path` is normalized to a build/-relative
+    string for the same reason every other absolute-path-bearing field
+    in this fixture is deliberately avoided (see the comments in
+    `build_fixture()`) -- unlike a diagnostic's `location`, a publish
+    destination can't simply be avoided (every real compile publishes
+    something), so it's normalized instead of dodged.
+
     Everything else in the report -- entity counts, diagnostics, graph
     statistics, published/generated asset counts, package results and
     artifact checksums -- remains part of the byte-identical contract.
@@ -55,6 +72,10 @@ def _report_dict_excluding_duration(report) -> dict:
     if data.get("provenance"):
         data["provenance"].pop("compilation_id", None)
         data["provenance"].pop("compiled_at", None)
+    for timing in data.get("stage_timings", []):
+        timing.pop("duration_seconds", None)
+    for artifact in data.get("published_artifacts", []):
+        artifact["path"] = artifact["path"].split("/build/", 1)[-1]
     return data
 
 def _write_entity(directory: Path, **fields: object) -> None:
@@ -357,6 +378,17 @@ def test_compile_is_deterministic_across_independent_directories(
             if data_b.get("provenance"):
                 data_b["provenance"].pop("compilation_id", None)
                 data_b["provenance"].pop("compiled_at", None)
+            # v0.36.0 -- "Build Reports": same normalization as
+            # _report_dict_excluding_duration above (stage_timings'
+            # per-entry wall-clock, published_artifacts' absolute
+            # root-dependent paths) -- this block re-reads compile.json
+            # from disk instead of reusing that helper, so it needs
+            # its own copy.
+            for data in (data_a, data_b):
+                for timing in data.get("stage_timings", []):
+                    timing.pop("duration_seconds", None)
+                for artifact in data.get("published_artifacts", []):
+                    artifact["path"] = artifact["path"].split("/build/", 1)[-1]
             assert data_a == data_b, (
                 "build/reports/compile.json differs (beyond duration_seconds) "
                 "between two compiles of an identical Canon -- Compiler Law #1 "

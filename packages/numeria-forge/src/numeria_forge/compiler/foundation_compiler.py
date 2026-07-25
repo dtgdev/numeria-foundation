@@ -166,6 +166,7 @@ from numeria_forge.extensions import (
 )
 from numeria_forge.compiler.report import CompilationReport
 from numeria_forge.compiler.stage import CompilerStage
+from numeria_forge.compiler.timing import execute_timed
 from numeria_forge.packaging.record import CompilationProvenance
 from numeria_forge.compiler.stages import (
     BuildKnowledgeModelStage,
@@ -232,25 +233,25 @@ class FoundationCompiler:
 
         stages_executed = 0
 
-        LoadCanonStage(knowledge_root=manifest.knowledge_root).execute(context)
+        execute_timed(context, LoadCanonStage(knowledge_root=manifest.knowledge_root))
         stages_executed += 1
         self._run_hooks(compiler_hooks, HookPoint.AFTER_LOAD_CANON, context)
 
-        ValidateCanonStage(validators=self._validators).execute(context)
+        execute_timed(context, ValidateCanonStage(validators=self._validators))
         stages_executed += 1
         self._run_hooks(compiler_hooks, HookPoint.AFTER_VALIDATE_CANON, context)
 
-        DependencyGraphStage().execute(context)
+        execute_timed(context, DependencyGraphStage())
         stages_executed += 1
 
-        TopologicalOrderStage().execute(context)
+        execute_timed(context, TopologicalOrderStage())
         stages_executed += 1
 
-        BuildKnowledgeModelStage().execute(context)
+        execute_timed(context, BuildKnowledgeModelStage())
         stages_executed += 1
         self._run_hooks(compiler_hooks, HookPoint.AFTER_BUILD_KNOWLEDGE_MODEL, context)
 
-        PublishKnowledgeGraphStage().execute(context)
+        execute_timed(context, PublishKnowledgeGraphStage())
         stages_executed += 1
 
         if self._extra_stages:
@@ -284,7 +285,7 @@ class FoundationCompiler:
 
             self._run_hooks(compiler_hooks, HookPoint.BEFORE_GENERATE, context)
 
-            GenerateMissingAssetsStage(template_root).execute(context)
+            execute_timed(context, GenerateMissingAssetsStage(template_root))
             stages_executed += 1
 
             # v0.20.0 -- Lesson Compiler. Resolves every Lesson
@@ -295,7 +296,7 @@ class FoundationCompiler:
             # GenerateMissingAssetsStage already queued. Gated the
             # same way GenerateMissingAssetsStage is -- an invalid
             # Canon never reaches lesson compilation.
-            CompileLessonsStage(template_root).execute(context)
+            execute_timed(context, CompileLessonsStage(template_root))
             stages_executed += 1
 
             # v0.22.0 -- Curriculum Compiler (scoped core). Discovers
@@ -307,12 +308,12 @@ class FoundationCompiler:
             # -- see numeria_forge.curriculum -- rather than reusing
             # CompileLessonsStage's already-resolved CompiledLessons,
             # which aren't threaded through context).
-            CompileCurriculumStage().execute(context)
+            execute_timed(context, CompileCurriculumStage())
             stages_executed += 1
 
             self._run_hooks(compiler_hooks, HookPoint.AFTER_GENERATE, context)
 
-            PublishGeneratedAssetsStage().execute(context)
+            execute_timed(context, PublishGeneratedAssetsStage())
             stages_executed += 1
 
             # v0.23.0 -- Multi-Package Publishing. Plans and runs
@@ -322,11 +323,14 @@ class FoundationCompiler:
             # declared (see PublishPackagesStage's module docstring).
             # Deliberately independent of, and does not replace, the
             # legacy per-manifest.yaml pipeline immediately below.
-            PublishPackagesStage(
-                packages=manifest.publishing.packages,
-                output_root=manifest.publishing.output_root,
-                template_root=template_root,
-            ).execute(context)
+            execute_timed(
+                context,
+                PublishPackagesStage(
+                    packages=manifest.publishing.packages,
+                    output_root=manifest.publishing.output_root,
+                    template_root=template_root,
+                ),
+            )
             stages_executed += 1
 
             package_compiler = Compiler(

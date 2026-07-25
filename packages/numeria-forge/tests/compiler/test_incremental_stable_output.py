@@ -23,7 +23,13 @@ itself is compiler-internal bookkeeping, not a build *output* a
 consumer would read, and only exists on the incremental side (a full
 compile never writes it) -- excluded from the file-set comparison for
 that reason, not because its content doesn't matter (`test_incremental.py`
-already covers its content directly).
+already covers its content directly). `stage_timings[*].duration_seconds`
+(v0.36.0 -- "Build Reports") is the same kind of wall-clock value as
+the top-level `duration_seconds` and gets the same treatment: stripped
+per-entry rather than the whole key dropped, since the *names* and
+*order* of stage_timings entries are exactly the determinism property
+this test exists to check (full and incremental compiles must run the
+identical stage sequence).
 """
 
 from __future__ import annotations
@@ -53,6 +59,12 @@ _EXCLUDED_TOP_LEVEL_REPORT_FIELDS = (
     "assets_published",
     "generated_assets",
     "published_by_format",
+    # v0.36.0 -- "Build Reports": published_artifacts is built from
+    # context.published_assets, exactly the same per-compile
+    # bookkeeping published_by_format/assets_published already are --
+    # an incremental compile legitimately republishes fewer (or zero)
+    # artifacts than a full compile of the same state, by design.
+    "published_artifacts",
 )
 
 
@@ -167,6 +179,8 @@ def _normalize_report_json(raw: bytes) -> bytes:
     data.pop("duration_seconds", None)
     for field in _EXCLUDED_TOP_LEVEL_REPORT_FIELDS:
         data.pop(field, None)
+    for timing in data.get("stage_timings", []):
+        timing.pop("duration_seconds", None)
     return json.dumps(data, sort_keys=True, indent=2).encode("utf-8")
 
 

@@ -804,6 +804,14 @@ report by summarizing a compiled `CompilerContext`; `FoundationCompiler`
 uses this to produce the report returned inside
 `FoundationCompilationResult`.
 
+As of v0.36.0 ("Build Reports"), the report also carries
+`stage_timings` (one `StageTiming` per `CompilerStage.execute()` call,
+in execution order -- see `numeria_forge.compiler.timing`) and
+`published_artifacts` (every file this compile actually published,
+from `context.published_assets`, sorted by path) -- see
+`docs/architecture/BUILD_REPORTS.md` for why these were missing and
+what's still deferred (compile history, a `forge report` CLI).
+
 ## write_build_reports (Package)
 
 `numeria_forge.compiler.build_reports.write_build_reports(build_directory,
@@ -820,7 +828,10 @@ Writes three files under `build/reports/`, always overwriting:
 - `diagnostics.json` — just the diagnostics slice of that same data
   (`error_count`, `warning_count`, `diagnostics`), for tooling that
   only cares about problems.
-- `diagnostics.md` — the same diagnostics, formatted for humans.
+- `diagnostics.md` — the same diagnostics, formatted for humans. As of
+  v0.36.0, sorted the same way `format_human_readable()`'s terminal
+  output is (errors before warnings, then by code) -- previously raw
+  producer order, an inconsistency left over from v0.35.0's own scope.
 
 Called unconditionally, even when `context.success` is `False` — a
 failed build's `diagnostics.md` is exactly when it's most useful.

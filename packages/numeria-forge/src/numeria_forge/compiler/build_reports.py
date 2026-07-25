@@ -28,6 +28,7 @@ import json
 from pathlib import Path
 
 from numeria_forge.compiler.report import CompilationReport
+from numeria_forge.domain.canon.validation.report import sorted_diagnostics_for_display
 from numeria_forge.infrastructure.repository import RepositoryWriter
 
 
@@ -78,7 +79,7 @@ def _format_diagnostics_markdown(report: CompilationReport) -> str:
     )
     lines.append("")
 
-    for diagnostic in report.diagnostics:
+    for diagnostic in sorted_diagnostics_for_display(report.diagnostics):
         location = (
             f" ({diagnostic.location})" if diagnostic.location is not None else ""
         )
