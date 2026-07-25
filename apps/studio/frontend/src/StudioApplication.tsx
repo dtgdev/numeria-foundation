@@ -80,15 +80,29 @@ export default function StudioApplication() {
     setRefreshState,
   ] = useState<"idle" | "loading" | "success" | "error">("idle");
 
+  // Surfaces the post-refresh totals directly in the UI (rather than
+  // just a bare "success") -- this makes the *backend's* view of the
+  // Canon self-diagnosable without a curl/DevTools round-trip: if
+  // this reports far fewer entities/relationships than expected, the
+  // backend process itself is reading a smaller/stale Canon (wrong
+  // git branch or worktree checked out, most likely -- this repo's
+  // real content only exists on `feature/world-studio`; `main` is
+  // ~100+ commits behind), not something a UI refetch can fix.
+  const [
+    refreshSummary,
+    setRefreshSummary,
+  ] = useState<CanonSummary | null>(null);
+
   async function handleRefreshCanon() {
     setRefreshState("loading");
 
     try {
-      const summary: CanonSummary = await refreshGraph();
+      const summary = await refreshGraph();
+      setRefreshSummary(summary);
       await refreshStudio(selectedEntity?.id);
       setRefreshState("success");
-      void summary;
     } catch {
+      setRefreshSummary(null);
       setRefreshState("error");
     }
   }
@@ -435,9 +449,10 @@ export default function StudioApplication() {
                 : "🔄 Refresh Canon"}
             </Button>
 
-            {refreshState === "success" && (
+            {refreshState === "success" && refreshSummary && (
               <StatusMessage tone="success">
-                Canon refreshed.
+                Canon refreshed: {refreshSummary.entities} entities,{" "}
+                {refreshSummary.relationships} relationships.
               </StatusMessage>
             )}
 
