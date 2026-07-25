@@ -28,6 +28,7 @@ export type IconName =
   | "canon"
   | "relationships"
   | "build"
+  | "artwork"
   | "refresh"
   | "sparkle"
   | "check"
@@ -97,6 +98,13 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
   ),
   build: (
     <path d="M21 7.5a5.5 5.5 0 0 1-7.44 5.16L6 20.2 3.8 18l7.54-7.56A5.5 5.5 0 1 1 21 7.5Z" />
+  ),
+  artwork: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8.5" cy="9.5" r="1.75" />
+      <path d="M3.5 17 9 11.5l3.5 3.5L16 11l4.5 5" />
+    </>
   ),
   refresh: (
     <>

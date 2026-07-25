@@ -63,7 +63,9 @@ export default function StudioShell({
                   ? "Character Studio"
                   : activeSection === "relationships"
                     ? "Relationship Studio"
-                    : "Canon Explorer"}
+                    : activeSection === "artwork"
+                      ? "Artwork Studio"
+                      : "Canon Explorer"}
             </h1>
           </div>
 
