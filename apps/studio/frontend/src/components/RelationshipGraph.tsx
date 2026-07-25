@@ -22,6 +22,8 @@ import type {
   CanonRelationship,
 } from "../api";
 
+import { getCharacterAccent } from "../theme/characterAccent";
+
 interface RelationshipGraphProps {
   selectedEntity: CanonEntity;
   neighbors: CanonEntity[];
@@ -42,7 +44,12 @@ function CanonNode({ data }: NodeProps<Node<CanonNodeData>>) {
       className={`graph-node ${
         data.selected ? "graph-node-selected" : ""
       }`}
-      style={{ borderLeftColor: data.accent }}
+      style={
+        {
+          borderLeftColor: data.accent,
+          "--node-accent": data.accent,
+        } as CSSProperties
+      }
     >
       <Handle type="target" position={Position.Left} />
 
@@ -70,28 +77,19 @@ const nodeTypes = {
  * (FOCUSES_ON, FEATURES_CHARACTER), types over VISIBLE_BY_DEFAULT_MAX
  * start collapsed behind a legend chip instead of rendered -- the
  * default view stays readable, and every type remains one click away
- * via the legend row above the canvas. */
+ * via the legend row above the canvas.
+ *
+ * v0.55 -- "Relationship graph: Character color". This grouping/
+ * collapse mechanism is unchanged (it's what actually solved the
+ * 72-node overcrowding, independent of color) but every group used
+ * to get its own color from an 8-entry per-*type* palette
+ * (accentForType). That's gone: every node, edge, and legend chip
+ * now shares one accent generated for the centered/selected
+ * character (getCharacterAccent, theme/characterAccent.ts), so the
+ * whole galaxy reads as "this character's graph" rather than a
+ * type-coded legend. */
 
 const VISIBLE_BY_DEFAULT_MAX = 6;
-
-const TYPE_ACCENTS = [
-  "#5969d8", // canon blue
-  "#7568f5", // discovery purple
-  "#ffbf42", // story gold
-  "#2ca56b", // success green
-  "#3f7dd9", // info blue
-  "#d54e45", // danger red
-  "#f2a93b", // warning amber
-  "#8f6bd9", // secondary purple
-];
-
-function accentForType(type: string): string {
-  let hash = 0;
-  for (let i = 0; i < type.length; i += 1) {
-    hash = (hash * 31 + type.charCodeAt(i)) >>> 0;
-  }
-  return TYPE_ACCENTS[hash % TYPE_ACCENTS.length];
-}
 
 interface RelationshipEntry {
   relationship: CanonRelationship;
@@ -110,6 +108,11 @@ export default function RelationshipGraph({
   relationships,
   onSelectEntity,
 }: RelationshipGraphProps) {
+  const accent = useMemo(
+    () => getCharacterAccent(selectedEntity.id),
+    [selectedEntity.id],
+  );
+
   const groups = useMemo<TypeGroup[]>(() => {
     const neighborsById = new Map(
       neighbors.map((neighbor) => [neighbor.id, neighbor]),
@@ -136,11 +139,11 @@ export default function RelationshipGraph({
     return Array.from(byType.entries())
       .map(([type, entries]) => ({
         type,
-        accent: accentForType(type),
+        accent,
         entries,
       }))
       .sort((a, b) => b.entries.length - a.entries.length);
-  }, [neighbors, relationships, selectedEntity.id]);
+  }, [neighbors, relationships, selectedEntity.id, accent]);
 
   const [manualOverrides, setManualOverrides] = useState<
     Record<string, boolean>
@@ -189,7 +192,7 @@ export default function RelationshipGraph({
         label: selectedEntity.name,
         type: selectedEntity.type,
         selected: true,
-        accent: "#5969d8",
+        accent,
       },
     };
 
@@ -239,7 +242,7 @@ export default function RelationshipGraph({
     });
 
     return [centerNode, ...nodes];
-  }, [selectedEntity, visibleGroups]);
+  }, [selectedEntity, visibleGroups, accent]);
 
   const initialEdges = useMemo<Edge[]>(() => {
     return visibleGroups.flatMap((group) =>

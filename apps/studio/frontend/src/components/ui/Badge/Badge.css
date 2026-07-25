@@ -33,3 +33,12 @@
   background: var(--numeria-danger-bg);
   color: var(--numeria-danger-text);
 }
+
+/* v0.55 -- "Progress: Character color". A tint/text pair derived at
+ * render time from an arbitrary --badge-accent hex via color-mix(),
+ * rather than a fixed tone -- so a Progress badge can render in any
+ * one of the generated Character accents. */
+.numeria-badge-accent {
+  background: color-mix(in srgb, var(--badge-accent) 16%, white);
+  color: color-mix(in srgb, var(--badge-accent) 65%, black);
+}

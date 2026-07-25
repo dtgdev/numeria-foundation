@@ -62,31 +62,39 @@
   --numeria-info-text: #275a99;
 
   /* ---------------------------------------------------------------
-   * Text
+   * Text -- v0.55 "Character Color" re-theme: de-blue-tinted to a
+   * true neutral near-black/gray scale, since color is now reserved
+   * for exactly three character-specific surfaces (Hero, Relationship
+   * Galaxy, Progress) rather than tinting the chrome everywhere.
    * ------------------------------------------------------------- */
-  --numeria-text-primary: #182033;
-  --numeria-text-secondary: #4d596d;
-  --numeria-text-muted: #758094;
+  --numeria-text-primary: #171717;
+  --numeria-text-secondary: #52525b;
+  --numeria-text-muted: #71717a;
   --numeria-text-inverse: #ffffff;
   --numeria-text-inverse-muted: rgba(255, 255, 255, 0.68);
   --numeria-text-inverse-soft: rgba(255, 255, 255, 0.4);
 
   /* ---------------------------------------------------------------
-   * Surfaces
+   * Surfaces -- v0.55 "Character Color" re-theme: Canvas goes to a
+   * true ~98% neutral white (not the earlier blue-tinted Living
+   * White), Cards stay white with a much smaller shadow (see
+   * --numeria-shadow-card below), and every gray in between is
+   * de-blue-tinted to match. The navigation rail also went from a
+   * dark gradient to a light silver rail this release, so nothing
+   * in Studio consumes a "dark surface" anymore.
    * ------------------------------------------------------------- */
-  /* Living White */
-  --numeria-background: #fafbfd;
+  --numeria-background: #fafafa;
   --numeria-surface: #ffffff;
-  --numeria-surface-soft: #f8faff;
-  --numeria-surface-selected: #eaf0ff;
-  --numeria-border: #dfe5ef;
-  --numeria-border-strong: #c7d0de;
+  --numeria-surface-soft: #f6f6f7;
+  --numeria-surface-selected: #eeeef0;
+  --numeria-border: #e4e4e7;
+  --numeria-border-strong: #d4d4d8;
 
-  /* Dark surfaces -- the navigation rail and the Hero banner are the
-   * two dark-on-light exceptions in Studio; both should draw from
-   * the same two-stop scale rather than each inventing its own. */
-  --numeria-surface-dark: #111936;
-  --numeria-surface-dark-elevated: #18224a;
+  /* Silver -- the navigation rail's own light surface, distinct from
+   * the neutral canvas/card grays above so the rail still reads as
+   * its own region. */
+  --numeria-surface-silver: #eef0f3;
+  --numeria-surface-silver-elevated: #e3e6ec;
 
   /* ---------------------------------------------------------------
    * Typography
@@ -160,16 +168,22 @@
    * sits below md/lg) instead of every component picking its own
    * one-off shadow value.
    * ------------------------------------------------------------- */
-  --numeria-shadow-card: 0 1px 2px rgba(23, 32, 56, 0.04),
-    0 8px 24px rgba(23, 32, 56, 0.05);
+  /* v0.55 -- Cards asked for "white + tiny shadow": shadow-card
+   * shrunk from a soft 24px-blur elevation down to a barely-there
+   * 6px one, and every other shadow step lost its blue tint in favor
+   * of a true neutral black, matching the rest of this release's
+   * chrome. --numeria-shadow-focus also moved off Canon Blue since
+   * all interactive chrome (buttons, inputs) is gray now. */
+  --numeria-shadow-card: 0 1px 2px rgba(20, 20, 23, 0.04),
+    0 1px 6px rgba(20, 20, 23, 0.05);
 
-  --numeria-shadow-sm: 0 8px 20px rgba(31, 42, 68, 0.08);
+  --numeria-shadow-sm: 0 8px 20px rgba(20, 20, 23, 0.08);
 
-  --numeria-shadow-md: 0 14px 40px rgba(31, 42, 68, 0.1);
+  --numeria-shadow-md: 0 14px 40px rgba(20, 20, 23, 0.1);
 
-  --numeria-shadow-lg: 0 30px 90px rgba(10, 18, 38, 0.34);
+  --numeria-shadow-lg: 0 30px 90px rgba(10, 10, 12, 0.34);
 
-  --numeria-shadow-focus: 0 0 0 3px rgba(79, 124, 255, 0.28);
+  --numeria-shadow-focus: 0 0 0 3px rgba(23, 23, 23, 0.22);
 
   /* ---------------------------------------------------------------
    * Motion -- durations plus two easing curves. "emphasized" is the

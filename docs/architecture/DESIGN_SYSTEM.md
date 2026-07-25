@@ -350,3 +350,96 @@ and after the rewrite. `getPrimaryBook`'s output checked against a
 direct parse of the real repo's Scene/relationship YAML, not just
 unit-level trust in the code. As with v0.53.0, no live browser render
 was available -- the same limitation applies here.
+
+## v0.55 -- "Character Color"
+
+The user's brief for this round was nine words long, one concept per
+line: Canvas 98% White, Cards White + tiny shadow, Text Almost black,
+Icons Gray, Navigation Silver, Buttons Gray, Hero Character color,
+Relationship graph Character color, Progress Character color. Read
+together it's one rule, not nine: Studio's generic chrome (the parts
+of the screen that are true for every character) goes fully neutral,
+and exactly three surfaces that are *about* one specific character
+(the Hero banner, the Relationship Galaxy, and the profile-
+completeness "Progress" indicators) get that character's own color
+instead.
+
+**No such color exists in the Canon to draw from.** Checked directly
+against the real `knowledge/character/*/entity.yaml` files before
+writing a line of code: of 19 real characters, exactly 1 has
+`color_theme` set at all (`NUM-CHR-000009-captain-chain-rule`), and
+its value is free descriptive text -- "Silver Blue" -- not a hex or
+otherwise parseable color. So "Character color" had to be generated,
+not read: `theme/colorHash.ts` exports a tiny deterministic string
+hash (`hashToIndex`), and `theme/characterAccent.ts` uses it to map a
+character's `id` onto one of 12 curated accent hues
+(`getCharacterAccent`). Same character, same color, every session,
+with zero Canon data migration. This mirrors -- and now literally
+shares code with -- the hashing approach `RelationshipGraph.tsx` has
+used for relationship-type accents since v0.53.0.
+
+**Neutral chrome.** `styles/tokens.css`: `--numeria-background` moved
+from the blue-tinted "Living White" (`#fafbfd`) to a true ~98% neutral
+white (`#fafafa`); `--numeria-text-primary/-secondary/-muted` moved
+from a blue-black scale to a true neutral gray/near-black scale;
+`--numeria-shadow-card` shrank from a soft 24px-blur elevation to a
+barely-there 6px one ("Cards: white + tiny shadow"); `--numeria-
+border`, `-border-strong`, `-surface-soft`, `-surface-selected`, and
+`-shadow-sm/md/lg/focus` all lost their blue tint the same way.
+`Button.css`'s primary variant (every CTA in the app, including
+"Forge Relationship" and "Create Character") moved off Canon Blue
+onto a solid near-black fill. `StudioNavigation.css` flipped from the
+v0.53.2 dark navy gradient rail to a full light silver rail (two new
+tokens, `--numeria-surface-silver` / `-silver-elevated`, replacing
+`--numeria-surface-dark` / `-dark-elevated`, which had zero remaining
+consumers once this landed -- checked by grep, not assumed). Icons
+needed no direct edit: they're `stroke="currentColor"` by design
+(v0.53.0), so they inherited gray for free once their containers did.
+
+**Three character-colored surfaces.** `components/ui/Badge` gained an
+`accentColor?: string` prop -- when set, it renders a `color-mix()`
+tint/text pair from that hex instead of the tone palette, via a new
+`.numeria-badge-accent` class, and existing `tone`-based Badges
+elsewhere (Artwork approval status, role chips, bond counts) are
+untouched since they never pass it. `HeroBanner.tsx` computes
+`getCharacterAccent(character.id)` once and threads it through a
+`--character-accent` custom property on the root section; the glow,
+the portrait-pending gradient, the stat-tile hover ring, and the
+completeness Badge all resolve through it instead of the fixed Canon
+Blue/Limit Violet/Aurora Cyan that v0.53.2 hardcoded.
+`RelationshipGraph.tsx` replaced its 8-color per-relationship-*type*
+palette (`accentForType`) with one accent for the centered/selected
+character, applied uniformly to every node, edge, and legend chip --
+the v0.53.0/v0.53.1 angular type-grouping and collapse-over-6 legend
+mechanism is unchanged, since that's what actually solved the
+72-node overcrowding problem and has nothing to do with color.
+`CharacterStudio.tsx`/`.css`: the sidebar's per-character completeness
+Badge and library avatar now use that character's own accent (a
+solid fill, not the old Canon-Blue-to-Limit-Violet gradient every
+avatar shared regardless of who it was), and the "Profile
+Completeness" checklist's `✓` color moved off a hardcoded Canon Blue
+onto the selected character's accent via the same `--character-
+accent` pattern.
+
+**Deliberately left alone.** The Animation Canon cards' per-card
+8-color cycling top bar (v0.53.0) wasn't named in the brief and
+didn't encode any real data field to begin with -- neutralized to a
+single flat `--numeria-border-strong` bar rather than extended to
+character color, since it's decoration, not a Hero/Relationship-
+graph/Progress surface. Every other Studio (Dashboard, Canon,
+World, Story, Build, Artwork, Universe Explorer, the creator
+dialogs, text input focus rings) still uses Canon Blue for its own
+internal accents -- the brief's neutral-chrome list named Canvas,
+Cards, Text, Icons, Navigation, and Buttons specifically, not every
+studio-local accent in the app, and recoloring all of them was
+judged out of scope for a nine-line brief rather than assumed.
+
+Verified: `tsc -b` clean (exit 0). Every new/changed `className` and
+custom property (`--character-accent`, `--node-accent`, `--badge-
+accent`) cross-checked by grep in both directions -- no orphaned CSS
+rule, no unset custom property. `--numeria-surface-dark`/`-dark-
+elevated` confirmed to have zero remaining references anywhere in
+the app before being replaced. `vite build` itself is still blocked
+in this sandbox by the pre-existing native-binary issue (documented
+since v0.29.0); `tsc -b` is this round's automated check, consistent
+with every prior release here.

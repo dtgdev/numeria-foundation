@@ -58,22 +58,19 @@
 }
 
 .character-library-card.selected {
-  border-color: var(--numeria-canon-blue);
+  border-color: var(--numeria-border-strong);
   background: var(--numeria-surface-selected);
 }
 
+/* v0.55 -- background is set inline per-character (see
+ * CharacterStudio.tsx) from theme/characterAccent.ts; this rule only
+ * covers the shared layout/type, not a color. */
 .character-library-avatar {
   display: grid;
   place-items: center;
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background:
-    linear-gradient(
-      135deg,
-      var(--numeria-canon-blue),
-      var(--numeria-discovery-purple)
-    );
   color: white;
   font-weight: 900;
 }
@@ -135,11 +132,12 @@
     repeat(3, minmax(0, 1fr));
 }
 
-/* v0.53.0 -- Animation Canon card redesign: a thin top accent bar
- * cycling through the same 8-color palette RelationshipGraph.tsx uses
- * for its relationship-type legend, so the two most "canon graph"-ish
- * surfaces in Studio read as visually related. Purely decorative --
- * the accent doesn't encode any real data field. */
+/* v0.53.0 -- Animation Canon card redesign: a thin top accent bar.
+ * v0.55 -- neutralized to a single flat gray: color in Studio's
+ * chrome is now reserved for exactly three character-specific
+ * surfaces (Hero, Relationship Galaxy, Progress), and this bar isn't
+ * one of them -- it never encoded any real data field, so the
+ * 8-color cycle was decoration for its own sake. */
 .character-animation-grid > .numeria-card {
   position: relative;
   overflow: hidden;
@@ -155,44 +153,12 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--card-accent, var(--numeria-canon-blue));
+  background: var(--numeria-border-strong);
 }
 
 .character-animation-grid > .numeria-card:hover {
   box-shadow: var(--numeria-shadow-md);
   transform: translateY(-2px);
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 1) {
-  --card-accent: #5969d8;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 2) {
-  --card-accent: #7568f5;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 3) {
-  --card-accent: #ffbf42;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 4) {
-  --card-accent: #2ca56b;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 5) {
-  --card-accent: #3f7dd9;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 6) {
-  --card-accent: #d54e45;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 7) {
-  --card-accent: #f2a93b;
-}
-
-.character-animation-grid > .numeria-card:nth-child(8n + 8) {
-  --card-accent: #8f6bd9;
 }
 
 .character-catchphrase-list {
@@ -264,7 +230,6 @@
   }
 }
 
-
 /* -- Living Character Studio (v0.51.0) ------------------------------- */
 
 .character-library-badges {
@@ -291,7 +256,7 @@
 }
 
 .character-completeness-present span {
-  color: var(--numeria-canon-blue);
+  color: var(--character-accent, var(--numeria-text-primary));
   font-weight: 900;
 }
 

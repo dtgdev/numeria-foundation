@@ -1,11 +1,17 @@
 /**
  * v0.53.2 -- "the dream UI". A light Living White card (not the old
- * dark navy/purple gradient banner): soft Canon Blue -> Delta Silver
- * glow, rounded-2xl corners, a near-invisible border, and a single
- * centered column (name, quote, portrait, tags, summary, actions)
- * finishing in a 2x3 stat grid. Portrait sizing and the orbit rings
- * still resolve from one clamp() each -- the multi-declaration
- * cascade hazard fixed in v0.53.0 doesn't come back here.
+ * dark navy/purple gradient banner): rounded-2xl corners, a near-
+ * invisible border, and a single centered column (name, quote,
+ * portrait, tags, summary, actions) finishing in a 2x3 stat grid.
+ * Portrait sizing and the orbit rings still resolve from one
+ * clamp() each -- the multi-declaration cascade hazard fixed in
+ * v0.53.0 doesn't come back here.
+ *
+ * v0.55 -- "Hero: Character color". The glow, the portrait-pending
+ * gradient, the stat hover ring, and the outer card shadow all now
+ * derive from --character-accent (set inline by HeroBanner.tsx from
+ * theme/characterAccent.ts) instead of the fixed brand colors this
+ * file used to hardcode.
  */
 
 .hero-forge-banner {
@@ -15,13 +21,13 @@
   align-items: center;
   overflow: hidden;
   padding: clamp(32px, 5vw, 64px);
-  border: 1px solid rgba(23, 32, 56, 0.05);
+  border: 1px solid rgba(23, 23, 23, 0.05);
   border-radius: var(--numeria-radius-2xl);
   background: var(--numeria-surface);
   text-align: center;
   box-shadow:
-    0 24px 64px rgba(79, 124, 255, 0.1),
-    0 2px 10px rgba(23, 32, 56, 0.04);
+    0 24px 64px color-mix(in srgb, var(--character-accent) 10%, transparent),
+    0 2px 10px rgba(23, 23, 23, 0.04);
 }
 
 .hero-forge-glow {
@@ -34,8 +40,8 @@
   background:
     radial-gradient(
       closest-side,
-      var(--numeria-canon-blue-soft),
-      var(--numeria-delta-silver) 55%,
+      color-mix(in srgb, var(--character-accent) 22%, white),
+      color-mix(in srgb, var(--character-accent) 6%, white) 55%,
       transparent 80%
     );
   filter: blur(40px);
@@ -106,7 +112,7 @@
   border-radius: 50%;
   box-shadow:
     0 0 0 1px var(--numeria-border),
-    0 16px 40px rgba(79, 124, 255, 0.22);
+    0 16px 40px color-mix(in srgb, var(--character-accent) 22%, transparent);
 }
 
 .hero-forge-portrait-image {
@@ -123,8 +129,8 @@
   background:
     radial-gradient(
       circle at 35% 25%,
-      var(--numeria-discovery-purple),
-      var(--numeria-canon-blue) 70%
+      color-mix(in srgb, var(--character-accent) 82%, white),
+      var(--character-accent) 70%
     );
 }
 
@@ -266,8 +272,8 @@
 }
 
 .hero-forge-stat:hover {
-  border-color: var(--numeria-aurora-cyan);
-  box-shadow: 0 0 0 3px var(--numeria-aurora-cyan-soft);
+  border-color: var(--character-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--character-accent) 22%, white);
   transform: translateY(-2px);
 }
 

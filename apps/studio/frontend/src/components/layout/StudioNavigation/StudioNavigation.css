@@ -1,3 +1,11 @@
+/**
+ * v0.55 -- "Navigation: Silver". Flipped from the v0.53.2 dark navy
+ * gradient rail (--numeria-surface-dark -> -dark-elevated, white/
+ * inverse text) to a full light silver rail: --numeria-surface-silver
+ * background, dark neutral text, and a gray (not Canon-Blue) active-
+ * item highlight, matching the rest of this release's neutral chrome.
+ */
+
 .studio-navigation {
   display: flex;
   flex-direction: column;
@@ -7,11 +15,10 @@
   background:
     linear-gradient(
       180deg,
-      var(--numeria-surface-dark) 0%,
-      var(--numeria-surface-dark-elevated) 55%,
-      #11172f 100%
+      var(--numeria-surface-silver) 0%,
+      var(--numeria-surface-silver-elevated) 100%
     );
-  color: var(--numeria-text-inverse);
+  color: var(--numeria-text-primary);
 }
 
 .studio-navigation-header {
@@ -31,12 +38,7 @@
   width: 38px;
   height: 38px;
   border-radius: var(--numeria-radius-md);
-  background:
-    linear-gradient(
-      135deg,
-      var(--numeria-canon-blue),
-      var(--numeria-discovery-purple)
-    );
+  background: var(--numeria-text-primary);
   color: var(--numeria-text-inverse);
   font-size: var(--numeria-font-size-md);
   font-weight: var(--numeria-font-weight-black);
@@ -52,7 +54,7 @@
 .studio-navigation-header h2 {
   margin: 0;
   overflow: hidden;
-  color: var(--numeria-text-inverse);
+  color: var(--numeria-text-primary);
   font-size: var(--numeria-font-size-md);
   font-weight: var(--numeria-font-weight-bold);
   letter-spacing: var(--numeria-letter-spacing-tight);
@@ -63,7 +65,7 @@
 .studio-navigation-header p {
   margin: 0;
   overflow: hidden;
-  color: var(--numeria-text-inverse-muted);
+  color: var(--numeria-text-muted);
   font-size: 0.7rem;
   font-weight: var(--numeria-font-weight-medium);
   text-overflow: ellipsis;
@@ -85,7 +87,7 @@
   border: 1px solid transparent;
   border-radius: var(--numeria-radius-md);
   background: transparent;
-  color: #dce3fa;
+  color: var(--numeria-text-secondary);
   text-align: left;
   transition:
     background var(--numeria-transition-fast),
@@ -95,13 +97,13 @@
 
 .studio-navigation-item:hover {
   transform: translateX(2px);
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(23, 23, 23, 0.06);
 }
 
 .studio-navigation-item.active {
-  border-color: rgba(143, 157, 255, 0.35);
-  background: rgba(79, 124, 255, 0.28);
-  color: var(--numeria-text-inverse);
+  border-color: var(--numeria-border-strong);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
 }
 
 .studio-navigation-icon {
@@ -110,16 +112,16 @@
   width: 30px;
   height: 30px;
   border-radius: var(--numeria-radius-sm);
-  background: rgba(255, 255, 255, 0.06);
-  color: #b7c0e8;
+  background: rgba(23, 23, 23, 0.05);
+  color: var(--numeria-text-muted);
   transition:
     background var(--numeria-transition-fast),
     color var(--numeria-transition-fast);
 }
 
 .studio-navigation-item.active .studio-navigation-icon {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--numeria-text-inverse);
+  background: rgba(23, 23, 23, 0.08);
+  color: var(--numeria-text-primary);
 }
 
 .studio-navigation-item div {
@@ -138,7 +140,7 @@
 
 .studio-navigation-item small {
   overflow: hidden;
-  color: #9da8ca;
+  color: var(--numeria-text-muted);
   font-size: 0.65rem;
   text-overflow: ellipsis;
   white-space: nowrap;

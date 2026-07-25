@@ -37,15 +37,22 @@
   opacity: 0.5;
 }
 
+/* v0.55 -- "Buttons: Gray". Primary (including CTAs like "Forge
+ * Relationship" and "Create Character") moved off Canon Blue onto a
+ * solid neutral near-black fill -- the only remaining color in
+ * Studio's buttons lives in the three explicitly character-colored
+ * surfaces (Hero, Relationship Galaxy, Progress), not in generic
+ * chrome like this. */
 .numeria-button-primary {
-  border-color: var(--numeria-canon-blue);
-  background: var(--numeria-canon-blue);
+  border-color: var(--numeria-text-primary);
+  background: var(--numeria-text-primary);
   color: var(--numeria-text-inverse);
   box-shadow: var(--numeria-shadow-sm);
 }
 
 .numeria-button-primary:hover:not(:disabled) {
-  background: var(--numeria-canon-blue-dark);
+  border-color: #000000;
+  background: #000000;
 }
 
 .numeria-button-secondary {

@@ -1,7 +1,10 @@
+import type { CSSProperties } from "react";
+
 import type { CanonEntity } from "../../../../api";
 
 import { Badge, Button, Icon } from "../../../../components/ui";
-import type { BadgeTone } from "../../../../components/ui";
+
+import { getCharacterAccent } from "../../../../theme/characterAccent";
 
 import type {
   CharacterArtworkSummary,
@@ -39,21 +42,6 @@ function getInitials(name: string): string {
   return initials || "N";
 }
 
-function completenessTone(
-  authoredCount: number,
-  totalCount: number,
-): BadgeTone {
-  if (authoredCount === totalCount) {
-    return "success";
-  }
-
-  if (authoredCount === 0) {
-    return "danger";
-  }
-
-  return "warning";
-}
-
 /**
  * v0.53.2 -- "the dream UI". A ground-up rebuild of the Hero on the
  * new Living White / Canon Blue / Delta Silver palette: a light,
@@ -65,6 +53,13 @@ function completenessTone(
  * mockup only names six) -- that content hasn't disappeared, it's
  * still a full Card of its own further down the page
  * (`#character-bonds`), just no longer duplicated as a Hero stat.
+ *
+ * v0.55 -- "Hero: Character color". The glow, the portrait-pending
+ * gradient, the stat-tile hover highlight, and the authored-count
+ * badge all now derive from this character's own generated accent
+ * (theme/characterAccent.ts) via a `--character-accent` custom
+ * property on the root section, instead of the fixed Canon-Blue/
+ * Limit-Violet/Aurora-Cyan brand colors the v0.53.2 build hardcoded.
  */
 export default function HeroBanner({
   character,
@@ -108,8 +103,13 @@ export default function HeroBanner({
 
   const { authoredCount, totalCount } = completeness;
 
+  const accent = getCharacterAccent(character.id);
+  const accentStyle = {
+    "--character-accent": accent,
+  } as CSSProperties;
+
   return (
-    <section className="hero-forge-banner">
+    <section className="hero-forge-banner" style={accentStyle}>
       <div className="hero-forge-glow" aria-hidden="true" />
 
       <span
@@ -123,7 +123,7 @@ export default function HeroBanner({
                 .join(", ")}`
         }
       >
-        <Badge tone={completenessTone(authoredCount, totalCount)}>
+        <Badge accentColor={accent}>
           {authoredCount}/{totalCount} authored
         </Badge>
       </span>
