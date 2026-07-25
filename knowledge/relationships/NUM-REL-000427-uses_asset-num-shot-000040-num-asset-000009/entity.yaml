@@ -1,0 +1,17 @@
+id: NUM-REL-000427
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000040
+  type: Shot
+  name: The winding road and fixed-size landmark paradox
+
+target:
+  id: NUM-ASSET-000009
+  type: Asset
+  name: NUM-ASSET-000009
+
+description: >
+  The winding road and fixed-size landmark paradox uses this asset.

@@ -1,0 +1,17 @@
+id: NUM-REL-000515
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000058
+  type: Shot
+  name: NUM-SHOT-000058
+
+target:
+  id: NUM-SEQ-000015
+  type: Sequence
+  name: The Tide Nobody Could Measure Sequence
+
+description: >
+  Part of The Tide Nobody Could Measure Sequence.

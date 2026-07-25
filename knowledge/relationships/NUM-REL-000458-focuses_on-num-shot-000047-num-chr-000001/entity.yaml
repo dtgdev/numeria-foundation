@@ -1,0 +1,17 @@
+id: NUM-REL-000458
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000047
+  type: Shot
+  name: Each successive step is animated at exactly half the
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Detective Derivative for this shot.

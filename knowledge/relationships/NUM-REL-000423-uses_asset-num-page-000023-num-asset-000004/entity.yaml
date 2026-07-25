@@ -1,0 +1,17 @@
+id: NUM-REL-000423
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000023
+  type: Page
+  name: The Pattern Holds -- Page 1
+
+target:
+  id: NUM-ASSET-000004
+  type: Asset
+  name: NUM-ASSET-000004
+
+description: >
+  The Pattern Holds -- Page 1 uses the The Bridgeworks of Numeria backdrop.

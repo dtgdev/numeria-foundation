@@ -1,0 +1,17 @@
+id: NUM-REL-000310
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000008
+  type: Page
+  name: The First Clue of Change -- Page 1
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: NUM-ASSET-000001
+
+description: >
+  The First Clue of Change -- Page 1 uses the Observatory of Change backdrop.

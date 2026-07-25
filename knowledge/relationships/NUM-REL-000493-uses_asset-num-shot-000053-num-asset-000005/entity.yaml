@@ -1,0 +1,17 @@
+id: NUM-REL-000493
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000053
+  type: Shot
+  name: Ghostly replay overlays as Derivative narrates
+
+target:
+  id: NUM-ASSET-000005
+  type: Asset
+  name: NUM-ASSET-000005
+
+description: >
+  Ghostly replay overlays as Derivative narrates uses this asset.

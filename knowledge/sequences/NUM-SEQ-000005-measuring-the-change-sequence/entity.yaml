@@ -1,0 +1,19 @@
+id: NUM-SEQ-000005
+name: Measuring the Change Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: measuring-the-change-sequence
+
+scene:
+  id: NUM-SCN-000005
+
+pacing: >
+  Deliberate and step-by-step, holding on each stage of the demonstration long
+  enough to register.
+transitions: >
+  Shots are joined mostly by match cuts, matching Measuring the Change's
+  concept demonstration rhythm.
+emotional_arc: >
+  Careful satisfaction -- the pleasure of doing something properly and
+  watching it pay off.

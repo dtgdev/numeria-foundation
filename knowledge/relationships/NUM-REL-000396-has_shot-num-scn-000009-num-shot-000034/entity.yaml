@@ -1,0 +1,17 @@
+id: NUM-REL-000396
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-SHOT-000034
+  type: Shot
+  name: Constant's explanation, shot in a still, locked-off frame
+
+description: >
+  A shot in The One Who Never Moves.

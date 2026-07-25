@@ -1,0 +1,17 @@
+id: NUM-REL-000289
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+
+target:
+  id: NUM-SEQ-000003
+  type: Sequence
+  name: The Book of Change Awakens Sequence
+
+description: >
+  The Book of Change Awakens's single production sequence.

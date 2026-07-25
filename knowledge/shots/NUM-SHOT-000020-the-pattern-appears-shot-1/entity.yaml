@@ -1,0 +1,19 @@
+id: NUM-SHOT-000020
+name: Time-lapse reveal of each day's mark
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-appears-shot-1
+
+scene:
+  id: NUM-SCN-000006
+
+shot_number: 1
+camera_framing: Time-lapse
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  Time-lapse reveal of each day's mark. Time-lapse style reveal of each day's
+  mark appearing in sequence.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

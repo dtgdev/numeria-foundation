@@ -1,0 +1,18 @@
+id: NUM-SHOT-000048
+name: Footprints left behind form a visible, shrinking sequence
+type: Shot
+status: CANON
+version: 1.0.0
+slug: closer-and-closer-shot-5
+
+scene:
+  id: NUM-SCN-000012
+
+shot_number: 5
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Hard cut
+motion: >
+  Footprints left behind form a visible, shrinking sequence in the dust
+dialogue_reference: >
+  No dialogue -- silent visual beat.

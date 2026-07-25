@@ -1,0 +1,17 @@
+id: NUM-REL-000553
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000017
+  type: Scene
+  name: Building the Whole Fleet
+
+target:
+  id: NUM-SHOT-000068
+  type: Shot
+  name: Wide shot of the finished ship alongside the completed
+
+description: >
+  A shot in Building the Whole Fleet.

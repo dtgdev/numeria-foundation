@@ -1,0 +1,17 @@
+id: NUM-REL-000494
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000014
+  type: Scene
+  name: Direction From the Edge of Now
+
+target:
+  id: NUM-SHOT-000054
+  type: Shot
+  name: The tangent-line glow moment on Derivative himself
+
+description: >
+  A shot in Direction From the Edge of Now.

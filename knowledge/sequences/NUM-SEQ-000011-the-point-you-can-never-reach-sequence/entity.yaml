@@ -1,0 +1,19 @@
+id: NUM-SEQ-000011
+name: The Point You Can Never Reach Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-point-you-can-never-reach-sequence
+
+scene:
+  id: NUM-SCN-000011
+
+pacing: >
+  Deliberate and step-by-step, holding on each stage of the demonstration long
+  enough to register.
+transitions: >
+  Shots are joined mostly by match cuts, matching The Point You Can Never
+  Reach's concept demonstration rhythm.
+emotional_arc: >
+  Puzzled fascination -- a road that seems to defy its own purpose, met with
+  patient, unhurried curiosity.

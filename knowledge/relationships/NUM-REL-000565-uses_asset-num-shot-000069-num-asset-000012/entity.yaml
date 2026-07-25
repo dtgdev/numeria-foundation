@@ -1,0 +1,17 @@
+id: NUM-REL-000565
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000069
+  type: Shot
+  name: The glowing coin reveal and slow rotation
+
+target:
+  id: NUM-ASSET-000012
+  type: Asset
+  name: NUM-ASSET-000012
+
+description: >
+  The glowing coin reveal and slow rotation uses this asset.

@@ -1,0 +1,19 @@
+id: NUM-SEQ-000002
+name: The Silver Delta Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-silver-delta-sequence
+
+scene:
+  id: NUM-SCN-000002
+
+pacing: >
+  Slow and held, favoring stillness over movement so the feeling has room to
+  land.
+transitions: >
+  Shots are joined mostly by hold, then fades, matching The Silver Delta's
+  emotional anchor rhythm.
+emotional_arc: >
+  Wonder tipping into stakes -- what began as a gentle challenge now feels
+  like it might actually matter.

@@ -1,0 +1,18 @@
+id: NUM-SEQ-000012
+name: Closer and Closer Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: closer-and-closer-sequence
+
+scene:
+  id: NUM-SCN-000012
+
+pacing: >
+  Fast and kinetic, with quick cuts tracking the physical motion beat to beat.
+transitions: >
+  Shots are joined mostly by hard cuts, matching Closer and Closer's action
+  heavy rhythm.
+emotional_arc: >
+  Meditative persistence -- each step is small, but repetition builds a quiet,
+  growing certainty.

@@ -1,0 +1,17 @@
+id: NUM-REL-000506
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+target:
+  id: NUM-SHOT-000057
+  type: Shot
+  name: The flowing channel, day to dusk time-lapse
+
+description: >
+  The opening shot in The Tide Nobody Could Measure.

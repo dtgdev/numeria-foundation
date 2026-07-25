@@ -1,0 +1,18 @@
+id: NUM-SHOT-000056
+name: Final wide shot of the Overlook at a calmer hour, case
+type: Shot
+status: CANON
+version: 1.0.0
+slug: direction-from-the-edge-of-now-shot-4
+
+scene:
+  id: NUM-SCN-000014
+
+shot_number: 4
+camera_framing: Wide shot
+duration_seconds: 5
+transition: Hold, then fade
+motion: >
+  Final wide shot of the Overlook at a calmer hour, case closed
+dialogue_reference: >
+  No dialogue -- silent visual beat.

@@ -1,0 +1,17 @@
+id: NUM-REL-000566
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000018
+  type: Scene
+  name: Two Sides of the Same Coin
+
+target:
+  id: NUM-SHOT-000070
+  type: Shot
+  name: Derivative's closing line naming both processes
+
+description: >
+  A shot in Two Sides of the Same Coin.

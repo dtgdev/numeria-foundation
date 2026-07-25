@@ -1,0 +1,17 @@
+id: NUM-REL-000351
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-SHOT-000024
+  type: Shot
+  name: Bridge establishing shot with rumor voiceover
+
+description: >
+  The opening shot in The Bridge That Never Lies.

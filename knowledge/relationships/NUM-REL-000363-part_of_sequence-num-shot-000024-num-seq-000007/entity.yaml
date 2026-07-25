@@ -1,0 +1,17 @@
+id: NUM-REL-000363
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000024
+  type: Shot
+  name: NUM-SHOT-000024
+
+target:
+  id: NUM-SEQ-000007
+  type: Sequence
+  name: The Bridge That Never Lies Sequence
+
+description: >
+  Part of The Bridge That Never Lies Sequence.

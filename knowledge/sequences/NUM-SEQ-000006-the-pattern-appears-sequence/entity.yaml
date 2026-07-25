@@ -1,0 +1,19 @@
+id: NUM-SEQ-000006
+name: The Pattern Appears Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-pattern-appears-sequence
+
+scene:
+  id: NUM-SCN-000006
+
+pacing: >
+  Deliberate and step-by-step, holding on each stage of the demonstration long
+  enough to register.
+transitions: >
+  Shots are joined mostly by match cuts, matching The Pattern Appears's
+  concept demonstration rhythm.
+emotional_arc: >
+  Dawning wonder -- one data point becomes several, and the shape of something
+  bigger starts to emerge.

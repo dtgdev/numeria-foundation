@@ -1,0 +1,19 @@
+id: NUM-SEQ-000009
+name: The One Who Never Moves Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-one-who-never-moves-sequence
+
+scene:
+  id: NUM-SCN-000009
+
+pacing: >
+  Slow and held, favoring stillness over movement so the feeling has room to
+  land.
+transitions: >
+  Shots are joined mostly by hold, then fades, matching The One Who Never
+  Moves's emotional anchor rhythm.
+emotional_arc: >
+  A settling calm after Variable's chaos -- relief in finding something that
+  simply doesn't move.

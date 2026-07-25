@@ -1,0 +1,22 @@
+id: NUM-PAGE-000003
+name: The Silver Delta -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-silver-delta-page-1
+
+scene:
+  id: NUM-SCN-000002
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  Delta lifts the pendant from beneath her collar; it catches the light but
+  stays dark until she finishes speaking, then flickers once, deliberately, as
+  a promise rather than proof.
+reading_flow: >
+  Page 1 of 2 for The Silver Delta; opens the spread's reading order left to
+  right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 2

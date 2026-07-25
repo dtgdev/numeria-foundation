@@ -1,0 +1,17 @@
+id: NUM-REL-000510
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000059
+  type: Shot
+  name: Captain Integral's calm introduction, ending on his offer
+
+target:
+  id: NUM-CHR-000008
+  type: Character
+  name: Captain Integral
+
+description: >
+  Camera is on Captain Integral for this shot.

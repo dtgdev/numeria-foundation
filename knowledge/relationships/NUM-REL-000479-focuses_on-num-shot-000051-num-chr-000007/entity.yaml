@@ -1,0 +1,17 @@
+id: NUM-REL-000479
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000051
+  type: Shot
+  name: Quick Book of Change insert, ending on Tangent's confident
+
+target:
+  id: NUM-CHR-000007
+  type: Character
+  name: Tangent
+
+description: >
+  Camera is on Tangent for this shot.

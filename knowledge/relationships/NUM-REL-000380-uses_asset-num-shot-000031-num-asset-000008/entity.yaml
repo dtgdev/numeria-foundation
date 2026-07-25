@@ -1,0 +1,17 @@
+id: NUM-REL-000380
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000031
+  type: Shot
+  name: Function's tracking line is smooth and steady, a visual
+
+target:
+  id: NUM-ASSET-000008
+  type: Asset
+  name: NUM-ASSET-000008
+
+description: >
+  Function's tracking line is smooth and steady, a visual uses this asset.

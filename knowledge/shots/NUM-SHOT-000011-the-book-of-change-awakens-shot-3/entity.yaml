@@ -1,0 +1,18 @@
+id: NUM-SHOT-000011
+name: End on a lingering shot of the empty page
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-book-of-change-awakens-shot-3
+
+scene:
+  id: NUM-SCN-000003
+
+shot_number: 3
+camera_framing: Medium shot
+duration_seconds: 10
+transition: Match cut
+motion: >
+  End on a lingering shot of the empty page
+dialogue_reference: >
+  No dialogue -- silent visual beat.

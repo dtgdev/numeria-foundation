@@ -1,0 +1,17 @@
+id: NUM-REL-000385
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000029
+  type: Shot
+  name: NUM-SHOT-000029
+
+target:
+  id: NUM-SEQ-000008
+  type: Sequence
+  name: One Path In, One Path Out Sequence
+
+description: >
+  Part of One Path In, One Path Out Sequence.

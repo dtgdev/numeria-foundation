@@ -1,0 +1,20 @@
+id: NUM-SHOT-000043
+name: Soft glow builds around the landmark as she begins to
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-point-you-can-never-reach-shot-4
+
+scene:
+  id: NUM-SCN-000011
+
+shot_number: 4
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Match cut
+motion: >
+  Soft glow builds around the landmark as she begins to explain, without ever
+  letting it be 'reached'
+dialogue_reference: >
+  See The Point You Can Never Reach's spoken beat for this moment -- Soft glow
+  builds around the landmark as she begins to explain, without ever.

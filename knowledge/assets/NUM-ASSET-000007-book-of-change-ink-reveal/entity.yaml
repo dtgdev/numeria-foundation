@@ -1,0 +1,11 @@
+id: NUM-ASSET-000007
+name: Book of Change Ink Reveal
+type: Asset
+status: CANON
+version: 1.0.0
+slug: book-of-change-ink-reveal
+
+asset_type: effect
+description: >
+  Ink spreading across a page of the Book of Change as evidence is spoken aloud or a pattern is confirmed -- the recurring visual confirming that a demonstration has earned its page.
+reusable: true

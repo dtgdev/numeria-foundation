@@ -1,0 +1,17 @@
+id: NUM-REL-000561
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000017
+  type: Scene
+  name: Building the Whole Fleet
+
+target:
+  id: NUM-PAGE-000039
+  type: Page
+  name: Building the Whole Fleet -- Page 2
+
+description: >
+  Page 2 of Building the Whole Fleet.

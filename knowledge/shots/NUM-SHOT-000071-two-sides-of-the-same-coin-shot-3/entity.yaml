@@ -1,0 +1,18 @@
+id: NUM-SHOT-000071
+name: The golden-hour pull-back, ending on a four-book title card
+type: Shot
+status: CANON
+version: 1.0.0
+slug: two-sides-of-the-same-coin-shot-3
+
+scene:
+  id: NUM-SCN-000018
+
+shot_number: 3
+camera_framing: Pull-back shot
+duration_seconds: 15
+transition: Hold, then fade
+motion: >
+  The golden-hour pull-back, ending on a four-book title card
+dialogue_reference: >
+  No dialogue -- silent visual beat.

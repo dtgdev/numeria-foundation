@@ -1,0 +1,17 @@
+id: NUM-REL-000398
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-SHOT-000035
+  type: Shot
+  name: The Book confirming beat
+
+description: >
+  A shot in The One Who Never Moves.

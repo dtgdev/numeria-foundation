@@ -1,0 +1,17 @@
+id: NUM-REL-000513
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+target:
+  id: NUM-SEQ-000015
+  type: Sequence
+  name: The Tide Nobody Could Measure Sequence
+
+description: >
+  The Tide Nobody Could Measure's single production sequence.

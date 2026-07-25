@@ -1,0 +1,17 @@
+id: NUM-REL-000480
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-SHOT-000052
+  type: Shot
+  name: Quick insert shot of the Book of Change confirming the
+
+description: >
+  A shot in The Single Perfect Touch.

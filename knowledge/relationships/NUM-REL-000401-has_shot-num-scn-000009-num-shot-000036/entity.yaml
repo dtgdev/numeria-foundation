@@ -1,0 +1,17 @@
+id: NUM-REL-000401
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-SHOT-000036
+  type: Shot
+  name: Everything in the frame is in motion blur except Constant
+
+description: >
+  A shot in The One Who Never Moves.

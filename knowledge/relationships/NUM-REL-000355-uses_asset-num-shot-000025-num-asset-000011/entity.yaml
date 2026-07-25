@@ -1,0 +1,17 @@
+id: NUM-REL-000355
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000025
+  type: Shot
+  name: Function's walk-and-explain
+
+target:
+  id: NUM-ASSET-000011
+  type: Asset
+  name: NUM-ASSET-000011
+
+description: >
+  Function's walk-and-explain uses this asset.

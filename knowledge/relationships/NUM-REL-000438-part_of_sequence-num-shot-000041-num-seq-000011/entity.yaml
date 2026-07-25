@@ -1,0 +1,17 @@
+id: NUM-REL-000438
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000041
+  type: Shot
+  name: NUM-SHOT-000041
+
+target:
+  id: NUM-SEQ-000011
+  type: Sequence
+  name: The Point You Can Never Reach Sequence
+
+description: >
+  Part of The Point You Can Never Reach Sequence.

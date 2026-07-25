@@ -1,0 +1,17 @@
+id: NUM-REL-000405
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000033
+  type: Shot
+  name: NUM-SHOT-000033
+
+target:
+  id: NUM-SEQ-000009
+  type: Sequence
+  name: The One Who Never Moves Sequence
+
+description: >
+  Part of The One Who Never Moves Sequence.

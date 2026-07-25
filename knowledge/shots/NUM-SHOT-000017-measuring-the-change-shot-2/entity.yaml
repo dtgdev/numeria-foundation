@@ -1,0 +1,19 @@
+id: NUM-SHOT-000017
+name: Derivative speaking the numbers as ink fills the page
+type: Shot
+status: CANON
+version: 1.0.0
+slug: measuring-the-change-shot-2
+
+scene:
+  id: NUM-SCN-000005
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 25
+transition: Match cut
+motion: >
+  Derivative speaking the numbers as ink fills the page
+dialogue_reference: >
+  See Measuring the Change's spoken beat for this moment -- Derivative
+  speaking the numbers as ink fills the page.

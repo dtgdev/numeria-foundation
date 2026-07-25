@@ -1,0 +1,19 @@
+id: NUM-SHOT-000064
+name: Running total ticks upward in the Book of Change in sync
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-thin-slice-at-a-time-shot-4
+
+scene:
+  id: NUM-SCN-000016
+
+shot_number: 4
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Match cut
+motion: >
+  Running total ticks upward in the Book of Change in sync with each slice
+  being read
+dialogue_reference: >
+  No dialogue -- silent visual beat.

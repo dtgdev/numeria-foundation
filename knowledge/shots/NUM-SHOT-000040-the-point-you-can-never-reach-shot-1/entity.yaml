@@ -1,0 +1,20 @@
+id: NUM-SHOT-000040
+name: The winding road and fixed-size landmark paradox
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-point-you-can-never-reach-shot-1
+
+scene:
+  id: NUM-SCN-000011
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  The winding road and fixed-size landmark paradox. Landmark stays fixed in
+  frame size even as Derivative appears to walk toward it -- an intentional
+  visual paradox.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

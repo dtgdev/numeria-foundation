@@ -1,0 +1,19 @@
+id: NUM-SHOT-000049
+name: Tangent's fast run along the curve
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-single-perfect-touch-shot-1
+
+scene:
+  id: NUM-SCN-000013
+
+shot_number: 1
+camera_framing: Freeze-frame
+duration_seconds: 15
+transition: Cut in from prior scene
+motion: >
+  Tangent's fast run along the curve. Tangent's run is fast and fluid, then
+  snaps to a hard freeze-frame on cue.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

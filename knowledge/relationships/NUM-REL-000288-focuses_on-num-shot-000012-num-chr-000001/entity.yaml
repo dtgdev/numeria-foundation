@@ -1,0 +1,17 @@
+id: NUM-REL-000288
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000012
+  type: Shot
+  name: Book pages ripple open in a slow cascade, not all at once
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Detective Derivative for this shot.

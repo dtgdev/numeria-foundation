@@ -1,0 +1,17 @@
+id: NUM-REL-000392
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000009
+  type: Scene
+  name: The One Who Never Moves
+
+target:
+  id: NUM-SHOT-000033
+  type: Shot
+  name: Motion-blur bridge traffic with the static railing cutting
+
+description: >
+  The opening shot in The One Who Never Moves.

@@ -244,7 +244,10 @@ build/production/
 
 ## What's deferred
 
-- Content: Shots/Pages/Sequences/Assets for the other 17 scenes.
+- Content: Shots/Pages/Sequences/Assets for the other 17 scenes. **Done in
+  v0.49.0** -- see `docs/architecture/PRODUCTION_PLANNING_EXPANSION.md` for
+  the classification scheme, density rubric, and the Studio-design
+  recommendations that full coverage made possible.
 - Studio: no frontend for authoring or browsing these four types yet
   (no Production Studio, no Build Explorer tab).
 - `Panel` and `Frame` as dedicated entities (see "Scope, honestly

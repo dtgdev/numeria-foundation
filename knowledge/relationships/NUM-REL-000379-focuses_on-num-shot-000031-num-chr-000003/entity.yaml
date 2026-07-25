@@ -1,0 +1,17 @@
+id: NUM-REL-000379
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000031
+  type: Shot
+  name: Function's tracking line is smooth and steady, a visual
+
+target:
+  id: NUM-CHR-000003
+  type: Character
+  name: Function
+
+description: >
+  Camera is on Function for this shot.

@@ -1,0 +1,18 @@
+id: NUM-SEQ-000008
+name: One Path In, One Path Out Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-sequence
+
+scene:
+  id: NUM-SCN-000008
+
+pacing: >
+  Fast and kinetic, with quick cuts tracking the physical motion beat to beat.
+transitions: >
+  Shots are joined mostly by hard cuts, matching One Path In, One Path Out's
+  action heavy rhythm.
+emotional_arc: >
+  Playful chaos meeting quiet reassurance -- Variable's restlessness makes the
+  scene feel unstable until Function's steadiness resolves it.

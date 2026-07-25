@@ -1,0 +1,11 @@
+id: NUM-ASSET-000010
+name: Freeze-Frame Line Reveal
+type: Asset
+status: CANON
+version: 1.0.0
+slug: freeze-frame-line-reveal
+
+asset_type: effect
+description: >
+  A single decisive line stroke extending from a frozen point on a curve, revealing the instantaneous direction of motion.
+reusable: true

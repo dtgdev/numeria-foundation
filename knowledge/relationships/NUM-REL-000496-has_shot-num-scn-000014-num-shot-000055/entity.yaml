@@ -1,0 +1,17 @@
+id: NUM-REL-000496
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000014
+  type: Scene
+  name: Direction From the Edge of Now
+
+target:
+  id: NUM-SHOT-000055
+  type: Shot
+  name: End on the calm wide shot of the Overlook
+
+description: >
+  A shot in Direction From the Edge of Now.

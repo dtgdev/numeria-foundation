@@ -1,0 +1,17 @@
+id: NUM-REL-000318
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000017
+  type: Shot
+  name: Derivative speaking the numbers as ink fills the page
+
+target:
+  id: NUM-ASSET-000007
+  type: Asset
+  name: NUM-ASSET-000007
+
+description: >
+  Derivative speaking the numbers as ink fills the page uses this asset.

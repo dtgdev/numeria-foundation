@@ -1,0 +1,17 @@
+id: NUM-REL-000491
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000014
+  type: Scene
+  name: Direction From the Edge of Now
+
+target:
+  id: NUM-SHOT-000053
+  type: Shot
+  name: Ghostly replay overlays as Derivative narrates
+
+description: >
+  The opening shot in Direction From the Edge of Now.

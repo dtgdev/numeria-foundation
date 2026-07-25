@@ -1,0 +1,17 @@
+id: NUM-REL-000542
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000035
+  type: Page
+  name: One Thin Slice at a Time -- Page 1
+
+target:
+  id: NUM-ASSET-000006
+  type: Asset
+  name: NUM-ASSET-000006
+
+description: >
+  One Thin Slice at a Time -- Page 1 uses the Integral's Harbor backdrop.

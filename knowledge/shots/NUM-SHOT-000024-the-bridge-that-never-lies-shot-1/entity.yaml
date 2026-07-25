@@ -1,0 +1,20 @@
+id: NUM-SHOT-000024
+name: Bridge establishing shot with rumor voiceover
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-bridge-that-never-lies-shot-1
+
+scene:
+  id: NUM-SCN-000007
+
+shot_number: 1
+camera_framing: Wide establishing shot
+duration_seconds: 15
+transition: Cut in from prior scene
+motion: >
+  Bridge establishing shot with rumor voiceover. Establishing shot of the
+  bridge with townsfolk murmuring rumors in the background.
+dialogue_reference: >
+  See The Bridge That Never Lies's spoken beat for this moment -- Bridge
+  establishing shot with rumor voiceover.

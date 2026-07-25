@@ -1,0 +1,17 @@
+id: NUM-REL-000303
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000004
+  type: Scene
+  name: The First Clue of Change
+
+target:
+  id: NUM-SHOT-000015
+  type: Shot
+  name: Delta's prompting question, ending on Derivative's answer
+
+description: >
+  A shot in The First Clue of Change.

@@ -1,0 +1,17 @@
+id: NUM-REL-000413
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000037
+  type: Shot
+  name: The control tower reveal
+
+target:
+  id: NUM-ASSET-000004
+  type: Asset
+  name: NUM-ASSET-000004
+
+description: >
+  The control tower reveal uses this asset.

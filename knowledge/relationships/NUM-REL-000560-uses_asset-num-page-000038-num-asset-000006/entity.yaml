@@ -1,0 +1,17 @@
+id: NUM-REL-000560
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000038
+  type: Page
+  name: Building the Whole Fleet -- Page 1
+
+target:
+  id: NUM-ASSET-000006
+  type: Asset
+  name: NUM-ASSET-000006
+
+description: >
+  Building the Whole Fleet -- Page 1 uses the Integral's Harbor backdrop.

@@ -1,0 +1,17 @@
+id: NUM-REL-000268
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000007
+  type: Shot
+  name: Single flicker, hard cut to black
+
+target:
+  id: NUM-ASSET-000003
+  type: Asset
+  name: NUM-ASSET-000003
+
+description: >
+  Single flicker, hard cut to black uses this asset.

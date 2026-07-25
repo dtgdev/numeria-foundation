@@ -1,0 +1,17 @@
+id: NUM-REL-000577
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000018
+  type: Scene
+  name: Two Sides of the Same Coin
+
+target:
+  id: NUM-PAGE-000040
+  type: Page
+  name: Two Sides of the Same Coin -- Page 1
+
+description: >
+  Page 1 of Two Sides of the Same Coin.

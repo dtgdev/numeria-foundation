@@ -1,0 +1,19 @@
+id: NUM-SEQ-000015
+name: The Tide Nobody Could Measure Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-tide-nobody-could-measure-sequence
+
+scene:
+  id: NUM-SCN-000015
+
+pacing: >
+  Unhurried and conversational -- the camera lets each line land before moving
+  on.
+transitions: >
+  Shots are joined mostly by cuts, matching The Tide Nobody Could Measure's
+  dialogue heavy rhythm.
+emotional_arc: >
+  Humbled uncertainty -- Derivative's usual confidence meets a problem his
+  tools weren't built for.

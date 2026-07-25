@@ -1,0 +1,20 @@
+id: NUM-SHOT-000025
+name: Function's walk-and-explain
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-bridge-that-never-lies-shot-2
+
+scene:
+  id: NUM-SCN-000007
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 30
+transition: Cut
+motion: >
+  Function's walk-and-explain. Function's footsteps land in a steady,
+  identical rhythm as she walks and talks.
+dialogue_reference: >
+  See The Bridge That Never Lies's spoken beat for this moment -- Function's
+  walk-and-explain.

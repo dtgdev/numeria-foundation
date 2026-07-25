@@ -1,0 +1,22 @@
+id: NUM-PAGE-000026
+name: The Point You Can Never Reach -- Page 3
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-point-you-can-never-reach-page-3
+
+scene:
+  id: NUM-SCN-000011
+
+page_number: 3
+layout: Full-page splash
+illustration_prompt: >
+  At the Horizon Overlook, a winding road approaches a distant landmark;
+  Derivative walks it and notices the landmark never seems to get any closer
+  at the very end, while Lady Limit watches from a calm vantage point.
+reading_flow: >
+  Page 3 of 3 for The Point You Can Never Reach; closes the spread's reading
+  order left to right, top to bottom.
+page_turn: >
+  Closes The Point You Can Never Reach's page sequence.
+panel_count: 1

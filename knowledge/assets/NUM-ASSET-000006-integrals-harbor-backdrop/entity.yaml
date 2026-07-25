@@ -1,0 +1,11 @@
+id: NUM-ASSET-000006
+name: Integral's Harbor Backdrop
+type: Asset
+status: CANON
+version: 1.0.0
+slug: integrals-harbor-backdrop
+
+asset_type: background
+description: >
+  The harbor channel, the shipyard, and the water-flow charts pinned up beside them. The recurring backdrop for Book 4's harbor scenes.
+reusable: true

@@ -1,0 +1,17 @@
+id: NUM-REL-000442
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000024
+  type: Page
+  name: The Point You Can Never Reach -- Page 1
+
+target:
+  id: NUM-ASSET-000005
+  type: Asset
+  name: NUM-ASSET-000005
+
+description: >
+  The Point You Can Never Reach -- Page 1 uses the The Horizon Overlook backdrop.

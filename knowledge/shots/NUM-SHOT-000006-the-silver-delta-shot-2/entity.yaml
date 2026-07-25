@@ -1,0 +1,19 @@
+id: NUM-SHOT-000006
+name: Delta's explanation as voiceover over a slow orbit shot of
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-silver-delta-shot-2
+
+scene:
+  id: NUM-SCN-000002
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 25
+transition: Hold, then fade
+motion: >
+  Delta's explanation as voiceover over a slow orbit shot of the pendant
+dialogue_reference: >
+  See The Silver Delta's spoken beat for this moment -- Delta's explanation as
+  voiceover over a slow orbit shot of the pendant.

@@ -1,0 +1,17 @@
+id: NUM-REL-000369
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-PAGE-000018
+  type: Page
+  name: The Bridge That Never Lies -- Page 2
+
+description: >
+  Page 2 of The Bridge That Never Lies.

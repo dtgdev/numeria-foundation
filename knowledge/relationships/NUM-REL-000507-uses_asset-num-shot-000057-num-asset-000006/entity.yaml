@@ -1,0 +1,17 @@
+id: NUM-REL-000507
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000057
+  type: Shot
+  name: The flowing channel, day to dusk time-lapse
+
+target:
+  id: NUM-ASSET-000006
+  type: Asset
+  name: NUM-ASSET-000006
+
+description: >
+  The flowing channel, day to dusk time-lapse uses this asset.

@@ -1,0 +1,17 @@
+id: NUM-REL-000374
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000008
+  type: Scene
+  name: One Path In, One Path Out
+
+target:
+  id: NUM-SHOT-000029
+  type: Shot
+  name: Split- screen showing Variable's chaos against Function's
+
+description: >
+  A shot in One Path In, One Path Out.

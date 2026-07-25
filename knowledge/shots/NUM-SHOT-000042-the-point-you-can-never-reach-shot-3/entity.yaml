@@ -1,0 +1,18 @@
+id: NUM-SHOT-000042
+name: End on the landmark's soft glow, unresolved on purpose
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-point-you-can-never-reach-shot-3
+
+scene:
+  id: NUM-SCN-000011
+
+shot_number: 3
+camera_framing: Medium shot
+duration_seconds: 10
+transition: Match cut
+motion: >
+  End on the landmark's soft glow, unresolved on purpose
+dialogue_reference: >
+  No dialogue -- silent visual beat.

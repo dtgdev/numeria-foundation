@@ -1,0 +1,17 @@
+id: NUM-REL-000299
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000013
+  type: Shot
+  name: Wide shot of the sunflower row
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: NUM-ASSET-000001
+
+description: >
+  Wide shot of the sunflower row uses this asset.

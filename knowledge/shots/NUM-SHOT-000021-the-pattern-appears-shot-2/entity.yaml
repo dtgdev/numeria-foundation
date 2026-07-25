@@ -1,0 +1,20 @@
+id: NUM-SHOT-000021
+name: Finger trace along the staircase
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-appears-shot-2
+
+scene:
+  id: NUM-SCN-000006
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Match cut
+motion: >
+  Finger trace along the staircase. Finger trace along the staircase pattern,
+  leaving a faint glowing line.
+dialogue_reference: >
+  See The Pattern Appears's spoken beat for this moment -- Finger trace along
+  the staircase.

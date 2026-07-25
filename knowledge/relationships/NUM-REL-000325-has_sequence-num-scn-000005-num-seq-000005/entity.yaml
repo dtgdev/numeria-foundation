@@ -1,0 +1,17 @@
+id: NUM-REL-000325
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000005
+  type: Scene
+  name: Measuring the Change
+
+target:
+  id: NUM-SEQ-000005
+  type: Sequence
+  name: Measuring the Change Sequence
+
+description: >
+  Measuring the Change's single production sequence.

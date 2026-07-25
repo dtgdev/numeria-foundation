@@ -1,0 +1,17 @@
+id: NUM-REL-000454
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000046
+  type: Shot
+  name: Freeze frame on his final footprint
+
+target:
+  id: NUM-ASSET-000007
+  type: Asset
+  name: NUM-ASSET-000007
+
+description: >
+  Freeze frame on his final footprint uses this asset.

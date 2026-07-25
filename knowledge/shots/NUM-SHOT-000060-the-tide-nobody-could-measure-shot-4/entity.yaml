@@ -1,0 +1,18 @@
+id: NUM-SHOT-000060
+name: Close on Derivative's puzzled expression as he registers
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-tide-nobody-could-measure-shot-4
+
+scene:
+  id: NUM-SCN-000015
+
+shot_number: 4
+camera_framing: Close-up
+duration_seconds: 5
+transition: Cut
+motion: >
+  Close on Derivative's puzzled expression as he registers the tool mismatch
+dialogue_reference: >
+  No dialogue -- silent visual beat.

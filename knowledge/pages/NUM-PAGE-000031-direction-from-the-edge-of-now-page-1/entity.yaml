@@ -1,0 +1,22 @@
+id: NUM-PAGE-000031
+name: Direction From the Edge of Now -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: direction-from-the-edge-of-now-page-1
+
+scene:
+  id: NUM-SCN-000014
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  Derivative stands at the Horizon Overlook once more, reviewing the case in
+  his mind; ghostly echoes of Lady Limit's road and Tangent's freeze-frame
+  line appear briefly around him as he narrates the connection.
+reading_flow: >
+  Page 1 of 2 for Direction From the Edge of Now; opens the spread's reading
+  order left to right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 2

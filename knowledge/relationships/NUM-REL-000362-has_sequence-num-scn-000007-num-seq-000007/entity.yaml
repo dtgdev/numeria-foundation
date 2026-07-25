@@ -1,0 +1,17 @@
+id: NUM-REL-000362
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-SEQ-000007
+  type: Sequence
+  name: The Bridge That Never Lies Sequence
+
+description: >
+  The Bridge That Never Lies's single production sequence.

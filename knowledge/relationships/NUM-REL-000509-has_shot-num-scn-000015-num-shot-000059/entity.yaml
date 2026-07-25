@@ -1,0 +1,17 @@
+id: NUM-REL-000509
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000015
+  type: Scene
+  name: The Tide Nobody Could Measure
+
+target:
+  id: NUM-SHOT-000059
+  type: Shot
+  name: Captain Integral's calm introduction, ending on his offer
+
+description: >
+  A shot in The Tide Nobody Could Measure.

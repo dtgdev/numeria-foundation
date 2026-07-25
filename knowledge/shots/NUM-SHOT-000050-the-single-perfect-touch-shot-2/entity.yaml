@@ -1,0 +1,20 @@
+id: NUM-SHOT-000050
+name: The freeze-frame and single-stroke line reveal
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-single-perfect-touch-shot-2
+
+scene:
+  id: NUM-SCN-000013
+
+shot_number: 2
+camera_framing: Freeze-frame
+duration_seconds: 15
+transition: Hard cut
+motion: >
+  The freeze-frame and single-stroke line reveal. The extending line animates
+  as a single decisive stroke, not a gradual fade-in.
+dialogue_reference: >
+  See The Single Perfect Touch's spoken beat for this moment -- The freeze-
+  frame and single-stroke line reveal.

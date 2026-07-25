@@ -1,0 +1,20 @@
+id: NUM-SHOT-000031
+name: Function's tracking line is smooth and steady, a visual
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-shot-4
+
+scene:
+  id: NUM-SCN-000008
+
+shot_number: 4
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Hard cut
+motion: >
+  Function's tracking line is smooth and steady, a visual contrast to
+  Variable's chaos
+dialogue_reference: >
+  See One Path In, One Path Out's spoken beat for this moment -- Function's
+  tracking line is smooth and steady, a visual contrast to Variable's.

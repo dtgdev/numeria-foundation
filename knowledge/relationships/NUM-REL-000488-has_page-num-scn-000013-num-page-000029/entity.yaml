@@ -1,0 +1,17 @@
+id: NUM-REL-000488
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000013
+  type: Scene
+  name: The Single Perfect Touch
+
+target:
+  id: NUM-PAGE-000029
+  type: Page
+  name: The Single Perfect Touch -- Page 1
+
+description: >
+  Page 1 of The Single Perfect Touch.

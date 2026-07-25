@@ -1,0 +1,17 @@
+id: NUM-REL-000534
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000064
+  type: Shot
+  name: Running total ticks upward in the Book of Change in sync
+
+target:
+  id: NUM-ASSET-000007
+  type: Asset
+  name: NUM-ASSET-000007
+
+description: >
+  Running total ticks upward in the Book of Change in sync uses this asset.

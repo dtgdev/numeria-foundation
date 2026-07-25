@@ -1,0 +1,11 @@
+id: NUM-ASSET-000004
+name: The Bridgeworks Backdrop
+type: Asset
+status: CANON
+version: 1.0.0
+slug: bridgeworks-backdrop
+
+asset_type: background
+description: >
+  The Bridgeworks of Numeria -- the bridge, its rumor-filled approach, and the control tower above it. The recurring backdrop for Book 2's Bridgeworks scenes.
+reusable: true

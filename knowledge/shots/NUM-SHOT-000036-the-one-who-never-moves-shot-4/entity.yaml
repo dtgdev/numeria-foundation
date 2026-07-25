@@ -1,0 +1,19 @@
+id: NUM-SHOT-000036
+name: Everything in the frame is in motion blur except Constant
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-one-who-never-moves-shot-4
+
+scene:
+  id: NUM-SCN-000009
+
+shot_number: 4
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Hold, then fade
+motion: >
+  Everything in the frame is in motion blur except Constant and the railing,
+  held pin-sharp
+dialogue_reference: >
+  No dialogue -- silent visual beat.

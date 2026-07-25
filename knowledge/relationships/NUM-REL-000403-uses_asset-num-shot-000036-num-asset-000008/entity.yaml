@@ -1,0 +1,17 @@
+id: NUM-REL-000403
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000036
+  type: Shot
+  name: Everything in the frame is in motion blur except Constant
+
+target:
+  id: NUM-ASSET-000008
+  type: Asset
+  name: NUM-ASSET-000008
+
+description: >
+  Everything in the frame is in motion blur except Constant uses this asset.

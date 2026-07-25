@@ -1,0 +1,18 @@
+id: NUM-SHOT-000062
+name: The read-and-add sequence with the running total, sped up
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-thin-slice-at-a-time-shot-2
+
+scene:
+  id: NUM-SCN-000016
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 30
+transition: Match cut
+motion: >
+  The read-and-add sequence with the running total, sped up slightly
+dialogue_reference: >
+  No dialogue -- silent visual beat.

@@ -1,0 +1,17 @@
+id: NUM-REL-000549
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000017
+  type: Scene
+  name: Building the Whole Fleet
+
+target:
+  id: NUM-SHOT-000066
+  type: Shot
+  name: The wipe transition linking hull and chart
+
+description: >
+  A shot in Building the Whole Fleet.

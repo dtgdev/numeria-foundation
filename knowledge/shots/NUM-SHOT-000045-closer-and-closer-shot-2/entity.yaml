@@ -1,0 +1,18 @@
+id: NUM-SHOT-000045
+name: Derivative naming the destination aloud, landmark glowing
+type: Shot
+status: CANON
+version: 1.0.0
+slug: closer-and-closer-shot-2
+
+scene:
+  id: NUM-SCN-000012
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Hard cut
+motion: >
+  Derivative naming the destination aloud, landmark glowing softly
+dialogue_reference: >
+  No dialogue -- silent visual beat.

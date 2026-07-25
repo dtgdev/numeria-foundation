@@ -1,0 +1,19 @@
+id: NUM-SEQ-000016
+name: One Thin Slice at a Time Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: one-thin-slice-at-a-time-sequence
+
+scene:
+  id: NUM-SCN-000016
+
+pacing: >
+  Deliberate and step-by-step, holding on each stage of the demonstration long
+  enough to register.
+transitions: >
+  Shots are joined mostly by match cuts, matching One Thin Slice at a Time's
+  concept demonstration rhythm.
+emotional_arc: >
+  Methodical patience turning into genuine engagement -- slow at first, then
+  absorbing.

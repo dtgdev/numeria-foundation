@@ -1,0 +1,17 @@
+id: NUM-REL-000357
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000026
+  type: Shot
+  name: The glowing-plank beat, ending on her line about one rule
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Detective Derivative for this shot.

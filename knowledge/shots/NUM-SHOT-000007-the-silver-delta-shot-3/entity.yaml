@@ -1,0 +1,19 @@
+id: NUM-SHOT-000007
+name: Single flicker, hard cut to black
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-silver-delta-shot-3
+
+scene:
+  id: NUM-SCN-000002
+
+shot_number: 3
+camera_framing: Medium shot
+duration_seconds: 10
+transition: Hold, then fade
+motion: >
+  Single flicker, hard cut to black. Camera holds tight on the pendant, not on
+  the characters, during the reveal.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

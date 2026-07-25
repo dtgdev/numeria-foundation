@@ -1,0 +1,17 @@
+id: NUM-REL-000346
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000023
+  type: Shot
+  name: NUM-SHOT-000023
+
+target:
+  id: NUM-SEQ-000006
+  type: Sequence
+  name: The Pattern Appears Sequence
+
+description: >
+  Part of The Pattern Appears Sequence.

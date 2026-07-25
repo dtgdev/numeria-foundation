@@ -1,0 +1,18 @@
+id: NUM-SHOT-000027
+name: Close-up on a single plank glowing briefly as her rule is
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-bridge-that-never-lies-shot-4
+
+scene:
+  id: NUM-SCN-000007
+
+shot_number: 4
+camera_framing: Close-up
+duration_seconds: 5
+transition: Cut
+motion: >
+  Close-up on a single plank glowing briefly as her rule is stated
+dialogue_reference: >
+  No dialogue -- silent visual beat.

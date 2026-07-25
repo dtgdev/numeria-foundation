@@ -1,0 +1,17 @@
+id: NUM-REL-000521
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-SHOT-000061
+  type: Shot
+  name: The chart dividing into slices
+
+description: >
+  The opening shot in One Thin Slice at a Time.

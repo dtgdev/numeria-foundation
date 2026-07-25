@@ -1,0 +1,18 @@
+id: NUM-SHOT-000033
+name: Motion-blur bridge traffic with the static railing cutting
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-one-who-never-moves-shot-1
+
+scene:
+  id: NUM-SCN-000009
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 15
+transition: Cut in from prior scene
+motion: >
+  Motion-blur bridge traffic with the static railing cutting through it
+dialogue_reference: >
+  No dialogue -- silent visual beat.

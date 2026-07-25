@@ -1,0 +1,18 @@
+id: NUM-SHOT-000051
+name: Quick Book of Change insert, ending on Tangent's confident
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-single-perfect-touch-shot-3
+
+scene:
+  id: NUM-SCN-000013
+
+shot_number: 3
+camera_framing: Insert shot
+duration_seconds: 15
+transition: Hard cut
+motion: >
+  Quick Book of Change insert, ending on Tangent's confident grin
+dialogue_reference: >
+  No dialogue -- silent visual beat.

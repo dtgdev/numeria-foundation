@@ -1,0 +1,20 @@
+id: NUM-SHOT-000057
+name: The flowing channel, day to dusk time-lapse
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-tide-nobody-could-measure-shot-1
+
+scene:
+  id: NUM-SCN-000015
+
+shot_number: 1
+camera_framing: Time-lapse
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  The flowing channel, day to dusk time-lapse. Derivative's usual 'catch the
+  instant' gesture visibly fails to grab hold of anything on the flowing
+  water.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

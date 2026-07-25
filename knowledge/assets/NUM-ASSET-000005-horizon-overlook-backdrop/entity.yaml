@@ -1,0 +1,11 @@
+id: NUM-ASSET-000005
+name: The Horizon Overlook Backdrop
+type: Asset
+status: CANON
+version: 1.0.0
+slug: horizon-overlook-backdrop
+
+asset_type: background
+description: >
+  The winding road, the fixed-size distant landmark, and the overlook itself. The recurring backdrop for Book 3's Horizon Overlook scenes.
+reusable: true

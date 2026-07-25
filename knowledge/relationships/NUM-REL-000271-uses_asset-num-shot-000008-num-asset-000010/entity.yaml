@@ -1,0 +1,17 @@
+id: NUM-REL-000271
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000008
+  type: Shot
+  name: Single flicker on Delta's closing line, then cut to black
+
+target:
+  id: NUM-ASSET-000010
+  type: Asset
+  name: NUM-ASSET-000010
+
+description: >
+  Single flicker on Delta's closing line, then cut to black uses this asset.

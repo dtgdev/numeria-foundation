@@ -1,0 +1,19 @@
+id: NUM-SEQ-000004
+name: The First Clue of Change Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-first-clue-of-change-sequence
+
+scene:
+  id: NUM-SCN-000004
+
+pacing: >
+  Deliberate and step-by-step, holding on each stage of the demonstration long
+  enough to register.
+transitions: >
+  Shots are joined mostly by match cuts, matching The First Clue of Change's
+  concept demonstration rhythm.
+emotional_arc: >
+  Quiet, focused discovery -- the first real 'aha' of the story, small in
+  scale but genuine.

@@ -1,0 +1,22 @@
+id: NUM-PAGE-000008
+name: The First Clue of Change -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-first-clue-of-change-page-1
+
+scene:
+  id: NUM-SCN-000004
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  Derivative crouches beside a row of sunflowers, then stops at one that
+  stands visibly above the rest; Delta crouches beside him and asks him to
+  describe exactly what he sees now versus what he remembers.
+reading_flow: >
+  Page 1 of 3 for The First Clue of Change; opens the spread's reading order
+  left to right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 2

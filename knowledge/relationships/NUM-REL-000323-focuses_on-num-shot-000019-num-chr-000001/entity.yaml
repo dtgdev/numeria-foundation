@@ -1,0 +1,17 @@
+id: NUM-REL-000323
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000019
+  type: Shot
+  name: Ink spreads across the Book's page in sync with
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Detective Derivative for this shot.

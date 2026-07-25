@@ -1,0 +1,17 @@
+id: NUM-REL-000321
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000018
+  type: Shot
+  name: The completed page, held for emphasis
+
+target:
+  id: NUM-ASSET-000003
+  type: Asset
+  name: NUM-ASSET-000003
+
+description: >
+  The completed page, held for emphasis uses this asset.

@@ -1,0 +1,22 @@
+id: NUM-PAGE-000006
+name: The Book of Change Awakens -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-book-of-change-awakens-page-2
+
+scene:
+  id: NUM-SCN-000003
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  The Silver Delta glows, and the Book of Change lifts open on its own; its
+  pages stay pale and empty as Derivative tries a first explanation, waiting
+  for something more specific.
+reading_flow: >
+  Page 2 of 3 for The Book of Change Awakens; continues the spread's reading
+  order left to right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 3

@@ -1,0 +1,17 @@
+id: NUM-REL-000532
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-SHOT-000064
+  type: Shot
+  name: Running total ticks upward in the Book of Change in sync
+
+description: >
+  A shot in One Thin Slice at a Time.

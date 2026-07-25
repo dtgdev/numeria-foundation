@@ -1,0 +1,17 @@
+id: NUM-REL-000417
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000039
+  type: Shot
+  name: Pull-back to the calm bridge, case closed
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Detective Derivative for this shot.

@@ -1,0 +1,18 @@
+id: NUM-SHOT-000055
+name: End on the calm wide shot of the Overlook
+type: Shot
+status: CANON
+version: 1.0.0
+slug: direction-from-the-edge-of-now-shot-3
+
+scene:
+  id: NUM-SCN-000014
+
+shot_number: 3
+camera_framing: Wide shot
+duration_seconds: 10
+transition: Hold, then fade
+motion: >
+  End on the calm wide shot of the Overlook
+dialogue_reference: >
+  No dialogue -- silent visual beat.

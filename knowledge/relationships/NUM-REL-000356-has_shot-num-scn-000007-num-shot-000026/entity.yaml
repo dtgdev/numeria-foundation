@@ -1,0 +1,17 @@
+id: NUM-REL-000356
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-SHOT-000026
+  type: Shot
+  name: The glowing-plank beat, ending on her line about one rule
+
+description: >
+  A shot in The Bridge That Never Lies.

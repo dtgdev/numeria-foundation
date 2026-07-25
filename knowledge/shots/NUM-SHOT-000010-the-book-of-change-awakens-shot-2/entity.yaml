@@ -1,0 +1,18 @@
+id: NUM-SHOT-000010
+name: Derivative's first attempt and the pages staying blank
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-book-of-change-awakens-shot-2
+
+scene:
+  id: NUM-SCN-000003
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 25
+transition: Match cut
+motion: >
+  Derivative's first attempt and the pages staying blank
+dialogue_reference: >
+  No dialogue -- silent visual beat.

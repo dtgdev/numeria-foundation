@@ -1,0 +1,17 @@
+id: NUM-REL-000555
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000065
+  type: Shot
+  name: NUM-SHOT-000065
+
+target:
+  id: NUM-SEQ-000017
+  type: Sequence
+  name: Building the Whole Fleet Sequence
+
+description: >
+  Part of Building the Whole Fleet Sequence.

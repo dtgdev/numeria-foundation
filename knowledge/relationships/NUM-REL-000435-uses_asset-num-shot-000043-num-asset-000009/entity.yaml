@@ -1,0 +1,17 @@
+id: NUM-REL-000435
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000043
+  type: Shot
+  name: Soft glow builds around the landmark as she begins to
+
+target:
+  id: NUM-ASSET-000009
+  type: Asset
+  name: NUM-ASSET-000009
+
+description: >
+  Soft glow builds around the landmark as she begins to uses this asset.

@@ -1,0 +1,17 @@
+id: NUM-REL-000523
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000061
+  type: Shot
+  name: The chart dividing into slices
+
+target:
+  id: NUM-ASSET-000006
+  type: Asset
+  name: NUM-ASSET-000006
+
+description: >
+  The chart dividing into slices uses this asset.

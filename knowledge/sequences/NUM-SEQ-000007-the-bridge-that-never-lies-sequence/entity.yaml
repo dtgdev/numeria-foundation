@@ -1,0 +1,19 @@
+id: NUM-SEQ-000007
+name: The Bridge That Never Lies Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-bridge-that-never-lies-sequence
+
+scene:
+  id: NUM-SCN-000007
+
+pacing: >
+  Unhurried and conversational -- the camera lets each line land before moving
+  on.
+transitions: >
+  Shots are joined mostly by cuts, matching The Bridge That Never Lies's
+  dialogue heavy rhythm.
+emotional_arc: >
+  Skeptical intrigue -- a claim that sounds like magic, met with a hero who
+  wants to debunk it and instead finds something more interesting than magic.

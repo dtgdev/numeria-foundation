@@ -1,0 +1,17 @@
+id: NUM-REL-000354
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000025
+  type: Shot
+  name: Function's walk-and-explain
+
+target:
+  id: NUM-CHR-000003
+  type: Character
+  name: Function
+
+description: >
+  Camera is on Function for this shot.

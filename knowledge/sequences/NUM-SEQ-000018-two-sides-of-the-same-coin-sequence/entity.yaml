@@ -1,0 +1,19 @@
+id: NUM-SEQ-000018
+name: Two Sides of the Same Coin Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: two-sides-of-the-same-coin-sequence
+
+scene:
+  id: NUM-SCN-000018
+
+pacing: >
+  Slow and held, favoring stillness over movement so the feeling has room to
+  land.
+transitions: >
+  Shots are joined mostly by hold, then fades, matching Two Sides of the Same
+  Coin's emotional anchor rhythm.
+emotional_arc: >
+  Warm, satisfied closure -- two very different-seeming ideas turn out to
+  belong together.

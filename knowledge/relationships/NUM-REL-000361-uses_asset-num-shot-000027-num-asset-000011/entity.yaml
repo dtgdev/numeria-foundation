@@ -1,0 +1,17 @@
+id: NUM-REL-000361
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000027
+  type: Shot
+  name: Close-up on a single plank glowing briefly as her rule is
+
+target:
+  id: NUM-ASSET-000011
+  type: Asset
+  name: NUM-ASSET-000011
+
+description: >
+  Close-up on a single plank glowing briefly as her rule is uses this asset.

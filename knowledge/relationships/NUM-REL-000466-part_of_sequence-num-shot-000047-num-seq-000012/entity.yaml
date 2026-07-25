@@ -1,0 +1,17 @@
+id: NUM-REL-000466
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000047
+  type: Shot
+  name: NUM-SHOT-000047
+
+target:
+  id: NUM-SEQ-000012
+  type: Sequence
+  name: Closer and Closer Sequence
+
+description: >
+  Part of Closer and Closer Sequence.

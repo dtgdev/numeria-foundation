@@ -1,0 +1,17 @@
+id: NUM-REL-000539
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000063
+  type: Shot
+  name: NUM-SHOT-000063
+
+target:
+  id: NUM-SEQ-000016
+  type: Sequence
+  name: One Thin Slice at a Time Sequence
+
+description: >
+  Part of One Thin Slice at a Time Sequence.

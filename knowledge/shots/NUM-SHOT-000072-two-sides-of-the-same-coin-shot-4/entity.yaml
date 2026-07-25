@@ -1,0 +1,19 @@
+id: NUM-SHOT-000072
+name: Final wide shot pulls back over the harbor at golden hour
+type: Shot
+status: CANON
+version: 1.0.0
+slug: two-sides-of-the-same-coin-shot-4
+
+scene:
+  id: NUM-SCN-000018
+
+shot_number: 4
+camera_framing: Wide shot
+duration_seconds: 5
+transition: Hold, then fade
+motion: >
+  Final wide shot pulls back over the harbor at golden hour, both characters
+  silhouetted together
+dialogue_reference: >
+  No dialogue -- silent visual beat.

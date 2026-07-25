@@ -1,0 +1,17 @@
+id: NUM-REL-000568
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000070
+  type: Shot
+  name: Derivative's closing line naming both processes
+
+target:
+  id: NUM-ASSET-000012
+  type: Asset
+  name: NUM-ASSET-000012
+
+description: >
+  Derivative's closing line naming both processes uses this asset.

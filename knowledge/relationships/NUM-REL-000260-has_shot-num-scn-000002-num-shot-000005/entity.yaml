@@ -1,0 +1,17 @@
+id: NUM-REL-000260
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000002
+  type: Scene
+  name: The Silver Delta
+
+target:
+  id: NUM-SHOT-000005
+  type: Shot
+  name: Pendant reveal in close-up
+
+description: >
+  The opening shot in The Silver Delta.

@@ -1,0 +1,17 @@
+id: NUM-REL-000272
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000002
+  type: Scene
+  name: The Silver Delta
+
+target:
+  id: NUM-SEQ-000002
+  type: Sequence
+  name: The Silver Delta Sequence
+
+description: >
+  The Silver Delta's single production sequence.

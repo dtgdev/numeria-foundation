@@ -1,0 +1,17 @@
+id: NUM-REL-000315
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000016
+  type: Shot
+  name: The measuring stake and marks
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: NUM-ASSET-000001
+
+description: >
+  The measuring stake and marks uses this asset.

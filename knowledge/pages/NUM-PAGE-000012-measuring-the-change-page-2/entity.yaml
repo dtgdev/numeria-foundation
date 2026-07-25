@@ -1,0 +1,22 @@
+id: NUM-PAGE-000012
+name: Measuring the Change -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: measuring-the-change-page-2
+
+scene:
+  id: NUM-SCN-000005
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  Derivative marks the sunflower's earlier height on a stake, then measures
+  its current height against it, and speaks the difference aloud as the Book's
+  page begins to fill with ink.
+reading_flow: >
+  Page 2 of 3 for Measuring the Change; continues the spread's reading order
+  left to right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 3

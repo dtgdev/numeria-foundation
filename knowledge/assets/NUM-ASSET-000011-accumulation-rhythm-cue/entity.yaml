@@ -1,0 +1,11 @@
+id: NUM-ASSET-000011
+name: Accumulation Rhythm Cue
+type: Asset
+status: CANON
+version: 1.0.0
+slug: accumulation-rhythm-cue
+
+asset_type: sound
+description: >
+  A steady, repeating rhythmic cue underscoring slice-by-slice or plank-by-plank accumulation -- reused wherever a scene builds a whole out of many small identical pieces.
+reusable: true

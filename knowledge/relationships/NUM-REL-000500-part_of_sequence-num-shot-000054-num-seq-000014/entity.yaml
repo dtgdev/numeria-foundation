@@ -1,0 +1,17 @@
+id: NUM-REL-000500
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000054
+  type: Shot
+  name: NUM-SHOT-000054
+
+target:
+  id: NUM-SEQ-000014
+  type: Sequence
+  name: Direction From the Edge of Now Sequence
+
+description: >
+  Part of Direction From the Edge of Now Sequence.

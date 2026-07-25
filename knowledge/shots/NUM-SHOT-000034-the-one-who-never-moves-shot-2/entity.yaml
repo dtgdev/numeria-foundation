@@ -1,0 +1,18 @@
+id: NUM-SHOT-000034
+name: Constant's explanation, shot in a still, locked-off frame
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-one-who-never-moves-shot-2
+
+scene:
+  id: NUM-SCN-000009
+
+shot_number: 2
+camera_framing: Locked-off frame
+duration_seconds: 25
+transition: Hold, then fade
+motion: >
+  Constant's explanation, shot in a still, locked-off frame
+dialogue_reference: >
+  No dialogue -- silent visual beat.

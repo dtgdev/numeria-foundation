@@ -1,0 +1,17 @@
+id: NUM-REL-000280
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+
+target:
+  id: NUM-SHOT-000009
+  type: Shot
+  name: Pendant glow triggers the Book's opening, slow cascade
+
+description: >
+  The opening shot in The Book of Change Awakens.

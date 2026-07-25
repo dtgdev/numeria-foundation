@@ -1,0 +1,23 @@
+id: NUM-PAGE-000033
+name: The Tide Nobody Could Measure -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-tide-nobody-could-measure-page-1
+
+scene:
+  id: NUM-SCN-000015
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  At the harbor, water flows steadily through a channel; Derivative tries to
+  catch its rate of change the way he always does and comes up empty, while
+  Captain Integral watches the whole day's flow with a patient, wide-angle
+  gaze.
+reading_flow: >
+  Page 1 of 2 for The Tide Nobody Could Measure; opens the spread's reading
+  order left to right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 2

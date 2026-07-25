@@ -1,0 +1,17 @@
+id: NUM-REL-000372
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000028
+  type: Shot
+  name: The jittery rolling cart with Variable inside
+
+target:
+  id: NUM-ASSET-000004
+  type: Asset
+  name: NUM-ASSET-000004
+
+description: >
+  The jittery rolling cart with Variable inside uses this asset.

@@ -1,0 +1,21 @@
+id: NUM-SHOT-000038
+name: Derivative's gesture-and- explain with glowing connective
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-holds-shot-2
+
+scene:
+  id: NUM-SCN-000010
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 25
+transition: Cut
+motion: >
+  Derivative's gesture-and- explain with glowing connective lines.
+  Derivative's tracing gesture leaves glowing connective lines between the
+  three characters' symbols.
+dialogue_reference: >
+  See The Pattern Holds's spoken beat for this moment -- Derivative's gesture-
+  and- explain with glowing connective lines.

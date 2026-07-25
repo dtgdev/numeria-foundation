@@ -1,0 +1,17 @@
+id: NUM-REL-000297
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+
+target:
+  id: NUM-PAGE-000007
+  type: Page
+  name: The Book of Change Awakens -- Page 3
+
+description: >
+  Page 3 of The Book of Change Awakens.

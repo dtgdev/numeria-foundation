@@ -1,0 +1,18 @@
+id: NUM-SHOT-000022
+name: Pull-back to the full pattern, ending on Derivative's quiet
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-appears-shot-3
+
+scene:
+  id: NUM-SCN-000006
+
+shot_number: 3
+camera_framing: Pull-back shot
+duration_seconds: 15
+transition: Match cut
+motion: >
+  Pull-back to the full pattern, ending on Derivative's quiet 'oh.'
+dialogue_reference: >
+  No dialogue -- silent visual beat.

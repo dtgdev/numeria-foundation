@@ -1,0 +1,17 @@
+id: NUM-REL-000287
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+
+target:
+  id: NUM-SHOT-000012
+  type: Shot
+  name: Book pages ripple open in a slow cascade, not all at once
+
+description: >
+  A shot in The Book of Change Awakens.

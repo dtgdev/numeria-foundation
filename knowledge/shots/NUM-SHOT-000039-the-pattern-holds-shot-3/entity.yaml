@@ -1,0 +1,19 @@
+id: NUM-SHOT-000039
+name: Pull-back to the calm bridge, case closed
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-holds-shot-3
+
+scene:
+  id: NUM-SCN-000010
+
+shot_number: 3
+camera_framing: Pull-back shot
+duration_seconds: 10
+transition: Cut
+motion: >
+  Pull-back to the calm bridge, case closed. Final shot pulls back through the
+  tower window to the bridge below, now calm.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

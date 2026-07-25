@@ -1,0 +1,17 @@
+id: NUM-REL-000300
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000004
+  type: Scene
+  name: The First Clue of Change
+
+target:
+  id: NUM-SHOT-000014
+  type: Shot
+  name: Rack focus and Derivative's realization
+
+description: >
+  A shot in The First Clue of Change.

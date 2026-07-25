@@ -1,0 +1,18 @@
+id: NUM-SEQ-000017
+name: Building the Whole Fleet Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: building-the-whole-fleet-sequence
+
+scene:
+  id: NUM-SCN-000017
+
+pacing: >
+  Fast and kinetic, with quick cuts tracking the physical motion beat to beat.
+transitions: >
+  Shots are joined mostly by hard cuts, matching Building the Whole Fleet's
+  action heavy rhythm.
+emotional_arc: >
+  Expansive delight -- the idea suddenly feels bigger than the harbor,
+  applicable everywhere Derivative looks.

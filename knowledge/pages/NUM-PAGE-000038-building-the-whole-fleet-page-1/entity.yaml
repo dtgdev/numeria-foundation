@@ -1,0 +1,22 @@
+id: NUM-PAGE-000038
+name: Building the Whole Fleet -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: building-the-whole-fleet-page-1
+
+scene:
+  id: NUM-SCN-000017
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  In the shipyard, workers fit planks one at a time onto a hull's frame;
+  Captain Integral gestures between the growing hull and the earlier water-
+  flow chart, drawing a visible parallel between the two accumulations.
+reading_flow: >
+  Page 1 of 2 for Building the Whole Fleet; opens the spread's reading order
+  left to right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 2

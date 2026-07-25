@@ -1,0 +1,17 @@
+id: NUM-REL-000486
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000051
+  type: Shot
+  name: NUM-SHOT-000051
+
+target:
+  id: NUM-SEQ-000013
+  type: Sequence
+  name: The Single Perfect Touch Sequence
+
+description: >
+  Part of The Single Perfect Touch Sequence.

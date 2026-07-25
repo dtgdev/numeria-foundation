@@ -1,0 +1,17 @@
+id: NUM-REL-000322
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000005
+  type: Scene
+  name: Measuring the Change
+
+target:
+  id: NUM-SHOT-000019
+  type: Shot
+  name: Ink spreads across the Book's page in sync with
+
+description: >
+  A shot in Measuring the Change.

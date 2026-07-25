@@ -1,0 +1,19 @@
+id: NUM-SHOT-000016
+name: The measuring stake and marks
+type: Shot
+status: CANON
+version: 1.0.0
+slug: measuring-the-change-shot-1
+
+scene:
+  id: NUM-SCN-000005
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  The measuring stake and marks. Measuring stake gets a subtle glow at the
+  exact height markers.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

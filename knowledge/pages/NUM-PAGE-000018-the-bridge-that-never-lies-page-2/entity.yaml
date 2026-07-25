@@ -1,0 +1,22 @@
+id: NUM-PAGE-000018
+name: The Bridge That Never Lies -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-bridge-that-never-lies-page-2
+
+scene:
+  id: NUM-SCN-000007
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  Derivative and Delta approach a bridge shrouded in local rumor; Function
+  meets them partway across and walks the bridge's length as she explains,
+  each footstep landing on an identical plank.
+reading_flow: >
+  Page 2 of 2 for The Bridge That Never Lies; closes the spread's reading
+  order left to right, top to bottom.
+page_turn: >
+  Closes The Bridge That Never Lies's page sequence.
+panel_count: 3

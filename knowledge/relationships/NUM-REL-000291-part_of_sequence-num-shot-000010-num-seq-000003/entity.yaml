@@ -1,0 +1,17 @@
+id: NUM-REL-000291
+type: PART_OF_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000010
+  type: Shot
+  name: NUM-SHOT-000010
+
+target:
+  id: NUM-SEQ-000003
+  type: Sequence
+  name: The Book of Change Awakens Sequence
+
+description: >
+  Part of The Book of Change Awakens Sequence.

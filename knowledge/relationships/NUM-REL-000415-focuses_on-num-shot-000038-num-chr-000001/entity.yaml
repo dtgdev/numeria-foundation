@@ -1,0 +1,17 @@
+id: NUM-REL-000415
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000038
+  type: Shot
+  name: Derivative's gesture-and- explain with glowing connective
+
+target:
+  id: NUM-CHR-000001
+  type: Character
+  name: Detective Derivative
+
+description: >
+  Camera is on Detective Derivative for this shot.

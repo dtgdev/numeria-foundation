@@ -1,0 +1,17 @@
+id: NUM-REL-000548
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000065
+  type: Shot
+  name: Planks attaching to the hull in rhythm
+
+target:
+  id: NUM-ASSET-000011
+  type: Asset
+  name: NUM-ASSET-000011
+
+description: >
+  Planks attaching to the hull in rhythm uses this asset.

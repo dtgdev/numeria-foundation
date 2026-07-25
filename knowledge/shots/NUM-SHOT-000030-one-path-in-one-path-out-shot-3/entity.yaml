@@ -1,0 +1,18 @@
+id: NUM-SHOT-000030
+name: The matching point lighting up, resolving the tension
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-shot-3
+
+scene:
+  id: NUM-SCN-000008
+
+shot_number: 3
+camera_framing: Medium shot
+duration_seconds: 10
+transition: Hard cut
+motion: >
+  The matching point lighting up, resolving the tension
+dialogue_reference: >
+  No dialogue -- silent visual beat.

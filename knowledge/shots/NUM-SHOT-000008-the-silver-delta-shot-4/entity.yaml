@@ -1,0 +1,19 @@
+id: NUM-SHOT-000008
+name: Single flicker on Delta's closing line, then cut to black
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-silver-delta-shot-4
+
+scene:
+  id: NUM-SCN-000002
+
+shot_number: 4
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Hold, then fade
+motion: >
+  Single flicker on Delta's closing line, then cut to black
+dialogue_reference: >
+  See The Silver Delta's spoken beat for this moment -- Single flicker on
+  Delta's closing line, then cut to black.

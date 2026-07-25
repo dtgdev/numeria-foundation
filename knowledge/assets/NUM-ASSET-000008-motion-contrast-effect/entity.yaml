@@ -1,0 +1,11 @@
+id: NUM-ASSET-000008
+name: Motion Contrast Effect
+type: Asset
+status: CANON
+version: 1.0.0
+slug: motion-contrast-effect
+
+asset_type: effect
+description: >
+  One element held pin-sharp and still while everything else in frame streams past in motion blur or jittery motion -- used whenever a scene visually contrasts change against stillness.
+reusable: true

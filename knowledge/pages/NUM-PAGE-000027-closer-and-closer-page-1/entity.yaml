@@ -1,0 +1,22 @@
+id: NUM-PAGE-000027
+name: Closer and Closer -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: closer-and-closer-page-1
+
+scene:
+  id: NUM-SCN-000012
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  Derivative walks halfway to the landmark, stops, walks half of the remaining
+  distance, and repeats; each step is visibly smaller than the last, forming a
+  shrinking sequence of footprints.
+reading_flow: >
+  Page 1 of 2 for Closer and Closer; opens the spread's reading order left to
+  right, top to bottom.
+page_turn: >
+  Turns into the next page of this scene.
+panel_count: 2

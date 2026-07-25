@@ -1,0 +1,17 @@
+id: NUM-REL-000338
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000006
+  type: Scene
+  name: The Pattern Appears
+
+target:
+  id: NUM-SHOT-000022
+  type: Shot
+  name: Pull-back to the full pattern, ending on Derivative's quiet
+
+description: >
+  A shot in The Pattern Appears.

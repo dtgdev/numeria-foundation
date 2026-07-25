@@ -1,0 +1,19 @@
+id: NUM-SHOT-000013
+name: Wide shot of the sunflower row
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-first-clue-of-change-shot-1
+
+scene:
+  id: NUM-SCN-000004
+
+shot_number: 1
+camera_framing: Wide shot
+duration_seconds: 15
+transition: Cut in from prior scene
+motion: >
+  Wide shot of the sunflower row. Rack focus from the row of sunflowers to the
+  one standing taller.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

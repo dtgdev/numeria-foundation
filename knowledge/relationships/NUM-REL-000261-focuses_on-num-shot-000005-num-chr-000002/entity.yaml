@@ -1,0 +1,17 @@
+id: NUM-REL-000261
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000005
+  type: Shot
+  name: Pendant reveal in close-up
+
+target:
+  id: NUM-CHR-000002
+  type: Character
+  name: Delta
+
+description: >
+  Camera is on Delta for this shot.

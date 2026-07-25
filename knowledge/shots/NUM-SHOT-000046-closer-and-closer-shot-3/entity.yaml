@@ -1,0 +1,20 @@
+id: NUM-SHOT-000046
+name: Freeze frame on his final footprint
+type: Shot
+status: CANON
+version: 1.0.0
+slug: closer-and-closer-shot-3
+
+scene:
+  id: NUM-SCN-000012
+
+shot_number: 3
+camera_framing: Freeze-frame
+duration_seconds: 10
+transition: Hard cut
+motion: >
+  Freeze frame on his final footprint. Camera holds a fixed frame on the
+  landmark throughout, letting Derivative's steps shrink toward it without
+  ever touching it.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

@@ -1,0 +1,22 @@
+id: NUM-PAGE-000022
+name: The One Who Never Moves -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-one-who-never-moves-page-2
+
+scene:
+  id: NUM-SCN-000009
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  Amid the bridge's shifting traffic, Derivative's attention snags on one
+  length of railing that never changes; Constant stands beside it, unmoving,
+  as everything else streams past in motion blur.
+reading_flow: >
+  Page 2 of 2 for The One Who Never Moves; closes the spread's reading order
+  left to right, top to bottom.
+page_turn: >
+  Closes The One Who Never Moves's page sequence.
+panel_count: 3

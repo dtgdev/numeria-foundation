@@ -1,0 +1,19 @@
+id: NUM-SHOT-000052
+name: Quick insert shot of the Book of Change confirming the
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-single-perfect-touch-shot-4
+
+scene:
+  id: NUM-SCN-000013
+
+shot_number: 4
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Hard cut
+motion: >
+  Quick insert shot of the Book of Change confirming the connection to Scene
+  12's approaching idea
+dialogue_reference: >
+  No dialogue -- silent visual beat.

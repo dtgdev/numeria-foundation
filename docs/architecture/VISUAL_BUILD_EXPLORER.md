@@ -241,7 +241,16 @@ call at all.
   card into an illustrated-page plan, an animation shot list, a
   YouTube Short storyboard, a voice-performance sheet, and a lesson
   transition card -- is real future work, not attempted in v0.47.0,
-  which only wired up review of the card that already exists.
+  which only wired up review of the card that already exists. **Update
+  (v0.48.0/v0.49.0):** the Canon side of this now exists -- Shot/Page/
+  Sequence/Asset are real, registered entity types with content across
+  all 18 real scenes (see `docs/architecture/PRODUCTION_PLANNING_CANON.md`
+  and `PRODUCTION_PLANNING_EXPANSION.md`, the latter recommending a
+  Scene table + per-scene Shot timeline + Page spread reader + Asset
+  table as Build Explorer's UI shape for it) -- but no Build Explorer
+  surface for any of it has been built yet. That Studio-wiring round is
+  still the natural next step, now with a concrete UI recommendation
+  behind it instead of an open question.
 
 ## Tests and verification
 

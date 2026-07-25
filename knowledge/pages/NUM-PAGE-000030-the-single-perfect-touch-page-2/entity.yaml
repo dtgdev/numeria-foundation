@@ -1,0 +1,22 @@
+id: NUM-PAGE-000030
+name: The Single Perfect Touch -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-single-perfect-touch-page-2
+
+scene:
+  id: NUM-SCN-000013
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  Tangent races along a curving track and, at Derivative's signal, freezes at
+  one exact point; a single straight line extends from that point in the
+  direction Tangent was moving, revealing where the path leads next.
+reading_flow: >
+  Page 2 of 2 for The Single Perfect Touch; closes the spread's reading order
+  left to right, top to bottom.
+page_turn: >
+  Closes The Single Perfect Touch's page sequence.
+panel_count: 3

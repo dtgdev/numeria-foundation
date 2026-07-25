@@ -1,0 +1,18 @@
+id: NUM-SHOT-000023
+name: Wide shot pull-back to reveal the full week's pattern at
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-appears-shot-4
+
+scene:
+  id: NUM-SCN-000006
+
+shot_number: 4
+camera_framing: Wide shot
+duration_seconds: 5
+transition: Match cut
+motion: >
+  Wide shot pull-back to reveal the full week's pattern at once
+dialogue_reference: >
+  No dialogue -- silent visual beat.

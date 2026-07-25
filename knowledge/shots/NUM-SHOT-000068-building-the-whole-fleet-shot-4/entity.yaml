@@ -1,0 +1,19 @@
+id: NUM-SHOT-000068
+name: Wide shot of the finished ship alongside the completed
+type: Shot
+status: CANON
+version: 1.0.0
+slug: building-the-whole-fleet-shot-4
+
+scene:
+  id: NUM-SCN-000017
+
+shot_number: 4
+camera_framing: Wide shot
+duration_seconds: 5
+transition: Hard cut
+motion: >
+  Wide shot of the finished ship alongside the completed chart, visually
+  equating the two
+dialogue_reference: >
+  No dialogue -- silent visual beat.

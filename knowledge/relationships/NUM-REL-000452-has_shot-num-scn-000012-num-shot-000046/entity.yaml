@@ -1,0 +1,17 @@
+id: NUM-REL-000452
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000012
+  type: Scene
+  name: Closer and Closer
+
+target:
+  id: NUM-SHOT-000046
+  type: Shot
+  name: Freeze frame on his final footprint
+
+description: >
+  A shot in Closer and Closer.

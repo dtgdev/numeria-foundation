@@ -1,0 +1,19 @@
+id: NUM-SHOT-000005
+name: Pendant reveal in close-up
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-silver-delta-shot-1
+
+scene:
+  id: NUM-SCN-000002
+
+shot_number: 1
+camera_framing: Close-up
+duration_seconds: 15
+transition: Cut in from prior scene
+motion: >
+  Pendant reveal in close-up. Pendant reveal is a slow reveal, not a flash --
+  withhold the glow.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

@@ -1,0 +1,17 @@
+id: NUM-REL-000353
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000007
+  type: Scene
+  name: The Bridge That Never Lies
+
+target:
+  id: NUM-SHOT-000025
+  type: Shot
+  name: Function's walk-and-explain
+
+description: >
+  A shot in The Bridge That Never Lies.

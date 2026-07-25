@@ -1,0 +1,17 @@
+id: NUM-REL-000279
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000002
+  type: Scene
+  name: The Silver Delta
+
+target:
+  id: NUM-PAGE-000004
+  type: Page
+  name: The Silver Delta -- Page 2
+
+description: >
+  Page 2 of The Silver Delta.

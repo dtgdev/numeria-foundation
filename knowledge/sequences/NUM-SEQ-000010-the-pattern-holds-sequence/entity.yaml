@@ -1,0 +1,18 @@
+id: NUM-SEQ-000010
+name: The Pattern Holds Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-pattern-holds-sequence
+
+scene:
+  id: NUM-SCN-000010
+
+pacing: >
+  Brisk and connective -- a short bridge, not a destination in itself.
+transitions: >
+  Shots are joined mostly by cuts, matching The Pattern Holds's transition
+  rhythm.
+emotional_arc: >
+  Triumphant clarity -- the pieces click into place and the 'mystery'
+  dissolves into understanding.

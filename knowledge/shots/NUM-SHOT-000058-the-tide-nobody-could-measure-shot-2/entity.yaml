@@ -1,0 +1,19 @@
+id: NUM-SHOT-000058
+name: Derivative's failed instant-catch attempt
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-tide-nobody-could-measure-shot-2
+
+scene:
+  id: NUM-SCN-000015
+
+shot_number: 2
+camera_framing: Wide establishing shot
+duration_seconds: 20
+transition: Cut
+motion: >
+  Derivative's failed instant-catch attempt. Captain Integral's introduction
+  uses a slow, wide establishing shot of the entire channel, day to dusk.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

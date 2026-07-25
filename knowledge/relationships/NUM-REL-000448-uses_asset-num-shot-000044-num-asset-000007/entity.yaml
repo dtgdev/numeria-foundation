@@ -1,0 +1,17 @@
+id: NUM-REL-000448
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000044
+  type: Shot
+  name: The shrinking-step walk in a single unbroken shot, sped up
+
+target:
+  id: NUM-ASSET-000007
+  type: Asset
+  name: NUM-ASSET-000007
+
+description: >
+  The shrinking-step walk in a single unbroken shot, sped up uses this asset.

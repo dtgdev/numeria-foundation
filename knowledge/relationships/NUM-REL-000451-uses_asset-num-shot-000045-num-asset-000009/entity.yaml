@@ -1,0 +1,17 @@
+id: NUM-REL-000451
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000045
+  type: Shot
+  name: Derivative naming the destination aloud, landmark glowing
+
+target:
+  id: NUM-ASSET-000009
+  type: Asset
+  name: NUM-ASSET-000009
+
+description: >
+  Derivative naming the destination aloud, landmark glowing uses this asset.

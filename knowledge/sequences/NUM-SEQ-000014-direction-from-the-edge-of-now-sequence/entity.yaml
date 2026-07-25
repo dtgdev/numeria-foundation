@@ -1,0 +1,19 @@
+id: NUM-SEQ-000014
+name: Direction From the Edge of Now Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: direction-from-the-edge-of-now-sequence
+
+scene:
+  id: NUM-SCN-000014
+
+pacing: >
+  Slow and held, favoring stillness over movement so the feeling has room to
+  land.
+transitions: >
+  Shots are joined mostly by hold, then fades, matching Direction From the
+  Edge of Now's emotional anchor rhythm.
+emotional_arc: >
+  Reflective self-recognition -- Derivative realizes the story has been about
+  him all along.

@@ -1,0 +1,17 @@
+id: NUM-REL-000536
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-SEQ-000016
+  type: Sequence
+  name: One Thin Slice at a Time Sequence
+
+description: >
+  One Thin Slice at a Time's single production sequence.

@@ -1,0 +1,17 @@
+id: NUM-REL-000503
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000014
+  type: Scene
+  name: Direction From the Edge of Now
+
+target:
+  id: NUM-PAGE-000031
+  type: Page
+  name: Direction From the Edge of Now -- Page 1
+
+description: >
+  Page 1 of Direction From the Edge of Now.

@@ -1,0 +1,22 @@
+id: NUM-PAGE-000016
+name: The Pattern Appears -- Page 3
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-pattern-appears-page-3
+
+scene:
+  id: NUM-SCN-000006
+
+page_number: 3
+layout: Full-page splash
+illustration_prompt: >
+  Derivative lays several days of measurement marks side by side along the
+  same stake; stepping back, the marks trace a rising staircase shape that he
+  traces with his finger.
+reading_flow: >
+  Page 3 of 3 for The Pattern Appears; closes the spread's reading order left
+  to right, top to bottom.
+page_turn: >
+  Closes The Pattern Appears's page sequence.
+panel_count: 1

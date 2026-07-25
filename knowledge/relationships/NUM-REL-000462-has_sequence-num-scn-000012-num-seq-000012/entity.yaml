@@ -1,0 +1,17 @@
+id: NUM-REL-000462
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000012
+  type: Scene
+  name: Closer and Closer
+
+target:
+  id: NUM-SEQ-000012
+  type: Sequence
+  name: Closer and Closer Sequence
+
+description: >
+  Closer and Closer's single production sequence.

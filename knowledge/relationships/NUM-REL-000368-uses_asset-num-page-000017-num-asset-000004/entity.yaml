@@ -1,0 +1,17 @@
+id: NUM-REL-000368
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000017
+  type: Page
+  name: The Bridge That Never Lies -- Page 1
+
+target:
+  id: NUM-ASSET-000004
+  type: Asset
+  name: NUM-ASSET-000004
+
+description: >
+  The Bridge That Never Lies -- Page 1 uses the The Bridgeworks of Numeria backdrop.

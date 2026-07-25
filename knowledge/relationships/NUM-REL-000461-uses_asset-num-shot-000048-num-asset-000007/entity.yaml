@@ -1,0 +1,17 @@
+id: NUM-REL-000461
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000048
+  type: Shot
+  name: Footprints left behind form a visible, shrinking sequence
+
+target:
+  id: NUM-ASSET-000007
+  type: Asset
+  name: NUM-ASSET-000007
+
+description: >
+  Footprints left behind form a visible, shrinking sequence uses this asset.

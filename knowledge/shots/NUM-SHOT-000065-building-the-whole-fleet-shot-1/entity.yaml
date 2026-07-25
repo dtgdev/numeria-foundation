@@ -1,0 +1,19 @@
+id: NUM-SHOT-000065
+name: Planks attaching to the hull in rhythm
+type: Shot
+status: CANON
+version: 1.0.0
+slug: building-the-whole-fleet-shot-1
+
+scene:
+  id: NUM-SCN-000017
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  Planks attaching to the hull in rhythm. Planks attach to the hull in a
+  steady rhythm, echoing the earlier slice-by-slice pacing.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

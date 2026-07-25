@@ -1,0 +1,17 @@
+id: NUM-REL-000390
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000019
+  type: Page
+  name: One Path In, One Path Out -- Page 1
+
+target:
+  id: NUM-ASSET-000004
+  type: Asset
+  name: NUM-ASSET-000004
+
+description: >
+  One Path In, One Path Out -- Page 1 uses the The Bridgeworks of Numeria backdrop.

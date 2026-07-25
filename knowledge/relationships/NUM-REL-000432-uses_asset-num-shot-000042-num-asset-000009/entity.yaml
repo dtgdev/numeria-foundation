@@ -1,0 +1,17 @@
+id: NUM-REL-000432
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000042
+  type: Shot
+  name: End on the landmark's soft glow, unresolved on purpose
+
+target:
+  id: NUM-ASSET-000009
+  type: Asset
+  name: NUM-ASSET-000009
+
+description: >
+  End on the landmark's soft glow, unresolved on purpose uses this asset.

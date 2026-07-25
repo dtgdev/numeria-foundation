@@ -1,0 +1,17 @@
+id: NUM-REL-000569
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000018
+  type: Scene
+  name: Two Sides of the Same Coin
+
+target:
+  id: NUM-SHOT-000071
+  type: Shot
+  name: The golden-hour pull-back, ending on a four-book title card
+
+description: >
+  A shot in Two Sides of the Same Coin.

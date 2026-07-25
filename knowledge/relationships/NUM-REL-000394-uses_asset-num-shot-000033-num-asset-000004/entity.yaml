@@ -1,0 +1,17 @@
+id: NUM-REL-000394
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000033
+  type: Shot
+  name: Motion-blur bridge traffic with the static railing cutting
+
+target:
+  id: NUM-ASSET-000004
+  type: Asset
+  name: NUM-ASSET-000004
+
+description: >
+  Motion-blur bridge traffic with the static railing cutting uses this asset.

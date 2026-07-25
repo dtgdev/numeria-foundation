@@ -1,0 +1,17 @@
+id: NUM-REL-000295
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000005
+  type: Page
+  name: The Book of Change Awakens -- Page 1
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: NUM-ASSET-000001
+
+description: >
+  The Book of Change Awakens -- Page 1 uses the Observatory of Change backdrop.

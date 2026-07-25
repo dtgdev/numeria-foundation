@@ -1,0 +1,11 @@
+id: NUM-ASSET-000012
+name: Golden Coin Reveal
+type: Asset
+status: CANON
+version: 1.0.0
+slug: golden-coin-reveal
+
+asset_type: effect
+description: >
+  A translucent, glowing conceptual coin rendered to make clear it is an idea, not a literal object -- used for the Book 4 finale's two-sides-of-the-same-coin reveal.
+reusable: true

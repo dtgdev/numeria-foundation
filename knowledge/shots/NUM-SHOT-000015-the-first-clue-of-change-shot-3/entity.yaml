@@ -1,0 +1,20 @@
+id: NUM-SHOT-000015
+name: Delta's prompting question, ending on Derivative's answer
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-first-clue-of-change-shot-3
+
+scene:
+  id: NUM-SCN-000004
+
+shot_number: 3
+camera_framing: Medium shot
+duration_seconds: 15
+transition: Match cut
+motion: >
+  Delta's prompting question, ending on Derivative's answer. Match cut between
+  Derivative's memory (flashback, desaturated) and the present (full color).
+dialogue_reference: >
+  See The First Clue of Change's spoken beat for this moment -- Delta's
+  prompting question, ending on Derivative's answer.

@@ -1,0 +1,20 @@
+id: NUM-SHOT-000029
+name: Split- screen showing Variable's chaos against Function's
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-shot-2
+
+scene:
+  id: NUM-SCN-000008
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 25
+transition: Hard cut
+motion: >
+  Split- screen showing Variable's chaos against Function's steady tracking
+  line
+dialogue_reference: >
+  See One Path In, One Path Out's spoken beat for this moment -- Split- screen
+  showing Variable's chaos against Function's steady tracking line.

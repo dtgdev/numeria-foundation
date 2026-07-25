@@ -1,0 +1,17 @@
+id: NUM-REL-000468
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000012
+  type: Scene
+  name: Closer and Closer
+
+target:
+  id: NUM-PAGE-000027
+  type: Page
+  name: Closer and Closer -- Page 1
+
+description: >
+  Page 1 of Closer and Closer.

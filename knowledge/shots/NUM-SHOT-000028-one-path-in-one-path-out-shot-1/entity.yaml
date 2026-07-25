@@ -1,0 +1,19 @@
+id: NUM-SHOT-000028
+name: The jittery rolling cart with Variable inside
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-shot-1
+
+scene:
+  id: NUM-SCN-000008
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  The jittery rolling cart with Variable inside. Variable's movement uses
+  jittery, unpredictable motion -- deliberately restless.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

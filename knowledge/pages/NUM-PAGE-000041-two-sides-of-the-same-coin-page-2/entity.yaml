@@ -1,0 +1,22 @@
+id: NUM-PAGE-000041
+name: Two Sides of the Same Coin -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: two-sides-of-the-same-coin-page-2
+
+scene:
+  id: NUM-SCN-000018
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  Standing beside Captain Integral at the harbor, Derivative holds up an
+  imagined coin with his own symbol on one face and Captain Integral's on the
+  other, turning it slowly to show both sides connect at the edge.
+reading_flow: >
+  Page 2 of 2 for Two Sides of the Same Coin; closes the spread's reading
+  order left to right, top to bottom.
+page_turn: >
+  Closes Two Sides of the Same Coin's page sequence.
+panel_count: 3

@@ -1,0 +1,11 @@
+id: NUM-ASSET-000009
+name: Landmark Paradox Glow
+type: Asset
+status: CANON
+version: 1.0.0
+slug: landmark-paradox-glow
+
+asset_type: effect
+description: >
+  A soft glow that builds around the Horizon Overlook's landmark without it ever visually resolving as 'reached' -- the recurring visual motif for the limit paradox.
+reusable: true

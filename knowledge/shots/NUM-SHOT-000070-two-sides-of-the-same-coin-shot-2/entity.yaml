@@ -1,0 +1,20 @@
+id: NUM-SHOT-000070
+name: Derivative's closing line naming both processes
+type: Shot
+status: CANON
+version: 1.0.0
+slug: two-sides-of-the-same-coin-shot-2
+
+scene:
+  id: NUM-SCN-000018
+
+shot_number: 2
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Hold, then fade
+motion: >
+  Derivative's closing line naming both processes. Slow rotation of the coin
+  reveals both symbols meeting seamlessly at the rim.
+dialogue_reference: >
+  See Two Sides of the Same Coin's spoken beat for this moment -- Derivative's
+  closing line naming both processes.

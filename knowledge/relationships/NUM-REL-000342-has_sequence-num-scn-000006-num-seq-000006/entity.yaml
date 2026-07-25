@@ -1,0 +1,17 @@
+id: NUM-REL-000342
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000006
+  type: Scene
+  name: The Pattern Appears
+
+target:
+  id: NUM-SEQ-000006
+  type: Sequence
+  name: The Pattern Appears Sequence
+
+description: >
+  The Pattern Appears's single production sequence.

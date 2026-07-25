@@ -1,0 +1,17 @@
+id: NUM-REL-000283
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+
+target:
+  id: NUM-SHOT-000010
+  type: Shot
+  name: Derivative's first attempt and the pages staying blank
+
+description: >
+  A shot in The Book of Change Awakens.

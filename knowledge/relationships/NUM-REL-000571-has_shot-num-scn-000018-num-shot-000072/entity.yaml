@@ -1,0 +1,17 @@
+id: NUM-REL-000571
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000018
+  type: Scene
+  name: Two Sides of the Same Coin
+
+target:
+  id: NUM-SHOT-000072
+  type: Shot
+  name: Final wide shot pulls back over the harbor at golden hour
+
+description: >
+  A shot in Two Sides of the Same Coin.

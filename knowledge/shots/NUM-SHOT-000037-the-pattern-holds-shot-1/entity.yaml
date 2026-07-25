@@ -1,0 +1,19 @@
+id: NUM-SHOT-000037
+name: The control tower reveal
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-pattern-holds-shot-1
+
+scene:
+  id: NUM-SCN-000010
+
+shot_number: 1
+camera_framing: Wide shot
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  The control tower reveal. Wide shot of the control tower revealing the full
+  mechanism at once.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

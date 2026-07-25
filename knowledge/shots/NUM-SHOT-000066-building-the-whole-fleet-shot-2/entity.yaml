@@ -1,0 +1,19 @@
+id: NUM-SHOT-000066
+name: The wipe transition linking hull and chart
+type: Shot
+status: CANON
+version: 1.0.0
+slug: building-the-whole-fleet-shot-2
+
+scene:
+  id: NUM-SCN-000017
+
+shot_number: 2
+camera_framing: Split-screen
+duration_seconds: 20
+transition: Hard cut
+motion: >
+  The wipe transition linking hull and chart. Split-screen or wipe transition
+  connects the hull's growth to the earlier flow chart.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

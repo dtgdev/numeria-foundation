@@ -1,0 +1,17 @@
+id: NUM-REL-000541
+type: HAS_PAGE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000016
+  type: Scene
+  name: One Thin Slice at a Time
+
+target:
+  id: NUM-PAGE-000035
+  type: Page
+  name: One Thin Slice at a Time -- Page 1
+
+description: >
+  Page 1 of One Thin Slice at a Time.

@@ -1,0 +1,19 @@
+id: NUM-SHOT-000061
+name: The chart dividing into slices
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-thin-slice-at-a-time-shot-1
+
+scene:
+  id: NUM-SCN-000016
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 15
+transition: Cut in from prior scene
+motion: >
+  The chart dividing into slices. Chart divides into visibly narrower slices
+  as the demonstration progresses, emphasizing 'thinner and thinner'.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

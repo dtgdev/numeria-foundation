@@ -1,0 +1,17 @@
+id: NUM-REL-000477
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000050
+  type: Shot
+  name: The freeze-frame and single-stroke line reveal
+
+target:
+  id: NUM-ASSET-000010
+  type: Asset
+  name: NUM-ASSET-000010
+
+description: >
+  The freeze-frame and single-stroke line reveal uses this asset.

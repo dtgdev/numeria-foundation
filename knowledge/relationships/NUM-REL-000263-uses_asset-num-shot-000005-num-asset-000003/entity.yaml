@@ -1,0 +1,17 @@
+id: NUM-REL-000263
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000005
+  type: Shot
+  name: Pendant reveal in close-up
+
+target:
+  id: NUM-ASSET-000003
+  type: Asset
+  name: NUM-ASSET-000003
+
+description: >
+  Pendant reveal in close-up uses this asset.

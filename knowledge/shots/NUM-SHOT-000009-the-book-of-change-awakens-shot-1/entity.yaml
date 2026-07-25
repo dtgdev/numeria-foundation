@@ -1,0 +1,18 @@
+id: NUM-SHOT-000009
+name: Pendant glow triggers the Book's opening, slow cascade
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-book-of-change-awakens-shot-1
+
+scene:
+  id: NUM-SCN-000003
+
+shot_number: 1
+camera_framing: Medium shot
+duration_seconds: 20
+transition: Cut in from prior scene
+motion: >
+  Pendant glow triggers the Book's opening, slow cascade
+dialogue_reference: >
+  No dialogue -- silent visual beat.

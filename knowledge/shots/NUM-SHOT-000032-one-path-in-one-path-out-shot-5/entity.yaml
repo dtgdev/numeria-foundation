@@ -1,0 +1,19 @@
+id: NUM-SHOT-000032
+name: Each time Variable settles somewhere new, a matching point
+type: Shot
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-shot-5
+
+scene:
+  id: NUM-SCN-000008
+
+shot_number: 5
+camera_framing: Insert shot
+duration_seconds: 5
+transition: Hard cut
+motion: >
+  Each time Variable settles somewhere new, a matching point lights up
+  instantly on the far side
+dialogue_reference: >
+  No dialogue -- silent visual beat.

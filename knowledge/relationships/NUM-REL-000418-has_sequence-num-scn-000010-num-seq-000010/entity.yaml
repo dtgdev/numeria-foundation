@@ -1,0 +1,17 @@
+id: NUM-REL-000418
+type: HAS_SEQUENCE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000010
+  type: Scene
+  name: The Pattern Holds
+
+target:
+  id: NUM-SEQ-000010
+  type: Sequence
+  name: The Pattern Holds Sequence
+
+description: >
+  The Pattern Holds's single production sequence.

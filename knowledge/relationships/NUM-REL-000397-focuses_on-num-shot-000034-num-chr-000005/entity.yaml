@@ -1,0 +1,17 @@
+id: NUM-REL-000397
+type: FOCUSES_ON
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000034
+  type: Shot
+  name: Constant's explanation, shot in a still, locked-off frame
+
+target:
+  id: NUM-CHR-000005
+  type: Character
+  name: Constant
+
+description: >
+  Camera is on Constant for this shot.

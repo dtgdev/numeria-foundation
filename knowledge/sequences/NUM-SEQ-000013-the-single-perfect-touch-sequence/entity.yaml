@@ -1,0 +1,18 @@
+id: NUM-SEQ-000013
+name: The Single Perfect Touch Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-single-perfect-touch-sequence
+
+scene:
+  id: NUM-SCN-000013
+
+pacing: >
+  Fast and kinetic, with quick cuts tracking the physical motion beat to beat.
+transitions: >
+  Shots are joined mostly by hard cuts, matching The Single Perfect Touch's
+  action heavy rhythm.
+emotional_arc: >
+  Sharp, energetic contrast -- Tangent's speed and confidence jolt the scene
+  after Lady Limit's patient stillness.

@@ -1,0 +1,19 @@
+id: NUM-SHOT-000014
+name: Rack focus and Derivative's realization
+type: Shot
+status: CANON
+version: 1.0.0
+slug: the-first-clue-of-change-shot-2
+
+scene:
+  id: NUM-SCN-000004
+
+shot_number: 2
+camera_framing: Rack focus
+duration_seconds: 25
+transition: Match cut
+motion: >
+  Rack focus and Derivative's realization. Derivative's hand hovers near the
+  tall sunflower without touching it.
+dialogue_reference: >
+  No dialogue -- silent visual beat.

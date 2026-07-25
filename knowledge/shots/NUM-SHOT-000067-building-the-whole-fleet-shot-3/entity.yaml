@@ -1,0 +1,18 @@
+id: NUM-SHOT-000067
+name: The finished ship beside the completed chart, held for
+type: Shot
+status: CANON
+version: 1.0.0
+slug: building-the-whole-fleet-shot-3
+
+scene:
+  id: NUM-SCN-000017
+
+shot_number: 3
+camera_framing: Medium shot
+duration_seconds: 15
+transition: Hard cut
+motion: >
+  The finished ship beside the completed chart, held for parallel emphasis
+dialogue_reference: >
+  No dialogue -- silent visual beat.

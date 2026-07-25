@@ -1,0 +1,19 @@
+id: NUM-SEQ-000003
+name: The Book of Change Awakens Sequence
+type: Sequence
+status: CANON
+version: 1.0.0
+slug: the-book-of-change-awakens-sequence
+
+scene:
+  id: NUM-SCN-000003
+
+pacing: >
+  Deliberate and step-by-step, holding on each stage of the demonstration long
+  enough to register.
+transitions: >
+  Shots are joined mostly by match cuts, matching The Book of Change Awakens's
+  concept demonstration rhythm.
+emotional_arc: >
+  Anticipation and gentle pressure -- the Book of Change is watching, and its
+  blankness feels like a held breath.

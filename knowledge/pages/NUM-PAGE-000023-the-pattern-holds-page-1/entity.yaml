@@ -1,0 +1,23 @@
+id: NUM-PAGE-000023
+name: The Pattern Holds -- Page 1
+type: Page
+status: CANON
+version: 1.0.0
+slug: the-pattern-holds-page-1
+
+scene:
+  id: NUM-SCN-000010
+
+page_number: 1
+layout: 2-panel spread
+illustration_prompt: >
+  In the Bridgeworks control tower, Derivative gestures at a wall of levers
+  and dials representing the bridge's workings, tracing the connections
+  between Function, Variable, and Constant as he explains the case's
+  resolution.
+reading_flow: >
+  Page 1 of 1 for The Pattern Holds; opens the spread's reading order left to
+  right, top to bottom.
+page_turn: >
+  Closes The Pattern Holds's page sequence.
+panel_count: 2

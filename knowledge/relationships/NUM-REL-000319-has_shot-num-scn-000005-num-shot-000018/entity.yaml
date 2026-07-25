@@ -1,0 +1,17 @@
+id: NUM-REL-000319
+type: HAS_SHOT
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SCN-000005
+  type: Scene
+  name: Measuring the Change
+
+target:
+  id: NUM-SHOT-000018
+  type: Shot
+  name: The completed page, held for emphasis
+
+description: >
+  A shot in Measuring the Change.

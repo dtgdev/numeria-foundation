@@ -1,0 +1,17 @@
+id: NUM-REL-000331
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000011
+  type: Page
+  name: Measuring the Change -- Page 1
+
+target:
+  id: NUM-ASSET-000001
+  type: Asset
+  name: NUM-ASSET-000001
+
+description: >
+  Measuring the Change -- Page 1 uses the Observatory of Change backdrop.

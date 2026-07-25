@@ -1,0 +1,17 @@
+id: NUM-REL-000358
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000026
+  type: Shot
+  name: The glowing-plank beat, ending on her line about one rule
+
+target:
+  id: NUM-ASSET-000011
+  type: Asset
+  name: NUM-ASSET-000011
+
+description: >
+  The glowing-plank beat, ending on her line about one rule uses this asset.

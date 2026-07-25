@@ -1,0 +1,17 @@
+id: NUM-REL-000482
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-SHOT-000052
+  type: Shot
+  name: Quick insert shot of the Book of Change confirming the
+
+target:
+  id: NUM-ASSET-000007
+  type: Asset
+  name: NUM-ASSET-000007
+
+description: >
+  Quick insert shot of the Book of Change confirming the uses this asset.

@@ -1,0 +1,17 @@
+id: NUM-REL-000519
+type: USES_ASSET
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-PAGE-000033
+  type: Page
+  name: The Tide Nobody Could Measure -- Page 1
+
+target:
+  id: NUM-ASSET-000006
+  type: Asset
+  name: NUM-ASSET-000006
+
+description: >
+  The Tide Nobody Could Measure -- Page 1 uses the Integral's Harbor backdrop.

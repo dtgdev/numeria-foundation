@@ -1,0 +1,22 @@
+id: NUM-PAGE-000020
+name: One Path In, One Path Out -- Page 2
+type: Page
+status: CANON
+version: 1.0.0
+slug: one-path-in-one-path-out-page-2
+
+scene:
+  id: NUM-SCN-000008
+
+page_number: 2
+layout: 3-panel vertical sequence
+illustration_prompt: >
+  A cart rolls unpredictably, speeding and slowing; Variable darts around
+  inside it, never sitting still, while Function calmly tracks each of
+  Variable's positions to a single matching point on the bridge's far side.
+reading_flow: >
+  Page 2 of 2 for One Path In, One Path Out; closes the spread's reading order
+  left to right, top to bottom.
+page_turn: >
+  Closes One Path In, One Path Out's page sequence.
+panel_count: 3
