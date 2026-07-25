@@ -17,7 +17,16 @@ Algorithm, in one pass:
    SHA-256 -- the most faithful "did this change" signal, since it
    reflects the actual bytes on disk rather than a derived
    serialization of `CanonEntity.data` that could drift from what a
-   byte-for-byte diff would show.
+   byte-for-byte diff would show. v0.40.0 -- "Hash Unification":
+   originally this meant `compute_state` reading and hashing every
+   file itself, a second time, independently of `CanonLoader`'s own
+   read moments earlier in the same compile. `CanonLoader` has
+   computed this exact SHA-256 unconditionally since v0.37.0/v0.38.0
+   (for cache lookups, whether or not caching is actually enabled);
+   `_hash_entity` now reuses `CanonEntity.content_hash` when it's
+   populated instead of reading the file again -- see that function's
+   docstring and `docs/architecture/LOAD_CACHE.md`'s "What's
+   deferred" entry this closes.
 2. Diff those hashes against the previous compile's persisted state:
    added / changed / removed entity ids.
 3. A relationship entity (`REQUIRES`, `TEACHES_CONCEPT`, ...) has no
@@ -222,12 +231,26 @@ class IncrementalPlan:
 
 def _hash_entity(entity: CanonEntity) -> str:
     """SHA-256 of the entity's source file, exactly as written on
-    disk. Reading the file again (rather than hashing
-    `entity.data`) is deliberate: `CanonEntity.data` is a parsed,
-    already-lossy view (comments, key order, formatting are gone) --
-    hashing the real bytes is the only signal that can't disagree
-    with what a human diffing the file would see changed.
+    disk -- never a hash of `entity.data`, which is deliberate:
+    `CanonEntity.data` is a parsed, already-lossy view (comments, key
+    order, formatting are gone) -- hashing the real bytes is the only
+    signal that can't disagree with what a human diffing the file
+    would see changed.
+
+    v0.40.0 -- "Hash Unification": prefers `entity.content_hash`,
+    computed once by `CanonLoader` while loading (unconditionally,
+    cache enabled or not -- see `domain.canon.loader`'s module
+    docstring), over reading the file again here. Every entity loaded
+    through a real compile already carries this field; the read+hash
+    fallback below exists only for a `CanonEntity` built some other
+    way (most test fixtures construct one directly against a real
+    file on disk without going through `CanonLoader`), so this
+    function's behavior -- and its result -- is unchanged for any
+    caller that never sees a populated `content_hash`.
     """
+
+    if entity.content_hash is not None:
+        return entity.content_hash
 
     return hashlib.sha256(entity.source_path.read_bytes()).hexdigest()
 

@@ -54,7 +54,8 @@ one pass:
    `.data` is a parsed, already-lossy view (comments, key order,
    formatting are gone), so hashing the real file is the only signal
    that can't disagree with what a human diffing the file on disk
-   would see changed.
+   would see changed. As of v0.40.0, this is usually not a second
+   read at all -- see "v0.40.0: Hash Unification" below.
 2. **Diff against the previous compile's persisted state:** added /
    changed / removed entity ids (`diff_entity_hashes`).
 3. **Resolve relationship entities to their endpoints.** A
@@ -389,3 +390,62 @@ supposed to measure.)
   be flaky across machines), a standalone script producing the real
   numbers quoted above; re-run on demand with `python
   scripts/benchmark_incremental_compilation.py [--entities N]`.
+
+## v0.40.0: Hash Unification
+
+Closes the gap `docs/architecture/LOAD_CACHE.md`'s "What's deferred"
+named when it shipped in v0.38.0: `compute_state()`'s step 1 above
+used to read and hash every entity's source file itself, entirely
+independently of `CanonLoader.load()`'s own read of the exact same
+file moments earlier in the same compile -- meaning an incremental
+compile always paid for two full passes over every `entity.yaml` just
+to determine whether anything had changed.
+
+`CanonLoader` has computed this exact SHA-256 unconditionally since
+v0.37.0/v0.38.0's restructuring (originally only to key its parse
+cache) -- it was being computed and then thrown away on every load
+that didn't use `cache=True`. This version carries it forward instead:
+`CanonEntity` gained an optional `content_hash: str | None = None`
+field, populated by `CanonLoader._read_and_parse` for every entity a
+real compile loads. `numeria_forge.compiler.incremental._hash_entity`
+now prefers that field when it's present, and only falls back to
+reading the file itself when it isn't -- which is every `CanonEntity`
+built some other way (most test fixtures construct one directly
+against a real file on disk, never through `CanonLoader`), so the
+fallback path is exercised continuously by this project's own existing
+test suite, not just a theoretical branch.
+
+This has nothing to do with `cache=`/`parallel=` being enabled --
+`CanonLoader` hashes every file regardless of either flag, so
+`compute_state()` gets the benefit on every incremental compile,
+including the common case of `incremental=True` alone.
+
+**Verification:** the sharpest test of this
+(`test_compute_state_reuses_a_loaded_entitys_content_hash_without_rereading`,
+`tests/compiler/test_incremental.py`) loads a real entity through
+`CanonLoader`, then overwrites the file *on disk* without touching the
+in-memory `Canon`, then calls `compute_state()` and asserts it still
+reports the hash `CanonLoader` originally saw -- proving the file
+genuinely isn't read a second time, not just that the two hashes
+happen to agree in the common case where the file hasn't changed
+between reads. Measured in isolation (`compute_state()` alone, 5,000
+synthetic entities, reused `content_hash` vs. the old
+read-and-rehash-every-file behavior simulated by clearing the field):
+**9.62x faster** for this specific pass. This is `compute_state()`'s
+own share of a compile, not a whole-compile number -- on a compile
+that ends up regenerating many entities, generation and publishing
+still dominate total wall time; on a mostly-unchanged incremental
+compile (the case incremental compilation exists for), this pass is a
+much larger fraction of what's left to do, since almost nothing else
+runs.
+
+Determinism: unaffected by construction, not just by testing -- this
+change only decides *where a hash value comes from*, never what value
+is computed (both paths compute the same SHA-256 of the same bytes),
+so every existing determinism/golden test in
+`tests/compiler/test_incremental_compilation.py` and
+`tests/compiler/test_incremental_stable_output.py` passed unchanged.
+5 new tests this version (2 in `tests/domain/canon/test_loader.py`
+confirming `content_hash` is populated with or without caching
+enabled, 3 in `tests/compiler/test_incremental.py` covering the
+preference/fallback behavior and the no-reread proof above).

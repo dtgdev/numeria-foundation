@@ -369,3 +369,78 @@ def test_plan_with_a_forge_version_mismatch_is_not_incremental(tmp_path: Path) -
 
     assert second.is_incremental is False
     assert second.affected_entity_ids is None
+
+
+def test_hash_entity_prefers_content_hash_when_present() -> None:
+    """v0.40.0 -- "Hash Unification": when `content_hash` is set,
+    `_hash_entity` must return exactly that value, not whatever the
+    file on disk currently hashes to -- proven by pointing
+    `source_path` at a file whose real contents don't match the given
+    `content_hash` at all."""
+
+    from numeria_forge.compiler.incremental import _hash_entity
+
+    entity = CanonEntity(
+        id="NUM-CON-000001",
+        type="Concept",
+        source_path=Path("/does/not/exist/entity.yaml"),
+        content_hash="deadbeef",
+    )
+
+    assert _hash_entity(entity) == "deadbeef"
+
+
+def test_hash_entity_falls_back_to_reading_the_file_when_content_hash_is_none(
+    tmp_path: Path,
+) -> None:
+    """Every existing fixture in this file constructs a `CanonEntity`
+    via `_entity()`, which never sets `content_hash` -- this is that
+    same fallback path, made explicit and locked on its own."""
+
+    import hashlib
+
+    from numeria_forge.compiler.incremental import _hash_entity
+
+    source = _write(tmp_path / "concept.yaml", "id: NUM-CON-000001\n")
+    entity = _entity("NUM-CON-000001", "Concept", source)
+
+    assert entity.content_hash is None
+    assert _hash_entity(entity) == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_compute_state_reuses_a_loaded_entitys_content_hash_without_rereading(
+    tmp_path: Path,
+) -> None:
+    """The actual point of this version: prove `compute_state` no
+    longer performs its own independent read of a file `CanonLoader`
+    already read and hashed. Loads a real entity through `CanonLoader`
+    (populating `content_hash`), then overwrites the file on disk
+    *without* updating the in-memory `Canon` -- if `compute_state`
+    were still reading the file itself, it would pick up the new
+    (different) content and report a different hash than the one
+    `CanonLoader` actually saw."""
+
+    from numeria_forge.domain.canon.loader import CanonLoader
+
+    entity_dir = tmp_path / "concepts" / "NUM-CON-000001-derivative"
+    entity_dir.mkdir(parents=True)
+    entity_path = entity_dir / "entity.yaml"
+    entity_path.write_text(
+        "id: NUM-CON-000001\ntype: Concept\nstatus: CANON\nversion: '1.0.0'\n",
+        encoding="utf-8",
+    )
+
+    canon = CanonLoader().load(tmp_path)
+    loaded_hash = canon.entities["NUM-CON-000001"].content_hash
+    assert loaded_hash is not None
+
+    # Mutate the file on disk *after* loading -- a real re-read would
+    # now see different bytes.
+    entity_path.write_text(
+        "id: NUM-CON-000001\ntype: Concept\nstatus: CANON\nversion: '2.0.0'\n",
+        encoding="utf-8",
+    )
+
+    state = compute_state(canon, forge_version="test")
+
+    assert state.entity_hashes["NUM-CON-000001"] == loaded_hash

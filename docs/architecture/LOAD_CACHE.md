@@ -143,20 +143,14 @@ latency environment -- but they are not presented as complementary.
 
 ## What's deferred
 
-- **Reusing this cache's hash inside `numeria_forge.compiler.incremental`.**
-  `compute_state()`'s `_hash_entity()` re-reads and re-hashes every
-  entity's `source_path` a *second* time, entirely independently of
-  this cache -- an already-loaded `Canon` gets its files re-read once
-  more just to compute the change-detection hash. Since this version's
-  `CanonLoader` now computes that exact same SHA-256 as part of
-  reading each file anyway, a future version could thread the hash
-  computed during loading through to `IncrementalState` and eliminate
-  the second read+hash pass entirely. Not attempted here: doing it
-  well means either changing `CanonEntity` to optionally carry its own
-  content hash, or changing `compute_state()`'s signature to accept
-  hashes from the caller -- a real interface change to a module this
-  version's own scope was deliberately kept independent of, not a
-  natural side-effect to bundle in unannounced.
+- ~~**Reusing this cache's hash inside
+  `numeria_forge.compiler.incremental`.**~~ **Done in v0.40.0 --
+  "Hash Unification."** `CanonEntity` now carries an optional
+  `content_hash` field, populated by `CanonLoader` and reused by
+  `compute_state()`'s `_hash_entity()` instead of re-reading the file
+  a second time -- see `docs/architecture/INCREMENTAL_COMPILATION.md`'s
+  "v0.40.0: Hash Unification" section for the design and measured
+  speedup.
 - **Cache warming/pre-population tooling.** No `forge cache warm` or
   similar -- the cache only ever grows organically, one real compile
   at a time. Not asked for, and speculative without a concrete use

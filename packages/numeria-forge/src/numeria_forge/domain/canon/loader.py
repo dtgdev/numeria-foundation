@@ -253,6 +253,13 @@ class CanonLoader:
             type=entity_type,
             source_path=path,
             data=data,
+            # v0.40.0 -- "Hash Unification". This hash was already
+            # computed above (cache hit or not -- see this method's
+            # docstring), so it's carried onto the entity rather than
+            # discarded once the cache lookup/write is done, letting
+            # `numeria_forge.compiler.incremental` reuse it instead of
+            # re-reading and re-hashing the same file a second time.
+            content_hash=content_hash,
         )
 
         return entity, (content_hash, data)

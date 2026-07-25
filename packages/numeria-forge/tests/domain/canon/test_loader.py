@@ -387,3 +387,54 @@ def test_cache_and_parallel_compose_without_conflict(tmp_path: Path) -> None:
         assert canon_cold.entities[entity_id].data == (
             canon_warm.entities[entity_id].data
         )
+
+
+def test_content_hash_is_populated_even_without_caching(tmp_path: Path) -> None:
+    """v0.40.0 -- "Hash Unification": `CanonLoader` has hashed every
+    file unconditionally since v0.37.0/v0.38.0 (for cache lookups);
+    that hash should reach `CanonEntity.content_hash` regardless of
+    whether `cache_path=` is even passed."""
+
+    import hashlib
+
+    write_entity(
+        tmp_path / "concepts" / "NUM-CON-000001-derivative",
+        id="NUM-CON-000001",
+        type="Concept",
+        status="CANON",
+        version="1.0.0",
+        name="Derivative",
+    )
+
+    canon = CanonLoader().load(tmp_path)  # no cache_path
+
+    entity = canon.entities["NUM-CON-000001"]
+    expected = hashlib.sha256(entity.source_path.read_bytes()).hexdigest()
+
+    assert entity.content_hash == expected
+
+
+def test_content_hash_matches_on_a_cache_hit(tmp_path: Path) -> None:
+    """A cache-hit entity's `content_hash` must still be the real
+    hash of its own bytes -- not, say, left over from whichever file
+    first populated that cache entry."""
+
+    write_entity(
+        tmp_path / "concepts" / "NUM-CON-000001-derivative",
+        id="NUM-CON-000001",
+        type="Concept",
+        status="CANON",
+        version="1.0.0",
+        name="Derivative",
+    )
+
+    cache_path = tmp_path / "build" / ".forge-load-cache.json"
+
+    first = CanonLoader().load(tmp_path, cache_path=cache_path)
+    second = CanonLoader().load(tmp_path, cache_path=cache_path)  # warm cache
+
+    first_hash = first.entities["NUM-CON-000001"].content_hash
+    second_hash = second.entities["NUM-CON-000001"].content_hash
+
+    assert first_hash is not None
+    assert first_hash == second_hash
