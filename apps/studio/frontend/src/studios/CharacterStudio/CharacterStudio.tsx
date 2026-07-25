@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 
 import type { CanonEntity, CanonRelationship } from "../../api";
 import { getRelationships } from "../../api";
@@ -217,21 +218,30 @@ export default function CharacterStudio({
 
   return (
     <div className="character-studio">
-      <aside className="character-studio-library">
-        <header>
-          <p className="character-studio-eyebrow">HERO FORGE</p>
+      <section className="character-library-casting">
+        <header className="character-library-casting-header">
+          <div>
+            <p className="character-studio-eyebrow">HERO FORGE</p>
 
-          <h2>Character Library</h2>
+            <h2>Character Library</h2>
 
-          <p>Explore and forge the heroes of Numeria.</p>
+            <p>Explore and forge the heroes of Numeria.</p>
+          </div>
+
+          <Button onClick={onCreateCharacter}>
+            <Icon name="sparkle" size={15} />
+            Forge Hero
+          </Button>
         </header>
 
-        <Button fullWidth onClick={onCreateCharacter}>
-          <Icon name="sparkle" size={15} />
-          Forge Hero
-        </Button>
-
-        <div className="character-studio-list">
+        {/* v0.58 -- "casting room" redesign: a wide 3-column grid of
+         * large-portrait cards instead of a cramped, narrow list --
+         * the library is meant to be exciting to browse, not just a
+         * lookup table. Portraits fall back to the same silhouette
+         * treatment as the Hero banner (no real character has an
+         * approved portrait image yet, so this is the honest normal
+         * state, not a degraded one). */}
+        <div className="character-library-grid">
           {characters.map((character) => {
             const selected = selectedCharacter?.id === character.id;
             const charCompleteness = computeCompleteness(character);
@@ -242,27 +252,24 @@ export default function CharacterStudio({
                 key={character.id}
                 type="button"
                 className={[
-                  "character-library-card",
+                  "character-casting-card",
                   selected ? "selected" : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
+                style={
+                  { "--character-accent": charAccent } as CSSProperties
+                }
                 onClick={() => selectEntity(character.id)}
               >
-                <div
-                  className="character-library-avatar"
-                  style={{ background: charAccent }}
-                >
-                  {character.name
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((part) => part[0])
-                    .join("")
-                    .toUpperCase()}
-                </div>
+                <span className="character-casting-portrait">
+                  <Icon name="portrait" size={40} />
+                </span>
 
-                <div>
-                  <div className="character-library-badges">
+                <span className="character-casting-body">
+                  <strong>{character.name}</strong>
+
+                  <span className="character-casting-badges">
                     <Badge tone={selected ? "brand" : "neutral"}>
                       {readText(character, "role", "Canon Hero")}
                     </Badge>
@@ -280,17 +287,13 @@ export default function CharacterStudio({
                       {charCompleteness.authoredCount}/
                       {charCompleteness.totalCount}
                     </Badge>
-                  </div>
-
-                  <strong>{character.name}</strong>
-
-                  <small>{character.id}</small>
-                </div>
+                  </span>
+                </span>
               </button>
             );
           })}
         </div>
-      </aside>
+      </section>
 
       <main className="character-studio-canvas">
         {selectedCharacter &&

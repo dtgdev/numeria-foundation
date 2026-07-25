@@ -7,10 +7,15 @@
  *
  * v0.55 -- "Relationship graph: Character color". Every node/edge/
  * chip accent comes from one generated Character accent now (see
- * RelationshipGraph.tsx), not a per-relationship-type palette, so
- * .graph-node-selected and the legend chip's active state resolve
- * through the same --node-accent / --chip-accent custom property
- * instead of a hardcoded Canon Blue.
+ * RelationshipGraph.tsx), not a per-relationship-type palette.
+ *
+ * v0.58 -- "Cinematic... soft glowing connections... Numeria's
+ * signature feature." @xyflow/react is gone; .relationship-graph is
+ * now a dark starfield panel holding a hand-built SVG constellation
+ * instead of draggable boxed nodes. The legend above it (chips,
+ * active/hover states) is unchanged -- that part was never React
+ * Flow's, and it still does its job of keeping the default view
+ * readable.
  */
 
 .relationship-galaxy {
@@ -67,14 +72,23 @@
   background: color-mix(in srgb, var(--chip-accent) 22%, white);
 }
 
+/* v0.58 -- the one deliberately dark surface left in Studio: a
+ * "planetarium" panel for exactly this one screen, because soft glow
+ * effects need real contrast to read as glowing. Everything else in
+ * the app stayed on the v0.55/v0.56 neutral-light chrome -- this is
+ * a scoped, intentional exception, not a reversal of it. */
 .relationship-graph {
   position: relative;
   width: 100%;
   min-height: 320px;
   overflow: hidden;
-  border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-lg);
-  background: var(--numeria-surface-soft);
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      color-mix(in srgb, var(--character-accent) 16%, #0b0d16) 0%,
+      #0a0b12 70%
+    );
   transition: height var(--numeria-transition-normal) var(--numeria-ease-standard);
 }
 
@@ -87,49 +101,94 @@
   text-align: center;
 }
 
-.graph-node {
-  --node-accent: var(--numeria-text-primary);
-
-  display: grid;
-  gap: 5px;
-  width: 170px;
-  padding: var(--numeria-space-3);
-  border: 1px solid var(--numeria-border-strong);
-  border-left: 3px solid var(--node-accent);
-  border-radius: var(--numeria-radius-md);
-  background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-small);
-  text-align: left;
-  transition: box-shadow var(--numeria-transition-fast);
+.relationship-galaxy-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.graph-node span {
-  color: var(--numeria-text-muted);
-  font-size: 0.64rem;
-  font-weight: var(--numeria-font-weight-heavy);
-  letter-spacing: var(--numeria-letter-spacing-wide);
+.relationship-galaxy-star {
+  fill: #ffffff;
+}
+
+.relationship-galaxy-edge {
+  stroke: var(--character-accent);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.relationship-galaxy-node {
+  cursor: default;
+}
+
+.relationship-galaxy-node[role="button"] {
+  cursor: pointer;
+}
+
+.relationship-galaxy-node-halo {
+  fill: var(--character-accent);
+  opacity: 0.55;
+  animation: relationship-galaxy-pulse 3.6s ease-in-out infinite;
+}
+
+.relationship-galaxy-node.center .relationship-galaxy-node-halo {
+  opacity: 0.75;
+  animation-duration: 4.2s;
+}
+
+.relationship-galaxy-node-core {
+  fill: color-mix(in srgb, var(--character-accent) 45%, white);
+}
+
+.relationship-galaxy-node.center .relationship-galaxy-node-core {
+  fill: #ffffff;
+}
+
+.relationship-galaxy-node-type {
+  fill: rgba(255, 255, 255, 0.5);
+  font-size: 6.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-.graph-node strong {
-  overflow: hidden;
-  color: var(--numeria-text-primary);
-  font-size: 0.86rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.relationship-galaxy-node-label {
+  fill: rgba(255, 255, 255, 0.92);
+  font-size: 9px;
+  font-weight: 700;
 }
 
-.graph-node-selected {
-  border-color: var(--node-accent);
-  background: color-mix(in srgb, var(--node-accent) 8%, white);
-  box-shadow: var(--numeria-shadow-small);
+.relationship-galaxy-node.center .relationship-galaxy-node-label {
+  font-size: 11px;
 }
 
-.react-flow__edge-text {
-  fill: var(--numeria-text-secondary);
+.relationship-galaxy-node[role="button"]:hover .relationship-galaxy-node-core,
+.relationship-galaxy-node[role="button"]:focus-visible .relationship-galaxy-node-core {
+  fill: #ffffff;
 }
 
-.react-flow__edge-textbg {
-  fill: var(--numeria-surface);
-  fill-opacity: 0.9;
+.relationship-galaxy-node[role="button"]:focus-visible {
+  outline: none;
+}
+
+.relationship-galaxy-node[role="button"]:focus-visible .relationship-galaxy-node-halo {
+  opacity: 0.95;
+}
+
+@keyframes relationship-galaxy-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relationship-galaxy-node-halo {
+    animation: none;
+  }
 }

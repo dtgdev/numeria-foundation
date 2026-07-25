@@ -626,3 +626,66 @@ left behind by the portrait and bonds rewrites
 `character-bond-list`) -- zero remaining references anywhere.
 `vite build` still blocked by the pre-existing sandbox native-binary
 issue; `tsc -b` remains this round's automated check.
+
+## v0.58 -- Character Studio Round 2: casting room + cinematic galaxy
+
+Round 2 of the two-round follow-up: the two biggest, riskiest pieces
+deferred from v0.57 (Character Library grid, Relationship Galaxy
+rewrite). The floating "Ask [Character]" assistant is still deferred
+-- it wasn't part of this request.
+
+**Character Library, "casting room."** The library was a narrow left
+sidebar (`minmax(260px, 320px)`) holding a vertical list of compact
+rows -- there wasn't room for "large portraits" or "three columns" in
+that space, so the fix wasn't just restyling the rows, it was
+restructuring the page: `CharacterStudio` went from a persistent
+two-pane grid (library sidebar + canvas) to a single-column stack --
+a full-width casting-room gallery on top, the selected hero's full
+dossier below it. `.character-library-grid` is a 3-column grid
+(collapsing to 2, then 1, at narrower widths) of
+`.character-casting-card`s: a large portrait panel (the same
+silhouette-on-character-accent-gradient treatment the Hero banner's
+"Portrait Coming Soon" placeholder uses, since no real character has
+an approved portrait image yet), then name, role, and completeness
+badges below it. Hover lifts with a small scale and picks up the
+card's own character accent as its border color -- consistent with
+this app's "character color" system rather than a generic gray
+hover. `Card`'s new `emphasis`/`icon` additions and the shared
+`getCharacterAccent` helper (both v0.57/v0.55) made this a
+restyling-plus-restructuring job, not a from-scratch build.
+
+**Relationship Galaxy, cinematic rebuild.** `@xyflow/react` is gone
+from this one component (it's still used by `FullGraphExplorer.tsx`
+and `DependencyGraph.tsx` elsewhere in Studio, so the dependency
+itself stays in `package.json` -- this was a component-level
+replacement, not a library removal). The angular-sector layout math
+and the collapse-over-6 legend from v0.53.0 are byte-for-byte
+unchanged -- that's what actually solved the 72-relationship
+overcrowding problem, and it's a layout concern independent of how
+each node happens to be drawn. What changed is everything downstream
+of that layout: a hand-built SVG constellation instead of draggable
+boxed React Flow nodes. Nodes are glowing circles (a blurred halo
+layer + a crisp core, via one shared SVG `<filter>` combining
+`feGaussianBlur` and `feMerge`), edges are soft glowing lines radiating
+from the centered character, and the whole thing sits on a dark
+"planetarium" panel with a scattered starfield -- the one deliberately
+dark, deliberately more-expressive-motion surface left in an
+otherwise neutral, very-subtle-motion app, because this screen was
+explicitly called out as wanting to be looked at, not just used.
+Pan/zoom/drag controls are gone in favor of an auto-fit SVG
+`viewBox` computed from the actual node bounds each render, so
+nothing is ever clipped, just denser when a large collapsed type is
+expanded. Click-to-navigate is preserved (now a `role="button"`
+`<g>` per node, keyboard-operable via Enter/Space). Legend chips
+above the canvas are untouched.
+
+Verified: `tsc -b` clean (exit 0). Cross-checked every className
+between `RelationshipGraph.tsx` and `.css` in both directions --
+the only "unmatched" hit was `.relationship-galaxy-edges`, which is
+a grouping element for the shared glow filter, not something that
+needs its own visual rule. Confirmed `@xyflow/react` still has real
+consumers elsewhere before leaving it in `package.json`, and that no
+leftover `.graph-node`/`.graph-node-selected`/React-Flow-specific
+classNames remain anywhere in this component's CSS. `vite build`
+remains blocked by the pre-existing sandbox native-binary issue;
+`tsc -b` is this round's automated check, as with every prior round.

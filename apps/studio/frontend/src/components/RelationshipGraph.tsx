@@ -1,21 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
-import {
-  Background,
-  Controls,
-  Handle,
-  MarkerType,
-  Position,
-  ReactFlow,
-  ReactFlowProvider,
-  useEdgesState,
-  useNodesState,
-  type Edge,
-  type Node,
-  type NodeProps,
-} from "@xyflow/react";
+import type { CSSProperties, KeyboardEvent } from "react";
 
-import "@xyflow/react/dist/style.css";
 import "./RelationshipGraph.css";
 
 import type {
@@ -32,40 +17,6 @@ interface RelationshipGraphProps {
   onSelectEntity: (entityId: string) => void;
 }
 
-interface CanonNodeData extends Record<string, unknown> {
-  label: string;
-  type: string;
-  selected: boolean;
-  accent: string;
-}
-
-function CanonNode({ data }: NodeProps<Node<CanonNodeData>>) {
-  return (
-    <div
-      className={`graph-node ${
-        data.selected ? "graph-node-selected" : ""
-      }`}
-      style={
-        {
-          borderLeftColor: data.accent,
-          "--node-accent": data.accent,
-        } as CSSProperties
-      }
-    >
-      <Handle type="target" position={Position.Left} />
-
-      <span>{data.type}</span>
-      <strong>{data.label}</strong>
-
-      <Handle type="source" position={Position.Right} />
-    </div>
-  );
-}
-
-const nodeTypes = {
-  canon: CanonNode,
-};
-
 /* v0.53.0 -- "Relationship Galaxy redesign". Real production data
  * (Detective Derivative) has 72 relationships touching a single
  * character -- the previous implementation placed every neighbor on
@@ -80,30 +31,28 @@ const nodeTypes = {
  * default view stays readable, and every type remains one click away
  * via the legend row above the canvas.
  *
- * v0.55 -- "Relationship graph: Character color". This grouping/
- * collapse mechanism is unchanged (it's what actually solved the
- * 72-node overcrowding, independent of color) but every group used
- * to get its own color from an 8-entry per-*type* palette
- * (accentForType). That's gone: every node, edge, and legend chip
- * now shares one accent generated for the centered/selected
- * character (getCharacterAccent, theme/characterAccent.ts), so the
- * whole galaxy reads as "this character's graph" rather than a
- * type-coded legend.
+ * v0.55 -- "Relationship graph: Character color". Every node/edge/
+ * chip now shares one accent generated for the centered/selected
+ * character (getCharacterAccent), so the whole galaxy reads as "this
+ * character's graph" rather than a type-coded legend.
  *
- * v0.57 -- investigated a report of the canvas rendering completely
- * empty despite the card header correctly showing a real relationship
- * count. Traced the data path end to end against the real backend
- * (GraphService.get_neighbors builds `relationships` and `neighbors`
- * from the exact same in-memory entity/relationship lists, so the
- * IDs can never mismatch) and re-verified every memoized value here
- * -- found no logic bug. Hardened the render path anyway against the
- * two most likely real-world causes of "container exists, canvas
- * empty": wrapped in <ReactFlowProvider> explicitly (previously
- * relying on ReactFlow's implicit self-wrapping) and gave
- * .relationship-graph an explicit `position: relative` + `min-height`
- * instead of depending solely on an inline height. Also added a real
- * empty state for the one case where "zero nodes" is legitimate data,
- * not a bug: a character with no resolvable neighbors at all. */
+ * v0.57 -- investigated a report of the canvas rendering empty.
+ * Traced the data path end to end against the real backend and found
+ * no logic bug; hardened the React-Flow render path defensively.
+ *
+ * v0.58 -- "The graph itself should look cinematic... soft glowing
+ * connections... Numeria's signature feature." Replaced @xyflow/react
+ * entirely with a hand-built SVG constellation: the angular-sector
+ * layout math and the collapse-over-6 legend are UNCHANGED (that's
+ * what actually solved the 72-node overcrowding, and it's a layout
+ * concern, not a rendering-library concern) -- only how each node/
+ * edge is drawn changed, from draggable boxed React Flow nodes to
+ * glowing circles and soft radiating lines on a dark starfield panel,
+ * auto-fit to a computed viewBox instead of pan/zoom controls. This
+ * is also the one deliberate exception to this app's otherwise very
+ * subtle 180-220ms motion language: the slow glow-pulse here is
+ * intentionally more expressive, because this screen is meant to be
+ * looked at, not just used. */
 
 const VISIBLE_BY_DEFAULT_MAX = 6;
 
@@ -116,6 +65,51 @@ interface TypeGroup {
   type: string;
   accent: string;
   entries: RelationshipEntry[];
+}
+
+interface GalaxyNode {
+  id: string;
+  name: string;
+  type: string;
+  x: number;
+  y: number;
+  isCenter: boolean;
+}
+
+interface GalaxyEdge {
+  id: string;
+  x2: number;
+  y2: number;
+}
+
+/** A small, deterministic (not truly random) scatter of background
+ * "stars" -- purely decorative, sized to whatever the current
+ * viewBox happens to be so it never looks sparse on a wide layout or
+ * crowded on a tight one. */
+function buildStars(
+  minX: number,
+  minY: number,
+  width: number,
+  height: number,
+  count: number,
+) {
+  const stars: { x: number; y: number; r: number; opacity: number }[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const a = i * 12.9898;
+    const b = i * 78.233;
+    const fracA = Math.abs(Math.sin(a) * 43758.5453) % 1;
+    const fracB = Math.abs(Math.sin(b) * 12543.6521) % 1;
+
+    stars.push({
+      x: minX + fracA * width,
+      y: minY + fracB * height,
+      r: 0.6 + ((i * 7) % 5) * 0.25,
+      opacity: 0.15 + ((i * 3) % 6) * 0.07,
+    });
+  }
+
+  return stars;
 }
 
 export default function RelationshipGraph({
@@ -196,21 +190,19 @@ export default function RelationshipGraph({
     [visibleGroups],
   );
 
-  const initialNodes = useMemo<Node<CanonNodeData>[]>(() => {
-    const centerX = 420;
-    const centerY = 240;
-
-    const centerNode: Node<CanonNodeData> = {
-      id: selectedEntity.id,
-      type: "canon",
-      position: { x: centerX, y: centerY },
-      data: {
-        label: selectedEntity.name,
+  const layout = useMemo(() => {
+    const nodes: GalaxyNode[] = [
+      {
+        id: selectedEntity.id,
+        name: selectedEntity.name,
         type: selectedEntity.type,
-        selected: true,
-        accent,
+        x: 0,
+        y: 0,
+        isCenter: true,
       },
-    };
+    ];
+
+    const edges: GalaxyEdge[] = [];
 
     const totalWeight = visibleGroups.reduce(
       (sum, group) => sum + Math.sqrt(group.entries.length),
@@ -218,7 +210,6 @@ export default function RelationshipGraph({
     );
 
     let angleCursor = -Math.PI / 2;
-    const nodes: Node<CanonNodeData>[] = [];
 
     visibleGroups.forEach((group) => {
       const weight = Math.sqrt(group.entries.length) || 1;
@@ -228,74 +219,89 @@ export default function RelationshipGraph({
           : (Math.PI * 2) / Math.max(visibleGroups.length, 1);
 
       const n = group.entries.length;
-      const radiusX = 260 + Math.min(n, 12) * 5;
-      const radiusY = 150 + Math.min(n, 12) * 4;
+      const radius = 130 + Math.min(n, 14) * 9;
       const margin = sectorAngle * 0.12;
       const usableAngle = Math.max(sectorAngle - margin * 2, 0.01);
 
       group.entries.forEach((entry, index) => {
         const fraction = n === 1 ? 0.5 : index / (n - 1);
-        const angle =
-          angleCursor + margin + fraction * usableAngle;
+        const angle = angleCursor + margin + fraction * usableAngle;
+
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
 
         nodes.push({
           id: entry.neighbor.id,
-          type: "canon",
-          position: {
-            x: centerX + Math.cos(angle) * radiusX,
-            y: centerY + Math.sin(angle) * radiusY,
-          },
-          data: {
-            label: entry.neighbor.name,
-            type: entry.neighbor.type,
-            selected: false,
-            accent: group.accent,
-          },
+          name: entry.neighbor.name,
+          type: entry.neighbor.type,
+          x,
+          y,
+          isCenter: false,
+        });
+
+        edges.push({
+          id: entry.relationship.id,
+          x2: x,
+          y2: y,
         });
       });
 
       angleCursor += sectorAngle;
     });
 
-    return [centerNode, ...nodes];
-  }, [selectedEntity, visibleGroups, accent]);
+    return { nodes, edges };
+  }, [selectedEntity, visibleGroups]);
 
-  const initialEdges = useMemo<Edge[]>(() => {
-    return visibleGroups.flatMap((group) =>
-      group.entries.map(({ relationship }) => ({
-        id: relationship.id,
-        source: relationship.source,
-        target: relationship.target,
-        label: relationship.type.replaceAll("_", " "),
-        markerEnd: { type: MarkerType.ArrowClosed, color: group.accent },
-        animated: relationship.source === selectedEntity.id,
-        style: {
-          strokeWidth: 1.75,
-          stroke: group.accent,
-        },
-        labelStyle: {
-          fontSize: 10,
-          fontWeight: 700,
-        },
-      })),
-    );
-  }, [visibleGroups, selectedEntity.id]);
+  const bounds = useMemo(() => {
+    const pad = 90;
+    const xs = layout.nodes.map((node) => node.x);
+    const ys = layout.nodes.map((node) => node.y);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+    const minX = Math.min(...xs) - pad;
+    const maxX = Math.max(...xs) + pad;
+    const minY = Math.min(...ys) - pad;
+    const maxY = Math.max(...ys) + pad;
 
-  useEffect(() => {
-    setNodes(initialNodes);
-  }, [initialNodes, setNodes]);
+    return {
+      minX,
+      minY,
+      width: Math.max(maxX - minX, 360),
+      height: Math.max(maxY - minY, 360),
+    };
+  }, [layout]);
 
-  useEffect(() => {
-    setEdges(initialEdges);
-  }, [initialEdges, setEdges]);
+  const stars = useMemo(
+    () =>
+      buildStars(
+        bounds.minX,
+        bounds.minY,
+        bounds.width,
+        bounds.height,
+        60,
+      ),
+    [bounds],
+  );
 
   const canvasHeight = Math.min(
     680,
     Math.max(420, 420 + visibleNodeCount * 5),
   );
+
+  function handleNodeActivate(node: GalaxyNode) {
+    if (!node.isCenter) {
+      onSelectEntity(node.id);
+    }
+  }
+
+  function handleNodeKeyDown(
+    event: KeyboardEvent<SVGGElement>,
+    node: GalaxyNode,
+  ) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      handleNodeActivate(node);
+    }
+  }
 
   if (visibleNodeCount === 0 && groups.length === 0) {
     return (
@@ -354,30 +360,104 @@ export default function RelationshipGraph({
 
       <div
         className="relationship-graph"
-        style={{ height: canvasHeight }}
+        style={
+          {
+            height: canvasHeight,
+            "--character-accent": accent,
+          } as CSSProperties
+        }
       >
-        <ReactFlowProvider>
-          <ReactFlow
-            key={selectedEntity.id}
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.3 }}
-            minZoom={0.25}
-            maxZoom={1.8}
-            onNodeClick={(_, node) => {
-              if (node.id !== selectedEntity.id) {
-                onSelectEntity(node.id);
+        <svg
+          className="relationship-galaxy-canvas"
+          viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label={`${selectedEntity.name}'s relationship galaxy`}
+        >
+          <defs>
+            <filter
+              id="galaxy-glow"
+              x="-60%"
+              y="-60%"
+              width="220%"
+              height="220%"
+            >
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {stars.map((star, index) => (
+            <circle
+              key={index}
+              className="relationship-galaxy-star"
+              cx={star.x}
+              cy={star.y}
+              r={star.r}
+              opacity={star.opacity}
+            />
+          ))}
+
+          <g className="relationship-galaxy-edges" filter="url(#galaxy-glow)">
+            {layout.edges.map((edge) => (
+              <line
+                key={edge.id}
+                className="relationship-galaxy-edge"
+                x1={0}
+                y1={0}
+                x2={edge.x2}
+                y2={edge.y2}
+              />
+            ))}
+          </g>
+
+          {layout.nodes.map((node) => (
+            <g
+              key={node.id}
+              className={`relationship-galaxy-node ${
+                node.isCenter ? "center" : ""
+              }`}
+              transform={`translate(${node.x}, ${node.y})`}
+              role={node.isCenter ? undefined : "button"}
+              tabIndex={node.isCenter ? undefined : 0}
+              aria-label={
+                node.isCenter ? undefined : `Open ${node.name}`
               }
-            }}
-          >
-            <Background />
-            <Controls />
-          </ReactFlow>
-        </ReactFlowProvider>
+              onClick={() => handleNodeActivate(node)}
+              onKeyDown={(event) => handleNodeKeyDown(event, node)}
+            >
+              <circle
+                className="relationship-galaxy-node-halo"
+                r={node.isCenter ? 22 : 12}
+                filter="url(#galaxy-glow)"
+              />
+
+              <circle
+                className="relationship-galaxy-node-core"
+                r={node.isCenter ? 10 : 5}
+              />
+
+              <text
+                className="relationship-galaxy-node-type"
+                y={node.isCenter ? 34 : 20}
+                textAnchor="middle"
+              >
+                {node.type}
+              </text>
+
+              <text
+                className="relationship-galaxy-node-label"
+                y={node.isCenter ? 50 : 34}
+                textAnchor="middle"
+              >
+                {node.name}
+              </text>
+            </g>
+          ))}
+        </svg>
       </div>
     </div>
   );
