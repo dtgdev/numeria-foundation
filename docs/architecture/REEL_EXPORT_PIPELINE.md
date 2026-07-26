@@ -228,3 +228,8 @@ this shared mount) meant these checks were run as direct, real
 function calls against the real manifest and real assets rather than
 through `pytest` -- the same precedent already established, and one
 this release's own brief explicitly said should not diminish it.
+
+
+## Real-world environment setup
+
+See REEL_EXPORT_ENVIRONMENT_SETUP.md for the exact steps this took on a real macOS machine, including the drawtext/libfreetype and Gatekeeper issues.

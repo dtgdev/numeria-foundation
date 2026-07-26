@@ -168,6 +168,10 @@ numerically, and via the two/one-frame real-data runs above); only the
 was not additionally re-run end-to-end, since nothing about frame count
 changes the per-frame logic already proven.
 
+## Real-world environment setup
+
+Getting `--ken-burns`/captions/title cards working on a real machine surfaced two real environment issues not visible in the development sandbox: a Homebrew `ffmpeg` bottle without `drawtext` support, and a macOS Gatekeeper quarantine kill. Full runbook: REEL_EXPORT_ENVIRONMENT_SETUP.md.
+
 ## CLI
 
     forge reel export NUM-REEL-000001 \
