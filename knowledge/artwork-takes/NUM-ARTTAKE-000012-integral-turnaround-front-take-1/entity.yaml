@@ -1,0 +1,38 @@
+id: NUM-ARTTAKE-000012
+name: Captain Integral -- Turnaround (Front) -- Take 000012 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: integral-turnaround-front-take-1
+artwork:
+  id: NUM-ARTWORK-000014
+approval_status: approved
+published: true
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T15:39:30Z'
+  attempt_number: 1
+  prompt: Captain Integral. A patient, broad-built captain in a teal-and-gold harbor-master
+    coat, standing beside a large glowing basin filling with countless small drops
+    of light that merge into one steady total. Warm golden-hour lighting, a sense
+    of calm, deliberate accumulation. full front-facing turnaround, neutral standing
+    pose, plain background.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - artwork_prompt
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1078
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: ''

@@ -1,0 +1,31 @@
+id: NUM-TAKE-000018
+name: The Pattern Appears -- Narration Voice (Delta) -- Take 000018 (attempt 2)
+type: VoiceTake
+status: CANON
+version: 1.0.0
+slug: num-narr-000006-narration-voice-take-2
+voice_line:
+  id: NUM-VOICE-000025
+approval_status: approved
+published: true
+generation:
+  provider_id: openai-tts
+  provider_version: '1.0'
+  requested_at: '2026-07-26T17:32:08Z'
+  attempt_number: 2
+  voice_params:
+    voice: coral
+audio:
+  path: audio.wav
+  format: wav
+  sample_rate_hz: 24000
+  channels: 1
+  duration_seconds: 17.65
+validation:
+  passed: true
+  format_ok: true
+  sample_rate_ok: true
+  duration_ok: true
+  reasons: []
+notes: Read-along narration audio for Narration 'NUM-NARR-000006' (Narrated Reel,
+  v0.73.0).

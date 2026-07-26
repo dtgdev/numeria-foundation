@@ -1,0 +1,32 @@
+id: NUM-TAKE-000016
+name: The First Clue of Change -- Narration Voice (Delta) -- Take 000016 (attempt
+  2)
+type: VoiceTake
+status: CANON
+version: 1.0.0
+slug: num-narr-000004-narration-voice-take-2
+voice_line:
+  id: NUM-VOICE-000023
+approval_status: approved
+published: true
+generation:
+  provider_id: openai-tts
+  provider_version: '1.0'
+  requested_at: '2026-07-26T17:30:52Z'
+  attempt_number: 2
+  voice_params:
+    voice: coral
+audio:
+  path: audio.wav
+  format: wav
+  sample_rate_hz: 24000
+  channels: 1
+  duration_seconds: 17.1
+validation:
+  passed: true
+  format_ok: true
+  sample_rate_ok: true
+  duration_ok: true
+  reasons: []
+notes: Read-along narration audio for Narration 'NUM-NARR-000004' (Narrated Reel,
+  v0.73.0).

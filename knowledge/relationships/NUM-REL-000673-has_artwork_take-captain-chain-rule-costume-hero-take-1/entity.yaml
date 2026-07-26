@@ -1,0 +1,13 @@
+id: NUM-REL-000673
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000004
+  type: Artwork
+  name: Captain Chain Rule -- Costume (Hero)
+target:
+  id: NUM-ARTTAKE-000011
+  type: ArtworkTake
+  name: Captain Chain Rule -- Costume (Hero) -- Take 000011 (attempt 1)
+description: A generated image take for Captain Chain Rule -- Costume (Hero).

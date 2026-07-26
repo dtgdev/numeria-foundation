@@ -1,0 +1,13 @@
+id: NUM-REL-000694
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000025
+  type: VoiceLine
+  name: The Pattern Appears -- Narration Voice (Delta)
+target:
+  id: NUM-TAKE-000018
+  type: VoiceTake
+  name: The Pattern Appears -- Narration Voice (Delta) -- Take 000018 (attempt 2)
+description: A generated audio take for The Pattern Appears -- Narration Voice (Delta).

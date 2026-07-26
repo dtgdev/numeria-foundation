@@ -1,0 +1,42 @@
+id: NUM-ARTTAKE-000011
+name: Captain Chain Rule -- Costume (Hero) -- Take 000011 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: captain-chain-rule-costume-hero-take-1
+artwork:
+  id: NUM-ARTWORK-000004
+approval_status: approved
+published: false
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T15:37:29Z'
+  attempt_number: 1
+  prompt: 'Captain Chain Rule. Personality:
+
+    energetic, precise, encouraging, quick-thinking
+
+
+    Artwork prompt:
+
+    A heroic mathematical guide wearing linked silver rings, a violet cape, and carrying
+    a glowing chain-shaped compass. costume/outfit study, full body, plain background.'
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - artwork_prompt
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1113
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: ''

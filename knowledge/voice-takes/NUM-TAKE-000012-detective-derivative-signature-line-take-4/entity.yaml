@@ -1,0 +1,30 @@
+id: NUM-TAKE-000012
+name: Detective Derivative -- Signature Line -- Take 000012 (attempt 4)
+type: VoiceTake
+status: CANON
+version: 1.0.0
+slug: detective-derivative-signature-line-take-4
+voice_line:
+  id: NUM-VOICE-000001
+approval_status: draft
+published: false
+generation:
+  provider_id: openai-tts
+  provider_version: '1.0'
+  requested_at: '2026-07-26T17:10:00Z'
+  attempt_number: 4
+  voice_params:
+    voice: coral
+audio:
+  path: audio.wav
+  format: wav
+  sample_rate_hz: 24000
+  channels: 1
+  duration_seconds: 7.7
+validation:
+  passed: true
+  format_ok: true
+  sample_rate_ok: true
+  duration_ok: true
+  reasons: []
+notes: ''

@@ -1,0 +1,13 @@
+id: NUM-REL-000690
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000021
+  type: VoiceLine
+  name: The Silver Delta -- Narration Voice (Delta)
+target:
+  id: NUM-TAKE-000014
+  type: VoiceTake
+  name: The Silver Delta -- Narration Voice (Delta) -- Take 000014 (attempt 2)
+description: A generated audio take for The Silver Delta -- Narration Voice (Delta).

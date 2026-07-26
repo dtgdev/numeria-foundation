@@ -1,0 +1,13 @@
+id: NUM-REL-000674
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000014
+  type: Artwork
+  name: Captain Integral -- Turnaround (Front)
+target:
+  id: NUM-ARTTAKE-000012
+  type: ArtworkTake
+  name: Captain Integral -- Turnaround (Front) -- Take 000012 (attempt 1)
+description: A generated image take for Captain Integral -- Turnaround (Front).

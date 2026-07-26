@@ -7,7 +7,7 @@ slug: num-narr-000001-narration-voice-take-1
 voice_line:
   id: NUM-VOICE-000020
 approval_status: approved
-published: true
+published: false
 generation:
   provider_id: local-tone-synthesizer
   provider_version: '1.0'

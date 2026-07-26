@@ -1,0 +1,13 @@
+id: NUM-REL-000693
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000024
+  type: VoiceLine
+  name: Measuring the Change -- Narration Voice (Delta)
+target:
+  id: NUM-TAKE-000017
+  type: VoiceTake
+  name: Measuring the Change -- Narration Voice (Delta) -- Take 000017 (attempt 2)
+description: A generated audio take for Measuring the Change -- Narration Voice (Delta).
