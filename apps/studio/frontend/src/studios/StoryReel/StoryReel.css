@@ -1,0 +1,322 @@
+/* v0.72.0 -- "Story Visualization". Mirrors Book Studio's plain
+ * flex/grid conventions (BookStudio.css) rather than introducing a
+ * new layout system -- a header row (book picker + mode tabs) above
+ * a single Card whose body swaps between Timeline/Graph/Play. */
+
+.story-reel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.story-reel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.story-reel-book-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.story-reel-book-picker-item {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.story-reel-book-picker-item-selected {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+}
+
+.story-reel-mode-tabs {
+  display: flex;
+  gap: var(--numeria-space-1);
+  padding: 4px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.story-reel-mode-tab {
+  padding: var(--numeria-space-2) var(--numeria-space-4);
+  border: none;
+  border-radius: var(--numeria-radius-pill);
+  background: transparent;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.story-reel-mode-tab-selected {
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+/* Timeline mode */
+
+.story-reel-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.story-reel-filmstrip {
+  display: flex;
+  gap: var(--numeria-space-3);
+  overflow-x: auto;
+  padding-bottom: var(--numeria-space-2);
+}
+
+.story-reel-frame {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 150px;
+  padding: var(--numeria-space-3);
+  border: 2px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color var(--numeria-transition-fast, 160ms ease);
+}
+
+.story-reel-frame-selected {
+  border-color: var(--numeria-canon-blue);
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.12);
+}
+
+.story-reel-frame-number {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.story-reel-frame-art {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--numeria-radius-sm);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.story-reel-frame-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-reel-frame-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--numeria-text-muted);
+}
+
+.story-reel-frame-title {
+  overflow: hidden;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-reel-caption {
+  padding: var(--numeria-space-4);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.story-reel-caption-label {
+  display: block;
+  margin-bottom: var(--numeria-space-1);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.story-reel-caption p {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md);
+  line-height: 1.5;
+}
+
+/* Graph mode */
+
+.story-reel-graph {
+  width: 100%;
+  height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+}
+
+.story-reel-graph-node {
+  display: grid;
+  gap: 5px;
+  width: 180px;
+  padding: 13px;
+  border: 2px solid var(--numeria-border);
+  border-radius: 13px;
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+  text-align: center;
+}
+
+.story-reel-graph-node span {
+  color: var(--numeria-text-muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.story-reel-graph-node strong {
+  overflow: hidden;
+  color: var(--numeria-text-primary);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-reel-graph-node em {
+  color: var(--numeria-text-muted);
+  font-size: 0.68rem;
+  font-style: normal;
+}
+
+.story-reel-graph-node-ready {
+  border-color: var(--numeria-success-border);
+  background: var(--numeria-success-bg);
+}
+
+.story-reel-graph-node-ready em {
+  color: var(--numeria-success-text);
+}
+
+.story-reel-graph-node-issues {
+  border-color: var(--numeria-warning-border);
+  background: var(--numeria-warning-bg);
+}
+
+.story-reel-graph-node-issues em {
+  color: var(--numeria-warning-text);
+}
+
+.story-reel-graph-node-selected {
+  border-color: var(--numeria-canon-blue);
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.16);
+}
+
+/* Play mode */
+
+.story-reel-play {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.story-reel-play-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--numeria-radius-lg);
+  background: #0e0f12;
+}
+
+.story-reel-play-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-reel-play-empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--numeria-space-2);
+  color: #9a9aa2;
+}
+
+.story-reel-play-overlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-5);
+  background: linear-gradient(
+    to top,
+    rgba(10, 10, 12, 0.88),
+    rgba(10, 10, 12, 0)
+  );
+}
+
+.story-reel-play-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-1);
+}
+
+.story-reel-play-caption {
+  margin: 0;
+  max-width: 60ch;
+  color: #fff;
+  font-size: var(--numeria-font-size-md);
+  line-height: 1.5;
+}
+
+.story-reel-play-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.story-reel-play-position {
+  margin-left: auto;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+}
+
+/* v0.72.0 -- reduced motion. `.numeria-fade-in` (index.css, v0.60.0)
+ * already no-ops its own opacity/translate keyframe under
+ * `prefers-reduced-motion: reduce`; this only needs to remove the
+ * one extra transition this file introduces (the Timeline frame's
+ * border-color hover/select transition). */
+@media (prefers-reduced-motion: reduce) {
+  .story-reel-frame {
+    transition: none;
+  }
+}

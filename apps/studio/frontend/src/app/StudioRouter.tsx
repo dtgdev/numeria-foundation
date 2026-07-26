@@ -1,6 +1,7 @@
 import DashboardStudio from "../studios/DashboardStudio";
 import { ArtworkStudio } from "../studios/ArtworkStudio";
 import { BookStudio } from "../studios/BookStudio";
+import { StoryReel } from "../studios/StoryReel";
 import UniverseExplorer from "../studios/UniverseExplorer";
 import type { NumeriaEntity } from "../engine";
 import { BuildStudio } from "../studios/BuildStudio";
@@ -75,6 +76,9 @@ export default function StudioRouter({
 
     case "books":
       return <BookStudio />;
+
+    case "reel":
+      return <StoryReel />;
 
     case "build":
       return <BuildStudio onOpenEntity={onOpenEntity} />;

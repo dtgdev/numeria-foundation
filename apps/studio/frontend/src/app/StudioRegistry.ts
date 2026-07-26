@@ -10,6 +10,7 @@ export type StudioSection =
   | "relationships"
   | "artwork"
   | "books"
+  | "reel"
   | "build";
 
 export interface StudioDefinition {
@@ -86,6 +87,18 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Books",
     icon: "books",
     description: "Book Studio",
+  },
+  {
+    id: "reel",
+    // v0.72.0 -- "Story Visualization". Sits right after Books: it
+    // visualizes a Book's already-composed pages (Timeline/Graph/
+    // Play modes over the same page/scene resolution Book Studio
+    // already computes), so it belongs next to the release it reads
+    // from, still ahead of Compiler in the "author -> visualize ->
+    // compile" ordering this rail has followed since Art/Books.
+    title: "Reel",
+    icon: "play",
+    description: "Story Reel",
   },
   {
     id: "build",
