@@ -61,6 +61,17 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # will eventually carry its own provenance (recorded-by/generated-by)
     # rather than an image generator's metadata.
     "VoiceLine": "NUM-VOICE",
+    # v0.64.0 -- "Voice Generation Pipeline": one record per generation
+    # attempt (a "take") for a VoiceLine's audio -- the actual
+    # production step v0.61.0 deliberately left as schema-only
+    # (`audio_path` always empty). Distinct from VoiceLine itself:
+    # a VoiceLine is "the character's canonical line slot" (one per
+    # character); a VoiceTake is one attempt at producing real audio
+    # for that line, several of which can exist over time (draft,
+    # rejected, regenerated, eventually approved) before exactly one
+    # is promoted -- the same one-canonical-record-among-many shape
+    # Artwork already established for images, applied to audio takes.
+    "VoiceTake": "NUM-TAKE",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -214,6 +225,32 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "slug",
         "character",
         "approval_status",
+    ),
+    # v0.64.0 -- "Voice Generation Pipeline". Brand-new type, so (same
+    # as VoiceLine/Artwork before it) it requires `slug` from day one.
+    # `voice_line` is the pointer back to the VoiceLine this take
+    # belongs to, the same lightweight `{id: ...}` shape as Artwork's
+    # `character`/VoiceLine's `character`. `approval_status`
+    # (draft/approved/rejected -- one more state than
+    # Artwork/VoiceLine's draft/approved, since a take can be actively
+    # rejected during review, not just left in draft) mirrors the
+    # existing convention. `generation` and `audio` are required
+    # structured blocks (provider metadata and the actual produced
+    # file's format/duration) -- unlike VoiceLine's `provenance`
+    # (optional, since most VoiceLines today are still text-only), a
+    # VoiceTake only exists *because* generation happened, so both are
+    # mandatory from creation.
+    "VoiceTake": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "voice_line",
+        "approval_status",
+        "generation",
+        "audio",
     ),
 }
 

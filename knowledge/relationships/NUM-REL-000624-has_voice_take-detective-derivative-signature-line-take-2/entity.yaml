@@ -1,0 +1,13 @@
+id: NUM-REL-000624
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000001
+  type: VoiceLine
+  name: Detective Derivative -- Signature Line
+target:
+  id: NUM-TAKE-000002
+  type: VoiceTake
+  name: Detective Derivative -- Signature Line -- Take 000002 (attempt 2)
+description: A generated audio take for Detective Derivative -- Signature Line.

@@ -1,0 +1,13 @@
+id: NUM-REL-000626
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000009
+  type: VoiceLine
+  name: Captain Chain Rule -- Signature Line
+target:
+  id: NUM-TAKE-000004
+  type: VoiceTake
+  name: Captain Chain Rule -- Signature Line -- Take 000004 (attempt 1)
+description: A generated audio take for Captain Chain Rule -- Signature Line.

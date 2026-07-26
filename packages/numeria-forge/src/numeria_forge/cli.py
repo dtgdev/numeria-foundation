@@ -9,6 +9,7 @@ from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
+from numeria_forge.commands.voice import voice_app
 
 console = Console()
 
@@ -42,6 +43,11 @@ app.add_typer(
     curriculum_app,
     name="curriculum",
     help="Plan a sequenced, paced curriculum for one grade band (v0.22.0).",
+)
+app.add_typer(
+    voice_app,
+    name="voice",
+    help="Generate, review, approve, and publish VoiceLine audio takes (v0.64.0).",
 )
 
 

@@ -205,6 +205,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     )
     from numeria_forge.domain.canon.validation.artwork import ArtworkValidator
     from numeria_forge.domain.canon.validation.voice import VoiceValidator
+    from numeria_forge.domain.canon.validation.voice_generation import (
+        VoiceGenerationValidator,
+    )
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
@@ -356,6 +359,23 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Voice",
             category="creative",
             factory=VoiceValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.64.0 -- "Voice Generation Pipeline". Same opt-in reasoning as
+    # Voice above, one layer down: checks the generate/review/approve/
+    # publish *state* of VoiceTake records (ambiguous published take,
+    # unapproved publish, missing audio file, failed-validation
+    # publish) rather than VoiceLine orphan/slot/completeness, which
+    # `VoiceValidator` already covers. Promote once take generation
+    # covers more than a handful of proof-of-concept lines.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.voice-generation.ambiguous-published-take",
+            name="Voice Generation",
+            category="creative",
+            factory=VoiceGenerationValidator,
             default_enabled=False,
         )
     )

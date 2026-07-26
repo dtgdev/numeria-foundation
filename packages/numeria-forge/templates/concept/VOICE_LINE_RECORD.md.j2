@@ -59,6 +59,31 @@ foundation, not audio generation itself. The Hero's "Hear" control
 falls back to Fallback Text above until one exists._
 {% endif %}
 
+## Live Audio
+
+{% if entity.published_take %}
+Take `{{ entity.published_take.id }}` is published as this line's live
+audio: `{{ entity.published_take.audio.path }}`
+({{ entity.published_take.audio.format }},
+{{ entity.published_take.audio.sample_rate_hz }}Hz,
+{{ entity.published_take.audio.duration_seconds }}s).
+{% else %}
+_No take has been published yet -- the Hero's "Hear" control falls
+back to Fallback Text above until one take is generated, approved, and
+published (v0.64.0's "Voice Generation Pipeline")._
+{% endif %}
+
+## Generated Takes
+
+{% if entity.takes %}
+{% for take in entity.takes %}
+- `{{ take.id }}` -- {{ take.approval_status }}{{ " (published)" if take.published else "" }}, {{ take.audio.duration_seconds }}s
+{% endfor %}
+{% else %}
+_No takes generated yet. Run `forge voice generate {{ entity.id }}` to
+produce the first candidate audio for this line._
+{% endif %}
+
 {% if entity.notes %}
 ## Notes
 

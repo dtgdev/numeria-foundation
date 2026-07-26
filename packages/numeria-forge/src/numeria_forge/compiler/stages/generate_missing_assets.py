@@ -99,6 +99,8 @@ EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "Artwork": ("artwork_record",),
     # v0.61.0 -- "Character Voice Canon".
     "VoiceLine": ("voice_line_record",),
+    # v0.64.0 -- "Voice Generation Pipeline".
+    "VoiceTake": ("voice_take_record",),
 }
 
 
@@ -492,6 +494,42 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                     "name": characters[0].get("name") or characters[0].id,
                 }
 
+        # v0.64.0 -- "Voice Generation Pipeline": every generated
+        # VoiceTake for this line (any approval_status, newest last by
+        # id -- a full audit trail for the rendered record's
+        # "Generated Takes" section), plus whichever single take (if
+        # any) has `published: true` -- the one take actually treated
+        # as this VoiceLine's live audio. Resolved the same
+        # `query.related` outgoing-edge shape the Artwork gallery
+        # already uses on Character, applied one level down.
+        takes: tuple = ()
+        published_take = None
+
+        if query is not None:
+            takes = tuple(
+                sorted(
+                    (
+                        {
+                            "id": take.id,
+                            "name": take.get("name") or take.id,
+                            "approval_status": take.get("approval_status")
+                            or "draft",
+                            "published": bool(take.get("published")),
+                            "audio": take.get("audio") or {},
+                            "validation": take.get("validation") or {},
+                            "generation": take.get("generation") or {},
+                        }
+                        for take in query.related(
+                            entity.id, "HAS_VOICE_TAKE", direction="outgoing"
+                        )
+                    ),
+                    key=lambda take_view: take_view["id"],
+                )
+            )
+            published_take = next(
+                (take for take in takes if take["published"]), None
+            )
+
         view.update(
             {
                 "character": character_ref,
@@ -502,6 +540,39 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 "provenance": entity.get("provenance") or {},
                 "supersedes": entity.get("supersedes"),
                 "audio_path": (entity.get("audio_path") or "").strip(),
+                "notes": (entity.get("notes") or "").strip(),
+                "takes": takes,
+                "published_take": published_take,
+            }
+        )
+
+    # v0.64.0 -- "Voice Generation Pipeline": the per-record view a
+    # rendered `voice_take_record` artifact needs. `voice_line` is
+    # resolved via the incoming `HAS_VOICE_TAKE` edge (VoiceLine ->
+    # VoiceTake), the same incoming-edge-to-parent shape the Artwork
+    # and VoiceLine branches above use for their own `character`
+    # pointer, one level further down the chain.
+    if entity.type == "VoiceTake":
+        voice_line_ref = None
+
+        if query is not None:
+            voice_lines = query.related(
+                entity.id, "HAS_VOICE_TAKE", direction="incoming"
+            )
+            if voice_lines:
+                voice_line_ref = {
+                    "id": voice_lines[0].id,
+                    "name": voice_lines[0].get("name") or voice_lines[0].id,
+                }
+
+        view.update(
+            {
+                "voice_line": voice_line_ref,
+                "approval_status": entity.get("approval_status") or "draft",
+                "published": bool(entity.get("published")),
+                "generation": entity.get("generation") or {},
+                "audio": entity.get("audio") or {},
+                "validation": entity.get("validation") or {},
                 "notes": (entity.get("notes") or "").strip(),
             }
         )

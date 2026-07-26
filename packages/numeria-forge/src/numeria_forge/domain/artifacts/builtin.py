@@ -75,6 +75,20 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.64.0 -- Voice Generation Pipeline. One record per generation
+    # attempt (a "take") for a VoiceLine's audio -- provider/generation
+    # metadata, the actual produced file's format/duration, validation
+    # result, and approval/publish state -- see
+    # docs/architecture/VOICE_GENERATION_PIPELINE.md.
+    registry.register(
+        ArtifactDefinition(
+            name="voice_take_record",
+            template="concept/VOICE_TAKE_RECORD.md.j2",
+            media_type="text/markdown",
+            default_destination="VOICE_TAKE_RECORD.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

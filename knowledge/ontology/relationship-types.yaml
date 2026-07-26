@@ -295,3 +295,14 @@ relationship_types:
     source: Character
     target: VoiceLine
     category: production
+
+  # v0.64.0 -- "Voice Generation Pipeline": VoiceLine -> VoiceTake,
+  # the production-attempt counterpart to HAS_VOICE_LINE above -- same
+  # dual-modeled shape (VoiceTake also carries an embedded
+  # `voice_line: {id: ...}` pointer field). A VoiceLine can have
+  # several VoiceTakes over time (draft, rejected, regenerated); at
+  # most one should ever be `approval_status: approved`.
+  HAS_VOICE_TAKE:
+    source: VoiceLine
+    target: VoiceTake
+    category: production

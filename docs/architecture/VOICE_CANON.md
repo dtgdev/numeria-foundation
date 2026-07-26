@@ -296,3 +296,18 @@ compiler change. Not tagged as a version release, matching the
 "Character Canon" content epic's own precedent (plain descriptive
 commit, no `vX.Y.0` tag) rather than the feature-release convention
 every `vX.Y.0` entry in this doc otherwise follows.
+
+## The production step this foundation was waiting for (v0.64.0)
+
+The gap this doc's "What this is" section named -- "a schema and a
+foundation, not generation itself" -- is closed. v0.64.0 ("Voice
+Generation Pipeline") adds the actual production step: `VoiceLine ->
+generate audio -> save candidate -> review -> approve -> publish`, via
+a new `VoiceTake` entity type, one offline deterministic provider
+adapter, duration/format validation, a `forge voice` CLI, compiler
+inclusion of published-only audio, and an opt-in
+`VoiceGenerationValidator`. See `VOICE_GENERATION_PIPELINE.md` for the
+full design. `audio_path` on `VoiceLine` itself remains empty by
+convention (superseded by the resolved `published_take`, not
+backfilled), the same way this doc's own proof-of-concept content
+always left it.
