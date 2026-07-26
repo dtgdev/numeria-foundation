@@ -10,9 +10,13 @@ stores the key itself. Calls OpenAI's audio/speech endpoint
 (`client.audio.speech.create(...)`), requests `response_format="wav"`
 so the existing `voice/validation.py`'s `SUPPORTED_FORMATS = ("wav",)`
 needs no change, and parses the *real* returned WAV header via the
-stdlib `wave` module to populate `sample_rate_hz`/`channels`/
-`duration_seconds` -- never assumed or hardcoded, mirroring
-`LocalToneSynthesizerProvider`'s own self-describing approach.
+stdlib `wave` module to populate `sample_rate_hz`/`channels` --
+`duration_seconds` is computed from the actual number of audio bytes
+received, not the WAV header's own declared data-chunk size, since a
+real live call confirmed OpenAI's non-streaming response writes a
+placeholder "unknown length" value there (see `_wav_data_length()`).
+Never assumed or hardcoded, mirroring `LocalToneSynthesizerProvider`'s
+own self-describing approach.
 
 This sandbox has no outbound network access and the `openai` package
 cannot be installed here (confirmed: `pip install openai` and
@@ -151,17 +155,28 @@ class OpenAITTSProvider(VoiceProvider):
         response = client.audio.speech.create(**request_kwargs)
         audio_bytes = _extract_audio_bytes(response)
 
-        # Parsed from the real returned bytes, not assumed -- mirrors
-        # LocalToneSynthesizerProvider's own self-describing approach,
-        # and stays correct regardless of exactly which sample rate
-        # OpenAI's endpoint happens to return.
+        # channels/sample_width/sample_rate are read from the WAV
+        # header via the stdlib `wave` module -- those fields are
+        # reliable. Duration is NOT taken from `wave.getnframes()`,
+        # though: confirmed against a real response from this
+        # endpoint that OpenAI's non-streaming audio/speech WAV header
+        # writes a placeholder "unknown length" value into the data
+        # chunk's declared size (it doesn't know the final size when
+        # it writes the header), which `wave.getnframes()` trusts
+        # blindly -- producing a wildly wrong multi-hour duration for
+        # a few seconds of real audio. `_wav_data_length()` instead
+        # measures the real number of bytes actually received.
         with wave.open(BytesIO(audio_bytes), "rb") as wav_file:
             channels = wav_file.getnchannels()
             sample_rate_hz = wav_file.getframerate()
-            frame_count = wav_file.getnframes()
-            duration_seconds = (
-                frame_count / float(sample_rate_hz) if sample_rate_hz else 0.0
-            )
+            sample_width_bytes = wav_file.getsampwidth()
+
+        real_data_length = _wav_data_length(audio_bytes)
+        frame_size = channels * sample_width_bytes
+        frame_count = real_data_length // frame_size if frame_size else 0
+        duration_seconds = (
+            frame_count / float(sample_rate_hz) if sample_rate_hz else 0.0
+        )
 
         return GeneratedAudio(
             audio_bytes=audio_bytes,
@@ -209,4 +224,42 @@ def _extract_audio_bytes(response) -> bytes:
         "Could not extract audio bytes from the OpenAI SDK's response "
         f"object ({type(response)!r}); none of .content / .read() / "
         ".write_to_file() were available on it."
+    )
+
+
+def _wav_data_length(audio_bytes: bytes) -> int:
+    """The real number of PCM data bytes in `audio_bytes`, found by
+    walking RIFF chunks to the `data` chunk and using however many
+    bytes actually follow it in the buffer -- *not* the chunk's own
+    declared size field.
+
+    Confirmed against a real response from OpenAI's audio/speech
+    endpoint: its non-streaming WAV output writes the `data` chunk's
+    declared size as a placeholder near `0xFFFFFFFF` (an "unknown
+    length, more to come" marker some streaming encoders use, written
+    before the true length is known), not the real byte count. Trust
+    the buffer's actual length instead, clamped by whichever is
+    smaller of the declared size and the bytes actually present."""
+
+    if audio_bytes[0:4] != b"RIFF" or audio_bytes[8:12] != b"WAVE":
+        raise OpenAITTSProviderError(
+            "OpenAI's response was not a valid WAV file (missing "
+            "RIFF/WAVE header)."
+        )
+
+    pos = 12
+    while pos + 8 <= len(audio_bytes):
+        chunk_id = audio_bytes[pos : pos + 4]
+        declared_size = int.from_bytes(audio_bytes[pos + 4 : pos + 8], "little")
+        data_start = pos + 8
+
+        if chunk_id == b"data":
+            return min(declared_size, len(audio_bytes) - data_start)
+
+        # Chunks are word-aligned: a chunk with an odd declared size
+        # has one padding byte after it.
+        pos = data_start + declared_size + (declared_size % 2)
+
+    raise OpenAITTSProviderError(
+        "OpenAI's response WAV had no 'data' chunk."
     )

@@ -148,6 +148,36 @@ voice=coral`, then listening to the resulting `audio.wav`. This has
 not been done and cannot honestly be claimed to have been done from
 here.
 
+## v0.74.1 patch -- real bug found by the first live smoke test
+
+The first real run against the live OpenAI API (`forge voice generate
+NUM-VOICE-000001 --provider openai-tts --param voice=coral`, run
+locally, exactly the smoke test this doc calls for) generated real
+audio successfully -- and then failed validation with
+`duration 89478.485s is outside the allowed range [0.3, 60.0]s`.
+
+Root cause: OpenAI's non-streaming `audio/speech` response writes a
+WAV header whose `data` chunk declares a placeholder "unknown length"
+size (`0xFFFFFFFE`) rather than the real byte count -- it doesn't know
+the final size at the moment it writes the header. `wave.getnframes()`
+trusted that declared size outright, computing `2147483647` frames at
+24kHz -- 89,478.485 seconds, i.e. a few seconds of real speech
+misreported as roughly a day of audio. This could never have been
+caught by mocked-network testing alone (the mock in this release's
+original verification used a well-formed, honestly-sized WAV, exactly
+matching the class of bug a live smoke test exists to catch).
+
+Fix: `openai_tts.py` still reads `channels`/`sample_rate_hz` from the
+WAV header via `wave` (those fields were correct), but duration is now
+computed from `_wav_data_length()` -- the real number of bytes present
+in the response after the `data` chunk, found by walking RIFF chunks
+and using the *actual* remaining buffer length rather than trusting
+the chunk's own declared size. Verified against both a reproduction of
+the exact corrupted header the live call produced (recovers the true
+~1.7s duration instead of 89,478.485s) and a normal, honestly-sized
+WAV (unchanged, correct behavior -- no regression for well-behaved
+responses).
+
 ## Deliberately deferred
 
 ElevenLabs, per the user's own instruction: attractive for expressive,
