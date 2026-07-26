@@ -1,0 +1,220 @@
+/* v0.71.0 -- "Book Studio". Three-column layout: book list, page
+   rail (+ compile action + artifact viewer), page detail (dependency
+   checklist + live preview) -- mirrors Build Explorer's
+   `.build-explorer-split` two-column shape, extended to three since
+   Book Studio always has both a page rail *and* a page detail visible
+   at once, unlike Build Explorer's single detail pane. */
+
+.book-studio {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.7fr) minmax(280px, 1.3fr) minmax(
+      320px,
+      1.6fr
+    );
+  gap: var(--numeria-space-5);
+  align-items: start;
+}
+
+.book-studio-picker-list,
+.book-studio-page-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-studio-picker-list button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.book-studio-picker-list button.active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+}
+
+.book-studio-picker-list small {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.book-studio-page-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.book-studio-page-list button.active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected);
+}
+
+.book-studio-readiness {
+  margin-bottom: var(--numeria-space-2);
+}
+
+.book-studio-dependency-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: 0 0 var(--numeria-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.book-studio-dependency-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+/* -------------------------------------------------------- Page preview */
+
+.book-studio-preview-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 612 / 792; /* matches build_book_pdf's PAGE_WIDTH_PT/HEIGHT_PT */
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  overflow: hidden;
+  margin-bottom: var(--numeria-space-3);
+}
+
+.book-studio-preview-template {
+  position: absolute;
+  top: var(--numeria-space-1, 4px);
+  left: var(--numeria-space-1, 4px);
+  z-index: 2;
+  font-size: 0.65rem;
+  color: var(--numeria-text-muted);
+  background: var(--numeria-surface);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--numeria-border);
+}
+
+.book-studio-preview-region {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.book-studio-preview-region-artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.book-studio-preview-region-narration {
+  align-items: flex-start;
+  padding: var(--numeria-space-2);
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 6px;
+}
+
+.book-studio-preview-region-narration p {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.book-studio-preview-empty {
+  color: var(--numeria-text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+  padding: var(--numeria-space-2);
+}
+
+.book-studio-preview-empty-fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* -------------------------------------------------------- Compile action */
+
+.book-studio-compile-result {
+  margin-top: var(--numeria-space-3);
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.book-studio-diagnostics {
+  display: grid;
+  gap: var(--numeria-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-studio-diagnostics li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-2);
+  font-size: 0.8rem;
+}
+
+.book-studio-artifacts h4 {
+  margin: var(--numeria-space-3) 0 var(--numeria-space-2);
+}
+
+.book-studio-artifact-links {
+  display: flex;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--numeria-space-2);
+}
+
+.book-studio-artifact-viewers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--numeria-space-3);
+}
+
+.book-studio-artifact-viewer {
+  display: grid;
+  gap: var(--numeria-space-1);
+}
+
+.book-studio-artifact-viewer span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.book-studio-artifact-viewer iframe {
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: white;
+}
+
+@media (max-width: 1080px) {
+  .book-studio {
+    grid-template-columns: 1fr;
+  }
+
+  .book-studio-artifact-viewers {
+    grid-template-columns: 1fr;
+  }
+}

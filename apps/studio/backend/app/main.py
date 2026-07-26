@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import router as graph_router
 from app.routers.ai import router as ai_router
 from app.routers.artwork_authoring import router as artwork_authoring_router
+from app.routers.book_studio import router as book_studio_router
 from app.routers.build_explorer import router as build_explorer_router
 from app.routers.compiler import router as compiler_router
 from app.routers.creator import router as creator_router
@@ -44,6 +45,7 @@ app.include_router(creator_router)
 app.include_router(media_router)
 app.include_router(voice_authoring_router)
 app.include_router(artwork_authoring_router)
+app.include_router(book_studio_router)
 app.include_router(world_creator_router)
 
 

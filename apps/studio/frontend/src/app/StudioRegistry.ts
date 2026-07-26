@@ -9,6 +9,7 @@ export type StudioSection =
   | "canon"
   | "relationships"
   | "artwork"
+  | "books"
   | "build";
 
 export interface StudioDefinition {
@@ -73,6 +74,18 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Art",
     icon: "artwork",
     description: "Artwork Studio",
+  },
+  {
+    id: "books",
+    // v0.71.0 -- "Book Studio". Sits right before Compiler in the
+    // rail, the same "one step before the pipeline that consumes it"
+    // ordering Art already has relative to Compiler -- Book Studio
+    // composes and previews a book from already-governed Canon
+    // entities, then hands off to the same compiler Compiler Studio
+    // exposes for everything else.
+    title: "Books",
+    icon: "books",
+    description: "Book Studio",
   },
   {
     id: "build",

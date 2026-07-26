@@ -29,6 +29,7 @@ export type IconName =
   | "relationships"
   | "build"
   | "artwork"
+  | "books"
   | "refresh"
   | "sparkle"
   | "check"
@@ -114,6 +115,16 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <circle cx="8.5" cy="9.5" r="1.75" />
       <path d="M3.5 17 9 11.5l3.5 3.5L16 11l4.5 5" />
+    </>
+  ),
+  /* v0.71.0 -- "Book Studio". An open book, two pages meeting at a
+   * center spine -- distinct from `artwork`'s framed-picture glyph
+   * even though both are "content in a rectangle," since a nav rail
+   * scanned quickly needs the two to read as different disciplines. */
+  books: (
+    <>
+      <path d="M12 6.5c-1.8-1.3-4-2-6.5-2v13c2.5 0 4.7.7 6.5 2 1.8-1.3 4-2 6.5-2v-13c-2.5 0-4.7.7-6.5 2Z" />
+      <line x1="12" y1="6.5" x2="12" y2="19.5" />
     </>
   ),
   refresh: (
