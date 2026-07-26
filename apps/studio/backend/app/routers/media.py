@@ -15,6 +15,22 @@ the whole file into memory per request is a deliberate, documented
 simplification rather than an oversight -- streaming a chunked read
 would be the right call for large media, which this Foundation
 doesn't have yet.
+
+`Cache-Control` is deliberately NOT uniform across the four entity
+types (bug found via real usage, v0.74.3): `voice-line`/`artwork`
+resolve to *whichever take is currently published* -- a pointer that
+legitimately changes over time (republishing a new take, e.g. after
+swapping voice providers) -- so they get `no-cache` (always
+revalidate with a conditional GET; a fast 304 if genuinely unchanged,
+a fresh body if not). `voice-take`/`artwork-take` resolve to one
+specific, permanent take by id whose bytes never change once written,
+so they keep a long `max-age`. Before this fix both cases shared the
+same long `max-age`, which meant a browser could silently keep
+serving an old provider's audio for up to an hour after a new take
+was published for the same VoiceLine -- entirely from its own disk
+cache, without ever asking this server again -- since the URL a
+`voice-line` resolves through never changes even though what it
+resolves *to* does.
 """
 
 from __future__ import annotations
@@ -34,6 +50,11 @@ from app.services.media_service import (
 router = APIRouter(prefix="/api/media", tags=["media"])
 
 _RANGE_PATTERN = re.compile(r"^bytes=(\d*)-(\d*)$")
+
+# `voice-line`/`artwork` resolve to "whichever take is currently
+# published" -- a value that can change; `voice-take`/`artwork-take`
+# resolve to one immutable take by id. See the module docstring.
+_MUTABLE_ENTITY_TYPES = ("voice-line", "artwork")
 
 
 @router.get("/{entity_type}/{entity_id}")
@@ -59,10 +80,20 @@ def get_media(entity_type: str, entity_id: str, request: Request) -> Response:
 
     etag = f'"{resolved.content_hash}"'
 
+    cache_control = (
+        "no-cache"
+        if entity_type in _MUTABLE_ENTITY_TYPES
+        else "public, max-age=3600"
+    )
+
     if request.headers.get("if-none-match") == etag:
         return Response(
             status_code=status.HTTP_304_NOT_MODIFIED,
-            headers={"ETag": etag, "X-Numeria-Entity-Id": resolved.resolved_entity_id},
+            headers={
+                "ETag": etag,
+                "Cache-Control": cache_control,
+                "X-Numeria-Entity-Id": resolved.resolved_entity_id,
+            },
         )
 
     data = resolved.path.read_bytes()
@@ -71,7 +102,7 @@ def get_media(entity_type: str, entity_id: str, request: Request) -> Response:
     base_headers = {
         "Accept-Ranges": "bytes",
         "ETag": etag,
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": cache_control,
         "X-Numeria-Entity-Id": resolved.resolved_entity_id,
     }
 
