@@ -259,6 +259,142 @@ def generate_take(
     )
 
 
+def generate_narration_take(
+    *,
+    knowledge_root: Path,
+    voice_line_id: str,
+    provider: VoiceProvider,
+    voice_params: dict | None = None,
+) -> GenerateResult:
+    """Generate one new `VoiceTake` for a narration-purposed VoiceLine
+    (v0.73.0 -- "Narrated Reel") -- the read-along counterpart to
+    `generate_take()` above. Mirrors it exactly except for where the
+    script comes from: a narration VoiceLine deliberately carries no
+    `script`/`fallback_text` of its own (unlike a character's
+    signature-line VoiceLine) -- its script is its linked Narration's
+    own `text` field, read fresh at generation time via the VoiceLine's
+    embedded `narration: {id: ...}` pointer (the same dual-modeled
+    shape `SceneArtwork.scene`/`BookPage.narration` already established
+    for this Canon, registered alongside the formal `MAY_HAVE_VOICE_LINE`
+    (Narration -> VoiceLine) edge -- see
+    docs/architecture/BOOK_COMPOSITION_PIPELINE.md). This keeps the
+    narration's prose governed in exactly one place (the `Narration`
+    entity) rather than copied onto every VoiceLine that reads it
+    aloud.
+
+    Everything downstream of the script is identical to `generate_take()`:
+    the resulting `VoiceTake`'s own `voice_line: {id: ...}` pointer and
+    `HAS_VOICE_TAKE` relationship are unchanged (a narration VoiceLine
+    is still type `VoiceLine`, so `approve_take()`/`reject_take()`/
+    `publish_take()`/`list_takes()`/`_existing_takes_for_line()` all
+    already work unmodified -- none of them assume anything about
+    *why* a VoiceLine needs audio, only that it's a `VoiceLine` with
+    takes pointing at it by id)."""
+
+    voice_params = voice_params or {}
+    canon = _load_canon(knowledge_root)
+
+    voice_line = canon.entities.get(voice_line_id)
+    if voice_line is None or voice_line.type != "VoiceLine":
+        raise VoicePipelineError(f"no VoiceLine found with id '{voice_line_id}'")
+
+    narration_id = (voice_line.get("narration") or {}).get("id")
+    narration = canon.entities.get(narration_id) if narration_id else None
+
+    if narration is None or narration.type != "Narration":
+        raise VoicePipelineError(
+            f"VoiceLine '{voice_line_id}' has no resolvable Narration "
+            f"(narration.id={narration_id!r}) to read a script from"
+        )
+
+    script = str(narration.get("text") or "").strip()
+    if not script:
+        raise VoicePipelineError(
+            f"Narration '{narration_id}' (linked from VoiceLine "
+            f"'{voice_line_id}') has no text to synthesize"
+        )
+
+    existing_takes = _existing_takes_for_line(canon, voice_line_id)
+    attempt_number = len(existing_takes) + 1
+
+    take_id = _next_take_id(canon)
+    slug = _slugify(f"{voice_line.get('slug') or voice_line_id}-take-{attempt_number}")
+    take_name = _take_name(voice_line, take_id, attempt_number)
+
+    generated = provider.synthesize(script, voice_params)
+    validation = validate_audio(
+        format=generated.format,
+        sample_rate_hz=generated.sample_rate_hz,
+        duration_seconds=generated.duration_seconds,
+    )
+
+    take_dir = _take_directory(knowledge_root, take_id, slug)
+    take_dir.mkdir(parents=True, exist_ok=False)
+
+    audio_path = take_dir / f"audio.{generated.format}"
+    audio_path.write_bytes(generated.audio_bytes)
+
+    entity_data = {
+        "id": take_id,
+        "name": take_name,
+        "type": "VoiceTake",
+        "status": "CANON",
+        "version": "1.0.0",
+        "slug": slug,
+        "voice_line": {"id": voice_line_id},
+        "approval_status": "draft",
+        "published": False,
+        "generation": {
+            "provider_id": provider.provider_id,
+            "provider_version": provider.provider_version,
+            "requested_at": _utc_now_iso(),
+            "attempt_number": attempt_number,
+            "voice_params": voice_params,
+        },
+        "audio": {
+            "path": f"audio.{generated.format}",
+            "format": generated.format,
+            "sample_rate_hz": generated.sample_rate_hz,
+            "channels": generated.channels,
+            "duration_seconds": generated.duration_seconds,
+        },
+        "validation": validation.to_dict(),
+        "notes": (
+            f"Read-along narration audio for Narration '{narration_id}' "
+            "(Narrated Reel, v0.73.0)."
+        ),
+    }
+
+    (take_dir / "entity.yaml").write_text(
+        _render_take_entity_yaml(entity_data), encoding="utf-8"
+    )
+
+    relationship_id = _next_relationship_id(canon)
+    relationship_dir = (
+        knowledge_root
+        / "relationships"
+        / f"{relationship_id}-has_voice_take-{slug}"
+    )
+    relationship_dir.mkdir(parents=True, exist_ok=False)
+    (relationship_dir / "entity.yaml").write_text(
+        _render_relationship_yaml(
+            relationship_id=relationship_id,
+            voice_line=voice_line,
+            take_id=take_id,
+            take_name=take_name,
+        ),
+        encoding="utf-8",
+    )
+
+    return GenerateResult(
+        take_id=take_id,
+        take_directory=take_dir,
+        audio_path=audio_path,
+        validation=validation,
+        duration_seconds=generated.duration_seconds,
+    )
+
+
 def _rewrite_take(knowledge_root: Path, take_id: str, mutate) -> CanonEntity:
     canon = _load_canon(knowledge_root)
     take = _read_take(canon, take_id)

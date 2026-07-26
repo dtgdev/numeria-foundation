@@ -1,0 +1,14 @@
+id: NUM-REL-000679
+type: MAY_HAVE_VOICE_LINE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-NARR-000005
+  type: Narration
+  name: Measuring the Change -- Narration
+target:
+  id: NUM-VOICE-000024
+  type: VoiceLine
+  name: Measuring the Change -- Narration Voice (Delta)
+description: Read-along narration voice line for 'NUM-NARR-000005' (Narrated Reel,
+  v0.73.0).

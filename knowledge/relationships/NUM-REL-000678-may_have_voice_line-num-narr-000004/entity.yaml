@@ -1,0 +1,14 @@
+id: NUM-REL-000678
+type: MAY_HAVE_VOICE_LINE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-NARR-000004
+  type: Narration
+  name: The First Clue of Change -- Narration
+target:
+  id: NUM-VOICE-000023
+  type: VoiceLine
+  name: The First Clue of Change -- Narration Voice (Delta)
+description: Read-along narration voice line for 'NUM-NARR-000004' (Narrated Reel,
+  v0.73.0).

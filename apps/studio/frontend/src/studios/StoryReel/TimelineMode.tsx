@@ -65,9 +65,20 @@ export default function TimelineMode({
 
               <span className="story-reel-frame-title">{page.title}</span>
 
-              <Badge tone={page.ready ? "success" : "warning"}>
-                {page.ready ? "Ready" : "Incomplete"}
-              </Badge>
+              <div className="story-reel-frame-badges">
+                <Badge tone={page.ready ? "success" : "warning"}>
+                  {page.ready ? "Ready" : "Incomplete"}
+                </Badge>
+
+                {item.narrationVoiceLine && item.voiceTake && (
+                  <span
+                    className="story-reel-frame-narrated"
+                    title="Published narration audio"
+                  >
+                    <Icon name="voice" size={12} />
+                  </span>
+                )}
+              </div>
             </button>
           );
         })}

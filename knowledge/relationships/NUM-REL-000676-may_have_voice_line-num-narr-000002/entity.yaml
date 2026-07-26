@@ -1,0 +1,14 @@
+id: NUM-REL-000676
+type: MAY_HAVE_VOICE_LINE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-NARR-000002
+  type: Narration
+  name: The Silver Delta -- Narration
+target:
+  id: NUM-VOICE-000021
+  type: VoiceLine
+  name: The Silver Delta -- Narration Voice (Delta)
+description: Read-along narration voice line for 'NUM-NARR-000002' (Narrated Reel,
+  v0.73.0).

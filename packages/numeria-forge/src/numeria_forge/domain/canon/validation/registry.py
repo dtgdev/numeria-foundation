@@ -216,6 +216,7 @@ def build_default_registry() -> CanonValidatorRegistry:
         BookLayoutValidator,
         BookMediaValidator,
         BookNarrationValidator,
+        BookNarrationVoiceValidator,
         BookReferenceIntegrityValidator,
     )
     from numeria_forge.domain.canon.validation.production_planning import (
@@ -459,6 +460,26 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Book Reference Integrity",
             category="structural",
             factory=BookReferenceIntegrityValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.73.0 -- "Narrated Reel". Same opt-in, WARNING-severity,
+    # advisory reasoning as the five Book Composition validators
+    # above, one media type over: checks narration-purposed VoiceLine
+    # -> VoiceTake completeness (unpublished/unapproved/missing audio
+    # file) independently of whether any given Book has been compiled
+    # yet. `MAY_HAVE_VOICE_LINE` is optional by design (a printed book
+    # doesn't need read-along audio), so this never blocks a compile
+    # -- it only flags what's missing when audio *was* attempted.
+    # Promote once narration voice content covers more than the
+    # proof-of-concept book.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.book-narration-voice.unpublished-audio",
+            name="Book Narration Voice",
+            category="creative",
+            factory=BookNarrationVoiceValidator,
             default_enabled=False,
         )
     )

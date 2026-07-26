@@ -1,0 +1,14 @@
+id: NUM-REL-000675
+type: MAY_HAVE_VOICE_LINE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-NARR-000001
+  type: Narration
+  name: Derivative Meets Delta -- Narration
+target:
+  id: NUM-VOICE-000020
+  type: VoiceLine
+  name: Derivative Meets Delta -- Narration Voice (Delta)
+description: Read-along narration voice line for 'NUM-NARR-000001' (Narrated Reel,
+  v0.73.0).

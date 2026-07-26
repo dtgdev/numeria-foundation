@@ -1,0 +1,15 @@
+id: NUM-REL-000681
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000020
+  type: VoiceLine
+  name: Derivative Meets Delta -- Narration Voice (Delta)
+target:
+  id: NUM-TAKE-000005
+  type: VoiceTake
+  name: Derivative Meets Delta -- Narration Voice (Delta) -- Take 000005 (attempt
+    1)
+description: A generated audio take for Derivative Meets Delta -- Narration Voice
+  (Delta).

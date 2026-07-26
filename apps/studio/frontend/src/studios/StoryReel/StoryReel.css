@@ -320,3 +320,22 @@
     transition: none;
   }
 }
+
+/* v0.73.0 -- "Narrated Reel" */
+
+.story-reel-frame-badges {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-1);
+}
+
+.story-reel-frame-narrated {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-success-bg);
+  color: var(--numeria-success-text);
+}

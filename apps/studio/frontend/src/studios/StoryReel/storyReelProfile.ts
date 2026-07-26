@@ -33,6 +33,23 @@ export interface ReelScene {
   scene: CanonEntity | null;
   atmosphere: SceneAtmosphere | null;
   narrativeBeat: string;
+  /** v0.73.0 -- "Narrated Reel". This Narration's read-along
+   * VoiceLine, reached via the same `MAY_HAVE_VOICE_LINE`
+   * (Narration -> VoiceLine) pointer `generate_narration_take()`
+   * resolves server-side -- `null` when no narration voice line has
+   * been authored for this scene at all (a printed book doesn't
+   * need one; `MAY_HAVE_VOICE_LINE` is optional by design). */
+  narrationVoiceLine: CanonEntity | null;
+  /** The narration VoiceLine's one published VoiceTake, when it has
+   * one -- resolved by scanning `VoiceTake.voice_line.id`, the exact
+   * same "no denormalized pointer, resolve by scanning" convention
+   * `media_service.py`'s own `_resolve_voice_line` already uses
+   * server-side (unlike `SceneArtwork.published_take`, a narration
+   * VoiceLine never gets a copied-up pointer written onto it -- see
+   * `generate_narration_take()`'s own docstring). `null` means
+   * either no take has been generated yet, or one has but none is
+   * published. */
+  voiceTake: CanonEntity | null;
 }
 
 export interface ReelBook extends BookView {
@@ -49,6 +66,15 @@ function readAtmosphere(scene: CanonEntity | null): SceneAtmosphere | null {
   return scene ? readSceneAtmosphere(scene) : null;
 }
 
+function readPointerId(value: unknown): string | null {
+  if (value && typeof value === "object") {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === "string" && id ? id : null;
+  }
+
+  return null;
+}
+
 /** Every Book with at least one composed page, in the same order
  * `resolveBooks()` returns them, each page decorated with its
  * Scene's atmosphere/narrative-beat for Play mode's caption overlay
@@ -58,18 +84,47 @@ function readAtmosphere(scene: CanonEntity | null): SceneAtmosphere | null {
  * nothing to play/graph/timeline for an empty book, so hiding it is
  * the honest empty state instead of an always-broken picker entry. */
 export function resolveReels(entities: CanonEntity[]): ReelBook[] {
+  // v0.73.0 -- "Narrated Reel": narration VoiceLines and their
+  // published VoiceTakes, indexed once up front rather than
+  // re-scanning all entities per scene (same shape
+  // `sceneArtworksByScene` already uses in `bookProfile.ts`).
+  const narrationVoiceLinesByNarration = new Map<string, CanonEntity>();
+  for (const entity of entities) {
+    if (entity.type !== "VoiceLine") continue;
+    const narrationId = readPointerId(entity.data.narration);
+    if (narrationId) narrationVoiceLinesByNarration.set(narrationId, entity);
+  }
+
+  const publishedVoiceTakesByLine = new Map<string, CanonEntity>();
+  for (const entity of entities) {
+    if (entity.type !== "VoiceTake" || !entity.data.published) continue;
+    const lineId = readPointerId(entity.data.voice_line);
+    if (lineId) publishedVoiceTakesByLine.set(lineId, entity);
+  }
+
   return resolveBooks(entities)
     .filter((book) => book.pages.length > 0)
     .map((book) => ({
       ...book,
       scenes: book.pages.map((page) => {
         const scene = page.dependencies.scene;
+        const narration = page.dependencies.narration;
+
+        const narrationVoiceLine = narration
+          ? narrationVoiceLinesByNarration.get(narration.id) ?? null
+          : null;
+
+        const voiceTake = narrationVoiceLine
+          ? publishedVoiceTakesByLine.get(narrationVoiceLine.id) ?? null
+          : null;
 
         return {
           page,
           scene,
           atmosphere: readAtmosphere(scene),
           narrativeBeat: readNarrativeBeat(scene),
+          narrationVoiceLine,
+          voiceTake,
         };
       }),
     }));

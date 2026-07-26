@@ -1,0 +1,14 @@
+id: NUM-REL-000677
+type: MAY_HAVE_VOICE_LINE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-NARR-000003
+  type: Narration
+  name: The Book of Change Awakens -- Narration
+target:
+  id: NUM-VOICE-000022
+  type: VoiceLine
+  name: The Book of Change Awakens -- Narration Voice (Delta)
+description: Read-along narration voice line for 'NUM-NARR-000003' (Narrated Reel,
+  v0.73.0).

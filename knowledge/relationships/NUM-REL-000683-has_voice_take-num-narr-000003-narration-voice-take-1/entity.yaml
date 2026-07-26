@@ -1,0 +1,15 @@
+id: NUM-REL-000683
+type: HAS_VOICE_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-VOICE-000022
+  type: VoiceLine
+  name: The Book of Change Awakens -- Narration Voice (Delta)
+target:
+  id: NUM-TAKE-000007
+  type: VoiceTake
+  name: The Book of Change Awakens -- Narration Voice (Delta) -- Take 000007 (attempt
+    1)
+description: A generated audio take for The Book of Change Awakens -- Narration Voice
+  (Delta).

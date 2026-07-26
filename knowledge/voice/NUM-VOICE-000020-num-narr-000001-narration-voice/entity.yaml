@@ -1,0 +1,27 @@
+id: NUM-VOICE-000020
+name: Derivative Meets Delta -- Narration Voice (Delta)
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: num-narr-000001-narration-voice
+character:
+  id: NUM-CHR-000002
+narration:
+  id: NUM-NARR-000001
+approval_status: approved
+line_slot: false
+script: ''
+fallback_text: ''
+provenance:
+  source: generated
+  generator: null
+  recorded_by: null
+audio_path: ''
+notes: Read-along narration voice line for Narration 'NUM-NARR-000001' ('Derivative
+  Meets Delta'), attributed to Delta as this book's narrator (Narrated Reel, v0.73.0).
+  `script`/`fallback_text` are deliberately empty -- `generate_narration_take()` reads
+  the linked Narration's own `text` field directly at generation time, so the read-along
+  prose is governed in exactly one place. Not linked via HAS_VOICE_LINE (Character
+  -> VoiceLine) -- this is narration audio, not one of Delta's own spoken signature
+  lines, so it stays out of Delta's Character Studio voice gallery; reachable only
+  via the formal MAY_HAVE_VOICE_LINE (Narration -> VoiceLine) edge below.

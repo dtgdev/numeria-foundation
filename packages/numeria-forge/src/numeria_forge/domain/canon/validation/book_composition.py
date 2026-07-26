@@ -444,6 +444,159 @@ class BookLayoutValidator(CanonValidator):
         return ValidationResult(validator=self.name, diagnostics=tuple(diagnostics))
 
 
+class BookNarrationVoiceValidator(CanonValidator):
+    """The read-along counterpart to `BookMediaValidator`, one media
+    type over (v0.73.0 -- "Narrated Reel"): every narration-purposed
+    `VoiceLine` (one carrying an embedded `narration: {id: ...}`
+    pointer, the `MAY_HAVE_VOICE_LINE` dual-model) resolves to a real,
+    published, approved `VoiceTake` whose audio file exists on disk.
+    Also flags a `Narration` that's used by some `BookPage` but has no
+    narration `VoiceLine` pointing at it at all -- a book can compile
+    and print without read-along audio (`MAY_HAVE_VOICE_LINE` is
+    optional by design), so this is advisory, never build-blocking."""
+
+    @property
+    def name(self) -> str:
+        return "canon.book-narration-voice.unpublished-audio"
+
+    def validate(self, context: ValidationContext) -> ValidationResult:
+        canon = context.canon
+        diagnostics: list[Diagnostic] = []
+
+        voice_takes_by_line: dict[str, list] = {}
+        for take in canon.by_type("VoiceTake"):
+            line_id = (take.data.get("voice_line") or {}).get("id")
+            if line_id:
+                voice_takes_by_line.setdefault(line_id, []).append(take)
+
+        narration_voice_lines_by_narration: dict[str, list] = {}
+
+        for voice_line in canon.by_type("VoiceLine"):
+            narration_id = (voice_line.data.get("narration") or {}).get("id")
+            if not narration_id:
+                # An ordinary character signature-line VoiceLine, not a
+                # narration one -- out of scope for this validator
+                # (VoiceValidator/VoiceGenerationValidator already
+                # cover those).
+                continue
+
+            narration_voice_lines_by_narration.setdefault(narration_id, []).append(
+                voice_line
+            )
+
+            if narration_id not in canon.entities or canon.entities[narration_id].type != "Narration":
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=self.name,
+                        message=(
+                            f"VoiceLine '{voice_line.id}' has a "
+                            f"`narration` pointer to '{narration_id}', "
+                            "which does not resolve to a Narration "
+                            "entity."
+                        ),
+                        location=voice_line.source_path,
+                    )
+                )
+
+            takes = voice_takes_by_line.get(voice_line.id, [])
+            published = [take for take in takes if take.data.get("published")]
+
+            if not published:
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=self.name,
+                        message=(
+                            f"Narration VoiceLine '{voice_line.id}' "
+                            "(for Narration "
+                            f"'{narration_id}') has no published take "
+                            "yet -- its read-along audio is not "
+                            "fulfilled."
+                        ),
+                        location=voice_line.source_path,
+                    )
+                )
+                continue
+
+            if len(published) > 1:
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=self.name,
+                        message=(
+                            f"Narration VoiceLine '{voice_line.id}' has "
+                            f"{len(published)} published takes "
+                            f"({sorted(take.id for take in published)}) "
+                            "-- exactly one take should ever be "
+                            "published at a time."
+                        ),
+                        location=voice_line.source_path,
+                    )
+                )
+
+            for take in published:
+                if take.data.get("approval_status") != "approved":
+                    diagnostics.append(
+                        Diagnostic(
+                            severity=Severity.WARNING,
+                            code=self.name,
+                            message=(
+                                f"Narration VoiceLine "
+                                f"'{voice_line.id}' references "
+                                f"published VoiceTake '{take.id}', "
+                                "which has approval_status "
+                                f"{take.data.get('approval_status')!r}, "
+                                "not 'approved'."
+                            ),
+                            location=take.source_path,
+                        )
+                    )
+
+                audio = take.data.get("audio") or {}
+                audio_relative_path = str(audio.get("path") or "").strip()
+                if audio_relative_path:
+                    audio_file = take.source_path.parent / audio_relative_path
+                    if not audio_file.is_file():
+                        diagnostics.append(
+                            Diagnostic(
+                                severity=Severity.WARNING,
+                                code=self.name,
+                                message=(
+                                    f"VoiceTake '{take.id}' (published "
+                                    f"for narration VoiceLine "
+                                    f"'{voice_line.id}') records audio "
+                                    f"path '{audio_relative_path}', "
+                                    "which does not exist on disk."
+                                ),
+                                location=take.source_path,
+                            )
+                        )
+
+        used_narration_ids = {
+            (page.data.get("narration") or {}).get("id")
+            for page in canon.by_type("BookPage")
+        }
+        used_narration_ids.discard(None)
+
+        for narration_id in sorted(used_narration_ids):
+            if narration_id not in narration_voice_lines_by_narration:
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=self.name,
+                        message=(
+                            f"Narration '{narration_id}' is composed "
+                            "by a BookPage but has no narration "
+                            "VoiceLine (no read-along audio "
+                            "requirement) at all."
+                        ),
+                    )
+                )
+
+        return ValidationResult(validator=self.name, diagnostics=tuple(diagnostics))
+
+
 class BookReferenceIntegrityValidator(CanonValidator):
     """Enforces the central rule: a BookPage references Canon
     entities, it never embeds their content. Rejects any of

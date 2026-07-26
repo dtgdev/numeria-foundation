@@ -1,0 +1,30 @@
+id: NUM-TAKE-000005
+name: Derivative Meets Delta -- Narration Voice (Delta) -- Take 000005 (attempt 1)
+type: VoiceTake
+status: CANON
+version: 1.0.0
+slug: num-narr-000001-narration-voice-take-1
+voice_line:
+  id: NUM-VOICE-000020
+approval_status: approved
+published: true
+generation:
+  provider_id: local-tone-synthesizer
+  provider_version: '1.0'
+  requested_at: '2026-07-26T15:55:34Z'
+  attempt_number: 1
+  voice_params: {}
+audio:
+  path: audio.wav
+  format: wav
+  sample_rate_hz: 22050
+  channels: 1
+  duration_seconds: 18.24
+validation:
+  passed: true
+  format_ok: true
+  sample_rate_ok: true
+  duration_ok: true
+  reasons: []
+notes: Read-along narration audio for Narration 'NUM-NARR-000001' (Narrated Reel,
+  v0.73.0).
