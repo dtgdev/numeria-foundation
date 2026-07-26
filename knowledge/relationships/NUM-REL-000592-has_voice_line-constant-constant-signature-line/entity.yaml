@@ -1,0 +1,17 @@
+id: NUM-REL-000592
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000005
+  type: Character
+  name: Constant
+
+target:
+  id: NUM-VOICE-000005
+  type: VoiceLine
+  name: Constant -- Signature Line
+
+description: >
+  Constant's signature-line voice record.

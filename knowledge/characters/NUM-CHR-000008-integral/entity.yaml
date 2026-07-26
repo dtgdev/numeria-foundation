@@ -127,3 +127,19 @@ visual_effects:
   - Countless tiny drops of light merging into one steady glow.
   - A basin slowly filling, then softly overflowing with unified light.
   - A warm golden aura that grows steadily brighter as a total accumulates.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: patient harbor captain
+  age_impression: seasoned, older adult
+  energy: calm, steady
+  pace: slow and thorough, savors each step
+  warmth: generous and encouraging
+  signature_line: Great things are built one small piece at a time.
+  pronunciation_notes: []
+  sample_script: >
+    Great things are built one small piece at a time.
+    Let it accumulate. The whole is worth the wait.

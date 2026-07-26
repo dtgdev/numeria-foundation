@@ -116,3 +116,19 @@ visual_effects:
   - Edges of the form continuously dissolving into and regathering from starlight.
   - A glowing figure-eight loop lingering faintly in the air after a gesture.
   - A deep cosmic shimmer that never fully settles.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: vast, enigmatic wanderer
+  age_impression: ageless, otherworldly
+  energy: hushed, expansive
+  pace: slow, trailing, unhurried
+  warmth: distant but gentle
+  signature_line: There is no last step. Only the next one.
+  pronunciation_notes: []
+  sample_script: >
+    There is no last step. Only the next one.
+    Endless doesn't mean impossible to understand.

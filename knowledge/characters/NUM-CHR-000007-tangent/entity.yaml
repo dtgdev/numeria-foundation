@@ -122,3 +122,19 @@ visual_effects:
   - A single bright point of contact flashing where he touches a curve.
   - Motion-blur streaks trailing behind his sharp, quick movements.
   - A brief straight-line afterimage marking the direction he just read.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: fast, confident sprinter
+  age_impression: young adult
+  energy: high, kinetic
+  pace: quick, clipped sentences
+  warmth: competitive but encouraging
+  signature_line: One point, one touch, one direction.
+  pronunciation_notes: []
+  sample_script: >
+    One point, one touch, one direction.
+    I don't need the whole curve -- just where it's headed.

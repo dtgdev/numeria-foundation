@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000023
+name: Euler -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: euler-turnaround-front
+
+character:
+  id: NUM-CHR-000018
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A warm, inventive scholar character with pockets full of sketches, standing amid a glowing network of light-threads connecting floating mathematical symbols into one elegant web. Warm copper and soft gold palette, sense of wonder and discovery.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Euler reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

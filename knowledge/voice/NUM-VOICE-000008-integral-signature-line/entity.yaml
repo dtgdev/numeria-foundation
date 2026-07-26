@@ -1,0 +1,32 @@
+id: NUM-VOICE-000008
+name: Captain Integral -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: integral-signature-line
+
+character:
+  id: NUM-CHR-000008
+
+approval_status: approved
+line_slot: true
+
+script: >
+  Great things are built one small piece at a time.
+  Let it accumulate. The whole is worth the wait.
+
+fallback_text: Great things are built one small piece at a time.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Captain Integral, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

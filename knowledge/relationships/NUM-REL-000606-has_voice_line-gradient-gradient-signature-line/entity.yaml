@@ -1,0 +1,17 @@
+id: NUM-REL-000606
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000019
+  type: Character
+  name: Gradient
+
+target:
+  id: NUM-VOICE-000019
+  type: VoiceLine
+  name: Gradient -- Signature Line
+
+description: >
+  Gradient's signature-line voice record.

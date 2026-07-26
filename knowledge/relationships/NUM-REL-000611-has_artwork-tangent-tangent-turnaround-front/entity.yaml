@@ -1,0 +1,17 @@
+id: NUM-REL-000611
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000007
+  type: Character
+  name: Tangent
+
+target:
+  id: NUM-ARTWORK-000013
+  type: Artwork
+  name: Tangent -- Turnaround (Front)
+
+description: >
+  Tangent's turnaround artwork record.

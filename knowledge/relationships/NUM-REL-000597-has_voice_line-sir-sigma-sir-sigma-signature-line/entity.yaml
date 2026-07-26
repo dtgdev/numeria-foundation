@@ -1,0 +1,17 @@
+id: NUM-REL-000597
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000010
+  type: Character
+  name: Sir Sigma
+
+target:
+  id: NUM-VOICE-000010
+  type: VoiceLine
+  name: Sir Sigma -- Signature Line
+
+description: >
+  Sir Sigma's signature-line voice record.

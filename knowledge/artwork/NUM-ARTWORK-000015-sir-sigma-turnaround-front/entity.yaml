@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000015
+name: Sir Sigma -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: sir-sigma-turnaround-front
+
+character:
+  id: NUM-CHR-000010
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A tall, disciplined commander in bronze armor etched with running number tallies, holding a banner shaped like the Greek letter sigma, standing at the head of a marching column of glowing numerals. Warm bronze and amber tones, epic composition.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Sir Sigma reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

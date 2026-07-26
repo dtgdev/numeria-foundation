@@ -1,0 +1,17 @@
+id: NUM-REL-000598
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000011
+  type: Character
+  name: Matrix
+
+target:
+  id: NUM-VOICE-000011
+  type: VoiceLine
+  name: Matrix -- Signature Line
+
+description: >
+  Matrix's signature-line voice record.

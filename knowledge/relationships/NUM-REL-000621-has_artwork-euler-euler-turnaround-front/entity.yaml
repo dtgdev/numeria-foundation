@@ -1,0 +1,17 @@
+id: NUM-REL-000621
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000018
+  type: Character
+  name: Euler
+
+target:
+  id: NUM-ARTWORK-000023
+  type: Artwork
+  name: Euler -- Turnaround (Front)
+
+description: >
+  Euler's turnaround artwork record.

@@ -1,0 +1,32 @@
+id: NUM-VOICE-000007
+name: Tangent -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: tangent-signature-line
+
+character:
+  id: NUM-CHR-000007
+
+approval_status: approved
+line_slot: true
+
+script: >
+  One point, one touch, one direction.
+  I don't need the whole curve -- just where it's headed.
+
+fallback_text: One point, one touch, one direction.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Tangent, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

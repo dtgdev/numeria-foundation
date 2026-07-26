@@ -1,0 +1,17 @@
+id: NUM-REL-000602
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000015
+  type: Character
+  name: Professor Probability
+
+target:
+  id: NUM-VOICE-000015
+  type: VoiceLine
+  name: Professor Probability -- Signature Line
+
+description: >
+  Professor Probability's signature-line voice record.

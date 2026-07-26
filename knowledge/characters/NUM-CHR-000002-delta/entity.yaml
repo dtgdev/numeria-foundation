@@ -26,6 +26,21 @@ version: 1.0.0
 # Priority 3 -- Animation Canon (v0.44.0): performance/production
 # dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
 # by GenerateMissingAssetsStage.
+symbol: A small silver triangle pendant that glows the instant real change is noticed.
+
+visual_design: >
+  A quiet, watchful figure in muted slate-grey, the Silver Delta
+  pendant resting at her collar -- she stands very still, letting the
+  world move so the difference becomes obvious against her
+  stillness.
+
+artwork_prompt: >
+  A calm, observant guide in muted slate-grey robes, a small
+  glowing silver triangle pendant at her collar, standing very
+  still against a softly blurred background so any change in the
+  scene reads clearly against her stillness. Cool grey-blue
+  palette, quiet composition, calm patient expression.
+
 catchphrases:
   - Notice first. Explain later.
   - Before and after -- that's where the truth lives.
@@ -62,3 +77,19 @@ visual_effects:
   - Twin faint outlines (before and after) briefly overlapping around her.
   - A soft shimmer marking the exact point of difference between two things.
   - A gentle sparkle when an observation lands correctly.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: quiet, watchful mentor
+  age_impression: ageless -- neither young nor old
+  energy: still and deliberate
+  pace: spare, unhurried, every word chosen
+  warmth: quietly encouraging
+  signature_line: Notice first. Explain later.
+  pronunciation_notes: []
+  sample_script: >
+    Notice first. Explain later.
+    Before and after -- that's where the truth lives.

@@ -1,0 +1,17 @@
+id: NUM-REL-000600
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000013
+  type: Character
+  name: Fraction Twins
+
+target:
+  id: NUM-VOICE-000013
+  type: VoiceLine
+  name: Fraction Twins -- Signature Line
+
+description: >
+  Fraction Twins's signature-line voice record.

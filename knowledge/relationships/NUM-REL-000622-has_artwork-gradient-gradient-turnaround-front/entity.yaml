@@ -1,0 +1,17 @@
+id: NUM-REL-000622
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000019
+  type: Character
+  name: Gradient
+
+target:
+  id: NUM-ARTWORK-000024
+  type: Artwork
+  name: Gradient -- Turnaround (Front)
+
+description: >
+  Gradient's turnaround artwork record.

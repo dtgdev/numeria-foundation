@@ -1,0 +1,17 @@
+id: NUM-REL-000612
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000008
+  type: Character
+  name: Captain Integral
+
+target:
+  id: NUM-ARTWORK-000014
+  type: Artwork
+  name: Captain Integral -- Turnaround (Front)
+
+description: >
+  Captain Integral's turnaround artwork record.

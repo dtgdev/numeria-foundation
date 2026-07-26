@@ -114,3 +114,19 @@ visual_effects:
   - Cracks of light spreading across his shield during a factor test.
   - A solid, sealing glow when a number proves unbreakable.
   - A shattering-then-reforming effect when revealing a composite's prime factors.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: noble unwavering sentinel
+  age_impression: ageless, stone-still elder
+  energy: still, watchful
+  pace: slow, weighted, each word deliberate
+  warmth: stern but protective
+  signature_line: Unbreakable, and proud of it.
+  pronunciation_notes: []
+  sample_script: >
+    Unbreakable, and proud of it.
+    Every number answers to its factors eventually.

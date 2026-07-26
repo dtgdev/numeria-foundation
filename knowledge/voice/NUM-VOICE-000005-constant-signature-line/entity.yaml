@@ -1,0 +1,32 @@
+id: NUM-VOICE-000005
+name: Constant -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: constant-signature-line
+
+character:
+  id: NUM-CHR-000005
+
+approval_status: approved
+line_slot: true
+
+script: >
+  I am today what I was yesterday.
+  Some things hold still so you can measure what doesn't.
+
+fallback_text: I am today what I was yesterday.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Constant, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

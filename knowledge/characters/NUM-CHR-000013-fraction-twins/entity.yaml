@@ -119,3 +119,20 @@ visual_effects:
   - A glowing pie shape forming in the space between them as they spin.
   - Matching sparkle bursts appearing on both twins simultaneously.
   - A dividing line of light appearing exactly between their two halves.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: playful inseparable duo
+  age_impression: youthful, childlike energy
+  energy: bouncy, synchronized
+  pace: quick back-and-forth, finishing each other's sentences
+  warmth: cheerful and warm
+  signature_line: I'm nothing without my other half.
+  pronunciation_notes:
+    - Read as one overlapping voice trading lines back and forth, not two separate readings -- the twins never speak fully apart.
+  sample_script: >
+    I'm nothing without my other half.
+    Equal pieces, or it doesn't count.

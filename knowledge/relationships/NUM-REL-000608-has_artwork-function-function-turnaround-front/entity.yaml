@@ -1,0 +1,17 @@
+id: NUM-REL-000608
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000003
+  type: Character
+  name: Function
+
+target:
+  id: NUM-ARTWORK-000010
+  type: Artwork
+  name: Function -- Turnaround (Front)
+
+description: >
+  Function's turnaround artwork record.

@@ -1,0 +1,32 @@
+id: NUM-VOICE-000003
+name: Function -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: function-signature-line
+
+character:
+  id: NUM-CHR-000003
+
+approval_status: approved
+line_slot: true
+
+script: >
+  One input, one output, every time.
+  Follow the rule, and the path never lies.
+
+fallback_text: One input, one output, every time.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Function, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

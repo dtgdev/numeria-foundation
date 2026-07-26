@@ -1,0 +1,17 @@
+id: NUM-REL-000603
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000016
+  type: Character
+  name: Infinity
+
+target:
+  id: NUM-VOICE-000016
+  type: VoiceLine
+  name: Infinity -- Signature Line
+
+description: >
+  Infinity's signature-line voice record.

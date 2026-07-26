@@ -117,3 +117,20 @@ visual_effects:
   - Glowing threads linking distant floating symbols into one web.
   - Sketches shimmering to life briefly as he describes them.
   - A soft golden glow gathering wherever two ideas connect.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: brilliant, generous inventor-scholar
+  age_impression: mature, timeless genius
+  energy: warm, quietly excited
+  pace: thoughtful, builds ideas step by step
+  warmth: generous and warm
+  signature_line: Everything connects, if you look closely enough.
+  pronunciation_notes:
+    - Name is pronounced "OY-ler," not "YOO-ler."
+  sample_script: >
+    Everything connects, if you look closely enough.
+    The most elegant answer is usually hiding in plain sight.

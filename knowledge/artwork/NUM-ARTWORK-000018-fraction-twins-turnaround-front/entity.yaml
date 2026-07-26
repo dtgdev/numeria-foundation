@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000018
+name: Fraction Twins -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: fraction-twins-turnaround-front
+
+character:
+  id: NUM-CHR-000013
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  Two identical, playful sibling characters standing back to back, one in warm sunrise orange holding a glowing numeral, the other in deep plum holding a matching glowing numeral beneath a dividing line, together forming one circular pie shape between them. Warm, friendly, storybook illustration style.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Fraction Twins reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

@@ -1,0 +1,17 @@
+id: NUM-REL-000618
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000015
+  type: Character
+  name: Professor Probability
+
+target:
+  id: NUM-ARTWORK-000020
+  type: Artwork
+  name: Professor Probability -- Turnaround (Front)
+
+description: >
+  Professor Probability's turnaround artwork record.

@@ -119,3 +119,20 @@ visual_effects:
   - A glowing ring highlighting radius and circumference together.
   - A shimmering trail following every circular gesture.
   - The cloak unfurling into a perfect spinning circle of light.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: warm, chatty storyteller
+  age_impression: timeless, grandparental warmth
+  energy: bright, animated
+  pace: brisk, loves to ramble happily
+  warmth: very warm, welcoming
+  signature_line: Same ratio, every circle, every time.
+  pronunciation_notes:
+    - Character name is spoken "Pie," never the digits.
+  sample_script: >
+    Same ratio, every circle, every time.
+    Around and across -- always the same story.

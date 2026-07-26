@@ -35,6 +35,21 @@ version: 1.0.0
 # Priority 3 -- Animation Canon (v0.44.0): performance/production
 # dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
 # by GenerateMissingAssetsStage.
+symbol: A single bridge span, its arc unchanged no matter how many times you cross it.
+
+visual_design: >
+  A steady, welcoming figure in engineer's canvas and brass,
+  blueprints of bridges and rivers folded at her belt -- she walks
+  every path she designs herself, proving each one holds before
+  she asks anyone else to trust it.
+
+artwork_prompt: >
+  A warm, dependable engineer character in canvas work clothes
+  with brass fittings, standing on a glowing bridge span over the
+  Bridgeworks' rivers, rolled blueprints tucked under one arm,
+  calm confident posture. Warm brass and river-blue palette,
+  sturdy architectural composition.
+
 catchphrases:
   - One input, one output, every time.
   - Follow the rule, and the path never lies.
@@ -72,3 +87,19 @@ visual_effects:
   - A glowing bridge or path forming beneath her feet as she walks.
   - A single point of light traveling from input to output along her arm.
   - Soft rule-lines rippling outward when a pattern is confirmed.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: dependable engineer-guide
+  age_impression: adult, unhurried
+  energy: steady and warm
+  pace: even, explains each step in order
+  warmth: genuinely encouraging
+  signature_line: One input, one output, every time.
+  pronunciation_notes: []
+  sample_script: >
+    One input, one output, every time.
+    Follow the rule, and the path never lies.

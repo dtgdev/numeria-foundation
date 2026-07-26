@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000014
+name: Captain Integral -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: integral-turnaround-front
+
+character:
+  id: NUM-CHR-000008
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A patient, broad-built captain in a teal-and-gold harbor-master coat, standing beside a large glowing basin filling with countless small drops of light that merge into one steady total. Warm golden-hour lighting, a sense of calm, deliberate accumulation.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Captain Integral reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

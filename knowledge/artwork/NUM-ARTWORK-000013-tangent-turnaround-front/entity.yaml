@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000013
+name: Tangent -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: tangent-turnaround-front
+
+character:
+  id: NUM-CHR-000007
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A sleek, fast-postured character in streamlined silver-blue racing gear, depicted mid-motion brushing against a glowing curved line at a single bright point of contact. Dynamic diagonal composition, motion blur suggesting speed and precision.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Tangent reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

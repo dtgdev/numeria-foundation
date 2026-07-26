@@ -1,0 +1,17 @@
+id: NUM-REL-000593
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000006
+  type: Character
+  name: Lady Limit
+
+target:
+  id: NUM-VOICE-000006
+  type: VoiceLine
+  name: Lady Limit -- Signature Line
+
+description: >
+  Lady Limit's signature-line voice record.

@@ -236,3 +236,30 @@ Python. What was verified directly:
   field-level enums today; adding that would be a schema-validator
   capability affecting every entity type, not something specific to
   Artwork.
+
+
+## Coverage completion (content-only, no version tag)
+
+The "Populating Artwork for the other 16 characters" item above is
+closed, with two characters already counted as done before this pass:
+Lady Limit and Captain Chain Rule already had an approved,
+`portrait_slot: true` record each from earlier content rounds. The
+remaining 16 characters now each have one `category: turnaround`,
+`approval_status: approved`, `portrait_slot: true` record --
+`resolvePortraitArtwork`'s "exactly one qualifying record per
+character" assumption is confirmed true for all 19 real characters.
+
+Every one of these 16 records reuses that character's own
+already-authored `artwork_prompt` field verbatim as `source_prompt` --
+15 of the 19 real characters had that field written during the
+Character Canon epic and never converted into an actual `Artwork`
+entity; this pass is that conversion, not new visual invention. The 4
+characters without one (Delta, Function, Variable, Constant) got a
+freshly authored `artwork_prompt` first (see the matching note in
+`VOICE_CANON.md`), then the same conversion.
+
+Pure content authoring: no schema change, no new validator, no
+compiler change. Not tagged as a version release, matching the
+"Character Canon" content epic's own precedent (plain descriptive
+commit, no `vX.Y.0` tag) rather than the feature-release convention
+every `vX.Y.0` entry in this doc otherwise follows.

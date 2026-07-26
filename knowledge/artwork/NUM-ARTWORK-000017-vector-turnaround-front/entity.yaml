@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000017
+name: Vector -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: vector-turnaround-front
+
+character:
+  id: NUM-CHR-000012
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A lean, adventurous scout in weathered travel gear, arm outstretched with a glowing directional arrow extending from the hand across a wide open landscape. Earthy greens and gold light, dynamic diagonal composition suggesting motion and distance.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Vector reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

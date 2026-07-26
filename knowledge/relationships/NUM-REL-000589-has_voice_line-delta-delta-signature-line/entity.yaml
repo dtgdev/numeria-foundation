@@ -1,0 +1,17 @@
+id: NUM-REL-000589
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000002
+  type: Character
+  name: Delta
+
+target:
+  id: NUM-VOICE-000002
+  type: VoiceLine
+  name: Delta -- Signature Line
+
+description: >
+  Delta's signature-line voice record.

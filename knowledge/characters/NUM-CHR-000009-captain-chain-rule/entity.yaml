@@ -112,3 +112,19 @@ visual_effects:
   - A spiraling sequence of linked light-rings turning in cascading sequence.
   - A glowing thread visibly tugging a second effect into motion.
   - His violet cape rippling in sync with each linked gesture.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: energetic hero-captain, coordinator
+  age_impression: young adult
+  energy: brisk, energetic
+  pace: quick, connects ideas rapidly
+  warmth: encouraging, rallying
+  signature_line: Every link pulls the next one with it.
+  pronunciation_notes: []
+  sample_script: >
+    Every link pulls the next one with it.
+    Follow the chain, outside in.

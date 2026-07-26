@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000020
+name: Professor Probability -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: professor-probability-turnaround-front
+
+character:
+  id: NUM-CHR-000015
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A composed, scholarly character in a deep indigo coat lined with small spinning dial patterns, holding an open notebook that glows with shifting percentages, standing beside a large spinning wheel divided into unequal colored sections. Cool indigo and gold palette, thoughtful analytical pose.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Professor Probability reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

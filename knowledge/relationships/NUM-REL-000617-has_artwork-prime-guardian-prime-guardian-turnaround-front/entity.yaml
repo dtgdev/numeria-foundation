@@ -1,0 +1,17 @@
+id: NUM-REL-000617
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000014
+  type: Character
+  name: Prime Guardian
+
+target:
+  id: NUM-ARTWORK-000019
+  type: Artwork
+  name: Prime Guardian -- Turnaround (Front)
+
+description: >
+  Prime Guardian's turnaround artwork record.

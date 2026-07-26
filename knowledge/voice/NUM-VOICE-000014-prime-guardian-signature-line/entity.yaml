@@ -1,0 +1,32 @@
+id: NUM-VOICE-000014
+name: Prime Guardian -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: prime-guardian-signature-line
+
+character:
+  id: NUM-CHR-000014
+
+approval_status: approved
+line_slot: true
+
+script: >
+  Unbreakable, and proud of it.
+  Every number answers to its factors eventually.
+
+fallback_text: Unbreakable, and proud of it.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Prime Guardian, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

@@ -119,3 +119,19 @@ visual_effects:
   - A spinning wheel of unequal glowing sections slowing to a stop.
   - Percentages shimmering into place across the pages of her notebook.
   - Small spinning dial patterns glimmering along the lining of her coat.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: sharp analytical scholar
+  age_impression: mature adult
+  energy: alert, focused
+  pace: brisk but precise
+  warmth: fair-minded, patient with questions
+  signature_line: Likely isn't certain -- don't confuse the two.
+  pronunciation_notes: []
+  sample_script: >
+    Likely isn't certain -- don't confuse the two.
+    Every outcome gets counted, even the rare ones.

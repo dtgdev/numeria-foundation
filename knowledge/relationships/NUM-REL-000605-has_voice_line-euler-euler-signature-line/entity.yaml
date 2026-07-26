@@ -1,0 +1,17 @@
+id: NUM-REL-000605
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000018
+  type: Character
+  name: Euler
+
+target:
+  id: NUM-VOICE-000018
+  type: VoiceLine
+  name: Euler -- Signature Line
+
+description: >
+  Euler's signature-line voice record.

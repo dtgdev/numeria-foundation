@@ -1,0 +1,17 @@
+id: NUM-REL-000590
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000003
+  type: Character
+  name: Function
+
+target:
+  id: NUM-VOICE-000003
+  type: VoiceLine
+  name: Function -- Signature Line
+
+description: >
+  Function's signature-line voice record.

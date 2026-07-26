@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000024
+name: Gradient -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: gradient-turnaround-front
+
+character:
+  id: NUM-CHR-000019
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A lean, athletic climber in weatherworn mountaineering gear, mid-ascent on a glowing, multidimensional terrain of light, an energy arrow trailing from an outstretched hand toward the steepest visible slope. Cool alpine blues with a warm glowing peak, dynamic upward composition.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Gradient reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

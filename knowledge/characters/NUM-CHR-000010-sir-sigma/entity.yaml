@@ -116,3 +116,20 @@ visual_effects:
   - A marching column of glowing numerals falling into disciplined formation.
   - Running tallies etched in his armor lighting up as the count rises.
   - A final burst of light where the total is called above his banner.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: disciplined commander
+  age_impression: mature adult
+  energy: brisk, commanding
+  pace: crisp, military cadence
+  warmth: stern but fair, loyal underneath
+  signature_line: Fall in line, and I'll add you up.
+  pronunciation_notes:
+    - Read "Sigma" as the Greek letter (SIG-muh), not spelled out.
+  sample_script: >
+    Fall in line, and I'll add you up.
+    Every term reports for duty.

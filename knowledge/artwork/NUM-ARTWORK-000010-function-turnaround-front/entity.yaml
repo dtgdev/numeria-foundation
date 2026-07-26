@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000010
+name: Function -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: function-turnaround-front
+
+character:
+  id: NUM-CHR-000003
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A warm, dependable engineer character in canvas work clothes with brass fittings, standing on a glowing bridge span over the Bridgeworks' rivers, rolled blueprints tucked under one arm, calm confident posture. Warm brass and river-blue palette, sturdy architectural composition.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Function reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000022
+name: Pi -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: pi-turnaround-front
+
+character:
+  id: NUM-CHR-000017
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A warm, round storyteller character wrapped in a flowing circular cloak patterned with a glowing ratio symbol, mid-gesture as if telling an animated tale, standing beside a large glowing circle with its radius and circumference highlighted. Warm amber and cream tones, cheerful storybook illustration style.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Pi reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

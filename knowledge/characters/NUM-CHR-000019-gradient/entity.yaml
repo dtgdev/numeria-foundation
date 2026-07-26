@@ -118,3 +118,19 @@ visual_effects:
   - A landscape lighting up with every possible direction, then dimming to one glowing steepest line.
   - An energy arrow trailing and adjusting from his outstretched hand.
   - A trail of light marking his climbing path uphill.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: determined athletic climber
+  age_impression: young adult
+  energy: high, driven
+  pace: brisk, purposeful
+  warmth: encouraging, competitive but supportive
+  signature_line: Steepest way up -- I already know it.
+  pronunciation_notes: []
+  sample_script: >
+    Steepest way up -- I already know it.
+    Every direction, weighed at once.

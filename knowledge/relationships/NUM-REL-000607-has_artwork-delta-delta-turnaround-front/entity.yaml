@@ -1,0 +1,17 @@
+id: NUM-REL-000607
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000002
+  type: Character
+  name: Delta
+
+target:
+  id: NUM-ARTWORK-000009
+  type: Artwork
+  name: Delta -- Turnaround (Front)
+
+description: >
+  Delta's turnaround artwork record.

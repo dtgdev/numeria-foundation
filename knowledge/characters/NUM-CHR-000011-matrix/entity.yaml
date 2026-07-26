@@ -118,3 +118,19 @@ visual_effects:
   - A grid of light panels unfurling and locking into rows and columns.
   - A whole space visibly rotating or stretching around a fixed glowing point.
   - Two overlapping grids merging seamlessly into one during multiplication.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: precise architect-strategist
+  age_impression: ageless professional
+  energy: controlled, deliberate
+  pace: measured, structured
+  warmth: confident, dryly encouraging
+  signature_line: Every transformation fits in a grid.
+  pronunciation_notes: []
+  sample_script: >
+    Every transformation fits in a grid.
+    Rows and columns first. Chaos never.

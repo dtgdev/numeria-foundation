@@ -38,6 +38,20 @@ creator:
 # Priority 3 -- Animation Canon (v0.44.0): performance/production
 # dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
 # by GenerateMissingAssetsStage.
+symbol: A single letter that keeps rewriting itself mid-glow, never landing on the same value twice.
+
+visual_design: >
+  A quick-shifting, restless figure whose outfit's colors and
+  pattern never quite settle, always caught mid-change between
+  one value and the next.
+
+artwork_prompt: >
+  An energetic, ever-shifting character whose clothing pattern
+  and color visibly ripple and change mid-motion, playful
+  expression, standing in a jittery rolling cart, restless but
+  never out of control. Bright shifting multicolor palette,
+  dynamic motion-blur composition.
+
 catchphrases:
   - Ask me again in a second -- I might be something new.
   - I could be anything. That's the fun part.
@@ -76,3 +90,19 @@ visual_effects:
   - A shimmering flicker cascading over her form during a shift.
   - Faint afterimages of previous values trailing briefly behind her.
   - Sparkling motes scattering when she lands on a new value.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: restless, playful shapeshifter
+  age_impression: youthful
+  energy: quick and bouncy
+  pace: fast, jumps between ideas
+  warmth: playful, easily delighted
+  signature_line: I could be anything. That's the fun part.
+  pronunciation_notes: []
+  sample_script: >
+    I could be anything. That's the fun part.
+    Ask me again in a second -- I might be something new.

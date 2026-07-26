@@ -117,3 +117,19 @@ visual_effects:
   - A glowing directional arrow extending and adjusting in real time from his hand.
   - Multiple arrows merging into one combined heading.
   - A trailing dotted-line path marking exactly how far he's traveled.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: adventurous scout
+  age_impression: young adult
+  energy: brisk, purposeful
+  pace: quick, direct
+  warmth: friendly, confident
+  signature_line: Not just which way -- how far.
+  pronunciation_notes: []
+  sample_script: >
+    Not just which way -- how far.
+    Every arrow tells the whole story.

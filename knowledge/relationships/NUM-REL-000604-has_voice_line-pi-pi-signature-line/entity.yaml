@@ -1,0 +1,17 @@
+id: NUM-REL-000604
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000017
+  type: Character
+  name: Pi
+
+target:
+  id: NUM-VOICE-000017
+  type: VoiceLine
+  name: Pi -- Signature Line
+
+description: >
+  Pi's signature-line voice record.

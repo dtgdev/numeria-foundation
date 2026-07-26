@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000009
+name: Delta -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: delta-turnaround-front
+
+character:
+  id: NUM-CHR-000002
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A calm, observant guide in muted slate-grey robes, a small glowing silver triangle pendant at her collar, standing very still against a softly blurred background so any change in the scene reads clearly against her stillness. Cool grey-blue palette, quiet composition, calm patient expression.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Delta reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

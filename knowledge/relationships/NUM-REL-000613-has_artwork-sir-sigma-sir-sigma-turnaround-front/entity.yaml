@@ -1,0 +1,17 @@
+id: NUM-REL-000613
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000010
+  type: Character
+  name: Sir Sigma
+
+target:
+  id: NUM-ARTWORK-000015
+  type: Artwork
+  name: Sir Sigma -- Turnaround (Front)
+
+description: >
+  Sir Sigma's turnaround artwork record.

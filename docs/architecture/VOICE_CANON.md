@@ -263,3 +263,36 @@ directly:
   release brief. This release is structured identity data a future
   conversation feature could read from -- not a conversation feature
   itself.
+
+
+## Coverage completion (content-only, no version tag)
+
+The "Populating voice content for the other 18 characters" item above
+is closed. All 19 real characters now carry a `voice:` block and an
+`approval_status: approved`, `line_slot: true` `VoiceLine` record --
+`resolvePrimaryVoiceLine`'s "exactly one qualifying record per
+character" assumption is confirmed true for every character, not just
+Detective Derivative.
+
+Each character's `signature_line` reuses their own already-authored
+first `catchphrases` entry (the same convention Derivative's own
+block established), and `sample_script` combines that line with their
+second catchphrase -- no invented dialogue, only real Canon prose
+already sitting on each character's profile, recombined into the
+voice shape. `archetype`/`age_impression`/`energy`/`pace`/`warmth`
+were judged individually per character against their existing
+`personality`/`role`/`summary` fields (a stern commander reads
+differently from a playful pair of twins), not templated from a
+single pattern. Four characters (Delta, Function, Variable, Constant)
+had no `symbol`/`visual_design`/`artwork_prompt` at all before this
+pass -- the four "pre-Character-Canon-epic" characters this doc's own
+`getEntityAccent` comment already flagged as missing that content --
+so those were authored fresh, grounded in each character's existing
+summary and the real story scenes they appear in (Delta's pendant, for
+instance, is the literal Silver Delta from Book 1's second scene).
+
+Pure content authoring: no schema change, no new validator, no
+compiler change. Not tagged as a version release, matching the
+"Character Canon" content epic's own precedent (plain descriptive
+commit, no `vX.Y.0` tag) rather than the feature-release convention
+every `vX.Y.0` entry in this doc otherwise follows.

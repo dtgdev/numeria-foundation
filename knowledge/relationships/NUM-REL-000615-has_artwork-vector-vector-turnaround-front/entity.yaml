@@ -1,0 +1,17 @@
+id: NUM-REL-000615
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000012
+  type: Character
+  name: Vector
+
+target:
+  id: NUM-ARTWORK-000017
+  type: Artwork
+  name: Vector -- Turnaround (Front)
+
+description: >
+  Vector's turnaround artwork record.

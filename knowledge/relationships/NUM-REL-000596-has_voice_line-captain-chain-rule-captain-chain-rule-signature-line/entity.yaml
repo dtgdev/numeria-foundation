@@ -1,0 +1,17 @@
+id: NUM-REL-000596
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000009
+  type: Character
+  name: Captain Chain Rule
+
+target:
+  id: NUM-VOICE-000009
+  type: VoiceLine
+  name: Captain Chain Rule -- Signature Line
+
+description: >
+  Captain Chain Rule's signature-line voice record.

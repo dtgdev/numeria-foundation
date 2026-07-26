@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000021
+name: Infinity -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: infinity-turnaround-front
+
+character:
+  id: NUM-CHR-000016
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A tall, ethereal figure whose form gradually dissolves into scattered starlight at its edges, set against a deep cosmic backdrop with a glowing infinity loop trailing behind. Deep indigo and silver palette, sense of vastness and calm mystery.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Infinity reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

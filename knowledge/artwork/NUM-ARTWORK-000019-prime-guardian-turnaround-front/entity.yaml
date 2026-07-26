@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000019
+name: Prime Guardian -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: prime-guardian-turnaround-front
+
+character:
+  id: NUM-CHR-000014
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A tall, noble stone sentinel in seamless carved armor, holding an engraved shield bearing a glowing prime numeral, standing guard at an ornate stone gateway. Cool granite grays with a single warm gold glow from the shield, heroic low-angle composition.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Prime Guardian reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

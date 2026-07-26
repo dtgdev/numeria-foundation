@@ -1,0 +1,32 @@
+id: NUM-VOICE-000002
+name: Delta -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: delta-signature-line
+
+character:
+  id: NUM-CHR-000002
+
+approval_status: approved
+line_slot: true
+
+script: >
+  Notice first. Explain later.
+  Before and after -- that's where the truth lives.
+
+fallback_text: Notice first. Explain later.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Delta, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

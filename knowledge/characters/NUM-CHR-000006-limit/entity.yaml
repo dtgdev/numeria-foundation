@@ -127,3 +127,19 @@ visual_effects:
   - Concentric rippling rings closing in around her, never quite meeting at the center.
   - A soft glow that intensifies the closer an idea gets, without ever fully resolving.
   - Her robe's hem fading gently, always mid-approach.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: serene, patient sage
+  age_impression: ageless, elder-wise
+  energy: calm, unhurried
+  pace: slow, measured, comfortable with silence
+  warmth: gently encouraging
+  signature_line: You don't have to arrive to understand where you're heading.
+  pronunciation_notes: []
+  sample_script: >
+    You don't have to arrive to understand where you're heading.
+    Getting closer is its own kind of truth.

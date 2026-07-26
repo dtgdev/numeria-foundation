@@ -1,0 +1,17 @@
+id: NUM-REL-000595
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000008
+  type: Character
+  name: Captain Integral
+
+target:
+  id: NUM-VOICE-000008
+  type: VoiceLine
+  name: Captain Integral -- Signature Line
+
+description: >
+  Captain Integral's signature-line voice record.

@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000016
+name: Matrix -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: matrix-turnaround-front
+
+character:
+  id: NUM-CHR-000011
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A sleek, geometric character built from glowing interlocking rectangular light panels arranged in rows and columns, silver script numerals etched at each intersection, standing before a vast reshaping grid of light. Cool silver-blue palette, architectural precision.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Matrix reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

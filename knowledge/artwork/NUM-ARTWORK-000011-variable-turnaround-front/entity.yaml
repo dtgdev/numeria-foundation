@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000011
+name: Variable -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: variable-turnaround-front
+
+character:
+  id: NUM-CHR-000004
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  An energetic, ever-shifting character whose clothing pattern and color visibly ripple and change mid-motion, playful expression, standing in a jittery rolling cart, restless but never out of control. Bright shifting multicolor palette, dynamic motion-blur composition.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Variable reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

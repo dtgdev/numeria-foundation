@@ -1,0 +1,32 @@
+id: NUM-VOICE-000011
+name: Matrix -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: matrix-signature-line
+
+character:
+  id: NUM-CHR-000011
+
+approval_status: approved
+line_slot: true
+
+script: >
+  Every transformation fits in a grid.
+  Rows and columns first. Chaos never.
+
+fallback_text: Every transformation fits in a grid.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Matrix, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

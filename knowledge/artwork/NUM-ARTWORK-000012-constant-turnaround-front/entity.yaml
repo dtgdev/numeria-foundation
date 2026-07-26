@@ -1,0 +1,22 @@
+id: NUM-ARTWORK-000012
+name: Constant -- Turnaround (Front)
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: constant-turnaround-front
+
+character:
+  id: NUM-CHR-000005
+
+category: turnaround
+approval_status: approved
+portrait_slot: true
+
+source_prompt: >
+  A calm, solidly built figure in plain unchanging grey stone-toned clothing, standing perfectly still beside a railing on a busy bridge, motion blurring around him while he stays sharp and steady. Muted stone-grey palette, still and grounded composition.
+
+notes: >
+  Front turnaround, approved as the character's live portrait -- the
+  clearest single reference for how Constant reads at a glance,
+  reusing the character's own already-authored `artwork_prompt` field
+  as the source prompt rather than inventing a new visual description.

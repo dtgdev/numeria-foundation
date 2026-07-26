@@ -1,0 +1,32 @@
+id: NUM-VOICE-000018
+name: Euler -- Signature Line
+type: VoiceLine
+status: CANON
+version: 1.0.0
+slug: euler-signature-line
+
+character:
+  id: NUM-CHR-000018
+
+approval_status: approved
+line_slot: true
+
+script: >
+  Everything connects, if you look closely enough.
+  The most elegant answer is usually hiding in plain sight.
+
+fallback_text: Everything connects, if you look closely enough.
+
+provenance:
+  source: generated
+  generator:
+  recorded_by:
+
+audio_path: ""
+
+notes: >
+  Proof-of-concept voice-line record for Euler, mirroring
+  Detective Derivative's own NUM-VOICE-000001 -- `approval_status:
+  approved` (script and provenance reviewed) but no audio file exists
+  yet. The Hero's "Hear" control reads `fallback_text` until real
+  audio is generated or recorded.

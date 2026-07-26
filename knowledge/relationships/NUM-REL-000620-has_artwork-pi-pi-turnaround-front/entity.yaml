@@ -1,0 +1,17 @@
+id: NUM-REL-000620
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000017
+  type: Character
+  name: Pi
+
+target:
+  id: NUM-ARTWORK-000022
+  type: Artwork
+  name: Pi -- Turnaround (Front)
+
+description: >
+  Pi's turnaround artwork record.

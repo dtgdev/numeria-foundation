@@ -1,0 +1,17 @@
+id: NUM-REL-000599
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000012
+  type: Character
+  name: Vector
+
+target:
+  id: NUM-VOICE-000012
+  type: VoiceLine
+  name: Vector -- Signature Line
+
+description: >
+  Vector's signature-line voice record.

@@ -37,6 +37,20 @@ creator:
 # Priority 3 -- Animation Canon (v0.44.0): performance/production
 # dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
 # by GenerateMissingAssetsStage.
+symbol: A single unmoving post, planted so firmly that everything else's motion is measured against it.
+
+visual_design: >
+  A solid, unhurried figure in plain, unchanging grey, standing
+  exactly where he was left -- the one fixed point everyone else
+  in Numeria measures their motion against.
+
+artwork_prompt: >
+  A calm, solidly built figure in plain unchanging grey
+  stone-toned clothing, standing perfectly still beside a
+  railing on a busy bridge, motion blurring around him while he
+  stays sharp and steady. Muted stone-grey palette, still and
+  grounded composition.
+
 catchphrases:
   - Some things hold still so you can measure what doesn't.
   - I am today what I was yesterday.
@@ -73,3 +87,19 @@ visual_effects:
   - A soft, steady glow that never flickers or dims.
   - Faint reference lines radiating outward, marking him as a fixed point.
   - Everything around him blurs slightly with motion while he stays perfectly crisp.
+
+# v0.61.0 -- "Character Voice Canon": structured voice identity, the
+# same convention Detective Derivative's own voice: block established.
+# signature_line reuses this character's own first catchphrase --
+# one canonical line, not a fresh one competing with it.
+voice:
+  archetype: unshakeable steady presence
+  age_impression: timeless, older
+  energy: still and grounded
+  pace: slow, deliberate, never rushed
+  warmth: reassuring
+  signature_line: I am today what I was yesterday.
+  pronunciation_notes: []
+  sample_script: >
+    I am today what I was yesterday.
+    Some things hold still so you can measure what doesn't.

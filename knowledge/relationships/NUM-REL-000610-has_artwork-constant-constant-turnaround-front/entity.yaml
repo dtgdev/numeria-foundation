@@ -1,0 +1,17 @@
+id: NUM-REL-000610
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000005
+  type: Character
+  name: Constant
+
+target:
+  id: NUM-ARTWORK-000012
+  type: Artwork
+  name: Constant -- Turnaround (Front)
+
+description: >
+  Constant's turnaround artwork record.

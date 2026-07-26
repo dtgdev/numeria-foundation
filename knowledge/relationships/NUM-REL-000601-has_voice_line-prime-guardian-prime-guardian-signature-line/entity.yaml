@@ -1,0 +1,17 @@
+id: NUM-REL-000601
+type: HAS_VOICE_LINE
+status: CANON
+version: 1.0.0
+
+source:
+  id: NUM-CHR-000014
+  type: Character
+  name: Prime Guardian
+
+target:
+  id: NUM-VOICE-000014
+  type: VoiceLine
+  name: Prime Guardian -- Signature Line
+
+description: >
+  Prime Guardian's signature-line voice record.
