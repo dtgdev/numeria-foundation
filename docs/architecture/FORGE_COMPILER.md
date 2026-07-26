@@ -103,7 +103,7 @@ Compile Reels                 (CompileReelsStage, v0.75.0 -- "Reel
                              reel.html and manifest.json (plus copied
                              artwork/voice assets) directly to
                              build/reels/<reel_id>/ -- see
-                             REEL_COMPOSITION_PIPELINE.md)
+                             REEL_COMPOSITION_PIPELINE.md. A separate, opt-in `forge reel export` CLI action -- not a pipeline stage -- can then compile that manifest into a publishable MP4; it deliberately does not run as part of `forge compile` since video encoding costs seconds, not milliseconds, unlike every other stage here. See REEL_EXPORT_PIPELINE.md, v0.76.0)
     |
     v
 Publish                     (PublishGeneratedAssetsStage writes those

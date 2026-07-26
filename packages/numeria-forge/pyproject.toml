@@ -47,7 +47,15 @@ where = ["src"]
 # _resolve_template_root). Without this, a real `pip install` /
 # built wheel would not include them, and forge compile would fail
 # to find templates outside a source checkout.
-numeria_forge = ["templates/**/*.j2"]
+#
+# v0.76.0: same reasoning applies to the bundled caption font
+# (reel/export.py's `_BUNDLED_FONT`) -- without an explicit glob here,
+# a real `pip install .` (the non-editable install this project's own
+# maintainer runs) would silently drop the .ttf/LICENSE.txt from the
+# installed package, and `forge reel export` would fail with a
+# confusing "bundled caption font not found" error on a machine that
+# never had a source checkout's assets/ directory to fall back on.
+numeria_forge = ["templates/**/*.j2", "reel/assets/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

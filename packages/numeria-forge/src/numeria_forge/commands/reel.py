@@ -15,6 +15,11 @@ diagnostics `compile` would enforce is the whole story.
     forge reel inspect   -- resolve_reel() + build_timeline() only, no
                              writes -- see every frame's real timing
                              before compiling
+    forge reel export    -- v0.76.0: compile an already-written
+                             manifest.json + assets/ into a publishable
+                             MP4 (ReelExporter). Never touches Canon --
+                             requires `forge reel compile` to have run
+                             first, and reads only what it wrote.
 """
 
 from __future__ import annotations
@@ -203,3 +208,113 @@ def inspect_command(
         console.print()
         console.print(f"[bold]{len(timeline.diagnostics)} diagnostic(s)[/bold]")
         _print_diagnostics(timeline.diagnostics)
+
+
+# --------------------------------------------------------------- export
+
+
+@reel_app.command("export")
+def export_command(
+    reel_id: str = typer.Argument(..., help="The Reel id, e.g. NUM-REEL-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    reels_root: Path = typer.Option(
+        None,
+        "--reels-root",
+        help=(
+            "Root containing <reel_id>/manifest.json -- the same "
+            "directory `forge reel compile --output` wrote to. "
+            "Defaults to <knowledge_root>/../build/reels."
+        ),
+    ),
+    output: Path = typer.Option(
+        None,
+        "--output",
+        help="MP4 destination. Defaults to <reels-root>/<reel_id>/<reel_id>.mp4.",
+    ),
+    width: int = typer.Option(None, "--width", help="Output width in pixels."),
+    height: int = typer.Option(None, "--height", help="Output height in pixels."),
+    fps: int = typer.Option(None, "--fps", help="Output frame rate."),
+    crf: int = typer.Option(None, "--crf", help="libx264 constant rate factor (lower = higher quality)."),
+    transition: float = typer.Option(
+        None, "--transition", help="Crossfade duration in seconds between adjacent frames."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Compile an already-written Reel manifest (`manifest.json` +
+    `assets/`, produced by `forge reel compile`) into a publishable
+    MP4 -- still-image frames, narration audio, burned-in captions,
+    and crossfade transitions, encoded deterministically via ffmpeg.
+
+    This is the ReelExporter step of the v0.76.0 chain:
+
+        Canon -> CompileReelsStage -> canonical Reel manifest -> ReelExporter -> MP4
+
+    It never resolves the Book graph: it reads only the manifest and
+    asset files `forge reel compile` already wrote to disk. Run that
+    command first if `manifest.json` does not exist yet.
+    """
+
+    import json as json_module
+
+    from numeria_forge.reel.export import ExportConfig, ReelExportError, export_reel_mp4
+
+    knowledge_root = _knowledge_root(path)
+    default_reels_root = knowledge_root.parent / "build" / "reels"
+    reel_dir = (reels_root if reels_root is not None else default_reels_root) / reel_id
+    manifest_path = reel_dir / "manifest.json"
+
+    if not manifest_path.is_file():
+        console.print(
+            f"[bold red]Error:[/bold red] no manifest found at {manifest_path} -- "
+            f"run `forge reel compile {reel_id}` first"
+        )
+        raise typer.Exit(code=1)
+
+    manifest = json_module.loads(manifest_path.read_text())
+
+    config_overrides = {}
+    if width is not None:
+        config_overrides["width"] = width
+    if height is not None:
+        config_overrides["height"] = height
+    if fps is not None:
+        config_overrides["fps"] = fps
+    if crf is not None:
+        config_overrides["crf"] = crf
+    if transition is not None:
+        config_overrides["transition_s"] = transition
+    config = ExportConfig(**config_overrides)
+
+    output_path = output if output is not None else reel_dir / f"{reel_id}.mp4"
+
+    try:
+        result = export_reel_mp4(
+            manifest, assets_root=reel_dir, output_path=output_path, config=config
+        )
+    except ReelExportError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "reel_id": result.reel_id,
+                "output_path": str(result.output_path),
+                "frame_count": result.frame_count,
+                "duration_seconds": result.duration_seconds,
+                "file_size_bytes": result.file_size_bytes,
+                "diagnostics": [_diagnostic_dict(d) for d in result.diagnostics],
+            }
+        )
+        return
+
+    console.print(
+        f"[bold green]Exported[/bold green] {result.reel_id} -- "
+        f"{result.frame_count} frame(s), {result.duration_seconds:.1f}s, "
+        f"{result.file_size_bytes / 1_000_000:.1f} MB -> {result.output_path}"
+    )
+
+    if result.diagnostics:
+        console.print()
+        console.print(f"[bold]{len(result.diagnostics)} diagnostic(s)[/bold]")
+        _print_diagnostics(result.diagnostics)
