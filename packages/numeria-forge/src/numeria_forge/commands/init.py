@@ -80,7 +80,7 @@ foundation:
 
 knowledge_root: knowledge
 
-workspaces: []
+package_workspaces: []
 """
 
 

@@ -1,18 +1,25 @@
+"""Load a Numeria Forge build workspace from workspace.yaml.
+
+v0.78.0 -- "Workspace Foundation": renamed from `WorkspaceLoader`
+(see `domain/build_workspaces/models.py`'s `BuildWorkspace` docstring
+for why). The `workspace.yaml` file format itself is unchanged.
+"""
+
 from pathlib import Path
 
 import yaml
 
-from numeria_forge.domain.workspaces import (
-    Workspace,
-    WorkspaceMetadata,
-    WorkspacePackage,
+from numeria_forge.domain.build_workspaces import (
+    BuildWorkspace,
+    BuildWorkspaceMetadata,
+    BuildWorkspacePackage,
 )
 
 
-class WorkspaceLoader:
-    """Load a Numeria Forge workspace from workspace.yaml."""
+class BuildWorkspaceLoader:
+    """Load a Numeria Forge build workspace from workspace.yaml."""
 
-    def load(self, workspace_root: Path) -> Workspace:
+    def load(self, workspace_root: Path) -> BuildWorkspace:
         workspace_file = workspace_root / "workspace.yaml"
 
         if not workspace_file.exists():
@@ -24,13 +31,13 @@ class WorkspaceLoader:
 
         workspace_data = data["workspace"]
 
-        metadata = WorkspaceMetadata(
+        metadata = BuildWorkspaceMetadata(
             id=workspace_data["id"],
             name=workspace_data["name"],
             version=workspace_data["version"],
         )
 
-        packages: list[WorkspacePackage] = []
+        packages: list[BuildWorkspacePackage] = []
 
         for pattern in data.get("packages", []):
             matches = sorted(workspace_root.glob(pattern))
@@ -52,14 +59,14 @@ class WorkspaceLoader:
                     )
 
                 packages.append(
-                    WorkspacePackage(
+                    BuildWorkspacePackage(
                         path=package_directory.relative_to(
                             workspace_root
                         )
                     )
                 )
 
-        return Workspace(
+        return BuildWorkspace(
             root_directory=workspace_root,
             metadata=metadata,
             packages=tuple(packages),

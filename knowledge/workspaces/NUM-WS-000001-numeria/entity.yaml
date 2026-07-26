@@ -1,0 +1,10 @@
+id: NUM-WS-000001
+name: Numeria
+type: Workspace
+status: CANON
+version: 1.0.0
+slug: numeria
+owner_id: dtgdev@gmail.com
+description: The default Workspace, created during the v0.78.0 "Workspace Foundation"
+  migration so every pre-existing Canon entity has a home in the new Workspace ->
+  Project -> Canon hierarchy without any of it needing to move or change.

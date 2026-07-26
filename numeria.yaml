@@ -10,6 +10,9 @@ foundation:
 knowledge_root: knowledge
 
 # Directories scanned for Forge packages (anything containing a
-# manifest.yaml) for the Generation and Publishing Engines.
-workspaces:
+# manifest.yaml) for the Generation and Publishing Engines. Renamed
+# from `workspaces:` in v0.78.0 ("Workspace Foundation") to free up
+# the unqualified term "workspace" for the new multi-tenant Canon
+# entity type -- see docs/architecture/WORKSPACE_FOUNDATION.md.
+package_workspaces:
   - packages/numeria-forge

@@ -2,7 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from numeria_forge.infrastructure.workspace_loader import WorkspaceLoader
+from numeria_forge.infrastructure.build_workspace_loader import (
+    BuildWorkspaceLoader,
+)
 
 
 def create_package(
@@ -18,7 +20,7 @@ def create_package(
     )
 
 
-def test_workspace_loader_supports_glob_patterns(
+def test_build_workspace_loader_supports_glob_patterns(
     tmp_path: Path,
 ) -> None:
     create_package(
@@ -46,7 +48,7 @@ packages:
         encoding="utf-8",
     )
 
-    workspace = WorkspaceLoader().load(tmp_path)
+    workspace = BuildWorkspaceLoader().load(tmp_path)
 
     assert tuple(
         package.name
@@ -57,7 +59,7 @@ packages:
     )
 
 
-def test_workspace_loader_rejects_missing_glob_matches(
+def test_build_workspace_loader_rejects_missing_glob_matches(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "workspace.yaml").write_text(
@@ -76,4 +78,4 @@ packages:
     )
 
     with pytest.raises(FileNotFoundError):
-        WorkspaceLoader().load(tmp_path)
+        BuildWorkspaceLoader().load(tmp_path)

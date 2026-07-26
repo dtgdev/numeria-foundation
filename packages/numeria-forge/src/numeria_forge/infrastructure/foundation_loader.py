@@ -57,8 +57,9 @@ class FoundationLoader:
 
         knowledge_root = root / data.get("knowledge_root", "knowledge")
 
-        workspaces = tuple(
-            root / workspace for workspace in data.get("workspaces", [])
+        package_workspaces = tuple(
+            root / workspace
+            for workspace in data.get("package_workspaces", [])
         )
 
         publishing = self._parse_publishing(data, root, manifest_path)
@@ -67,7 +68,7 @@ class FoundationLoader:
             root_directory=root,
             metadata=metadata,
             knowledge_root=knowledge_root,
-            workspaces=workspaces,
+            package_workspaces=package_workspaces,
             publishing=publishing,
             schema_version=str(data.get("schema_version", "1.0")),
         )

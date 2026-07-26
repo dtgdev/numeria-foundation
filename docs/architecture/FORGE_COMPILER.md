@@ -9,9 +9,12 @@ compilation actually runs, as of v0.17.0 ("Knowledge Graph").
 
 At the root of a Foundation sits `numeria.yaml`: schema version, a
 `foundation` block (id, name, version), a `knowledge_root` (normally
-`knowledge/`), and a list of `workspaces` (package directories the
-compiler should also process). `FoundationLoader` reads this file into
-a `FoundationManifest`.
+`knowledge/`), and a list of `package_workspaces` (package directories
+the compiler should also process -- renamed from `workspaces:` in
+v0.78.0 "Workspace Foundation" to free up the unqualified term
+"workspace" for the new multi-tenant Canon entity type, see
+WORKSPACE_FOUNDATION.md). `FoundationLoader` reads this file into a
+`FoundationManifest`.
 
 `FoundationCompiler.compile(foundation_root)` is the top-level entry
 point:
@@ -20,7 +23,7 @@ point:
 numeria.yaml
     |
     v
-Project Discovery         (FoundationLoader: manifest + workspaces)
+Project Discovery         (FoundationLoader: manifest + package_workspaces)
     |
     v
 Load Canon                 (LoadCanonStage)
@@ -237,7 +240,8 @@ Concretely, `FoundationCompiler.compile` does this:
     from planning and execution is folded into `context.diagnostics`
     alongside every other stage's findings. See
     `MULTI_PACKAGE_PUBLISHING.md` for the full design.
-14. Walk every workspace listed in `numeria.yaml`, and for each
+14. Walk every package workspace listed in `numeria.yaml`'s
+    `package_workspaces:`, and for each
     `manifest.yaml` found, run a per-package `Compiler` with
     `LoadManifestStage`, `RegisterBuiltinArtifactsStage`,
     `RenderTemplatesStage`, and `PublishArtifactsStage` (writing

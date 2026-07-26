@@ -54,7 +54,7 @@ foundation:
 
 knowledge_root: knowledge
 
-workspaces:
+package_workspaces:
 {workspace_lines}
 """.strip(),
         encoding="utf-8",

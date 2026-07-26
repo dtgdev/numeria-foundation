@@ -46,13 +46,14 @@ class FoundationManifest:
 
     This is the single source of truth referenced at the top of the
     architecture diagram: it tells the Forge Compiler where the knowledge
-    base (canon) lives and which workspaces contain compilable packages.
+    base (canon) lives and which package workspaces contain compilable
+    packages.
     """
 
     root_directory: Path
     metadata: FoundationMetadata
     knowledge_root: Path
-    workspaces: tuple[Path, ...]
+    package_workspaces: tuple[Path, ...]
     publishing: PublishingManifest = field(
         default_factory=lambda: PublishingManifest(
             output_root=Path("build/packages"), packages=()

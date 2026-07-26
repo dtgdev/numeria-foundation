@@ -6,10 +6,10 @@ from numeria_forge.compiler.stages import (
     RegisterBuiltinArtifactsStage,
     RenderTemplatesStage,
 )
-from numeria_forge.infrastructure.workspace_loader import (
-    WorkspaceLoader,
+from numeria_forge.infrastructure.build_workspace_loader import (
+    BuildWorkspaceLoader,
 )
-from numeria_forge.workspace import WorkspaceCompiler
+from numeria_forge.build_workspace import BuildWorkspaceCompiler
 
 
 def create_package(
@@ -69,7 +69,7 @@ packages:
 
 
 def build_workspace(tmp_path: Path):
-    workspace = WorkspaceLoader().load(tmp_path)
+    workspace = BuildWorkspaceLoader().load(tmp_path)
 
     template_root = (
         Path(__file__).resolve().parents[2]
@@ -84,7 +84,7 @@ def build_workspace(tmp_path: Path):
         ]
     )
 
-    result = WorkspaceCompiler(
+    result = BuildWorkspaceCompiler(
         compiler
     ).compile(workspace)
 

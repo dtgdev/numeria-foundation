@@ -430,7 +430,7 @@ class FoundationCompiler:
                 ]
             )
 
-            for workspace_root in manifest.workspaces:
+            for workspace_root in manifest.package_workspaces:
                 if not workspace_root.is_dir():
                     continue
 

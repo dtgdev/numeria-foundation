@@ -118,6 +118,29 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # copied" rule Narrated Reel (v0.73.0) established for narration
     # text. See docs/architecture/REEL_COMPOSITION_PIPELINE.md.
     "Reel": "NUM-REEL",
+    # v0.78.0 -- "Workspace Foundation": the platform/organizational
+    # tenancy layer that everything else in this Canon (Characters,
+    # Books, Lessons, Reels, ...) will eventually live inside --
+    # `Workspace -> Project -> Canon`, replacing today's flat
+    # `Studio -> Canon`. Deliberately NOT the same concept as the
+    # pre-existing, unrelated `numeria_forge.domain.build_workspaces.
+    # BuildWorkspace` (a monorepo directory of `manifest.yaml`
+    # packages for the Multi-Package Publishing system, v0.23.0,
+    # renamed from the bare `Workspace` in this same v0.78.0 release
+    # specifically to free up this name) -- see
+    # docs/architecture/WORKSPACE_FOUNDATION.md. A Workspace owns zero
+    # or more Projects (`Project.workspace` below); it does not itself
+    # point at any Canon content.
+    "Workspace": "NUM-WS",
+    # v0.78.0 -- "Workspace Foundation": a Project lives inside exactly
+    # one Workspace (`workspace: {id: ...}`, required below) and is the
+    # unit every other entity can optionally scope itself to via an
+    # opt-in `project: {id: ...}` field (see WORKSPACE_FOUNDATION.md's
+    # "global vs. project-local Canon" resolution rule implemented by
+    # `KnowledgeQuery.in_project()`). An entity with no `project` field
+    # is global Canon, visible to every Project -- the default, and the
+    # state of every entity that existed before v0.78.0, unchanged.
+    "Project": "NUM-PROJ",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -402,6 +425,42 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "slug",
         "template",
         "regions",
+    ),
+    # v0.78.0 -- "Workspace Foundation". Brand-new type, so (same
+    # convention as every other brand-new type above) it requires
+    # `slug` from day one. `owner_id` is deliberately a plain string,
+    # not a `{id: ...}` pointer to some `User`/`Account` entity --
+    # there is no user/identity Canon type yet (real multi-user
+    # auth/ownership enforcement is explicitly out of scope for
+    # v0.78.0 and deferred to the planned v0.80 "Permissions"
+    # release); this release assumes a single implicit owner and
+    # records who that is as plain text.
+    "Workspace": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "owner_id",
+    ),
+    # v0.78.0 -- "Workspace Foundation". Brand-new type, requires
+    # `slug` from day one, same convention as Workspace above.
+    # `workspace` is the one required pointer -- the same lightweight
+    # `{id: ...}` shape Reel's `book` field uses -- since a Project's
+    # only structural requirement is "belongs to exactly one
+    # Workspace." `CrossReferenceIntegrityValidator` (v0.33.0, fully
+    # generic over `PREFIX_BY_TYPE`) automatically enforces that this
+    # pointer resolves to a real `Workspace` entity with no new
+    # validator code needed -- see WORKSPACE_FOUNDATION.md.
+    "Project": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "workspace",
     ),
 }
 

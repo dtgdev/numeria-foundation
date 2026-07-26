@@ -42,7 +42,7 @@ foundation:
   version: "0.1.0"
 
 knowledge_root: knowledge
-workspaces: []
+package_workspaces: []
 
 publishing:
   output_root: build/packages

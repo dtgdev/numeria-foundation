@@ -4,8 +4,13 @@ from numeria_forge.compiler.context import CompilerContext
 
 
 @dataclass(frozen=True)
-class WorkspaceBuildResult:
-    """Result of compiling an entire workspace."""
+class BuildWorkspaceResult:
+    """Result of compiling every package in a build workspace.
+
+    v0.78.0 -- "Workspace Foundation": renamed from `WorkspaceBuildResult`
+    (see `domain/build_workspaces/models.py`'s `BuildWorkspace` docstring
+    for why).
+    """
 
     package_results: tuple[CompilerContext, ...]
 

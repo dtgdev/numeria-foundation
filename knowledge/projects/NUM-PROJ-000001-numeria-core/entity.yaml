@@ -1,0 +1,11 @@
+id: NUM-PROJ-000001
+name: Numeria Core
+type: Project
+status: CANON
+version: 1.0.0
+slug: numeria-core
+workspace:
+  id: NUM-WS-000001
+description: The default Project inside the default Workspace, created during the
+  v0.78.0 migration. Every entity that existed before v0.78.0 remains global Canon
+  (no `project` field) rather than being retroactively scoped here -- see docs/architecture/WORKSPACE_FOUNDATION.md.

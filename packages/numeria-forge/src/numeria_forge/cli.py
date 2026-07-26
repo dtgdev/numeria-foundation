@@ -11,8 +11,10 @@ from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
+from numeria_forge.commands.project import project_app
 from numeria_forge.commands.reel import reel_app
 from numeria_forge.commands.voice import voice_app
+from numeria_forge.commands.workspace import workspace_app
 
 console = Console()
 
@@ -66,6 +68,16 @@ app.add_typer(
     reel_app,
     name="reel",
     help="Compile and inspect governed Reels -- timed Book playback (v0.75.0).",
+)
+app.add_typer(
+    workspace_app,
+    name="workspace",
+    help="Create and list Workspaces -- Canon tenancy roots (v0.78.0).",
+)
+app.add_typer(
+    project_app,
+    name="project",
+    help="Create and list Projects, scoped inside a Workspace (v0.78.0).",
 )
 
 

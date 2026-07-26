@@ -43,7 +43,7 @@ foundation:
 
 knowledge_root: knowledge
 
-workspaces: []
+package_workspaces: []
 """.strip(),
         encoding="utf-8",
     )

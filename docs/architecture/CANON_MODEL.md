@@ -64,7 +64,10 @@ rule; both disagreed with each other and were both missing `Region` and
 
 - `PREFIX_BY_TYPE` — required ID prefix per entity type (`Character` ->
   `NUM-CHR`, `Concept` -> `NUM-CON`, `World` -> `NUM-WLD`, `Realm` ->
-  `NUM-RLM`, and eleven others).
+  `NUM-RLM`, and the rest -- including `Workspace` (`NUM-WS`) and
+  `Project` (`NUM-PROJ`), the v0.78.0 "Workspace Foundation" tenancy
+  layer everything else optionally scopes itself to -- see
+  `WORKSPACE_FOUNDATION.md`).
 - `RELATIONSHIPS_DIRECTORY_NAME` (`"relationships"`) and
   `RELATIONSHIP_PREFIX` (`NUM-REL`) — every relationship entity, of any
   relationship `type` (`FEATURES_CHARACTER`, `REQUIRES`, ...), lives

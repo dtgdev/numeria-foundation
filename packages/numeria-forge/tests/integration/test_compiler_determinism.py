@@ -106,7 +106,7 @@ foundation:
 
 knowledge_root: knowledge
 
-workspaces:
+package_workspaces:
   - packages/example
 """.strip(),
         encoding="utf-8",

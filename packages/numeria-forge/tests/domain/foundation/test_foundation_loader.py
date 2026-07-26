@@ -17,7 +17,7 @@ foundation:
 
 knowledge_root: knowledge
 
-workspaces:
+package_workspaces:
   - packages/numeria-forge
 """.strip(),
         encoding="utf-8",
@@ -28,7 +28,7 @@ workspaces:
     assert manifest.metadata.id == "numeria-foundation"
     assert manifest.metadata.name == "Numeria Foundation"
     assert manifest.knowledge_root == tmp_path / "knowledge"
-    assert manifest.workspaces == (tmp_path / "packages/numeria-forge",)
+    assert manifest.package_workspaces == (tmp_path / "packages/numeria-forge",)
 
 
 def test_missing_manifest_raises(tmp_path: Path) -> None:
@@ -66,7 +66,7 @@ foundation:
   version: "0.1.0"
 
 knowledge_root: knowledge
-workspaces: []
+package_workspaces: []
 """.strip(),
         encoding="utf-8",
     )
@@ -89,7 +89,7 @@ foundation:
   version: "0.1.0"
 
 knowledge_root: knowledge
-workspaces: []
+package_workspaces: []
 
 publishing:
   output_root: build/packages
@@ -146,7 +146,7 @@ foundation:
   name: X
   version: "0.1.0"
 knowledge_root: knowledge
-workspaces: []
+package_workspaces: []
 publishing:
   packages:
     broken:
@@ -170,7 +170,7 @@ foundation:
   name: X
   version: "0.1.0"
 knowledge_root: knowledge
-workspaces: []
+package_workspaces: []
 publishing: "not-a-mapping"
 """.strip(),
         encoding="utf-8",

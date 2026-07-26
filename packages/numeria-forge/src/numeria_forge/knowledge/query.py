@@ -82,6 +82,87 @@ class KnowledgeQuery:
 
         return self.canon.non_relationships()
 
+    def workspaces(self) -> tuple[CanonEntity, ...]:
+        """Every Workspace entity in the Canon (v0.78.0 -- "Workspace
+        Foundation"). A thin passthrough to `entities_of_type`, kept as
+        its own named method for the same reason `non_relationships`
+        is: callers reaching for "every Workspace" get one obvious
+        place to ask, instead of reimplementing
+        `entities_of_type("Workspace")` at every call site.
+        """
+
+        return self.entities_of_type("Workspace")
+
+    def projects(self) -> tuple[CanonEntity, ...]:
+        """Every Project entity in the Canon (v0.78.0), regardless of
+        which Workspace it belongs to. See `projects_in_workspace` to
+        scope to one Workspace.
+        """
+
+        return self.entities_of_type("Project")
+
+    def projects_in_workspace(
+        self, workspace_id: str
+    ) -> tuple[CanonEntity, ...]:
+        """Every Project whose `workspace.id` points at `workspace_id`
+        (v0.78.0), sorted by id -- matches this module's existing
+        deterministic-traversal convention (see this module's
+        docstring).
+        """
+
+        return tuple(
+            sorted(
+                (
+                    project
+                    for project in self.projects()
+                    if self._pointer_id(project.get("workspace"))
+                    == workspace_id
+                ),
+                key=lambda entity: entity.id,
+            )
+        )
+
+    def in_project(self, project_id: str) -> tuple[CanonEntity, ...]:
+        """Every non-relationship entity *visible* to one Project
+        (v0.78.0 -- "Workspace Foundation"): global Canon (any entity
+        with no `project` field at all -- the state of every entity
+        that existed before v0.78.0, and the default for anything
+        authored after it) plus entities explicitly scoped to this
+        Project via an opt-in `project: {id: ...}` field.
+
+        This is the "global vs. project-local Canon" resolution rule
+        from `docs/architecture/WORKSPACE_FOUNDATION.md`: a Project
+        never needs its own copy of the shared Numeria characters,
+        concepts, books, etc. -- it sees them automatically -- and can
+        additionally hold entities nothing else can see by tagging
+        them with its own id. Deliberately scoped to non-relationship
+        entities only; relationship-entity scoping (does a
+        project-local relationship between two global entities make
+        sense, and if so what does it mean) is left for the future
+        Project References work this release explicitly defers to,
+        rather than guessed at here. Deterministic, sorted by id,
+        matching this module's existing convention.
+
+        Not wired into `FoundationCompiler`'s default compile pipeline
+        as of v0.78.0 -- every existing compile still sees the full,
+        unscoped Canon exactly as before this method existed. This is
+        a query primitive for callers (a future Studio project view,
+        `forge project` CLI commands, or a later compiler stage) to
+        opt into, not a behavior change applied automatically to
+        anything that already exists.
+        """
+
+        return tuple(
+            sorted(
+                (
+                    entity
+                    for entity in self.non_relationships()
+                    if self._project_scope_id(entity) in (None, project_id)
+                ),
+                key=lambda entity: entity.id,
+            )
+        )
+
     def related(
         self,
         entity_id: str,
@@ -410,3 +491,30 @@ class KnowledgeQuery:
     @staticmethod
     def _neighbor_id(edge, direction):
         return edge.target_id if direction == "outgoing" else edge.source_id
+
+    @staticmethod
+    def _pointer_id(value: object) -> str | None:
+        """The `id` out of a `{id: ...}`-shaped pointer field (v0.78.0
+        -- "Workspace Foundation"), or None if `value` isn't shaped
+        like one. Shared by `projects_in_workspace` and
+        `_project_scope_id` below; deliberately permissive (just
+        checks for a string `id` key, not a matching `type`) since
+        this Canon's pointer convention is inconsistent about whether
+        `type` is present (compare Reel's `book: {id: ...}` with
+        relationship `source`/`target`'s `{id, type}`).
+        """
+
+        if isinstance(value, dict):
+            pointer_id = value.get("id")
+            if isinstance(pointer_id, str):
+                return pointer_id
+
+        return None
+
+    @classmethod
+    def _project_scope_id(cls, entity: CanonEntity) -> str | None:
+        """The Project id `entity` is scoped to via its optional
+        `project: {id: ...}` field (v0.78.0), or None if it carries no
+        such field -- i.e. it's global Canon, visible everywhere."""
+
+        return cls._pointer_id(entity.get("project"))

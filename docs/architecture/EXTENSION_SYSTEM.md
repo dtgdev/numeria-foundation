@@ -239,7 +239,8 @@ otherwise unchanged by that version.
 - **The legacy six `HookPoint`s remain unwired.** The per-`manifest.yaml`
   pipeline (`LoadManifestStage`/`RegisterBuiltinArtifactsStage`/
   `RenderTemplatesStage`/`PublishArtifactsStage`, run once per package
-  inside `FoundationCompiler.compile()`'s workspace loop) still never
+  inside `FoundationCompiler.compile()`'s package-workspace loop) still
+  never
   calls `CompilerHookRegistry.run()`. Wiring those in is a smaller,
   separate design question -- that pipeline runs N times per compile
   (once per `manifest.yaml`), so "which compile's hooks fire, and with
