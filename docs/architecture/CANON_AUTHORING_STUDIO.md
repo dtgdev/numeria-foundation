@@ -203,6 +203,58 @@ approved, and published against the live Canon
 redesigned card grid has three genuinely different-looking takes to
 render rather than two visually-identical pre-fix ones.
 
+## v0.69.0 -- Artwork Studio polish pass
+
+Follow-up user feedback on the v0.68.0 redesign rated it "A" from a
+product-design perspective and named four items as ready-now polish
+(deferring hover-preview and a real Compare workflow to a later
+release, since those are new interaction patterns rather than layout
+fixes):
+
+- **A much larger hero image** -- the user's own "biggest
+  recommendation." `.artwork-authoring-hero-image`'s cap went from
+  360px to 720px, closer to the Figma/Midjourney/Firefly scale they
+  asked for and consistent with the detail pane's own real width
+  (`.artwork-studio-detail` is `minmax(0, 1fr)`, not a fixed narrow
+  column).
+- **One unmistakable LIVE indicator** -- "you should never wonder
+  which artwork the compiler will publish." The previous hero badges
+  had two overlapping ways of saying "published" (`Published / Live`
+  and `v2 Published`); both are now one `★ LIVE -- v{n}` badge with
+  a stronger visual treatment (border + glow, not just a tone color)
+  on both the hero and each take card.
+- **A fuller provenance line** -- `formatProvenance()` now includes
+  the take's real dimensions and format (`256×256 · PNG`), pulled
+  from `take.image`, which the backend already sent -- no schema
+  change needed. A per-take render-time figure was explicitly *not*
+  added: nothing in the pipeline tracks it, and fabricating one would
+  violate this project's own "prove it for real" discipline.
+- **Consistent semantic badge colors** -- adopted the user's own
+  scheme (green=Published/LIVE, yellow=Approved, blue=Generated/draft,
+  red=Rejected). This is a real reassignment, not just a new color:
+  v0.65.0-v0.68.0 used green for `approved` and blue for `Published`;
+  now green is reserved exclusively for the one take that's actually
+  live, and `statusTone()` gained a matching `statusLabel()` helper so
+  a `draft` take reads as "Generated" rather than the raw internal
+  enum value. Portrait Slot (a flag, not a status) moved off blue --
+  now `creative` (violet) -- so it doesn't collide with the 4-color
+  status scheme.
+
+CSS/JSX-only changes -- no backend, pipeline, or schema touched this
+round. Verified: `npx tsc -b` clean; every `className` in
+`ArtworkAuthoringPanel.tsx` cross-checked against
+`ArtworkAuthoringPanel.css` in both directions.
+
+Deferred to a later release per the user's own scoping choice: an
+independently-scrolling Generation History region (matters once a
+slot accumulates many takes -- today's real data only has 3), hover-
+to-preview on a take card, and a real Compare (split/swipe/fade)
+workflow. The "reusable studio shell" (Hero / Actions / Metadata /
+History / Inspector) the user described as a longer-term vision for
+every creative asset type (Voice, Animation, Story illustrations, ...)
+remains a real architectural direction worth pursuing, not something
+this narrowly-scoped polish pass attempted.
+
 ## What this deliberately doesn't do
 
 - No shared generic entity editor across every Canon type -- the user

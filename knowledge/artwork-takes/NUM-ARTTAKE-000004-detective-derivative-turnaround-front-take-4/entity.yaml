@@ -1,0 +1,37 @@
+id: NUM-ARTTAKE-000004
+name: Detective Derivative -- Turnaround (Front) -- Take 000004 (attempt 4)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: detective-derivative-turnaround-front-take-4
+artwork:
+  id: NUM-ARTWORK-000001
+approval_status: draft
+published: false
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T13:23:33Z'
+  attempt_number: 4
+  prompt: Detective Derivative. A confident detective character in a graph-paper-patterned
+    coat, magnifying glass raised over a glowing curve that straightens into a slope
+    line under the lens. Muted blues and chalk-white, noir-mystery lighting, dynamic
+    mid- stride pose. full front-facing turnaround, neutral standing pose, plain background.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - artwork_prompt
+  generation_params:
+    seed: 4
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1125
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: ''

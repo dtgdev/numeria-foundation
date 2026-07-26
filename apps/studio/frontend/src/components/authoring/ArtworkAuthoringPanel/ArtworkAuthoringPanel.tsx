@@ -31,10 +31,26 @@ interface ArtworkAuthoringPanelProps {
   onCreatedVersion: (newArtworkId: string) => void;
 }
 
+/** v0.69.0 -- "Artwork Studio Polish". Aligned to the user's own
+ * requested semantic scheme (green=Published/LIVE, yellow=Approved,
+ * blue=Generated/draft, red=Rejected) so the gallery reads at a
+ * glance. Note this reassigns what v0.65.0-v0.68.0 used: `approved`
+ * was `success`(green) before -- now `warning`(yellow), reserving
+ * green exclusively for the one take that's actually live. */
 function statusTone(status: string): BadgeTone {
-  if (status === "approved") return "success";
+  if (status === "approved") return "warning";
   if (status === "rejected") return "danger";
-  return "warning";
+  return "brand";
+}
+
+/** Human-readable label for an approval_status value -- "draft" reads
+ * as "Generated" in the UI (a take that exists but hasn't been
+ * reviewed yet), matching the user's own vocabulary for the status. */
+function statusLabel(status: string): string {
+  if (status === "draft") return "Generated";
+  if (status === "approved") return "Approved";
+  if (status === "rejected") return "Rejected";
+  return status;
 }
 
 /** `v1`, `v2`, ... -- a take's position (1-indexed) in its Artwork
@@ -69,12 +85,16 @@ function formatProvenance(take: ArtworkTakeSummary): string {
     (generation.generation_params as Record<string, unknown> | undefined) ?? {};
   const seed = generationParams.seed;
 
+  const { width, height, format } = take.image;
+
   const segments: string[] = [];
 
   if (providerId) {
     segments.push(providerVersion ? `${providerId} v${providerVersion}` : providerId);
   }
 
+  if (width && height) segments.push(`${width}\u00d7${height}`);
+  if (format) segments.push(format.toUpperCase());
   if (requestedAt) segments.push(requestedAt);
   if (seed !== undefined && seed !== null) segments.push(`seed ${String(seed)}`);
   if (promptVersion) segments.push(`prompt v${promptVersion}`);
@@ -364,15 +384,14 @@ export default function ArtworkAuthoringPanel({
 
         <div className="artwork-authoring-hero-badges">
           <Badge tone={statusTone(detail.approval_status)}>
-            {detail.approval_status}
+            {statusLabel(detail.approval_status)}
           </Badge>
-          {(detail.published_take_id || detail.approval_status === "approved") && (
-            <Badge tone="success">Published / Live</Badge>
-          )}
-          {detail.portrait_slot && <Badge tone="brand">Portrait Slot</Badge>}
           {publishedVersionLabel && (
-            <Badge tone="neutral">{publishedVersionLabel} Published</Badge>
+            <Badge tone="success" className="artwork-authoring-live-badge">
+              ★ LIVE — {publishedVersionLabel}
+            </Badge>
           )}
+          {detail.portrait_slot && <Badge tone="creative">Portrait Slot</Badge>}
         </div>
 
         <div className="artwork-authoring-hero-actions">
@@ -503,9 +522,13 @@ export default function ArtworkAuthoringPanel({
                 <strong>{takeVersionLabel(index)}</strong>
                 <div className="artwork-authoring-take-card-badges">
                   <Badge tone={statusTone(take.approval_status)}>
-                    {take.approval_status}
+                    {statusLabel(take.approval_status)}
                   </Badge>
-                  {take.published && <Badge tone="brand">Published</Badge>}
+                  {take.published && (
+                    <Badge tone="success" className="artwork-authoring-live-badge">
+                      ★ LIVE
+                    </Badge>
+                  )}
                 </div>
               </div>
 

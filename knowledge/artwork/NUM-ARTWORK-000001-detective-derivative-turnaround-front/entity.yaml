@@ -4,16 +4,18 @@ type: Artwork
 status: CANON
 version: 1.0.0
 slug: detective-derivative-turnaround-front
-
 character:
   id: NUM-CHR-000001
-
 category: turnaround
 approval_status: approved
-portrait_slot: true
+portrait_slot: false
+source_prompt: 'A confident detective character in a graph-paper-patterned coat, magnifying
+  glass raised over a glowing curve that straightens into a slope line under the lens. Muted
+  blues and chalk-white, noir-mystery lighting, dynamic mid-stride pose. Full front-facing
+  turnaround, neutral standing pose, plain background.
 
-source_prompt: >
-  A confident detective character in a graph-paper-patterned coat, magnifying glass raised over a glowing curve that straightens into a slope line under the lens. Muted blues and chalk-white, noir-mystery lighting, dynamic mid-stride pose. Full front-facing turnaround, neutral standing pose, plain background.
+  '
+notes: 'Front turnaround, approved as the character''s live portrait -- the clearest single
+  reference for how Detective Derivative reads at a glance.
 
-notes: >
-  Front turnaround, approved as the character's live portrait -- the clearest single reference for how Detective Derivative reads at a glance.
+  '

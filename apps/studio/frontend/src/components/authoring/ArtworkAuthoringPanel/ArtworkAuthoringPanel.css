@@ -39,9 +39,15 @@
 }
 
 .artwork-authoring-hero-image {
+  /* v0.69.0 -- "Artwork Studio Polish". User's own biggest single
+     recommendation: "allocate almost the entire center pane" to the
+     hero image, Figma/Midjourney/Firefly scale rather than a small
+     framed thumbnail. 720px caps it on very wide panels while still
+     filling the realistic detail-pane width (`.artwork-studio-detail`
+     is `minmax(0, 1fr)`, typically 600-900px+ on desktop). */
   width: 100%;
-  max-width: 360px;
-  max-height: 360px;
+  max-width: 720px;
+  max-height: 720px;
   object-fit: contain;
   border-radius: var(--numeria-radius-md, 8px);
   border: 1px solid var(--numeria-border, #d8dce3);
@@ -54,8 +60,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  max-width: 360px;
-  min-height: 220px;
+  max-width: 720px;
+  min-height: 420px;
   border-radius: var(--numeria-radius-md, 8px);
   border: 1px dashed var(--numeria-border, #d8dce3);
   color: var(--numeria-text-muted, #6b7280);
@@ -72,6 +78,18 @@
   gap: var(--numeria-space-2, 8px);
   flex-wrap: wrap;
   justify-content: center;
+}
+
+/* v0.69.0 -- a single unmistakable indicator for whichever take is
+   actually live (what the compiler will publish) -- "you should never
+   wonder which artwork the compiler will publish," per feedback. The
+   badge's own `success`(green) tone already carries the semantic
+   meaning; this adds a stronger visual weight (border + glow) on top
+   so it doesn't just look like one more status pill among several. */
+.artwork-authoring-live-badge {
+  border: 1px solid var(--numeria-success-text, #1a7f37);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--numeria-success-text, #1a7f37) 18%, transparent);
+  font-size: 0.8rem;
 }
 
 .artwork-authoring-hero-actions {
