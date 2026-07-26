@@ -105,6 +105,19 @@ PREFIX_BY_TYPE: dict[str, str] = {
     "SceneArtwork": "NUM-SCNART",
     "Narration": "NUM-NARR",
     "PageLayout": "NUM-LAYOUT",
+    # v0.75.0 -- "Reel Composition Pipeline": a Reel is a thin,
+    # authored declaration ("this Book has a narrated reel") -- one
+    # `book: {id: ...}` pointer, nothing else content-bearing. The
+    # actual timeline (per-scene duration, caption text, voice/artwork
+    # references, cumulative start times) is never authored: it is
+    # computed fresh on every compile from exactly the same Canon
+    # graph CompileBooksStage already resolves (BookPage ->
+    # Scene/SceneArtwork/ArtworkTake/Narration, plus Narration's
+    # optional MAY_HAVE_VOICE_LINE -> VoiceLine -> published
+    # VoiceTake), the same "governed in exactly one place, never
+    # copied" rule Narrated Reel (v0.73.0) established for narration
+    # text. See docs/architecture/REEL_COMPOSITION_PIPELINE.md.
+    "Reel": "NUM-REEL",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -327,6 +340,20 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "scene",
         "layout",
         "narration",
+    ),
+    # v0.75.0 -- "Reel Composition Pipeline". Same "brand-new type
+    # requires slug from day one" convention as BookPage above.
+    # `book` is the one required pointer -- everything else about a
+    # Reel's timeline is computed, not authored, so there is nothing
+    # else to require here.
+    "Reel": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "book",
     ),
     # `scene` is the pointer back to the Scene this illustration
     # requirement belongs to. `published_take` (a `{id: ...}` pointer

@@ -379,3 +379,17 @@ relationship_types:
     source: Narration
     target: VoiceLine
     category: production
+
+  # v0.75.0 -- "Reel Composition Pipeline": a Book's narrated,
+  # timed playback -- the formal graph edge alongside a Reel's
+  # required `book: {id: ...}` pointer, the same dual-modeled shape
+  # HAS_BOOK_PAGE established for Book -> BookPage. At most one Reel
+  # should exist per Book (one canonical timeline per book), though
+  # nothing in the ontology enforces that cardinality -- ResolveReel
+  # checks it instead, the same "formal edge is necessary but not
+  # sufficient" division of labor books.resolver already uses for
+  # HAS_BOOK_PAGE.
+  HAS_REEL:
+    source: Book
+    target: Reel
+    category: publishing

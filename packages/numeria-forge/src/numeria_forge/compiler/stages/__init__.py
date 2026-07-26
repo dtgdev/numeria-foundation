@@ -2,6 +2,7 @@ from numeria_forge.compiler.stage import CompilerStage
 
 from .build_knowledge_model import BuildKnowledgeModelStage
 from .compile_books import CompileBooksStage
+from .compile_reels import CompileReelsStage
 from .compile_curriculum import CompileCurriculumStage
 from .compile_lessons import CompileLessonsStage
 from .dependency_graph import DependencyGraphStage
@@ -21,6 +22,7 @@ from .validate_canon import ValidateCanonStage
 __all__ = [
     "BuildKnowledgeModelStage",
     "CompileBooksStage",
+    "CompileReelsStage",
     "CompileCurriculumStage",
     "CompileLessonsStage",
     "CompilerStage",

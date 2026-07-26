@@ -174,6 +174,7 @@ from numeria_forge.compiler.stages import (
     BuildKnowledgeModelStage,
     CompileBooksStage,
     CompileCurriculumStage,
+    CompileReelsStage,
     CompileLessonsStage,
     DependencyGraphStage,
     GenerateMissingAssetsStage,
@@ -385,6 +386,17 @@ class FoundationCompiler:
             # PNG assets can't go through context.generated_assets,
             # which is text-only).
             execute_timed(context, CompileBooksStage())
+            stages_executed += 1
+
+            # v0.75.0 -- "Reel Composition Pipeline". Runs right after
+            # CompileBooksStage (see CompileReelsStage's own module
+            # docstring for why): resolves every Reel entity's
+            # underlying Book/BookPage/Scene/Narration graph (reusing
+            # books.resolver.resolve_book(), not a second walk),
+            # computes real per-frame timing from published voice
+            # takes' own duration_seconds, and writes
+            # build/reels/<id>/{reel.html,manifest.json,assets/}.
+            execute_timed(context, CompileReelsStage())
             stages_executed += 1
 
             self._run_hooks(compiler_hooks, HookPoint.AFTER_GENERATE, context)

@@ -1,0 +1,8 @@
+id: NUM-REEL-000001
+name: The Adventures of Detective Derivative -- Reel
+type: Reel
+status: CANON
+version: 1.0.0
+slug: the-adventures-of-detective-derivative-reel
+book:
+  id: NUM-BOOK-000001

@@ -1,0 +1,205 @@
+"""`forge reel` -- the v0.75.0 ("Reel Composition Pipeline") CLI
+surface: compile a Reel's timed frames into `build/reels/<id>/`
+(HTML + manifest.json), or inspect a Reel's resolved timeline without
+writing anything. Mirrors `forge book`'s shape exactly -- thin CLI
+wrapper over a package (`numeria_forge.reel`) that does the real
+work, so nothing here has business logic of its own. No separate
+`forge reel validate`: unlike Book Composition's five *opt-in
+advisory* validators, a Reel has nothing beyond what `resolve_reel()`
+(itself just `resolve_book()` plus one optional voice-take lookup)
+already checks build-blocking, so `inspect` surfacing the same
+diagnostics `compile` would enforce is the whole story.
+
+    forge reel compile   -- resolve, time, render, and write one
+                             Reel to build/reels/<id>/
+    forge reel inspect   -- resolve_reel() + build_timeline() only, no
+                             writes -- see every frame's real timing
+                             before compiling
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+from rich.console import Console
+
+from numeria_forge.commands._shared import resolve_knowledge_root
+
+console = Console()
+
+reel_app = typer.Typer(
+    help="Compile and inspect governed Reels (timed Book playback).",
+    no_args_is_help=True,
+)
+
+PATH_HELP = (
+    "Foundation root (containing numeria.yaml), a directory containing "
+    "knowledge/, or a knowledge root itself. Defaults to the current "
+    "directory."
+)
+
+
+def _knowledge_root(path: Path | None) -> Path:
+    target = path if path is not None else Path.cwd()
+    return resolve_knowledge_root(target)
+
+
+def _diagnostic_dict(diagnostic) -> dict:
+    return {
+        "severity": diagnostic.severity.value,
+        "code": diagnostic.code,
+        "message": diagnostic.message,
+        "location": str(diagnostic.location) if diagnostic.location else None,
+    }
+
+
+def _print_diagnostics(diagnostics) -> None:
+    from numeria_forge.diagnostics import Severity
+
+    for diagnostic in diagnostics:
+        color = "red" if diagnostic.severity == Severity.ERROR else "yellow"
+        console.print(
+            f"  [bold {color}]{diagnostic.severity.value}[/bold {color}] "
+            f"{diagnostic.code}: {diagnostic.message}"
+        )
+
+
+# --------------------------------------------------------------- compile
+
+
+@reel_app.command("compile")
+def compile_command(
+    reel_id: str = typer.Argument(..., help="The Reel id, e.g. NUM-REEL-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    output: Path = typer.Option(
+        None,
+        "--output",
+        help="Output root for build/reels/. Defaults to <knowledge_root>/../build/reels.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Resolve REEL_ID's underlying Book, compute real per-frame
+    timing from published voice takes, and write `reel.html` and
+    `manifest.json` (plus copied artwork/voice assets) to
+    `build/reels/REEL_ID/`. Fails (exit code 1) if the underlying Book
+    has any ERROR-severity diagnostic -- matches `CompileReelsStage`'s
+    own compiler-time behavior exactly, since both call the same
+    `compile_reel()`."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.reel import ReelCompositionError, compile_reel
+
+    knowledge_root = _knowledge_root(path)
+    output_root = output if output is not None else knowledge_root.parent / "build" / "reels"
+
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+
+    try:
+        result = compile_reel(
+            query=model.query, reel_id=reel_id, output_root=output_root
+        )
+    except ReelCompositionError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "reel_id": result.reel_id,
+                "success": result.success,
+                "frame_count": result.frame_count,
+                "diagnostics": [_diagnostic_dict(d) for d in result.diagnostics],
+                "written_paths": [str(p) for p in result.written_paths],
+            }
+        )
+        if not result.success:
+            raise typer.Exit(code=1)
+        return
+
+    if result.success:
+        console.print(
+            f"[bold green]Compiled[/bold green] {result.reel_id} -- "
+            f"{result.frame_count} frame(s), {len(result.written_paths)} file(s) written"
+        )
+    else:
+        console.print(f"[bold red]Failed to compile[/bold red] {result.reel_id}")
+
+    if result.diagnostics:
+        console.print()
+        console.print(f"[bold]{len(result.diagnostics)} diagnostic(s)[/bold]")
+        _print_diagnostics(result.diagnostics)
+
+    if not result.success:
+        raise typer.Exit(code=1)
+
+
+# --------------------------------------------------------------- inspect
+
+
+@reel_app.command("inspect")
+def inspect_command(
+    reel_id: str = typer.Argument(..., help="The Reel id, e.g. NUM-REEL-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Resolve REEL_ID and compute its real timeline, but write
+    nothing to disk -- see every frame's timing/voice/artwork
+    resolution and every diagnostic before compiling."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.reel import ReelCompositionError, build_timeline, resolve_reel
+
+    knowledge_root = _knowledge_root(path)
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+
+    try:
+        resolved = resolve_reel(reel_id, model.query)
+    except ReelCompositionError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    timeline = build_timeline(resolved)
+
+    if as_json:
+        console.print_json(
+            data={
+                "reel_id": timeline.reel_id,
+                "book_id": timeline.book_id,
+                "title": timeline.title,
+                "total_duration_ms": timeline.total_duration_ms,
+                "frames": [
+                    {
+                        "frame_number": frame.frame_number,
+                        "start_ms": frame.start_ms,
+                        "duration_ms": frame.duration_ms,
+                        "duration_source": frame.duration_source,
+                        "scene_id": frame.scene_id,
+                        "title": frame.title,
+                        "artwork_take_id": frame.artwork_take_id,
+                        "voice_take_id": frame.voice_take_id,
+                    }
+                    for frame in timeline.frames
+                ],
+                "diagnostics": [_diagnostic_dict(d) for d in timeline.diagnostics],
+            }
+        )
+        return
+
+    console.print(f"[bold]{timeline.reel_id}[/bold] -- {timeline.title}")
+    console.print(f"  book: {timeline.book_id}")
+    console.print(f"  {len(timeline.frames)} frame(s), total {timeline.total_duration_ms / 1000:.1f}s")
+    console.print()
+
+    for frame in timeline.frames:
+        voice = f"voiced ({frame.voice_take_id})" if frame.voice_take_id else "fallback timing"
+        console.print(
+            f"  frame {frame.frame_number}: {frame.title} -- "
+            f"{frame.start_ms / 1000:.1f}s to {(frame.start_ms + frame.duration_ms) / 1000:.1f}s "
+            f"({voice})"
+        )
+
+    if timeline.diagnostics:
+        console.print()
+        console.print(f"[bold]{len(timeline.diagnostics)} diagnostic(s)[/bold]")
+        _print_diagnostics(timeline.diagnostics)

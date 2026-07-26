@@ -91,6 +91,21 @@ Compile Books                 (CompileBooksStage, v0.70.0 -- "Book
                              error; see BOOK_COMPOSITION_PIPELINE.md)
     |
     v
+Compile Reels                 (CompileReelsStage, v0.75.0 -- "Reel
+                             Composition Pipeline"; for every Reel
+                             entity, resolves its underlying Book via
+                             books.resolver.resolve_book() (not a
+                             second graph walk), plus each page's
+                             optional Narration -> VoiceLine ->
+                             published VoiceTake, computes a real,
+                             cumulative per-frame timeline from each
+                             take's own duration_seconds, and writes
+                             reel.html and manifest.json (plus copied
+                             artwork/voice assets) directly to
+                             build/reels/<reel_id>/ -- see
+                             REEL_COMPOSITION_PIPELINE.md)
+    |
+    v
 Publish                     (PublishGeneratedAssetsStage writes those
                              to build/; PublishArtifactsStage writes
                              per-package manifest output next to each

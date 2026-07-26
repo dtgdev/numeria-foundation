@@ -11,6 +11,7 @@ from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
+from numeria_forge.commands.reel import reel_app
 from numeria_forge.commands.voice import voice_app
 
 console = Console()
@@ -60,6 +61,11 @@ app.add_typer(
     book_app,
     name="book",
     help="Compile, inspect, and validate governed Books (v0.70.0).",
+)
+app.add_typer(
+    reel_app,
+    name="reel",
+    help="Compile and inspect governed Reels -- timed Book playback (v0.75.0).",
 )
 
 
