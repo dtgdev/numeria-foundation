@@ -238,6 +238,50 @@ def export_command(
     transition: float = typer.Option(
         None, "--transition", help="Crossfade duration in seconds between adjacent frames."
     ),
+    transition_type: str = typer.Option(
+        None,
+        "--transition-type",
+        help=(
+            "ffmpeg xfade transition name (v0.77.0): fade, dissolve, wipeleft, "
+            "wiperight, circleopen, circleclose, slideleft, slideright, and "
+            "many more -- see `ffmpeg -h filter=xfade` for the full list."
+        ),
+    ),
+    ken_burns: bool = typer.Option(
+        False,
+        "--ken-burns",
+        help="Slow pan-and-zoom on still artwork instead of a static letterboxed frame (v0.77.0).",
+    ),
+    caption_fade: float = typer.Option(
+        None,
+        "--caption-fade",
+        help="Caption fade-in/fade-out duration in seconds; 0 or omitted keeps captions always-on (v0.77.0).",
+    ),
+    safe_title_margin: float = typer.Option(
+        None,
+        "--safe-title-margin",
+        help=(
+            "Fraction of the shorter output dimension kept clear of caption/title "
+            "text on every edge, e.g. 0.08 for an 8%% safe-title margin (v0.77.0)."
+        ),
+    ),
+    intro_title: str = typer.Option(
+        None, "--intro-title", help="Text for an intro title card before the first frame (v0.77.0)."
+    ),
+    outro_title: str = typer.Option(
+        None, "--outro-title", help="Text for an outro title card after the last frame (v0.77.0)."
+    ),
+    credits: list[str] = typer.Option(
+        None,
+        "--credits",
+        help="One end-credits line; repeat for multiple lines, e.g. --credits 'Story: ...' --credits 'Voice: ...' (v0.77.0).",
+    ),
+    music: Path = typer.Option(
+        None, "--music", help="Path to a background music track to mix under the narration (v0.77.0)."
+    ),
+    music_volume: float = typer.Option(
+        None, "--music-volume", help="Relative background music volume, e.g. 0.2 (v0.77.0)."
+    ),
     as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
 ) -> None:
     """Compile an already-written Reel manifest (`manifest.json` +
@@ -245,13 +289,20 @@ def export_command(
     MP4 -- still-image frames, narration audio, burned-in captions,
     and crossfade transitions, encoded deterministically via ffmpeg.
 
-    This is the ReelExporter step of the v0.76.0 chain:
+    This is the ReelExporter step of the chain:
 
         Canon -> CompileReelsStage -> canonical Reel manifest -> ReelExporter -> MP4
 
     It never resolves the Book graph: it reads only the manifest and
     asset files `forge reel compile` already wrote to disk. Run that
     command first if `manifest.json` does not exist yet.
+
+    v0.77.0 ("Reel Polish") adds optional, deterministic presentation
+    flags on top of the same manifest -- Ken Burns pan/zoom, fading
+    captions, configurable transition types, intro/outro title cards,
+    end credits, a background music bed, and safe-title text wrapping.
+    None of these require re-running `forge reel compile`: they are
+    rendering options applied during export, not new Canon content.
     """
 
     import json as json_module
@@ -283,6 +334,24 @@ def export_command(
         config_overrides["crf"] = crf
     if transition is not None:
         config_overrides["transition_s"] = transition
+    if transition_type is not None:
+        config_overrides["transition_type"] = transition_type
+    if ken_burns:
+        config_overrides["ken_burns"] = True
+    if caption_fade is not None:
+        config_overrides["caption_fade_s"] = caption_fade
+    if safe_title_margin is not None:
+        config_overrides["safe_title_margin"] = safe_title_margin
+    if intro_title is not None:
+        config_overrides["intro_title"] = intro_title
+    if outro_title is not None:
+        config_overrides["outro_title"] = outro_title
+    if credits:
+        config_overrides["credits_lines"] = tuple(credits)
+    if music is not None:
+        config_overrides["music_path"] = music
+    if music_volume is not None:
+        config_overrides["music_volume"] = music_volume
     config = ExportConfig(**config_overrides)
 
     output_path = output if output is not None else reel_dir / f"{reel_id}.mp4"

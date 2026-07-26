@@ -1,4 +1,4 @@
-"""`export_reel_mp4()` -- the ReelExporter link in v0.76.0's chain:
+"""`export_reel_mp4()` -- the ReelExporter link in the chain:
 
     Canon -> CompileReelsStage -> canonical Reel manifest -> ReelExporter -> MP4
 
@@ -13,30 +13,45 @@ should never re-resolve the Book graph." Re-deriving anything from
 Canon here would violate that -- and would also mean two different
 code paths could disagree about what a Reel's frames are.
 
-Two-pass approach, validated by hand against the real six-frame
-NUM-REEL-000001 data before being written here as production code:
+v0.76.0 shipped the base exporter: still-image frames, narration
+audio, burned-in captions, a fixed crossfade transition, deterministic
+encoding, and post-export duration/integrity validation.
 
-  Pass 1 (per frame): render one still-image + audio + caption clip
-  per `TimelineFrame`, via `ffmpeg -loop 1 -i <artwork.png>` composited
-  with either the frame's published voice take or a silent track (for
-  fallback-timed frames with no narration), with the caption burned in
-  via `drawtext=...:textfile=<caption.txt>` -- not inline `text=...`,
-  because real caption text contains apostrophes that break ffmpeg's
-  inline filtergraph quoting (see docs/architecture for the specific
-  failure).
+v0.77.0 ("Reel Polish") adds optional, deterministic presentation
+enhancements on top of that same manifest-in/MP4-out shape -- Ken
+Burns pan/zoom, fading captions, configurable transition types,
+intro/outro title cards, end credits, an optional background music
+bed, and safe-title text wrapping for non-square aspect ratios. Every
+new `ExportConfig` field defaults to v0.76.0's exact prior behavior
+(disabled/off), so an export with no new options set is byte-for-byte
+the same pipeline as before -- these are rendering options, not new
+pipeline stages, matching the brief: "They're rendering options
+applied consistently during export," not new Canon entities.
+
+Two-pass approach for the base frames, validated by hand against the
+real six-frame NUM-REEL-000001 data before being written here as
+production code (see `reel/effects.py` for the v0.77.0 additions and
+docs/architecture/REEL_EXPORT_PIPELINE.md /
+docs/architecture/REEL_POLISH.md for the full writeups):
+
+  Pass 1 (per frame, plus intro/outro/credits cards): render one clip
+  per element -- artwork+audio+caption for a real frame, or a solid
+  background+centered text for a title/credits card.
 
   Pass 2 (stitch): chain `xfade` (video) / `acrossfade` (audio)
-  filters across all per-frame clips, each transition's offset
-  computed from the running cumulative duration so clips overlap by
-  exactly `config.transition_s` seconds rather than concatenating with
-  a hard cut.
+  filters across all clips in order, each transition's offset computed
+  from the running cumulative duration.
+
+  Pass 3 (optional): mix an external background music track under the
+  stitched result's existing audio, video re-muxed with `-c:v copy`
+  (no re-encoding the picture a second time).
 
 Determinism note (Compiler Law #1, video-scoped): encoding is run
 with `-fflags +bitexact -flags:v +bitexact -flags:a +bitexact
 -map_metadata -1` and a fixed preset/crf/font, so two exports of the
-same unchanged manifest on the same ffmpeg/libx264 build produce
-byte-identical output. That "same ffmpeg build" caveat is real and
-new for this release -- video encoders are not guaranteed
+same unchanged manifest and config on the same ffmpeg/libx264 build
+produce byte-identical output. That "same ffmpeg build" caveat is
+real and new as of v0.76.0 -- video encoders are not guaranteed
 byte-identical across different libx264/libfdk builds the way our
 pure-Python HTML/JSON compilers are, even with identical flags.
 """
@@ -51,6 +66,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from numeria_forge.diagnostics import Diagnostic, Severity
+from numeria_forge.reel import effects
 
 # Bundled rather than looked up via host fontconfig: fontconfig paths
 # differ across machines (this package is developed against a Linux
@@ -68,7 +84,18 @@ DEFAULT_PRESET = "medium"
 DEFAULT_AUDIO_BITRATE = "128k"
 DEFAULT_AUDIO_SAMPLE_RATE = 44100
 DEFAULT_TRANSITION_S = 0.5
+DEFAULT_TRANSITION_TYPE = "fade"
 DEFAULT_CAPTION_FONTSIZE = 28
+# Off by default: a caption with no fade is exactly v0.76.0's behavior.
+DEFAULT_CAPTION_FADE_S = 0.0
+DEFAULT_SAFE_TITLE_MARGIN = 0.08
+DEFAULT_KEN_BURNS_ZOOM = 0.12
+DEFAULT_TITLE_CARD_FONTSIZE = 40
+DEFAULT_TITLE_CARD_S = 2.5
+DEFAULT_CREDITS_FONTSIZE = 30
+DEFAULT_CREDITS_S = 4.0
+DEFAULT_MUSIC_VOLUME = 0.20
+DEFAULT_MUSIC_FADE_S = 1.0
 
 # Tolerance for the post-export duration check. Crossfade offsets are
 # computed from the manifest's own millisecond durations, so drift
@@ -101,9 +128,49 @@ class ExportConfig:
     audio_codec: str = "aac"
     audio_bitrate: str = DEFAULT_AUDIO_BITRATE
     audio_sample_rate: int = DEFAULT_AUDIO_SAMPLE_RATE
+
+    # Transitions between adjacent clips (frames, and any intro/outro/
+    # credits cards). transition_type accepts any ffmpeg xfade
+    # transition name (fade, wipeleft, circleopen, dissolve, ... 43
+    # total in this ffmpeg build) -- "configurable transitions" (v0.77.0).
     transition_s: float = DEFAULT_TRANSITION_S
+    transition_type: str = DEFAULT_TRANSITION_TYPE
+
     font_path: Path = _BUNDLED_FONT
     caption_fontsize: int = DEFAULT_CAPTION_FONTSIZE
+    # Fade-in/fade-out captions (v0.77.0). 0 = always-on caption, the
+    # exact v0.76.0 behavior.
+    caption_fade_s: float = DEFAULT_CAPTION_FADE_S
+    # Safe-title layout (v0.77.0): fraction of the shorter output
+    # dimension kept clear of caption/title text on every edge, so
+    # text stays legible across very different aspect ratios (a
+    # 1080x1920 vertical export has far less width than a 1920x1080
+    # horizontal one for the same caption).
+    safe_title_margin: float = DEFAULT_SAFE_TITLE_MARGIN
+
+    # Ken Burns pan/zoom (v0.77.0). Off by default -- the static
+    # letterbox-fit frame is v0.76.0's exact prior behavior.
+    ken_burns: bool = False
+    ken_burns_zoom: float = DEFAULT_KEN_BURNS_ZOOM
+
+    # Intro/outro title cards and end credits (v0.77.0). None/empty
+    # disables each; no new Canon entities involved -- text is
+    # supplied directly via config (CLI flags), not derived from Canon.
+    title_card_fontsize: int = DEFAULT_TITLE_CARD_FONTSIZE
+    intro_title: str | None = None
+    intro_duration_s: float = DEFAULT_TITLE_CARD_S
+    outro_title: str | None = None
+    outro_duration_s: float = DEFAULT_TITLE_CARD_S
+    credits_lines: tuple[str, ...] = ()
+    credits_fontsize: int = DEFAULT_CREDITS_FONTSIZE
+    credits_duration_s: float = DEFAULT_CREDITS_S
+
+    # Optional background music bed (v0.77.0). None disables it --
+    # narration-only audio, the exact v0.76.0 behavior.
+    music_path: Path | None = None
+    music_volume: float = DEFAULT_MUSIC_VOLUME
+    music_fade_s: float = DEFAULT_MUSIC_FADE_S
+
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
 
@@ -128,10 +195,10 @@ def export_reel_mp4(
     """Compile an already-built Reel manifest (the dict written by
     `reel.pipeline.compile_reel()` as `manifest.json`) into a
     publishable MP4 at `output_path`. Pure function of its arguments:
-    reads only `manifest` and files under `assets_root`, writes only
-    to a private temp directory and `output_path`. Raises
-    `ReelExportError` on any failure; never returns a "partial"
-    result."""
+    reads only `manifest`, files under `assets_root`, and (if
+    configured) `config.music_path`; writes only to a private temp
+    directory and `output_path`. Raises `ReelExportError` on any
+    failure; never returns a "partial" result."""
 
     cfg = config or ExportConfig()
     reel_id = manifest.get("reel_id", "<unknown>")
@@ -148,6 +215,8 @@ def export_reel_mp4(
             )
     if not cfg.font_path.is_file():
         raise ReelExportError(f"bundled caption font not found: {cfg.font_path}")
+    if cfg.music_path is not None and not cfg.music_path.is_file():
+        raise ReelExportError(f"music track not found: {cfg.music_path}")
 
     diagnostics: list[Diagnostic] = []
 
@@ -156,6 +225,18 @@ def export_reel_mp4(
         clip_paths: list[Path] = []
         durations_s: list[float] = []
 
+        if cfg.intro_title:
+            clip_path, duration_s = _render_text_card_clip(
+                cfg.intro_title,
+                duration_s=cfg.intro_duration_s,
+                fontsize=cfg.title_card_fontsize,
+                tmp_dir=tmp_dir,
+                label="intro",
+                config=cfg,
+            )
+            clip_paths.append(clip_path)
+            durations_s.append(duration_s)
+
         for index, frame in enumerate(frames):
             clip_path, duration_s = _render_frame_clip(
                 frame, index=index, assets_root=assets_root, tmp_dir=tmp_dir, config=cfg
@@ -163,10 +244,47 @@ def export_reel_mp4(
             clip_paths.append(clip_path)
             durations_s.append(duration_s)
 
+        if cfg.outro_title:
+            clip_path, duration_s = _render_text_card_clip(
+                cfg.outro_title,
+                duration_s=cfg.outro_duration_s,
+                fontsize=cfg.title_card_fontsize,
+                tmp_dir=tmp_dir,
+                label="outro",
+                config=cfg,
+            )
+            clip_paths.append(clip_path)
+            durations_s.append(duration_s)
+
+        if cfg.credits_lines:
+            credits_text = "\n".join(
+                effects.wrap_text_for_safe_area(
+                    line, frame_width=cfg.width, fontsize=cfg.credits_fontsize, safe_margin=cfg.safe_title_margin
+                )
+                for line in cfg.credits_lines
+            )
+            clip_path, duration_s = _render_text_card_clip(
+                credits_text,
+                duration_s=cfg.credits_duration_s,
+                fontsize=cfg.credits_fontsize,
+                tmp_dir=tmp_dir,
+                label="credits",
+                config=cfg,
+                pre_wrapped=True,
+            )
+            clip_paths.append(clip_path)
+            durations_s.append(duration_s)
+
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        stitched_target = output_path if cfg.music_path is None else tmp_dir / "stitched.mp4"
         expected_duration_s = _stitch_clips(
-            clip_paths, durations_s, output_path=output_path, config=cfg, diagnostics=diagnostics
+            clip_paths, durations_s, output_path=stitched_target, config=cfg, diagnostics=diagnostics
         )
+
+        if cfg.music_path is not None:
+            _mix_background_music(
+                stitched_target, output_path=output_path, duration_s=expected_duration_s, config=cfg
+            )
 
     duration_s, size_bytes = _validate_output(
         output_path, expected_duration_s=expected_duration_s, config=cfg
@@ -189,56 +307,12 @@ def _run_ffmpeg(cmd: list[str]) -> None:
         raise ReelExportError(f"ffmpeg failed (exit {result.returncode}):\n{tail}")
 
 
-def _render_frame_clip(
-    frame: dict, *, index: int, assets_root: Path, tmp_dir: Path, config: ExportConfig
-) -> tuple[Path, float]:
-    artwork_path = assets_root / frame["artwork_asset"]
-    if not artwork_path.is_file():
-        raise ReelExportError(f"missing artwork asset for frame {index + 1}: {artwork_path}")
-
-    duration_s = max(float(frame["duration_ms"]) / 1000.0, 0.001)
-
-    voice_asset = frame.get("voice_asset")
-    voice_path = (assets_root / voice_asset) if voice_asset else None
-    if voice_path is not None and not voice_path.is_file():
-        raise ReelExportError(f"missing voice asset for frame {index + 1}: {voice_path}")
-
-    filters = (
-        f"scale={config.width}:{config.height}:force_original_aspect_ratio=decrease,"
-        f"pad={config.width}:{config.height}:(ow-iw)/2:(oh-ih)/2:color=black"
-    )
-
-    caption_text = (frame.get("caption_text") or "").strip()
-    if caption_text:
-        caption_txt_path = tmp_dir / f"caption-{index:03d}.txt"
-        caption_txt_path.write_text(caption_text, encoding="utf-8")
-        filters += (
-            f",drawtext=fontfile={_escape_filter_path(config.font_path)}"
-            f":textfile={_escape_filter_path(caption_txt_path)}"
-            f":fontcolor=white:fontsize={config.caption_fontsize}"
-            ":x=(w-text_w)/2:y=h-140:box=1:boxcolor=black@0.55:boxborderw=12:line_spacing=6"
-        )
-
-    clip_path = tmp_dir / f"clip-{index:03d}.mp4"
-    cmd = [
-        config.ffmpeg_bin,
-        "-y",
-        "-loop", "1",
-        "-framerate", str(config.fps),
-        "-t", f"{duration_s:.3f}",
-        "-i", str(artwork_path),
-    ]
-    if voice_path is not None:
-        cmd += ["-i", str(voice_path)]
-    else:
-        cmd += [
-            "-f", "lavfi",
-            "-t", f"{duration_s:.3f}",
-            "-i", f"anullsrc=r={config.audio_sample_rate}:cl=stereo",
-        ]
-
-    cmd += [
-        "-filter:v", filters,
+def _encode_args(config: "ExportConfig") -> list[str]:
+    """The shared, deterministic video+audio encode tail used by every
+    clip-producing ffmpeg invocation (real frames, title cards, and
+    credits) -- one place these flags live, so a change to the
+    determinism/bitexact configuration can't drift between them."""
+    return [
         "-c:v", config.video_codec,
         "-pix_fmt", "yuv420p",
         "-r", str(config.fps),
@@ -252,20 +326,147 @@ def _render_frame_clip(
         "-flags:v", "+bitexact",
         "-flags:a", "+bitexact",
         "-map_metadata", "-1",
-        str(clip_path),
     ]
+
+
+def _render_frame_clip(
+    frame: dict, *, index: int, assets_root: Path, tmp_dir: Path, config: ExportConfig
+) -> tuple[Path, float]:
+    artwork_path = assets_root / frame["artwork_asset"]
+    if not artwork_path.is_file():
+        raise ReelExportError(f"missing artwork asset for frame {index + 1}: {artwork_path}")
+
+    duration_s = max(float(frame["duration_ms"]) / 1000.0, 0.001)
+    frame_number = int(frame.get("frame_number") or index + 1)
+
+    voice_asset = frame.get("voice_asset")
+    voice_path = (assets_root / voice_asset) if voice_asset else None
+    if voice_path is not None and not voice_path.is_file():
+        raise ReelExportError(f"missing voice asset for frame {index + 1}: {voice_path}")
+
+    caption_filter = None
+    caption_text = (frame.get("caption_text") or "").strip()
+    if caption_text:
+        wrapped = effects.wrap_text_for_safe_area(
+            caption_text,
+            frame_width=config.width,
+            fontsize=config.caption_fontsize,
+            safe_margin=config.safe_title_margin,
+        )
+        caption_txt_path = tmp_dir / f"caption-{index:03d}.txt"
+        caption_txt_path.write_text(wrapped, encoding="utf-8")
+        caption_filter = effects.build_caption_filter(
+            textfile_path=caption_txt_path,
+            font_path=config.font_path,
+            fontsize=config.caption_fontsize,
+            duration_s=duration_s,
+            fade_s=config.caption_fade_s,
+            width=config.width,
+            height=config.height,
+            safe_margin=config.safe_title_margin,
+        )
+
+    clip_path = tmp_dir / f"clip-{index:03d}.mp4"
+
+    if config.ken_burns:
+        video_filters, total_frames = effects.build_ken_burns_filter(
+            frame_number=frame_number,
+            duration_s=duration_s,
+            width=config.width,
+            height=config.height,
+            fps=config.fps,
+            zoom_range=config.ken_burns_zoom,
+        )
+        if caption_filter:
+            video_filters += "," + caption_filter
+
+        cmd = [config.ffmpeg_bin, "-y", "-loop", "1", "-i", str(artwork_path)]
+        if voice_path is not None:
+            cmd += ["-i", str(voice_path)]
+        else:
+            cmd += [
+                "-f", "lavfi",
+                "-t", f"{duration_s:.3f}",
+                "-i", f"anullsrc=r={config.audio_sample_rate}:cl=stereo",
+            ]
+        # Ken Burns timing is controlled by an explicit output frame
+        # count (-frames:v), not -t on the input, because zoompan's
+        # own `d` cycling is what actually paces the zoom -- see
+        # effects.build_ken_burns_filter's docstring for why the
+        # naive `crop` + `t`-expression approach silently produced a
+        # static (non-zooming) clip in this ffmpeg build.
+        cmd += ["-filter:v", video_filters, "-frames:v", str(total_frames)]
+        cmd += _encode_args(config)
+        cmd += [str(clip_path)]
+    else:
+        video_filters = effects.build_static_fit_filter(width=config.width, height=config.height)
+        if caption_filter:
+            video_filters += "," + caption_filter
+
+        cmd = [
+            config.ffmpeg_bin, "-y",
+            "-loop", "1",
+            "-framerate", str(config.fps),
+            "-t", f"{duration_s:.3f}",
+            "-i", str(artwork_path),
+        ]
+        if voice_path is not None:
+            cmd += ["-i", str(voice_path)]
+        else:
+            cmd += [
+                "-f", "lavfi",
+                "-t", f"{duration_s:.3f}",
+                "-i", f"anullsrc=r={config.audio_sample_rate}:cl=stereo",
+            ]
+        cmd += ["-filter:v", video_filters]
+        cmd += _encode_args(config)
+        cmd += [str(clip_path)]
+
     _run_ffmpeg(cmd)
     return clip_path, duration_s
 
 
-def _escape_filter_path(path: Path) -> str:
-    # ffmpeg filtergraph option values treat ':' as a key=value
-    # separator and '\\' as an escape character, both of which can
-    # appear in absolute paths (e.g. on Windows, or a colon-bearing
-    # temp dir). Escaping defensively here costs nothing on the
-    # common case and avoids a repeat of the drawtext quoting bug this
-    # release already hit once with inline `text=`.
-    return str(path).replace("\\\\", "\\\\\\\\").replace(":", "\\\\:")
+def _render_text_card_clip(
+    text: str,
+    *,
+    duration_s: float,
+    fontsize: int,
+    tmp_dir: Path,
+    label: str,
+    config: ExportConfig,
+    pre_wrapped: bool = False,
+) -> tuple[Path, float]:
+    """Render an intro/outro/credits card: a solid black background
+    with centered text and a silent audio track, encoded the same
+    deterministic way as a real frame clip so it can be stitched into
+    the same crossfade chain without special-casing."""
+
+    duration_s = max(duration_s, 0.001)
+    wrapped = (
+        text
+        if pre_wrapped
+        else effects.wrap_text_for_safe_area(
+            text, frame_width=config.width, fontsize=fontsize, safe_margin=config.safe_title_margin
+        )
+    )
+    txt_path = tmp_dir / f"card-{label}.txt"
+    txt_path.write_text(wrapped, encoding="utf-8")
+
+    video_filters = effects.build_title_card_filter(
+        textfile_path=txt_path, font_path=config.font_path, fontsize=fontsize
+    )
+
+    clip_path = tmp_dir / f"card-{label}.mp4"
+    cmd = [
+        config.ffmpeg_bin, "-y",
+        "-f", "lavfi", "-t", f"{duration_s:.3f}", "-i", f"color=c=black:s={config.width}x{config.height}:r={config.fps}",
+        "-f", "lavfi", "-t", f"{duration_s:.3f}", "-i", f"anullsrc=r={config.audio_sample_rate}:cl=stereo",
+        "-filter:v", video_filters,
+    ]
+    cmd += _encode_args(config)
+    cmd += [str(clip_path)]
+    _run_ffmpeg(cmd)
+    return clip_path, duration_s
 
 
 def _stitch_clips(
@@ -301,7 +502,8 @@ def _stitch_clips(
         # A transition can never be longer than either clip it joins,
         # or the xfade offset goes negative and ffmpeg rejects the
         # filtergraph. Clip it and record why, rather than failing an
-        # otherwise-valid export over one short frame.
+        # otherwise-valid export over one short frame or a short title
+        # card.
         effective_t = min(requested_t, durations_s[i - 1] / 2, durations_s[i] / 2)
         if effective_t < requested_t:
             diagnostics.append(
@@ -310,7 +512,7 @@ def _stitch_clips(
                     severity=Severity.WARNING,
                     message=(
                         f"transition {i} shortened from {requested_t:.3f}s to "
-                        f"{effective_t:.3f}s -- an adjacent frame was too short "
+                        f"{effective_t:.3f}s -- an adjacent clip was too short "
                         "for the configured crossfade duration"
                     ),
                 )
@@ -318,7 +520,7 @@ def _stitch_clips(
         offset = cumulative - effective_t
         v_label, a_label = f"v{i}", f"a{i}"
         filter_parts.append(
-            f"[{prev_v}][{i}:v]xfade=transition=fade:duration={effective_t:.3f}:"
+            f"[{prev_v}][{i}:v]xfade=transition={config.transition_type}:duration={effective_t:.3f}:"
             f"offset={offset:.3f}[{v_label}]"
         )
         filter_parts.append(f"[{prev_a}][{i}:a]acrossfade=d={effective_t:.3f}[{a_label}]")
@@ -348,6 +550,49 @@ def _stitch_clips(
     ]
     _run_ffmpeg(cmd)
     return cumulative
+
+
+def _mix_background_music(
+    stitched_path: Path, *, output_path: Path, duration_s: float, config: ExportConfig
+) -> None:
+    """Mix `config.music_path` under the already-stitched narration
+    track. Runs as its own pass after stitching (rather than per-clip)
+    so the music bed is one continuous, correctly-faded track across
+    the whole Reel instead of N independently-faded fragments. Video
+    is remuxed with `-c:v copy` -- the picture was already encoded
+    once by `_stitch_clips`; there's no reason to spend a second
+    lossy encode on it just to change the audio."""
+
+    fade = max(config.music_fade_s, 0.0)
+    fade_out_start = max(duration_s - fade, 0.0)
+
+    music_chain = (
+        f"[1:a]aloop=loop=-1:size=2000000000,atrim=0:{duration_s:.3f},"
+        f"volume={config.music_volume:.4f}"
+    )
+    if fade > 0:
+        music_chain += f",afade=t=in:d={fade:.3f},afade=t=out:st={fade_out_start:.3f}:d={fade:.3f}"
+    music_chain += "[music]"
+
+    filter_complex = f"{music_chain};[0:a][music]amix=inputs=2:duration=first:normalize=0[aout]"
+
+    cmd = [
+        config.ffmpeg_bin, "-y",
+        "-i", str(stitched_path),
+        "-i", str(config.music_path),
+        "-filter_complex", filter_complex,
+        "-map", "0:v", "-map", "[aout]",
+        "-c:v", "copy",
+        "-c:a", config.audio_codec,
+        "-b:a", config.audio_bitrate,
+        "-ar", str(config.audio_sample_rate),
+        "-fflags", "+bitexact",
+        "-flags:a", "+bitexact",
+        "-map_metadata", "-1",
+        "-movflags", "+faststart",
+        str(output_path),
+    ]
+    _run_ffmpeg(cmd)
 
 
 def _validate_output(

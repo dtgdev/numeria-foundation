@@ -1,5 +1,7 @@
 # Reel Export Pipeline (v0.76.0)
 
+> v0.77.0 ("Reel Polish") added optional rendering enhancements on top of this same exporter -- Ken Burns pan/zoom, fading captions, configurable transitions, intro/outro/credits cards, background music, and safe-title text wrapping. See REEL_POLISH.md; nothing in this document changed as a result -- v0.77.0 added new `ExportConfig` fields, all defaulting to the exact behavior described below.
+
 ## What this is
 
 The MP4 exporter for the Reel Composition Pipeline (v0.75.0). Where
