@@ -1,0 +1,13 @@
+id: NUM-REL-000649
+type: HAS_BOOK_PAGE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOK-000001
+  type: Book
+  name: The Adventures of Detective Derivative
+target:
+  id: NUM-BOOKPAGE-000001
+  type: BookPage
+  name: Page 1 -- Derivative Meets Delta
+description: Book 1's page 1.

@@ -1,0 +1,12 @@
+id: NUM-SCNART-000004
+name: The First Clue of Change -- Scene Illustration
+type: SceneArtwork
+status: CANON
+version: 1.0.0
+slug: num-scn-000004-illustration
+scene:
+  id: NUM-SCN-000004
+category: pose
+artwork_slot: primary-scene-illustration
+published_take:
+  id: NUM-ARTTAKE-000008

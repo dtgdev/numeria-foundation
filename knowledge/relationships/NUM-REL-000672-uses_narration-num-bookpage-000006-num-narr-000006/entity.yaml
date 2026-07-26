@@ -1,0 +1,13 @@
+id: NUM-REL-000672
+type: USES_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000006
+  type: BookPage
+  name: Page 6 -- The Pattern Appears
+target:
+  id: NUM-NARR-000006
+  type: Narration
+  name: The Pattern Appears -- Narration
+description: Page 6's approved reading text.

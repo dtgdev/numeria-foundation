@@ -1,0 +1,13 @@
+id: NUM-REL-000667
+type: USES_LAYOUT
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000005
+  type: BookPage
+  name: Page 5 -- Measuring the Change
+target:
+  id: NUM-LAYOUT-000002
+  type: PageLayout
+  name: Split Artwork and Text
+description: Page 5 uses the Split Artwork and Text layout.

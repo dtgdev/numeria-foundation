@@ -1,0 +1,15 @@
+id: NUM-BOOKPAGE-000005
+name: Page 5 -- Measuring the Change
+type: BookPage
+status: CANON
+version: 1.0.0
+slug: page-05-num-scn-000005
+book:
+  id: NUM-BOOK-000001
+page_number: 5
+scene:
+  id: NUM-SCN-000005
+layout:
+  id: NUM-LAYOUT-000002
+narration:
+  id: NUM-NARR-000005

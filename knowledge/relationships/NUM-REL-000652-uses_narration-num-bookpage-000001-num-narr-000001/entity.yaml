@@ -1,0 +1,13 @@
+id: NUM-REL-000652
+type: USES_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000001
+  type: BookPage
+  name: Page 1 -- Derivative Meets Delta
+target:
+  id: NUM-NARR-000001
+  type: Narration
+  name: Derivative Meets Delta -- Narration
+description: Page 1's approved reading text.

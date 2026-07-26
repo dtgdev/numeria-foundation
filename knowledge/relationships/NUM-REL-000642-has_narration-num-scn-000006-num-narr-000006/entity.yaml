@@ -1,0 +1,13 @@
+id: NUM-REL-000642
+type: HAS_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000006
+  type: Scene
+  name: The Pattern Appears
+target:
+  id: NUM-NARR-000006
+  type: Narration
+  name: The Pattern Appears -- Narration
+description: The Pattern Appears's approved reading text.

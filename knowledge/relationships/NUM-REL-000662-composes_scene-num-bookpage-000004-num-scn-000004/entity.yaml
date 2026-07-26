@@ -1,0 +1,13 @@
+id: NUM-REL-000662
+type: COMPOSES_SCENE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000004
+  type: BookPage
+  name: Page 4 -- The First Clue of Change
+target:
+  id: NUM-SCN-000004
+  type: Scene
+  name: The First Clue of Change
+description: Page 4 composes The First Clue of Change.

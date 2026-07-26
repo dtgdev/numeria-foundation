@@ -1,0 +1,13 @@
+id: NUM-REL-000631
+type: HAS_SCENE_ARTWORK
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000001
+  type: Scene
+  name: Derivative Meets Delta
+target:
+  id: NUM-SCNART-000001
+  type: SceneArtwork
+  name: Derivative Meets Delta -- Scene Illustration
+description: Derivative Meets Delta's scene-illustration requirement.

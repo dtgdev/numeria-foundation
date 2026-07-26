@@ -1,0 +1,13 @@
+id: NUM-REL-000668
+type: USES_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000005
+  type: BookPage
+  name: Page 5 -- Measuring the Change
+target:
+  id: NUM-NARR-000005
+  type: Narration
+  name: Measuring the Change -- Narration
+description: Page 5's approved reading text.

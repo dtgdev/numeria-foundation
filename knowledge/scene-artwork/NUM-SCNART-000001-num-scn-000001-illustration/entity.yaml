@@ -1,0 +1,12 @@
+id: NUM-SCNART-000001
+name: Derivative Meets Delta -- Scene Illustration
+type: SceneArtwork
+status: CANON
+version: 1.0.0
+slug: num-scn-000001-illustration
+scene:
+  id: NUM-SCN-000001
+category: pose
+artwork_slot: primary-scene-illustration
+published_take:
+  id: NUM-ARTTAKE-000005

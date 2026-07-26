@@ -1,0 +1,15 @@
+id: NUM-BOOKPAGE-000001
+name: Page 1 -- Derivative Meets Delta
+type: BookPage
+status: CANON
+version: 1.0.0
+slug: page-01-num-scn-000001
+book:
+  id: NUM-BOOK-000001
+page_number: 1
+scene:
+  id: NUM-SCN-000001
+layout:
+  id: NUM-LAYOUT-000001
+narration:
+  id: NUM-NARR-000001

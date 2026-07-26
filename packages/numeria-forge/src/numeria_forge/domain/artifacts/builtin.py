@@ -103,6 +103,21 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.70.0 -- Book Composition Pipeline. One shared template for
+    # all four new types (BookPage/SceneArtwork/Narration/PageLayout),
+    # each rendering its own section based on entity.type -- same
+    # convention PRODUCTION_ELEMENT.md.j2 established for
+    # Shot/Page/Asset/Sequence -- see
+    # docs/architecture/BOOK_COMPOSITION_PIPELINE.md.
+    registry.register(
+        ArtifactDefinition(
+            name="book_composition_element",
+            template="concept/BOOK_COMPOSITION_ELEMENT.md.j2",
+            media_type="text/markdown",
+            default_destination="BOOK_COMPOSITION_ELEMENT.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

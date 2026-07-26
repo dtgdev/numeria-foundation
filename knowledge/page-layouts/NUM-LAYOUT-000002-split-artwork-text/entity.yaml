@@ -1,0 +1,18 @@
+id: NUM-LAYOUT-000002
+name: Split Artwork and Text
+type: PageLayout
+status: CANON
+version: 1.0.0
+slug: split-artwork-text
+template: split-artwork-text
+regions:
+  artwork:
+    x: 0
+    y: 0
+    width: 60
+    height: 100
+  narration:
+    x: 64
+    y: 10
+    width: 32
+    height: 80

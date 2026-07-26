@@ -211,6 +211,13 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.artwork_generation import (
         ArtworkGenerationValidator,
     )
+    from numeria_forge.domain.canon.validation.book_composition import (
+        BookCompositionValidator,
+        BookLayoutValidator,
+        BookMediaValidator,
+        BookNarrationValidator,
+        BookReferenceIntegrityValidator,
+    )
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
@@ -397,6 +404,61 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Artwork Generation",
             category="creative",
             factory=ArtworkGenerationValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.70.0 -- "Book Composition Pipeline". Same opt-in, WARNING-
+    # severity reasoning as Voice/Artwork Generation above: these five
+    # check the composition-time *state* of BookPage/SceneArtwork/
+    # Narration/PageLayout records (dangling page_ids, non-contiguous
+    # page numbers, unpublished/unapproved illustrations, incomplete
+    # narration text, unregistered layout templates, embedded content
+    # that should have been a reference) independently of whether any
+    # given Book has actually been compiled yet. Promote once book
+    # authoring covers more than the proof-of-concept title.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.book-composition.integrity",
+            name="Book Composition",
+            category="structural",
+            factory=BookCompositionValidator,
+            default_enabled=False,
+        )
+    )
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.book-media.unpublished-artwork",
+            name="Book Media",
+            category="creative",
+            factory=BookMediaValidator,
+            default_enabled=False,
+        )
+    )
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.book-narration.incomplete",
+            name="Book Narration",
+            category="creative",
+            factory=BookNarrationValidator,
+            default_enabled=False,
+        )
+    )
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.book-layout.invalid-template",
+            name="Book Layout",
+            category="structural",
+            factory=BookLayoutValidator,
+            default_enabled=False,
+        )
+    )
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.book-reference-integrity.embedded-content",
+            name="Book Reference Integrity",
+            category="structural",
+            factory=BookReferenceIntegrityValidator,
             default_enabled=False,
         )
     )

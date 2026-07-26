@@ -1,0 +1,13 @@
+id: NUM-REL-000639
+type: HAS_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+target:
+  id: NUM-NARR-000003
+  type: Narration
+  name: The Book of Change Awakens -- Narration
+description: The Book of Change Awakens's approved reading text.

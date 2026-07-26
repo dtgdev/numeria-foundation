@@ -1,0 +1,15 @@
+id: NUM-BOOKPAGE-000004
+name: Page 4 -- The First Clue of Change
+type: BookPage
+status: CANON
+version: 1.0.0
+slug: page-04-num-scn-000004
+book:
+  id: NUM-BOOK-000001
+page_number: 4
+scene:
+  id: NUM-SCN-000004
+layout:
+  id: NUM-LAYOUT-000002
+narration:
+  id: NUM-NARR-000004

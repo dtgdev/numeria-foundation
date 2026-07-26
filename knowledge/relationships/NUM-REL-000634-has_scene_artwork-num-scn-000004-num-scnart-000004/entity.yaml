@@ -1,0 +1,13 @@
+id: NUM-REL-000634
+type: HAS_SCENE_ARTWORK
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000004
+  type: Scene
+  name: The First Clue of Change
+target:
+  id: NUM-SCNART-000004
+  type: SceneArtwork
+  name: The First Clue of Change -- Scene Illustration
+description: The First Clue of Change's scene-illustration requirement.

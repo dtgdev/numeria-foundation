@@ -1,0 +1,14 @@
+id: NUM-NARR-000005
+name: Measuring the Change -- Narration
+type: Narration
+status: CANON
+version: 1.0.0
+slug: num-scn-000005-narration
+scene:
+  id: NUM-SCN-000005
+text: Derivative marked the sunflower's earlier height on a stake, then measured how
+  tall it stood now. 'It was three inches. Now it is five,' he said. 'That is a change
+  of two inches.' Ink spread across the Book's page as he spoke.
+reading_level: grade-3
+word_count: 42
+approval_status: approved

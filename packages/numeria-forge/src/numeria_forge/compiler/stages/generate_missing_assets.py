@@ -80,6 +80,14 @@ TYPE_DIRECTORY_BY_ENTITY_TYPE: dict[str, str] = {
     "Page": "production",
     "Asset": "production",
     "Sequence": "production",
+    # v0.70.0 -- "Book Composition Pipeline": the compiled-book-facing
+    # types route to their own bucket, matching "lessons"/
+    # "assessments"/"production" already being split out from the
+    # generic "canon" fallback.
+    "BookPage": "publishing",
+    "SceneArtwork": "publishing",
+    "Narration": "publishing",
+    "PageLayout": "publishing",
 }
 DEFAULT_TYPE_DIRECTORY = "canon"
 
@@ -103,6 +111,11 @@ EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "VoiceTake": ("voice_take_record",),
     # v0.67.0 -- "Artwork Generation Pipeline".
     "ArtworkTake": ("artwork_take_record",),
+    # v0.70.0 -- "Book Composition Pipeline".
+    "BookPage": ("book_composition_element",),
+    "SceneArtwork": ("book_composition_element",),
+    "Narration": ("book_composition_element",),
+    "PageLayout": ("book_composition_element",),
 }
 
 
@@ -545,6 +558,110 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 "image": entity.get("image") or {},
                 "validation": entity.get("validation") or {},
                 "notes": (entity.get("notes") or "").strip(),
+            }
+        )
+
+    # v0.70.0 -- "Book Composition Pipeline": resolves every one of
+    # a BookPage's composition references via the formal graph edges
+    # (COMPOSES_SCENE/USES_LAYOUT/USES_NARRATION outgoing,
+    # HAS_BOOK_PAGE incoming) rather than the embedded pointer fields
+    # directly -- same dual-modeled resolution style Shot/Page/
+    # Sequence already use one level up.
+    if entity.type == "BookPage":
+        book_ref = None
+        scene_ref = None
+        layout_ref = None
+        narration_ref = None
+
+        if query is not None:
+            books = query.related(entity.id, "HAS_BOOK_PAGE", direction="incoming")
+            if books:
+                book_ref = {"id": books[0].id, "name": books[0].get("title") or books[0].get("name") or books[0].id}
+
+            scenes = query.related(entity.id, "COMPOSES_SCENE")
+            if scenes:
+                scene_ref = {"id": scenes[0].id, "name": scenes[0].get("name") or scenes[0].id}
+
+            layouts = query.related(entity.id, "USES_LAYOUT")
+            if layouts:
+                layout_ref = {"id": layouts[0].id, "name": layouts[0].get("name") or layouts[0].id}
+
+            narrations = query.related(entity.id, "USES_NARRATION")
+            if narrations:
+                narration_ref = {"id": narrations[0].id, "name": narrations[0].get("name") or narrations[0].id}
+
+        view.update(
+            {
+                "book": book_ref,
+                "page_number": entity.get("page_number"),
+                "scene": scene_ref,
+                "layout": layout_ref,
+                "narration": narration_ref,
+            }
+        )
+
+    # `published_take` merges in width/height directly (not just
+    # id/name) so the rendered record and BookMediaValidator's checks
+    # read from the same resolved shape.
+    if entity.type == "SceneArtwork":
+        scene_ref = None
+        published_take_ref = None
+
+        if query is not None:
+            scenes = query.related(entity.id, "HAS_SCENE_ARTWORK", direction="incoming")
+            if scenes:
+                scene_ref = {"id": scenes[0].id, "name": scenes[0].get("name") or scenes[0].id}
+
+            takes = query.related(entity.id, "USES_ARTWORK_TAKE")
+            if takes:
+                take = takes[0]
+                image = take.get("image") or {}
+                published_take_ref = {
+                    "id": take.id,
+                    "published": bool(take.get("published")),
+                    "width": image.get("width"),
+                    "height": image.get("height"),
+                }
+
+        view.update(
+            {
+                "scene": scene_ref,
+                "category": entity.get("category") or "",
+                "orientation": (entity.get("orientation") or "").strip(),
+                "artwork_slot": entity.get("artwork_slot") or "",
+                "published_take": published_take_ref,
+            }
+        )
+
+    if entity.type == "Narration":
+        scene_ref = None
+        voice_line_ref = None
+
+        if query is not None:
+            scenes = query.related(entity.id, "HAS_NARRATION", direction="incoming")
+            if scenes:
+                scene_ref = {"id": scenes[0].id, "name": scenes[0].get("name") or scenes[0].id}
+
+            voice_lines = query.related(entity.id, "MAY_HAVE_VOICE_LINE")
+            if voice_lines:
+                voice_line_ref = {"id": voice_lines[0].id, "name": voice_lines[0].get("name") or voice_lines[0].id}
+
+        view.update(
+            {
+                "scene": scene_ref,
+                "text": (entity.get("text") or "").strip(),
+                "reading_level": entity.get("reading_level") or "",
+                "word_count": entity.get("word_count"),
+                "approval_status": entity.get("approval_status") or "draft",
+                "voice_line": voice_line_ref,
+            }
+        )
+
+    if entity.type == "PageLayout":
+        view.update(
+            {
+                "template": entity.get("template") or "",
+                "regions": entity.get("regions") or {},
             }
         )
 

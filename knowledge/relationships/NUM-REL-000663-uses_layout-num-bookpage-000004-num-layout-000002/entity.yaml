@@ -1,0 +1,13 @@
+id: NUM-REL-000663
+type: USES_LAYOUT
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000004
+  type: BookPage
+  name: Page 4 -- The First Clue of Change
+target:
+  id: NUM-LAYOUT-000002
+  type: PageLayout
+  name: Split Artwork and Text
+description: Page 4 uses the Split Artwork and Text layout.

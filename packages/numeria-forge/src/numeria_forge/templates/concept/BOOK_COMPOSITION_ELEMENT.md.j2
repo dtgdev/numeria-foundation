@@ -1,0 +1,66 @@
+# {{ entity.title }} — {{ entity.type }}
+
+## Identity
+
+- **Type:** {{ entity.type }}
+- **ID:** `{{ entity.id }}`
+- **Slug:** `{{ entity.slug }}`
+
+{% if entity.type == "BookPage" %}
+## Composition
+
+A BookPage is composition, not duplicated content -- it references the
+entities below rather than copying their prose, images, or markup.
+
+- **Book:** {{ entity.book.name if entity.book else "_Unresolved._" }} (`{{ entity.book.id if entity.book else "?" }}`)
+- **Page number:** {{ entity.page_number }}
+- **Scene:** {{ entity.scene.name if entity.scene else "_Unresolved._" }} (`{{ entity.scene.id if entity.scene else "?" }}`)
+- **Layout:** {{ entity.layout.name if entity.layout else "_Unresolved._" }} (`{{ entity.layout.id if entity.layout else "?" }}`)
+- **Narration:** {{ entity.narration.name if entity.narration else "_Unresolved._" }} (`{{ entity.narration.id if entity.narration else "?" }}`)
+{% endif %}
+
+{% if entity.type == "SceneArtwork" %}
+## Requirement
+
+- **Scene:** {{ entity.scene.name if entity.scene else "_Unresolved._" }} (`{{ entity.scene.id if entity.scene else "?" }}`)
+- **Category:** {{ entity.category }}
+- **Orientation:** {{ entity.orientation or "_Not specified._" }}
+- **Artwork slot:** {{ entity.artwork_slot }}
+
+## Resolution
+
+{% if entity.published_take %}
+Fulfilled by take `{{ entity.published_take.id }}` ({{ entity.published_take.width }}x{{ entity.published_take.height }}px, published).
+{% else %}
+_Not yet fulfilled -- no published ArtworkTake resolved for this requirement._
+{% endif %}
+{% endif %}
+
+{% if entity.type == "Narration" %}
+## Reading Text
+
+- **Scene:** {{ entity.scene.name if entity.scene else "_Unresolved._" }} (`{{ entity.scene.id if entity.scene else "?" }}`)
+- **Approval status:** {{ entity.approval_status }}
+- **Reading level:** {{ entity.reading_level }}
+- **Word count:** {{ entity.word_count }}
+
+{{ entity.text }}
+
+{% if entity.voice_line %}
+## Voice Performance
+
+{{ entity.voice_line.name }} (`{{ entity.voice_line.id }}`)
+{% endif %}
+{% endif %}
+
+{% if entity.type == "PageLayout" %}
+## Template
+
+- **Template:** {{ entity.template }}
+
+## Regions
+
+{% for region_name, region in entity.regions.items() %}
+- **{{ region_name }}:** x={{ region.x }}, y={{ region.y }}, width={{ region.width }}, height={{ region.height }}
+{% endfor %}
+{% endif %}

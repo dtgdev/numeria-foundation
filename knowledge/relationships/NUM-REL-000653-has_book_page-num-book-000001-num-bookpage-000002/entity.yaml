@@ -1,0 +1,13 @@
+id: NUM-REL-000653
+type: HAS_BOOK_PAGE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOK-000001
+  type: Book
+  name: The Adventures of Detective Derivative
+target:
+  id: NUM-BOOKPAGE-000002
+  type: BookPage
+  name: Page 2 -- The Silver Delta
+description: Book 1's page 2.

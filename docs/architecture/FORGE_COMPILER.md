@@ -78,6 +78,19 @@ Compile Curriculum           (CompileCurriculumStage, v0.22.0 --
                              CURRICULUM_COMPILER.md)
     |
     v
+Compile Books                 (CompileBooksStage, v0.70.0 -- "Book
+                             Composition Pipeline"; for every Book
+                             with a non-empty page_ids, resolves each
+                             BookPage's Scene/SceneArtwork/
+                             ArtworkTake/Narration/PageLayout via
+                             KnowledgeQuery, composes them, and writes
+                             book.html, pages/*.html, book.pdf, and
+                             manifest.json directly to
+                             build/books/<book_id>/ -- a Book with no
+                             page_ids is silently skipped, not an
+                             error; see BOOK_COMPOSITION_PIPELINE.md)
+    |
+    v
 Publish                     (PublishGeneratedAssetsStage writes those
                              to build/; PublishArtifactsStage writes
                              per-package manifest output next to each

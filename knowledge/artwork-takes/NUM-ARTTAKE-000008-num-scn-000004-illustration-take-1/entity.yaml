@@ -1,0 +1,42 @@
+id: NUM-ARTTAKE-000008
+name: The First Clue of Change -- Scene Illustration Take 000008 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000004-illustration-take-1
+artwork:
+  id: NUM-SCNART-000004
+approval_status: approved
+published: true
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T14:29:09Z'
+  attempt_number: 1
+  prompt: The First Clue of Change. Derivative notices that one sunflower in the Observatory
+    garden has grown taller than the others. Delta asks him to compare what he sees
+    now with what he saw before. Derivative crouches beside a row of sunflowers, then
+    stops at one that stands visibly above the rest; Delta crouches beside him and
+    asks him to describe exactly what he sees now versus what he remembers. wide storybook
+    illustration, full scene, plain composition, Afternoon, Clear skies, Focused,
+    Attentive.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1075
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000004' (Book Composition Pipeline,
+  v0.70.0).

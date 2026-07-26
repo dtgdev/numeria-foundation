@@ -1,0 +1,13 @@
+id: NUM-REL-000633
+type: HAS_SCENE_ARTWORK
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000003
+  type: Scene
+  name: The Book of Change Awakens
+target:
+  id: NUM-SCNART-000003
+  type: SceneArtwork
+  name: The Book of Change Awakens -- Scene Illustration
+description: The Book of Change Awakens's scene-illustration requirement.

@@ -317,3 +317,65 @@ relationship_types:
     source: Artwork
     target: ArtworkTake
     category: production
+
+  # v0.70.0 -- "Book Composition Pipeline": a Book's `page_ids` list
+  # gives reading order; HAS_BOOK_PAGE is the formal graph edge
+  # alongside it. Named distinctly from the existing HAS_PAGE
+  # (Scene -> Page, the v0.48.0 Production Planning "illustration
+  # brief" type) rather than reused -- same relationship-type name
+  # cannot describe two different source/target pairs.
+  HAS_BOOK_PAGE:
+    source: Book
+    target: BookPage
+    category: publishing
+
+  # A BookPage's three composition references -- what it points AT,
+  # never copies. See docs/architecture/BOOK_COMPOSITION_PIPELINE.md
+  # for the full "page is composition, not duplicated content" rule
+  # BookReferenceIntegrityValidator enforces.
+  COMPOSES_SCENE:
+    source: BookPage
+    target: Scene
+    category: publishing
+
+  USES_LAYOUT:
+    source: BookPage
+    target: PageLayout
+    category: publishing
+
+  USES_NARRATION:
+    source: BookPage
+    target: Narration
+    category: publishing
+
+  # Scene -> SceneArtwork / Scene -> Narration: ownership edges,
+  # siblings of HAS_SHOT/HAS_PAGE/HAS_SEQUENCE above (Scene remains
+  # the one shared canonical unit every production plan hangs off).
+  HAS_SCENE_ARTWORK:
+    source: Scene
+    target: SceneArtwork
+    category: production
+
+  HAS_NARRATION:
+    source: Scene
+    target: Narration
+    category: production
+
+  # SceneArtwork -> ArtworkTake: the same dual-modeled shape
+  # HAS_ARTWORK_TAKE established (Artwork -> ArtworkTake), just for a
+  # different source type -- named distinctly since a relationship
+  # type name maps to exactly one source/target pair. Only a
+  # *published* take may satisfy this edge in a compiled book; see
+  # BookMediaValidator.
+  USES_ARTWORK_TAKE:
+    source: SceneArtwork
+    target: ArtworkTake
+    category: production
+
+  # Narration -> VoiceLine: optional (a printed book doesn't need one;
+  # a read-along book does). Gives Numeria a clean path from printed
+  # book to read-along without redesigning the page model.
+  MAY_HAVE_VOICE_LINE:
+    source: Narration
+    target: VoiceLine
+    category: production

@@ -1,0 +1,14 @@
+id: NUM-REL-000648
+type: USES_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCNART-000006
+  type: SceneArtwork
+  name: The Pattern Appears -- Scene Illustration
+target:
+  id: NUM-ARTTAKE-000010
+  type: ArtworkTake
+  name: The Pattern Appears -- Scene Illustration Take 000010 (attempt 1)
+description: A generated scene-illustration image take for The Pattern Appears --
+  Scene Illustration.

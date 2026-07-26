@@ -1,0 +1,42 @@
+id: NUM-ARTTAKE-000010
+name: The Pattern Appears -- Scene Illustration Take 000010 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000006-illustration-take-1
+artwork:
+  id: NUM-SCNART-000006
+approval_status: approved
+published: true
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T14:30:01Z'
+  attempt_number: 1
+  prompt: The Pattern Appears. Derivative compares several days of sunflower measurements
+    and notices that the height is increasing according to a pattern. Delta helps
+    him see that understanding change requires more than one observation. Derivative
+    lays several days of measurement marks side by side along the same stake; stepping
+    back, the marks trace a rising staircase shape that he traces with his finger.
+    wide storybook illustration, full scene, plain composition, Late afternoon, Golden
+    light, Wondering, Amazed.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1114
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000006' (Book Composition Pipeline,
+  v0.70.0).

@@ -1,0 +1,13 @@
+id: NUM-REL-000670
+type: COMPOSES_SCENE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000006
+  type: BookPage
+  name: Page 6 -- The Pattern Appears
+target:
+  id: NUM-SCN-000006
+  type: Scene
+  name: The Pattern Appears
+description: Page 6 composes The Pattern Appears.

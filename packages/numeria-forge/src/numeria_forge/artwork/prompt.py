@@ -127,3 +127,76 @@ def build_portrait_prompt(
         source_fields=source_fields,
         version=PROMPT_BUILDER_VERSION,
     )
+
+
+def build_scene_prompt(
+    *, scene: CanonEntity, scene_artwork: CanonEntity
+) -> ArtworkPrompt:
+    """Build a governed prompt for one SceneArtwork illustration
+    requirement (v0.70.0 -- "Book Composition Pipeline"), from
+    `scene`'s own Canon fields -- the scene-composition counterpart to
+    `build_portrait_prompt()` above. Deliberately draws from different
+    fields and frames a different kind of image: a portrait prompt
+    describes one character in isolation; this composes `summary` +
+    `visual_action` (the Scene Production Card's own staging
+    description, v0.46.0) plus the scene's `atmosphere` block (v0.63.0
+    -- time of day, weather, mood) into a wide, full-scene illustration
+    prompt -- never a free-typed override, same governed-fields-only
+    discipline as the portrait path. Gated on `scene.status == CANON`,
+    mirroring the Character-status gate above."""
+
+    if scene.get("status") != "CANON":
+        raise ArtworkPromptError(
+            f"Scene '{scene.id}' has status {scene.get('status')!r}, "
+            "not 'CANON' -- scene artwork generation only builds "
+            "governed prompts from scenes already accepted into the "
+            "Canon."
+        )
+
+    scene_name = scene.get("name") or scene.id
+    summary = str(scene.get("summary") or "").strip()
+    visual_action = str(scene.get("visual_action") or "").strip()
+
+    parts = [part for part in (summary, visual_action) if part]
+
+    if not parts:
+        raise ArtworkPromptError(
+            f"Scene '{scene.id}' has no `summary` or `visual_action` "
+            "field to build a governed prompt from -- author at least "
+            "one before generating artwork for this scene."
+        )
+
+    source_fields = tuple(
+        name
+        for name, value in (("summary", summary), ("visual_action", visual_action))
+        if value
+    )
+    base_description = " ".join(parts)
+
+    atmosphere = scene.get("atmosphere") or {}
+    mood = atmosphere.get("mood") or []
+    atmosphere_bits = [
+        bit
+        for bit in (
+            atmosphere.get("time_of_day"),
+            atmosphere.get("weather"),
+            ", ".join(mood) if mood else None,
+        )
+        if bit
+    ]
+    atmosphere_framing = ", ".join(atmosphere_bits)
+
+    category = str(scene_artwork.get("category") or "").strip()
+    framing = "wide storybook illustration, full scene, plain composition"
+    if atmosphere_framing:
+        framing = f"{framing}, {atmosphere_framing}"
+
+    text = f"{scene_name}. {base_description} {framing}.".strip()
+
+    return ArtworkPrompt(
+        text=text,
+        character_id=scene.id,
+        category=category,
+        source_fields=source_fields,
+        version=PROMPT_BUILDER_VERSION,
+    )

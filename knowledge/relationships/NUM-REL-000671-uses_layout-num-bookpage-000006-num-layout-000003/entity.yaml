@@ -1,0 +1,13 @@
+id: NUM-REL-000671
+type: USES_LAYOUT
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000006
+  type: BookPage
+  name: Page 6 -- The Pattern Appears
+target:
+  id: NUM-LAYOUT-000003
+  type: PageLayout
+  name: Full-Bleed Lower Caption
+description: Page 6 uses the Full-Bleed Lower Caption layout.

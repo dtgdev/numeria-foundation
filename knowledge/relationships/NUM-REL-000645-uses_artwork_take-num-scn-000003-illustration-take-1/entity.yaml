@@ -1,0 +1,14 @@
+id: NUM-REL-000645
+type: USES_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCNART-000003
+  type: SceneArtwork
+  name: The Book of Change Awakens -- Scene Illustration
+target:
+  id: NUM-ARTTAKE-000007
+  type: ArtworkTake
+  name: The Book of Change Awakens -- Scene Illustration Take 000007 (attempt 1)
+description: A generated scene-illustration image take for The Book of Change Awakens
+  -- Scene Illustration.

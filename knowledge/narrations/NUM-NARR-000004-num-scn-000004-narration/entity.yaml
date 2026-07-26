@@ -1,0 +1,14 @@
+id: NUM-NARR-000004
+name: The First Clue of Change -- Narration
+type: Narration
+status: CANON
+version: 1.0.0
+slug: num-scn-000004-narration
+scene:
+  id: NUM-SCN-000004
+text: Derivative crouched beside a row of sunflowers. One stood taller than the rest.
+  'Tell me exactly what you see now,' Delta said, 'and what you remember seeing before.'
+  For the first time, Derivative had something specific to say.
+reading_level: grade-3
+word_count: 38
+approval_status: approved

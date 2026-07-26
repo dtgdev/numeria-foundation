@@ -1,0 +1,14 @@
+id: NUM-NARR-000002
+name: The Silver Delta -- Narration
+type: Narration
+status: CANON
+version: 1.0.0
+slug: num-scn-000002-narration
+scene:
+  id: NUM-SCN-000002
+text: Delta lifted a silver pendant from under her collar. 'This is the Silver Delta,'
+  she said. 'It only glows for real change -- change you can explain, not just change
+  you can guess at.' The pendant flickered once, like a promise.
+reading_level: grade-3
+word_count: 41
+approval_status: approved

@@ -1,0 +1,12 @@
+id: NUM-SCNART-000006
+name: The Pattern Appears -- Scene Illustration
+type: SceneArtwork
+status: CANON
+version: 1.0.0
+slug: num-scn-000006-illustration
+scene:
+  id: NUM-SCN-000006
+category: pose
+artwork_slot: primary-scene-illustration
+published_take:
+  id: NUM-ARTTAKE-000010

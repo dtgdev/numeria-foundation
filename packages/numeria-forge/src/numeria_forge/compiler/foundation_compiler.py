@@ -172,6 +172,7 @@ from numeria_forge.compiler.timing import execute_timed
 from numeria_forge.packaging.record import CompilationProvenance
 from numeria_forge.compiler.stages import (
     BuildKnowledgeModelStage,
+    CompileBooksStage,
     CompileCurriculumStage,
     CompileLessonsStage,
     DependencyGraphStage,
@@ -370,6 +371,20 @@ class FoundationCompiler:
             # CompileLessonsStage's already-resolved CompiledLessons,
             # which aren't threaded through context).
             execute_timed(context, CompileCurriculumStage())
+            stages_executed += 1
+
+            # v0.70.0 -- "Book Composition Pipeline". Compiles every
+            # Book entity that has an ordered `page_ids` list into a
+            # real HTML + PDF book under build/books/<book_id>/,
+            # resolving each BookPage's Scene/SceneArtwork/
+            # ArtworkTake/Narration/PageLayout references -- a page is
+            # composition, never duplicated content. Runs after
+            # CompileCurriculumStage (independent of it -- books don't
+            # depend on curriculum/lesson output) and writes its own
+            # binary output directly to disk (PDF bytes and copied
+            # PNG assets can't go through context.generated_assets,
+            # which is text-only).
+            execute_timed(context, CompileBooksStage())
             stages_executed += 1
 
             self._run_hooks(compiler_hooks, HookPoint.AFTER_GENERATE, context)

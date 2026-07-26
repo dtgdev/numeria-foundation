@@ -1,0 +1,12 @@
+id: NUM-SCNART-000005
+name: Measuring the Change -- Scene Illustration
+type: SceneArtwork
+status: CANON
+version: 1.0.0
+slug: num-scn-000005-illustration
+scene:
+  id: NUM-SCN-000005
+category: pose
+artwork_slot: primary-scene-illustration
+published_take:
+  id: NUM-ARTTAKE-000009

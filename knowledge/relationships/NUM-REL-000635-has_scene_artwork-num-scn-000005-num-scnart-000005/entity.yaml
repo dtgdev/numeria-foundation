@@ -1,0 +1,13 @@
+id: NUM-REL-000635
+type: HAS_SCENE_ARTWORK
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000005
+  type: Scene
+  name: Measuring the Change
+target:
+  id: NUM-SCNART-000005
+  type: SceneArtwork
+  name: Measuring the Change -- Scene Illustration
+description: Measuring the Change's scene-illustration requirement.

@@ -86,6 +86,25 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # same one-canonical-record-among-many shape VoiceTake already
     # established for audio, applied to images.
     "ArtworkTake": "NUM-ARTTAKE",
+    # v0.70.0 -- "Book Composition Pipeline": a book page is
+    # composition, not duplicated content -- BookPage references the
+    # Scene/PageLayout/Narration entities that already exist rather
+    # than copying their prose/images/HTML. SceneArtwork bridges a
+    # Scene to a specific *published* ArtworkTake (distinct from a
+    # Character's own portrait Artwork -- a scene's illustration and
+    # a character's canonical portrait are different concerns that
+    # happen to share the same underlying generation pipeline).
+    # Narration is the approved reading text for a Scene, kept
+    # separate from Scene itself so its own approval/reading-level/
+    # word-count lifecycle doesn't entangle with Scene's narrative
+    # metadata. PageLayout is a reusable visual-composition template
+    # (regions only -- the renderer owns actual HTML/CSS/PDF, so a
+    # layout record never becomes frontend code). See
+    # docs/architecture/BOOK_COMPOSITION_PIPELINE.md.
+    "BookPage": "NUM-BOOKPAGE",
+    "SceneArtwork": "NUM-SCNART",
+    "Narration": "NUM-NARR",
+    "PageLayout": "NUM-LAYOUT",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -287,6 +306,75 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "approval_status",
         "generation",
         "image",
+    ),
+    # v0.70.0 -- "Book Composition Pipeline". All four brand-new
+    # types, so (same as every production/pipeline type before them)
+    # they require `slug` from day one. `book`/`scene`/`layout`/
+    # `narration` are `{id: ...}` pointers, the same lightweight shape
+    # every other pointer field in this Canon uses -- BookPage is
+    # deliberately composition-only (see BookReferenceIntegrityValidator
+    # for the fields it must NEVER contain: image_path, narration_text,
+    # character_description, scene_description, html, css).
+    "BookPage": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "book",
+        "page_number",
+        "scene",
+        "layout",
+        "narration",
+    ),
+    # `scene` is the pointer back to the Scene this illustration
+    # requirement belongs to. `published_take` (a `{id: ...}` pointer
+    # to an ArtworkTake) is deliberately NOT required -- a
+    # SceneArtwork can exist as an unfulfilled requirement before any
+    # take has been generated/approved/published for it, the same
+    # draft-before-fulfilled shape Artwork's own `portrait_slot`
+    # allows. BookMediaValidator (opt-in) is what actually enforces
+    # "every scene has a *published* take" at compile-gate time.
+    "SceneArtwork": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "scene",
+        "category",
+        "artwork_slot",
+    ),
+    # `approval_status` (draft/approved/rejected) mirrors Artwork/
+    # VoiceLine's own convention -- whether *this specific narration*
+    # is ready to be read on a published page, not whether the record
+    # itself is canon.
+    "Narration": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "scene",
+        "text",
+        "reading_level",
+        "approval_status",
+    ),
+    # A layout is a reusable structural template (regions only, no
+    # approval workflow of its own -- it's authored directly, not
+    # generated, the same simple shape Location/Concept use).
+    "PageLayout": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "template",
+        "regions",
     ),
 }
 

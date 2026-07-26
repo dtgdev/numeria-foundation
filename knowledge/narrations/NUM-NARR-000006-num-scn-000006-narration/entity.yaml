@@ -1,0 +1,14 @@
+id: NUM-NARR-000006
+name: The Pattern Appears -- Narration
+type: Narration
+status: CANON
+version: 1.0.0
+slug: num-scn-000006-narration
+scene:
+  id: NUM-SCN-000006
+text: Derivative lined up a whole week of measurements along the stake. Stepping back,
+  he saw them form a rising staircase. 'One measurement tells you a change,' Delta
+  said. 'Many measurements together tell you a pattern.' Derivative smiled. 'Oh.'
+reading_level: grade-3
+word_count: 38
+approval_status: approved

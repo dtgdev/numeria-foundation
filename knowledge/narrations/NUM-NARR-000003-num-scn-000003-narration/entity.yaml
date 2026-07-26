@@ -1,0 +1,14 @@
+id: NUM-NARR-000003
+name: The Book of Change Awakens -- Narration
+type: Narration
+status: CANON
+version: 1.0.0
+slug: num-scn-000003-narration
+scene:
+  id: NUM-SCN-000003
+text: The Silver Delta began to glow, and a huge book lifted open by itself. Its pages
+  stayed pale and empty. Derivative tried to explain what he saw, but the page did
+  not fill. Saying 'something changed' was not enough.
+reading_level: grade-3
+word_count: 39
+approval_status: approved

@@ -1,0 +1,13 @@
+id: NUM-REL-000656
+type: USES_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000002
+  type: BookPage
+  name: Page 2 -- The Silver Delta
+target:
+  id: NUM-NARR-000002
+  type: Narration
+  name: The Silver Delta -- Narration
+description: Page 2's approved reading text.

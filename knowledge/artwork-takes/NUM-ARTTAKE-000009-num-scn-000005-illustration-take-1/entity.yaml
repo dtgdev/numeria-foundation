@@ -1,0 +1,42 @@
+id: NUM-ARTTAKE-000009
+name: Measuring the Change -- Scene Illustration Take 000009 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000005-illustration-take-1
+artwork:
+  id: NUM-SCNART-000005
+approval_status: approved
+published: true
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T14:29:20Z'
+  attempt_number: 1
+  prompt: Measuring the Change. Derivative compares the sunflower's earlier height
+    with its current height and records the difference. The Book of Change reveals
+    its first written page only after the evidence is explained clearly. Derivative
+    marks the sunflower's earlier height on a stake, then measures its current height
+    against it, and speaks the difference aloud as the Book's page begins to fill
+    with ink. wide storybook illustration, full scene, plain composition, Afternoon,
+    Clear skies, Careful, Satisfied.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1100
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000005' (Book Composition Pipeline,
+  v0.70.0).

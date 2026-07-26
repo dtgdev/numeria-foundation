@@ -1,0 +1,13 @@
+id: NUM-REL-000654
+type: COMPOSES_SCENE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOKPAGE-000002
+  type: BookPage
+  name: Page 2 -- The Silver Delta
+target:
+  id: NUM-SCN-000002
+  type: Scene
+  name: The Silver Delta
+description: Page 2 composes The Silver Delta.

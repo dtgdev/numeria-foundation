@@ -1,0 +1,14 @@
+id: NUM-NARR-000001
+name: Derivative Meets Delta -- Narration
+type: Narration
+status: CANON
+version: 1.0.0
+slug: num-scn-000001-narration
+scene:
+  id: NUM-SCN-000001
+text: Derivative stood at the edge of the garden and looked, but nothing seemed new.
+  Then a calm voice said, 'Look again -- slower this time.' It was Delta. She was
+  not in a hurry. She just wanted him to notice.
+reading_level: grade-3
+word_count: 40
+approval_status: approved

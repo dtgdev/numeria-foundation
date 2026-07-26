@@ -1,0 +1,13 @@
+id: NUM-REL-000641
+type: HAS_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000005
+  type: Scene
+  name: Measuring the Change
+target:
+  id: NUM-NARR-000005
+  type: Narration
+  name: Measuring the Change -- Narration
+description: Measuring the Change's approved reading text.

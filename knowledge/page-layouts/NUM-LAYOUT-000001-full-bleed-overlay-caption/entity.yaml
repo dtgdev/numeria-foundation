@@ -1,0 +1,18 @@
+id: NUM-LAYOUT-000001
+name: Full-Bleed Overlay Caption
+type: PageLayout
+status: CANON
+version: 1.0.0
+slug: full-bleed-overlay-caption
+template: full-bleed-overlay-caption
+regions:
+  artwork:
+    x: 0
+    y: 0
+    width: 100
+    height: 100
+  narration:
+    x: 8
+    y: 74
+    width: 84
+    height: 20

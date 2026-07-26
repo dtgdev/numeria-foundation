@@ -1,0 +1,41 @@
+id: NUM-ARTTAKE-000006
+name: The Silver Delta -- Scene Illustration Take 000006 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000002-illustration-take-1
+artwork:
+  id: NUM-SCNART-000002
+approval_status: approved
+published: true
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T14:28:49Z'
+  attempt_number: 1
+  prompt: The Silver Delta. Delta reveals the ancient Silver Delta pendant and explains
+    that it glows whenever true mathematical change is discovered. Delta lifts the
+    pendant from beneath her collar; it catches the light but stays dark until she
+    finishes speaking, then flickers once, deliberately, as a promise rather than
+    proof. wide storybook illustration, full scene, plain composition, Midday, Warm
+    light, Wondering, Alert.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1103
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000002' (Book Composition Pipeline,
+  v0.70.0).

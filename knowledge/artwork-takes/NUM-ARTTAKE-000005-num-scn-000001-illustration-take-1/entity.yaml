@@ -1,0 +1,41 @@
+id: NUM-ARTTAKE-000005
+name: Derivative Meets Delta -- Scene Illustration Take 000005 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000001-illustration-take-1
+artwork:
+  id: NUM-SCNART-000001
+approval_status: approved
+published: true
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T14:28:39Z'
+  attempt_number: 1
+  prompt: Derivative Meets Delta. Derivative first encounters Delta, who challenges
+    him to notice the smallest changes in the world around him. Derivative stands
+    at the edge of the Observatory of Change, scanning the garden with visible effort;
+    Delta steps out of shadow, unhurried, and gestures for him to look again, slower
+    this time. wide storybook illustration, full scene, plain composition, Morning,
+    Gentle breeze, Curious, Hopeful.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1114
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000001' (Book Composition Pipeline,
+  v0.70.0).

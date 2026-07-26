@@ -31,7 +31,7 @@ from pathlib import Path
 
 import yaml
 
-from numeria_forge.artwork.prompt import ArtworkPromptError, build_portrait_prompt
+from numeria_forge.artwork.prompt import ArtworkPromptError, build_portrait_prompt, build_scene_prompt
 from numeria_forge.artwork.providers.base import ArtworkProvider
 from numeria_forge.artwork.validation import ValidationResult, validate_image
 from numeria_forge.domain.canon.canon import Canon
@@ -276,6 +276,172 @@ def generate_take(
         _render_relationship_yaml(
             relationship_id=relationship_id,
             artwork=artwork,
+            take_id=take_id,
+            take_name=take_name,
+        ),
+        encoding="utf-8",
+    )
+
+    return GenerateResult(
+        take_id=take_id,
+        take_directory=take_dir,
+        image_path=image_path,
+        validation=validation,
+        width=generated.width,
+        height=generated.height,
+    )
+
+
+def _render_uses_artwork_take_relationship_yaml(
+    *, relationship_id: str, scene_artwork: CanonEntity, take_id: str, take_name: str
+) -> str:
+    data = {
+        "id": relationship_id,
+        "type": "USES_ARTWORK_TAKE",
+        "status": "CANON",
+        "version": "1.0.0",
+        "source": {
+            "id": scene_artwork.id,
+            "type": "SceneArtwork",
+            "name": scene_artwork.get("name") or scene_artwork.id,
+        },
+        "target": {
+            "id": take_id,
+            "type": "ArtworkTake",
+            "name": take_name,
+        },
+        "description": (
+            f"A generated scene-illustration image take for "
+            f"{scene_artwork.get('name') or scene_artwork.id}."
+        ),
+    }
+
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def generate_scene_take(
+    *,
+    knowledge_root: Path,
+    scene_artwork_id: str,
+    provider: ArtworkProvider,
+    generation_params: dict | None = None,
+) -> GenerateResult:
+    """Generate one new `ArtworkTake` for a `SceneArtwork` illustration
+    requirement (v0.70.0 -- "Book Composition Pipeline") -- the scene-
+    composition counterpart to `generate_take()` above. Mirrors it
+    exactly except: the governed prompt comes from `build_scene_prompt()`
+    (the Scene's own Canon fields, not a Character's), and the take's
+    fulfillment relationship is recorded as `USES_ARTWORK_TAKE`
+    (`SceneArtwork -> ArtworkTake`), matching the ontology registered
+    for this release, rather than `HAS_ARTWORK_TAKE`
+    (`Artwork -> ArtworkTake`).
+
+    The take's own `artwork: {id: ...}` field is reused generically here
+    as "the slot this take fulfills" -- already true of `generate_take()`'s
+    own character-portrait takes -- so `approve_take()`/`publish_take()`/
+    `list_takes()` work completely unchanged for scene takes: none of
+    them assume that pointer resolves to an `Artwork`-typed entity, they
+    only ever read/write by `take_id` or filter existing takes by that
+    one generic pointer value."""
+
+    generation_params = generation_params or {}
+    canon = _load_canon(knowledge_root)
+
+    scene_artwork = canon.entities.get(scene_artwork_id)
+    if scene_artwork is None or scene_artwork.type != "SceneArtwork":
+        raise ArtworkPipelineError(f"no SceneArtwork found with id '{scene_artwork_id}'")
+
+    scene_id = (scene_artwork.get("scene") or {}).get("id")
+    scene = canon.entities.get(scene_id) if scene_id else None
+
+    if scene is None or scene.type != "Scene":
+        raise ArtworkPipelineError(
+            f"SceneArtwork '{scene_artwork_id}' has no resolvable Scene "
+            f"(scene.id={scene_id!r}) to build a governed prompt from"
+        )
+
+    try:
+        prompt = build_scene_prompt(scene=scene, scene_artwork=scene_artwork)
+    except ArtworkPromptError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+    existing_takes = _existing_takes_for_artwork(canon, scene_artwork_id)
+    attempt_number = len(existing_takes) + 1
+
+    take_id = _next_take_id(canon)
+    slug = _slugify(f"{scene_artwork.get('slug') or scene_artwork_id}-take-{attempt_number}")
+    take_number = take_id.rsplit("-", 1)[-1]
+    take_name = (
+        f"{scene.get('name') or scene.id} -- Scene Illustration Take "
+        f"{take_number} (attempt {attempt_number})"
+    )
+
+    resolved_generation_params = dict(generation_params)
+    resolved_generation_params.setdefault("seed", attempt_number)
+
+    generated = provider.generate(prompt, resolved_generation_params)
+    validation = validate_image(
+        format=generated.format,
+        width=generated.width,
+        height=generated.height,
+        image_bytes=generated.image_bytes,
+    )
+
+    take_dir = _take_directory(knowledge_root, take_id, slug)
+    take_dir.mkdir(parents=True, exist_ok=False)
+
+    image_path = take_dir / f"image.{generated.format}"
+    image_path.write_bytes(generated.image_bytes)
+
+    entity_data = {
+        "id": take_id,
+        "name": take_name,
+        "type": "ArtworkTake",
+        "status": "CANON",
+        "version": "1.0.0",
+        "slug": slug,
+        "artwork": {"id": scene_artwork_id},
+        "approval_status": "draft",
+        "published": False,
+        "generation": {
+            "provider_id": provider.provider_id,
+            "provider_version": provider.provider_version,
+            "requested_at": _utc_now_iso(),
+            "attempt_number": attempt_number,
+            "prompt": prompt.text,
+            "prompt_version": prompt.version,
+            "prompt_source_fields": list(prompt.source_fields),
+            "generation_params": resolved_generation_params,
+        },
+        "image": {
+            "path": f"image.{generated.format}",
+            "format": generated.format,
+            "width": generated.width,
+            "height": generated.height,
+            "file_size_bytes": len(generated.image_bytes),
+        },
+        "validation": validation.to_dict(),
+        "notes": (
+            f"Scene illustration for SceneArtwork '{scene_artwork_id}' "
+            "(Book Composition Pipeline, v0.70.0)."
+        ),
+    }
+
+    (take_dir / "entity.yaml").write_text(
+        _render_take_entity_yaml(entity_data), encoding="utf-8"
+    )
+
+    relationship_id = _next_relationship_id(canon)
+    relationship_dir = (
+        knowledge_root
+        / "relationships"
+        / f"{relationship_id}-uses_artwork_take-{slug}"
+    )
+    relationship_dir.mkdir(parents=True, exist_ok=False)
+    (relationship_dir / "entity.yaml").write_text(
+        _render_uses_artwork_take_relationship_yaml(
+            relationship_id=relationship_id,
+            scene_artwork=scene_artwork,
             take_id=take_id,
             take_name=take_name,
         ),

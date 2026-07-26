@@ -1,0 +1,13 @@
+id: NUM-REL-000637
+type: HAS_NARRATION
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCN-000001
+  type: Scene
+  name: Derivative Meets Delta
+target:
+  id: NUM-NARR-000001
+  type: Narration
+  name: Derivative Meets Delta -- Narration
+description: Derivative Meets Delta's approved reading text.
