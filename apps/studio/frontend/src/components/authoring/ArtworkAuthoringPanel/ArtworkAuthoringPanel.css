@@ -4,14 +4,13 @@
   gap: var(--numeria-space-4, 16px);
 }
 
-.artwork-authoring-actions {
-  display: flex;
-  gap: var(--numeria-space-2, 8px);
-  flex-wrap: wrap;
-}
-
 .artwork-authoring-error {
   color: var(--numeria-danger, #c0392b);
+  font-size: 0.85rem;
+}
+
+.artwork-authoring-empty-note {
+  color: var(--numeria-text-muted, #6b7280);
   font-size: 0.85rem;
 }
 
@@ -22,10 +21,150 @@
   font: inherit;
 }
 
-.artwork-authoring-preview-row {
+/* -------------------------------------------------------------- Hero
+   v0.68.0 -- "Artwork Studio Redesign". The published/latest image
+   leads the panel: large, centered, framed -- everything else
+   (identity, status, primary actions) sits directly beneath it so
+   the artwork itself reads as the subject, not a small attachment
+   next to a form. */
+.artwork-authoring-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  padding: var(--numeria-space-4, 16px);
+  border-radius: var(--numeria-radius-md, 8px);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  text-align: center;
+}
+
+.artwork-authoring-hero-image {
+  width: 100%;
+  max-width: 360px;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: var(--numeria-radius-md, 8px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.artwork-authoring-hero-image-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 360px;
+  min-height: 220px;
+  border-radius: var(--numeria-radius-md, 8px);
+  border: 1px dashed var(--numeria-border, #d8dce3);
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.85rem;
+  padding: var(--numeria-space-3, 12px);
+}
+
+.artwork-authoring-hero-title {
+  margin: var(--numeria-space-1, 4px) 0 0;
+}
+
+.artwork-authoring-hero-badges {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.artwork-authoring-hero-actions {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: var(--numeria-space-2, 8px);
+}
+
+/* ---------------------------------------------------------- Sections
+   Prompt & Metadata and Generation History are visually secondary to
+   the hero -- same card rhythm as the rest of the app, just without
+   competing for top billing. */
+.artwork-authoring-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-authoring-section h4 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--numeria-text-muted, #6b7280);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* ---------------------------------------------------- Take grid/cards
+   Image-first: thumbnail leads each card, version label + status
+   badges directly under it, a single compact provenance line, then
+   actions. Ids are still available via the card's title attribute
+   for anyone who needs the exact NUM-ARTTAKE-* identifier. */
+.artwork-authoring-take-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--numeria-space-3, 12px);
+}
+
+.artwork-authoring-take-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-1, 4px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  border-radius: var(--numeria-radius-md, 8px);
+  padding: var(--numeria-space-2, 8px);
+}
+
+.artwork-authoring-take-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  border: 1px solid var(--numeria-border, #d8dce3);
+}
+
+.artwork-authoring-take-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-authoring-take-card-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.artwork-authoring-take-provenance {
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artwork-authoring-take-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------- Version comparison */
+.artwork-authoring-compare {
   display: flex;
   gap: var(--numeria-space-3, 12px);
   flex-wrap: wrap;
+  padding: var(--numeria-space-2, 8px);
+  border-radius: var(--numeria-radius-md, 8px);
+  background: var(--numeria-surface-subtle, #f4f4f5);
 }
 
 .artwork-authoring-preview-block {
@@ -64,45 +203,4 @@
   font-size: 0.8rem;
   padding: var(--numeria-space-2, 8px);
   text-align: center;
-}
-
-.artwork-authoring-crop-preview {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  max-width: 220px;
-  border-radius: 50%;
-  border: 1px solid var(--numeria-border, #d8dce3);
-  background-color: var(--numeria-surface-subtle, #f4f4f5);
-  background-size: cover;
-  background-position: center top;
-}
-
-.artwork-authoring-compare {
-  display: flex;
-  gap: var(--numeria-space-3, 12px);
-  flex-wrap: wrap;
-  padding: var(--numeria-space-2, 8px);
-  border-radius: var(--numeria-radius-md, 8px);
-  background: var(--numeria-surface-subtle, #f4f4f5);
-}
-
-.artwork-authoring-takes h4 {
-  margin: 0 0 var(--numeria-space-2, 8px);
-}
-
-.artwork-authoring-take {
-  border: 1px solid var(--numeria-border, #d8dce3);
-  border-radius: 10px;
-  padding: var(--numeria-space-3, 12px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--numeria-space-2, 8px);
-  margin-bottom: var(--numeria-space-2, 8px);
-}
-
-.artwork-authoring-take-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--numeria-space-2, 8px);
 }

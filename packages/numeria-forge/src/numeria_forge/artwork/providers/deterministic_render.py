@@ -19,12 +19,26 @@ as a raw PNG, using only the standard library (`zlib` for DEFLATE
 compression and CRC32, `struct` for binary packing -- no Pillow or any
 other imaging dependency, which matters because `pip install` fails in
 this sandbox, the same reasoning that keeps every other new dependency
-out of this project). The prompt's own text is hashed to derive a base
-color and a tile pattern, so two different prompts reliably render
+out of this project). The prompt's own text, combined with an integer
+`seed` from `generation_params`, is hashed to derive a base color and
+a tile pattern, so two different prompts -- or two takes generated
+from the *same* prompt with different seeds -- reliably render
 visibly different images, and -- critically for reproducibility and
 testing, matching `LocalToneSynthesizerProvider`'s own guarantee -- the
-exact same prompt and generation_params always produce the exact same
-image bytes, never a random draw.
+exact same prompt, seed, and generation_params always produce the
+exact same image bytes, never a random draw.
+
+v0.68.0 -- "Artwork Studio Redesign" added the `seed` input. Before
+this, `_render_pixels()` hashed only `prompt.text`, so two takes
+generated back-to-back for the same unchanged Artwork slot (identical
+governed prompt both times) rendered byte-identical images despite
+being logged as separate "attempts" -- confirmed directly against the
+two real Detective Derivative takes generated in the v0.67.0 proof of
+concept, which were in fact sha256-identical. `pipeline.generate_take()`
+now defaults `generation_params["seed"]` to the take's own
+`attempt_number` when the caller doesn't supply one, so "regenerate"
+produces a genuinely different image by default while a caller who
+wants byte-for-byte reproducibility can still pin an explicit seed.
 """
 
 from __future__ import annotations
@@ -87,8 +101,8 @@ def _encode_png(*, width: int, height: int, pixels: bytes) -> bytes:
     )
 
 
-def _color_from_hash(seed: bytes, offset: int) -> tuple[int, int, int]:
-    digest = hashlib.sha256(seed + bytes([offset])).digest()
+def _color_from_hash(seed_bytes: bytes, offset: int) -> tuple[int, int, int]:
+    digest = hashlib.sha256(seed_bytes + bytes([offset])).digest()
     # Keep colors away from pure black/white so tiles stay visually
     # distinguishable from the image border and from each other.
     return (
@@ -98,8 +112,16 @@ def _color_from_hash(seed: bytes, offset: int) -> tuple[int, int, int]:
     )
 
 
-def _render_pixels(*, seed_text: str, width: int, height: int) -> bytes:
-    seed = hashlib.sha256(seed_text.encode("utf-8")).digest()
+def _render_pixels(
+    *, seed_text: str, seed_value: int, width: int, height: int
+) -> bytes:
+    # Mixing the integer seed into the hashed bytes (not just the
+    # prompt text) is what makes two takes of the same prompt render
+    # differently by default -- see the module docstring's v0.68.0
+    # note.
+    seed = hashlib.sha256(
+        seed_text.encode("utf-8") + struct.pack(">q", seed_value)
+    ).digest()
 
     background = _color_from_hash(seed, 0)
     foreground = _color_from_hash(seed, 1)
@@ -156,8 +178,18 @@ class DeterministicRenderProvider(ArtworkProvider):
     ) -> GeneratedImage:
         width = int(generation_params.get("width", DEFAULT_WIDTH_PX))
         height = int(generation_params.get("height", DEFAULT_HEIGHT_PX))
+        # `pipeline.generate_take()` always supplies a concrete int
+        # seed (defaulting to the take's attempt_number); `0` here is
+        # only reached when this provider is exercised directly,
+        # bypassing the pipeline (e.g. a unit test).
+        seed_value = int(generation_params.get("seed", 0))
 
-        pixels = _render_pixels(seed_text=prompt.text, width=width, height=height)
+        pixels = _render_pixels(
+            seed_text=prompt.text,
+            seed_value=seed_value,
+            width=width,
+            height=height,
+        )
         png_bytes = _encode_png(width=width, height=height, pixels=pixels)
 
         return GeneratedImage(

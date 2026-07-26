@@ -15,7 +15,7 @@ import {
   updateArtwork,
 } from "../../../api/artwork-authoring";
 
-import type { ArtworkDetail } from "../../../api/artwork-authoring";
+import type { ArtworkDetail, ArtworkTakeSummary } from "../../../api/artwork-authoring";
 
 import { mediaUrl } from "../../../api/media";
 
@@ -37,6 +37,51 @@ function statusTone(status: string): BadgeTone {
   return "warning";
 }
 
+/** `v1`, `v2`, ... -- a take's position (1-indexed) in its Artwork
+ * slot's own take history, sorted ascending by id (the same order
+ * `list_takes()`/`ArtworkTakeSummary[]` already returns). Humans
+ * recognize "v2" faster than `NUM-ARTTAKE-000002` -- the raw id stays
+ * available as the card's own title attribute / first line for
+ * anyone who needs it. */
+function takeVersionLabel(index: number): string {
+  return `v${index + 1}`;
+}
+
+/** A compact, human-readable provenance line for one take -- provider
+ * + model version, generation date, seed, and governed-prompt-builder
+ * version, pulled from the take's own `generation` block (v0.68.0 --
+ * "Artwork Studio Redesign" added `seed`/`prompt_version` recording;
+ * older takes generated before that release simply omit those
+ * segments rather than showing a placeholder). */
+function formatProvenance(take: ArtworkTakeSummary): string {
+  const generation = take.generation as Record<string, unknown>;
+  const providerId =
+    typeof generation.provider_id === "string" ? generation.provider_id : "";
+  const providerVersion =
+    typeof generation.provider_version === "string"
+      ? generation.provider_version
+      : "";
+  const requestedAt =
+    typeof generation.requested_at === "string" ? generation.requested_at : "";
+  const promptVersion =
+    typeof generation.prompt_version === "string" ? generation.prompt_version : "";
+  const generationParams =
+    (generation.generation_params as Record<string, unknown> | undefined) ?? {};
+  const seed = generationParams.seed;
+
+  const segments: string[] = [];
+
+  if (providerId) {
+    segments.push(providerVersion ? `${providerId} v${providerVersion}` : providerId);
+  }
+
+  if (requestedAt) segments.push(requestedAt);
+  if (seed !== undefined && seed !== null) segments.push(`seed ${String(seed)}`);
+  if (promptVersion) segments.push(`prompt v${promptVersion}`);
+
+  return segments.length > 0 ? segments.join(" · ") : "No provenance recorded.";
+}
+
 /**
  * v0.65.0 -- "Canon Authoring Studio". Closes the Artwork half of the
  * Author -> Generate -> Review -> Approve -> Compile -> Experience
@@ -44,7 +89,13 @@ function statusTone(status: string): BadgeTone {
  * adds the write side against `/api/artwork-authoring` -- edit
  * prompt/metadata, attach an asset file, approve/reject, select the
  * portrait slot, and create a new version (a fresh `Artwork` record
- * with `supersedes` pointing at this one).
+ * with `supersedes` pointing at this one). v0.67.0 added take
+ * generation/review/publish. v0.68.0 -- "Artwork Studio Redesign"
+ * restructured the panel around the published image as the hero
+ * element (rather than treating prompt/metadata/buttons as equally
+ * weighted with the artwork itself), and turned "Generated Takes"
+ * into a thumbnail-first "Generation History" -- humans recognize
+ * images before ids.
  */
 export default function ArtworkAuthoringPanel({
   artworkId,
@@ -281,254 +332,266 @@ export default function ArtworkAuthoringPanel({
     );
   }
 
+  const hasHeroImage = Boolean(detail.image_path || detail.published_take_id);
+  const publishedTakeIndex = detail.takes.findIndex((take) => take.published);
+  const publishedVersionLabel =
+    publishedTakeIndex >= 0 ? takeVersionLabel(publishedTakeIndex) : null;
+
   return (
-    <Card
-      title="Author Artwork"
-      description={`${detail.name} -- editing prompt, metadata, and review state.`}
-      className="artwork-authoring-panel"
-    >
-      <div>
-        <Badge tone={statusTone(detail.approval_status)}>
-          {detail.approval_status}
-        </Badge>{" "}
-        {detail.approval_status === "approved" && (
-          <Badge tone="success">Published / Live</Badge>
-        )}{" "}
-        {detail.portrait_slot && <Badge tone="brand">Portrait Slot</Badge>}
-      </div>
+    <Card className="artwork-authoring-panel">
+      {/* ---------------------------------------------------- Hero --
+          v0.68.0: the artwork itself leads -- large image first,
+          identity/status/version as a badge row directly beneath it,
+          primary actions right there too, so nothing about "what is
+          this and what state is it in" requires scrolling past
+          form fields first. */}
+      <div className="artwork-authoring-hero">
+        {hasHeroImage ? (
+          <img
+            key={detail.published_take_id ?? detail.id}
+            className="artwork-authoring-hero-image"
+            src={mediaUrl("artwork", detail.id)}
+            alt={detail.name}
+          />
+        ) : (
+          <div className="artwork-authoring-hero-image-empty">
+            No image generated yet -- use Generate below to produce
+            the first candidate.
+          </div>
+        )}
 
-      <div className="artwork-authoring-preview-row">
-        <div className="artwork-authoring-preview-block">
-          <span className="artwork-authoring-preview-label">Image Preview</span>
-          {detail.image_path || detail.published_take_id ? (
-            <img
-              key={detail.published_take_id ?? detail.id}
-              className="artwork-authoring-preview-image"
-              src={mediaUrl("artwork", detail.id)}
-              alt={detail.name}
-            />
-          ) : (
-            <div className="artwork-authoring-preview-empty">
-              No asset attached yet.
-            </div>
+        <h3 className="artwork-authoring-hero-title">{detail.name}</h3>
+
+        <div className="artwork-authoring-hero-badges">
+          <Badge tone={statusTone(detail.approval_status)}>
+            {detail.approval_status}
+          </Badge>
+          {(detail.published_take_id || detail.approval_status === "approved") && (
+            <Badge tone="success">Published / Live</Badge>
+          )}
+          {detail.portrait_slot && <Badge tone="brand">Portrait Slot</Badge>}
+          {publishedVersionLabel && (
+            <Badge tone="neutral">{publishedVersionLabel} Published</Badge>
           )}
         </div>
 
-        <div className="artwork-authoring-preview-block">
-          <span className="artwork-authoring-preview-label">
-            Portrait Crop Preview
-          </span>
-          {detail.image_path || detail.published_take_id ? (
-            <div
-              className="artwork-authoring-crop-preview"
-              style={{
-                backgroundImage: `url(${mediaUrl("artwork", detail.id)})`,
-              }}
-            />
-          ) : (
-            <div className="artwork-authoring-preview-empty">
-              No asset attached yet.
-            </div>
-          )}
-        </div>
-      </div>
-
-      <FormField label="Category">
-        <select
-          className="artwork-authoring-category-select"
-          value={detail.category}
-          onChange={(event) =>
-            setDetail({ ...detail, category: event.target.value })
-          }
-        >
-          {ARTWORK_CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-      </FormField>
-
-      <FormField label="Source Prompt">
-        <TextArea
-          rows={4}
-          value={detail.source_prompt}
-          onChange={(event) =>
-            setDetail({ ...detail, source_prompt: event.target.value })
-          }
-        />
-      </FormField>
-
-      <FormField label="Notes">
-        <TextArea
-          rows={2}
-          value={detail.notes}
-          onChange={(event) => setDetail({ ...detail, notes: event.target.value })}
-        />
-      </FormField>
-
-      <FormField
-        label="Attach Asset"
-        description="PNG, JPG, WEBP, GIF, or SVG -- saved as image.<ext> in this record's own directory."
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".png,.jpg,.jpeg,.webp,.gif,.svg"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void handleAttachAsset(file);
-          }}
-        />
-      </FormField>
-
-      {error && <p className="artwork-authoring-error">{error}</p>}
-
-      <div className="artwork-authoring-actions">
-        <Button onClick={handleSaveFields} disabled={busy}>
-          Save Fields
-        </Button>
-        <Button variant="secondary" onClick={handleGenerate} disabled={generating}>
-          {generating ? "Generating..." : "Generate Portrait"}
-        </Button>
-        <Button variant="secondary" onClick={handleApprove} disabled={busy}>
-          Approve
-        </Button>
-        <Button variant="secondary" onClick={handleReject} disabled={busy}>
-          Reject
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={handleTogglePortraitSlot}
-          disabled={busy || detail.approval_status !== "approved"}
-        >
-          {detail.portrait_slot ? "Unset Portrait Slot" : "Select as Portrait"}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={handleCreateVersion}
-          disabled={busy || !characterId}
-        >
-          + New Version
-        </Button>
-        {detail.supersedes && (
+        <div className="artwork-authoring-hero-actions">
+          <Button onClick={handleGenerate} disabled={generating}>
+            {generating ? "Generating..." : "Generate"}
+          </Button>
+          <Button variant="secondary" onClick={handleApprove} disabled={busy}>
+            Approve
+          </Button>
+          <Button variant="secondary" onClick={handleReject} disabled={busy}>
+            Reject
+          </Button>
           <Button
             variant="secondary"
-            onClick={handleToggleComparison}
-            disabled={comparisonBusy}
+            onClick={handleTogglePortraitSlot}
+            disabled={busy || detail.approval_status !== "approved"}
           >
-            {showComparison
-              ? "Hide Comparison"
-              : `Compare with ${detail.supersedes}`}
+            {detail.portrait_slot ? "Unset Portrait Slot" : "Select as Portrait"}
           </Button>
-        )}
+          <Button
+            variant="secondary"
+            onClick={handleCreateVersion}
+            disabled={busy || !characterId}
+          >
+            + New Version
+          </Button>
+          {detail.supersedes && (
+            <Button
+              variant="secondary"
+              onClick={handleToggleComparison}
+              disabled={comparisonBusy}
+            >
+              {showComparison
+                ? "Hide Comparison"
+                : `Compare with ${detail.supersedes}`}
+            </Button>
+          )}
+        </div>
+
+        {error && <p className="artwork-authoring-error">{error}</p>}
       </div>
 
-      <div className="artwork-authoring-takes">
-        <h4>Generated Takes</h4>
+      {/* ------------------------------------------- Prompt & Metadata
+          Kept fully editable (this is still how a governed prompt's
+          source fields ultimately trace back, and how a manual asset
+          gets attached), but visually secondary to the hero above. */}
+      <section className="artwork-authoring-section artwork-authoring-metadata">
+        <h4>Prompt &amp; Metadata</h4>
 
-        {detail.takes.length === 0 && <p>No takes generated yet.</p>}
+        <FormField label="Category">
+          <select
+            className="artwork-authoring-category-select"
+            value={detail.category}
+            onChange={(event) =>
+              setDetail({ ...detail, category: event.target.value })
+            }
+          >
+            {ARTWORK_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </FormField>
 
-        {detail.takes.map((take) => (
-          <div key={take.id} className="artwork-authoring-take">
-            <div className="artwork-authoring-take-header">
-              <strong>{take.id}</strong>
-              <div>
-                <Badge tone={statusTone(take.approval_status)}>
-                  {take.approval_status}
-                </Badge>{" "}
-                {take.published && <Badge tone="brand">Published</Badge>}
-              </div>
-            </div>
+        <FormField label="Source Prompt">
+          <TextArea
+            rows={3}
+            value={detail.source_prompt}
+            onChange={(event) =>
+              setDetail({ ...detail, source_prompt: event.target.value })
+            }
+          />
+        </FormField>
 
-            <small>
-              {take.image.width ?? "?"}x{take.image.height ?? "?"}px --{" "}
-              {take.validation.passed ? "validation passed" : "validation failed"}
-            </small>
+        <FormField label="Notes">
+          <TextArea
+            rows={2}
+            value={detail.notes}
+            onChange={(event) => setDetail({ ...detail, notes: event.target.value })}
+          />
+        </FormField>
 
-            <div className="artwork-authoring-preview-block">
-              <span className="artwork-authoring-preview-label">
-                Generated Image
-              </span>
+        <FormField
+          label="Attach Asset"
+          description="PNG, JPG, WEBP, GIF, or SVG -- saved as image.<ext> in this record's own directory."
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".png,.jpg,.jpeg,.webp,.gif,.svg"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void handleAttachAsset(file);
+            }}
+          />
+        </FormField>
+
+        <Button variant="secondary" onClick={handleSaveFields} disabled={busy}>
+          Save Fields
+        </Button>
+      </section>
+
+      {/* ---------------------------------------------- Generation
+          History -- thumbnail-first cards, newest-looking data
+          (version label, status, published) up top on each card,
+          provenance as a single compact line, actions inline. */}
+      <section className="artwork-authoring-section">
+        <h4>Generation History</h4>
+
+        {detail.takes.length === 0 && (
+          <p className="artwork-authoring-empty-note">
+            No takes generated yet -- click Generate above to produce v1.
+          </p>
+        )}
+
+        <div className="artwork-authoring-take-grid">
+          {detail.takes.map((take, index) => (
+            <div key={take.id} className="artwork-authoring-take-card">
               <img
-                className="artwork-authoring-preview-image"
+                className="artwork-authoring-take-thumb"
                 src={mediaUrl("artwork-take", take.id)}
                 alt={take.name}
+                title={take.id}
               />
-            </div>
 
-            <div className="artwork-authoring-actions">
-              <Button
-                variant="secondary"
-                disabled={
-                  takeBusyId === take.id || take.approval_status === "approved"
-                }
-                onClick={() => handleTakeAction(take.id, "approve")}
+              <div className="artwork-authoring-take-card-header">
+                <strong>{takeVersionLabel(index)}</strong>
+                <div className="artwork-authoring-take-card-badges">
+                  <Badge tone={statusTone(take.approval_status)}>
+                    {take.approval_status}
+                  </Badge>
+                  {take.published && <Badge tone="brand">Published</Badge>}
+                </div>
+              </div>
+
+              <small
+                className="artwork-authoring-take-provenance"
+                title={`${take.id} · ${take.image.width ?? "?"}x${take.image.height ?? "?"}px · ${take.validation.passed ? "validation passed" : "validation failed"}`}
               >
-                Approve
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={takeBusyId === take.id}
-                onClick={() => handleTakeAction(take.id, "reject")}
-              >
-                Reject
-              </Button>
-              <Button
-                disabled={
-                  takeBusyId === take.id ||
-                  take.approval_status !== "approved" ||
-                  take.published
-                }
-                onClick={() => handleTakeAction(take.id, "publish")}
-              >
-                Publish
-              </Button>
+                {formatProvenance(take)}
+              </small>
+
+              <div className="artwork-authoring-take-actions">
+                <Button
+                  variant="secondary"
+                  disabled={
+                    takeBusyId === take.id || take.approval_status === "approved"
+                  }
+                  onClick={() => handleTakeAction(take.id, "approve")}
+                >
+                  Approve
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={takeBusyId === take.id}
+                  onClick={() => handleTakeAction(take.id, "reject")}
+                >
+                  Reject
+                </Button>
+                <Button
+                  disabled={
+                    takeBusyId === take.id ||
+                    take.approval_status !== "approved" ||
+                    take.published
+                  }
+                  onClick={() => handleTakeAction(take.id, "publish")}
+                >
+                  Publish
+                </Button>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      </section>
 
       {comparisonError && (
         <p className="artwork-authoring-error">{comparisonError}</p>
       )}
 
       {showComparison && previousDetail && (
-        <div className="artwork-authoring-compare">
-          <div className="artwork-authoring-preview-block">
-            <span className="artwork-authoring-preview-label">
-              {previousDetail.id} (previous -- {previousDetail.approval_status})
-            </span>
-            {previousDetail.image_path ? (
-              <img
-                className="artwork-authoring-preview-image"
-                src={mediaUrl("artwork", previousDetail.id)}
-                alt={previousDetail.name}
-              />
-            ) : (
-              <div className="artwork-authoring-preview-empty">
-                No asset attached.
-              </div>
-            )}
-          </div>
+        <section className="artwork-authoring-section">
+          <h4>Version Comparison</h4>
+          <div className="artwork-authoring-compare">
+            <div className="artwork-authoring-preview-block">
+              <span className="artwork-authoring-preview-label">
+                {previousDetail.id} (previous -- {previousDetail.approval_status})
+              </span>
+              {previousDetail.image_path || previousDetail.published_take_id ? (
+                <img
+                  className="artwork-authoring-preview-image"
+                  src={mediaUrl("artwork", previousDetail.id)}
+                  alt={previousDetail.name}
+                />
+              ) : (
+                <div className="artwork-authoring-preview-empty">
+                  No asset attached.
+                </div>
+              )}
+            </div>
 
-          <div className="artwork-authoring-preview-block">
-            <span className="artwork-authoring-preview-label">
-              {detail.id} (this version -- {detail.approval_status})
-            </span>
-            {detail.image_path ? (
-              <img
-                className="artwork-authoring-preview-image"
-                src={mediaUrl("artwork", detail.id)}
-                alt={detail.name}
-              />
-            ) : (
-              <div className="artwork-authoring-preview-empty">
-                No asset attached.
-              </div>
-            )}
+            <div className="artwork-authoring-preview-block">
+              <span className="artwork-authoring-preview-label">
+                {detail.id} (this version -- {detail.approval_status})
+              </span>
+              {hasHeroImage ? (
+                <img
+                  className="artwork-authoring-preview-image"
+                  src={mediaUrl("artwork", detail.id)}
+                  alt={detail.name}
+                />
+              ) : (
+                <div className="artwork-authoring-preview-empty">
+                  No asset attached.
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </section>
       )}
     </Card>
   );

@@ -204,7 +204,19 @@ def generate_take(
     slug = _slugify(f"{artwork.get('slug') or artwork_id}-take-{attempt_number}")
     take_name = _take_name(artwork, take_id, attempt_number)
 
-    generated = provider.generate(prompt, generation_params)
+    # v0.68.0 -- "Artwork Studio Redesign". Default `seed` to this
+    # take's own `attempt_number` when the caller didn't supply one,
+    # so calling `generate_take()` again for the same Artwork slot
+    # (identical governed prompt) produces a genuinely different
+    # image by default -- before this, two takes of the same prompt
+    # rendered byte-identical bytes, confirmed against the real
+    # v0.67.0 proof-of-concept takes. A caller that wants byte-for-
+    # byte reproducibility can still pass an explicit `seed` in
+    # `generation_params`, which is never overridden here.
+    resolved_generation_params = dict(generation_params)
+    resolved_generation_params.setdefault("seed", attempt_number)
+
+    generated = provider.generate(prompt, resolved_generation_params)
     validation = validate_image(
         format=generated.format,
         width=generated.width,
@@ -234,8 +246,9 @@ def generate_take(
             "requested_at": _utc_now_iso(),
             "attempt_number": attempt_number,
             "prompt": prompt.text,
+            "prompt_version": prompt.version,
             "prompt_source_fields": list(prompt.source_fields),
-            "generation_params": generation_params,
+            "generation_params": resolved_generation_params,
         },
         "image": {
             "path": f"image.{generated.format}",

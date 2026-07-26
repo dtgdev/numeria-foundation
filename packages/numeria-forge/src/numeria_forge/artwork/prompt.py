@@ -33,6 +33,17 @@ from dataclasses import dataclass, field
 
 from numeria_forge.domain.canon.entity import CanonEntity
 
+#: v0.68.0 -- "Artwork Studio Redesign". A version stamp for this
+#: module's own prompt-construction *logic*, not the prompt text
+#: itself -- recorded onto every generated take's `generation.
+#: prompt_version` so that if the governed-composition rules here ever
+#: change shape (a new fallback field, a different category-framing
+#: phrase, ...), already-generated takes stay honestly labeled with
+#: which rules actually produced them, the same "provenance over
+#: silent drift" reasoning `provider_id`/`provider_version` already
+#: apply to the *provider*, applied here to the *prompt builder*.
+PROMPT_BUILDER_VERSION = "1.0"
+
 
 class ArtworkPromptError(Exception):
     """Raised when a governed prompt cannot be built: the Character
@@ -46,6 +57,7 @@ class ArtworkPrompt:
     character_id: str
     category: str
     source_fields: tuple[str, ...] = field(default_factory=tuple)
+    version: str = PROMPT_BUILDER_VERSION
 
 
 def build_portrait_prompt(
@@ -113,4 +125,5 @@ def build_portrait_prompt(
         character_id=character.id,
         category=category,
         source_fields=source_fields,
+        version=PROMPT_BUILDER_VERSION,
     )

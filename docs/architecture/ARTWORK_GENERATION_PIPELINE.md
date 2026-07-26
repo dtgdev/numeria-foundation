@@ -1,4 +1,4 @@
-# Artwork Generation Pipeline (v0.67.0)
+# Artwork Generation Pipeline (v0.67.0, updated v0.68.0)
 
 ## What this is
 
@@ -167,8 +167,9 @@ chunk structure, correct CRC32s, correct DEFLATE-compressed scanlines)
 with no imaging library dependency -- `pip install` fails in this
 sandbox, the same constraint that ruled out Pillow. Two different
 prompts reliably render visibly different images, and the same prompt
-and `generation_params` always produce byte-identical output, verified
-directly by generating twice and comparing bytes rather than assumed.
+and `generation_params` (including `seed`, see "v0.68.0" below) always
+produce byte-identical output, verified directly by generating twice
+and comparing bytes rather than assumed.
 
 Chosen for the same reason `LocalToneSynthesizerProvider` was chosen
 for audio: this sandbox has no outbound network access and no
@@ -352,6 +353,60 @@ true`. `NUM-REL-000627` and `NUM-REL-000628` are the two real
 prior release's high-water mark without collision. After publish,
 exactly one take (`NUM-ARTTAKE-000002`) is published; the rejected
 `NUM-ARTTAKE-000001` stays unpublished, confirmed via `list_takes()`.
+
+## v0.68.0 -- reproducibility fields + a real determinism bug fix
+
+User feedback on the Studio panel (below) asked for full generation
+provenance to be surfaced -- prompt, image, provider, seed, model,
+generation date, prompt version -- "to make every asset reproducible."
+Implementing that surfaced a real gap: `generation_params` defaulted to
+`{}` and nothing in `generate_take()` varied it between attempts, so
+two takes generated from the same unchanged governed prompt (exactly
+`NUM-ARTTAKE-000001` and `NUM-ARTTAKE-000002`, the v0.67.0
+proof-of-concept pair) rendered **byte-identical** images despite being
+logged as two separate generation attempts -- confirmed directly via
+sha256 before fixing anything, not assumed.
+
+Two additions close this:
+
+- **`ArtworkPrompt.version`** (`numeria_forge.artwork.prompt`) -- a new
+  `PROMPT_BUILDER_VERSION = "1.0"` constant stamped onto every built
+  prompt and threaded into the take's `generation.prompt_version`
+  field. Versions this module's own prompt-construction *logic*, not
+  the Character content it reads -- if `build_portrait_prompt()`'s
+  template or field-selection rules ever change, takes generated
+  before and after that change stay distinguishable by this field.
+- **A real default `seed`** -- `generate_take()` now does
+  `resolved_generation_params.setdefault("seed", attempt_number)`
+  before calling the provider, so calling it again for the same
+  Artwork slot produces a genuinely different image by default. A
+  caller that wants byte-for-byte reproducibility can still pass an
+  explicit `seed` and it's never overridden.
+  `DeterministicRenderProvider._render_pixels()` was updated to mix
+  `seed_value` into its hash input (`struct.pack(">q", seed_value)`
+  alongside the prompt text) so the seed actually changes the
+  rendered bytes rather than being recorded and ignored.
+
+`generation.generation_params` is always saved as the *resolved*
+dict (with `seed` filled in), never the caller's raw input, so the
+take's own record is a complete, self-contained account of exactly
+what produced it.
+
+Verified for real: `NUM-ARTTAKE-000003` was generated for real against
+the live Detective Derivative Canon (not a scratch copy) using the
+fixed pipeline, approved, and published in place of `NUM-ARTTAKE-000002`
+-- its `generation` block records `seed: 3` and `prompt_version: "1.0"`,
+its image is 1072 bytes versus takes 1 and 2's identical 1039 bytes,
+and its sha256 differs from both. A real `FoundationCompiler().compile()`
+run against the live repository (twice, byte-diffed except the known-
+volatile `duration_seconds`/`stage_timings`/`provenance.compiled_at`
+report fields -- Compiler Law #1) confirms `ARTWORK_RECORD.md` now
+correctly shows take 3 as the published live image and
+`ARTWORK_TAKE_RECORD.md` renders the new `prompt_version`/`seed`
+fields with zero template changes (the existing
+`{% for key, value in entity.generation.items() %}` loop already
+handled it generically). Takes 1 and 2 are left exactly as originally
+generated -- this fix changes behavior going forward, not history.
 
 ## What this deliberately doesn't do
 

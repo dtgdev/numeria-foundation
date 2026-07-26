@@ -154,6 +154,55 @@ shows: category/source_prompt/notes as an editable form, a file input
 for attaching an asset, Approve/Reject buttons, a portrait-slot
 toggle (disabled until approved), and a "+ New Version" button.
 
+## v0.68.0 -- Artwork Studio redesign + reproducibility fields
+
+User feedback on the panel described above (scored 7.5/10 visual
+design, 5/10 "emotional appeal") asked for two things: surface full
+generation provenance (provider, seed, model, generation date, prompt
+version -- see `ARTWORK_GENERATION_PIPELINE.md`'s own v0.68.0 section
+for the pipeline side of this), and restructure the layout so the
+artwork image itself, not the surrounding form, is the dominant visual
+element -- explicitly citing Pixar/Imagineering/Unreal/Figma as the
+bar.
+
+`ArtworkAuthoringPanel.tsx`'s render was restructured (every handler
+and all backend/API call sites are unchanged) into three tiers:
+
+- **Hero** -- the published/latest image, large and centered, with the
+  Artwork's name, status/published/portrait-slot/version badges, and
+  the primary actions (Generate, Approve, Reject, Portrait Slot, +New
+  Version, Compare) directly beneath it.
+- **Prompt & Metadata** -- the same editable category/prompt/notes/
+  attach-asset form as before, visually secondary to the hero.
+- **Generation History** -- what was a flat, id-first list of takes
+  (`NUM-ARTTAKE-000001 -- Rejected -- 256x256`) is now a thumbnail-first
+  card grid: each take's own generated image leads the card, with a
+  `v1`/`v2`/`v3` version label (position in the slot's own take
+  history) and status/published badges directly under it, a single
+  compact provenance line (provider + version, generation date, seed,
+  prompt version -- reading straight off the take's `generation`
+  block, so no backend/type changes were needed to surface the new
+  fields), and inline Approve/Reject/Publish actions. The take's real
+  id stays available via the card's `title` attribute for anyone who
+  needs it -- per the feedback, "humans recognize images much faster
+  than IDs."
+
+Also relabeled three nav entries to creative-discipline language,
+scoped to a label-only change per the user's own choice (`title` only;
+each `StudioSection` routing `id` -- `"world"`, `"artwork"`, `"build"`
+-- is unchanged, since it's referenced elsewhere in
+`StudioApplication.tsx`/`StudioContext.tsx`): World -> Worlds,
+Artwork -> Art, Build -> Compiler. Voice/Animation/Publishing were
+deliberately **not** added as new nav entries -- they don't correspond
+to any existing standalone Studio page today, and building one was out
+of scope for a relabel pass.
+
+Verified: `npx tsc -b` clean (exit 0). A real take was generated,
+approved, and published against the live Canon
+(`NUM-ARTTAKE-000003`, see `ARTWORK_GENERATION_PIPELINE.md`) so the
+redesigned card grid has three genuinely different-looking takes to
+render rather than two visually-identical pre-fix ones.
+
 ## What this deliberately doesn't do
 
 - No shared generic entity editor across every Canon type -- the user

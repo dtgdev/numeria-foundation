@@ -45,7 +45,11 @@ export const STUDIOS: StudioDefinition[] = [
   },
   {
     id: "world",
-    title: "World",
+    // v0.68.0 -- relabeled "World" -> "Worlds" (creative-discipline
+    // nav language pass). `id` stays "world" -- it's a routing key
+    // referenced elsewhere (StudioApplication.tsx's `case "World":`
+    // switch, StudioContext.tsx), only the display label changes.
+    title: "Worlds",
     icon: "world",
     description: "World Forge",
   },
@@ -63,13 +67,20 @@ export const STUDIOS: StudioDefinition[] = [
   },
   {
     id: "artwork",
-    title: "Artwork",
+    // v0.68.0 -- relabeled "Artwork" -> "Art" (creative-discipline
+    // nav language pass). `id` stays "artwork" -- a routing key used
+    // elsewhere unchanged.
+    title: "Art",
     icon: "artwork",
     description: "Artwork Studio",
   },
   {
     id: "build",
-    title: "Build",
+    // v0.68.0 -- relabeled "Build" -> "Compiler" (creative-discipline
+    // nav language pass, matching this section's own subtitle
+    // "Compiler Studio"). `id` stays "build" -- a routing key used
+    // elsewhere unchanged.
+    title: "Compiler",
     icon: "build",
     description: "Compiler Studio",
   },
