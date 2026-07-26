@@ -32,6 +32,14 @@ interface StudioShellProps {
    * running Studio session until the backend's cached graph is
    * refreshed, and that's true no matter which Studio tab is open. */
   refreshAction?: ReactNode;
+  /** v0.79.0 -- "Workspace & Project Studio". The Workspace/Project
+   * selector (two dropdowns) -- same "always rendered regardless of
+   * `activeSection`" contract as `refreshAction` above, per the
+   * brief's "the selector belongs permanently in the shell." Kept as
+   * a separate slot (rather than folded into `refreshAction`) so
+   * each stays a single-purpose prop `StudioApplication` composes
+   * independently. */
+  contextSelector?: ReactNode;
 }
 
 export default function StudioShell({
@@ -43,6 +51,7 @@ export default function StudioShell({
   inspectorActions,
   toolbar,
   refreshAction,
+  contextSelector,
   children,
 }: PropsWithChildren<StudioShellProps>) {
   return (
@@ -57,19 +66,22 @@ export default function StudioShell({
           <div>
             <p>NUMERIA STUDIO</p>
             <h1>
-              {activeSection === "world"
-                ? "World Studio"
-                : activeSection === "characters"
-                  ? "Character Studio"
-                  : activeSection === "relationships"
-                    ? "Relationship Studio"
-                    : activeSection === "artwork"
-                      ? "Artwork Studio"
-                      : "Canon Explorer"}
+              {activeSection === "workspace"
+                ? "Workspace Studio"
+                : activeSection === "world"
+                  ? "World Studio"
+                  : activeSection === "characters"
+                    ? "Character Studio"
+                    : activeSection === "relationships"
+                      ? "Relationship Studio"
+                      : activeSection === "artwork"
+                        ? "Artwork Studio"
+                        : "Canon Explorer"}
             </h1>
           </div>
 
           <div className="genesis-toolbar-actions">
+            {contextSelector}
             {toolbar}
             {refreshAction}
           </div>

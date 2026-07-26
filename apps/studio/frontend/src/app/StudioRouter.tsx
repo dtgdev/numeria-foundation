@@ -9,6 +9,7 @@ import { CanonStudio } from "../studios/CanonStudio";
 import { CharacterStudio } from "../studios/CharacterStudio";
 import { StoryStudio } from "../studios/StoryStudio";
 import { WorldStudio } from "../studios/WorldStudio";
+import { WorkspaceStudio } from "../studios/WorkspaceStudio";
 
 interface StudioRouterProps {
   activeSection: string;
@@ -34,6 +35,9 @@ export default function StudioRouter({
   onViewRelationships,
 }: StudioRouterProps) {
   switch (activeSection) {
+    case "workspace":
+      return <WorkspaceStudio onOpenEntity={onOpenEntity} />;
+
     case "explorer":
       return (
         <UniverseExplorer

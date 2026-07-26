@@ -81,7 +81,13 @@ class CompilerService:
             knowledge_root=str(
                 manifest.knowledge_root.relative_to(root)
             ),
-            workspace_count=len(manifest.workspaces),
+            # v0.79.0 -- FoundationManifest.workspaces was renamed to
+            # package_workspaces in v0.78.0 ("Workspace Foundation"), to
+            # free up "workspace" for the new multi-tenant Canon entity
+            # this same release surfaces in Studio -- this call site
+            # (missed by that release's grep sweep, scoped to
+            # packages/numeria-forge only) was left broken until now.
+            package_workspace_count=len(manifest.package_workspaces),
         )
 
     # -- Canon tree ----------------------------------------------------

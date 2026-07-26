@@ -58,6 +58,25 @@ interface StudioContextValue {
   worlds: CanonEntity[];
   regions: CanonEntity[];
 
+  // v0.79.0 -- "Workspace & Project Studio". `workspaces`/`projects`
+  // are derived from `entities` exactly like `characters`/`worlds`/
+  // `regions` above -- no separate fetch, the full Canon graph
+  // already has them. `activeWorkspaceId`/`activeProjectId` are the
+  // Studio-wide "current context" the brief asked for: persisted to
+  // localStorage (refresh-safe) and, for the Workspace section only,
+  // mirrored into `location.hash` so a Project can be deep-linked
+  // (`#workspace/NUM-PROJ-000001`). Every other section ignores both
+  // entirely -- opt-in, per the brief's "avoids another large
+  // migration" note.
+  workspaces: CanonEntity[];
+  projects: CanonEntity[];
+
+  activeWorkspaceId: string | null;
+  setActiveWorkspaceId: (workspaceId: string | null) => void;
+
+  activeProjectId: string | null;
+  setActiveProjectId: (projectId: string | null) => void;
+
   neighborData: EntityNeighbors | null;
   neighborsLoading: boolean;
   neighborsError: string;
@@ -210,6 +229,145 @@ export function StudioProvider({
           entity.type === "Region",
       ),
     [entities],
+  );
+
+  // -- v0.79.0: Workspace & Project Studio ---------------------------
+
+  const workspaces = useMemo(
+    () =>
+      entities.filter(
+        (entity) =>
+          entity.type === "Workspace",
+      ),
+    [entities],
+  );
+
+  const projects = useMemo(
+    () =>
+      entities.filter(
+        (entity) =>
+          entity.type === "Project",
+      ),
+    [entities],
+  );
+
+  const WORKSPACE_HASH_PATTERN = /^#workspace\/(.+)$/;
+  const ACTIVE_WORKSPACE_STORAGE_KEY =
+    "numeria-studio.activeWorkspaceId";
+  const ACTIVE_PROJECT_STORAGE_KEY =
+    "numeria-studio.activeProjectId";
+
+  const [
+    activeWorkspaceId,
+    setActiveWorkspaceIdState,
+  ] = useState<string | null>(() => {
+    try {
+      return (
+        window.localStorage.getItem(
+          ACTIVE_WORKSPACE_STORAGE_KEY,
+        ) || null
+      );
+    } catch {
+      return null;
+    }
+  });
+
+  const [
+    activeProjectId,
+    setActiveProjectIdState,
+  ] = useState<string | null>(() => {
+    const hashMatch = window.location.hash.match(
+      WORKSPACE_HASH_PATTERN,
+    );
+
+    if (hashMatch) {
+      return hashMatch[1];
+    }
+
+    try {
+      return (
+        window.localStorage.getItem(
+          ACTIVE_PROJECT_STORAGE_KEY,
+        ) || null
+      );
+    } catch {
+      return null;
+    }
+  });
+
+  // A direct `#workspace/<id>` URL should also land on the Workspace
+  // section, not whatever `activeSection` would otherwise default to.
+  useEffect(() => {
+    if (
+      WORKSPACE_HASH_PATTERN.test(
+        window.location.hash,
+      )
+    ) {
+      setActiveSection("workspace");
+    }
+    // Only ever runs once, on mount -- this is reading the URL Studio
+    // was *opened* with, not reacting to later navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const setActiveWorkspaceId = useCallback(
+    (workspaceId: string | null) => {
+      setActiveWorkspaceIdState(workspaceId);
+
+      try {
+        if (workspaceId) {
+          window.localStorage.setItem(
+            ACTIVE_WORKSPACE_STORAGE_KEY,
+            workspaceId,
+          );
+        } else {
+          window.localStorage.removeItem(
+            ACTIVE_WORKSPACE_STORAGE_KEY,
+          );
+        }
+      } catch {
+        // localStorage can throw in private-browsing/quota-exceeded
+        // situations -- losing persistence there is fine, the
+        // in-memory selection still works for this session.
+      }
+    },
+    [],
+  );
+
+  const setActiveProjectId = useCallback(
+    (projectId: string | null) => {
+      setActiveProjectIdState(projectId);
+
+      try {
+        if (projectId) {
+          window.localStorage.setItem(
+            ACTIVE_PROJECT_STORAGE_KEY,
+            projectId,
+          );
+        } else {
+          window.localStorage.removeItem(
+            ACTIVE_PROJECT_STORAGE_KEY,
+          );
+        }
+      } catch {
+        // See setActiveWorkspaceId's comment above.
+      }
+
+      if (
+        activeSection === "workspace"
+      ) {
+        const nextHash = projectId
+          ? `#workspace/${projectId}`
+          : "#workspace";
+
+        window.history.replaceState(
+          null,
+          "",
+          nextHash,
+        );
+      }
+    },
+    [activeSection],
   );
 
   const refreshNeighbors =
@@ -404,6 +562,13 @@ export function StudioProvider({
       worlds,
       regions,
 
+      workspaces,
+      projects,
+      activeWorkspaceId,
+      setActiveWorkspaceId,
+      activeProjectId,
+      setActiveProjectId,
+
       neighborData,
       neighborsLoading,
       neighborsError,
@@ -429,6 +594,12 @@ export function StudioProvider({
       characters,
       worlds,
       regions,
+      workspaces,
+      projects,
+      activeWorkspaceId,
+      setActiveWorkspaceId,
+      activeProjectId,
+      setActiveProjectId,
       neighborData,
       neighborsLoading,
       neighborsError,

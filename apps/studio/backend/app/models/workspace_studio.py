@@ -1,0 +1,99 @@
+"""Pydantic response models for `/api/workspaces/*` and
+`/api/projects/*` (v0.79.0 -- "Workspace & Project Studio").
+
+Deliberately thin: identity fields mirror the real Canon `Workspace`/
+`Project` entities from `numeria_forge` (v0.78.0 -- "Workspace
+Foundation") almost verbatim, and the summary counts are computed
+straight from `KnowledgeQuery.in_project()` at request time (see
+`workspace_studio_service.py`) -- there is no separate database-backed
+workspace model, matching the domain layer's own "resolves directly
+from the Canon" design.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+
+class ProjectRef(BaseModel):
+    """A lightweight pointer to a Project -- enough for a Workspace's
+    project list without pulling in that Project's own summary
+    counts (which require a separate, slightly more expensive
+    `in_project()` pass)."""
+
+    id: str
+    name: str
+    slug: str
+
+
+class RecentActivityItem(BaseModel):
+    """One recently-modified Canon entity, ordered by real filesystem
+    mtime on its `entity.yaml` -- not a fabricated "activity feed":
+    this Canon has no authored timestamp field (no `created_at`/
+    `updated_at` on any entity type as of v0.79.0), so the only
+    honest signal available for "recent" is when the file itself was
+    last written."""
+
+    id: str
+    type: str
+    name: str
+    path: str
+    modified_at: str
+
+
+class WorkspaceSummary(BaseModel):
+    id: str
+    name: str
+    slug: str
+    owner_id: str
+    description: str | None = None
+    project_count: int = 0
+
+
+class WorkspaceDetail(WorkspaceSummary):
+    projects: list[ProjectRef] = Field(default_factory=list)
+    #: Distinct entities visible across every Project in this
+    #: Workspace (global Canon + anything scoped to one of its
+    #: Projects) -- a set union, not a sum, so a global entity
+    #: visible to multiple Projects is only counted once.
+    entity_count: int = 0
+    entity_counts_by_type: dict[str, int] = Field(default_factory=dict)
+    recent_activity: list[RecentActivityItem] = Field(default_factory=list)
+    #: The Foundation's last compile *in this backend session* (same
+    #: "has_compiled: false"-style honesty `CompilerService.get_report()`
+    #: already uses elsewhere) -- compiling is not yet scoped per
+    #: Workspace/Project (v0.78.0/v0.79.0 both explicitly defer that),
+    #: so this is the one, foundation-wide build, not a Workspace-
+    #: specific one.
+    last_build: dict | None = None
+
+
+class ProjectSummary(BaseModel):
+    id: str
+    name: str
+    slug: str
+    workspace_id: str
+    workspace_name: str
+    description: str | None = None
+
+
+class ProjectDetail(ProjectSummary):
+    #: Every entity `KnowledgeQuery.in_project()` returns: global
+    #: Canon (visible to every Project) plus anything explicitly
+    #: scoped to this one. Split into global/local so the UI can show
+    #: "this Project's own content" separately from "the shared Canon
+    #: it can see" -- the closest honest approximation of the brief's
+    #: "referenced/local Canon counts" language without a real
+    #: reference mechanism (that's the planned v0.80 "Project
+    #: References" release; nothing here treats scoping as a
+    #: reference).
+    total_entity_count: int = 0
+    global_entity_count: int = 0
+    local_entity_count: int = 0
+    entity_counts_by_type: dict[str, int] = Field(default_factory=dict)
+    books: list[ProjectRef] = Field(default_factory=list)
+    stories: list[ProjectRef] = Field(default_factory=list)
+    reels: list[ProjectRef] = Field(default_factory=list)
+    #: See `WorkspaceDetail.last_build`'s docstring -- same caveat,
+    #: same field shape, not Project-scoped.
+    last_build: dict | None = None

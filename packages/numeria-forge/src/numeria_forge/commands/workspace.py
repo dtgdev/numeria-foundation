@@ -84,8 +84,9 @@ def create_command(
             "Who owns this Workspace. v0.78.0 assumes a single implicit "
             "owner and records this as plain text (e.g. an email) -- "
             "there is no User/Account Canon type yet; real multi-user "
-            "ownership enforcement is deferred to the planned v0.80 "
-            "'Permissions' release."
+            "ownership enforcement is deferred to the planned v0.81 "
+            "'Permissions' release (renumbered from v0.80 by v0.79.0's "
+            "roadmap reorder -- see docs/architecture/WORKSPACE_FOUNDATION.md)."
         ),
     ),
     slug: str = typer.Option(

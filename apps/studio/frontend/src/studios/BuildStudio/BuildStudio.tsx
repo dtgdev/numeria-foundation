@@ -308,8 +308,8 @@ export default function BuildStudio({ onOpenEntity }: BuildStudioProps) {
                   <code>{project.knowledge_root}</code>
                 </dd>
 
-                <dt>Workspaces</dt>
-                <dd>{project.workspace_count}</dd>
+                <dt>Package Workspaces</dt>
+                <dd>{project.package_workspace_count}</dd>
               </dl>
             ) : (
               <p>No project could be opened.</p>

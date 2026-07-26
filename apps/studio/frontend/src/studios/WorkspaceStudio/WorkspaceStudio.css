@@ -1,0 +1,112 @@
+/* v0.79.0 -- "Workspace & Project Studio". Single-column stack of
+   Cards -- unlike Book Studio's multi-pane split, Workspace/Project
+   Studio doesn't have a persistent list-plus-detail shape (the
+   Workspace/Project *list* already lives in the shell header's
+   selector), so a simple readable stack fits better. */
+
+.workspace-studio {
+  display: grid;
+  gap: var(--numeria-space-4);
+  max-width: 860px;
+}
+
+.workspace-studio-back {
+  display: flex;
+}
+
+.workspace-studio-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-4);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-secondary, var(--numeria-text-primary));
+}
+
+.workspace-studio-meta strong {
+  margin-right: 4px;
+  color: var(--numeria-text-muted);
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.workspace-studio-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-studio-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+}
+
+.workspace-studio-list li > div {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  min-width: 0;
+}
+
+.workspace-studio-list li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-studio-list li small {
+  flex: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.workspace-studio-highlight-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  margin-bottom: var(--numeria-space-3);
+}
+
+.workspace-studio-count-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-studio-count-grid li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-1) var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.workspace-studio-count-grid span {
+  color: var(--numeria-text-muted);
+}
+
+.workspace-studio-build-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.workspace-studio-build-note {
+  margin: var(--numeria-space-2) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}

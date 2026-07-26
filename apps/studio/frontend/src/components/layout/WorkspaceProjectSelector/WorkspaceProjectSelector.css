@@ -1,0 +1,53 @@
+/* v0.79.0 -- "Workspace & Project Studio". Two compact label+select
+   pairs, meant to sit in `StudioShell`'s header next to (before) the
+   "Refresh Canon" action -- small enough to not compete with the
+   page title, but always visible per the brief's "the selector
+   belongs permanently in the shell." */
+
+.workspace-project-selector {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.workspace-project-selector label {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.workspace-project-selector label span {
+  font-weight: var(--numeria-font-weight-semibold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.workspace-project-selector select {
+  min-width: 140px;
+  padding: 6px 10px;
+  border: 1px solid var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  cursor: pointer;
+}
+
+.workspace-project-selector select:focus {
+  outline: none;
+  border-color: var(--numeria-canon-blue);
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.14);
+}
+
+.workspace-project-selector select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 760px) {
+  .workspace-project-selector {
+    flex-wrap: wrap;
+  }
+}

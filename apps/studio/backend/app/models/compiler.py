@@ -32,7 +32,7 @@ class ProjectInfo(BaseModel):
     foundation_version: str
     schema_version: str
     knowledge_root: str
-    workspace_count: int
+    package_workspace_count: int
 
 
 class CanonTreeResponse(BaseModel):

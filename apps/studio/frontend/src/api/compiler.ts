@@ -5,7 +5,7 @@ export interface ProjectInfo {
   foundation_version: string;
   schema_version: string;
   knowledge_root: string;
-  workspace_count: number;
+  package_workspace_count: number;
 }
 
 export interface CompilerCanonEntity {

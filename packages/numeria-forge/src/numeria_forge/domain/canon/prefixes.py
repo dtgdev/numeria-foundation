@@ -432,9 +432,11 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
     # not a `{id: ...}` pointer to some `User`/`Account` entity --
     # there is no user/identity Canon type yet (real multi-user
     # auth/ownership enforcement is explicitly out of scope for
-    # v0.78.0 and deferred to the planned v0.80 "Permissions"
-    # release); this release assumes a single implicit owner and
-    # records who that is as plain text.
+    # v0.78.0 and deferred to the planned v0.81 "Permissions" release
+    # (renumbered from v0.80 by v0.79.0's roadmap reorder -- see
+    # docs/architecture/WORKSPACE_FOUNDATION.md); this release
+    # assumes a single implicit owner and records who that is as
+    # plain text.
     "Workspace": (
         "id",
         "name",

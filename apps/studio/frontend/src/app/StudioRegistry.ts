@@ -2,6 +2,7 @@ import type { IconName } from "../components/ui";
 
 export type StudioSection =
   | "dashboard"
+  | "workspace"
   | "explorer"
   | "characters"
   | "stories"
@@ -26,6 +27,18 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Dashboard",
     icon: "dashboard",
     description: "Universe Mission Control",
+  },
+  {
+    id: "workspace",
+    // v0.79.0 -- "Workspace & Project Studio". Sits right after
+    // Dashboard, ahead of Explorer -- the domain layer everything
+    // else now optionally lives inside (Workspace -> Project ->
+    // Canon, v0.78.0 "Workspace Foundation") belongs at the top of
+    // the rail, not buried among the content-authoring Studios it
+    // sits above.
+    title: "Workspace",
+    icon: "world",
+    description: "Workspace Studio",
   },
   {
     id: "explorer",

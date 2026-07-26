@@ -43,14 +43,16 @@ to get right and to verify.
 - **Real multi-user authentication/ownership enforcement.** `Workspace.
   owner_id` is a plain string (this release assumes a single implicit
   owner), not a pointer to a `User`/`Account` Canon type -- there is no
-  such type. Real permissions are the planned **v0.80 "Permissions"**
-  release.
+  such type. Real permissions are the planned **v0.81 "Permissions"**
+  release. (Renumbered from v0.80 -- see the "Roadmap renumbering"
+  note added below.)
 - **A formal Project References mechanism.** This release's `project:
   {id: ...}` field is a simple, opt-in *scoping* tag ("this entity
   belongs to this Project, and only this Project"), not a reference/
   import system with its own resolution or versioning semantics. That
-  richer mechanism is the planned **v0.79 "Project References"**
-  release.
+  richer mechanism is the planned **v0.80 "Project References"**
+  release. (Renumbered from v0.79 -- see the "Roadmap renumbering"
+  note added below.)
 - **Any change to the default compile pipeline.** `FoundationCompiler`
   still compiles the full, unscoped Canon exactly as it did before
   this release. `KnowledgeQuery.in_project()` is a query primitive
@@ -160,7 +162,7 @@ sorted deterministically by id. Two other new methods support it:
 
 This is deliberately scoped to non-relationship entities only.
 Whether a project-local *relationship* between two global entities
-makes sense, and what it would mean, is left to the planned v0.79
+makes sense, and what it would mean, is left to the planned v0.80
 Project References work rather than guessed at here.
 
 ## Migration
@@ -172,6 +174,23 @@ entities under `knowledge/workspaces/` and `knowledge/projects/`.
 No existing entity file was touched -- every one of the Canon's other
 1,091 entities remains global Canon, automatically visible to every
 Project, exactly as it was before this release existed.
+
+## Roadmap renumbering (v0.79.0)
+
+When this release shipped, the plan was v0.78 Workspace Foundation ->
+v0.79 Project References -> v0.80 Permissions. Once the domain layer
+and CLI were real and verified against actual data, the natural next
+step turned out to be making Workspace/Project *visible* in Numeria
+Studio before deepening the domain model further -- a UI is what lets
+the next two releases be verified against something a person can
+actually look at, not just CLI output. That reordering pushed Project
+References and Permissions each up one version:
+
+v0.78 Workspace Foundation (domain + CLI, this release) -> **v0.79
+Workspace & Project Studio** (visible/selectable in Studio -- see
+`docs/architecture/WORKSPACE_PROJECT_STUDIO.md`) -> v0.80 Project
+References (intentional dependencies) -> v0.81 Permissions (access
+control).
 
 ## CLI
 
