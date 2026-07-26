@@ -1,0 +1,23 @@
+.artwork-authoring-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4, 16px);
+}
+
+.artwork-authoring-actions {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.artwork-authoring-error {
+  color: var(--numeria-danger, #c0392b);
+  font-size: 0.85rem;
+}
+
+.artwork-authoring-category-select {
+  border-radius: 8px;
+  border: 1px solid var(--numeria-border, #d8dce3);
+  padding: 8px 10px;
+  font: inherit;
+}

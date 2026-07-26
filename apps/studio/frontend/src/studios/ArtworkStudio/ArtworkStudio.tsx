@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 
-import { Badge, Card, Icon } from "../../components/ui";
+import { Badge, Button, Card, Icon } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
+
+import { ArtworkAuthoringPanel } from "../../components/authoring/ArtworkAuthoringPanel";
 
 import { useStudio } from "../../hooks";
 
@@ -33,7 +35,13 @@ function approvalTone(status: string): BadgeTone {
  * once for the whole app.
  */
 export default function ArtworkStudio() {
-  const { entities } = useStudio();
+  const { entities, refreshStudio, refreshNeighbors } = useStudio();
+
+  // v0.65.0 -- "Canon Authoring Studio". Off by default, same
+  // deliberate-opt-in reasoning `CharacterStudio.tsx`'s own "Author
+  // Voice" toggle uses -- this Studio's read-only gallery/detail view
+  // (v0.54.0) stays the default experience.
+  const [showAuthoring, setShowAuthoring] = useState(false);
 
   const records = useMemo(
     () => resolveArtworkRecords(entities),
@@ -139,6 +147,12 @@ export default function ArtworkStudio() {
                 <Badge tone={approvalTone(selected.approvalStatus)}>
                   {selected.approvalStatus}
                 </Badge>
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowAuthoring((value) => !value)}
+                >
+                  {showAuthoring ? "Hide Author" : "Author"}
+                </Button>
               </div>
             }
           >
@@ -229,6 +243,22 @@ export default function ArtworkStudio() {
               )}
             </div>
           </Card>
+        )}
+
+        {selected && showAuthoring && (
+          <ArtworkAuthoringPanel
+            key={selected.id}
+            artworkId={selected.id}
+            characterId={selected.characterId}
+            onChanged={() => {
+              void refreshStudio();
+
+              if (selected.characterId) {
+                void refreshNeighbors(selected.characterId);
+              }
+            }}
+            onCreatedVersion={(newArtworkId) => setSelectedId(newArtworkId)}
+          />
         )}
       </main>
     </div>

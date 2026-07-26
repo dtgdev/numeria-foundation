@@ -15,6 +15,7 @@ import { getEntityAccent } from "../../theme/characterAccent";
 import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
+import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 
 import {
   computeAnimationCompleteness,
@@ -65,7 +66,16 @@ export default function CharacterStudio({
     selectedEntity,
     selectedId,
     selectEntity,
+    refreshStudio,
+    refreshNeighbors,
   } = useStudio();
+
+  // v0.65.0 -- "Canon Authoring Studio". Off by default -- Character
+  // Studio's own reading experience (Hero, completeness, bonds, ...)
+  // stays the default view; authoring is an opt-in panel a visitor
+  // reaches deliberately, not something that reflows the page for
+  // everyone browsing read-only.
+  const [showVoiceAuthoring, setShowVoiceAuthoring] = useState(false);
 
   const selectedCharacter =
     selectedEntity?.type === "Character"
@@ -432,6 +442,39 @@ export default function CharacterStudio({
                 ))}
               </ul>
             </Card>
+
+            <Card
+              title="Author Voice"
+              description="Edit this hero's voice identity, author VoiceLines, and generate/review/approve/publish audio takes -- v0.65.0's Canon Authoring Studio."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowVoiceAuthoring((value) => !value)}
+                >
+                  {showVoiceAuthoring ? "Hide" : "Open"}
+                </Button>
+              }
+            >
+              {!showVoiceAuthoring && (
+                <p>
+                  {voiceLines.length} voice line
+                  {voiceLines.length === 1 ? "" : "s"} authored for{" "}
+                  {selectedCharacter.name}.
+                </p>
+              )}
+            </Card>
+
+            {showVoiceAuthoring && (
+              <VoiceAuthoringPanel
+                key={selectedCharacter.id}
+                character={selectedCharacter}
+                voiceLines={voiceLines.map((line) => line.entity)}
+                onChanged={() => {
+                  void refreshStudio();
+                  void refreshNeighbors(selectedCharacter.id);
+                }}
+              />
+            )}
 
             <section className="character-detail-grid">
               <Card
