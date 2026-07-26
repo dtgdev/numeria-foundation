@@ -23,6 +23,15 @@ exact reasoning `LocalToneSynthesizerProvider` documents for audio.
 The uploaded file is saved as `image.<ext>` inside the record's own
 directory, the same deterministic-naming convention
 `numeria_forge.voice.pipeline` established for `audio.<format>`.
+
+v0.67.0 -- "Artwork Generation Pipeline" adds the other path to a live
+image: generating a governed, versioned `ArtworkTake` rather than
+uploading one. Exactly like `voice_authoring_service`'s own
+generate/approve/reject/publish methods, none of this is
+reimplemented here -- every one of those calls straight into
+`numeria_forge.artwork.pipeline`, the same module `forge artwork`
+itself wraps, so Studio and the CLI can never disagree about what
+"approved" or "published" means or which hard gates apply.
 """
 
 from __future__ import annotations
@@ -33,13 +42,19 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.artwork import pipeline as artwork_pipeline
+from numeria_forge.artwork.providers import DeterministicRenderProvider
+
 from app.core import repository_root
 from app.models.artwork_authoring import (
     ArtworkActionResponse,
     ArtworkDetail,
+    ArtworkTakeSummary,
     AttachAssetResponse,
     CreateArtworkRequest,
+    GenerateArtworkResponse,
     PublishedArtwork,
+    TakeActionResponse,
     UpdateArtworkRequest,
 )
 from app.services import graph_service
@@ -215,6 +230,29 @@ class ArtworkAuthoringService:
                 f"No Artwork found with id '{artwork_id}'."
             )
 
+        takes = artwork_pipeline.list_takes(
+            knowledge_root=self._knowledge_root(),
+            artwork_id=artwork_id,
+        )
+
+        take_summaries = [
+            ArtworkTakeSummary(
+                id=take.id,
+                name=take.get("name") or take.id,
+                approval_status=take.get("approval_status") or "draft",
+                published=bool(take.get("published")),
+                image=take.get("image") or {},
+                validation=take.get("validation") or {},
+                generation=take.get("generation") or {},
+                notes=take.get("notes") or "",
+            )
+            for take in takes
+        ]
+
+        published_take_id = next(
+            (take.id for take in take_summaries if take.published), None
+        )
+
         return ArtworkDetail(
             id=entity.id,
             name=entity.name,
@@ -227,6 +265,8 @@ class ArtworkAuthoringService:
             supersedes=entity.data.get("supersedes"),
             image_path=entity.data.get("image_path") or "",
             notes=entity.data.get("notes") or "",
+            takes=take_summaries,
+            published_take_id=published_take_id,
         )
 
     # ------------------------------------------------------- update
@@ -381,6 +421,85 @@ class ArtworkAuthoringService:
 
         if changed:
             graph_service.refresh()
+
+
+    # ------------------------------------------- generate/review/publish
+
+    def generate_artwork(self, artwork_id: str) -> GenerateArtworkResponse:
+        self._artwork_entity_path(artwork_id)  # existence check
+
+        try:
+            result = artwork_pipeline.generate_take(
+                knowledge_root=self._knowledge_root(),
+                artwork_id=artwork_id,
+                provider=DeterministicRenderProvider(),
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return GenerateArtworkResponse(
+            take_id=result.take_id,
+            image_path=str(result.image_path.relative_to(repository_root())),
+            width=result.width,
+            height=result.height,
+            validation_passed=result.validation.passed,
+            validation_reasons=list(result.validation.reasons),
+        )
+
+    def approve_take(self, take_id: str) -> TakeActionResponse:
+        try:
+            take = artwork_pipeline.approve_take(
+                knowledge_root=self._knowledge_root(), take_id=take_id
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return TakeActionResponse(
+            id=take.id,
+            approval_status=take.get("approval_status") or "draft",
+            published=bool(take.get("published")),
+            message=f"Take {take.id} approved.",
+        )
+
+    def reject_take(self, take_id: str, reason: str) -> TakeActionResponse:
+        try:
+            take = artwork_pipeline.reject_take(
+                knowledge_root=self._knowledge_root(),
+                take_id=take_id,
+                reason=reason,
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return TakeActionResponse(
+            id=take.id,
+            approval_status=take.get("approval_status") or "draft",
+            published=bool(take.get("published")),
+            message=f"Take {take.id} rejected.",
+        )
+
+    def publish_take(self, take_id: str) -> TakeActionResponse:
+        try:
+            take = artwork_pipeline.publish_take(
+                knowledge_root=self._knowledge_root(), take_id=take_id
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return TakeActionResponse(
+            id=take.id,
+            approval_status=take.get("approval_status") or "draft",
+            published=bool(take.get("published")),
+            message=f"Take {take.id} published.",
+        )
 
 
 artwork_authoring_service = ArtworkAuthoringService()

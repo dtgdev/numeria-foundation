@@ -72,6 +72,20 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # is promoted -- the same one-canonical-record-among-many shape
     # Artwork already established for images, applied to audio takes.
     "VoiceTake": "NUM-TAKE",
+    # v0.67.0 -- "Artwork Generation Pipeline": the image-asset
+    # counterpart to VoiceTake -- one record per generation attempt
+    # (a "take") for an Artwork slot's image, the actual production
+    # step v0.52.0 deliberately left as schema-only (`image_path`
+    # always empty for anything not manually uploaded). Distinct from
+    # Artwork itself: an Artwork is "the character's canonical
+    # category slot" (turnaround/expression/pose/palette/costume/
+    # prop, one portrait_slot at a time); an ArtworkTake is one
+    # attempt at producing a real image for that slot, several of
+    # which can exist over time (draft, rejected, regenerated,
+    # eventually approved) before exactly one is published -- the
+    # same one-canonical-record-among-many shape VoiceTake already
+    # established for audio, applied to images.
+    "ArtworkTake": "NUM-ARTTAKE",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -251,6 +265,28 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "approval_status",
         "generation",
         "audio",
+    ),
+    # v0.67.0 -- "Artwork Generation Pipeline". Brand-new type, so
+    # (same as VoiceTake before it) it requires `slug` from day one.
+    # `artwork` is the pointer back to the Artwork slot this take
+    # belongs to, the same lightweight `{id: ...}` shape as VoiceTake's
+    # `voice_line`. `approval_status` (draft/approved/rejected) mirrors
+    # VoiceTake's own convention exactly. `generation` and `image` are
+    # required structured blocks (provider/prompt metadata and the
+    # actual produced file's format/dimensions) -- an ArtworkTake only
+    # exists *because* generation happened, so both are mandatory from
+    # creation, same reasoning as VoiceTake's `generation`/`audio`.
+    "ArtworkTake": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "artwork",
+        "approval_status",
+        "generation",
+        "image",
     ),
 }
 

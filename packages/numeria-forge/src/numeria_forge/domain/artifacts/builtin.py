@@ -89,6 +89,20 @@ def create_builtin_registry() -> ArtifactRegistry:
         )
     )
 
+    # v0.67.0 -- Artwork Generation Pipeline. One record per generation
+    # attempt (a "take") for an Artwork slot's image -- provider/prompt
+    # metadata, the actual produced file's format/dimensions,
+    # validation result, and approval/publish state -- see
+    # docs/architecture/ARTWORK_GENERATION_PIPELINE.md.
+    registry.register(
+        ArtifactDefinition(
+            name="artwork_take_record",
+            template="concept/ARTWORK_TAKE_RECORD.md.j2",
+            media_type="text/markdown",
+            default_destination="ARTWORK_TAKE_RECORD.md",
+        )
+    )
+
     # v0.20.0 -- Lesson Compiler.
     registry.register(
         ArtifactDefinition(

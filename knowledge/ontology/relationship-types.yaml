@@ -306,3 +306,14 @@ relationship_types:
     source: VoiceLine
     target: VoiceTake
     category: production
+
+  # v0.67.0 -- "Artwork Generation Pipeline": Artwork -> ArtworkTake,
+  # the production-attempt counterpart to HAS_ARTWORK above -- same
+  # dual-modeled shape (ArtworkTake also carries an embedded
+  # `artwork: {id: ...}` pointer field). An Artwork slot can have
+  # several ArtworkTakes over time (draft, rejected, regenerated); at
+  # most one should ever be `published: true`.
+  HAS_ARTWORK_TAKE:
+    source: Artwork
+    target: ArtworkTake
+    category: production

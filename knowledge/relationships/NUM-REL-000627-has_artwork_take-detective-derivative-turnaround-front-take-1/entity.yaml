@@ -1,0 +1,13 @@
+id: NUM-REL-000627
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000001
+  type: Artwork
+  name: Detective Derivative -- Turnaround (Front)
+target:
+  id: NUM-ARTTAKE-000001
+  type: ArtworkTake
+  name: Detective Derivative -- Turnaround (Front) -- Take 000001 (attempt 1)
+description: A generated image take for Detective Derivative -- Turnaround (Front).

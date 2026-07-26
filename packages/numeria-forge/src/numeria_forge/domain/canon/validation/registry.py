@@ -208,6 +208,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.voice_generation import (
         VoiceGenerationValidator,
     )
+    from numeria_forge.domain.canon.validation.artwork_generation import (
+        ArtworkGenerationValidator,
+    )
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
@@ -376,6 +379,24 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Voice Generation",
             category="creative",
             factory=VoiceGenerationValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.67.0 -- "Artwork Generation Pipeline". Same opt-in reasoning
+    # as Voice Generation above, applied to ArtworkTake: checks the
+    # generate/review/approve/publish *state* of ArtworkTake records
+    # (ambiguous published take, unapproved publish, missing image
+    # file, failed-validation publish) rather than Artwork orphan/
+    # slot/completeness, which `ArtworkValidator` already covers.
+    # Promote once take generation covers more than a handful of
+    # proof-of-concept slots.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.artwork-generation.ambiguous-published-take",
+            name="Artwork Generation",
+            category="creative",
+            factory=ArtworkGenerationValidator,
             default_enabled=False,
         )
     )

@@ -85,3 +85,24 @@
   border-radius: var(--numeria-radius-md, 8px);
   background: var(--numeria-surface-subtle, #f4f4f5);
 }
+
+.artwork-authoring-takes h4 {
+  margin: 0 0 var(--numeria-space-2, 8px);
+}
+
+.artwork-authoring-take {
+  border: 1px solid var(--numeria-border, #d8dce3);
+  border-radius: 10px;
+  padding: var(--numeria-space-3, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+  margin-bottom: var(--numeria-space-2, 8px);
+}
+
+.artwork-authoring-take-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2, 8px);
+}

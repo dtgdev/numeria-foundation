@@ -3,10 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import {
   ARTWORK_CATEGORIES,
   approveArtwork,
+  approveArtworkTake,
   attachAsset,
   createArtwork,
+  generateArtwork,
   getArtwork,
+  publishArtworkTake,
   rejectArtwork,
+  rejectArtworkTake,
   setPortraitSlot,
   updateArtwork,
 } from "../../../api/artwork-authoring";
@@ -59,6 +63,9 @@ export default function ArtworkAuthoringPanel({
   const [showComparison, setShowComparison] = useState(false);
   const [comparisonError, setComparisonError] = useState("");
   const [comparisonBusy, setComparisonBusy] = useState(false);
+
+  const [generating, setGenerating] = useState(false);
+  const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,6 +181,47 @@ export default function ArtworkAuthoringPanel({
     }
   }
 
+  async function handleGenerate() {
+    setGenerating(true);
+    setError("");
+
+    try {
+      await generateArtwork(artworkId);
+      await refresh();
+      onChanged();
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Failed to generate artwork.",
+      );
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  async function handleTakeAction(
+    takeId: string,
+    action: "approve" | "reject" | "publish",
+  ) {
+    setTakeBusyId(takeId);
+    setError("");
+
+    try {
+      if (action === "approve") await approveArtworkTake(takeId);
+      else if (action === "reject")
+        await rejectArtworkTake(takeId, "Rejected in Studio.");
+      else await publishArtworkTake(takeId);
+
+      await refresh();
+      onChanged();
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : `Failed to ${action} take.`,
+      );
+    } finally {
+      setTakeBusyId(null);
+    }
+  }
+
   async function handleToggleComparison() {
     if (!detail || !detail.supersedes) return;
 
@@ -252,9 +300,9 @@ export default function ArtworkAuthoringPanel({
       <div className="artwork-authoring-preview-row">
         <div className="artwork-authoring-preview-block">
           <span className="artwork-authoring-preview-label">Image Preview</span>
-          {detail.image_path ? (
+          {detail.image_path || detail.published_take_id ? (
             <img
-              key={detail.id}
+              key={detail.published_take_id ?? detail.id}
               className="artwork-authoring-preview-image"
               src={mediaUrl("artwork", detail.id)}
               alt={detail.name}
@@ -270,7 +318,7 @@ export default function ArtworkAuthoringPanel({
           <span className="artwork-authoring-preview-label">
             Portrait Crop Preview
           </span>
-          {detail.image_path ? (
+          {detail.image_path || detail.published_take_id ? (
             <div
               className="artwork-authoring-crop-preview"
               style={{
@@ -340,6 +388,9 @@ export default function ArtworkAuthoringPanel({
         <Button onClick={handleSaveFields} disabled={busy}>
           Save Fields
         </Button>
+        <Button variant="secondary" onClick={handleGenerate} disabled={generating}>
+          {generating ? "Generating..." : "Generate Portrait"}
+        </Button>
         <Button variant="secondary" onClick={handleApprove} disabled={busy}>
           Approve
         </Button>
@@ -371,6 +422,71 @@ export default function ArtworkAuthoringPanel({
               : `Compare with ${detail.supersedes}`}
           </Button>
         )}
+      </div>
+
+      <div className="artwork-authoring-takes">
+        <h4>Generated Takes</h4>
+
+        {detail.takes.length === 0 && <p>No takes generated yet.</p>}
+
+        {detail.takes.map((take) => (
+          <div key={take.id} className="artwork-authoring-take">
+            <div className="artwork-authoring-take-header">
+              <strong>{take.id}</strong>
+              <div>
+                <Badge tone={statusTone(take.approval_status)}>
+                  {take.approval_status}
+                </Badge>{" "}
+                {take.published && <Badge tone="brand">Published</Badge>}
+              </div>
+            </div>
+
+            <small>
+              {take.image.width ?? "?"}x{take.image.height ?? "?"}px --{" "}
+              {take.validation.passed ? "validation passed" : "validation failed"}
+            </small>
+
+            <div className="artwork-authoring-preview-block">
+              <span className="artwork-authoring-preview-label">
+                Generated Image
+              </span>
+              <img
+                className="artwork-authoring-preview-image"
+                src={mediaUrl("artwork-take", take.id)}
+                alt={take.name}
+              />
+            </div>
+
+            <div className="artwork-authoring-actions">
+              <Button
+                variant="secondary"
+                disabled={
+                  takeBusyId === take.id || take.approval_status === "approved"
+                }
+                onClick={() => handleTakeAction(take.id, "approve")}
+              >
+                Approve
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={takeBusyId === take.id}
+                onClick={() => handleTakeAction(take.id, "reject")}
+              >
+                Reject
+              </Button>
+              <Button
+                disabled={
+                  takeBusyId === take.id ||
+                  take.approval_status !== "approved" ||
+                  take.published
+                }
+                onClick={() => handleTakeAction(take.id, "publish")}
+              >
+                Publish
+              </Button>
+            </div>
+          </div>
+        ))}
       </div>
 
       {comparisonError && (

@@ -1,0 +1,62 @@
+# {{ entity.title }} — Artwork Take Record
+
+## Identity
+
+- **ID:** `{{ entity.id }}`
+- **Slug:** `{{ entity.slug }}`
+- **Approval status:** {{ entity.approval_status }}
+- **Published:** {{ "Yes -- this is the Artwork slot's live image" if entity.published else "No" }}
+
+{% if entity.artwork is defined and entity.artwork %}
+## Artwork Slot
+
+{{ entity.artwork.name }} (`{{ entity.artwork.id }}`)
+{% else %}
+## Artwork Slot
+
+_Not yet resolved in the Canon graph._
+{% endif %}
+
+## Generation
+
+{% if entity.generation %}
+{% for key, value in entity.generation.items() %}
+- **{{ key }}:** {{ value }}
+{% endfor %}
+{% else %}
+_No generation metadata recorded._
+{% endif %}
+
+## Image
+
+{% if entity.image %}
+- **Path:** `{{ entity.image.path }}`
+- **Format:** {{ entity.image.format }}
+- **Dimensions:** {{ entity.image.width }}x{{ entity.image.height }}px
+- **File size:** {{ entity.image.file_size_bytes }} bytes
+{% else %}
+_No image metadata recorded._
+{% endif %}
+
+## Validation
+
+{% if entity.validation %}
+- **Passed:** {{ entity.validation.passed }}
+- **Format OK:** {{ entity.validation.format_ok }}
+- **Dimensions OK:** {{ entity.validation.dimensions_ok }}
+- **File integrity OK:** {{ entity.validation.file_integrity_ok }}
+{% if entity.validation.reasons %}
+- **Reasons:**
+{% for reason in entity.validation.reasons %}
+  - {{ reason }}
+{% endfor %}
+{% endif %}
+{% else %}
+_No validation recorded._
+{% endif %}
+
+{% if entity.notes %}
+## Notes
+
+{{ entity.notes }}
+{% endif %}

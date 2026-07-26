@@ -5,9 +5,12 @@ from app.models.artwork_authoring import (
     ArtworkDetail,
     AttachAssetResponse,
     CreateArtworkRequest,
+    GenerateArtworkResponse,
     PortraitSlotRequest,
     PublishedArtwork,
     RejectArtworkRequest,
+    RejectTakeRequest,
+    TakeActionResponse,
     UpdateArtworkRequest,
 )
 from app.services.artwork_authoring_service import (
@@ -134,6 +137,73 @@ def set_portrait_slot(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+# v0.67.0 -- "Artwork Generation Pipeline". Mirrors
+# `voice_authoring.py`'s own generate/approve/reject/publish endpoints
+# -- `/artwork-takes/...` rather than voice's bare `/takes/...`, since
+# this router is shared with the pre-existing Artwork-record endpoints
+# above and the media-entity-type naming (`media_service.py`'s
+# `"artwork-take"`) already uses the same prefix.
+
+
+@router.post(
+    "/artwork/{artwork_id}/generate",
+    response_model=GenerateArtworkResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_artwork(artwork_id: str) -> GenerateArtworkResponse:
+    try:
+        return artwork_authoring_service.generate_artwork(artwork_id)
+    except ArtworkNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/approve",
+    response_model=TakeActionResponse,
+)
+def approve_artwork_take(take_id: str) -> TakeActionResponse:
+    try:
+        return artwork_authoring_service.approve_take(take_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/reject",
+    response_model=TakeActionResponse,
+)
+def reject_artwork_take(
+    take_id: str, request: RejectTakeRequest
+) -> TakeActionResponse:
+    try:
+        return artwork_authoring_service.reject_take(take_id, request.reason)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/publish",
+    response_model=TakeActionResponse,
+)
+def publish_artwork_take(take_id: str) -> TakeActionResponse:
+    try:
+        return artwork_authoring_service.publish_take(take_id)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)

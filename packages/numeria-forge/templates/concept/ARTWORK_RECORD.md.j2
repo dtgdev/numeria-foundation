@@ -49,8 +49,32 @@ Supersedes `{{ entity.supersedes.id if entity.supersedes is mapping else entity.
 {% else %}
 ## Image
 
-_No image generated yet -- this release is the Canon foundation, not
-image generation itself._
+_No image manually attached yet -- see "Live Image" below for whether
+a generated take has been published instead._
+{% endif %}
+
+## Live Image
+
+{% if entity.published_take %}
+Take `{{ entity.published_take.id }}` is published as this slot's live
+image: `{{ entity.published_take.image.path }}`
+({{ entity.published_take.image.format }},
+{{ entity.published_take.image.width }}x{{ entity.published_take.image.height }}px).
+{% else %}
+_No take has been published yet -- this slot falls back to the
+manually-attached Image above (if any) until one take is generated,
+approved, and published (v0.67.0's "Artwork Generation Pipeline")._
+{% endif %}
+
+## Generated Takes
+
+{% if entity.takes %}
+{% for take in entity.takes %}
+- `{{ take.id }}` -- {{ take.approval_status }}{{ " (published)" if take.published else "" }}, {{ take.image.width }}x{{ take.image.height }}px
+{% endfor %}
+{% else %}
+_No takes generated yet. Run `forge artwork generate {{ entity.id }}` to
+produce the first candidate image for this slot._
 {% endif %}
 
 {% if entity.notes %}

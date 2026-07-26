@@ -1,0 +1,378 @@
+"""The actual production step v0.67.0 ("Artwork Generation Pipeline")
+adds on top of v0.52.0's Artwork Pipeline Foundation:
+
+    Artwork slot -> build governed prompt -> generate image
+                 -> save candidate -> review -> approve -> publish
+
+Deliberately mirrors `numeria_forge.voice.pipeline` function-for-
+function -- both packages solve the exact same production problem
+(generate -> review -> approve -> publish, with an explicit,
+individually-invoked function per stage and no "generate everything"
+batch entry point) for two different media types, and there is no
+reason for the two workflows to diverge in shape. Every stage here is
+disk-visible and reviewable: `generate_take()` writes a new
+`ArtworkTake` entity (and its `HAS_ARTWORK_TAKE` relationship) plus a
+real image file; `approve_take()`/`reject_take()` flip `approval_status`
+in place; `publish_take()` flips `published` (after checking
+`approval_status` first). Nothing here mutates an `Artwork` record
+itself -- the "Live Image" an `Artwork` slot shows is resolved at
+compile time (`generate_missing_assets.py`) and at request time
+(`media_service.py`'s `artwork` resolution) by finding whichever of
+its takes has `published: true`, the same read-time-resolution shape
+VoiceLine's own take resolution already established.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+from numeria_forge.artwork.prompt import ArtworkPromptError, build_portrait_prompt
+from numeria_forge.artwork.providers.base import ArtworkProvider
+from numeria_forge.artwork.validation import ValidationResult, validate_image
+from numeria_forge.domain.canon.canon import Canon
+from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.domain.canon.loader import CanonLoader
+
+TAKE_ID_PREFIX = "NUM-ARTTAKE"
+TAKE_DIRECTORY_NAME = "artwork-takes"
+RELATIONSHIP_ID_PREFIX = "NUM-REL"
+RELATIONSHIP_TYPE = "HAS_ARTWORK_TAKE"
+
+
+class ArtworkPipelineError(Exception):
+    """Raised for any pipeline precondition failure: an unknown
+    Artwork id, an unresolvable or non-CANON Character, an attempt to
+    approve/publish a take that hasn't earned it, or a take id that
+    doesn't resolve. Kept as one plain exception type (rather than a
+    hierarchy), mirroring `VoicePipelineError` -- every call site in
+    the CLI handles this the same way: print the message, exit
+    non-zero."""
+
+
+@dataclass(frozen=True)
+class GenerateResult:
+    take_id: str
+    take_directory: Path
+    image_path: Path
+    validation: ValidationResult
+    width: int
+    height: int
+
+
+def _slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug or "take"
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _load_canon(knowledge_root: Path) -> Canon:
+    return CanonLoader().load(knowledge_root)
+
+
+def _existing_takes_for_artwork(canon: Canon, artwork_id: str) -> tuple[CanonEntity, ...]:
+    takes = []
+
+    for entity in canon.by_type("ArtworkTake"):
+        pointer = entity.get("artwork") or {}
+        if isinstance(pointer, dict) and pointer.get("id") == artwork_id:
+            takes.append(entity)
+
+    return tuple(sorted(takes, key=lambda take: take.id))
+
+
+def _next_take_id(canon: Canon) -> str:
+    highest = 0
+
+    for entity in canon.by_type("ArtworkTake"):
+        match = re.match(rf"^{TAKE_ID_PREFIX}-(\d+)$", entity.id)
+        if match:
+            highest = max(highest, int(match.group(1)))
+
+    return f"{TAKE_ID_PREFIX}-{highest + 1:06d}"
+
+
+def _next_relationship_id(canon: Canon) -> str:
+    highest = 0
+
+    for entity in canon.relationships():
+        match = re.match(rf"^{RELATIONSHIP_ID_PREFIX}-(\d+)$", entity.id)
+        if match:
+            highest = max(highest, int(match.group(1)))
+
+    return f"{RELATIONSHIP_ID_PREFIX}-{highest + 1:06d}"
+
+
+def _take_directory(knowledge_root: Path, take_id: str, slug: str) -> Path:
+    take_number = take_id.rsplit("-", 1)[-1]
+    return knowledge_root / TAKE_DIRECTORY_NAME / f"{TAKE_ID_PREFIX}-{take_number}-{slug}"
+
+
+def _read_take(canon: Canon, take_id: str) -> CanonEntity:
+    take = canon.entities.get(take_id)
+
+    if take is None or take.type != "ArtworkTake":
+        raise ArtworkPipelineError(f"no ArtworkTake found with id '{take_id}'")
+
+    return take
+
+
+def _take_name(artwork: CanonEntity, take_id: str, attempt_number: int) -> str:
+    artwork_name = artwork.get("name") or artwork.id
+    take_number = take_id.rsplit("-", 1)[-1]
+    return f"{artwork_name} -- Take {take_number} (attempt {attempt_number})"
+
+
+def _render_take_entity_yaml(data: dict) -> str:
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def _render_relationship_yaml(
+    *, relationship_id: str, artwork: CanonEntity, take_id: str, take_name: str
+) -> str:
+    data = {
+        "id": relationship_id,
+        "type": RELATIONSHIP_TYPE,
+        "status": "CANON",
+        "version": "1.0.0",
+        "source": {
+            "id": artwork.id,
+            "type": "Artwork",
+            "name": artwork.get("name") or artwork.id,
+        },
+        "target": {
+            "id": take_id,
+            "type": "ArtworkTake",
+            "name": take_name,
+        },
+        "description": f"A generated image take for {artwork.get('name') or artwork.id}.",
+    }
+
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def generate_take(
+    *,
+    knowledge_root: Path,
+    artwork_id: str,
+    provider: ArtworkProvider,
+    generation_params: dict | None = None,
+) -> GenerateResult:
+    """Generate one new `ArtworkTake` for `artwork_id`: build a
+    governed prompt from the slot's Character, synthesize an image via
+    `provider`, validate it, and write both a new `ArtworkTake` entity
+    and its `HAS_ARTWORK_TAKE` relationship to disk. Always creates a
+    brand-new take (never overwrites a prior one) -- "retry/regenerate"
+    is simply calling this again, so an Artwork slot's take history is
+    a real, inspectable audit trail rather than a single mutable slot,
+    the same convention `voice.pipeline.generate_take()` established
+    for audio."""
+
+    generation_params = generation_params or {}
+    canon = _load_canon(knowledge_root)
+
+    artwork = canon.entities.get(artwork_id)
+    if artwork is None or artwork.type != "Artwork":
+        raise ArtworkPipelineError(f"no Artwork found with id '{artwork_id}'")
+
+    character_id = (artwork.get("character") or {}).get("id")
+    character = canon.entities.get(character_id) if character_id else None
+
+    if character is None or character.type != "Character":
+        raise ArtworkPipelineError(
+            f"Artwork '{artwork_id}' has no resolvable Character "
+            f"(character.id={character_id!r}) to build a governed "
+            "prompt from"
+        )
+
+    try:
+        prompt = build_portrait_prompt(character=character, artwork=artwork)
+    except ArtworkPromptError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+    existing_takes = _existing_takes_for_artwork(canon, artwork_id)
+    attempt_number = len(existing_takes) + 1
+
+    take_id = _next_take_id(canon)
+    slug = _slugify(f"{artwork.get('slug') or artwork_id}-take-{attempt_number}")
+    take_name = _take_name(artwork, take_id, attempt_number)
+
+    generated = provider.generate(prompt, generation_params)
+    validation = validate_image(
+        format=generated.format,
+        width=generated.width,
+        height=generated.height,
+        image_bytes=generated.image_bytes,
+    )
+
+    take_dir = _take_directory(knowledge_root, take_id, slug)
+    take_dir.mkdir(parents=True, exist_ok=False)
+
+    image_path = take_dir / f"image.{generated.format}"
+    image_path.write_bytes(generated.image_bytes)
+
+    entity_data = {
+        "id": take_id,
+        "name": take_name,
+        "type": "ArtworkTake",
+        "status": "CANON",
+        "version": "1.0.0",
+        "slug": slug,
+        "artwork": {"id": artwork_id},
+        "approval_status": "draft",
+        "published": False,
+        "generation": {
+            "provider_id": provider.provider_id,
+            "provider_version": provider.provider_version,
+            "requested_at": _utc_now_iso(),
+            "attempt_number": attempt_number,
+            "prompt": prompt.text,
+            "prompt_source_fields": list(prompt.source_fields),
+            "generation_params": generation_params,
+        },
+        "image": {
+            "path": f"image.{generated.format}",
+            "format": generated.format,
+            "width": generated.width,
+            "height": generated.height,
+            "file_size_bytes": len(generated.image_bytes),
+        },
+        "validation": validation.to_dict(),
+        "notes": "",
+    }
+
+    (take_dir / "entity.yaml").write_text(
+        _render_take_entity_yaml(entity_data), encoding="utf-8"
+    )
+
+    relationship_id = _next_relationship_id(canon)
+    relationship_dir = (
+        knowledge_root
+        / "relationships"
+        / f"{relationship_id}-has_artwork_take-{slug}"
+    )
+    relationship_dir.mkdir(parents=True, exist_ok=False)
+    (relationship_dir / "entity.yaml").write_text(
+        _render_relationship_yaml(
+            relationship_id=relationship_id,
+            artwork=artwork,
+            take_id=take_id,
+            take_name=take_name,
+        ),
+        encoding="utf-8",
+    )
+
+    return GenerateResult(
+        take_id=take_id,
+        take_directory=take_dir,
+        image_path=image_path,
+        validation=validation,
+        width=generated.width,
+        height=generated.height,
+    )
+
+
+def _rewrite_take(knowledge_root: Path, take_id: str, mutate) -> CanonEntity:
+    canon = _load_canon(knowledge_root)
+    take = _read_take(canon, take_id)
+
+    data = dict(take.data)
+    mutate(data)
+
+    take_path = take.source_path
+    take_path.write_text(_render_take_entity_yaml(data), encoding="utf-8")
+
+    # Return the freshly-written state, not the pre-mutation entity
+    # loaded at the top of this function -- mirrors
+    # `voice.pipeline._rewrite_take`'s own fix for the exact stale-read
+    # bug that pattern once had (see VOICE_GENERATION_PIPELINE.md):
+    # every caller needs the take's real on-disk state, not what was
+    # true before this mutation.
+    refreshed_canon = _load_canon(knowledge_root)
+    return _read_take(refreshed_canon, take_id)
+
+
+def approve_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
+    """Approve a take -- hard-gated on its own validation having
+    passed, so a take that failed dimension/format/integrity
+    validation can never be approved regardless of how review goes."""
+
+    canon = _load_canon(knowledge_root)
+    take = _read_take(canon, take_id)
+
+    validation_block = take.get("validation") or {}
+    if not validation_block.get("passed"):
+        raise ArtworkPipelineError(
+            f"take '{take_id}' failed validation and cannot be approved: "
+            f"{', '.join(validation_block.get('reasons', [])) or 'no validation recorded'}"
+        )
+
+    def mutate(data: dict) -> None:
+        data["approval_status"] = "approved"
+
+    return _rewrite_take(knowledge_root, take_id, mutate)
+
+
+def reject_take(*, knowledge_root: Path, take_id: str, reason: str = "") -> CanonEntity:
+    def mutate(data: dict) -> None:
+        data["approval_status"] = "rejected"
+        data["published"] = False
+        if reason:
+            data["notes"] = reason
+
+    return _rewrite_take(knowledge_root, take_id, mutate)
+
+
+def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
+    """Publish a take as its Artwork slot's live image -- hard-gated
+    on `approval_status == approved` first, and unpublishes every
+    other take of the same Artwork slot so at most one take is ever
+    published at a time (take-level exclusivity, the same
+    one-qualifying-record convention `voice.pipeline.publish_take()`
+    already established for VoiceTake). Distinct from -- and
+    unaffected by -- Artwork's own `portrait_slot` exclusivity
+    (`ArtworkAuthoringService._unset_sibling_portrait_slots`), which
+    operates one level up, across Artwork records for the same
+    Character, not across takes of the same Artwork."""
+
+    canon = _load_canon(knowledge_root)
+    take = _read_take(canon, take_id)
+
+    if take.get("approval_status") != "approved":
+        raise ArtworkPipelineError(
+            f"take '{take_id}' must be approved before it can be published "
+            f"(current status: {take.get('approval_status')!r})"
+        )
+
+    artwork_pointer = take.get("artwork") or {}
+    artwork_id = artwork_pointer.get("id")
+
+    for sibling in _existing_takes_for_artwork(canon, artwork_id):
+        if sibling.id != take_id and sibling.get("published"):
+
+            def unpublish(data: dict) -> None:
+                data["published"] = False
+
+            _rewrite_take(knowledge_root, sibling.id, unpublish)
+
+    def mutate(data: dict) -> None:
+        data["published"] = True
+
+    return _rewrite_take(knowledge_root, take_id, mutate)
+
+
+def list_takes(*, knowledge_root: Path, artwork_id: str) -> tuple[CanonEntity, ...]:
+    canon = _load_canon(knowledge_root)
+
+    artwork = canon.entities.get(artwork_id)
+    if artwork is None or artwork.type != "Artwork":
+        raise ArtworkPipelineError(f"no Artwork found with id '{artwork_id}'")
+
+    return _existing_takes_for_artwork(canon, artwork_id)

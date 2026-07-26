@@ -5,6 +5,7 @@ from rich.console import Console
 
 from numeria_forge import __version__
 from numeria_forge.commands._shared import resolve_knowledge_root as _resolve_knowledge_root
+from numeria_forge.commands.artwork import artwork_app
 from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
@@ -48,6 +49,11 @@ app.add_typer(
     voice_app,
     name="voice",
     help="Generate, review, approve, and publish VoiceLine audio takes (v0.64.0).",
+)
+app.add_typer(
+    artwork_app,
+    name="artwork",
+    help="Generate, review, approve, and publish Artwork image takes (v0.67.0).",
 )
 
 

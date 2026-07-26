@@ -10,7 +10,11 @@
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
-export type MediaEntityType = "voice-line" | "voice-take" | "artwork";
+export type MediaEntityType =
+  | "voice-line"
+  | "voice-take"
+  | "artwork"
+  | "artwork-take";
 
 export function mediaUrl(entityType: MediaEntityType, entityId: string): string {
   return `${API_BASE_URL}/api/media/${entityType}/${entityId}`;

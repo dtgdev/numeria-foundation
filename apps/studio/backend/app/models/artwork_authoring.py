@@ -1,10 +1,18 @@
 """Request/response models for `/api/artwork-authoring` (v0.65.0 --
-"Canon Authoring Studio"). Mirrors `app/models/creator.py`'s existing
-Draft/Published shape for creating a brand-new `Artwork` record, plus
-narrower update/detail/action models for editing an existing record's
+"Canon Authoring Studio"; extended in v0.67.0 -- "Artwork Generation
+Pipeline"). Mirrors `app/models/creator.py`'s existing Draft/Published
+shape for creating a brand-new `Artwork` record, plus narrower
+update/detail/action models for editing an existing record's
 prompt/metadata, attaching an asset file, and the review/approve
 workflow (`approval_status` + `portrait_slot`, the same two-field
 split `ARTWORK_PIPELINE.md` established at v0.52.0).
+
+v0.67.0 adds the ArtworkTake generate/review/approve/publish models,
+mirroring `app/models/voice_authoring.py`'s own VoiceTake models
+(`VoiceTakeSummary`, `GenerateAudioResponse`, `RejectTakeRequest`,
+`TakeActionResponse`) field-for-field -- `image` in place of `audio`,
+otherwise identical shape, since both packages solve the same
+generate -> review -> approve -> publish problem for two media types.
 """
 
 from __future__ import annotations
@@ -71,6 +79,17 @@ class PublishedArtwork(BaseModel):
     message: str
 
 
+class ArtworkTakeSummary(BaseModel):
+    id: str
+    name: str
+    approval_status: str
+    published: bool
+    image: dict[str, Any] = Field(default_factory=dict)
+    validation: dict[str, Any] = Field(default_factory=dict)
+    generation: dict[str, Any] = Field(default_factory=dict)
+    notes: str = ""
+
+
 class ArtworkDetail(BaseModel):
     id: str
     name: str
@@ -83,6 +102,28 @@ class ArtworkDetail(BaseModel):
     supersedes: str | None = None
     image_path: str = ""
     notes: str = ""
+    takes: list[ArtworkTakeSummary] = Field(default_factory=list)
+    published_take_id: str | None = None
+
+
+class GenerateArtworkResponse(BaseModel):
+    take_id: str
+    image_path: str
+    width: int
+    height: int
+    validation_passed: bool
+    validation_reasons: list[str] = Field(default_factory=list)
+
+
+class RejectTakeRequest(BaseModel):
+    reason: str = ""
+
+
+class TakeActionResponse(BaseModel):
+    id: str
+    approval_status: str
+    published: bool
+    message: str
 
 
 class RejectArtworkRequest(BaseModel):

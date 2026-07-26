@@ -1,22 +1,24 @@
-"""Resolves a `VoiceLine`/`VoiceTake`/`Artwork` Canon record to the
-one real media file it points to (v0.66.0 -- "Static Media Serving").
+"""Resolves a `VoiceLine`/`VoiceTake`/`Artwork`/`ArtworkTake` Canon
+record to the one real media file it points to (v0.66.0 -- "Static
+Media Serving"; extended in v0.67.0 -- "Artwork Generation Pipeline").
 
 The whole point of this module is that `/api/media/{entity_type}/{id}`
 never accepts a file path from the caller -- only a Canon entity id.
 Every resolution walks through `graph_service`'s already-loaded Canon
 (the same in-memory graph every other Studio read endpoint uses), so
-the only files this can ever serve are the ones a real `VoiceTake` or
-`Artwork` record's own `audio.path`/`image_path` field names, inside
-that record's own directory. `_safe_join` additionally rejects an
-absolute path or a `..` segment before ever touching the filesystem,
-and re-checks the resolved path is still inside the entity's directory
-after resolving `..`/symlinks -- defense in depth against a
-hand-edited or malicious `entity.yaml`, even though only
-`numeria_forge.voice.pipeline` and the v0.65.0 authoring services ever
-write these fields today, and both always write a bare filename.
+the only files this can ever serve are the ones a real `VoiceTake`,
+`Artwork`, or `ArtworkTake` record's own `audio.path`/`image_path`/
+`image.path` field names, inside that record's own directory.
+`_safe_join` additionally rejects an absolute path or a `..` segment
+before ever touching the filesystem, and re-checks the resolved path
+is still inside the entity's directory after resolving `..`/symlinks
+-- defense in depth against a hand-edited or malicious `entity.yaml`,
+even though only `numeria_forge.voice.pipeline`,
+`numeria_forge.artwork.pipeline`, and the v0.65.0 authoring services
+ever write these fields today, and all always write a bare filename.
 
-Three entity types are resolvable, deliberately narrow (not "any
-Canon entity" or "any file under knowledge/"):
+Four entity types are resolvable, deliberately narrow (not "any Canon
+entity" or "any file under knowledge/"):
 
 - `voice-line` -- resolves to whichever `VoiceTake` has
   `published: true` (the "Play published voice" surface). 404s with a
@@ -28,10 +30,17 @@ Canon entity" or "any file under knowledge/"):
   servable) -- this is the "review" surface Studio's "Play generated
   take" and "Compare previous version" controls need; a reviewer must
   be able to hear a candidate before approving it.
-- `artwork` -- resolves to that record's own `image_path`, regardless
-  of `approval_status` -- same reviewability reasoning, needed for
-  Studio's image/portrait-crop preview and previous-version
-  comparison before a record is approved.
+- `artwork` -- resolves to whichever `ArtworkTake` has
+  `published: true` for this slot, if any (v0.67.0's generated-take
+  path, mirroring `voice-line`'s own resolution one media type over);
+  falls back to the record's own legacy `image_path` (v0.65.0's
+  manual-upload path) when no take has been published yet, so the 25
+  real hand-authored Artwork records with no takes keep resolving
+  exactly as they did before v0.67.0.
+- `artwork-take` -- resolves directly to one specific take's own
+  image, regardless of `approval_status` -- the ArtworkTake
+  counterpart to `voice-take`, needed for Studio's take review/
+  compare controls before a take is approved.
 """
 
 from __future__ import annotations
@@ -44,7 +53,7 @@ from pathlib import Path
 from app.core import repository_root
 from app.services import graph_service
 
-ALLOWED_ENTITY_TYPES = ("voice-line", "voice-take", "artwork")
+ALLOWED_ENTITY_TYPES = ("voice-line", "voice-take", "artwork", "artwork-take")
 
 
 class MediaEntityNotFoundError(LookupError):
@@ -90,6 +99,9 @@ def resolve_media(entity_type: str, entity_id: str) -> ResolvedMedia:
 
     if entity_type == "voice-take":
         return _resolve_voice_take(entity_id)
+
+    if entity_type == "artwork-take":
+        return _resolve_artwork_take(entity_id)
 
     return _resolve_artwork(entity_id)
 
@@ -153,11 +165,27 @@ def _resolve_take_entity(take) -> ResolvedMedia:
 
 def _resolve_artwork(artwork_id: str) -> ResolvedMedia:
     artwork = _get_entity(artwork_id, "Artwork")
+
+    published_take = next(
+        (
+            entity
+            for entity in graph_service.get_entities()
+            if entity.type == "ArtworkTake"
+            and (entity.data.get("artwork") or {}).get("id") == artwork_id
+            and entity.data.get("published")
+        ),
+        None,
+    )
+
+    if published_take is not None:
+        return _resolve_artwork_take_entity(published_take)
+
     relative_path = str(artwork.data.get("image_path") or "").strip()
 
     if not relative_path:
         raise MediaAssetUnavailableError(
-            f"Artwork '{artwork_id}' has no attached asset."
+            f"Artwork '{artwork_id}' has no published take and no "
+            "attached asset."
         )
 
     file_path = _safe_join(artwork, relative_path)
@@ -168,6 +196,32 @@ def _resolve_artwork(artwork_id: str) -> ResolvedMedia:
             mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
         ),
         resolved_entity_id=artwork.id,
+        content_hash=_hash_file(file_path),
+    )
+
+
+def _resolve_artwork_take(take_id: str) -> ResolvedMedia:
+    take = _get_entity(take_id, "ArtworkTake")
+    return _resolve_artwork_take_entity(take)
+
+
+def _resolve_artwork_take_entity(take) -> ResolvedMedia:
+    image = take.data.get("image") or {}
+    relative_path = str(image.get("path") or "").strip()
+
+    if not relative_path:
+        raise MediaAssetUnavailableError(
+            f"ArtworkTake '{take.id}' has no generated image."
+        )
+
+    file_path = _safe_join(take, relative_path)
+
+    return ResolvedMedia(
+        path=file_path,
+        media_type=(
+            mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+        ),
+        resolved_entity_id=take.id,
         content_hash=_hash_file(file_path),
     )
 

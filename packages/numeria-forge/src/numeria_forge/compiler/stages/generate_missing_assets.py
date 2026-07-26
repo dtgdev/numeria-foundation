@@ -101,6 +101,8 @@ EXTRA_ARTIFACT_NAMES_BY_TYPE: dict[str, tuple[str, ...]] = {
     "VoiceLine": ("voice_line_record",),
     # v0.64.0 -- "Voice Generation Pipeline".
     "VoiceTake": ("voice_take_record",),
+    # v0.67.0 -- "Artwork Generation Pipeline".
+    "ArtworkTake": ("artwork_take_record",),
 }
 
 
@@ -460,6 +462,46 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                     "name": characters[0].get("name") or characters[0].id,
                 }
 
+        # v0.67.0 -- "Artwork Generation Pipeline": every generated
+        # ArtworkTake for this slot (any approval_status, newest last
+        # by id -- a full audit trail for the rendered record's
+        # "Generated Takes" section), plus whichever single take (if
+        # any) has `published: true` -- the one take actually treated
+        # as this Artwork slot's live image. Resolved the same
+        # `query.related` outgoing-edge shape VoiceLine's own
+        # `takes`/`published_take` resolution already uses, applied to
+        # images. `image_path` above stays the legacy manually-
+        # attached-asset field, untouched -- this is purely additive,
+        # so the 25 real Artwork records with no takes render exactly
+        # as they did before this release.
+        takes: tuple = ()
+        published_take = None
+
+        if query is not None:
+            takes = tuple(
+                sorted(
+                    (
+                        {
+                            "id": take.id,
+                            "name": take.get("name") or take.id,
+                            "approval_status": take.get("approval_status")
+                            or "draft",
+                            "published": bool(take.get("published")),
+                            "image": take.get("image") or {},
+                            "validation": take.get("validation") or {},
+                            "generation": take.get("generation") or {},
+                        }
+                        for take in query.related(
+                            entity.id, "HAS_ARTWORK_TAKE", direction="outgoing"
+                        )
+                    ),
+                    key=lambda take_view: take_view["id"],
+                )
+            )
+            published_take = next(
+                (take for take in takes if take["published"]), None
+            )
+
         view.update(
             {
                 "character": character_ref,
@@ -470,6 +512,38 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                 "generation_metadata": entity.get("generation_metadata") or {},
                 "supersedes": entity.get("supersedes"),
                 "image_path": (entity.get("image_path") or "").strip(),
+                "notes": (entity.get("notes") or "").strip(),
+                "takes": takes,
+                "published_take": published_take,
+            }
+        )
+
+    # v0.67.0 -- "Artwork Generation Pipeline": the per-record view a
+    # rendered `artwork_take_record` artifact needs. `artwork` is
+    # resolved via the incoming `HAS_ARTWORK_TAKE` edge (Artwork ->
+    # ArtworkTake), mirroring VoiceTake's own incoming-edge-to-parent
+    # resolution one level further down the chain.
+    if entity.type == "ArtworkTake":
+        artwork_ref = None
+
+        if query is not None:
+            artworks = query.related(
+                entity.id, "HAS_ARTWORK_TAKE", direction="incoming"
+            )
+            if artworks:
+                artwork_ref = {
+                    "id": artworks[0].id,
+                    "name": artworks[0].get("name") or artworks[0].id,
+                }
+
+        view.update(
+            {
+                "artwork": artwork_ref,
+                "approval_status": entity.get("approval_status") or "draft",
+                "published": bool(entity.get("published")),
+                "generation": entity.get("generation") or {},
+                "image": entity.get("image") or {},
+                "validation": entity.get("validation") or {},
                 "notes": (entity.get("notes") or "").strip(),
             }
         )
