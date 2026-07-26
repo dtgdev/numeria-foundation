@@ -13,6 +13,8 @@ import {
 
 import type { ArtworkDetail } from "../../../api/artwork-authoring";
 
+import { mediaUrl } from "../../../api/media";
+
 import { Badge, Button, Card, FormField, TextArea } from "../../ui";
 import type { BadgeTone } from "../../ui";
 
@@ -51,8 +53,19 @@ export default function ArtworkAuthoringPanel({
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [previousDetail, setPreviousDetail] = useState<ArtworkDetail | null>(
+    null,
+  );
+  const [showComparison, setShowComparison] = useState(false);
+  const [comparisonError, setComparisonError] = useState("");
+  const [comparisonBusy, setComparisonBusy] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
+
+    setShowComparison(false);
+    setPreviousDetail(null);
+    setComparisonError("");
 
     getArtwork(artworkId)
       .then((loaded) => {
@@ -161,6 +174,32 @@ export default function ArtworkAuthoringPanel({
     }
   }
 
+  async function handleToggleComparison() {
+    if (!detail || !detail.supersedes) return;
+
+    if (showComparison) {
+      setShowComparison(false);
+      return;
+    }
+
+    setComparisonBusy(true);
+    setComparisonError("");
+
+    try {
+      const loaded = await getArtwork(detail.supersedes);
+      setPreviousDetail(loaded);
+      setShowComparison(true);
+    } catch (caught) {
+      setComparisonError(
+        caught instanceof Error
+          ? caught.message
+          : "Failed to load previous version.",
+      );
+    } finally {
+      setComparisonBusy(false);
+    }
+  }
+
   async function handleCreateVersion() {
     if (!detail || !characterId) return;
 
@@ -204,7 +243,46 @@ export default function ArtworkAuthoringPanel({
         <Badge tone={statusTone(detail.approval_status)}>
           {detail.approval_status}
         </Badge>{" "}
+        {detail.approval_status === "approved" && (
+          <Badge tone="success">Published / Live</Badge>
+        )}{" "}
         {detail.portrait_slot && <Badge tone="brand">Portrait Slot</Badge>}
+      </div>
+
+      <div className="artwork-authoring-preview-row">
+        <div className="artwork-authoring-preview-block">
+          <span className="artwork-authoring-preview-label">Image Preview</span>
+          {detail.image_path ? (
+            <img
+              key={detail.id}
+              className="artwork-authoring-preview-image"
+              src={mediaUrl("artwork", detail.id)}
+              alt={detail.name}
+            />
+          ) : (
+            <div className="artwork-authoring-preview-empty">
+              No asset attached yet.
+            </div>
+          )}
+        </div>
+
+        <div className="artwork-authoring-preview-block">
+          <span className="artwork-authoring-preview-label">
+            Portrait Crop Preview
+          </span>
+          {detail.image_path ? (
+            <div
+              className="artwork-authoring-crop-preview"
+              style={{
+                backgroundImage: `url(${mediaUrl("artwork", detail.id)})`,
+              }}
+            />
+          ) : (
+            <div className="artwork-authoring-preview-empty">
+              No asset attached yet.
+            </div>
+          )}
+        </div>
       </div>
 
       <FormField label="Category">
@@ -282,7 +360,60 @@ export default function ArtworkAuthoringPanel({
         >
           + New Version
         </Button>
+        {detail.supersedes && (
+          <Button
+            variant="secondary"
+            onClick={handleToggleComparison}
+            disabled={comparisonBusy}
+          >
+            {showComparison
+              ? "Hide Comparison"
+              : `Compare with ${detail.supersedes}`}
+          </Button>
+        )}
       </div>
+
+      {comparisonError && (
+        <p className="artwork-authoring-error">{comparisonError}</p>
+      )}
+
+      {showComparison && previousDetail && (
+        <div className="artwork-authoring-compare">
+          <div className="artwork-authoring-preview-block">
+            <span className="artwork-authoring-preview-label">
+              {previousDetail.id} (previous -- {previousDetail.approval_status})
+            </span>
+            {previousDetail.image_path ? (
+              <img
+                className="artwork-authoring-preview-image"
+                src={mediaUrl("artwork", previousDetail.id)}
+                alt={previousDetail.name}
+              />
+            ) : (
+              <div className="artwork-authoring-preview-empty">
+                No asset attached.
+              </div>
+            )}
+          </div>
+
+          <div className="artwork-authoring-preview-block">
+            <span className="artwork-authoring-preview-label">
+              {detail.id} (this version -- {detail.approval_status})
+            </span>
+            {detail.image_path ? (
+              <img
+                className="artwork-authoring-preview-image"
+                src={mediaUrl("artwork", detail.id)}
+                alt={detail.name}
+              />
+            ) : (
+              <div className="artwork-authoring-preview-empty">
+                No asset attached.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

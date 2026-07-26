@@ -19,6 +19,8 @@ import type {
   VoiceLineDetail,
 } from "../../../api/voice-authoring";
 
+import { mediaUrl } from "../../../api/media";
+
 import { Badge, Button, Card, FormField, TextArea, TextInput } from "../../ui";
 import type { BadgeTone } from "../../ui";
 
@@ -78,6 +80,7 @@ export default function VoiceAuthoringPanel({
   const [creatingLine, setCreatingLine] = useState(false);
 
   const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
+  const [compareTakeId, setCompareTakeId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,6 +103,8 @@ export default function VoiceAuthoringPanel({
   }, [character.id, voiceLines]);
 
   useEffect(() => {
+    setCompareTakeId(null);
+
     if (!selectedLineId) {
       setLineDetail(null);
       return;
@@ -402,6 +407,22 @@ export default function VoiceAuthoringPanel({
             {lineDetail.line_slot && <Badge tone="brand">Line Slot</Badge>}
           </h4>
 
+          {lineDetail.published_take_id ? (
+            <div className="voice-authoring-published-preview">
+              <strong>Play published voice</strong>
+              <audio
+                key={lineDetail.published_take_id}
+                controls
+                src={mediaUrl("voice-line", lineDetail.id)}
+              />
+            </div>
+          ) : (
+            <p className="voice-authoring-published-preview-empty">
+              No published take yet -- publish an approved take below to hear
+              this line's live voice.
+            </p>
+          )}
+
           <FormField label="Script">
             <TextArea
               rows={2}
@@ -475,51 +496,93 @@ export default function VoiceAuthoringPanel({
               <p>No takes generated yet.</p>
             )}
 
-            {lineDetail.takes.map((take) => (
-              <div key={take.id} className="voice-authoring-take">
-                <div className="voice-authoring-take-header">
-                  <strong>{take.id}</strong>
-                  <div>
-                    <Badge tone={statusTone(take.approval_status)}>
-                      {take.approval_status}
-                    </Badge>{" "}
-                    {take.published && <Badge tone="brand">Published</Badge>}
+            {lineDetail.takes.map((take, takeIndex) => {
+              const previousTake =
+                takeIndex > 0 ? lineDetail.takes[takeIndex - 1] : null;
+              const isComparing = compareTakeId === take.id;
+
+              return (
+                <div key={take.id} className="voice-authoring-take">
+                  <div className="voice-authoring-take-header">
+                    <strong>{take.id}</strong>
+                    <div>
+                      <Badge tone={statusTone(take.approval_status)}>
+                        {take.approval_status}
+                      </Badge>{" "}
+                      {take.published && <Badge tone="brand">Published</Badge>}
+                    </div>
+                  </div>
+
+                  <small>
+                    {String(take.audio.duration_seconds ?? "")}s --{" "}
+                    {take.validation.passed ? "validation passed" : "validation failed"}
+                  </small>
+
+                  <div className="voice-authoring-take-preview">
+                    <span>Play generated take</span>
+                    <audio controls src={mediaUrl("voice-take", take.id)} />
+                  </div>
+
+                  {previousTake && (
+                    <div className="voice-authoring-take-actions">
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setCompareTakeId(isComparing ? null : take.id)
+                        }
+                      >
+                        {isComparing
+                          ? "Hide Comparison"
+                          : `Compare with ${previousTake.id}`}
+                      </Button>
+                    </div>
+                  )}
+
+                  {previousTake && isComparing && (
+                    <div className="voice-authoring-take-compare">
+                      <div>
+                        <span>{previousTake.id} (previous)</span>
+                        <audio
+                          controls
+                          src={mediaUrl("voice-take", previousTake.id)}
+                        />
+                      </div>
+                      <div>
+                        <span>{take.id} (this take)</span>
+                        <audio controls src={mediaUrl("voice-take", take.id)} />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="voice-authoring-take-actions">
+                    <Button
+                      variant="secondary"
+                      disabled={takeBusyId === take.id || take.approval_status === "approved"}
+                      onClick={() => handleTakeAction(take.id, "approve")}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={takeBusyId === take.id}
+                      onClick={() => handleTakeAction(take.id, "reject")}
+                    >
+                      Reject
+                    </Button>
+                    <Button
+                      disabled={
+                        takeBusyId === take.id ||
+                        take.approval_status !== "approved" ||
+                        take.published
+                      }
+                      onClick={() => handleTakeAction(take.id, "publish")}
+                    >
+                      Publish
+                    </Button>
                   </div>
                 </div>
-
-                <small>
-                  {String(take.audio.duration_seconds ?? "")}s --{" "}
-                  {take.validation.passed ? "validation passed" : "validation failed"}
-                </small>
-
-                <div className="voice-authoring-take-actions">
-                  <Button
-                    variant="secondary"
-                    disabled={takeBusyId === take.id || take.approval_status === "approved"}
-                    onClick={() => handleTakeAction(take.id, "approve")}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={takeBusyId === take.id}
-                    onClick={() => handleTakeAction(take.id, "reject")}
-                  >
-                    Reject
-                  </Button>
-                  <Button
-                    disabled={
-                      takeBusyId === take.id ||
-                      take.approval_status !== "approved" ||
-                      take.published
-                    }
-                    onClick={() => handleTakeAction(take.id, "publish")}
-                  >
-                    Publish
-                  </Button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
