@@ -45,7 +45,8 @@ export type IconName =
   | "effects"
   | "catchphrases"
   | "expressions"
-  | "play";
+  | "play"
+  | "location";
 
 interface IconProps extends Omit<SVGAttributes<SVGSVGElement>, "name"> {
   name: IconName;
@@ -216,6 +217,15 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
       <circle cx="8.5" cy="10" r="1" />
       <circle cx="15.5" cy="10" r="1" />
       <path d="M8 15c1.2 1 2.6 1.5 4 1.5s2.8-.5 4-1.5" />
+    </>
+  ),
+
+  /* v0.63.0 -- "Story Cinematics", for the Story Atmosphere banner's
+   * location marker. */
+  location: (
+    <>
+      <path d="M12 21s7-7.58 7-12A7 7 0 0 0 5 9c0 4.42 7 12 7 12Z" />
+      <circle cx="12" cy="9" r="2.5" />
     </>
   ),
 };

@@ -253,6 +253,20 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
         setting = None
         lesson = None
 
+        # v0.63.0 -- "Story Cinematics": narrative_beat/atmosphere are
+        # plain optional fields on the Scene entity itself (no graph
+        # traversal needed, same as emotional_beat/visual_action
+        # below) -- normalized into a fixed-shape dict so the record
+        # template can address entity.atmosphere.time_of_day etc.
+        # without raising on StrictUndefined even when a scene hasn't
+        # authored one yet.
+        raw_atmosphere = entity.get("atmosphere") or {}
+        atmosphere = {
+            "time_of_day": raw_atmosphere.get("time_of_day") or "",
+            "weather": raw_atmosphere.get("weather") or "",
+            "mood": raw_atmosphere.get("mood") or [],
+        }
+
         if query is not None:
             characters_present = tuple(
                 {
@@ -304,6 +318,14 @@ def _entity_view(entity: CanonEntity, query: KnowledgeQuery | None = None) -> di
                     entity.get("transition_to_lesson") or ""
                 ).strip(),
                 "video_adaptation": (entity.get("video_adaptation") or "").strip(),
+                # v0.63.0 -- "Story Cinematics": one of the 8 Pixar-
+                # style dramatic beats (origin/call/first_failure/
+                # mentor/discovery/victory/lesson/next_adventure), or
+                # "" for a scene that hasn't been placed on the Story
+                # Timeline yet -- an honest gap, not every scene in a
+                # 4-6 scene book maps to all 8 beats.
+                "narrative_beat": (entity.get("narrative_beat") or "").strip(),
+                "atmosphere": atmosphere,
             }
         )
 

@@ -56,3 +56,13 @@ video_adaptation: >
   0:00-0:15 Tangent's fast run along the curve; 0:15-0:30 the freeze-frame and
   single-stroke line reveal; 0:30-0:45 quick Book of Change insert, ending on
   Tangent's confident grin.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: mentor
+
+atmosphere:
+  time_of_day: Afternoon
+  weather: Bright sun
+  mood:
+  - Energetic
+  - Sharp

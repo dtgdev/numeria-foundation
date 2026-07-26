@@ -61,3 +61,13 @@ video_adaptation: >
   0:00-0:20 the measuring stake and marks; 0:20-0:45 Derivative speaking the
   numbers as ink fills the page; 0:45-0:55 the completed page, held for
   emphasis.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: victory
+
+atmosphere:
+  time_of_day: Afternoon
+  weather: Clear skies
+  mood:
+  - Careful
+  - Satisfied

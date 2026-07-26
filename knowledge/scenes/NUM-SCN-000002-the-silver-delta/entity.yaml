@@ -54,3 +54,13 @@ video_adaptation: >
   0:00-0:15 pendant reveal in close-up; 0:15-0:40 Delta's explanation as
   voiceover over a slow orbit shot of the pendant; 0:40-0:50 single flicker,
   hard cut to black.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: call
+
+atmosphere:
+  time_of_day: Midday
+  weather: Warm light
+  mood:
+  - Wondering
+  - Alert

@@ -51,3 +51,13 @@ video_adaptation: >
   0:00-0:15 bridge establishing shot with rumor voiceover; 0:15-0:45
   Function's walk-and-explain; 0:45-0:55 the glowing-plank beat, ending on her
   line about one rule.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: origin
+
+atmosphere:
+  time_of_day: Morning
+  weather: Misty
+  mood:
+  - Skeptical
+  - Intrigued

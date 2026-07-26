@@ -53,3 +53,13 @@ video_adaptation: >
   0:00-0:10 establishing shot of the Observatory; 0:10-0:35 Derivative
   scanning, Delta's entrance; 0:35-0:55 Delta's challenge line delivered
   direct to camera; end on a title card reading 'Can you notice it too?'
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: origin
+
+atmosphere:
+  time_of_day: Morning
+  weather: Gentle breeze
+  mood:
+  - Curious
+  - Hopeful

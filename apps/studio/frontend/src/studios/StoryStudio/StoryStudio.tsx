@@ -9,6 +9,7 @@ import type { CanonEntity } from "../../api";
 import { Numeria } from "../../engine";
 
 import type {
+  NumeriaEntity,
   StoryAnalysis,
 } from "../../engine";
 
@@ -16,9 +17,13 @@ import {
   Badge,
   Button,
   Card,
+  GeometricAvatar,
+  Icon,
 } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
+
+import { getEntityAccent } from "../../theme/characterAccent";
 
 import {
   EntityLibrary,
@@ -30,10 +35,32 @@ import {
 import DirectorPanel from
   "../../intelligence/DirectorPanel/DirectorPanel";
 
+import {
+  getBookCharacters,
+  getBookLocations,
+  getBookScenes,
+  mapScenesToBeats,
+  NARRATIVE_BEATS,
+  readSceneAtmosphere,
+  resolveOpeningScene,
+  resolveSceneLocationName,
+} from "./storyProfile";
+
 import "./StoryStudio.css";
 
 interface StoryStudioProps {
   onCreateStory?: () => void;
+  onOpenEntity?: (entity: NumeriaEntity) => void;
+}
+
+function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
+  return {
+    id: entity.id,
+    type: entity.type,
+    name: entity.name,
+    path: "",
+    data: {},
+  };
 }
 
 function readText(
@@ -50,8 +77,12 @@ function readText(
 
 export default function StoryStudio({
   onCreateStory,
+  onOpenEntity,
 }: StoryStudioProps) {
   const {
+    entities,
+    neighborData,
+    neighborsLoading,
     selectedEntity,
     selectedId,
     selectEntity,
@@ -143,6 +174,7 @@ export default function StoryStudio({
   const selectedStory =
     selectedEntity &&
     (
+      selectedEntity.type === "Book" ||
       selectedEntity.type === "Story" ||
       selectedEntity.type === "Scene"
     )
@@ -154,6 +186,7 @@ export default function StoryStudio({
         filteredStories[0] ??
         null;
 
+  const isBook = selectedStory?.type === "Book";
 
   useEffect(() => {
     setAnalysis(null);
@@ -185,6 +218,81 @@ export default function StoryStudio({
       setAnalysisLoading(false);
     }
   }
+
+  const entitiesById = useMemo(() => {
+    const map = new Map<string, CanonEntity>();
+
+    for (const entity of entities) {
+      map.set(entity.id, entity);
+    }
+
+    return map;
+  }, [entities]);
+
+  // v0.63.0 -- "Story Cinematics": a Book's real cast/setting/scene
+  // sequence, resolved only when a Book is selected -- the Hero
+  // Image, Story Timeline, and Story Atmosphere are all specifically
+  // about a book-length adventure, not a lone Scene.
+  const bookCharacters = useMemo(
+    () =>
+      isBook && selectedStory
+        ? getBookCharacters(selectedStory, entitiesById)
+        : [],
+    [isBook, selectedStory, entitiesById],
+  );
+
+  const bookLocations = useMemo(
+    () =>
+      isBook && selectedStory
+        ? getBookLocations(selectedStory, entitiesById)
+        : [],
+    [isBook, selectedStory, entitiesById],
+  );
+
+  const bookScenes = useMemo(() => {
+    if (!isBook || !selectedStory || !neighborData) {
+      return [];
+    }
+
+    if (neighborData.entity_id !== selectedStory.id) {
+      return [];
+    }
+
+    return getBookScenes(
+      selectedStory.id,
+      neighborData.relationships,
+      neighborData.neighbors,
+    );
+  }, [isBook, selectedStory, neighborData]);
+
+  const openingScene = useMemo(
+    () => resolveOpeningScene(bookScenes),
+    [bookScenes],
+  );
+
+  const beatMap = useMemo(
+    () => mapScenesToBeats(bookScenes),
+    [bookScenes],
+  );
+
+  const openingAtmosphere = useMemo(
+    () =>
+      openingScene
+        ? readSceneAtmosphere(openingScene.scene)
+        : null,
+    [openingScene],
+  );
+
+  const openingLocationName = useMemo(
+    () =>
+      openingScene
+        ? resolveSceneLocationName(
+            openingScene.scene,
+            entitiesById,
+          )
+        : "",
+    [openingScene, entitiesById],
+  );
 
   const libraryItems = filteredStories.map(
     (story) => ({
@@ -220,7 +328,7 @@ export default function StoryStudio({
         storiesError ||
         "Create the first adventure in the Numeria universe."
       }
-      renderIcon={() => "📖"}
+      renderIcon={(item) => (item.type === "Book" ? "📖" : "🎬")}
       onSelect={selectEntity}
       onAction={onCreateStory}
     />
@@ -257,9 +365,48 @@ export default function StoryStudio({
       {selectedStory ? (
         <>
           <section className="story-forge-hero">
-            <div className="story-forge-symbol">
-              📖
-            </div>
+            {isBook && bookCharacters.length >= 2 ? (
+              <div className="story-forge-hero-meeting">
+                {[bookCharacters[0], bookCharacters[1]].map(
+                  (character, index) => (
+                    <div
+                      className="story-forge-hero-meeting-character"
+                      key={character.id}
+                    >
+                      <button
+                        type="button"
+                        className="story-forge-hero-meeting-avatar-button"
+                        onClick={() =>
+                          onOpenEntity
+                            ? onOpenEntity(toNumeriaEntity(character))
+                            : selectEntity(character.id)
+                        }
+                      >
+                        <GeometricAvatar
+                          size={88}
+                          accent={getEntityAccent(character)}
+                        />
+                      </button>
+
+                      <span>{character.name}</span>
+
+                      {index === 0 && (
+                        <span
+                          className="story-forge-hero-meeting-word"
+                          aria-hidden="true"
+                        >
+                          meets
+                        </span>
+                      )}
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : (
+              <div className="story-forge-symbol">
+                📖
+              </div>
+            )}
 
             <div>
               <Badge tone="brand">
@@ -277,6 +424,46 @@ export default function StoryStudio({
               </p>
             </div>
           </section>
+
+          {isBook && openingScene && (
+            <section className="story-forge-atmosphere">
+              {openingAtmosphere ? (
+                <>
+                  {openingLocationName && (
+                    <span className="story-forge-atmosphere-item story-forge-atmosphere-location">
+                      <Icon name="location" size={15} />
+                      {openingLocationName}
+                    </span>
+                  )}
+
+                  {openingAtmosphere.timeOfDay && (
+                    <span className="story-forge-atmosphere-item">
+                      {openingAtmosphere.timeOfDay}
+                    </span>
+                  )}
+
+                  {openingAtmosphere.weather && (
+                    <span className="story-forge-atmosphere-item">
+                      {openingAtmosphere.weather}
+                    </span>
+                  )}
+
+                  {openingAtmosphere.mood.map((word) => (
+                    <span
+                      className="story-forge-atmosphere-mood"
+                      key={word}
+                    >
+                      {word}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                <span className="story-forge-atmosphere-item story-forge-atmosphere-empty">
+                  Atmosphere not yet authored for this story's opening scene.
+                </span>
+              )}
+            </section>
+          )}
 
           <section className="story-forge-grid">
             <Card
@@ -309,18 +496,67 @@ export default function StoryStudio({
               title="Characters"
               description="Heroes participating in this adventure."
             >
-              <p>
-                Character connections will appear here.
-              </p>
+              {isBook && bookCharacters.length > 0 ? (
+                <ul className="story-forge-entity-list">
+                  {bookCharacters.map((character) => (
+                    <li key={character.id}>
+                      <button
+                        type="button"
+                        className="story-forge-entity-list-button"
+                        onClick={() =>
+                          onOpenEntity
+                            ? onOpenEntity(toNumeriaEntity(character))
+                            : selectEntity(character.id)
+                        }
+                      >
+                        <GeometricAvatar
+                          size={28}
+                          accent={getEntityAccent(character)}
+                        />
+                        {character.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  {isBook
+                    ? "No characters resolved from this story's Canon data yet."
+                    : "Character connections will appear here."}
+                </p>
+              )}
             </Card>
 
             <Card
               title="Location"
               description="Where this adventure takes place."
             >
-              <p>
-                World and region connections will appear here.
-              </p>
+              {isBook && bookLocations.length > 0 ? (
+                <ul className="story-forge-entity-list">
+                  {bookLocations.map((location) => (
+                    <li key={location.id}>
+                      <button
+                        type="button"
+                        className="story-forge-entity-list-button"
+                        onClick={() =>
+                          onOpenEntity
+                            ? onOpenEntity(toNumeriaEntity(location))
+                            : selectEntity(location.id)
+                        }
+                      >
+                        <Icon name="location" size={16} />
+                        {location.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  {isBook
+                    ? "No location resolved from this story's Canon data yet."
+                    : "World and region connections will appear here."}
+                </p>
+              )}
             </Card>
           </section>
 
@@ -335,17 +571,75 @@ export default function StoryStudio({
 
           <Card
             title="Story Timeline"
-            description="Scenes will eventually appear here as a visual sequence."
+            description={
+              isBook
+                ? "This story's real scenes, placed on the eight-beat dramatic arc."
+                : "Scenes will eventually appear here as a visual sequence."
+            }
           >
-            <div className="story-timeline-placeholder">
-              <span>Origin</span>
-              <i />
-              <span>Challenge</span>
-              <i />
-              <span>Discovery</span>
-              <i />
-              <span>Resolution</span>
-            </div>
+            {isBook ? (
+              <div className="story-timeline">
+                {neighborsLoading && bookScenes.length === 0 ? (
+                  <p className="story-forge-atmosphere-empty">
+                    Loading this story's scenes...
+                  </p>
+                ) : (
+                  NARRATIVE_BEATS.map((beat, index) => {
+                    const appearance = beatMap.get(beat.key);
+
+                    return (
+                      <div
+                        className="story-timeline-step"
+                        key={beat.key}
+                      >
+                        {appearance ? (
+                          <button
+                            type="button"
+                            className="story-timeline-beat story-timeline-beat-filled"
+                            onClick={() =>
+                              onOpenEntity
+                                ? onOpenEntity(toNumeriaEntity(appearance.scene))
+                                : selectEntity(appearance.scene.id)
+                            }
+                            title={appearance.scene.name}
+                          >
+                            <span className="story-timeline-beat-label">
+                              {beat.label}
+                            </span>
+                            <span className="story-timeline-beat-scene">
+                              {appearance.scene.name}
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="story-timeline-beat story-timeline-beat-empty">
+                            <span className="story-timeline-beat-label">
+                              {beat.label}
+                            </span>
+                            <span className="story-timeline-beat-scene">
+                              Not yet written
+                            </span>
+                          </div>
+                        )}
+
+                        {index < NARRATIVE_BEATS.length - 1 && (
+                          <i className="story-timeline-connector" />
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : (
+              <div className="story-timeline-placeholder">
+                <span>Origin</span>
+                <i />
+                <span>Challenge</span>
+                <i />
+                <span>Discovery</span>
+                <i />
+                <span>Resolution</span>
+              </div>
+            )}
           </Card>
         </>
       ) : (

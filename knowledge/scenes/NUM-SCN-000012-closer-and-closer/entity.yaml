@@ -50,3 +50,13 @@ video_adaptation: >
   0:00-0:30 the shrinking-step walk in a single unbroken shot, sped up
   slightly toward the end; 0:30-0:50 Derivative naming the destination aloud,
   landmark glowing softly; freeze frame on his final footprint.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: discovery
+
+atmosphere:
+  time_of_day: Midday
+  weather: Clear
+  mood:
+  - Patient
+  - Certain

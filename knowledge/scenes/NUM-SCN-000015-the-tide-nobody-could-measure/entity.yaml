@@ -52,3 +52,13 @@ video_adaptation: >
   0:00-0:20 the flowing channel, day to dusk time-lapse; 0:20-0:40
   Derivative's failed instant-catch attempt; 0:40-0:55 Captain Integral's calm
   introduction, ending on his offer to help.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: first_failure
+
+atmosphere:
+  time_of_day: Morning
+  weather: Overcast
+  mood:
+  - Humbled
+  - Uncertain

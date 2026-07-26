@@ -52,3 +52,13 @@ video_adaptation: >
   0:00-0:15 the chart dividing into slices; 0:15-0:45 the read-and-add
   sequence with the running total, sped up slightly; 0:45-0:55 the zoom-out
   reveal of the completed total.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: mentor
+
+atmosphere:
+  time_of_day: Midday
+  weather: Calm sea
+  mood:
+  - Patient
+  - Engaged

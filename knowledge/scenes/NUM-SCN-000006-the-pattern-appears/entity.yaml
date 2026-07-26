@@ -62,3 +62,13 @@ video_adaptation: >
   0:00-0:20 time-lapse reveal of each day's mark; 0:20-0:40 finger trace along
   the staircase; 0:40-0:55 pull-back to the full pattern, ending on
   Derivative's quiet 'oh.'
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: lesson
+
+atmosphere:
+  time_of_day: Late afternoon
+  weather: Golden light
+  mood:
+  - Wondering
+  - Amazed

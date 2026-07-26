@@ -20,3 +20,4 @@ description: >
 relationship_properties:
   chapter: 3
   scene_number: 1
+  opening_scene: true

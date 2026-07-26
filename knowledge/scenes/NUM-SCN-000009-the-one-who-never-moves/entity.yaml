@@ -54,3 +54,13 @@ video_adaptation: >
   0:00-0:15 motion-blur bridge traffic with the static railing cutting through
   it; 0:15-0:40 Constant's explanation, shot in a still, locked-off frame;
   0:40-0:50 the Book confirming beat.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: mentor
+
+atmosphere:
+  time_of_day: Afternoon
+  weather: Still
+  mood:
+  - Calm
+  - Relieved

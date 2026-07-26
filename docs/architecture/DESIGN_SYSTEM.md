@@ -1094,3 +1094,96 @@ Verified: `tsc -b` clean; confirmed the back control renders in both
 the empty-state and populated-canvas render paths, and that
 `onNavigateBack` correctly pops one entry per click rather than
 clearing the whole trail.
+
+
+## v0.63.0 -- Story Cinematics
+
+The user's own words: "every story begins with... a book emoji...
+instead of... a moment." Three narrowly-scoped asks -- a real Hero
+Image, a real dramatic-structure Timeline, and a new Story Atmosphere
+banner -- all specifically about a Book's story page, not a
+diagramming or editing tool.
+
+Real bug found and fixed along the way: Story Studio's library
+(`StoryService.list()`/`.search()`) only ever matched
+`type === "Story"` or `"Scene"`. Zero real `Story` entities exist
+anywhere in the Canon (`knowledge/stories/` is empty) -- the 4 real
+book-length adventures live under `knowledge/books/` as `type: Book`.
+Story Studio's "story" concept was never actually reachable at the
+level the user was describing; `"Book"` is now included in both
+filters.
+
+**Hero Image.** Two `GeometricAvatar`s -- this Book's real
+`primary_characters`, resolved by direct id lookup against the full
+entity list (there is no formal Character -> Book graph edge, the
+same reasoning `getPrimaryBook` in `characterProfile.ts` already
+established for a Scene's embedded `book:` pointer) -- joined by a
+small "meets" word, each tinted by `getEntityAccent`. Falls back to
+the old static 📖 symbol (kept, unchanged) whenever fewer than two
+characters resolve, or the selected story is a bare Scene rather than
+a Book.
+
+**Story Timeline.** The old 4-stage "Origin / Challenge / Discovery /
+Resolution" row was entirely static JSX, not driven by any Canon
+field. Replaced (for Book selections) with the real 8-beat
+Pixar-style dramatic spine the user specified -- Origin, Call, First
+Failure, Mentor, Discovery, Victory, Lesson, Next Adventure -- each
+beat showing whichever real Scene claims it via a new optional
+`narrative_beat` field, or an honest "Not yet written" state. A real
+Book's 4-6 scenes don't fill all 8 beats, and that's a true gap, not
+a bug: Book 1 fills 6 of 8 (no scene reads as a First Failure or a
+Next Adventure beat), the three 4-scene books fill 4 of 8 each.
+Scenes are resolved from the Book's own 1-hop `neighborData` via the
+existing `PART_OF_BOOK` (Scene -> Book) relationship, sorted by the
+already-authored `scene_number` relationship property -- no new
+relationship type, no new backend endpoint.
+
+**Story Atmosphere.** A new thin, hairline-bordered band (no fill, no
+card shadow -- deliberately unlike every other surface on the page)
+showing the opening scene's location, time of day, weather, and mood
+words. "Before reading, you already feel the scene," per the user's
+own framing. Sourced from a new optional `atmosphere: {time_of_day,
+weather, mood}` field on Scene, resolved for whichever scene carries
+`opening_scene: true` on its `PART_OF_BOOK` edge -- which, before this
+release, only Book 1's first scene actually had set (an honest gap
+now closed: the other three books' first scenes get the same real
+`opening_scene: true` property, since every book's `scene_number: 1`
+is unambiguously its opening scene).
+
+**Characters / Location cards.** Previously static "will appear here"
+placeholder text for every Book, unconditionally -- these have never
+been wired to anything. Now list the Book's real
+`primary_characters`/`primary_location` as clickable rows (avatar or
+location icon + name), routed through the same `onOpenEntity` /
+`toNumeriaEntity` convention `CharacterStudio.tsx` already
+established, newly wired from `StudioRouter.tsx` into `StoryStudio`
+for the first time.
+
+**Content.** `narrative_beat` and `atmosphere` were authored for all
+18 real scenes via direct editorial reading of each scene's existing
+`summary`/`emotional_beat` text (already-authored Canon prose, not
+fabricated) -- not generated from a template. Compiler-side,
+`generate_missing_assets.py`'s Scene branch merges both fields (the
+same optional-field, StrictUndefined-safe-default convention every
+other Scene field already follows), and `SCENE_PRODUCTION_CARD.md.j2`
+(both template copies, confirmed byte-identical) renders a new
+"Narrative Beat" and "Atmosphere" section. No new CanonValidator was
+added -- Scene has no dedicated validator today (fields are free-form
+YAML, same as every other Scene field), and this release doesn't
+introduce Canon-law enforcement, only content and a read surface.
+
+Verified: `tsc -b` clean (exit 0) across the whole frontend project.
+A real, direct `FoundationCompiler().compile()` run (bypassing the
+`forge` CLI, which needs `typer` and isn't installed in this sandbox)
+against the actual repo confirms the new template sections render
+correctly for real scene data; a second compile pass diffed
+byte-for-byte against the first (only `reports/compile.json`
+timing/UUID fields differ, the same standing exception every prior
+determinism check in this project has documented). `vite build`
+itself could not run in this sandbox (`@rolldown/binding-linux-arm64-gnu`
+native module missing, no network to reinstall) -- a pre-existing
+sandbox limitation unrelated to this change, not a new regression;
+`tsc -b`'s full type-check is the meaningful gate available here and
+it passed clean. No live browser was available to visually confirm
+the new Hero/Timeline/Atmosphere layout -- flagging this the same way
+v0.62.1 did, so the user can spot-check on their own machine.

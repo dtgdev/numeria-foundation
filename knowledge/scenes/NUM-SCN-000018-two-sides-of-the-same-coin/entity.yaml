@@ -52,3 +52,13 @@ video_adaptation: >
   0:00-0:20 the glowing coin reveal and slow rotation; 0:20-0:40 Derivative's
   closing line naming both processes; 0:40-0:55 the golden-hour pull-back,
   ending on a four-book title card.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: lesson
+
+atmosphere:
+  time_of_day: Evening
+  weather: Golden harbor light
+  mood:
+  - Warm
+  - Satisfied

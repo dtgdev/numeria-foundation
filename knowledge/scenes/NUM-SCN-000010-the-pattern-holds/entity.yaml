@@ -57,3 +57,13 @@ video_adaptation: >
   0:00-0:20 the control tower reveal; 0:20-0:45 Derivative's gesture-and-
   explain with glowing connective lines; 0:45-0:55 pull-back to the calm
   bridge, case closed.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: victory
+
+atmosphere:
+  time_of_day: Late afternoon
+  weather: Golden light
+  mood:
+  - Triumphant
+  - Clear-headed

@@ -55,3 +55,13 @@ video_adaptation: >
   0:00-0:25 ghostly replay overlays as Derivative narrates; 0:25-0:45 the
   tangent-line glow moment on Derivative himself; end on the calm wide shot of
   the Overlook.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: lesson
+
+atmosphere:
+  time_of_day: Evening
+  weather: Fading light
+  mood:
+  - Reflective
+  - Self-aware

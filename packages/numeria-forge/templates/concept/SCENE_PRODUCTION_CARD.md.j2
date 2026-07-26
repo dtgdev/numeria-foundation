@@ -41,6 +41,23 @@ _Not yet resolved in the Canon graph._
 _Not yet resolved in the Canon graph._
 {% endif %}
 
+{% if entity.narrative_beat is defined and entity.narrative_beat %}
+## Narrative Beat
+
+{{ entity.narrative_beat }}
+{% endif %}
+
+{% if entity.atmosphere is defined and entity.atmosphere and (entity.atmosphere.time_of_day or entity.atmosphere.weather or entity.atmosphere.mood) %}
+## Atmosphere
+
+{% if entity.atmosphere.time_of_day %}- **Time of day:** {{ entity.atmosphere.time_of_day }}
+{% endif %}
+{% if entity.atmosphere.weather %}- **Weather:** {{ entity.atmosphere.weather }}
+{% endif %}
+{% if entity.atmosphere.mood %}- **Mood:** {{ entity.atmosphere.mood | join(", ") }}
+{% endif %}
+{% endif %}
+
 {% if entity.emotional_beat is defined and entity.emotional_beat %}
 ## Emotional Beat
 

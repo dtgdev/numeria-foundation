@@ -50,3 +50,13 @@ video_adaptation: >
   0:00-0:20 planks attaching to the hull in rhythm; 0:20-0:40 the wipe
   transition linking hull and chart; 0:40-0:55 the finished ship beside the
   completed chart, held for parallel emphasis.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: discovery
+
+atmosphere:
+  time_of_day: Afternoon
+  weather: Sunny breeze
+  mood:
+  - Delighted
+  - Expansive

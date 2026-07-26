@@ -58,3 +58,13 @@ video_adaptation: >
   0:00-0:15 wide shot of the sunflower row; 0:15-0:40 rack focus and
   Derivative's realization; 0:40-0:55 Delta's prompting question, ending on
   Derivative's answer.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: discovery
+
+atmosphere:
+  time_of_day: Afternoon
+  weather: Clear skies
+  mood:
+  - Focused
+  - Attentive

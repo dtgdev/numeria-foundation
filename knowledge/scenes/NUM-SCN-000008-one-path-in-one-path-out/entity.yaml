@@ -52,3 +52,13 @@ video_adaptation: >
   0:00-0:20 the jittery rolling cart with Variable inside; 0:20-0:45 split-
   screen showing Variable's chaos against Function's steady tracking line;
   0:45-0:55 the matching point lighting up, resolving the tension.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: discovery
+
+atmosphere:
+  time_of_day: Midday
+  weather: Breezy
+  mood:
+  - Playful
+  - Unsettled

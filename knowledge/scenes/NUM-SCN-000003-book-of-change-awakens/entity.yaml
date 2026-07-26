@@ -59,3 +59,13 @@ video_adaptation: >
   0:00-0:20 pendant glow triggers the Book's opening, slow cascade; 0:20-0:45
   Derivative's first attempt and the pages staying blank; end on a lingering
   shot of the empty page.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: mentor
+
+atmosphere:
+  time_of_day: Midday
+  weather: Still air
+  mood:
+  - Anticipating
+  - Watched

@@ -49,3 +49,13 @@ video_adaptation: >
   0:00-0:20 the winding road and fixed-size landmark paradox; 0:20-0:45 Lady
   Limit's calm entrance and reframing line; end on the landmark's soft glow,
   unresolved on purpose.
+
+# Story Cinematics (v0.63.0 -- "Story Cinematics")
+narrative_beat: origin
+
+atmosphere:
+  time_of_day: Morning
+  weather: Crisp wind
+  mood:
+  - Puzzled
+  - Fascinated
