@@ -46,15 +46,60 @@ def _knowledge_root(path: Path | None) -> Path:
     return resolve_knowledge_root(target)
 
 
-def _provider():
-    from numeria_forge.voice.providers import LocalToneSynthesizerProvider
+# v0.74.0 ("Production TTS Provider") adds the first real cloud
+# adapter alongside the offline/test one. `VoiceProvider` (the ABC
+# every take's `generation.provider_id` is recorded against) was
+# always provider-agnostic specifically so a second adapter could be
+# added here later without changing any of the commands below -- and
+# it wasn't: only this registry and the `--provider`/`--param` flags
+# on `generate`/`regenerate` are new.
+PROVIDER_IDS = ("local-tone-synthesizer", "openai-tts")
 
-    # v1 has exactly one provider, so there is no `--provider` flag yet
-    # -- `VoiceProvider` (the ABC every take's `generation.provider_id`
-    # is recorded against) is provider-agnostic specifically so a real
-    # cloud adapter can be added here later without changing any of
-    # the commands below.
-    return LocalToneSynthesizerProvider()
+
+def _provider(provider_id: str):
+    if provider_id == "local-tone-synthesizer":
+        from numeria_forge.voice.providers import LocalToneSynthesizerProvider
+
+        return LocalToneSynthesizerProvider()
+
+    if provider_id == "openai-tts":
+        from numeria_forge.voice.providers import OpenAITTSProvider
+
+        # Reads OPENAI_API_KEY from the environment itself -- this
+        # CLI never asks for, sees, or passes along the key.
+        return OpenAITTSProvider()
+
+    raise typer.BadParameter(
+        f"Unknown provider {provider_id!r}. Choose one of: "
+        f"{', '.join(PROVIDER_IDS)}."
+    )
+
+
+def _parse_voice_params(pairs: list[str]) -> dict:
+    """Parse repeatable `--param key=value` options into the generic
+    `voice_params` dict `pipeline.generate_take()`/
+    `generate_narration_take()` already accept and record verbatim --
+    keeps this CLI provider-agnostic (it never hardcodes an
+    OpenAI-specific flag like `--voice`), matching the same design
+    intent as the `_provider()` registry above."""
+
+    voice_params: dict = {}
+
+    for pair in pairs:
+        if "=" not in pair:
+            raise typer.BadParameter(
+                f"--param must be key=value, got {pair!r}."
+            )
+
+        key, _, value = pair.partition("=")
+        key = key.strip()
+
+        if not key:
+            raise typer.BadParameter(f"--param must be key=value, got {pair!r}.")
+
+        voice_params[key] = value.strip()
+
+    return voice_params
 
 
 def _take_dict(take) -> dict:
@@ -93,6 +138,21 @@ def _print_take(take) -> None:
 @voice_app.command("generate")
 def generate_command(
     voice_line_id: str = typer.Argument(..., help="The VoiceLine id, e.g. NUM-VOICE-000001."),
+    provider: str = typer.Option(
+        "local-tone-synthesizer",
+        "--provider",
+        help=f"Which VoiceProvider to synthesize with. One of: {', '.join(PROVIDER_IDS)}.",
+    ),
+    param: list[str] = typer.Option(
+        None,
+        "--param",
+        help=(
+            "A provider-specific voice_params entry as key=value "
+            "(repeatable), e.g. --param voice=coral --param model=gpt-4o-mini-tts. "
+            "Passed through verbatim to the provider; unused by any provider "
+            "that doesn't recognize a given key."
+        ),
+    ),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
 ) -> None:
@@ -108,16 +168,19 @@ def generate_command(
     """
 
     from numeria_forge.voice import pipeline
+    from numeria_forge.voice.providers import OpenAITTSProviderError
 
     knowledge_root = _knowledge_root(path)
+    voice_params = _parse_voice_params(param or [])
 
     try:
         result = pipeline.generate_take(
             knowledge_root=knowledge_root,
             voice_line_id=voice_line_id,
-            provider=_provider(),
+            provider=_provider(provider),
+            voice_params=voice_params,
         )
-    except pipeline.VoicePipelineError as error:
+    except (pipeline.VoicePipelineError, OpenAITTSProviderError) as error:
         console.print(f"[bold red]Error:[/bold red] {error}")
         raise typer.Exit(code=1) from error
 
