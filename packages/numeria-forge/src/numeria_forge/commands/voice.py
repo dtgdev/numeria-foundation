@@ -216,6 +216,95 @@ def generate_command(
 voice_app.command("regenerate")(generate_command)
 
 
+# --------------------------------------------------------- generate-narration
+
+
+@voice_app.command("generate-narration")
+def generate_narration_command(
+    voice_line_id: str = typer.Argument(
+        ...,
+        help=(
+            "A narration VoiceLine id, e.g. NUM-VOICE-000020 -- one "
+            "whose own `narration:` pointer supplies the script "
+            "(its `script`/`fallback_text` fields are deliberately "
+            "empty; use `generate` instead for an ordinary "
+            "signature-line VoiceLine)."
+        ),
+    ),
+    provider: str = typer.Option(
+        "local-tone-synthesizer",
+        "--provider",
+        help=f"Which VoiceProvider to synthesize with. One of: {', '.join(PROVIDER_IDS)}.",
+    ),
+    param: list[str] = typer.Option(
+        None,
+        "--param",
+        help=(
+            "A provider-specific voice_params entry as key=value "
+            "(repeatable), e.g. --param voice=coral --param model=gpt-4o-mini-tts."
+        ),
+    ),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """Generate a brand-new VoiceTake for a *narration* VoiceLine (see
+    docs/architecture/NARRATED_REEL.md, v0.73.0) -- the read-along
+    sibling of `generate`. The pipeline function this calls,
+    `generate_narration_take()`, existed since v0.73.0 but had no CLI
+    command until now: it reads the linked Narration's own `text`
+    field at generation time (the VoiceLine's `script`/`fallback_text`
+    are deliberately left empty) rather than duplicating the prose.
+    Everything else -- new take each call, draft -> approve -> publish,
+    duration/format validation -- is identical to `generate`.
+    """
+
+    from numeria_forge.voice import pipeline
+    from numeria_forge.voice.providers import OpenAITTSProviderError
+
+    knowledge_root = _knowledge_root(path)
+    voice_params = _parse_voice_params(param or [])
+
+    try:
+        result = pipeline.generate_narration_take(
+            knowledge_root=knowledge_root,
+            voice_line_id=voice_line_id,
+            provider=_provider(provider),
+            voice_params=voice_params,
+        )
+    except (pipeline.VoicePipelineError, OpenAITTSProviderError) as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "take_id": result.take_id,
+                "audio_path": str(result.audio_path),
+                "duration_seconds": result.duration_seconds,
+                "validation_passed": result.validation.passed,
+            }
+        )
+        return
+
+    console.print(f"[bold green]Generated[/bold green] {result.take_id}")
+    console.print(f"  audio: {result.audio_path}")
+    console.print(f"  duration: {result.duration_seconds}s")
+
+    if result.validation.passed:
+        console.print("  validation: [bold green]passed[/bold green]")
+    else:
+        console.print(
+            f"  validation: [bold red]failed[/bold red] "
+            f"({', '.join(result.validation.reasons)})"
+        )
+
+
+# `regenerate-narration` mirrors `regenerate` for the same reason:
+# calling `generate-narration` again for the same VoiceLine *is* the
+# retry.
+voice_app.command("regenerate-narration")(generate_narration_command)
+
+
 # ------------------------------------------------------------------ list
 
 

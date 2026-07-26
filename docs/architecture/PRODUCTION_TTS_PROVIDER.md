@@ -178,6 +178,37 @@ the exact corrupted header the live call produced (recovers the true
 WAV (unchanged, correct behavior -- no regression for well-behaved
 responses).
 
+## v0.74.2 -- generate-narration CLI command
+
+While testing v0.74.1 against the real API, regenerating one of the
+six real narration VoiceLines (`NUM-VOICE-000020`-`000025`, see
+`NARRATED_REEL.md`, v0.73.0) hit `VoiceLine has no script or
+fallback_text to synthesize`. Root cause: those VoiceLines
+deliberately carry no script of their own -- `pipeline.py`'s
+`generate_narration_take()` (added in v0.73.0) reads the linked
+Narration's own text at generation time instead -- but no CLI command
+ever called that function. `forge voice generate` only ever called
+`generate_take()`. This was a real, pre-existing gap in v0.73.0's CLI
+surface, not something v0.74.0/v0.74.1 introduced, but it directly
+blocked doing the one thing this whole release exists for: replacing
+the Narrated Reel's placeholder tone audio with real speech.
+
+Added `forge voice generate-narration <voice_line_id>` (and a
+`regenerate-narration` alias, mirroring `generate`/`regenerate`),
+wired to the existing, unmodified `generate_narration_take()`. Same
+`--provider`/`--param`/`--path`/`--json` flags as `generate`; same
+draft -> approve -> publish lifecycle afterward
+(`forge voice approve`/`publish` already work on any VoiceTake
+regardless of how it was generated, narration or not).
+
+Verified via Typer's `CliRunner` against a temp copy of the real Canon:
+`generate-narration` against a real narration VoiceLine with the
+default provider, followed by `approve`/`publish` on the resulting
+take; and `generate-narration --provider openai-tts --param voice=coral`
+against a second real narration VoiceLine with a stubbed `openai`
+module, confirming the new command reaches the OpenAI adapter
+correctly end to end.
+
 ## Deliberately deferred
 
 ElevenLabs, per the user's own instruction: attractive for expressive,
