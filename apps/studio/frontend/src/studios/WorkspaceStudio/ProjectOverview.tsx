@@ -66,6 +66,61 @@ function RefList({
   );
 }
 
+/** v0.80.0 -- "Project References". Unlike `RefList` above (one
+ * `entityType` shared by every row), `referenced` is heterogeneously
+ * typed -- a Project can reference Characters, Books, Scenes, and
+ * more all at once (see the brief's own mixed example list) -- so
+ * each row shows its own type badge rather than relying on the
+ * section title to imply one. */
+function ReferencedList({
+  refs,
+  onOpenEntity,
+}: {
+  refs: ProjectRef[];
+  onOpenEntity?: (entity: NumeriaEntity) => void;
+}) {
+  if (refs.length === 0) {
+    return (
+      <StatusMessage tone="info">
+        No references declared yet -- use{" "}
+        <code>forge project reference add</code> to declare what this
+        Project intentionally uses.
+      </StatusMessage>
+    );
+  }
+
+  return (
+    <ul className="workspace-studio-list">
+      {refs.map((ref) => (
+        <li key={ref.id}>
+          <div>
+            <Badge tone="neutral">{ref.type || "Entity"}</Badge>
+            <strong>{ref.name}</strong>
+            <small>{ref.id}</small>
+          </div>
+
+          {onOpenEntity && (
+            <Button
+              variant="ghost"
+              onClick={() =>
+                onOpenEntity({
+                  id: ref.id,
+                  type: ref.type || "",
+                  name: ref.name,
+                  path: "",
+                  data: {},
+                })
+              }
+            >
+              Open
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * v0.79.0 -- "Workspace & Project Studio". The Project-level
  * drill-down: details, Books/Stories/Reels visible to this Project,
@@ -78,11 +133,17 @@ function RefList({
  * ("Workspace Foundation") global-vs-local resolution CLI's `forge
  * project` commands use, not a client-side approximation.
  *
- * "Referenced/local Canon counts" (per the brief) is honestly
- * reframed here as global-vs-local: every entity visible to this
- * Project is either local to it (carries `project: {id: ...}`) or
- * global Canon shared by every Project -- there's no real reference
- * mechanism yet (that's v0.80.0, "Project References").
+ * v0.80.0 -- "Project References" adds a second, stricter view
+ * alongside the v0.79.0 "visible Canon" counts above: "Referenced
+ * Canon" (`ReferencedCanonCard` below), resolved through
+ * `KnowledgeQuery.for_project()` and real `PROJECT_REFERENCES`
+ * graph edges. Visible Canon = available to discover (everything
+ * global, automatically); Referenced Canon = intentionally part of
+ * this Project (explicit `PROJECT_REFERENCES` edges plus their
+ * structural dependencies); Local Canon = created specifically
+ * inside this Project. All three coexist -- this release doesn't
+ * remove or narrow the v0.79.0 view, it adds the stricter one next
+ * to it.
  */
 export default function ProjectOverview({
   projectId,
@@ -92,12 +153,14 @@ export default function ProjectOverview({
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     setLoading(true);
     setError(null);
+    setShowBreakdown(false);
 
     getProjectSummary(projectId)
       .then((detail) => {
@@ -161,29 +224,62 @@ export default function ProjectOverview({
       </Card>
 
       <Card
-        title="Canon Counts"
-        description={`${project.total_entity_count} total entities visible to this Project`}
+        title="Canon Summary"
+        description={`${project.total_entity_count} visible · ${project.referenced_entity_count} referenced · ${project.local_entity_count} local`}
         padding="small"
+        action={
+          <Button
+            variant="ghost"
+            onClick={() => setShowBreakdown((value) => !value)}
+          >
+            {showBreakdown ? "Hide breakdown" : "View breakdown"}
+          </Button>
+        }
       >
         <div className="workspace-studio-highlight-row">
-          <Badge tone="brand">
-            Global: {project.global_entity_count}
-          </Badge>
-          <Badge tone="creative">
-            Local: {project.local_entity_count}
-          </Badge>
+          <Badge tone="brand">Global: {project.global_entity_count}</Badge>
+          <Badge tone="creative">Local: {project.local_entity_count}</Badge>
         </div>
 
-        <ul className="workspace-studio-count-grid">
-          {Object.entries(project.entity_counts_by_type).map(
-            ([type, count]) => (
-              <li key={type}>
-                <span>{type}</span>
-                <strong>{count}</strong>
-              </li>
-            ),
-          )}
-        </ul>
+        {showBreakdown && (
+          <ul className="workspace-studio-count-grid">
+            {Object.entries(project.entity_counts_by_type).map(
+              ([type, count]) => (
+                <li key={type}>
+                  <span>{type}</span>
+                  <strong>{count}</strong>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+      </Card>
+
+      <Card
+        title="Referenced Canon"
+        description={`What this Project intentionally uses -- ${project.referenced_entity_count} referenced, ${project.dependency_entity_count} resolved dependencies`}
+        padding="small"
+      >
+        <p className="workspace-studio-build-note">
+          Visible Canon = available to discover. Referenced Canon =
+          intentionally part of this Project. Local Canon = created
+          specifically inside it.
+        </p>
+
+        <div className="workspace-studio-highlight-row">
+          <Badge tone="brand">
+            Referenced: {project.referenced_entity_count}
+          </Badge>
+          <Badge tone="neutral">
+            Dependencies: {project.dependency_entity_count}
+          </Badge>
+          <Badge tone="creative">Local: {project.local_entity_count}</Badge>
+        </div>
+
+        <ReferencedList
+          refs={project.referenced}
+          onOpenEntity={onOpenEntity}
+        />
       </Card>
 
       <RefList

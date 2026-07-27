@@ -5,13 +5,24 @@ docs/architecture/WORKSPACE_FOUNDATION.md for the full design and the
 "global vs. project-local Canon" resolution rule this release also
 adds to `KnowledgeQuery.in_project()`.
 
-    forge project create  -- author a new Project entity.yaml
-    forge project list    -- list every Project in the Canon
+v0.80.0 ("Project References") adds a nested `forge project
+reference` group -- add/remove/list `PROJECT_REFERENCES` edges, the
+formal declaration of what a Project *intentionally* uses, resolved
+via `KnowledgeQuery.for_project()`. See
+docs/architecture/PROJECT_REFERENCES.md.
+
+    forge project create            -- author a new Project entity.yaml
+    forge project list              -- list every Project in the Canon
+    forge project reference add     -- declare a PROJECT_REFERENCES edge
+    forge project reference remove  -- undeclare one
+    forge project reference list    -- show a Project's references +
+                                        resolved dependencies
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import typer
@@ -22,10 +33,12 @@ from rich.table import Table
 from numeria_forge.commands._shared import resolve_knowledge_root
 from numeria_forge.commands._workspace_shared import (
     next_entity_id,
+    next_relationship_id,
     slugify,
     write_entity,
 )
 from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.knowledge.model import CanonicalKnowledgeModel
 
 console = Console()
 
@@ -33,6 +46,15 @@ project_app = typer.Typer(
     help="Create and list Projects (v0.78.0 Workspace Foundation).",
     no_args_is_help=True,
 )
+
+reference_app = typer.Typer(
+    help=(
+        "Add, remove, and list a Project's PROJECT_REFERENCES edges "
+        "(v0.80.0 Project References)."
+    ),
+    no_args_is_help=True,
+)
+project_app.add_typer(reference_app, name="reference")
 
 PATH_HELP = (
     "Foundation root (containing numeria.yaml), a directory containing "
@@ -206,3 +228,252 @@ def list_command(
         )
 
     console.print(table)
+
+
+# ----------------------------------------------------------------------
+# v0.80.0 -- "Project References"
+# ----------------------------------------------------------------------
+
+
+def _relationship_yaml(
+    *,
+    rel_id: str,
+    source_id: str,
+    source_name: str,
+    target_id: str,
+    target_type: str,
+    target_name: str,
+    description: str,
+) -> str:
+    data: dict = {
+        "id": rel_id,
+        "type": "PROJECT_REFERENCES",
+        "status": "CANON",
+        "version": "1.0.0",
+        "source": {
+            "id": source_id,
+            "type": "Project",
+            "name": source_name,
+        },
+        "target": {
+            "id": target_id,
+            "type": target_type,
+            "name": target_name,
+        },
+    }
+
+    if description:
+        data["description"] = description
+
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def _display_name(entity) -> str:
+    return str(entity.get("name") or entity.get("title") or entity.id)
+
+
+@reference_app.command("add")
+def reference_add_command(
+    project: str = typer.Argument(..., help="Referencing Project's id, e.g. NUM-PROJ-000001."),
+    entity: str = typer.Argument(..., help="The Canon entity id to reference."),
+    description: str = typer.Option(
+        "", "--description", help="Optional free-text description of why this is referenced."
+    ),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Declare a `PROJECT_REFERENCES` edge from `project` to `entity`.
+
+    Fails fast (exit code 1, before writing anything) if: `project`
+    doesn't resolve to a real Project; `entity` doesn't resolve to a
+    real entity; `entity`'s type isn't a valid PROJECT_REFERENCES
+    target (Workspace/Project themselves, or an unregistered type);
+    or this exact reference already exists. Each of these is a real
+    `RelationshipValidator`/ontology rule this command checks eagerly,
+    the same "fail before writing, not after" precedent `project
+    create` set for its own `--workspace` check.
+    """
+
+    knowledge_root = _knowledge_root(path)
+    canon = CanonLoader().load(knowledge_root)
+
+    project_entity = canon.entities.get(project)
+
+    if project_entity is None or project_entity.type != "Project":
+        console.print(
+            f"[bold red]Error:[/bold red] no Project found with id '{project}'"
+        )
+        raise typer.Exit(code=1)
+
+    target_entity = canon.entities.get(entity)
+
+    if target_entity is None:
+        console.print(
+            f"[bold red]Error:[/bold red] no entity found with id '{entity}'"
+        )
+        raise typer.Exit(code=1)
+
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+    ontology_rule = model.query.ontology.get("PROJECT_REFERENCES")
+
+    if ontology_rule is not None and not ontology_rule.allows("Project", target_entity.type):
+        console.print(
+            f"[bold red]Error:[/bold red] '{target_entity.type}' is not a valid "
+            "PROJECT_REFERENCES target"
+        )
+        raise typer.Exit(code=1)
+
+    existing = model.query.related(project, "PROJECT_REFERENCES", direction="outgoing")
+
+    if any(ref.id == entity for ref in existing):
+        console.print(
+            f"[bold yellow]Already referenced:[/bold yellow] {project} already "
+            f"references {entity}"
+        )
+        raise typer.Exit(code=1)
+
+    rel_id = next_relationship_id(knowledge_root)
+    slug = slugify(f"{project_entity.get('slug') or project} references {slugify(str(target_entity.get('name') or entity))}")
+
+    body = _relationship_yaml(
+        rel_id=rel_id,
+        source_id=project,
+        source_name=_display_name(project_entity),
+        target_id=entity,
+        target_type=target_entity.type,
+        target_name=_display_name(target_entity),
+        description=description,
+    )
+
+    entity_path = write_entity(
+        knowledge_root,
+        collection="relationships",
+        entity_id=rel_id,
+        slug=slug,
+        yaml_body=body,
+    )
+
+    if as_json:
+        console.print(json.dumps({"id": rel_id, "project": project, "entity": entity, "path": str(entity_path)}))
+    else:
+        console.print(
+            f"[bold green]Referenced[/bold green] {entity} "
+            f"({target_entity.type}) from {project} -> {entity_path}"
+        )
+        console.print("Run [bold]forge validate[/bold] to confirm it's well-formed.")
+
+
+@reference_app.command("remove")
+def reference_remove_command(
+    project: str = typer.Argument(..., help="Referencing Project's id."),
+    entity: str = typer.Argument(..., help="The referenced Canon entity id to un-reference."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Delete the `PROJECT_REFERENCES` relationship entity from
+    `project` to `entity`, if one exists.
+
+    The first command in this codebase that deletes a Canon entity
+    file rather than only ever creating/updating one -- reasonable
+    here because undeclaring a reference is meant to be reversible
+    and cheap (just `reference add` it back), unlike deleting real
+    authored content. Fails (exit code 1) if no such reference exists
+    rather than silently no-op-ing.
+    """
+
+    knowledge_root = _knowledge_root(path)
+    canon = CanonLoader().load(knowledge_root)
+
+    match = None
+
+    for rel in canon.relationships():
+        if rel.type != "PROJECT_REFERENCES":
+            continue
+
+        source = rel.get("source") or {}
+        target = rel.get("target") or {}
+
+        if source.get("id") == project and target.get("id") == entity:
+            match = rel
+            break
+
+    if match is None:
+        console.print(
+            f"[bold red]Error:[/bold red] no PROJECT_REFERENCES from '{project}' "
+            f"to '{entity}' found"
+        )
+        raise typer.Exit(code=1)
+
+    shutil.rmtree(match.source_path.parent)
+
+    if as_json:
+        console.print(json.dumps({"id": match.id, "project": project, "entity": entity, "removed": True}))
+    else:
+        console.print(
+            f"[bold green]Removed[/bold green] reference {match.id} "
+            f"({project} -> {entity})"
+        )
+
+
+@reference_app.command("list")
+def reference_list_command(
+    project: str = typer.Argument(..., help="Project id to show references for."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """List a Project's declared references, plus the resolved
+    dependency/local counts from `KnowledgeQuery.for_project()` --
+    the "12 referenced" / "N dependencies" / "M local" breakdown the
+    v0.80.0 brief asks a project summary to show."""
+
+    knowledge_root = _knowledge_root(path)
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+    query = model.query
+
+    project_entity = query.get(project)
+
+    if project_entity is None or project_entity.type != "Project":
+        console.print(
+            f"[bold red]Error:[/bold red] no Project found with id '{project}'"
+        )
+        raise typer.Exit(code=1)
+
+    composition = query.for_project(project)
+
+    if as_json:
+        console.print(
+            json.dumps(
+                {
+                    "project": project,
+                    "local_count": len(composition.local),
+                    "referenced": [
+                        {"id": e.id, "type": e.type, "name": _display_name(e)}
+                        for e in composition.referenced
+                    ],
+                    "dependency_count": len(composition.dependencies),
+                }
+            )
+        )
+        return
+
+    if not composition.referenced:
+        console.print(
+            f"No references declared for {project}. Add one with "
+            "[bold]forge project reference add[/bold]."
+        )
+    else:
+        table = Table(title=f"References for {project}")
+        table.add_column("ID")
+        table.add_column("Type")
+        table.add_column("Name")
+
+        for referenced in composition.referenced:
+            table.add_row(referenced.id, referenced.type, _display_name(referenced))
+
+        console.print(table)
+
+    console.print(
+        f"[bold]{len(composition.referenced)}[/bold] referenced, "
+        f"[bold]{len(composition.dependencies)}[/bold] resolved dependencies, "
+        f"[bold]{len(composition.local)}[/bold] local."
+    )

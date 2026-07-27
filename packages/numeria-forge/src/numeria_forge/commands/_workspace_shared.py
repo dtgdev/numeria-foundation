@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from numeria_forge.domain.canon.loader import CanonLoader
-from numeria_forge.domain.canon.prefixes import PREFIX_BY_TYPE
+from numeria_forge.domain.canon.prefixes import PREFIX_BY_TYPE, RELATIONSHIP_PREFIX
 
 
 def slugify(name: str) -> str:
@@ -69,3 +69,31 @@ def write_entity(
     entity_path.write_text(yaml_body, encoding="utf-8")
 
     return entity_path
+
+
+def next_relationship_id(knowledge_root: Path) -> str:
+    """The next sequential relationship id (e.g. NUM-REL-000697), one
+    past the highest-numbered relationship entity already in the
+    Canon (v0.80.0 -- "Project References", for `forge project
+    reference add`). A relationship-specific sibling of
+    `next_entity_id` above: relationship entities are id'd under one
+    shared `NUM-REL` prefix (`RELATIONSHIP_PREFIX`) regardless of
+    their `type` (`PROJECT_REFERENCES`, `HAS_ARTWORK_TAKE`, ...), so
+    `next_entity_id`'s "scan `canon.by_type(entity_type)`" approach
+    doesn't apply -- every relationship entity's `type` field holds
+    its specific relationship type name, never the literal string
+    'Relationship'. Scans `canon.relationships()` instead, matching
+    `Canon.relationships()`'s own `entity.is_relationship` definition.
+    """
+
+    canon = CanonLoader().load(knowledge_root)
+
+    highest = 0
+    pattern = re.compile(rf"^{re.escape(RELATIONSHIP_PREFIX)}-(\d{{6}})$")
+
+    for entity in canon.relationships():
+        match = pattern.match(entity.id)
+        if match:
+            highest = max(highest, int(match.group(1)))
+
+    return f"{RELATIONSHIP_PREFIX}-{highest + 1:06d}"

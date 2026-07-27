@@ -16,14 +16,18 @@ from pydantic import BaseModel, Field
 
 
 class ProjectRef(BaseModel):
-    """A lightweight pointer to a Project -- enough for a Workspace's
-    project list without pulling in that Project's own summary
-    counts (which require a separate, slightly more expensive
-    `in_project()` pass)."""
+    """A lightweight pointer to an entity -- enough for a list item
+    without pulling in that entity's full summary counts. Despite the
+    name (kept from v0.79.0, where it only ever pointed at Projects),
+    also used for any other entity reference list (Books, Stories,
+    Reels, and -- v0.80.0 -- a Project's `PROJECT_REFERENCES` targets,
+    which unlike the others are heterogeneously typed, hence `type`
+    being a real field here rather than implied by context)."""
 
     id: str
+    type: str = ""
     name: str
-    slug: str
+    slug: str = ""
 
 
 class RecentActivityItem(BaseModel):
@@ -82,11 +86,13 @@ class ProjectDetail(ProjectSummary):
     #: Canon (visible to every Project) plus anything explicitly
     #: scoped to this one. Split into global/local so the UI can show
     #: "this Project's own content" separately from "the shared Canon
-    #: it can see" -- the closest honest approximation of the brief's
-    #: "referenced/local Canon counts" language without a real
-    #: reference mechanism (that's the planned v0.80 "Project
-    #: References" release; nothing here treats scoping as a
-    #: reference).
+    #: it can see" -- this is the "visible Canon" view (v0.79.0).
+    #: `referenced`/`referenced_entity_count`/`dependency_entity_count`
+    #: below are the newer, stricter "referenced Canon" view (v0.80.0
+    #: -- "Project References"): what this Project *intentionally*
+    #: uses, not just what it *can see*. Both views are kept side by
+    #: side rather than one replacing the other -- see
+    #: `docs/architecture/PROJECT_REFERENCES.md`.
     total_entity_count: int = 0
     global_entity_count: int = 0
     local_entity_count: int = 0
@@ -97,3 +103,16 @@ class ProjectDetail(ProjectSummary):
     #: See `WorkspaceDetail.last_build`'s docstring -- same caveat,
     #: same field shape, not Project-scoped.
     last_build: dict | None = None
+
+    #: v0.80.0 -- "Project References". `referenced` is this
+    #: Project's direct `PROJECT_REFERENCES` targets (from
+    #: `KnowledgeQuery.for_project().referenced`) -- the explicit,
+    #: intentional set, not everything visible.
+    #: `dependency_entity_count` is how many additional entities those
+    #: references structurally require (`for_project().dependencies`,
+    #: e.g. a referenced Book's own BookPages) -- resolved
+    #: automatically, not separately declared, so it's reported as a
+    #: count rather than a full list.
+    referenced_entity_count: int = 0
+    dependency_entity_count: int = 0
+    referenced: list[ProjectRef] = Field(default_factory=list)

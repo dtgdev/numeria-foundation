@@ -37,8 +37,12 @@ async function request<TResponse>(
 
 export interface ProjectRef {
   id: string;
+  // v0.80.0 -- optional/empty for older callers (e.g. a Workspace's
+  // homogeneous `projects` list); always populated for the
+  // heterogeneously-typed `referenced` list.
+  type?: string;
   name: string;
-  slug: string;
+  slug?: string;
 }
 
 export interface RecentActivityItem {
@@ -84,6 +88,13 @@ export interface ProjectDetail extends ProjectSummary {
   stories: ProjectRef[];
   reels: ProjectRef[];
   last_build: Record<string, unknown> | null;
+
+  // v0.80.0 -- "Project References". The stricter "referenced Canon"
+  // view alongside the broader visible-Canon fields above -- see
+  // ProjectOverview.tsx's "Referenced Canon" card.
+  referenced_entity_count: number;
+  dependency_entity_count: number;
+  referenced: ProjectRef[];
 }
 
 export function listWorkspaces(): Promise<WorkspaceSummary[]> {

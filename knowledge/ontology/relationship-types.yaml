@@ -393,3 +393,56 @@ relationship_types:
     source: Book
     target: Reel
     category: publishing
+
+  # v0.80.0 -- "Project References": the formal graph edge for what a
+  # Project *intentionally* uses, distinct from v0.78.0's
+  # `KnowledgeQuery.in_project()` ("what a Project can *see*" -- every
+  # global entity, automatically, no edge required). A Project
+  # explicitly declares PROJECT_REFERENCES to the specific Characters,
+  # Books, Scenes, etc. it actually composes with -- see
+  # `KnowledgeQuery.for_project()` and `docs/architecture/
+  # PROJECT_REFERENCES.md`.
+  #
+  # `target` deliberately lists every real Canon content type except
+  # `Workspace` and `Project` themselves (referencing your own
+  # containing Workspace/Project is meaningless) -- an explicit list,
+  # not a wildcard, matching this file's existing convention (no
+  # relationship type here uses an unbounded target) and this
+  # project's broader preference for explicit-over-implicit typing
+  # (Canon Law #1). A new content type added later needs a one-line
+  # addition here to become referenceable, the same maintenance cost
+  # `APPEARS_IN`'s and `USES_ASSET`'s own multi-type target lists
+  # already carry.
+  PROJECT_REFERENCES:
+    source: Project
+    target:
+      - Character
+      - Artifact
+      - Location
+      - Organization
+      - Book
+      - Event
+      - Concept
+      - LearningObjective
+      - Scene
+      - Lesson
+      - Assessment
+      - Activity
+      - LearningJourney
+      - Region
+      - World
+      - Realm
+      - Shot
+      - Page
+      - Asset
+      - Sequence
+      - Artwork
+      - VoiceLine
+      - VoiceTake
+      - ArtworkTake
+      - BookPage
+      - Reel
+      - SceneArtwork
+      - Narration
+      - PageLayout
+    category: platform

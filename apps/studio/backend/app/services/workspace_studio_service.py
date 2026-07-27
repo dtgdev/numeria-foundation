@@ -52,6 +52,7 @@ def _display_name(entity: ForgeCanonEntity) -> str:
 def _ref(entity: ForgeCanonEntity) -> ProjectRef:
     return ProjectRef(
         id=entity.id,
+        type=entity.type,
         name=_display_name(entity),
         slug=str(entity.get("slug") or entity.id),
     )
@@ -240,6 +241,11 @@ class WorkspaceStudioService:
             entity for entity in visible if entity.id not in local_ids
         ]
 
+        # v0.80.0 -- "Project References": the stricter "referenced
+        # Canon" view, resolved through the real `PROJECT_REFERENCES`
+        # graph edges rather than the broad visibility rule above.
+        composition = query.for_project(project_id)
+
         return ProjectDetail(
             id=project.id,
             name=_display_name(project),
@@ -263,6 +269,9 @@ class WorkspaceStudioService:
                 _ref(entity) for entity in visible if entity.type == "Reel"
             ],
             last_build=_last_build(),
+            referenced_entity_count=len(composition.referenced),
+            dependency_entity_count=len(composition.dependencies),
+            referenced=[_ref(entity) for entity in composition.referenced],
         )
 
 

@@ -50,12 +50,14 @@ export default function WorkspaceOverview({
   const [workspace, setWorkspace] = useState<WorkspaceDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     setLoading(true);
     setError(null);
+    setShowBreakdown(false);
 
     getWorkspace(workspaceId)
       .then((detail) => {
@@ -146,6 +148,14 @@ export default function WorkspaceOverview({
         title="Canon Entity Counts"
         description={`${workspace.entity_count} total entities visible to this Workspace's Projects`}
         padding="small"
+        action={
+          <Button
+            variant="ghost"
+            onClick={() => setShowBreakdown((value) => !value)}
+          >
+            {showBreakdown ? "Hide breakdown" : "View breakdown"}
+          </Button>
+        }
       >
         <div className="workspace-studio-highlight-row">
           {HIGHLIGHTED_TYPES.map((type) => (
@@ -155,16 +165,18 @@ export default function WorkspaceOverview({
           ))}
         </div>
 
-        <ul className="workspace-studio-count-grid">
-          {Object.entries(workspace.entity_counts_by_type).map(
-            ([type, count]) => (
-              <li key={type}>
-                <span>{type}</span>
-                <strong>{count}</strong>
-              </li>
-            ),
-          )}
-        </ul>
+        {showBreakdown && (
+          <ul className="workspace-studio-count-grid">
+            {Object.entries(workspace.entity_counts_by_type).map(
+              ([type, count]) => (
+                <li key={type}>
+                  <span>{type}</span>
+                  <strong>{count}</strong>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
       </Card>
 
       <Card title="Recent Activity" padding="small">

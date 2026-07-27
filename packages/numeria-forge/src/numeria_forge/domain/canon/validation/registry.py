@@ -21,6 +21,10 @@ the default set to twenty. See
 `docs/architecture/VALIDATION_HARDENING.md` for what each one checks
 and why.
 
+v0.80.0 ("Project References") adds one more -- `ProjectReferenceValidator`
+-- bringing the default set to twenty-one. See
+`docs/architecture/PROJECT_REFERENCES.md`.
+
 Not named `ValidatorRegistry`: `numeria_forge.domain.validators.registry`
 already defines a class with that exact name, for a completely
 unrelated, pre-existing "Forge extensions" concept (plain
@@ -164,14 +168,16 @@ def _stable_topological_order(
 
 
 def build_default_registry() -> CanonValidatorRegistry:
-    """The registry Forge ships with: twenty validators (the sixteen
-    from v0.21.0/v0.32.0 -- fifteen from v0.21.0's initial "Canon
-    Validator" pass, plus `StoryValidator`, previously opt-in, promoted
-    to `default_enabled` -- plus four more added in v0.33.0's
-    "Validation Hardening" pass). See
-    `docs/architecture/CANON_VALIDATOR.md` for the category reasoning
-    and `docs/architecture/VALIDATION_HARDENING.md` for the v0.33.0
-    additions.
+    """The registry Forge ships with: twenty-one validators (the
+    sixteen from v0.21.0/v0.32.0 -- fifteen from v0.21.0's initial
+    "Canon Validator" pass, plus `StoryValidator`, previously opt-in,
+    promoted to `default_enabled` -- plus four more added in v0.33.0's
+    "Validation Hardening" pass, plus `ProjectReferenceValidator` from
+    v0.80.0's "Project References"). See
+    `docs/architecture/CANON_VALIDATOR.md` for the category reasoning,
+    `docs/architecture/VALIDATION_HARDENING.md` for the v0.33.0
+    additions, and `docs/architecture/PROJECT_REFERENCES.md` for the
+    v0.80.0 addition.
     """
 
     from numeria_forge.domain.canon.validation.canon_law import CanonLawValidator
@@ -222,6 +228,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
+    from numeria_forge.domain.canon.validation.project_reference import (
+        ProjectReferenceValidator,
+    )
     from numeria_forge.domain.canon.validation.relationships import (
         RelationshipValidator,
     )
@@ -270,6 +279,23 @@ def build_default_registry() -> CanonValidatorRegistry:
                 factory=validator_class,
             )
         )
+
+    # v0.80.0 -- "Project References": registered separately from the
+    # `structural` tuple above (rather than folded into it) so it can
+    # declare `dependencies=("canon.relationships",)` -- it inspects
+    # PROJECT_REFERENCES relationship entities and only makes sense to
+    # run once basic relationship shape/existence has already been
+    # confirmed. The plain 3-tuple loop above has no per-entry way to
+    # express that.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.project-reference",
+            name="Project Reference Integrity",
+            category="structural",
+            factory=ProjectReferenceValidator,
+            dependencies=("canon.relationships",),
+        )
+    )
 
     educational = (
         (

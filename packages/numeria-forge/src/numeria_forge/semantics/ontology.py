@@ -120,6 +120,35 @@ class RelationshipOntology:
             and (traversal is None or definition.traversal == traversal)
         )
 
+    def category_type_names(self, *categories: str) -> tuple[str, ...]:
+        """Relationship type names declared under any of the given
+        `category` values (v0.80.0 -- "Project References"), e.g.
+        `category_type_names("production", "publishing")` -- the
+        structural, compositional edges (`HAS_BOOK_PAGE`,
+        `COMPOSES_SCENE`, `HAS_REEL`, ...) `KnowledgeQuery.for_project()`
+        walks to resolve a referenced entity's required dependencies.
+        Deliberately excludes `narrative`/`learning`/`world` types:
+        those describe *connections* (a Character's friendships, a
+        Concept's prerequisites), not compositional ownership, and
+        walking them here would pull a Project's referenced-Canon set
+        toward "everything eventually connected to it" -- close to
+        `in_project()`'s already-broad answer, defeating the point of
+        a stricter, intentional view. No category argument returns
+        every declared type name, same convention as
+        `acyclic_type_names()`'s no-`traversal` case.
+        """
+
+        if not categories:
+            return tuple(self.types.keys())
+
+        wanted = set(categories)
+
+        return tuple(
+            name
+            for name, definition in self.types.items()
+            if definition.category in wanted
+        )
+
     @classmethod
     def load(cls, path: Path) -> "RelationshipOntology":
         if not path.is_file():

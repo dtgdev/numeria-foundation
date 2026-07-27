@@ -50,6 +50,49 @@ class ImpactAnalysis:
 
 
 @dataclass(frozen=True, slots=True)
+class ProjectComposition:
+    """What a Project *intentionally* uses (v0.80.0 -- "Project
+    References"), the stricter counterpart to `in_project()`'s "what a
+    Project can *see*". Three distinct, non-overlapping sets:
+
+    - `local` -- entities created specifically inside this Project
+      (carry `project: {id: this_project_id}`). Same set `in_project()`
+      already includes.
+    - `referenced` -- global entities this Project explicitly declares
+      via a `PROJECT_REFERENCES` edge. Deliberate, not automatic --
+      unlike `in_project()`, a global Character isn't part of this set
+      just by existing.
+    - `dependencies` -- entities a `referenced` entity structurally
+      requires (e.g. a referenced Book's own BookPages, or the Scenes
+      those pages compose), discovered by walking only
+      `production`/`publishing`-category edges outward from each
+      `referenced` entity. Not separately declared -- resolved
+      automatically so referencing a Book doesn't also require
+      hand-listing every page it's made of.
+
+    `all` is every entity across the three sets, deduplicated. This is
+    the "referenced Canon" the brief distinguishes from `in_project()`'s
+    "visible Canon" -- visible = available to discover; referenced =
+    intentionally part of this Project.
+    """
+
+    project_id: str
+    local: tuple[CanonEntity, ...]
+    referenced: tuple[CanonEntity, ...]
+    dependencies: tuple[CanonEntity, ...]
+
+    @property
+    def all(self) -> tuple[CanonEntity, ...]:
+        seen: dict[str, CanonEntity] = {}
+
+        for group in (self.local, self.referenced, self.dependencies):
+            for entity in group:
+                seen[entity.id] = entity
+
+        return tuple(sorted(seen.values(), key=lambda entity: entity.id))
+
+
+@dataclass(frozen=True, slots=True)
 class KnowledgeQuery:
     """Query operations over one loaded Canon + its semantic graph."""
 
@@ -161,6 +204,89 @@ class KnowledgeQuery:
                 ),
                 key=lambda entity: entity.id,
             )
+        )
+
+    #: `production`/`publishing` are the two ontology categories that
+    #: describe compositional ownership (a Book HAS_BOOK_PAGE, a
+    #: BookPage COMPOSES_SCENE, ...) rather than descriptive
+    #: connection (a Character's FRIEND_OF, a Concept's REQUIRES) --
+    #: see `RelationshipOntology.category_type_names`'s docstring for
+    #: why `for_project()` walks only these two.
+    _DEPENDENCY_CATEGORIES = ("production", "publishing")
+
+    def for_project(self, project_id: str) -> ProjectComposition:
+        """What Project `project_id` *intentionally* uses (v0.80.0 --
+        "Project References"): its local entities, plus whatever it
+        explicitly references via `PROJECT_REFERENCES` edges, plus
+        each reference's structural dependencies. See
+        `ProjectComposition`'s docstring for the full three-set
+        breakdown and how this differs from `in_project()`.
+
+        Deliberately does not replace or narrow `in_project()` --
+        that method's broad "everything visible" answer is unchanged
+        and still what every existing caller (Studio's Workspace/
+        Project summaries, any future compiler consumer) gets unless
+        it deliberately opts into this stricter view instead, per the
+        brief's "preserve the existing broad `in_project()` behavior
+        until consumers deliberately adopt the stricter, reference-
+        aware query."
+
+        Returns local/referenced/dependencies as empty tuples (not an
+        error) if `project_id` doesn't resolve to a real Project or
+        has no references yet -- consistent with this module's
+        existing "return the empty case rather than raise" convention
+        (e.g. `dependents()` with no acyclic types declared).
+        """
+
+        local = tuple(
+            sorted(
+                (
+                    entity
+                    for entity in self.non_relationships()
+                    if self._project_scope_id(entity) == project_id
+                ),
+                key=lambda entity: entity.id,
+            )
+        )
+
+        referenced = self.related(
+            project_id, "PROJECT_REFERENCES", direction="outgoing"
+        )
+
+        excluded_ids = {entity.id for entity in local} | {
+            entity.id for entity in referenced
+        }
+
+        dependency_types = self.ontology.category_type_names(
+            *self._DEPENDENCY_CATEGORIES
+        )
+
+        dependency_ids: set[str] = set()
+
+        for entity in referenced:
+            for dependency in self.descendants(entity.id, types=dependency_types):
+                if dependency.id not in excluded_ids:
+                    dependency_ids.add(dependency.id)
+
+        dependencies = tuple(
+            sorted(
+                (
+                    entity
+                    for entity in (
+                        self.get(dependency_id)
+                        for dependency_id in dependency_ids
+                    )
+                    if entity is not None
+                ),
+                key=lambda entity: entity.id,
+            )
+        )
+
+        return ProjectComposition(
+            project_id=project_id,
+            local=local,
+            referenced=referenced,
+            dependencies=dependencies,
         )
 
     def related(
