@@ -67,8 +67,15 @@ def login(body: LoginRequest, response: Response) -> UserSummary:
     return summary
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 def logout(response: Response) -> None:
+    # `response_model=None` above is load-bearing, not decorative: FastAPI
+    # infers a response_model from the `-> None` return annotation, and
+    # that inferred `NoneType` model is NOT the same thing as "no response
+    # model" for its own internal check -- a 204 route with any inferred
+    # model (even `None`-typed) fails `is_body_allowed_for_status_code`'s
+    # assertion at import time. Passing `response_model=None` explicitly
+    # opts back out.
     response.delete_cookie(
         key=SESSION_COOKIE_NAME, path="/", samesite="none", secure=True
     )
