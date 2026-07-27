@@ -182,3 +182,66 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* v0.86.0 -- "Producer Planning Foundation": the Dashboard's "Next
+   Step" section -- a single recommended action with its reason, plus
+   compact available/blocked lists underneath. */
+
+.numeria-production-next-step {
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface-muted, var(--numeria-surface));
+  margin-bottom: var(--numeria-space-3);
+}
+
+.numeria-production-next-step h3 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-next-step-recommended strong {
+  display: block;
+  font-size: var(--numeria-font-size-lg, 1.1rem);
+  margin-bottom: var(--numeria-space-1);
+}
+
+.numeria-production-next-step-recommended p {
+  margin: 0;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-next-step-lists {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-3);
+}
+
+.numeria-production-action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-1);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-action-list.is-available li {
+  color: var(--numeria-text-primary);
+}
+
+.numeria-production-action-list.is-available li::before {
+  content: "✓ ";
+  color: var(--numeria-success, #2e8b57);
+}
+
+.numeria-production-action-list.is-blocked li {
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-action-list.is-blocked li::before {
+  content: "□ ";
+}

@@ -256,3 +256,93 @@ def status_command(
         f"[bold]Overall:[/bold] {resolved.overall_percent}% -- "
         f"[bold {overall_color}]{overall_label}[/bold {overall_color}]"
     )
+
+
+# --------------------------------------------------------------- plan
+
+
+@production_app.command("plan")
+def plan_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    reels_root: Path = typer.Option(
+        None, "--reels-root",
+        help="Root containing <reel_id>/manifest.json, for the Animation stage. Defaults to <knowledge_root>/../build/reels.",
+    ),
+    music_root: Path = typer.Option(
+        None, "--music-root", help="Base directory for relative music paths. Defaults to <knowledge_root>/../music.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Calculate `production_id`'s valid next actions -- deterministically,
+    from `STAGE_ORDER` and each stage's readiness (v0.86.0, "Producer
+    Planning Foundation"). Recommends the single highest-priority next
+    action, lists what's already available, and lists what's blocked
+    and why. No AI, no execution -- read-only, same as `status`."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import ProductionResolutionError, plan_production
+
+    knowledge_root = _knowledge_root(path)
+    default_reels_root = knowledge_root.parent / "build" / "reels"
+    default_music_root = knowledge_root.parent / "music"
+    reels_root_resolved = reels_root if reels_root is not None else default_reels_root
+    music_root_resolved = music_root if music_root is not None else default_music_root
+
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+
+    try:
+        plan = plan_production(
+            production_id,
+            query=model.query,
+            compiled_root=reels_root_resolved,
+            music_root=music_root_resolved,
+        )
+    except ProductionResolutionError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    def _action_dict(action) -> dict:
+        return {"id": action.action_id, "label": action.label, "reason": action.reason}
+
+    if as_json:
+        console.print_json(
+            data={
+                "production_id": plan.production_id,
+                "current_stage": plan.current_stage,
+                "completion_percent": plan.completion_percent,
+                "recommended_actions": [_action_dict(a) for a in plan.recommended_actions],
+                "available_actions": [_action_dict(a) for a in plan.available_actions],
+                "blocked_actions": [_action_dict(a) for a in plan.blocked_actions],
+                "diagnostics": [
+                    {"severity": d.severity.value, "code": d.code, "message": d.message}
+                    for d in plan.diagnostics
+                ],
+            }
+        )
+        return
+
+    console.print(
+        f"[bold]{plan.production_id}[/bold]  ({plan.current_stage}, {plan.completion_percent}%)"
+    )
+    console.print()
+
+    if plan.recommended_actions:
+        console.print("[bold cyan]Recommended next action:[/bold cyan]")
+        for action in plan.recommended_actions:
+            console.print(f"  [bold]{action.label}[/bold]")
+            console.print(f"    Reason: {action.reason}")
+    else:
+        console.print("[bold green]Nothing outstanding -- fully ready.[/bold green]")
+    console.print()
+
+    if plan.available_actions:
+        console.print("[bold green]Available actions:[/bold green]")
+        for action in plan.available_actions:
+            console.print(f"  {action.label}")
+        console.print()
+
+    if plan.blocked_actions:
+        console.print("[bold yellow]Blocked actions:[/bold yellow]")
+        for action in plan.blocked_actions:
+            console.print(f"  {action.label} -- {action.reason}")

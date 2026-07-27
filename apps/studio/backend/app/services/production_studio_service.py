@@ -27,11 +27,13 @@ from numeria_forge.commands._workspace_shared import (
 )
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.knowledge import CanonicalKnowledgeModel
-from numeria_forge.production import ProductionResolutionError, resolve_production
+from numeria_forge.production import ProductionResolutionError, plan_production, resolve_production
 
 from app.core import repository_root
 from app.models.production_studio import (
+    ProductionActionModel,
     ProductionDiagnostic,
+    ProductionPlanResponse,
     ProductionStageStatus,
     ProductionStatus,
     ProductionSummary,
@@ -163,4 +165,38 @@ def get_production_status(production_id: str) -> ProductionStatus:
         ],
         overall_ready=resolved.overall_ready,
         overall_percent=resolved.overall_percent,
+    )
+
+def get_production_plan(production_id: str) -> ProductionPlanResponse:
+    """Calculate `production_id`'s valid next actions -- deterministically,
+    from `STAGE_ORDER` and each stage's readiness (v0.86.0, "Producer
+    Planning Foundation"). Read-only, same as `get_production_status()`:
+    generates nothing, executes nothing, calls no AI provider."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+
+    try:
+        plan = plan_production(
+            production_id,
+            query=model.query,
+            compiled_root=_reels_root(),
+            music_root=_music_root(),
+        )
+    except ProductionResolutionError as error:
+        raise ProductionStudioProductionNotFoundError(str(error)) from error
+
+    def _action(action) -> ProductionActionModel:
+        return ProductionActionModel(id=action.action_id, label=action.label, reason=action.reason)
+
+    return ProductionPlanResponse(
+        production_id=plan.production_id,
+        current_stage=plan.current_stage,
+        completion_percent=plan.completion_percent,
+        recommended_actions=[_action(a) for a in plan.recommended_actions],
+        available_actions=[_action(a) for a in plan.available_actions],
+        blocked_actions=[_action(a) for a in plan.blocked_actions],
+        diagnostics=[
+            ProductionDiagnostic(severity=d.severity.value, code=d.code, message=d.message)
+            for d in plan.diagnostics
+        ],
     )

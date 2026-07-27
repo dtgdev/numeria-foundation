@@ -95,3 +95,28 @@ export function getProductionStatus(productionId: string): Promise<ProductionSta
 //: to guess an ordering if it ever needs to render stage names before
 //: a status response has arrived.
 export const STAGE_ORDER = ["story", "artwork", "voice", "animation"] as const;
+
+export interface ProductionAction {
+  id: string;
+  label: string;
+  reason: string;
+}
+
+export interface ProductionPlan {
+  production_id: string;
+  current_stage: string;
+  completion_percent: number;
+  recommended_actions: ProductionAction[];
+  available_actions: ProductionAction[];
+  blocked_actions: ProductionAction[];
+  diagnostics: ProductionDiagnostic[];
+}
+
+//: v0.86.0 -- "Producer Planning Foundation". Deterministic, read-only
+//: -- calculates the valid next actions from the same status board
+//: `getProductionStatus` already returns. No AI, no execution.
+export function getProductionPlan(productionId: string): Promise<ProductionPlan> {
+  return request<ProductionPlan>(
+    `/api/production-studio/productions/${productionId}/plan`,
+  );
+}

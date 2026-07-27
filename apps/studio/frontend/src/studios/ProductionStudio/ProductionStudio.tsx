@@ -7,9 +7,10 @@ import { useStudio } from "../../hooks";
 
 import {
   createProduction,
+  getProductionPlan,
   getProductionStatus,
 } from "../../api/productionStudio";
-import type { ProductionStatus } from "../../api/productionStudio";
+import type { ProductionPlan, ProductionStatus } from "../../api/productionStudio";
 
 import { resolveBooks, resolveProductions } from "./productionProfile";
 
@@ -76,10 +77,16 @@ export default function ProductionStudio() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
 
+  const [plan, setPlan] = useState<ProductionPlan | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState(false);
+
   useEffect(() => {
     setSelectedProductionId("");
     setStatus(null);
     setStatusError(null);
+    setPlan(null);
+    setPlanError(null);
   }, [selectedBookId]);
 
   async function refreshStatus(productionId: string) {
@@ -96,12 +103,29 @@ export default function ProductionStudio() {
     }
   }
 
+  async function refreshPlan(productionId: string) {
+    setLoadingPlan(true);
+    setPlanError(null);
+    try {
+      const result = await getProductionPlan(productionId);
+      setPlan(result);
+    } catch (error) {
+      setPlanError(error instanceof Error ? error.message : "Failed to load plan.");
+      setPlan(null);
+    } finally {
+      setLoadingPlan(false);
+    }
+  }
+
   useEffect(() => {
     if (selectedProductionId) {
       void refreshStatus(selectedProductionId);
+      void refreshPlan(selectedProductionId);
     } else {
       setStatus(null);
       setStatusError(null);
+      setPlan(null);
+      setPlanError(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProductionId]);
@@ -208,8 +232,11 @@ export default function ProductionStudio() {
                     <h2>{status.name}</h2>
                     <Button
                       variant="secondary"
-                      onClick={() => void refreshStatus(status.production_id)}
-                      disabled={loadingStatus}
+                      onClick={() => {
+                        void refreshStatus(status.production_id);
+                        void refreshPlan(status.production_id);
+                      }}
+                      disabled={loadingStatus || loadingPlan}
                     >
                       Refresh
                     </Button>
@@ -227,6 +254,43 @@ export default function ProductionStudio() {
                       ))}
                     </ul>
                   )}
+
+                  <div className="numeria-production-next-step">
+                    <h3>Next Step</h3>
+                    {loadingPlan && <StatusMessage tone="info">Calculating plan...</StatusMessage>}
+                    {planError && <StatusMessage tone="danger">{planError}</StatusMessage>}
+                    {plan && plan.recommended_actions.length > 0 && (
+                      <div className="numeria-production-next-step-recommended">
+                        <strong>{plan.recommended_actions[0].label}</strong>
+                        <p>{plan.recommended_actions[0].reason}</p>
+                      </div>
+                    )}
+                    {plan && plan.recommended_actions.length === 0 && (
+                      <StatusMessage tone="success">
+                        Nothing outstanding -- fully ready.
+                      </StatusMessage>
+                    )}
+                    {plan && (plan.available_actions.length > 0 || plan.blocked_actions.length > 0) && (
+                      <div className="numeria-production-next-step-lists">
+                        {plan.available_actions.length > 0 && (
+                          <ul className="numeria-production-action-list is-available">
+                            {plan.available_actions.map((action) => (
+                              <li key={action.id}>{action.label}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {plan.blocked_actions.length > 0 && (
+                          <ul className="numeria-production-action-list is-blocked">
+                            {plan.blocked_actions.map((action) => (
+                              <li key={action.id}>
+                                {action.label} -- {action.reason}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   <dl className="numeria-production-stage-summary">
                     {status.stages.map((stage) => (

@@ -44,3 +44,20 @@ class ProductionStatus(BaseModel):
     graph_diagnostics: list[ProductionDiagnostic]
     overall_ready: bool
     overall_percent: int
+
+
+class ProductionActionModel(BaseModel):
+    id: str
+    label: str
+    reason: str
+
+
+class ProductionPlanResponse(BaseModel):
+    production_id: str
+    current_stage: str
+    completion_percent: int
+    recommended_actions: list[ProductionActionModel]
+    available_actions: list[ProductionActionModel]
+    blocked_actions: list[ProductionActionModel]
+    diagnostics: list[ProductionDiagnostic]
+
