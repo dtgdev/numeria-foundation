@@ -394,6 +394,22 @@ relationship_types:
     target: Reel
     category: publishing
 
+  # v0.84.0 -- "Animation Studio Foundation": the formal graph edge
+  # from a Reel to a governed AnimationDirection layered on top of it
+  # -- the same dual-modeled shape HAS_REEL itself established for
+  # Book -> Reel (a Reel also carries its own `reel: {id: ...}`
+  # pointer back to this edge's source, checked the same way
+  # `resolve_reel()` checks HAS_REEL against Reel's `book` pointer).
+  # A Reel may have zero, one, or several AnimationDirections (v0.84.0
+  # deliberately does not enforce "at most one," unlike HAS_REEL's own
+  # documented-but-unenforced "one Reel per Book" convention -- several
+  # directions for the same Reel is an intended use case here, not an
+  # edge case: different cuts/editions of the same narrated timeline).
+  HAS_ANIMATION_DIRECTION:
+    source: Reel
+    target: AnimationDirection
+    category: publishing
+
   # v0.80.0 -- "Project References": the formal graph edge for what a
   # Project *intentionally* uses, distinct from v0.78.0's
   # `KnowledgeQuery.in_project()` ("what a Project can *see*" -- every

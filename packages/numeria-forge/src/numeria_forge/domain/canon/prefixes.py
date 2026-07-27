@@ -154,6 +154,18 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # code needed for that part. See docs/architecture/PERMISSIONS.md.
     "User": "NUM-USR",
     "WorkspaceMembership": "NUM-MEM",
+    # v0.84.0 -- "Animation Studio Foundation": a governed *direction*
+    # layered on top of an existing Reel -- per-scene camera, per-join
+    # transitions, caption/music/title-card settings -- never the
+    # story/artwork/voice content itself (that stays exactly where
+    # v0.75.0's Reel/BookPage/Scene chain already puts it). One Reel
+    # may have several AnimationDirections (different cuts/editions),
+    # the same "one source, several derived directions" shape a film's
+    # theatrical vs. director's cut share. Brand-new type, so (same
+    # convention as every other brand-new type in this table) it
+    # requires `slug` from day one below. See
+    # docs/architecture/ANIMATION_STUDIO.md.
+    "AnimationDirection": "NUM-ANIMDIR",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -515,6 +527,23 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "workspace",
         "role",
         "membership_status",
+    ),
+    # v0.84.0 -- "Animation Studio Foundation". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type. `reel` is the one required pointer (the same lightweight
+    # `{id: ...}` shape Reel's own `book` field uses) -- everything
+    # else (camera_plan, transition_plan, caption, music, title_cards,
+    # export_defaults) is optional, authored gradually in the Studio
+    # exactly as the spec's Definition of Done describes ("reopen and
+    # continue editing later").
+    "AnimationDirection": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "reel",
     ),
 }
 

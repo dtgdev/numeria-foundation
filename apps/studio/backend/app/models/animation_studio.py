@@ -1,0 +1,138 @@
+"""Request/response models for `/api/animation-studio` (v0.84.0 --
+"Animation Studio Foundation").
+
+Every `AnimationDirection` entity itself (id/name/camera_plan/
+transition_plan/caption/music/title_cards/export_defaults) is already
+fully visible client-side through the entity graph `useStudio()`
+loads once for the whole app -- the same "no new read endpoint needed,
+the graph already has it" shape `book_studio`'s own models module
+docstring established at v0.71.0. This module adds only what the
+client graph genuinely can't produce on its own: creating/editing a
+direction's authored blocks, resolving one against its Reel's compiled
+manifest (readiness + the resolved per-frame plan), and actually
+rendering an MP4.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+
+class DirectionDiagnostic(BaseModel):
+    severity: str
+    code: str
+    message: str
+
+
+class AnimationDirectionSummary(BaseModel):
+    id: str
+    name: str
+    reel_id: str
+
+
+# ------------------------------------------------------------- authoring
+
+
+class CameraPlanEntry(BaseModel):
+    frame: int
+    mode: str
+    zoom: float | None = None
+
+
+class TransitionPlanEntry(BaseModel):
+    after_frame: int
+    type: str
+    duration_s: float | None = None
+
+
+class CaptionSettings(BaseModel):
+    position: str | None = None
+    fontsize: int | None = None
+    fade_s: float | None = None
+    safe_margin: float | None = None
+
+
+class MusicSettings(BaseModel):
+    path: str | None = None
+    volume: float | None = None
+    fade_in_s: float | None = None
+    fade_out_s: float | None = None
+
+
+class TitleCardSettings(BaseModel):
+    intro_title: str | None = None
+    intro_duration_s: float | None = None
+    outro_title: str | None = None
+    outro_duration_s: float | None = None
+    credits_lines: list[str] | None = None
+    credits_duration_s: float | None = None
+
+
+class ExportDefaults(BaseModel):
+    width: int | None = None
+    height: int | None = None
+    fps: int | None = None
+    crf: int | None = None
+    preset: str | None = None
+    transition_type: str | None = None
+    transition_s: float | None = None
+
+
+class AnimationDirectionCreateRequest(BaseModel):
+    name: str | None = None
+
+
+class AnimationDirectionUpdateRequest(BaseModel):
+    """Each provided block *replaces* that block entirely; an omitted
+    (`None`) block is left untouched. Matches how a React Inspector
+    naturally submits "the whole current state of the panel I just
+    edited," rather than the CLI's per-flag upsert semantics."""
+
+    name: str | None = None
+    camera_plan: list[CameraPlanEntry] | None = None
+    transition_plan: list[TransitionPlanEntry] | None = None
+    caption: CaptionSettings | None = None
+    music: MusicSettings | None = None
+    title_cards: TitleCardSettings | None = None
+    export_defaults: ExportDefaults | None = None
+
+
+# ------------------------------------------------------------- compile/preview/export
+
+
+class AnimationCompileResult(BaseModel):
+    reel_id: str
+    success: bool
+    frame_count: int = 0
+    diagnostics: list[DirectionDiagnostic] = Field(default_factory=list)
+    artifact_paths: list[str] = Field(default_factory=list)
+
+
+class PreviewFrame(BaseModel):
+    frame_number: int
+    title: str
+    camera_mode: str
+
+
+class AnimationPreviewResult(BaseModel):
+    reel_id: str
+    animation_direction_id: str
+    ready: bool
+    readiness: list[DirectionDiagnostic] = Field(default_factory=list)
+    frames: list[PreviewFrame] = Field(default_factory=list)
+    intro_title: str | None = None
+    outro_title: str | None = None
+    credits_lines: list[str] = Field(default_factory=list)
+    music_path: str | None = None
+    transition_type: str = "fade"
+    transition_s: float = 0.5
+
+
+class AnimationExportResult(BaseModel):
+    reel_id: str
+    animation_direction_id: str
+    output_path: str
+    frame_count: int
+    duration_seconds: float
+    file_size_bytes: int
+    diagnostics: list[DirectionDiagnostic] = Field(default_factory=list)

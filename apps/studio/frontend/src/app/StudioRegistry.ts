@@ -12,6 +12,7 @@ export type StudioSection =
   | "artwork"
   | "books"
   | "reel"
+  | "animation"
   | "build";
 
 export interface StudioDefinition {
@@ -112,6 +113,18 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Reel",
     icon: "play",
     description: "Story Reel",
+  },
+  {
+    id: "animation",
+    // v0.84.0 -- "Animation Studio Foundation". Sits right after Reel:
+    // it directs an already-compiled Reel's camera/transitions/
+    // captions/music/title cards, so it belongs next to the release
+    // it reads from, still ahead of Compiler in the "author ->
+    // visualize -> direct -> compile" ordering this rail has followed
+    // since Art/Books/Reel.
+    title: "Animation",
+    icon: "play",
+    description: "Animation Studio",
   },
   {
     id: "build",

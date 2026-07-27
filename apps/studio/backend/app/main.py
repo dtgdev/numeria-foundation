@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import router as graph_router
 from app.routers.ai import router as ai_router
+from app.routers.animation_studio import router as animation_studio_router
 from app.routers.artwork_authoring import router as artwork_authoring_router
 from app.routers.auth import router as auth_router
 from app.routers.book_studio import router as book_studio_router
@@ -42,6 +43,7 @@ app.add_middleware(
 
 app.include_router(graph_router)
 app.include_router(ai_router)
+app.include_router(animation_studio_router)
 app.include_router(auth_router)
 app.include_router(build_explorer_router)
 app.include_router(compiler_router)

@@ -1,0 +1,220 @@
+/** Client for `/api/animation-studio` (v0.84.0 -- "Animation Studio
+ * Foundation"). Mirrors `api/bookStudio.ts`'s fetch-wrapper convention.
+ *
+ * Deliberately no GET for a direction's own authored fields --
+ * everything about an `AnimationDirection` (camera_plan, transition_plan,
+ * caption, music, title_cards, export_defaults) is already visible
+ * client-side through `entities`, the full Canon graph `useStudio()`
+ * loads once for the whole app (the same "no new endpoint needed, the
+ * graph already has it" shape `BookStudio`/`ArtworkStudio` established).
+ * This client covers only what the server genuinely needs to do:
+ * author/patch a direction, compile a Reel, resolve a preview, and
+ * render an MP4. */
+
+const API_BASE_URL = "http://127.0.0.1:8001";
+
+async function request<TResponse>(
+  path: string,
+  init?: RequestInit,
+): Promise<TResponse> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+
+  const payload = (await response.json()) as
+    | TResponse
+    | { detail?: string | { message?: string } };
+
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === "object" && "detail" in payload
+        ? payload.detail
+        : undefined;
+    const message =
+      detail && typeof detail === "object" ? detail.message : detail;
+    throw new Error(
+      typeof message === "string"
+        ? message
+        : `Request failed: ${response.status} ${response.statusText}`,
+    );
+  }
+
+  return payload as TResponse;
+}
+
+export interface AnimationDirectionSummary {
+  id: string;
+  name: string;
+  reel_id: string;
+}
+
+export interface CameraPlanEntry {
+  frame: number;
+  mode: string;
+  zoom?: number | null;
+}
+
+export interface TransitionPlanEntry {
+  after_frame: number;
+  type: string;
+  duration_s?: number | null;
+}
+
+export interface CaptionSettings {
+  position?: string | null;
+  fontsize?: number | null;
+  fade_s?: number | null;
+  safe_margin?: number | null;
+}
+
+export interface MusicSettings {
+  path?: string | null;
+  volume?: number | null;
+  fade_in_s?: number | null;
+  fade_out_s?: number | null;
+}
+
+export interface TitleCardSettings {
+  intro_title?: string | null;
+  intro_duration_s?: number | null;
+  outro_title?: string | null;
+  outro_duration_s?: number | null;
+  credits_lines?: string[] | null;
+  credits_duration_s?: number | null;
+}
+
+export interface ExportDefaults {
+  width?: number | null;
+  height?: number | null;
+  fps?: number | null;
+  crf?: number | null;
+  preset?: string | null;
+  transition_type?: string | null;
+  transition_s?: number | null;
+}
+
+export interface AnimationDirectionUpdateRequest {
+  name?: string | null;
+  camera_plan?: CameraPlanEntry[] | null;
+  transition_plan?: TransitionPlanEntry[] | null;
+  caption?: CaptionSettings | null;
+  music?: MusicSettings | null;
+  title_cards?: TitleCardSettings | null;
+  export_defaults?: ExportDefaults | null;
+}
+
+export interface DirectionDiagnostic {
+  severity: string;
+  code: string;
+  message: string;
+}
+
+export interface AnimationCompileResult {
+  reel_id: string;
+  success: boolean;
+  frame_count: number;
+  diagnostics: DirectionDiagnostic[];
+  artifact_paths: string[];
+}
+
+export interface PreviewFrame {
+  frame_number: number;
+  title: string;
+  camera_mode: string;
+}
+
+export interface AnimationPreviewResult {
+  reel_id: string;
+  animation_direction_id: string;
+  ready: boolean;
+  readiness: DirectionDiagnostic[];
+  frames: PreviewFrame[];
+  intro_title: string | null;
+  outro_title: string | null;
+  credits_lines: string[];
+  music_path: string | null;
+  transition_type: string;
+  transition_s: number;
+}
+
+export interface AnimationExportResult {
+  reel_id: string;
+  animation_direction_id: string;
+  output_path: string;
+  frame_count: number;
+  duration_seconds: number;
+  file_size_bytes: number;
+  diagnostics: DirectionDiagnostic[];
+}
+
+export function createAnimationDirection(
+  reelId: string,
+  name?: string,
+): Promise<AnimationDirectionSummary> {
+  return request<AnimationDirectionSummary>(
+    `/api/animation-studio/reels/${reelId}/directions`,
+    { method: "POST", body: JSON.stringify({ name: name ?? null }) },
+  );
+}
+
+export function updateAnimationDirection(
+  directionId: string,
+  body: AnimationDirectionUpdateRequest,
+): Promise<AnimationDirectionSummary> {
+  return request<AnimationDirectionSummary>(
+    `/api/animation-studio/directions/${directionId}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+}
+
+export function compileReelForAnimation(reelId: string): Promise<AnimationCompileResult> {
+  return request<AnimationCompileResult>(
+    `/api/animation-studio/reels/${reelId}/compile`,
+    { method: "POST" },
+  );
+}
+
+export function previewAnimationDirection(directionId: string): Promise<AnimationPreviewResult> {
+  return request<AnimationPreviewResult>(
+    `/api/animation-studio/directions/${directionId}/preview`,
+  );
+}
+
+export function exportAnimationDirection(directionId: string): Promise<AnimationExportResult> {
+  return request<AnimationExportResult>(
+    `/api/animation-studio/directions/${directionId}/export`,
+    { method: "POST" },
+  );
+}
+
+/** URL for one rendered artifact under this reel's own build
+ * directory -- most often `"animations/{directionId}.mp4"` -- handed
+ * straight to a `<video>` element. 404s until `exportAnimationDirection`
+ * has actually written that file at least once. */
+export function animationArtifactUrl(reelId: string, artifactPath: string): string {
+  return `${API_BASE_URL}/api/animation-studio/reels/${reelId}/artifacts/${artifactPath}`;
+}
+
+export const CAMERA_MODES = [
+  "static",
+  "zoom_in",
+  "zoom_out",
+  "pan_left",
+  "pan_right",
+  "pan_up",
+  "pan_down",
+] as const;
+
+export const TRANSITION_TYPES = [
+  "fade",
+  "dissolve",
+  "wipeleft",
+  "wiperight",
+  "slideleft",
+  "slideright",
+  "circleopen",
+  "circleclose",
+] as const;
+
+export const CAPTION_POSITIONS = ["bottom", "top", "middle", "hidden"] as const;

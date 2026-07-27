@@ -153,6 +153,36 @@ class ExportConfig:
     ken_burns: bool = False
     ken_burns_zoom: float = DEFAULT_KEN_BURNS_ZOOM
 
+    # Per-scene camera direction (v0.84.0 -- "Animation Studio
+    # Foundation"). Keyed by a frame's manifest `frame_number`. A
+    # frame with no entry here falls back to the global `ken_burns`/
+    # `ken_burns_zoom` behavior above, unchanged -- these dicts default
+    # empty, so no pre-v0.84.0 caller's output changes at all. A value
+    # of "static" here always wins over `ken_burns=True` for that one
+    # frame (an explicit per-scene "hold still" the Inspector can set
+    # even when the Reel's overall camera default is motion). Any
+    # other value is one of `effects.CAMERA_MODES`.
+    frame_camera: dict[int, str] = field(default_factory=dict)
+    frame_camera_zoom: dict[int, float] = field(default_factory=dict)
+
+    # Per-join transition override (v0.84.0), keyed by the 1-based
+    # join index `_stitch_clips` already iterates over internally
+    # (i.e. the join before the i-th clip in final render order,
+    # counting any intro title card as clip 0). Building the
+    # frame-number -> join-index translation is `animation.resolver`'s
+    # job, not this module's -- `export.py` stays a mechanical
+    # consumer of whatever join indices it's handed, the same
+    # "exporter never re-derives Canon-shaped meaning" rule the module
+    # docstring states for frames themselves. Empty by default -- an
+    # export with no overrides uses `transition_s`/`transition_type`
+    # for every join, unchanged.
+    transition_overrides: dict[int, tuple[str, float]] = field(default_factory=dict)
+
+    # Caption position (v0.84.0): "bottom" (default, v0.76.0's exact
+    # original behavior), "top", "middle", or "hidden" (suppresses the
+    # caption for every frame regardless of `caption_text`).
+    caption_position: str = "bottom"
+
     # Intro/outro title cards and end credits (v0.77.0). None/empty
     # disables each; no new Canon entities involved -- text is
     # supplied directly via config (CLI flags), not derived from Canon.
@@ -346,7 +376,7 @@ def _render_frame_clip(
 
     caption_filter = None
     caption_text = (frame.get("caption_text") or "").strip()
-    if caption_text:
+    if caption_text and config.caption_position != "hidden":
         wrapped = effects.wrap_text_for_safe_area(
             caption_text,
             frame_width=config.width,
@@ -364,18 +394,29 @@ def _render_frame_clip(
             width=config.width,
             height=config.height,
             safe_margin=config.safe_title_margin,
+            position=config.caption_position,
         )
 
     clip_path = tmp_dir / f"clip-{index:03d}.mp4"
 
-    if config.ken_burns:
+    # v0.84.0: a per-scene `frame_camera` override wins over the
+    # global `ken_burns` flag for this one frame. No entry for this
+    # frame_number -> exactly the pre-v0.84.0 `if config.ken_burns`
+    # branch, unchanged.
+    camera_override = config.frame_camera.get(frame_number)
+    use_ken_burns_path = config.ken_burns if camera_override is None else camera_override != "static"
+    camera_mode = camera_override if camera_override not in (None, "static") else "zoom_in"
+    zoom_range = config.frame_camera_zoom.get(frame_number, config.ken_burns_zoom)
+
+    if use_ken_burns_path:
         video_filters, total_frames = effects.build_ken_burns_filter(
             frame_number=frame_number,
             duration_s=duration_s,
             width=config.width,
             height=config.height,
             fps=config.fps,
-            zoom_range=config.ken_burns_zoom,
+            zoom_range=zoom_range,
+            camera_mode=camera_mode,
         )
         if caption_filter:
             video_filters += "," + caption_filter
@@ -498,7 +539,13 @@ def _stitch_clips(
     prev_v, prev_a = "0:v", "0:a"
 
     for i in range(1, len(clip_paths)):
-        requested_t = config.transition_s
+        # v0.84.0: a per-join override wins over the global
+        # transition_s/transition_type for this one join. No entry for
+        # this join index -> exactly the pre-v0.84.0 defaults,
+        # unchanged.
+        override = config.transition_overrides.get(i)
+        transition_type = override[0] if override else config.transition_type
+        requested_t = override[1] if override else config.transition_s
         # A transition can never be longer than either clip it joins,
         # or the xfade offset goes negative and ffmpeg rejects the
         # filtergraph. Clip it and record why, rather than failing an
@@ -520,7 +567,7 @@ def _stitch_clips(
         offset = cumulative - effective_t
         v_label, a_label = f"v{i}", f"a{i}"
         filter_parts.append(
-            f"[{prev_v}][{i}:v]xfade=transition={config.transition_type}:duration={effective_t:.3f}:"
+            f"[{prev_v}][{i}:v]xfade=transition={transition_type}:duration={effective_t:.3f}:"
             f"offset={offset:.3f}[{v_label}]"
         )
         filter_parts.append(f"[{prev_a}][{i}:a]acrossfade=d={effective_t:.3f}[{a_label}]")

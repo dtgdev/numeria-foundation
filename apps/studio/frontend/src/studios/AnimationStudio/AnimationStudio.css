@@ -1,0 +1,152 @@
+/* v0.84.0 -- "Animation Studio Foundation". Two-column layout:
+   directions rail (list + create + compile) and the Inspector
+   (timeline/camera, transitions, captions/music, title cards,
+   actions) -- mirrors Book Studio's own "picker list beside a
+   detail pane" shape, collapsed to two columns since Animation
+   Studio's detail pane is itself a stack of Cards rather than a
+   single preview surface. */
+
+.numeria-animation-studio {
+  display: grid;
+  gap: var(--numeria-space-5);
+}
+
+.numeria-animation-studio-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--numeria-space-4);
+  flex-wrap: wrap;
+}
+
+.numeria-animation-studio-header h1 {
+  margin: 0 0 var(--numeria-space-2);
+}
+
+.numeria-animation-studio-header p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-studio-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(420px, 2fr);
+  gap: var(--numeria-space-5);
+  align-items: start;
+}
+
+.numeria-animation-direction-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: var(--numeria-space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.numeria-animation-direction-item {
+  display: block;
+  width: 100%;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.numeria-animation-direction-item.is-active {
+  border-color: var(--numeria-canon-blue);
+}
+
+.numeria-animation-create-row,
+.numeria-animation-compile-row {
+  display: flex;
+  gap: var(--numeria-space-2);
+  align-items: center;
+  margin-top: var(--numeria-space-3);
+}
+
+.numeria-animation-create-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.numeria-animation-inspector {
+  display: grid;
+  gap: var(--numeria-space-4);
+}
+
+.numeria-animation-hint {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-animation-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--numeria-space-4);
+}
+
+.numeria-animation-table th,
+.numeria-animation-table td {
+  text-align: left;
+  padding: var(--numeria-space-2);
+  border-bottom: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-animation-table select,
+.numeria-animation-table input {
+  width: 100%;
+}
+
+.numeria-animation-remove-row {
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-animation-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--numeria-space-4);
+}
+
+.numeria-animation-actions-row {
+  display: flex;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.numeria-animation-readiness ul {
+  list-style: none;
+  margin: var(--numeria-space-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-animation-export-result {
+  margin-top: var(--numeria-space-3);
+  display: grid;
+  gap: var(--numeria-space-3);
+}
+
+.numeria-animation-export-result video {
+  width: 100%;
+  max-width: 480px;
+  border-radius: var(--numeria-radius-md, 10px);
+}
+
+@media (max-width: 900px) {
+  .numeria-animation-studio-layout {
+    grid-template-columns: 1fr;
+  }
+}

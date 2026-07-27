@@ -4,6 +4,7 @@ import typer
 from rich.console import Console
 
 from numeria_forge import __version__
+from numeria_forge.commands.animation import animation_app
 from numeria_forge.commands._shared import resolve_knowledge_root as _resolve_knowledge_root
 from numeria_forge.commands.artwork import artwork_app
 from numeria_forge.commands.book import book_app
@@ -90,6 +91,11 @@ app.add_typer(
     permission_app,
     name="permission",
     help="Query the permission evaluator directly (v0.81.0 Permission Foundation).",
+)
+app.add_typer(
+    animation_app,
+    name="animation",
+    help="Author, preview, and export governed Animation Directions for a Reel (v0.84.0).",
 )
 
 

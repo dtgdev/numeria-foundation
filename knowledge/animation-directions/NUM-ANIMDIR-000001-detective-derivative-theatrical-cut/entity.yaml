@@ -1,0 +1,49 @@
+id: NUM-ANIMDIR-000001
+name: Detective Derivative -- Theatrical Cut
+type: AnimationDirection
+status: CANON
+version: 1.0.0
+slug: detective-derivative-theatrical-cut
+reel:
+  id: NUM-REEL-000001
+camera_plan:
+- frame: 1
+  mode: static
+- frame: 2
+  mode: zoom_in
+  zoom: 0.15
+- frame: 3
+  mode: zoom_out
+  zoom: 0.18
+- frame: 4
+  mode: pan_left
+- frame: 5
+  mode: pan_right
+transition_plan:
+- after_frame: 2
+  type: dissolve
+  duration_s: 1.0
+- after_frame: 4
+  type: circleopen
+  duration_s: 0.75
+caption:
+  position: top
+  fade_s: 0.4
+music: {}
+title_cards:
+  intro_title: Detective Derivative
+  intro_duration_s: 2.0
+  outro_title: The End
+  outro_duration_s: 2.0
+  credits_lines:
+  - 'Story: Numeria Foundation'
+  - Illustrated by the Artwork Pipeline
+  credits_duration_s: 3.0
+export_defaults:
+  transition_type: fade
+  transition_s: 0.5
+  width: 480
+  height: 480
+  fps: 15
+  crf: 30
+  preset: ultrafast

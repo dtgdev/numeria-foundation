@@ -87,15 +87,49 @@ def build_static_fit_filter(*, width: int, height: int) -> str:
 _PAN_DIRECTIONS = ((0, 0), (1, 0), (1, 1), (0, 1), (-1, 0), (-1, -1), (0, -1), (-1, 1))
 _PAN_STRENGTH = 0.12
 
+# v0.84.0 -- "Animation Studio Foundation": explicit per-frame camera
+# direction, as opposed to v0.77.0's one deterministic zoom-in-only
+# behavior. "zoom_in" is left as the function's default `camera_mode`
+# and its branch below is untouched, character-for-character, from
+# v0.77.0 -- a caller that never passes `camera_mode` (every caller
+# before this release) gets the exact same filter string it always
+# did. "zoom_out"/"pan_left"/"pan_right"/"pan_up"/"pan_down" are new
+# branches with no prior behavior to preserve.
+_PAN_MODE_DIRECTIONS = {
+    "pan_left": (-1, 0),
+    "pan_right": (1, 0),
+    "pan_up": (0, -1),
+    "pan_down": (0, 1),
+}
+CAMERA_MODES = ("zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down")
+
 
 def build_ken_burns_filter(
-    *, frame_number: int, duration_s: float, width: int, height: int, fps: int, zoom_range: float
+    *,
+    frame_number: int,
+    duration_s: float,
+    width: int,
+    height: int,
+    fps: int,
+    zoom_range: float,
+    camera_mode: str = "zoom_in",
 ) -> tuple[str, int]:
-    """Build a still-image Ken Burns (slow zoom-in + directional pan)
+    """Build a still-image Ken Burns (zoom and/or directional pan)
     filter chain for one frame, plus the exact output frame count the
     caller must pass to `-frames:v` (video-side timing has to be
     controlled by an explicit frame count here, not `-t`, per the
     zoompan mechanics note below).
+
+    `camera_mode` (v0.84.0) selects which motion this frame gets:
+    "zoom_in" (default, v0.77.0's original slow-zoom-in-plus-pan),
+    "zoom_out" (the mirror image -- starts at `1+zoom_range`, eases
+    back to 1.0, using zoompan's `on` output-frame-number variable to
+    set the starting zoom explicitly rather than relying on the
+    recursive `zoom` variable's implicit initial value of 1.0), or a
+    fixed-zoom directional pan ("pan_left"/"pan_right"/"pan_up"/
+    "pan_down" -- zoom held constant at `1+zoom_range` for headroom,
+    position sweeps linearly across the frame's own duration via
+    `on / total_frames`).
 
     Returns `(filter_chain, total_frames)`.
 
@@ -129,11 +163,30 @@ def build_ken_burns_filter(
     max_zoom = 1.0 + max(zoom_range, 0.0)
     increment = (max_zoom - 1.0) / total_frames
 
-    pan_x_dir, pan_y_dir = _PAN_DIRECTIONS[frame_number % len(_PAN_DIRECTIONS)]
-
-    zoom_expr = f"min(zoom+{increment:.8f},{max_zoom:.4f})"
-    x_expr = f"iw/2-(iw/zoom/2)+(iw*{_PAN_STRENGTH:.3f})*{pan_x_dir}"
-    y_expr = f"ih/2-(ih/zoom/2)+(ih*{_PAN_STRENGTH:.3f})*{pan_y_dir}"
+    if camera_mode == "zoom_in":
+        # Unchanged from v0.77.0 -- byte-identical filter string for
+        # every pre-v0.84.0 caller.
+        pan_x_dir, pan_y_dir = _PAN_DIRECTIONS[frame_number % len(_PAN_DIRECTIONS)]
+        zoom_expr = f"min(zoom+{increment:.8f},{max_zoom:.4f})"
+        x_expr = f"iw/2-(iw/zoom/2)+(iw*{_PAN_STRENGTH:.3f})*{pan_x_dir}"
+        y_expr = f"ih/2-(ih/zoom/2)+(ih*{_PAN_STRENGTH:.3f})*{pan_y_dir}"
+    elif camera_mode == "zoom_out":
+        pan_x_dir, pan_y_dir = _PAN_DIRECTIONS[frame_number % len(_PAN_DIRECTIONS)]
+        zoom_expr = f"if(eq(on,0),{max_zoom:.4f},max(zoom-{increment:.8f},1.0))"
+        x_expr = f"iw/2-(iw/zoom/2)+(iw*{_PAN_STRENGTH:.3f})*{pan_x_dir}"
+        y_expr = f"ih/2-(ih/zoom/2)+(ih*{_PAN_STRENGTH:.3f})*{pan_y_dir}"
+    elif camera_mode in _PAN_MODE_DIRECTIONS:
+        pan_x_dir, pan_y_dir = _PAN_MODE_DIRECTIONS[camera_mode]
+        progress_denominator = max(total_frames - 1, 1)
+        zoom_expr = f"{max_zoom:.4f}"
+        x_expr = (
+            f"iw/2-(iw/zoom/2)+(iw*{_PAN_STRENGTH:.3f})*{pan_x_dir}*(on/{progress_denominator})"
+        )
+        y_expr = (
+            f"ih/2-(ih/zoom/2)+(ih*{_PAN_STRENGTH:.3f})*{pan_y_dir}*(on/{progress_denominator})"
+        )
+    else:
+        raise ValueError(f"unknown camera_mode: {camera_mode!r}")
 
     filters = (
         f"scale={width}:{height}:force_original_aspect_ratio=increase,"
@@ -158,11 +211,18 @@ def build_caption_filter(
     width: int,
     height: int,
     safe_margin: float,
+    position: str = "bottom",
 ) -> str:
-    """Build the drawtext filter fragment for a caption: bottom-anchored,
-    inset from the bottom edge by `safe_margin` (of the shorter of
-    width/height, so the inset reads consistently across very
-    different aspect ratios), with an optional fade-in/fade-out.
+    """Build the drawtext filter fragment for a caption, anchored per
+    `position` ("bottom" -- default, v0.76.0's original and only
+    behavior through v0.83.0; "top"; or "middle"), inset from the
+    relevant edge by `safe_margin` (of the shorter of width/height, so
+    the inset reads consistently across very different aspect ratios),
+    with an optional fade-in/fade-out. Callers wanting a hidden
+    caption (v0.84.0's "position: hidden" Inspector option) simply
+    never call this function for that frame -- there is no "hidden"
+    branch here, matching how a disabled Ken Burns frame simply never
+    calls `build_ken_burns_filter`.
 
     `fade_s` of 0 disables the fade (matches v0.76.0's always-on,
     non-fading caption exactly). A fade longer than half the frame's
@@ -171,11 +231,18 @@ def build_caption_filter(
     """
 
     margin_px = int(round(min(width, height) * safe_margin))
+    if position == "top":
+        y_expr = f"{margin_px}"
+    elif position == "middle":
+        y_expr = "(h-text_h)/2"
+    else:
+        y_expr = f"h-{margin_px}-text_h"
+
     base = (
         f"drawtext=fontfile={escape_filter_path(font_path)}"
         f":textfile={escape_filter_path(textfile_path)}"
         f":fontcolor=white:fontsize={fontsize}"
-        f":x=(w-text_w)/2:y=h-{margin_px}-text_h"
+        f":x=(w-text_w)/2:y={y_expr}"
         ":box=1:boxcolor=black@0.55:boxborderw=12:line_spacing=6"
     )
 
