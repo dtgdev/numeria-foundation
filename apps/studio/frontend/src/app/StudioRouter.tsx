@@ -10,6 +10,7 @@ import { CanonStudio } from "../studios/CanonStudio";
 import { CharacterStudio } from "../studios/CharacterStudio";
 import { StoryStudio } from "../studios/StoryStudio";
 import { WorldStudio } from "../studios/WorldStudio";
+import { ProductionStudio } from "../studios/ProductionStudio";
 import { WorkspaceStudio } from "../studios/WorkspaceStudio";
 
 interface StudioRouterProps {
@@ -38,6 +39,9 @@ export default function StudioRouter({
   switch (activeSection) {
     case "workspace":
       return <WorkspaceStudio onOpenEntity={onOpenEntity} />;
+
+    case "production":
+      return <ProductionStudio />;
 
     case "explorer":
       return (

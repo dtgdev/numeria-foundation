@@ -166,6 +166,23 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # requires `slug` from day one below. See
     # docs/architecture/ANIMATION_STUDIO.md.
     "AnimationDirection": "NUM-ANIMDIR",
+    # v0.85.0 -- "Production Foundation": the root object a creator
+    # actually thinks in terms of ("I'm making Book 3", not "I'm
+    # editing fourteen separate Canon entities"). A Production owns
+    # nothing -- it only *references* an already-existing Book (the
+    # "Story") plus, once they exist, a Reel and an AnimationDirection
+    # -- and rolls up their existing readiness signals (resolve_book()'s
+    # own Story/Artwork diagnostics, a narration VoiceLine's published
+    # VoiceTake, resolve_animation()'s own readiness) into one
+    # Story/Artwork/Voice/Animation status board. Deliberately
+    # generates nothing new and calls no AI provider itself -- pure
+    # orchestration/visibility over pipelines that already exist (Book
+    # Composition v0.70.0, Voice Generation v0.64.0/Narrated Reel
+    # v0.73.0, Animation Studio v0.84.0). Brand-new type, so (same
+    # convention as every other brand-new type in this table) it
+    # requires `slug` from day one below. See
+    # docs/architecture/PRODUCTION_FOUNDATION.md.
+    "Production": "NUM-PROD",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -544,6 +561,26 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "version",
         "slug",
         "reel",
+    ),
+    # v0.85.0 -- "Production Foundation". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type. `book` is the one required pointer (the same lightweight
+    # `{id: ...}` shape Reel's own `book` field and AnimationDirection's
+    # own `reel` field use) -- a Production always roots at a Book, the
+    # "Story" everything else is produced from. `reel` and
+    # `animation_direction` are deliberately NOT required: most
+    # Productions start with only a Story, and gain a Reel/
+    # AnimationDirection reference only once those pipelines have
+    # actually been run for it -- see resolve_production()'s own
+    # NOT_STARTED handling in numeria_forge.production.resolver.
+    "Production": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "book",
     ),
 }
 

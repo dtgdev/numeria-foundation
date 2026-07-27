@@ -47,7 +47,8 @@ export type IconName =
   | "catchphrases"
   | "expressions"
   | "play"
-  | "location";
+  | "location"
+  | "production";
 
 interface IconProps extends Omit<SVGAttributes<SVGSVGElement>, "name"> {
   name: IconName;
@@ -125,6 +126,19 @@ const STROKE_PATHS: Partial<Record<IconName, ReactNode>> = {
     <>
       <path d="M12 6.5c-1.8-1.3-4-2-6.5-2v13c2.5 0 4.7.7 6.5 2 1.8-1.3 4-2 6.5-2v-13c-2.5 0-4.7.7-6.5 2Z" />
       <line x1="12" y1="6.5" x2="12" y2="19.5" />
+    </>
+  ),
+  /* v0.85.0 -- "Production Foundation". A clapperboard -- the
+   * status-board/roll-up concept Production Studio is, distinct from
+   * `books`' open-book glyph and `play`'s triangle even though all
+   * three sit in the "author -> visualize -> direct -> produce"
+   * region of the rail. */
+  production: (
+    <>
+      <rect x="3" y="8" width="18" height="12" rx="1.5" />
+      <path d="M3 8l1.5-4h4l-1.5 4Z" />
+      <path d="M8.5 8l1.5-4h4l-1.5 4Z" />
+      <path d="M14 8l1.5-4h4l-1.5 4Z" />
     </>
   ),
   refresh: (

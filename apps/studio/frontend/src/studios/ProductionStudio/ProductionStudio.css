@@ -1,0 +1,184 @@
+/* v0.85.0 -- "Production Foundation". Two-column layout: a
+   Productions rail (list + create) and the status board (Dashboard
+   card + Timeline card stacked) -- mirrors Animation Studio's own
+   "picker list beside a detail pane" shape. */
+
+.numeria-production-studio {
+  display: grid;
+  gap: var(--numeria-space-5);
+}
+
+.numeria-production-studio-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--numeria-space-4);
+  flex-wrap: wrap;
+}
+
+.numeria-production-studio-header h1 {
+  margin: 0 0 var(--numeria-space-2);
+}
+
+.numeria-production-studio-header p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-book-select {
+  display: grid;
+  gap: var(--numeria-space-1);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-studio-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(420px, 2fr);
+  gap: var(--numeria-space-5);
+  align-items: start;
+}
+
+.numeria-production-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: var(--numeria-space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.numeria-production-list-item {
+  display: block;
+  width: 100%;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.numeria-production-list-item.is-active {
+  border-color: var(--numeria-canon-blue);
+}
+
+.numeria-production-create-row {
+  display: flex;
+  gap: var(--numeria-space-2);
+  align-items: center;
+  margin-top: var(--numeria-space-3);
+}
+
+.numeria-production-create-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.numeria-production-board {
+  display: grid;
+  gap: var(--numeria-space-4);
+}
+
+.numeria-production-dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  margin-bottom: var(--numeria-space-3);
+}
+
+.numeria-production-dashboard-header h2 {
+  margin: 0;
+}
+
+.numeria-production-stage-summary {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: var(--numeria-space-3) 0;
+}
+
+.numeria-production-stage-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-2) 0;
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.numeria-production-stage-summary-row dt {
+  font-weight: 600;
+}
+
+.numeria-production-stage-summary-row dd {
+  margin: 0;
+}
+
+.numeria-production-overall {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-3);
+}
+
+.numeria-production-overall-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--numeria-border);
+  overflow: hidden;
+}
+
+.numeria-production-overall-bar-fill {
+  height: 100%;
+  background: var(--numeria-canon-blue);
+  transition: width var(--numeria-motion-duration-md, 200ms) ease;
+}
+
+.numeria-production-hint {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-timeline-node {
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-timeline-arrow {
+  text-align: center;
+  color: var(--numeria-text-muted);
+  padding: var(--numeria-space-1) 0;
+}
+
+.numeria-production-diagnostics {
+  list-style: none;
+  margin: var(--numeria-space-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-1);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-empty-state {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+}
+
+@media (max-width: 900px) {
+  .numeria-production-studio-layout {
+    grid-template-columns: 1fr;
+  }
+}

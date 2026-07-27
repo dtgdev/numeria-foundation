@@ -3,6 +3,7 @@ import type { IconName } from "../components/ui";
 export type StudioSection =
   | "dashboard"
   | "workspace"
+  | "production"
   | "explorer"
   | "characters"
   | "stories"
@@ -40,6 +41,21 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Workspace",
     icon: "world",
     description: "Workspace Studio",
+  },
+  {
+    id: "production",
+    // v0.85.0 -- "Production Foundation". Sits right after Workspace,
+    // ahead of Explorer -- the first step of what the release's own
+    // roadmap calls a longer-term shift from an entity-centric Studio
+    // to a production-centric one ("I'm making Book 3," not "I'm
+    // editing fourteen Canon entities"). This release only adds
+    // visibility (a Production references, never owns, the Story/
+    // Artwork/Voice/Animation Canon underneath it); it does not yet
+    // replace the entity-first navigation everything below it still
+    // uses.
+    title: "Production",
+    icon: "production",
+    description: "Production Studio",
   },
   {
     id: "explorer",

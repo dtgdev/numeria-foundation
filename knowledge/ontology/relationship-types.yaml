@@ -410,6 +410,22 @@ relationship_types:
     target: AnimationDirection
     category: publishing
 
+  # v0.85.0 -- "Production Foundation": the formal graph edge from a
+  # Book to a Production that roots at it -- the same dual-modeled
+  # shape HAS_REEL/HAS_ANIMATION_DIRECTION already established (a
+  # Production also carries its own `book: {id: ...}` pointer back to
+  # this edge's source, checked the same way resolve_animation()
+  # already checks HAS_ANIMATION_DIRECTION against a direction's own
+  # `reel` pointer). Deliberately does not enforce "at most one
+  # Production per Book" -- a second Production referencing the same
+  # Book (a different episode cut, a re-edit) is a legitimate use
+  # case, the same permissive convention HAS_ANIMATION_DIRECTION set
+  # for multiple directions over one Reel.
+  HAS_PRODUCTION:
+    source: Book
+    target: Production
+    category: publishing
+
   # v0.80.0 -- "Project References": the formal graph edge for what a
   # Project *intentionally* uses, distinct from v0.78.0's
   # `KnowledgeQuery.in_project()` ("what a Project can *see*" -- every

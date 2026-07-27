@@ -8,6 +8,7 @@ from app.routers.artwork_authoring import router as artwork_authoring_router
 from app.routers.auth import router as auth_router
 from app.routers.book_studio import router as book_studio_router
 from app.routers.build_explorer import router as build_explorer_router
+from app.routers.production_studio import router as production_studio_router
 from app.routers.compiler import router as compiler_router
 from app.routers.creator import router as creator_router
 from app.routers.media import router as media_router
@@ -46,6 +47,7 @@ app.include_router(ai_router)
 app.include_router(animation_studio_router)
 app.include_router(auth_router)
 app.include_router(build_explorer_router)
+app.include_router(production_studio_router)
 app.include_router(compiler_router)
 app.include_router(creator_router)
 app.include_router(media_router)

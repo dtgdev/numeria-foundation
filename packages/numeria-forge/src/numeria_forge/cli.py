@@ -13,6 +13,7 @@ from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
 from numeria_forge.commands.permission import permission_app
+from numeria_forge.commands.production import production_app
 from numeria_forge.commands.project import project_app
 from numeria_forge.commands.reel import reel_app
 from numeria_forge.commands.user import user_app
@@ -96,6 +97,11 @@ app.add_typer(
     animation_app,
     name="animation",
     help="Author, preview, and export governed Animation Directions for a Reel (v0.84.0).",
+)
+app.add_typer(
+    production_app,
+    name="production",
+    help="Author a governed Production rooted at a Book, and check its Story/Artwork/Voice/Animation status (v0.85.0).",
 )
 
 

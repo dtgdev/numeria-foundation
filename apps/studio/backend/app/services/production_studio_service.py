@@ -1,0 +1,166 @@
+"""Backend for Production Studio (v0.85.0 -- "Production Foundation").
+
+Mirrors `animation_studio_service.py`'s own shape and reasoning: a
+`Production` entity's own authored fields are already fully visible
+client-side through the entity graph, so this module adds only what
+the client graph genuinely can't produce on its own -- authoring a new
+Production (id assignment + the formal `HAS_PRODUCTION` edge, reusing
+the exact same `numeria_forge.commands._workspace_shared` helpers
+`forge production create` itself calls) and resolving its Story/
+Artwork/Voice/Animation status via `numeria_forge.production.
+resolve_production()`. This module generates nothing and calls no AI
+provider -- it only reads Canon and calls existing resolvers, the same
+boundary `resolve_production()` itself documents.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from numeria_forge.commands._workspace_shared import (
+    next_entity_id,
+    next_relationship_id,
+    slugify,
+    write_entity,
+)
+from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.knowledge import CanonicalKnowledgeModel
+from numeria_forge.production import ProductionResolutionError, resolve_production
+
+from app.core import repository_root
+from app.models.production_studio import (
+    ProductionDiagnostic,
+    ProductionStageStatus,
+    ProductionStatus,
+    ProductionSummary,
+)
+
+REELS_BUCKET = "reels"
+
+
+class ProductionStudioBookNotFoundError(LookupError):
+    """`book_id` doesn't resolve to a `Book` entity."""
+
+
+class ProductionStudioProductionNotFoundError(LookupError):
+    """`production_id` doesn't resolve to a `Production` entity, or its
+    `book` pointer is broken."""
+
+
+def _knowledge_root() -> Path:
+    return repository_root() / "knowledge"
+
+
+def _reels_root() -> Path:
+    return repository_root() / "build" / REELS_BUCKET
+
+
+def _music_root() -> Path:
+    return repository_root() / "music"
+
+
+def _production_yaml(*, production_id: str, name: str, book_id: str) -> str:
+    data: dict = {
+        "id": production_id,
+        "name": name,
+        "type": "Production",
+        "status": "CANON",
+        "version": "1.0.0",
+        "slug": slugify(name),
+        "book": {"id": book_id},
+    }
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def _relationship_yaml(
+    *, rel_id: str, book_id: str, book_name: str, production_id: str, production_name: str
+) -> str:
+    data: dict = {
+        "id": rel_id,
+        "type": "HAS_PRODUCTION",
+        "status": "CANON",
+        "version": "1.0.0",
+        "source": {"id": book_id, "type": "Book", "name": book_name},
+        "target": {"id": production_id, "type": "Production", "name": production_name},
+    }
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def create_production(book_id: str, name: str | None) -> ProductionSummary:
+    knowledge_root = _knowledge_root()
+    canon = CanonLoader().load(knowledge_root)
+
+    book = canon.entities.get(book_id)
+    if book is None or book.type != "Book":
+        raise ProductionStudioBookNotFoundError(f"no Book found with id '{book_id}'")
+
+    book_name = str(book.get("title") or book.get("name") or book_id)
+    production_name = name or book_name
+
+    production_id = next_entity_id(knowledge_root, "Production")
+    production_slug = slugify(production_name)
+
+    write_entity(
+        knowledge_root,
+        collection="productions",
+        entity_id=production_id,
+        slug=production_slug,
+        yaml_body=_production_yaml(production_id=production_id, name=production_name, book_id=book_id),
+    )
+
+    rel_id = next_relationship_id(knowledge_root)
+    rel_slug = slugify(f"{book.get('slug') or book_id} has production {production_slug}")
+    write_entity(
+        knowledge_root,
+        collection="relationships",
+        entity_id=rel_id,
+        slug=rel_slug,
+        yaml_body=_relationship_yaml(
+            rel_id=rel_id, book_id=book_id, book_name=book_name,
+            production_id=production_id, production_name=production_name,
+        ),
+    )
+
+    return ProductionSummary(id=production_id, name=production_name, book_id=book_id)
+
+
+def get_production_status(production_id: str) -> ProductionStatus:
+    """Resolve `production_id`'s Story -> Artwork -> Voice -> Animation
+    Timeline. Read-only -- generates nothing, compiles nothing."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+
+    try:
+        resolved = resolve_production(
+            production_id,
+            query=model.query,
+            compiled_root=_reels_root(),
+            music_root=_music_root(),
+        )
+    except ProductionResolutionError as error:
+        raise ProductionStudioProductionNotFoundError(str(error)) from error
+
+    return ProductionStatus(
+        production_id=resolved.production_id,
+        book_id=resolved.book_id,
+        name=resolved.name,
+        stages=[
+            ProductionStageStatus(
+                name=stage.name,
+                state=stage.state.value,
+                diagnostics=[
+                    ProductionDiagnostic(severity=d.severity.value, code=d.code, message=d.message)
+                    for d in stage.diagnostics
+                ],
+            )
+            for stage in resolved.stages
+        ],
+        graph_diagnostics=[
+            ProductionDiagnostic(severity=d.severity.value, code=d.code, message=d.message)
+            for d in resolved.graph_diagnostics
+        ],
+        overall_ready=resolved.overall_ready,
+        overall_percent=resolved.overall_percent,
+    )

@@ -1,0 +1,10 @@
+id: NUM-PROD-000001
+name: The Adventures of Detective Derivative
+type: Production
+status: CANON
+version: 1.0.0
+slug: the-adventures-of-detective-derivative
+book:
+  id: NUM-BOOK-000001
+animation_direction:
+  id: NUM-ANIMDIR-000001

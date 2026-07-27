@@ -1,0 +1,258 @@
+"""`forge production` -- the v0.85.0 ("Production Foundation") CLI
+surface: author a governed `Production` rooted at an already-existing
+Book, then ask it what state it's in. Mirrors `forge animation`'s
+shape -- thin CLI wrapper, no business logic of its own beyond flag
+parsing, YAML authoring, and printing what `numeria_forge.production`
+already computed. The same "package does the work" convention every
+prior `forge <noun>` command follows.
+
+    forge production create  -- author a new Production rooted at a
+                                 Book + the formal HAS_PRODUCTION edge
+                                 (mirrors `forge animation create`'s
+                                 entity+edge authoring pattern)
+    forge production status  -- resolve_production(): the Story ->
+                                 Artwork -> Voice -> Animation Timeline,
+                                 each stage's state, and its underlying
+                                 diagnostics. Generates nothing --
+                                 "just visibility," per the release's
+                                 own scope.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+import yaml
+from rich.console import Console
+
+from numeria_forge.commands._shared import resolve_knowledge_root
+from numeria_forge.commands._workspace_shared import (
+    next_entity_id,
+    next_relationship_id,
+    slugify,
+    write_entity,
+)
+
+console = Console()
+
+production_app = typer.Typer(
+    help="Author a governed Production rooted at a Book, and check its Story/Artwork/Voice/Animation status.",
+    no_args_is_help=True,
+)
+
+PATH_HELP = (
+    "Foundation root (containing numeria.yaml), a directory containing "
+    "knowledge/, or a knowledge root itself. Defaults to the current "
+    "directory."
+)
+
+_STATE_LABEL = {
+    "not_started": "□ not started",
+    "in_progress": "⚠ in progress",
+    "ready": "✓ ready",
+}
+
+_STATE_COLOR = {
+    "not_started": "white",
+    "in_progress": "yellow",
+    "ready": "green",
+}
+
+
+def _knowledge_root(path: Path | None) -> Path:
+    target = path if path is not None else Path.cwd()
+    return resolve_knowledge_root(target)
+
+
+def _production_yaml(*, production_id: str, name: str, book_id: str) -> str:
+    data: dict = {
+        "id": production_id,
+        "name": name,
+        "type": "Production",
+        "status": "CANON",
+        "version": "1.0.0",
+        "slug": slugify(name),
+        "book": {"id": book_id},
+    }
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def _relationship_yaml(
+    *, rel_id: str, book_id: str, book_name: str, production_id: str, production_name: str
+) -> str:
+    data: dict = {
+        "id": rel_id,
+        "type": "HAS_PRODUCTION",
+        "status": "CANON",
+        "version": "1.0.0",
+        "source": {"id": book_id, "type": "Book", "name": book_name},
+        "target": {"id": production_id, "type": "Production", "name": production_name},
+    }
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+
+
+def _print_diagnostics(diagnostics) -> None:
+    for diagnostic in diagnostics:
+        color = {"error": "red", "warning": "yellow", "info": "cyan"}.get(
+            diagnostic.severity.value, "white"
+        )
+        console.print(
+            f"      [bold {color}]{diagnostic.severity.value}[/bold {color}] "
+            f"{diagnostic.code}: {diagnostic.message}"
+        )
+
+
+# --------------------------------------------------------------- create
+
+
+@production_app.command("create")
+def create_command(
+    book_id: str = typer.Argument(..., help="The Book this Production is producing, e.g. NUM-BOOK-000001."),
+    name: str = typer.Option(None, "--name", help="Display name; defaults to the Book's own title."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Author a brand-new `Production` rooted at `book_id` -- it
+    references the Book, nothing more, plus the formal
+    `HAS_PRODUCTION` edge. A second Production against the same Book
+    (a re-edit, a different episode cut) is never rejected -- the same
+    permissive "several derived things over one source" convention
+    `forge animation create` already established for
+    `HAS_ANIMATION_DIRECTION`."""
+
+    from numeria_forge.domain.canon.loader import CanonLoader
+
+    knowledge_root = _knowledge_root(path)
+    canon = CanonLoader().load(knowledge_root)
+
+    book = canon.entities.get(book_id)
+    if book is None or book.type != "Book":
+        console.print(f"[bold red]Error:[/bold red] no Book found with id '{book_id}'")
+        raise typer.Exit(code=1)
+
+    book_name = str(book.get("title") or book.get("name") or book_id)
+    production_name = name or book_name
+
+    production_id = next_entity_id(knowledge_root, "Production")
+    production_slug = slugify(production_name)
+
+    entity_path = write_entity(
+        knowledge_root,
+        collection="productions",
+        entity_id=production_id,
+        slug=production_slug,
+        yaml_body=_production_yaml(production_id=production_id, name=production_name, book_id=book_id),
+    )
+
+    rel_id = next_relationship_id(knowledge_root)
+    rel_slug = slugify(f"{book.get('slug') or book_id} has production {production_slug}")
+    write_entity(
+        knowledge_root,
+        collection="relationships",
+        entity_id=rel_id,
+        slug=rel_slug,
+        yaml_body=_relationship_yaml(
+            rel_id=rel_id, book_id=book_id, book_name=book_name,
+            production_id=production_id, production_name=production_name,
+        ),
+    )
+
+    if as_json:
+        console.print_json(data={"id": production_id, "book": book_id, "path": str(entity_path)})
+    else:
+        console.print(f"[bold green]Created[/bold green] {production_id} -- {production_name} -> {entity_path}")
+        console.print(f"Run [bold]forge production status {production_id}[/bold] to see its Timeline.")
+
+
+# --------------------------------------------------------------- status
+
+
+@production_app.command("status")
+def status_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    reels_root: Path = typer.Option(
+        None, "--reels-root",
+        help="Root containing <reel_id>/manifest.json, for the Animation stage. Defaults to <knowledge_root>/../build/reels.",
+    ),
+    music_root: Path = typer.Option(
+        None, "--music-root", help="Base directory for relative music paths. Defaults to <knowledge_root>/../music.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Resolve `production_id`'s Story -> Artwork -> Voice -> Animation
+    Timeline and print each stage's state plus its underlying
+    diagnostics. Read-only -- generates nothing, compiles nothing."""
+
+    from numeria_forge.diagnostics import Severity
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import ProductionResolutionError, resolve_production
+
+    knowledge_root = _knowledge_root(path)
+    default_reels_root = knowledge_root.parent / "build" / "reels"
+    default_music_root = knowledge_root.parent / "music"
+    reels_root_resolved = reels_root if reels_root is not None else default_reels_root
+    music_root_resolved = music_root if music_root is not None else default_music_root
+
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+
+    try:
+        resolved = resolve_production(
+            production_id,
+            query=model.query,
+            compiled_root=reels_root_resolved,
+            music_root=music_root_resolved,
+        )
+    except ProductionResolutionError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "production_id": resolved.production_id,
+                "book_id": resolved.book_id,
+                "name": resolved.name,
+                "overall_ready": resolved.overall_ready,
+                "overall_percent": resolved.overall_percent,
+                "stages": [
+                    {
+                        "name": stage.name,
+                        "state": stage.state.value,
+                        "diagnostics": [
+                            {"severity": d.severity.value, "code": d.code, "message": d.message}
+                            for d in stage.diagnostics
+                        ],
+                    }
+                    for stage in resolved.stages
+                ],
+                "graph_diagnostics": [
+                    {"severity": d.severity.value, "code": d.code, "message": d.message}
+                    for d in resolved.graph_diagnostics
+                ],
+            }
+        )
+        return
+
+    console.print(f"[bold]{resolved.name}[/bold]  ({resolved.production_id})")
+    if resolved.graph_diagnostics:
+        _print_diagnostics(resolved.graph_diagnostics)
+    console.print()
+
+    for index, stage in enumerate(resolved.stages):
+        color = _STATE_COLOR[stage.state.value]
+        label = _STATE_LABEL[stage.state.value]
+        console.print(f"  [bold {color}]{label}[/bold {color}]  {stage.name.capitalize()}")
+        if stage.diagnostics:
+            _print_diagnostics(stage.diagnostics)
+        if index < len(resolved.stages) - 1:
+            console.print("      ↓")
+
+    console.print()
+    overall_color = "green" if resolved.overall_ready else "yellow"
+    overall_label = "Ready" if resolved.overall_ready else "Not Ready"
+    console.print(
+        f"[bold]Overall:[/bold] {resolved.overall_percent}% -- "
+        f"[bold {overall_color}]{overall_label}[/bold {overall_color}]"
+    )
