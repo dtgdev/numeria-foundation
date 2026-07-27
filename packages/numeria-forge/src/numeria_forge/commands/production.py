@@ -374,8 +374,21 @@ def _job_dict(job) -> dict:
     }
 
 
-def _print_job(job) -> None:
-    color = _STATE_COLOR.get(job.status.value, "white")
+_JOB_STATE_COLOR = {
+    "queued": "white",
+    "claimed": "cyan",
+    "running": "cyan",
+    "succeeded": "green",
+    "failed": "red",
+    "blocked": "yellow",
+    "superseded": "yellow",
+    "cancelled": "white",
+    "retry-scheduled": "yellow",
+}
+
+
+def _print_job(job, *, show_processing: bool = False) -> None:
+    color = _JOB_STATE_COLOR.get(job.status.value, "white")
     console.print(f"[bold]{job.job_id}[/bold]  [bold {color}]{job.status.value}[/bold {color}]")
     console.print(f"  Production: {job.production_id}")
     console.print(f"  Action:     {job.action_id} -- {job.action_label}")
@@ -383,6 +396,30 @@ def _print_job(job) -> None:
     console.print(f"  Approved by {job.approval.approved_by} at {job.approval.approved_at}")
     if job.idempotency_key:
         console.print(f"  Idempotency key: {job.idempotency_key}")
+    if show_processing:
+        console.print(f"  Attempts:   {job.attempt_count}")
+        if job.claimed_by:
+            console.print(f"  Claimed by: {job.claimed_by} at {job.claimed_at} (lease expires {job.lease_expires_at})")
+
+
+def _print_attempts(op_root, job_id: str) -> None:
+    from numeria_forge.production import list_attempts
+
+    attempts = list_attempts(op_root, job_id)
+    if not attempts:
+        return
+    console.print("  Attempt history:")
+    for attempt in attempts:
+        color = {"running": "cyan", "succeeded": "green", "failed": "red"}.get(attempt.status.value, "white")
+        outcome = (attempt.result or {}).get("outcome") if attempt.result else None
+        message = (attempt.result or {}).get("message") if attempt.result else attempt.error_message
+        suffix = f" ({outcome})" if outcome else ""
+        console.print(
+            f"    #{attempt.attempt_number} [bold {color}]{attempt.status.value}[/bold {color}]{suffix}"
+            f"  {attempt.started_at} -> {attempt.finished_at or '...'}"
+        )
+        if message:
+            console.print(f"        {message}")
 
 
 @production_app.command("execute")
@@ -469,7 +506,8 @@ def jobs_command(
         return
 
     for job in jobs:
-        _print_job(job)
+        _print_job(job, show_processing=True)
+        _print_attempts(op_root, job.job_id)
         console.print()
 
 
@@ -492,9 +530,25 @@ def job_command(
         raise typer.Exit(code=1)
 
     if as_json:
-        console.print_json(data=_job_dict(job))
+        data = _job_dict(job)
+        from numeria_forge.production import list_attempts
+
+        data["attempts"] = [
+            {
+                "attempt_number": attempt.attempt_number,
+                "status": attempt.status.value,
+                "started_at": attempt.started_at,
+                "finished_at": attempt.finished_at,
+                "error_code": attempt.error_code,
+                "error_message": attempt.error_message,
+                "result": attempt.result,
+            }
+            for attempt in list_attempts(op_root, job.job_id)
+        ]
+        console.print_json(data=data)
     else:
-        _print_job(job)
+        _print_job(job, show_processing=True)
+        _print_attempts(op_root, job.job_id)
 
 
 @production_app.command("cancel")
@@ -524,3 +578,120 @@ def cancel_command(
         console.print_json(data=_job_dict(job))
     else:
         _print_job(job)
+
+
+# --------------------------------------------------------------- worker
+
+worker_app = typer.Typer(
+    help=(
+        "Standalone worker process (v0.88.0, \"Job Processing\"): claim queued "
+        "ProductionJobs, revalidate them against a freshly re-resolved and "
+        "re-planned Production, and run a normalized placeholder execution. "
+        "No real animation/artwork/voice/publishing handlers exist yet -- "
+        "that's the following release."
+    ),
+    no_args_is_help=True,
+)
+production_app.add_typer(worker_app, name="worker")
+
+
+@worker_app.command("run")
+def worker_run_command(
+    production_id: str = typer.Option(
+        None, "--production-id", help="Scope this worker to one Production's own queue. Defaults to draining every Production's queue."
+    ),
+    worker_id: str = typer.Option(None, "--worker-id", help="Identifier recorded on every claim this worker wins. Defaults to a generated id."),
+    lease_seconds: float = typer.Option(300.0, "--lease-seconds", help="How long a claim is held before recover_abandoned_claims() treats it as abandoned."),
+    poll_interval: float = typer.Option(2.0, "--poll-interval", help="Seconds to sleep between polls when the queue is empty. Never sleeps right after processing a job."),
+    once: bool = typer.Option(False, "--once", help="Process at most one job, then exit -- equivalent to --max-iterations 1."),
+    max_iterations: int = typer.Option(None, "--max-iterations", help="Bound the loop to N poll attempts, then exit. Unset runs until killed. Ignored if --once is set."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    reels_root: Path = typer.Option(None, "--reels-root", help="See `forge production status --reels-root`."),
+    music_root: Path = typer.Option(None, "--music-root", help="See `forge production status --music-root`."),
+    as_json: bool = typer.Option(False, "--json", help="Emit each processed job as one JSON object per line, instead of the human-readable form."),
+) -> None:
+    """Run the worker loop: recover any abandoned claims, atomically claim
+    the oldest queued job (`os.O_CREAT | os.O_EXCL`, so two workers can
+    never win the same job), then re-resolve and re-plan the Production
+    fresh before ever letting the job run -- the single rule this whole
+    release is built around. A job whose action has since become blocked
+    or fallen out of the plan entirely is marked BLOCKED or SUPERSEDED
+    instead of running. Prints one line per job actually processed;
+    silent while polling an empty queue."""
+
+    import uuid as _uuid
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import run_worker_loop
+
+    knowledge_root = _knowledge_root(path)
+    default_reels_root = knowledge_root.parent / "build" / "reels"
+    default_music_root = knowledge_root.parent / "music"
+    reels_root_resolved = reels_root if reels_root is not None else default_reels_root
+    music_root_resolved = music_root if music_root is not None else default_music_root
+    op_root = _operational_root(knowledge_root)
+    resolved_worker_id = worker_id or f"worker-{_uuid.uuid4().hex[:8]}"
+    resolved_max_iterations = 1 if once else max_iterations
+
+    def _query_factory():
+        # Rebuilt fresh on every call -- never cached across jobs or
+        # across a claim/run boundary. This is what lets
+        # revalidate_and_run() genuinely re-read the Canon as it
+        # stands right now rather than as it stood at claim time.
+        return CanonicalKnowledgeModel.build_from_root(knowledge_root).query
+
+    def _on_result(job) -> None:
+        if job is None:
+            return
+        if as_json:
+            console.print_json(data=_job_dict(job))
+        else:
+            _print_job(job, show_processing=True)
+            console.print()
+
+    processed = run_worker_loop(
+        op_root,
+        worker_id=resolved_worker_id,
+        query_factory=_query_factory,
+        compiled_root=reels_root_resolved,
+        music_root=music_root_resolved,
+        lease_seconds=lease_seconds,
+        poll_interval_seconds=poll_interval,
+        max_iterations=resolved_max_iterations,
+        production_id=production_id,
+        on_result=_on_result,
+    )
+
+    if not as_json:
+        console.print(f"[bold]Processed {processed} job(s).[/bold]")
+
+
+@worker_app.command("recover")
+def worker_recover_command(
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the recovered jobs as JSON."),
+) -> None:
+    """Scan every CLAIMED job and return any whose lease has expired back
+    to QUEUED, clearing its stale claim marker. Every `worker run` poll
+    already does this automatically before attempting a new claim; this
+    command exists to run recovery on demand -- e.g. after a worker
+    process is known to have crashed, without waiting for another
+    worker's next poll."""
+
+    from numeria_forge.production import recover_abandoned_claims
+
+    knowledge_root = _knowledge_root(path)
+    op_root = _operational_root(knowledge_root)
+    recovered = recover_abandoned_claims(op_root)
+
+    if as_json:
+        console.print_json(data=[_job_dict(job) for job in recovered])
+        return
+
+    if not recovered:
+        console.print("No abandoned claims found.")
+        return
+
+    console.print(f"[bold yellow]Recovered {len(recovered)} abandoned claim(s):[/bold yellow]")
+    for job in recovered:
+        console.print(f"  {job.job_id} -- back to queued")

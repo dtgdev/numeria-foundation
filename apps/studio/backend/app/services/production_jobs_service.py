@@ -20,12 +20,13 @@ from numeria_forge.knowledge import CanonicalKnowledgeModel
 from numeria_forge.production import cancel_job as _cancel_job
 from numeria_forge.production import create_job as _create_job
 from numeria_forge.production import get_job as _get_job
+from numeria_forge.production import list_attempts as _list_attempts
 from numeria_forge.production import list_jobs as _list_jobs
 from numeria_forge.production import operational_root as _operational_root
 from numeria_forge.production.errors import ErrorCode, ProductionJobError
 
 from app.core import repository_root
-from app.models.production_jobs import ProductionJobResponse
+from app.models.production_jobs import ProductionJobAttemptResponse, ProductionJobResponse
 
 _DEFAULT_APPROVER = "studio-user"
 
@@ -63,7 +64,26 @@ def _op_root():
     return _operational_root(repository_root())
 
 
+def _to_attempt_response(attempt) -> ProductionJobAttemptResponse:
+    return ProductionJobAttemptResponse(
+        attempt_id=attempt.attempt_id,
+        attempt_number=attempt.attempt_number,
+        status=attempt.status.value,
+        started_at=attempt.started_at,
+        finished_at=attempt.finished_at,
+        error_code=attempt.error_code,
+        error_message=attempt.error_message,
+        result=attempt.result,
+    )
+
+
 def _to_response(job) -> ProductionJobResponse:
+    # v0.88.0: attempt history is fetched alongside every job response
+    # (jobs and job detail alike) so the Studio can show worker
+    # processing history without a second endpoint -- list_attempts()
+    # is a cheap glob over `var/production-jobs/attempts/`, not a
+    # second source of truth to keep in sync.
+    attempts = _list_attempts(_op_root(), job.job_id)
     return ProductionJobResponse(
         job_id=job.job_id,
         production_id=job.production_id,
@@ -77,6 +97,11 @@ def _to_response(job) -> ProductionJobResponse:
         reason=job.reason,
         created_at=job.created_at,
         updated_at=job.updated_at,
+        claimed_by=job.claimed_by,
+        claimed_at=job.claimed_at,
+        lease_expires_at=job.lease_expires_at,
+        attempt_count=job.attempt_count,
+        attempts=[_to_attempt_response(attempt) for attempt in attempts],
     )
 
 

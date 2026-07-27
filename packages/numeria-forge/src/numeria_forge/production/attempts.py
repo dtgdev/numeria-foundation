@@ -16,6 +16,12 @@ shape `jobs.py` itself takes for `ProductionJob`.
 Storage mirrors `jobs.py`'s own convention: one JSON file per attempt,
 under `<operational_root>/attempts/`, named `<job_id>--<attempt_number>.json`
 so every attempt for a given job sorts and globs together.
+
+v0.88.0 -- "Job Processing" -- is the first release that actually
+writes one: `worker.revalidate_and_run()` records a `RUNNING` attempt
+before revalidating, then updates it to its terminal outcome
+(`SUCCEEDED`, always, in this release -- see `result`'s own note
+below) with a normalized `result` payload.
 """
 
 from __future__ import annotations
@@ -43,6 +49,15 @@ class ProductionJobAttempt:
     finished_at: str | None
     error_code: str | None
     error_message: str | None
+    #: v0.88.0 -- a normalized, structured outcome payload, always
+    #: `{"placeholder": True, "outcome": ..., "message": ...}` in this
+    #: release -- no real animation/artwork/voice/publishing handler
+    #: exists yet (deferred to the release that wires them in), so
+    #: every attempt's `result` says exactly that, tagged unmistakably
+    #: as a placeholder rather than real work. Additive field with a
+    #: default so this stays backward compatible with the (empty, in
+    #: practice -- nothing wrote one before v0.88.0) v0.87.0 schema.
+    result: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -54,6 +69,7 @@ class ProductionJobAttempt:
             "finished_at": self.finished_at,
             "error_code": self.error_code,
             "error_message": self.error_message,
+            "result": self.result,
         }
 
     @staticmethod
@@ -67,6 +83,7 @@ class ProductionJobAttempt:
             finished_at=data.get("finished_at"),
             error_code=data.get("error_code"),
             error_message=data.get("error_message"),
+            result=data.get("result"),
         )
 
 

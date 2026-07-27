@@ -117,6 +117,19 @@ class ProductionJob:
     reason: str
     created_at: str
     updated_at: str
+    #: v0.88.0 -- "Job Processing": set by `worker.claim_next_job()`,
+    #: cleared by `worker.recover_abandoned_claims()` when the lease
+    #: expires. All three default to `None` so every job this release
+    #: loads that predates them (there are none in practice -- v0.87.0
+    #: jobs were disposable local test data, never committed) still
+    #: round-trips through `from_dict()` without error.
+    claimed_by: str | None = None
+    claimed_at: str | None = None
+    lease_expires_at: str | None = None
+    #: How many `ProductionJobAttempt` records exist for this job --
+    #: denormalized here for cheap access without listing attempts;
+    #: `attempts.list_attempts()` remains the source of truth.
+    attempt_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -130,6 +143,10 @@ class ProductionJob:
             "reason": self.reason,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
+            "claimed_by": self.claimed_by,
+            "claimed_at": self.claimed_at,
+            "lease_expires_at": self.lease_expires_at,
+            "attempt_count": self.attempt_count,
         }
 
     @staticmethod
@@ -145,6 +162,10 @@ class ProductionJob:
             reason=str(data.get("reason", "")),
             created_at=str(data["created_at"]),
             updated_at=str(data["updated_at"]),
+            claimed_by=data.get("claimed_by"),
+            claimed_at=data.get("claimed_at"),
+            lease_expires_at=data.get("lease_expires_at"),
+            attempt_count=int(data.get("attempt_count", 0)),
         )
 
 
@@ -166,7 +187,11 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _write_job(op_root: Path, job: ProductionJob) -> None:
+def write_job(op_root: Path, job: ProductionJob) -> None:
+    """Public as of v0.88.0 -- `worker.py` needs to persist claim/
+    lease/running/terminal transitions using the exact same writer
+    `create_job()`/`cancel_job()` already use, rather than a second,
+    possibly-divergent write path."""
     _jobs_dir(op_root).mkdir(parents=True, exist_ok=True)
     _job_path(op_root, job.job_id).write_text(
         json.dumps(job.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -180,7 +205,20 @@ def get_job(op_root: Path, job_id: str) -> ProductionJob | None:
     return ProductionJob.from_dict(json.loads(path.read_text(encoding="utf-8")))
 
 
-def list_jobs(op_root: Path, production_id: str | None = None) -> tuple[ProductionJob, ...]:
+def list_jobs(
+    op_root: Path,
+    production_id: str | None = None,
+    status: JobStatus | None = None,
+) -> tuple[ProductionJob, ...]:
+    """The durable queue's own ordering *is* this function's sort:
+    stable FIFO by `(created_at, job_id)` -- not a separate queue
+    index. A second index file would be a second source of truth that
+    could drift from the job records themselves; sorting the records'
+    own `created_at` is durable by construction (fully reconstructable
+    after any restart) without that risk. `job_id` is a tiebreaker for
+    the (practically unreachable, but not impossible) case of two jobs
+    sharing a microsecond-resolution timestamp."""
+
     jobs_dir = _jobs_dir(op_root)
     if not jobs_dir.is_dir():
         return ()
@@ -190,7 +228,9 @@ def list_jobs(op_root: Path, production_id: str | None = None) -> tuple[Producti
     ]
     if production_id is not None:
         jobs = [job for job in jobs if job.production_id == production_id]
-    return tuple(sorted(jobs, key=lambda job: job.created_at))
+    if status is not None:
+        jobs = [job for job in jobs if job.status == status]
+    return tuple(sorted(jobs, key=lambda job: (job.created_at, job.job_id)))
 
 
 def _find_duplicate(
@@ -268,7 +308,7 @@ def create_job(
         created_at=now,
         updated_at=now,
     )
-    _write_job(operational_root, job)
+    write_job(operational_root, job)
     return job
 
 
@@ -293,5 +333,5 @@ def cancel_job(op_root: Path, job_id: str) -> ProductionJob:
         created_at=job.created_at,
         updated_at=_now(),
     )
-    _write_job(op_root, updated)
+    write_job(op_root, updated)
     return updated

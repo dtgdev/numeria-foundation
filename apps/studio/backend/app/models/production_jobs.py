@@ -1,8 +1,15 @@
 """Request/response models for the Production Job API (v0.87.0 --
-"Production Job Foundation"). Lives under `/api/productions/...` and
-`/api/production-jobs/...` -- a distinct resource namespace from
-`/api/production-studio/...` (status/plan), matching the release's
-own explicit API paths.
+"Production Job Foundation"; extended in v0.88.0 -- "Job Processing").
+Lives under `/api/productions/...` and `/api/production-jobs/...` -- a
+distinct resource namespace from `/api/production-studio/...`
+(status/plan), matching the release's own explicit API paths.
+
+No new HTTP endpoints in v0.88.0 -- the worker is a standalone process
+(`forge production worker run`), not something the Studio triggers
+over HTTP. This release only extends the existing job response shape
+so the Studio can *observe* what the worker already did: the
+claim/lease fields a claimed-or-later job now carries, and the
+attempt history a processed job has accumulated.
 """
 
 from __future__ import annotations
@@ -15,6 +22,17 @@ class ProductionJobCreateRequest(BaseModel):
     idempotency_key: str | None = None
     approved_by: str | None = None
     note: str | None = None
+
+
+class ProductionJobAttemptResponse(BaseModel):
+    attempt_id: str
+    attempt_number: int
+    status: str
+    started_at: str
+    finished_at: str | None
+    error_code: str | None
+    error_message: str | None
+    result: dict | None
 
 
 class ProductionJobResponse(BaseModel):
@@ -30,3 +48,8 @@ class ProductionJobResponse(BaseModel):
     reason: str
     created_at: str
     updated_at: str
+    claimed_by: str | None
+    claimed_at: str | None
+    lease_expires_at: str | None
+    attempt_count: int
+    attempts: list[ProductionJobAttemptResponse]

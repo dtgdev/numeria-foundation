@@ -24,6 +24,12 @@ class ErrorCode(str, Enum):
     DUPLICATE_REQUEST = "production.job.duplicate-request"
     JOB_NOT_FOUND = "production.job.not-found"
     JOB_ALREADY_TERMINAL = "production.job.already-terminal"
+    #: v0.88.0 -- "Job Processing": the placeholder execution itself
+    #: is designed to never raise, but `worker.revalidate_and_run()`
+    #: still guards the call and records this code if it ever does --
+    #: the attempt schema must be able to represent a real failure
+    #: even though this release's own placeholder never produces one.
+    EXECUTION_ERROR = "production.job.execution-error"
 
 
 class ProductionJobError(Exception):

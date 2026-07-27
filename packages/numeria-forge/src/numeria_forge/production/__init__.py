@@ -1,6 +1,6 @@
 """`numeria_forge.production` -- Production Foundation (v0.85.0),
 Producer Planning Foundation (v0.86.0), and Production Job Foundation
-(v0.87.0).
+(v0.87.0), and Job Processing (v0.88.0).
 
 A `Production` is the root object a creator actually thinks in terms
 of ("I'm making Book 3"), rolling up the already-existing Story
@@ -11,10 +11,16 @@ that same status board and calculates the valid next actions --
 deterministically, never from an LLM. `create_job()` (v0.87.0)
 establishes the execution domain model on top of that plan -- a
 `ProductionJob` durably records that an available action was
-requested and approved, but this release runs no worker and executes
-nothing. See docs/architecture/PRODUCTION_FOUNDATION.md,
-docs/architecture/PRODUCER_PLANNING_FOUNDATION.md, and
-docs/architecture/PRODUCTION_JOB_FOUNDATION.md.
+requested and approved. `worker.process_one()`/`run_worker_loop()`
+(v0.88.0) claim and process those jobs -- atomically, with leases and
+abandoned-claim recovery -- always re-resolving and re-planning the
+Production fresh immediately before a job runs, so a stale or
+duplicate action can never execute. Still no real animation/artwork/
+voice/publishing handler -- only a normalized placeholder result; that
+comes next. See docs/architecture/PRODUCTION_FOUNDATION.md,
+docs/architecture/PRODUCER_PLANNING_FOUNDATION.md,
+docs/architecture/PRODUCTION_JOB_FOUNDATION.md, and
+docs/architecture/PRODUCTION_JOB_PROCESSING.md.
 """
 
 from numeria_forge.production.models import (
@@ -54,6 +60,15 @@ from numeria_forge.production.jobs import (
     get_job,
     list_jobs,
     operational_root,
+    write_job,
+)
+from numeria_forge.production.worker import (
+    claim_next_job,
+    execute_placeholder,
+    process_one,
+    recover_abandoned_claims,
+    revalidate_and_run,
+    run_worker_loop,
 )
 
 __all__ = [
@@ -75,7 +90,9 @@ __all__ = [
     "StageState",
     "build_plan",
     "cancel_job",
+    "claim_next_job",
     "create_job",
+    "execute_placeholder",
     "get_action",
     "get_job",
     "is_registered",
@@ -83,7 +100,12 @@ __all__ = [
     "list_jobs",
     "operational_root",
     "plan_production",
+    "process_one",
+    "recover_abandoned_claims",
     "registered_action_ids",
     "resolve_production",
+    "revalidate_and_run",
+    "run_worker_loop",
     "save_attempt",
+    "write_job",
 ]
