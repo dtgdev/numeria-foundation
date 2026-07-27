@@ -8,6 +8,14 @@ artwork`'s and `numeria_forge.voice`'s own `__init__.py` shape.
 
 from __future__ import annotations
 
+from numeria_forge.permissions.membership import (
+    MembershipChange,
+    MembershipError,
+    add_member,
+    change_role,
+    remove_member,
+    transfer_ownership,
+)
 from numeria_forge.permissions.roles import CAPABILITIES, ROLES
 from numeria_forge.permissions.service import (
     PermissionDenied,
@@ -22,9 +30,15 @@ __all__ = [
     "CAPABILITIES",
     "ROLES",
     "PermissionDenied",
+    "MembershipChange",
+    "MembershipError",
     "active_membership",
+    "add_member",
     "can",
+    "change_role",
+    "remove_member",
     "require",
     "resolve_user",
     "role_for",
+    "transfer_ownership",
 ]

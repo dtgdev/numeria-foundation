@@ -110,3 +110,59 @@
   color: var(--numeria-text-muted);
   font-size: var(--numeria-font-size-xs);
 }
+
+/* v0.82.0 -- "Permissions Studio". MembersPanel -- add/change-role/
+   remove/transfer-ownership, plus a per-member capability preview. */
+
+.workspace-members-toolbar {
+  display: flex;
+  gap: var(--numeria-space-2);
+}
+
+.workspace-members-list li.workspace-members-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--numeria-space-2);
+}
+
+.workspace-members-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.workspace-members-role-select {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.workspace-members-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-1);
+}
+
+.workspace-members-revoked,
+.workspace-members-check {
+  margin-top: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.workspace-members-revoked summary,
+.workspace-members-check summary {
+  cursor: pointer;
+  color: var(--numeria-text-muted);
+}
+
+.workspace-members-check-form {
+  display: flex;
+  gap: var(--numeria-space-2);
+  align-items: center;
+  margin: var(--numeria-space-2) 0;
+}
+
+.workspace-members-check-form .numeria-text-input {
+  flex: 1;
+}

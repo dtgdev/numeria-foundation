@@ -10,6 +10,7 @@ from app.routers.compiler import router as compiler_router
 from app.routers.creator import router as creator_router
 from app.routers.media import router as media_router
 from app.routers.voice_authoring import router as voice_authoring_router
+from app.routers.workspace_members import router as workspace_members_router
 from app.routers.workspace_studio import router as workspace_studio_router
 from app.routers.world_creator import router as world_creator_router
 
@@ -48,6 +49,7 @@ app.include_router(voice_authoring_router)
 app.include_router(artwork_authoring_router)
 app.include_router(book_studio_router)
 app.include_router(workspace_studio_router)
+app.include_router(workspace_members_router)
 app.include_router(world_creator_router)
 
 

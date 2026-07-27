@@ -45,7 +45,12 @@ from numeria_forge.commands._workspace_shared import (
     write_entity,
 )
 from numeria_forge.domain.canon.loader import CanonLoader
-from numeria_forge.permissions import PermissionDenied, resolve_user, require
+from numeria_forge.permissions import (
+    MembershipError,
+    add_member,
+    change_role,
+    remove_member,
+)
 from numeria_forge.permissions.roles import ROLES
 
 console = Console()
@@ -217,62 +222,21 @@ def list_command(
 
 
 # ----------------------------------------------------------------------
-# v0.81.0 -- "Permission Foundation"
+# v0.81.0 -- "Permission Foundation" / v0.82.0 -- "Permissions Studio"
 # ----------------------------------------------------------------------
+#
+# Every mutation below delegates to `numeria_forge.permissions`
+# (`add_member`/`change_role`/`remove_member`) rather than carrying
+# the bootstrap rule, ownership-transfer gating, and final-owner
+# protection inline -- v0.82.0 added a second caller (Studio's
+# `/api/workspaces/{id}/members` endpoints) for this exact same
+# mutation logic, and duplicating it there would have been the same
+# "scattered rule" mistake the v0.81.0 evaluator itself was built to
+# avoid, just moved up a layer. See `permissions/membership.py`'s own
+# module docstring.
 
 
-def _active_memberships(canon, workspace_id: str) -> list:
-    return [
-        membership
-        for membership in canon.by_type("WorkspaceMembership")
-        if membership.get("workspace") == workspace_id
-        and membership.get("membership_status") == "active"
-    ]
-
-
-def _active_owner_count(canon, workspace_id: str) -> int:
-    return sum(
-        1 for membership in _active_memberships(canon, workspace_id)
-        if membership.get("role") == "owner"
-    )
-
-
-def _membership_for(canon, workspace_id: str, user_id: str):
-    for membership in _active_memberships(canon, workspace_id):
-        if membership.get("user") == user_id:
-            return membership
-    return None
-
-
-def _is_sole_active_owner(canon, workspace_id: str, user_id: str) -> bool:
-    membership = _membership_for(canon, workspace_id, user_id)
-    return (
-        membership is not None
-        and membership.get("role") == "owner"
-        and _active_owner_count(canon, workspace_id) <= 1
-    )
-
-
-def _membership_yaml(
-    *, entity_id: str, name: str, slug: str, user_id: str, workspace_id: str, role: str
-) -> str:
-    data: dict = {
-        "id": entity_id,
-        "name": name,
-        "type": "WorkspaceMembership",
-        "status": "CANON",
-        "version": "1.0.0",
-        "slug": slug,
-        "user": user_id,
-        "workspace": workspace_id,
-        "role": role,
-        "membership_status": "active",
-    }
-
-    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
-
-
-def _deny(error: PermissionDenied) -> None:
+def _deny(error: MembershipError) -> None:
     console.print(f"[bold red]Denied:[/bold red] {error.message} ({error.code})")
     raise typer.Exit(code=1)
 
@@ -368,84 +332,28 @@ def member_add_command(
     hold the `members.manage` capability (Owner or Administrator).
     """
 
-    if role not in ROLES:
-        console.print(
-            f"[bold red]Error:[/bold red] '{role}' is not one of: {', '.join(ROLES)}"
-        )
-        raise typer.Exit(code=1)
-
     knowledge_root = _knowledge_root(path)
-    canon = CanonLoader().load(knowledge_root)
 
-    if workspace not in {entity.id for entity in canon.by_type("Workspace")}:
-        console.print(
-            f"[bold red]Error:[/bold red] no Workspace found with id '{workspace}'"
+    try:
+        change = add_member(
+            knowledge_root, workspace_id=workspace, user=user, role=role, actor=as_user,
         )
+    except MembershipError as error:
+        if error.code.startswith("permissions.denied."):
+            _deny(error)  # type: ignore[arg-type]
+        console.print(f"[bold red]Error:[/bold red] {error.message}")
         raise typer.Exit(code=1)
-
-    target_user = resolve_user(canon, user)
-
-    if target_user is None:
-        console.print(f"[bold red]Error:[/bold red] no User found matching '{user}'")
-        raise typer.Exit(code=1)
-
-    existing_members = _active_memberships(canon, workspace)
-
-    if existing_members:
-        if not as_user:
-            console.print(
-                "[bold red]Error:[/bold red] --as-user is required -- this "
-                "Workspace already has members."
-            )
-            raise typer.Exit(code=1)
-
-        try:
-            require(canon, as_user, "members.manage", workspace_id=workspace)
-        except PermissionDenied as error:
-            _deny(error)
-    elif role != "owner":
-        console.print(
-            "[bold red]Error:[/bold red] this Workspace has no members yet -- "
-            "its first member must be --role owner."
-        )
-        raise typer.Exit(code=1)
-
-    if _membership_for(canon, workspace, target_user.id) is not None:
-        console.print(
-            f"[bold yellow]Already a member:[/bold yellow] '{user}' is already "
-            f"an active member of '{workspace}'"
-        )
-        raise typer.Exit(code=1)
-
-    entity_id = next_entity_id(knowledge_root, "WorkspaceMembership")
-    slug = slugify(f"{target_user.get('slug') or target_user.id} {role} of {workspace}")
-    name = f"{target_user.get('display_name') or target_user.id} -- {role} of {workspace}"
-
-    body = _membership_yaml(
-        entity_id=entity_id,
-        name=name,
-        slug=slug,
-        user_id=target_user.id,
-        workspace_id=workspace,
-        role=role,
-    )
-
-    entity_path = write_entity(
-        knowledge_root,
-        collection="memberships",
-        entity_id=entity_id,
-        slug=slug,
-        yaml_body=body,
-    )
 
     if as_json:
         console.print(
-            json.dumps({"id": entity_id, "user": target_user.id, "workspace": workspace, "role": role})
+            json.dumps(
+                {"id": change.membership_id, "user": change.user_id, "workspace": workspace, "role": role}
+            )
         )
     else:
         console.print(
-            f"[bold green]Added[/bold green] {target_user.id} as {role} of "
-            f"{workspace} -> {entity_path}"
+            f"[bold green]Added[/bold green] {change.user_id} as {role} of "
+            f"{workspace} -> {change.path}"
         )
 
 
@@ -470,65 +378,28 @@ def member_role_command(
     the Workspace without one.
     """
 
-    if new_role not in ROLES:
-        console.print(
-            f"[bold red]Error:[/bold red] '{new_role}' is not one of: {', '.join(ROLES)}"
-        )
-        raise typer.Exit(code=1)
-
     knowledge_root = _knowledge_root(path)
-    canon = CanonLoader().load(knowledge_root)
-
-    target_user = resolve_user(canon, user)
-
-    if target_user is None:
-        console.print(f"[bold red]Error:[/bold red] no User found matching '{user}'")
-        raise typer.Exit(code=1)
-
-    membership = _membership_for(canon, workspace, target_user.id)
-
-    if membership is None:
-        console.print(
-            f"[bold red]Error:[/bold red] '{user}' is not an active member of "
-            f"'{workspace}'"
-        )
-        raise typer.Exit(code=1)
-
-    is_ownership_change = new_role == "owner" or membership.get("role") == "owner"
-    action = "workspace.owner.change" if is_ownership_change else "members.manage"
 
     try:
-        require(canon, as_user, action, workspace_id=workspace)
-    except PermissionDenied as error:
-        _deny(error)
-
-    if membership.get("role") == "owner" and new_role != "owner":
-        if _is_sole_active_owner(canon, workspace, target_user.id):
-            console.print(
-                "[bold red]Error:[/bold red] cannot demote the final active "
-                f"Owner of '{workspace}' -- transfer ownership to someone "
-                "else first."
-            )
-            raise typer.Exit(code=1)
-
-    body = _membership_yaml(
-        entity_id=membership.id,
-        name=str(membership.get("name") or membership.id),
-        slug=str(membership.get("slug") or slugify(membership.id)),
-        user_id=target_user.id,
-        workspace_id=workspace,
-        role=new_role,
-    )
-    membership.source_path.write_text(body, encoding="utf-8")
+        change = change_role(
+            knowledge_root, workspace_id=workspace, user=user, new_role=new_role, actor=as_user,
+        )
+    except MembershipError as error:
+        if error.code.startswith("permissions.denied."):
+            _deny(error)  # type: ignore[arg-type]
+        console.print(f"[bold red]Error:[/bold red] {error.message}")
+        raise typer.Exit(code=1)
 
     if as_json:
         console.print(
-            json.dumps({"id": membership.id, "user": target_user.id, "workspace": workspace, "role": new_role})
+            json.dumps(
+                {"id": change.membership_id, "user": change.user_id, "workspace": workspace, "role": new_role}
+            )
         )
     else:
         console.print(
-            f"[bold green]Updated[/bold green] {membership.id}: "
-            f"{target_user.id} is now {new_role} of {workspace}"
+            f"[bold green]Updated[/bold green] {change.membership_id}: "
+            f"{change.user_id} is now {new_role} of {workspace}"
         )
 
 
@@ -549,55 +420,22 @@ def member_remove_command(
     """
 
     knowledge_root = _knowledge_root(path)
-    canon = CanonLoader().load(knowledge_root)
-
-    target_user = resolve_user(canon, user)
-
-    if target_user is None:
-        console.print(f"[bold red]Error:[/bold red] no User found matching '{user}'")
-        raise typer.Exit(code=1)
-
-    membership = _membership_for(canon, workspace, target_user.id)
-
-    if membership is None:
-        console.print(
-            f"[bold red]Error:[/bold red] '{user}' is not an active member of "
-            f"'{workspace}'"
-        )
-        raise typer.Exit(code=1)
 
     try:
-        require(canon, as_user, "members.manage", workspace_id=workspace)
-    except PermissionDenied as error:
-        _deny(error)
-
-    if _is_sole_active_owner(canon, workspace, target_user.id):
-        console.print(
-            "[bold red]Error:[/bold red] cannot remove the final active "
-            f"Owner of '{workspace}' -- transfer ownership to someone else "
-            "first."
+        change = remove_member(
+            knowledge_root, workspace_id=workspace, user=user, actor=as_user,
         )
+    except MembershipError as error:
+        if error.code.startswith("permissions.denied."):
+            _deny(error)  # type: ignore[arg-type]
+        console.print(f"[bold red]Error:[/bold red] {error.message}")
         raise typer.Exit(code=1)
 
-    body = _membership_yaml(
-        entity_id=membership.id,
-        name=str(membership.get("name") or membership.id),
-        slug=str(membership.get("slug") or slugify(membership.id)),
-        user_id=target_user.id,
-        workspace_id=workspace,
-        role=str(membership.get("role")),
-    )
-    # Rewrite with membership_status: revoked rather than reusing
-    # `_membership_yaml`'s always-active output.
-    data = yaml.safe_load(body)
-    data["membership_status"] = "revoked"
-    membership.source_path.write_text(
-        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
-    )
-
     if as_json:
-        console.print(json.dumps({"id": membership.id, "user": target_user.id, "workspace": workspace, "removed": True}))
+        console.print(
+            json.dumps({"id": change.membership_id, "user": change.user_id, "workspace": workspace, "removed": True})
+        )
     else:
         console.print(
-            f"[bold green]Removed[/bold green] {target_user.id} from {workspace}"
+            f"[bold green]Removed[/bold green] {change.user_id} from {workspace}"
         )
