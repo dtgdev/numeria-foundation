@@ -346,3 +346,181 @@ def plan_command(
         console.print("[bold yellow]Blocked actions:[/bold yellow]")
         for action in plan.blocked_actions:
             console.print(f"  {action.label} -- {action.reason}")
+
+
+# --------------------------------------------------------------- execute / jobs / job / cancel
+
+
+def _operational_root(knowledge_root: Path) -> Path:
+    from numeria_forge.production import operational_root as _op_root
+
+    return _op_root(knowledge_root.parent)
+
+
+def _job_dict(job) -> dict:
+    return {
+        "job_id": job.job_id,
+        "production_id": job.production_id,
+        "action_id": job.action_id,
+        "action_label": job.action_label,
+        "status": job.status.value,
+        "idempotency_key": job.idempotency_key,
+        "approved_by": job.approval.approved_by,
+        "approved_at": job.approval.approved_at,
+        "note": job.approval.note,
+        "reason": job.reason,
+        "created_at": job.created_at,
+        "updated_at": job.updated_at,
+    }
+
+
+def _print_job(job) -> None:
+    color = _STATE_COLOR.get(job.status.value, "white")
+    console.print(f"[bold]{job.job_id}[/bold]  [bold {color}]{job.status.value}[/bold {color}]")
+    console.print(f"  Production: {job.production_id}")
+    console.print(f"  Action:     {job.action_id} -- {job.action_label}")
+    console.print(f"  Reason:     {job.reason}")
+    console.print(f"  Approved by {job.approval.approved_by} at {job.approval.approved_at}")
+    if job.idempotency_key:
+        console.print(f"  Idempotency key: {job.idempotency_key}")
+
+
+@production_app.command("execute")
+def execute_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    action_id: str = typer.Argument(..., help="An action id from `forge production plan`'s available_actions."),
+    as_user: str = typer.Option(
+        "cli-user", "--as-user", help="The acting user's id or email, recorded as this job's approval."
+    ),
+    idempotency_key: str = typer.Option(
+        None, "--idempotency-key", help="Supply to make a retried request return the same job instead of creating a duplicate."
+    ),
+    note: str = typer.Option(None, "--note", help="Optional free-text note recorded on the approval."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    reels_root: Path = typer.Option(None, "--reels-root", help="See `forge production status --reels-root`."),
+    music_root: Path = typer.Option(None, "--music-root", help="See `forge production status --music-root`."),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Create a `ProductionJob` for `action_id` against `production_id`
+    (v0.87.0, "Production Job Foundation") -- only if `action_id` is
+    registered *and* currently in `plan_production()`'s own
+    `available_actions`. Approval is recorded as part of this call;
+    nothing is executed -- no worker runs yet in this release."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import create_job
+    from numeria_forge.production.errors import ProductionJobError
+
+    knowledge_root = _knowledge_root(path)
+    default_reels_root = knowledge_root.parent / "build" / "reels"
+    default_music_root = knowledge_root.parent / "music"
+    reels_root_resolved = reels_root if reels_root is not None else default_reels_root
+    music_root_resolved = music_root if music_root is not None else default_music_root
+    op_root = _operational_root(knowledge_root)
+
+    model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
+
+    try:
+        job = create_job(
+            production_id,
+            action_id,
+            query=model.query,
+            compiled_root=reels_root_resolved,
+            music_root=music_root_resolved,
+            operational_root=op_root,
+            approved_by=as_user,
+            idempotency_key=idempotency_key,
+            note=note,
+        )
+    except ProductionJobError as error:
+        if as_json:
+            console.print_json(data={"error": {"code": error.code.value, "message": error.message}})
+        else:
+            console.print(f"[bold red]Error ({error.code.value}):[/bold red] {error.message}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(data=_job_dict(job))
+    else:
+        _print_job(job)
+
+
+@production_app.command("jobs")
+def jobs_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """List every `ProductionJob` recorded for `production_id`, oldest
+    first. Read-only."""
+
+    from numeria_forge.production import list_jobs
+
+    knowledge_root = _knowledge_root(path)
+    op_root = _operational_root(knowledge_root)
+    jobs = list_jobs(op_root, production_id=production_id)
+
+    if as_json:
+        console.print_json(data=[_job_dict(job) for job in jobs])
+        return
+
+    if not jobs:
+        console.print(f"No jobs recorded for '{production_id}'.")
+        return
+
+    for job in jobs:
+        _print_job(job)
+        console.print()
+
+
+@production_app.command("job")
+def job_command(
+    job_id: str = typer.Argument(..., help="The job id, e.g. job-4defbeb03672."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Show one job's detail. Read-only."""
+
+    from numeria_forge.production import get_job
+
+    knowledge_root = _knowledge_root(path)
+    op_root = _operational_root(knowledge_root)
+    job = get_job(op_root, job_id)
+
+    if job is None:
+        console.print(f"[bold red]Error:[/bold red] no job found with id '{job_id}'")
+        raise typer.Exit(code=1)
+
+    if as_json:
+        console.print_json(data=_job_dict(job))
+    else:
+        _print_job(job)
+
+
+@production_app.command("cancel")
+def cancel_command(
+    job_id: str = typer.Argument(..., help="The job id to cancel."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Cancel a job that hasn't reached a terminal state yet."""
+
+    from numeria_forge.production import cancel_job
+    from numeria_forge.production.errors import ProductionJobError
+
+    knowledge_root = _knowledge_root(path)
+    op_root = _operational_root(knowledge_root)
+
+    try:
+        job = cancel_job(op_root, job_id)
+    except ProductionJobError as error:
+        if as_json:
+            console.print_json(data={"error": {"code": error.code.value, "message": error.message}})
+        else:
+            console.print(f"[bold red]Error ({error.code.value}):[/bold red] {error.message}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(data=_job_dict(job))
+    else:
+        _print_job(job)

@@ -69,6 +69,26 @@ _STAGE_REMEDIATION: dict[str, tuple[str, str]] = {
     "voice": ("run_voice_workflow", "Run narration voice workflow"),
 }
 
+#: v0.87.0 -- "Production Job Foundation": the fixed catalog of every
+#: action_id this rule engine can ever place into recommended_actions/
+#: available_actions/blocked_actions, excluding the dynamic
+#: `resolve_warning:<code>` family (one id per outstanding warning
+#: diagnostic, unbounded -- `production.registry` handles that prefix
+#: separately). Exported so `production.registry` has one source of
+#: truth for "is this a real action" instead of a second,
+#: hand-maintained list that could silently drift from the rules
+#: below.
+ACTION_CATALOG: tuple[str, ...] = (
+    "resolve_story",
+    "resolve_artwork",
+    "run_voice_workflow",
+    "attach_animation_direction",
+    "resolve_animation_errors",
+    "review_animation",
+    "export_reel",
+    "mark_production_ready",
+)
+
 
 def _stage_label(name: str) -> str:
     return name[:1].upper() + name[1:]
@@ -81,10 +101,13 @@ def _first_error_message(diagnostics: tuple[Diagnostic, ...], fallback: str) -> 
     return fallback
 
 
-def _warning_label(code: str) -> str:
+def warning_label(code: str) -> str:
     """`"animation.missing-music"` -> `"missing music"` -- the same
     transform the spec's own worked example uses ("Resolve missing
-    music warning" from `animation.missing-music`)."""
+    music warning" from `animation.missing-music`). Public (not
+    prefixed `_`) as of v0.87.0 so `production.registry` can build the
+    same human label for a `resolve_warning:<code>` action id without
+    re-deriving the transform itself."""
     suffix = code.rsplit(".", 1)[-1]
     return suffix.replace("-", " ")
 
@@ -159,7 +182,7 @@ def build_plan(resolved: ResolvedProduction) -> "ProductionPlan":
                 recommended.append(
                     ProductionAction(
                         f"resolve_warning:{warning.code}",
-                        f"Resolve {_warning_label(warning.code)} warning",
+                        f"Resolve {warning_label(warning.code)} warning",
                         warning.message,
                     )
                 )

@@ -31,3 +31,12 @@ build/
 # tokens, or authentication secrets in the Canon, extended here to
 # this backend's own signing key.
 apps/studio/backend/.session_secret
+
+# v0.87.0 -- "Production Job Foundation". Durable but NOT
+# source-controlled: ProductionJob/ProductionJobAttempt records are
+# operational/runtime state (a request to run an already-existing
+# action, and its eventual execution history), not Canon and not
+# compiler output. Deliberately excluded here the same way
+# `apps/studio/backend/.session_secret` is -- local, disposable,
+# regenerable by re-running `forge production execute`.
+var/
