@@ -32,6 +32,15 @@ class ProductionJobAttemptResponse(BaseModel):
     finished_at: str | None
     error_code: str | None
     error_message: str | None
+    #: v0.88.0 shape: {"placeholder": true, "outcome": ..., "message": ...}.
+    #: v0.89.0 extends this for the two actions with a real handler
+    #: (review_animation, export_reel): {"placeholder": false,
+    #: "outcome": ..., "message": ..., "changed_entity_ids": [...],
+    #: "created_entity_ids": [...], "artifact_paths": [...]}. Left as a
+    #: plain dict rather than a stricter nested model -- the shape is
+    #: still evolving per-action as more real handlers are added, and
+    #: numeria_forge.production.handlers.HandlerResult.to_dict() is the
+    #: one place that actually defines it.
     result: dict | None
 
 

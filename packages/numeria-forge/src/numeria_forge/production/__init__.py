@@ -1,6 +1,7 @@
 """`numeria_forge.production` -- Production Foundation (v0.85.0),
-Producer Planning Foundation (v0.86.0), and Production Job Foundation
-(v0.87.0), and Job Processing (v0.88.0).
+Producer Planning Foundation (v0.86.0), Production Job Foundation
+(v0.87.0), Job Processing (v0.88.0), and Governed Production Handlers
+(v0.89.0).
 
 A `Production` is the root object a creator actually thinks in terms
 of ("I'm making Book 3"), rolling up the already-existing Story
@@ -15,12 +16,16 @@ requested and approved. `worker.process_one()`/`run_worker_loop()`
 (v0.88.0) claim and process those jobs -- atomically, with leases and
 abandoned-claim recovery -- always re-resolving and re-planning the
 Production fresh immediately before a job runs, so a stale or
-duplicate action can never execute. Still no real animation/artwork/
-voice/publishing handler -- only a normalized placeholder result; that
-comes next. See docs/architecture/PRODUCTION_FOUNDATION.md,
+duplicate action can never execute. `production.handlers` (v0.89.0)
+wires the first real handlers in behind that same execution step --
+`review_animation` and `export_reel` now call the exact same
+`resolve_animation()`/`export_reel_mp4()` pipelines the CLI/Studio
+already use; every other action_id still runs the v0.88.0 placeholder.
+See docs/architecture/PRODUCTION_FOUNDATION.md,
 docs/architecture/PRODUCER_PLANNING_FOUNDATION.md,
-docs/architecture/PRODUCTION_JOB_FOUNDATION.md, and
-docs/architecture/PRODUCTION_JOB_PROCESSING.md.
+docs/architecture/PRODUCTION_JOB_FOUNDATION.md,
+docs/architecture/PRODUCTION_JOB_PROCESSING.md, and
+docs/architecture/GOVERNED_PRODUCTION_HANDLERS.md.
 """
 
 from numeria_forge.production.models import (
@@ -70,14 +75,27 @@ from numeria_forge.production.worker import (
     revalidate_and_run,
     run_worker_loop,
 )
+from numeria_forge.production.handlers import (
+    ActionHandler,
+    HandlerContext,
+    HandlerResult,
+    ProductionActionHandlerError,
+    get_handler,
+    register_handler,
+    registered_handler_action_ids,
+)
 
 __all__ = [
     "ACTION_CATALOG",
     "ActionDefinition",
+    "ActionHandler",
     "AttemptStatus",
     "ErrorCode",
+    "HandlerContext",
+    "HandlerResult",
     "JobStatus",
     "ProductionAction",
+    "ProductionActionHandlerError",
     "ProductionJob",
     "ProductionJobApproval",
     "ProductionJobAttempt",
@@ -94,6 +112,7 @@ __all__ = [
     "create_job",
     "execute_placeholder",
     "get_action",
+    "get_handler",
     "get_job",
     "is_registered",
     "list_attempts",
@@ -102,7 +121,9 @@ __all__ = [
     "plan_production",
     "process_one",
     "recover_abandoned_claims",
+    "register_handler",
     "registered_action_ids",
+    "registered_handler_action_ids",
     "resolve_production",
     "revalidate_and_run",
     "run_worker_loop",

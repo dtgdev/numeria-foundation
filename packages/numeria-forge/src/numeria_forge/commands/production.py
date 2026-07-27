@@ -411,8 +411,16 @@ def _print_attempts(op_root, job_id: str) -> None:
     console.print("  Attempt history:")
     for attempt in attempts:
         color = {"running": "cyan", "succeeded": "green", "failed": "red"}.get(attempt.status.value, "white")
-        outcome = (attempt.result or {}).get("outcome") if attempt.result else None
-        message = (attempt.result or {}).get("message") if attempt.result else attempt.error_message
+        result = attempt.result or {}
+        outcome = result.get("outcome")
+        message = result.get("message") if attempt.result else attempt.error_message
+        # v0.89.0: a real handler's result (placeholder: false) carries
+        # changed/created entity ids and artifact paths -- the
+        # placeholder's result never populates these, so they're only
+        # ever printed when a governed handler actually ran.
+        artifact_paths = result.get("artifact_paths") or []
+        changed_entity_ids = result.get("changed_entity_ids") or []
+        created_entity_ids = result.get("created_entity_ids") or []
         suffix = f" ({outcome})" if outcome else ""
         console.print(
             f"    #{attempt.attempt_number} [bold {color}]{attempt.status.value}[/bold {color}]{suffix}"
@@ -420,6 +428,13 @@ def _print_attempts(op_root, job_id: str) -> None:
         )
         if message:
             console.print(f"        {message}")
+        if created_entity_ids:
+            console.print(f"        Created: {', '.join(created_entity_ids)}")
+        if changed_entity_ids:
+            console.print(f"        Changed: {', '.join(changed_entity_ids)}")
+        if artifact_paths:
+            for artifact_path in artifact_paths:
+                console.print(f"        Artifact: {artifact_path}")
 
 
 @production_app.command("execute")

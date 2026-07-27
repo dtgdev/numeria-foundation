@@ -67,6 +67,11 @@ from typing import Any, Callable
 from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.production.attempts import AttemptStatus, ProductionJobAttempt, save_attempt
 from numeria_forge.production.errors import ErrorCode
+from numeria_forge.production.handlers import (
+    HandlerContext,
+    ProductionActionHandlerError,
+    get_handler,
+)
 from numeria_forge.production.jobs import JobStatus, ProductionJob, get_job, list_jobs, write_job
 from numeria_forge.production.planner import build_plan
 from numeria_forge.production.resolver import ProductionResolutionError, resolve_production
@@ -294,8 +299,42 @@ def revalidate_and_run(
     running_job = replace(job, status=JobStatus.RUNNING, updated_at=_now())
     write_job(operational_root, running_job)
 
+    # v0.89.0 -- "Governed Production Handlers": a registered handler
+    # (currently review_animation/export_reel only -- see
+    # production.handlers's own module docstring for the full mapping
+    # and why every other action_id stays on the placeholder) takes
+    # over from here; every other action_id keeps running the
+    # deterministic v0.88.0 placeholder, unchanged. Either path
+    # produces the exact same result shape and the exact same
+    # FAILED/SUCCEEDED handling below -- a handler is not a different
+    # execution mode, just a real implementation of the same call site.
+    handler = get_handler(running_job.action_id)
+
     try:
-        result = execute_placeholder(running_job)
+        if handler is not None:
+            handler_context = HandlerContext(query=query, compiled_root=compiled_root, music_root=music_root)
+            handler_result = handler(running_job, handler_context)
+            if handler_result.outcome != "succeeded":
+                raise ProductionActionHandlerError(handler_result.message)
+            result = handler_result.to_dict()
+        else:
+            result = execute_placeholder(running_job)
+    except ProductionActionHandlerError as error:
+        finished_at = _now()
+        failed_attempt = replace(
+            attempt,
+            status=AttemptStatus.FAILED,
+            finished_at=finished_at,
+            error_code=ErrorCode.EXECUTION_ERROR.value,
+            error_message=str(error),
+        )
+        save_attempt(operational_root, failed_attempt)
+        failed_job = replace(
+            running_job, status=JobStatus.FAILED, updated_at=finished_at, attempt_count=attempt_number
+        )
+        write_job(operational_root, failed_job)
+        _release_claim(operational_root, job.job_id)
+        return failed_job
     except Exception as error:  # pragma: no cover -- the placeholder never raises; guarded for schema completeness
         finished_at = _now()
         failed_attempt = replace(
