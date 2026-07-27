@@ -106,6 +106,63 @@ function mostRecentJobFirst(jobs: ProductionJob[]): ProductionJob[] {
   return [...jobs].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
+/** v0.91.0 -- counts every WARNING-severity diagnostic across both
+ * `graph_diagnostics` and every stage's own `diagnostics`. Exists for
+ * exactly one reason: `resolve_production()`'s `overall_ready` is
+ * deliberately "no ERROR blocks" only (see resolver.py's own
+ * docstring) -- a stage can be `ready` with an open WARNING, like
+ * Animation's `animation.missing-music`. That's the right domain
+ * rule, not a bug -- but showing a bare "100% -- Ready" headline while
+ * a warning sits one paragraph below it read as a contradiction. This
+ * count feeds `overallReadiness()` below so the headline itself says
+ * what's actually true. */
+function countWarnings(status: ProductionStatus): number {
+  const stageWarnings = status.stages.reduce(
+    (sum, stage) =>
+      sum + stage.diagnostics.filter((d) => d.severity.toLowerCase() === "warning").length,
+    0,
+  );
+  const graphWarnings = status.graph_diagnostics.filter(
+    (d) => d.severity.toLowerCase() === "warning",
+  ).length;
+  return stageWarnings + graphWarnings;
+}
+
+function overallReadiness(status: ProductionStatus): { label: string; tone: BadgeTone } {
+  if (!status.overall_ready) {
+    return { label: "Not Ready", tone: "danger" };
+  }
+  const warnings = countWarnings(status);
+  if (warnings > 0) {
+    return {
+      label: `Ready \u00b7 ${warnings} Warning${warnings === 1 ? "" : "s"}`,
+      tone: "warning",
+    };
+  }
+  return { label: "Ready", tone: "success" };
+}
+
+/** v0.91.0 -- a coarse, honest "how long ago" for the Overview card's
+ * "Last Activity" chip. Sourced from the most recent job's own
+ * `updated_at` -- there is no timestamp on `ProductionStatus` itself
+ * (a live computation, not a stored record, per `api/productionStudio
+ * .ts`'s own docstring), so "last activity" means the last real thing
+ * the worker did, not "when this page happened to fetch." Omitted
+ * entirely when no job exists yet, rather than showing a
+ * fetch-time that would misrepresent itself as production history. */
+function formatRelativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return iso;
+  const diffMs = Date.now() - then;
+  const minutes = Math.round(diffMs / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+}
+
 /**
  * v0.85.0 -- "Production Foundation", extended through v0.86-89
  * (Planning/Jobs/Worker/Handlers), and redesigned in v0.90.0
@@ -453,6 +510,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
             {status && (
               <>
                 <Card className="numeria-production-dashboard">
+                  <p className="numeria-production-section-eyebrow">Overview</p>
                   <div className="numeria-production-dashboard-header">
                     <div>
                       <p className="numeria-production-book-line">
@@ -480,25 +538,47 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                         style={{ width: `${status.overall_percent}%` }}
                       />
                     </div>
-                    <span>
-                      Overall: <strong>{status.overall_percent}%</strong> --{" "}
-                      <strong>{status.overall_ready ? "Ready" : "Not Ready"}</strong>
-                    </span>
+                    <div className="numeria-production-overall-line">
+                      <span>
+                        Overall: <strong>{status.overall_percent}%</strong>
+                      </span>
+                      <Badge tone={overallReadiness(status).tone}>
+                        {overallReadiness(status).label}
+                      </Badge>
+                    </div>
                   </div>
 
-                  {status.graph_diagnostics.length > 0 && (
-                    <ul className="numeria-production-diagnostics">
-                      {status.graph_diagnostics.map((diagnostic, index) => (
-                        <li key={index}>
-                          <Badge tone={diagnosticTone(diagnostic.severity)}>
-                            {diagnostic.severity}
-                          </Badge>{" "}
-                          {diagnostic.code}: {diagnostic.message}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <dl className="numeria-production-stage-summary">
+                    {status.stages.map((stage) => (
+                      <div key={stage.name} className="numeria-production-stage-summary-row">
+                        <dt>{stageLabel(stage.name)}</dt>
+                        <dd>
+                          <Badge tone={stageTone(stage.state)}>
+                            {stageGlyph(stage.state)} {stage.state.replace("_", " ")}
+                          </Badge>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
 
+                  <div className="numeria-production-quick-stats">
+                    <span>
+                      <strong>{jobs.length}</strong> job{jobs.length === 1 ? "" : "s"}
+                    </span>
+                    <span>
+                      <strong>{countWarnings(status)}</strong> warning
+                      {countWarnings(status) === 1 ? "" : "s"}
+                    </span>
+                    {mostRecentJobFirst(jobs)[0] && (
+                      <span>
+                        Last activity {formatRelativeTime(mostRecentJobFirst(jobs)[0].updated_at)}
+                      </span>
+                    )}
+                  </div>
+                </Card>
+
+                <Card className="numeria-production-planning">
+                  <p className="numeria-production-section-eyebrow">Planning</p>
                   <div className="numeria-production-next-step">
                     <h3>Recommended Next Step</h3>
                     {loadingPlan && <StatusMessage tone="info">Calculating plan...</StatusMessage>}
@@ -541,22 +621,10 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                       </div>
                     )}
                   </div>
-
-                  <dl className="numeria-production-stage-summary">
-                    {status.stages.map((stage) => (
-                      <div key={stage.name} className="numeria-production-stage-summary-row">
-                        <dt>{stageLabel(stage.name)}</dt>
-                        <dd>
-                          <Badge tone={stageTone(stage.state)}>
-                            {stageGlyph(stage.state)} {stage.state.replace("_", " ")}
-                          </Badge>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
                 </Card>
 
                 <Card className="numeria-production-jobs">
+                  <p className="numeria-production-section-eyebrow">Execution</p>
                   <div className="numeria-production-dashboard-header">
                     <h2>Jobs</h2>
                   </div>
@@ -614,32 +682,88 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                     and Voice, all three feed Animation. No AI planning.
                   </p>
 
-                  <ol className="numeria-production-timeline-list">
+                  <div className="numeria-production-pipeline">
                     {status.stages.map((stage, index) => (
-                      <li key={stage.name}>
-                        <div className="numeria-production-timeline-node">
-                          <Badge tone={stageTone(stage.state)}>
-                            {stageGlyph(stage.state)} {stageLabel(stage.name)}
-                          </Badge>
-                          {stage.diagnostics.length > 0 && (
-                            <ul className="numeria-production-diagnostics">
-                              {stage.diagnostics.map((diagnostic, diagIndex) => (
-                                <li key={diagIndex}>
-                                  <Badge tone={diagnosticTone(diagnostic.severity)}>
-                                    {diagnostic.severity}
-                                  </Badge>{" "}
-                                  {diagnostic.code}: {diagnostic.message}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
+                      <div key={stage.name} className="numeria-production-pipeline-item">
+                        <div
+                          className={`numeria-production-pipeline-node is-${stage.state}`}
+                        >
+                          <span className="numeria-production-pipeline-glyph">
+                            {stageGlyph(stage.state)}
+                          </span>
+                          <span className="numeria-production-pipeline-label">
+                            {stageLabel(stage.name)}
+                          </span>
                         </div>
                         {index < status.stages.length - 1 && (
-                          <div className="numeria-production-timeline-arrow">↓</div>
+                          <div
+                            className="numeria-production-pipeline-connector"
+                            aria-hidden="true"
+                          >
+                            <span />
+                          </div>
                         )}
-                      </li>
+                      </div>
                     ))}
-                  </ol>
+                  </div>
+                </Card>
+
+                <Card className="numeria-production-diagnostics-panel">
+                  <p className="numeria-production-section-eyebrow">Diagnostics</p>
+                  <h2>Diagnostics</h2>
+                  <p className="numeria-production-hint">
+                    Every finding the four stage pipelines and the
+                    Production's own graph wiring have reported, grouped
+                    by where it came from -- info, warning, and error
+                    verbatim from the underlying pipeline (Book
+                    Composition, the voice pipeline, Animation Studio).
+                  </p>
+
+                  {status.graph_diagnostics.length === 0 &&
+                    status.stages.every((stage) => stage.diagnostics.length === 0) && (
+                      <StatusMessage tone="success">
+                        No diagnostics -- fully clean.
+                      </StatusMessage>
+                    )}
+
+                  {status.graph_diagnostics.length > 0 && (
+                    <div className="numeria-production-diagnostics-group">
+                      <h3>Production</h3>
+                      <ul className="numeria-production-diagnostics">
+                        {status.graph_diagnostics.map((diagnostic, index) => (
+                          <li key={index}>
+                            <Badge tone={diagnosticTone(diagnostic.severity)}>
+                              {diagnostic.severity}
+                            </Badge>{" "}
+                            {diagnostic.code}: {diagnostic.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {status.stages
+                    .filter((stage) => stage.diagnostics.length > 0)
+                    .map((stage) => (
+                      <div key={stage.name} className="numeria-production-diagnostics-group">
+                        <h3>
+                          <Badge tone={stageTone(stage.state)}>
+                            {stageGlyph(stage.state)}
+                          </Badge>{" "}
+                          {stageLabel(stage.name)}
+                        </h3>
+                        <ul className="numeria-production-diagnostics">
+                          {stage.diagnostics.map((diagnostic, diagIndex) => (
+                            <li key={diagIndex}>
+                              <Badge tone={diagnosticTone(diagnostic.severity)}>
+                                {diagnostic.severity}
+                              </Badge>{" "}
+                              {diagnostic.code}: {diagnostic.message}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                 </Card>
               </>
             )}

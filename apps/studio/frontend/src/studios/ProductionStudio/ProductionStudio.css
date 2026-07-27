@@ -206,25 +206,6 @@
   font-size: var(--numeria-font-size-sm);
 }
 
-.numeria-production-timeline-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--numeria-space-2);
-}
-
-.numeria-production-timeline-node {
-  display: grid;
-  gap: var(--numeria-space-2);
-}
-
-.numeria-production-timeline-arrow {
-  text-align: center;
-  color: var(--numeria-text-muted);
-  padding: var(--numeria-space-1) 0;
-}
-
 .numeria-production-diagnostics {
   list-style: none;
   margin: var(--numeria-space-1) 0 0;
@@ -369,4 +350,171 @@
   font-size: var(--numeria-font-size-sm);
   font-family: var(--numeria-font-mono, monospace);
   overflow-wrap: anywhere;
+}
+
+/* v0.91.0 -- responding to detailed UX feedback on v0.90.0: a small
+   uppercase eyebrow above each Card makes the four conceptual
+   sections (Overview / Planning / Execution / Diagnostics) visible
+   without changing the page's own top-to-bottom flow -- reuses the
+   same visual language as the Inspector's own
+   `.studio-inspector-eyebrow`. */
+.numeria-production-section-eyebrow {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-canon-blue);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* v0.91.0: the Overall hero's readiness label moved from plain text
+   into a Badge next to the percent, and the percent/readiness line
+   is now its own flex row -- "100% -- Ready" reading as a flat,
+   unqualified claim was the single biggest reported issue, since a
+   WARNING-severity diagnostic can coexist with `overall_ready` (see
+   `overallReadiness()`'s own comment). The Badge's tone itself now
+   carries the distinction: green only when there's truly nothing
+   outstanding, amber when ready-with-warnings, red when not ready. */
+.numeria-production-overall-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+/* v0.91.0: three small at-a-glance figures under the stage summary --
+   answers "how much has actually happened here" (jobs run, warnings
+   open, when something last moved) without opening the Jobs or
+   Diagnostics cards. Deliberately not a "Last Updated" fetch-time --
+   see `formatRelativeTime()`'s own comment for why. */
+.numeria-production-quick-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-4);
+  margin-top: var(--numeria-space-3);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-quick-stats strong {
+  color: var(--numeria-text-primary);
+}
+
+/* v0.91.0: the Timeline card's vertical "Story / down-arrow /
+   Artwork / ..." list becomes a horizontal pipeline -- glyph + label
+   nodes connected by a horizontal line, "much faster to read" per
+   the brief. Wraps to a vertical stack again on narrow viewports
+   (the connector rotates rather than disappearing, so the dependency
+   order stays legible either way). Per-stage diagnostics moved out
+   of this card entirely into the new Diagnostics card below it. */
+.numeria-production-pipeline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+}
+
+.numeria-production-pipeline-item {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.numeria-production-pipeline-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-1);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface-muted, var(--numeria-surface));
+  min-width: 96px;
+  text-align: center;
+}
+
+.numeria-production-pipeline-node.is-ready {
+  border-color: var(--numeria-success, #2e8b57);
+}
+
+.numeria-production-pipeline-node.is-in_progress {
+  border-color: var(--numeria-warning, #b8860b);
+}
+
+.numeria-production-pipeline-glyph {
+  font-size: var(--numeria-font-size-lg, 1.1rem);
+  line-height: 1;
+}
+
+.numeria-production-pipeline-node.is-ready .numeria-production-pipeline-glyph {
+  color: var(--numeria-success, #2e8b57);
+}
+
+.numeria-production-pipeline-node.is-in_progress .numeria-production-pipeline-glyph {
+  color: var(--numeria-warning, #b8860b);
+}
+
+.numeria-production-pipeline-label {
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.numeria-production-pipeline-connector {
+  flex: 1 1 24px;
+  min-width: 24px;
+  padding: 0 var(--numeria-space-2);
+}
+
+.numeria-production-pipeline-connector span {
+  display: block;
+  height: 2px;
+  background: var(--numeria-border);
+}
+
+@media (max-width: 640px) {
+  .numeria-production-pipeline {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .numeria-production-pipeline-item {
+    flex-direction: column;
+  }
+
+  .numeria-production-pipeline-connector {
+    width: 2px;
+    min-width: 0;
+    height: 20px;
+    padding: var(--numeria-space-1) 0;
+  }
+
+  .numeria-production-pipeline-connector span {
+    width: 2px;
+    height: 100%;
+  }
+}
+
+/* v0.91.0: the new Diagnostics card -- every graph-level and
+   per-stage diagnostic, grouped, exactly where the Timeline's own
+   per-node lists used to live before this release pulled them out
+   into their own section. */
+.numeria-production-diagnostics-group {
+  margin-top: var(--numeria-space-4);
+}
+
+.numeria-production-diagnostics-group:first-of-type {
+  margin-top: var(--numeria-space-3);
+}
+
+.numeria-production-diagnostics-group h3 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
 }
