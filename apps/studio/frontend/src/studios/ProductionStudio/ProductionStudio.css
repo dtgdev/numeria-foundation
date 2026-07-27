@@ -33,6 +33,30 @@
   color: var(--numeria-text-muted);
 }
 
+/* v0.90.0 -- "Production Mission Control": the Book select moved out
+   of the page header (where it read as disconnected from the
+   Productions list it actually filters) into the list panel's own
+   header, directly above the list -- only rendered at all when more
+   than one Book exists, since a single-Book Foundation has nothing
+   to switch between. */
+.numeria-production-list-panel-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  margin-bottom: var(--numeria-space-2);
+}
+
+.numeria-production-list-panel-header h2 {
+  margin: 0;
+}
+
+.numeria-production-book-line {
+  margin: 0 0 var(--numeria-space-1);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
 .numeria-production-studio-layout {
   display: grid;
   grid-template-columns: minmax(220px, 0.8fr) minmax(420px, 2fr);
@@ -49,7 +73,10 @@
 }
 
 .numeria-production-list-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
   width: 100%;
   padding: var(--numeria-space-2) var(--numeria-space-3);
   border: 1px solid var(--numeria-border);
@@ -59,6 +86,29 @@
   text-align: left;
   cursor: pointer;
   font: inherit;
+}
+
+/* v0.90.0: each row now doubles as a status summary -- the percent
+   and current-stage badge answer "which Production needs attention"
+   before any one of them is even selected, per the brief's own
+   "make multiple productions much easier to scan" ask. */
+.numeria-production-list-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.numeria-production-list-item-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-list-item-percent {
+  color: var(--numeria-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .numeria-production-list-item.is-active {
@@ -121,6 +171,20 @@
   display: grid;
   gap: var(--numeria-space-2);
   margin-top: var(--numeria-space-3);
+}
+
+/* v0.90.0: the overall progress bar moves to the top of the
+   Dashboard card, directly under the title -- "the biggest UX issue"
+   was an empty-feeling center panel, and the single most important
+   number on the whole board (is this Production done?) was
+   previously the last thing on the card, below two other sections. */
+.numeria-production-overall-hero {
+  margin-top: 0;
+  margin-bottom: var(--numeria-space-4);
+}
+
+.numeria-production-overall-hero .numeria-production-overall-bar {
+  height: 12px;
 }
 
 .numeria-production-overall-bar {
@@ -244,4 +308,65 @@
 
 .numeria-production-action-list.is-blocked li::before {
   content: "□ ";
+}
+
+/* v0.90.0 -- "Production Mission Control": the recommended action
+   now carries its own "Approve and Queue" button -- the plan
+   (v0.86.0) and the job queue (v0.87-89.0) were always one call away
+   from each other; this is that call finally wired into the UI. */
+
+.numeria-production-next-step-recommended {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.numeria-production-next-step-recommended > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+/* v0.90.0: the Jobs card -- real `ProductionJob`/`ProductionJobAttempt`
+   records from the v0.87-89 backend, the first time any of that work
+   has ever been rendered in the Studio. */
+
+.numeria-production-job-list {
+  list-style: none;
+  margin: var(--numeria-space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-job-row {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface-muted, var(--numeria-surface));
+}
+
+.numeria-production-job-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-job-label {
+  font-weight: 600;
+}
+
+.numeria-production-job-message {
+  margin: var(--numeria-space-1) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-job-artifact {
+  margin: var(--numeria-space-1) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-family: var(--numeria-font-mono, monospace);
+  overflow-wrap: anywhere;
 }

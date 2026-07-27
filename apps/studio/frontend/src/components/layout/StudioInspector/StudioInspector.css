@@ -110,3 +110,26 @@
 .entity-inspector-section-action {
   flex: 0 0 auto;
 }
+
+/* v0.90.0 -- "Production Mission Control": Warnings / Recent Activity
+   lists inside the Production-focused Inspector view. Plain <ul>s
+   otherwise inherit the browser default bullet/indent, which reads
+   inconsistently against the rest of the Inspector's card-driven
+   typography. */
+
+.numeria-inspector-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-sm);
+  line-height: 1.5;
+}
+
+.numeria-inspector-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--numeria-space-2);
+}

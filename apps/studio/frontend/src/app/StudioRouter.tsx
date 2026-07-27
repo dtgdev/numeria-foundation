@@ -11,6 +11,7 @@ import { CharacterStudio } from "../studios/CharacterStudio";
 import { StoryStudio } from "../studios/StoryStudio";
 import { WorldStudio } from "../studios/WorldStudio";
 import { ProductionStudio } from "../studios/ProductionStudio";
+import type { ProductionFocus } from "../studios/ProductionStudio";
 import { WorkspaceStudio } from "../studios/WorkspaceStudio";
 
 interface StudioRouterProps {
@@ -25,6 +26,12 @@ interface StudioRouterProps {
   onViewRelationships: (
     entity: NumeriaEntity,
   ) => void;
+  /** v0.90.0 -- "Production Mission Control". Threaded straight
+   * through to `ProductionStudio` so `StudioApplication` can switch
+   * the shared Inspector to a Production-specific view. */
+  onProductionFocusChange?: (
+    focus: ProductionFocus | null,
+  ) => void;
 }
 
 export default function StudioRouter({
@@ -35,13 +42,14 @@ export default function StudioRouter({
   onCreateStory,
   onOpenEntity,
   onViewRelationships,
+  onProductionFocusChange,
 }: StudioRouterProps) {
   switch (activeSection) {
     case "workspace":
       return <WorkspaceStudio onOpenEntity={onOpenEntity} />;
 
     case "production":
-      return <ProductionStudio />;
+      return <ProductionStudio onFocusChange={onProductionFocusChange} />;
 
     case "explorer":
       return (

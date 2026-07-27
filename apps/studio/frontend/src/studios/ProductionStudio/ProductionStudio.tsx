@@ -12,9 +12,41 @@ import {
 } from "../../api/productionStudio";
 import type { ProductionPlan, ProductionStatus } from "../../api/productionStudio";
 
+import {
+  createProductionJob,
+  isTerminalJobStatus,
+  listProductionJobs,
+} from "../../api/productionJobs";
+import type { ProductionJob } from "../../api/productionJobs";
+
 import { resolveBooks, resolveProductions } from "./productionProfile";
 
 import "./ProductionStudio.css";
+
+export interface ProductionFocus {
+  productionId: string;
+  name: string;
+  bookTitle: string;
+  overallPercent: number;
+  overallReady: boolean;
+  currentStage: string | null;
+  warnings: { code: string; message: string }[];
+  currentJob: ProductionJob | null;
+  recentJobs: ProductionJob[];
+}
+
+interface ProductionStudioProps {
+  /** v0.90.0 -- "Production Mission Control". Fired whenever the
+   * focused Production (or its live status/plan/jobs) changes, so
+   * `StudioApplication` can switch the shared Inspector panel to a
+   * Production-specific view instead of the generic entity-JSON dump
+   * every other Studio falls back to -- mirrors the existing
+   * `onOpenEntity`/`onViewRelationships` callback-lifting pattern
+   * `StudioRouter` already uses for cross-Studio communication.
+   * `null` when nothing is focused (no Production selected, or the
+   * user has navigated away). */
+  onFocusChange?: (focus: ProductionFocus | null) => void;
+}
 
 function diagnosticTone(severity: string): BadgeTone {
   const normalized = severity.toLowerCase();
@@ -39,26 +71,52 @@ function stageLabel(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+const JOB_STATUS_TONE: Record<string, BadgeTone> = {
+  queued: "neutral",
+  claimed: "brand",
+  running: "brand",
+  succeeded: "success",
+  failed: "danger",
+  blocked: "warning",
+  superseded: "warning",
+  cancelled: "neutral",
+  "retry-scheduled": "warning",
+};
+
+function jobStatusGlyph(status: string): string {
+  if (status === "succeeded") return "✓";
+  if (status === "failed") return "✗";
+  if (status === "blocked" || status === "superseded") return "⚠";
+  if (status === "running" || status === "claimed") return "▸";
+  return "○";
+}
+
+/** Mirrors `planner.build_plan()`'s own "first non-`ready` stage,
+ * else the last stage" rule for display purposes only -- this is
+ * never used to decide anything, only to label a list card or the
+ * Inspector with the same "current stage" a `ProductionPlan` fetch
+ * would report, without a second network call per row. */
+function deriveCurrentStage(status: ProductionStatus): string | null {
+  const firstIncomplete = status.stages.find((stage) => stage.state !== "ready");
+  if (firstIncomplete) return firstIncomplete.name;
+  return status.stages.length > 0 ? status.stages[status.stages.length - 1].name : null;
+}
+
+function mostRecentJobFirst(jobs: ProductionJob[]): ProductionJob[] {
+  return [...jobs].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
 /**
- * v0.85.0 -- "Production Foundation". The first, deliberately narrow
- * step toward "Production becomes the center of Numeria Studio": a
- * `Production` is the root object a creator actually thinks in terms
- * of ("I'm making Book 1"), rolling up the already-existing Story
- * (Book Composition), Artwork, Voice, and Animation pipelines into
- * one status board and a deterministic Timeline. This release
- * generates nothing and calls no AI provider -- "just visibility,"
- * per the release's own scope. No AI Producer, no queue, no cost
- * tracking -- those are later, separately-dated releases.
- *
- * Read-only browsing (which Books/Productions exist) is entirely
- * client-side, derived from `entities` (see `productionProfile.ts`).
- * The real backend actions are: creating a Production (id assignment
- * + the formal HAS_PRODUCTION edge) and resolving its status (a live
- * read over three other pipelines' own Canon state, not a stored
- * field) -- the same "read-only browse first, real action second"
- * shape `BookStudio`/`AnimationStudio` established.
+ * v0.85.0 -- "Production Foundation", extended through v0.86-89
+ * (Planning/Jobs/Worker/Handlers), and redesigned in v0.90.0
+ * ("Production Mission Control") into the operational cockpit those
+ * five releases were building toward: select a Production and
+ * immediately see its full status board, its recommended next action
+ * with a one-click "Approve and Queue," and the real jobs a worker has
+ * processed for it -- rather than three separate, disconnected reads
+ * a creator had to piece together themselves.
  */
-export default function ProductionStudio() {
+export default function ProductionStudio({ onFocusChange }: ProductionStudioProps) {
   const { entities } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
@@ -81,13 +139,73 @@ export default function ProductionStudio() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [loadingPlan, setLoadingPlan] = useState(false);
 
+  const [jobs, setJobs] = useState<ProductionJob[]>([]);
+  const [jobsError, setJobsError] = useState<string | null>(null);
+  const [loadingJobs, setLoadingJobs] = useState(false);
+
+  const [queueError, setQueueError] = useState<string | null>(null);
+
+  // v0.90.0: every listed Production's own status, keyed by id --
+  // powers the left rail's percent/current-stage badge so the list
+  // itself already answers "which Production needs attention" before
+  // any one of them is even selected. Not the Plan (a second fetch
+  // per row) -- `deriveCurrentStage()` reproduces the planner's own
+  // display label from the status a row already needs anyway.
+  const [listStatuses, setListStatuses] = useState<Record<string, ProductionStatus>>({});
+
   useEffect(() => {
     setSelectedProductionId("");
     setStatus(null);
     setStatusError(null);
     setPlan(null);
     setPlanError(null);
+    setJobs([]);
+    setJobsError(null);
   }, [selectedBookId]);
+
+  // v0.90.0: auto-select -- the single biggest reported UX gap. A
+  // Production existing and being visible in the list is no longer
+  // distinct from it being focused: the first Production (stable,
+  // alphabetical -- same order the list itself renders) is selected
+  // the moment the list is non-empty and nothing valid is already
+  // selected, so the dashboard is never the empty "select a
+  // Production" state while a Production is sitting right there in
+  // the list looking selected.
+  useEffect(() => {
+    if (productions.length === 0) {
+      if (selectedProductionId !== "") setSelectedProductionId("");
+      return;
+    }
+    const stillValid = productions.some((production) => production.id === selectedProductionId);
+    if (!stillValid) {
+      setSelectedProductionId(productions[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productions]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      productions.map(async (production) => {
+        try {
+          const result = await getProductionStatus(production.id);
+          return [production.id, result] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      const next: Record<string, ProductionStatus> = {};
+      for (const entry of results) {
+        if (entry) next[entry[0]] = entry[1];
+      }
+      setListStatuses(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [productions]);
 
   async function refreshStatus(productionId: string) {
     setLoadingStatus(true);
@@ -95,6 +213,7 @@ export default function ProductionStudio() {
     try {
       const result = await getProductionStatus(productionId);
       setStatus(result);
+      setListStatuses((previous) => ({ ...previous, [productionId]: result }));
     } catch (error) {
       setStatusError(error instanceof Error ? error.message : "Failed to load status.");
       setStatus(null);
@@ -117,18 +236,75 @@ export default function ProductionStudio() {
     }
   }
 
+  async function refreshJobs(productionId: string) {
+    setLoadingJobs(true);
+    setJobsError(null);
+    try {
+      const result = await listProductionJobs(productionId);
+      setJobs(result);
+    } catch (error) {
+      setJobsError(error instanceof Error ? error.message : "Failed to load jobs.");
+      setJobs([]);
+    } finally {
+      setLoadingJobs(false);
+    }
+  }
+
   useEffect(() => {
     if (selectedProductionId) {
       void refreshStatus(selectedProductionId);
       void refreshPlan(selectedProductionId);
+      void refreshJobs(selectedProductionId);
     } else {
       setStatus(null);
       setStatusError(null);
       setPlan(null);
       setPlanError(null);
+      setJobs([]);
+      setJobsError(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProductionId]);
+
+  // v0.90.0: push a Production-shaped focus up to `StudioApplication`
+  // whenever the thing the Inspector should show has actually
+  // changed, so the shared Inspector panel can "always follow the
+  // user's current focus" per the brief, instead of only ever
+  // showing whatever Canon entity was last clicked in an unrelated
+  // Studio.
+  useEffect(() => {
+    if (!onFocusChange) return;
+    if (!status) {
+      onFocusChange(null);
+      return;
+    }
+    const currentJob =
+      jobs.find((job) => !isTerminalJobStatus(job.status)) ?? mostRecentJobFirst(jobs)[0] ?? null;
+    const warnings = [
+      ...status.graph_diagnostics,
+      ...status.stages.flatMap((stage) => stage.diagnostics),
+    ].filter((diagnostic) => diagnostic.severity.toLowerCase() === "warning");
+
+    onFocusChange({
+      productionId: status.production_id,
+      name: status.name,
+      bookTitle: books.find((book) => book.id === status.book_id)?.title ?? status.book_id,
+      overallPercent: status.overall_percent,
+      overallReady: status.overall_ready,
+      currentStage: plan?.current_stage ?? deriveCurrentStage(status),
+      warnings,
+      currentJob,
+      recentJobs: mostRecentJobFirst(jobs).slice(0, 5),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, plan, jobs]);
+
+  useEffect(() => {
+    return () => {
+      onFocusChange?.(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (books.length === 0) {
     return (
@@ -153,35 +329,65 @@ export default function ProductionStudio() {
     }
   }
 
+  async function handleApproveAndQueue() {
+    if (!status || !plan || plan.recommended_actions.length === 0) return;
+    const action = plan.recommended_actions[0];
+    setBusy("queue");
+    setQueueError(null);
+    try {
+      await createProductionJob(status.production_id, {
+        actionId: action.id,
+        approvedBy: "studio-user",
+        note: `Approved from Production Studio's recommended next step.`,
+      });
+      await Promise.all([
+        refreshStatus(status.production_id),
+        refreshPlan(status.production_id),
+        refreshJobs(status.production_id),
+      ]);
+    } catch (error) {
+      setQueueError(error instanceof Error ? error.message : "Failed to queue job.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="numeria-production-studio">
       <header className="numeria-production-studio-header">
         <div>
           <h1>Production</h1>
           <p>
-            One Production, one status board. Story, Artwork, Voice, and
-            Animation, rolled up from what's already in the Canon --
-            nothing here generates new content.
+            Mission control for one Production: its Story/Artwork/
+            Voice/Animation status, the recommended next action, and
+            the jobs a worker has actually processed for it.
           </p>
         </div>
-
-        <label className="numeria-production-book-select">
-          Book
-          <select value={selectedBookId} onChange={(event) => setSelectedBookId(event.target.value)}>
-            {books.map((book) => (
-              <option key={book.id} value={book.id}>
-                {book.title}
-              </option>
-            ))}
-          </select>
-        </label>
       </header>
 
       {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
 
       <div className="numeria-production-studio-layout">
         <Card className="numeria-production-list-panel">
-          <h2>Productions</h2>
+          <div className="numeria-production-list-panel-header">
+            <h2>Productions</h2>
+
+            {books.length > 1 && (
+              <label className="numeria-production-book-select">
+                Book
+                <select
+                  value={selectedBookId}
+                  onChange={(event) => setSelectedBookId(event.target.value)}
+                >
+                  {books.map((book) => (
+                    <option key={book.id} value={book.id}>
+                      {book.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
 
           {productions.length === 0 && (
             <StatusMessage tone="info">
@@ -190,21 +396,40 @@ export default function ProductionStudio() {
           )}
 
           <ul className="numeria-production-list">
-            {productions.map((production) => (
-              <li key={production.id}>
-                <button
-                  type="button"
-                  className={
-                    production.id === selectedProductionId
-                      ? "numeria-production-list-item is-active"
-                      : "numeria-production-list-item"
-                  }
-                  onClick={() => setSelectedProductionId(production.id)}
-                >
-                  {production.name}
-                </button>
-              </li>
-            ))}
+            {productions.map((production) => {
+              const rowStatus = listStatuses[production.id];
+              const rowStage = rowStatus ? deriveCurrentStage(rowStatus) : null;
+              return (
+                <li key={production.id}>
+                  <button
+                    type="button"
+                    className={
+                      production.id === selectedProductionId
+                        ? "numeria-production-list-item is-active"
+                        : "numeria-production-list-item"
+                    }
+                    onClick={() => setSelectedProductionId(production.id)}
+                  >
+                    <span className="numeria-production-list-item-name">
+                      {rowStatus?.overall_ready ? "🟢 " : ""}
+                      {production.name}
+                    </span>
+                    {rowStatus && (
+                      <span className="numeria-production-list-item-meta">
+                        <span className="numeria-production-list-item-percent">
+                          {rowStatus.overall_percent}%
+                        </span>
+                        {rowStage && (
+                          <Badge tone={stageTone(rowStatus.stages.find((s) => s.name === rowStage)?.state ?? "not_started")}>
+                            {stageLabel(rowStage)}
+                          </Badge>
+                        )}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="numeria-production-create-row">
@@ -229,17 +454,36 @@ export default function ProductionStudio() {
               <>
                 <Card className="numeria-production-dashboard">
                   <div className="numeria-production-dashboard-header">
-                    <h2>{status.name}</h2>
+                    <div>
+                      <p className="numeria-production-book-line">
+                        Book: {books.find((book) => book.id === status.book_id)?.title ?? status.book_id}
+                      </p>
+                      <h2>{status.name}</h2>
+                    </div>
                     <Button
                       variant="secondary"
                       onClick={() => {
                         void refreshStatus(status.production_id);
                         void refreshPlan(status.production_id);
+                        void refreshJobs(status.production_id);
                       }}
-                      disabled={loadingStatus || loadingPlan}
+                      disabled={loadingStatus || loadingPlan || loadingJobs}
                     >
                       Refresh
                     </Button>
+                  </div>
+
+                  <div className="numeria-production-overall numeria-production-overall-hero">
+                    <div className="numeria-production-overall-bar">
+                      <div
+                        className="numeria-production-overall-bar-fill"
+                        style={{ width: `${status.overall_percent}%` }}
+                      />
+                    </div>
+                    <span>
+                      Overall: <strong>{status.overall_percent}%</strong> --{" "}
+                      <strong>{status.overall_ready ? "Ready" : "Not Ready"}</strong>
+                    </span>
                   </div>
 
                   {status.graph_diagnostics.length > 0 && (
@@ -256,15 +500,21 @@ export default function ProductionStudio() {
                   )}
 
                   <div className="numeria-production-next-step">
-                    <h3>Next Step</h3>
+                    <h3>Recommended Next Step</h3>
                     {loadingPlan && <StatusMessage tone="info">Calculating plan...</StatusMessage>}
                     {planError && <StatusMessage tone="danger">{planError}</StatusMessage>}
                     {plan && plan.recommended_actions.length > 0 && (
                       <div className="numeria-production-next-step-recommended">
-                        <strong>{plan.recommended_actions[0].label}</strong>
-                        <p>{plan.recommended_actions[0].reason}</p>
+                        <div>
+                          <strong>{plan.recommended_actions[0].label}</strong>
+                          <p>{plan.recommended_actions[0].reason}</p>
+                        </div>
+                        <Button onClick={handleApproveAndQueue} disabled={busy === "queue"}>
+                          {busy === "queue" ? "Queuing..." : "Approve and Queue"}
+                        </Button>
                       </div>
                     )}
+                    {queueError && <StatusMessage tone="danger">{queueError}</StatusMessage>}
                     {plan && plan.recommended_actions.length === 0 && (
                       <StatusMessage tone="success">
                         Nothing outstanding -- fully ready.
@@ -304,19 +554,57 @@ export default function ProductionStudio() {
                       </div>
                     ))}
                   </dl>
+                </Card>
 
-                  <div className="numeria-production-overall">
-                    <div className="numeria-production-overall-bar">
-                      <div
-                        className="numeria-production-overall-bar-fill"
-                        style={{ width: `${status.overall_percent}%` }}
-                      />
-                    </div>
-                    <span>
-                      Overall: {status.overall_percent}% --{" "}
-                      <strong>{status.overall_ready ? "Ready" : "Not Ready"}</strong>
-                    </span>
+                <Card className="numeria-production-jobs">
+                  <div className="numeria-production-dashboard-header">
+                    <h2>Jobs</h2>
                   </div>
+                  <p className="numeria-production-hint">
+                    Approved production work, claimed and processed by
+                    the worker (v0.87-89: Jobs, Worker, Handlers).
+                  </p>
+
+                  {loadingJobs && <StatusMessage tone="info">Loading jobs...</StatusMessage>}
+                  {jobsError && <StatusMessage tone="danger">{jobsError}</StatusMessage>}
+
+                  {!loadingJobs && jobs.length === 0 && (
+                    <StatusMessage tone="info">
+                      No jobs recorded yet -- approve the recommended
+                      action above to queue the first one.
+                    </StatusMessage>
+                  )}
+
+                  {jobs.length > 0 && (
+                    <ul className="numeria-production-job-list">
+                      {mostRecentJobFirst(jobs).map((job) => {
+                        const latestAttempt = job.attempts[job.attempts.length - 1];
+                        return (
+                          <li key={job.job_id} className="numeria-production-job-row">
+                            <div className="numeria-production-job-row-main">
+                              <Badge tone={JOB_STATUS_TONE[job.status] ?? "neutral"}>
+                                {jobStatusGlyph(job.status)} {job.status}
+                              </Badge>
+                              <span className="numeria-production-job-label">
+                                {job.action_label}
+                              </span>
+                            </div>
+                            {latestAttempt?.result?.message && (
+                              <p className="numeria-production-job-message">
+                                {latestAttempt.result.message}
+                              </p>
+                            )}
+                            {latestAttempt?.result?.artifact_paths &&
+                              latestAttempt.result.artifact_paths.length > 0 && (
+                                <p className="numeria-production-job-artifact">
+                                  Artifact: {latestAttempt.result.artifact_paths[0]}
+                                </p>
+                              )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </Card>
 
                 <Card className="numeria-production-timeline">
@@ -359,8 +647,9 @@ export default function ProductionStudio() {
         ) : (
           <Card className="numeria-production-empty-state">
             <StatusMessage tone="info">
-              Select or create a Production to see its Story/Artwork/
-              Voice/Animation status.
+              {productions.length === 0
+                ? "Create a Production to see its Story/Artwork/Voice/Animation status."
+                : "Select a Production to see its Story/Artwork/Voice/Animation status."}
             </StatusMessage>
           </Card>
         )}

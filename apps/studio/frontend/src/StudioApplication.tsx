@@ -53,6 +53,7 @@ import {
 } from "./hooks";
 
 import StudioRouter from "./app/StudioRouter";
+import type { ProductionFocus } from "./studios/ProductionStudio";
 
 export default function StudioApplication() {
   const {
@@ -134,6 +135,17 @@ export default function StudioApplication() {
     sceneCreatorOpen,
     setSceneCreatorOpen,
   ] = useState(false);
+
+  // v0.90.0 -- "Production Mission Control": lifted from
+  // `ProductionStudio` via `onProductionFocusChange`, the same
+  // callback-lifting shape `onOpenEntity`/`onViewRelationships`
+  // already use -- drives the Inspector's Production-specific view
+  // below instead of the generic entity-JSON dump every other
+  // section falls back to.
+  const [
+    productionFocus,
+    setProductionFocus,
+  ] = useState<ProductionFocus | null>(null);
 
   async function handleCharacterPublished(
     character: PublishedCharacter,
@@ -232,6 +244,16 @@ export default function StudioApplication() {
       return null;
     }
 
+    if (activeSection === "production") {
+      // v0.90.0: same reasoning as Build Studio above -- Production
+      // Studio's own "+ New Production" button (inside its list
+      // panel) is the one create action that applies here; the
+      // generic Add Relationship / Create Character buttons were
+      // previously falling through to the default case below and
+      // sitting redundantly beside it.
+      return null;
+    }
+
     if (activeSection === "stories") {
       // v0.30.0 -- "Canon Authoring": Story Forge's own "+ Forge
       // Story" button (rendered inline by StoryStudio itself when no
@@ -308,65 +330,144 @@ export default function StudioApplication() {
     );
   }
 
-  const inspectorTitle =
-    selectedEntity?.name ??
-    "Nothing Selected";
+  // v0.90.0 -- "Production Mission Control": while Production Studio
+  // is active and has a focused Production, the Inspector switches to
+  // a Production-specific view instead of the generic entity-JSON
+  // dump below -- "the Inspector should always follow the user's
+  // current focus," per the brief. Every other section's behavior is
+  // completely unchanged.
+  const isProductionFocused =
+    activeSection === "production" && productionFocus !== null;
 
-  const inspectorDescription =
-    selectedEntity
+  function productionJobTone(status: string): "brand" | "success" | "danger" | "warning" | "neutral" {
+    if (status === "succeeded") return "success";
+    if (status === "failed") return "danger";
+    if (status === "blocked" || status === "superseded") return "warning";
+    if (status === "running" || status === "claimed") return "brand";
+    return "neutral";
+  }
+
+  const inspectorTitle = isProductionFocused
+    ? productionFocus!.name
+    : selectedEntity?.name ?? "Nothing Selected";
+
+  const inspectorDescription = isProductionFocused
+    ? `Production · ${productionFocus!.productionId}`
+    : selectedEntity
       ? `${selectedEntity.type} · ${selectedEntity.id}`
       : "Select a canon object to inspect it.";
 
-  const inspectorContent =
-    selectedEntity ? (
-      <>
-        <Badge tone="brand">
-          {selectedEntity.type}
-        </Badge>
+  const inspectorContent = isProductionFocused ? (
+    <>
+      <Badge tone={productionFocus!.overallReady ? "success" : "warning"}>
+        {productionFocus!.overallReady ? "Ready" : "In Progress"}
+      </Badge>
 
-        <Card
-          title="Source"
-          padding="small"
-        >
-          <code>
-            {selectedEntity.path}
-          </code>
+      <Card title="Status" padding="small">
+        <p>
+          {productionFocus!.overallPercent}% -- Book: {productionFocus!.bookTitle}
+        </p>
+      </Card>
+
+      <Card title="Current Stage" padding="small">
+        <p>
+          {productionFocus!.currentStage
+            ? productionFocus!.currentStage.charAt(0).toUpperCase() +
+              productionFocus!.currentStage.slice(1)
+            : "--"}
+        </p>
+      </Card>
+
+      {productionFocus!.warnings.length > 0 && (
+        <Card title="Warnings" padding="small">
+          <ul className="numeria-inspector-list">
+            {productionFocus!.warnings.map((warning, index) => (
+              <li key={index}>{warning.message}</li>
+            ))}
+          </ul>
         </Card>
+      )}
 
-        <Card
-          title="Relationships"
-          padding="small"
-        >
+      <Card title="Current Job" padding="small">
+        {productionFocus!.currentJob ? (
           <p>
-            {neighborData
-              ?.relationships.length ??
-              0}
-            {" "}
-            connected edges
+            <Badge tone={productionJobTone(productionFocus!.currentJob.status)}>
+              {productionFocus!.currentJob.status}
+            </Badge>{" "}
+            {productionFocus!.currentJob.action_label}
           </p>
-        </Card>
+        ) : (
+          <p className="empty-message">
+            No jobs yet -- approve the recommended next step to queue one.
+          </p>
+        )}
+      </Card>
 
-        <Card
-          title="Canonical Data"
-          padding="small"
-        >
-          <pre className="studio-inspector-json">
-            {JSON.stringify(
-              selectedEntity.data,
-              null,
-              2,
-            )}
-          </pre>
-        </Card>
-      </>
-    ) : (
-      <p className="empty-message">
-        Select an object from Canon Studio.
-      </p>
-    );
+      <Card title="Recent Activity" padding="small">
+        {productionFocus!.recentJobs.length > 0 ? (
+          <ul className="numeria-inspector-list">
+            {productionFocus!.recentJobs.map((job) => (
+              <li key={job.job_id}>
+                <Badge tone={productionJobTone(job.status)}>{job.status}</Badge>{" "}
+                {job.action_label}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty-message">No activity yet.</p>
+        )}
+      </Card>
+    </>
+  ) : selectedEntity ? (
+    <>
+      <Badge tone="brand">
+        {selectedEntity.type}
+      </Badge>
 
-  const inspectorActions =
-    selectedEntity ? (
+      <Card
+        title="Source"
+        padding="small"
+      >
+        <code>
+          {selectedEntity.path}
+        </code>
+      </Card>
+
+      <Card
+        title="Relationships"
+        padding="small"
+      >
+        <p>
+          {neighborData
+            ?.relationships.length ??
+            0}
+          {" "}
+          connected edges
+        </p>
+      </Card>
+
+      <Card
+        title="Canonical Data"
+        padding="small"
+      >
+        <pre className="studio-inspector-json">
+          {JSON.stringify(
+            selectedEntity.data,
+            null,
+            2,
+          )}
+        </pre>
+      </Card>
+    </>
+  ) : (
+    <p className="empty-message">
+      Select an object from Canon Studio.
+    </p>
+  );
+
+  const inspectorActions = isProductionFocused
+    ? undefined
+    : selectedEntity ? (
       <>
         <Button
           fullWidth
@@ -529,6 +630,7 @@ export default function StudioApplication() {
           onCreateStory={() =>
             setSceneCreatorOpen(true)
           }
+          onProductionFocusChange={setProductionFocus}
         />
       </StudioShell>
 
