@@ -11,8 +11,10 @@ from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
+from numeria_forge.commands.permission import permission_app
 from numeria_forge.commands.project import project_app
 from numeria_forge.commands.reel import reel_app
+from numeria_forge.commands.user import user_app
 from numeria_forge.commands.voice import voice_app
 from numeria_forge.commands.workspace import workspace_app
 
@@ -78,6 +80,16 @@ app.add_typer(
     project_app,
     name="project",
     help="Create and list Projects, scoped inside a Workspace (v0.78.0).",
+)
+app.add_typer(
+    user_app,
+    name="user",
+    help="Create and list Users (v0.81.0 Permission Foundation).",
+)
+app.add_typer(
+    permission_app,
+    name="permission",
+    help="Query the permission evaluator directly (v0.81.0 Permission Foundation).",
 )
 
 

@@ -141,6 +141,19 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # is global Canon, visible to every Project -- the default, and the
     # state of every entity that existed before v0.78.0, unchanged.
     "Project": "NUM-PROJ",
+    # v0.81.0 -- "Permission Foundation": who can act on a Workspace,
+    # and as what role. Deliberately a plain field-carrying entity
+    # (`user`/`workspace` bare-id pointers + a `role` string), not a
+    # governed ontology relationship like PROJECT_REFERENCES -- a
+    # membership is closer to Artwork/VoiceTake (a record with its own
+    # lifecycle: role can change, membership can be revoked) than to a
+    # structural graph edge. The bare-id `user`/`workspace` fields are
+    # automatically checked for existence and correct type by
+    # `CrossReferenceIntegrityValidator` (v0.33.0) once `User` and
+    # `WorkspaceMembership` are registered here -- no new validator
+    # code needed for that part. See docs/architecture/PERMISSIONS.md.
+    "User": "NUM-USR",
+    "WorkspaceMembership": "NUM-MEM",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -463,6 +476,45 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "version",
         "slug",
         "workspace",
+    ),
+    # v0.81.0 -- "Permission Foundation". `status` here stays "CANON"
+    # like every other entity (`SemanticValidator` enforces that
+    # canon-wide, and this release deliberately doesn't carve out an
+    # exception) -- the active/inactive/suspended *account* lifecycle
+    # this type actually needs lives in the separate `account_status`
+    # field instead, so it never collides with the Canon-wide meaning
+    # of `status`. No `email`/`display_name` in `name`/`slug` because
+    # this is real personal data, not creative content -- `name` still
+    # required (baseline convention) and set to `display_name`'s value
+    # by the CLI, not duplicated as a second source of truth here.
+    "User": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "email",
+        "display_name",
+        "account_status",
+    ),
+    # v0.81.0 -- "Permission Foundation". Same `status`-vs-lifecycle
+    # split as User above: `status` stays "CANON", the active/revoked
+    # membership lifecycle lives in `membership_status`. `user`/
+    # `workspace` are bare-id references (not `{id: ...}` pointers) --
+    # see this type's own registration comment in PREFIX_BY_TYPE above
+    # for why.
+    "WorkspaceMembership": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "user",
+        "workspace",
+        "role",
+        "membership_status",
     ),
 }
 

@@ -27,6 +27,7 @@ from numeria_forge.domain.canon.entity import CanonEntity as ForgeCanonEntity
 
 from app.core import repository_root
 from app.models.workspace_studio import (
+    MemberRef,
     ProjectDetail,
     ProjectRef,
     ProjectSummary,
@@ -47,6 +48,38 @@ class ProjectNotFoundError(Exception):
 
 def _display_name(entity: ForgeCanonEntity) -> str:
     return str(entity.get("name") or entity.get("title") or entity.id)
+
+
+def _members(canon, workspace_id: str) -> list[MemberRef]:
+    """Every `WorkspaceMembership` declared for `workspace_id`,
+    resolved to its User's display identity (v0.81.0 -- "Permission
+    Foundation"). Includes revoked memberships too (Studio shows the
+    full roster, not just active ones) -- filter by
+    `membership_status` client-side if only active members are
+    wanted, same convention `forge workspace member list` uses."""
+
+    refs = []
+
+    for membership in sorted(
+        (
+            m
+            for m in canon.by_type("WorkspaceMembership")
+            if m.get("workspace") == workspace_id
+        ),
+        key=lambda entity: entity.id,
+    ):
+        user = canon.entities.get(membership.get("user"))
+        refs.append(
+            MemberRef(
+                user_id=str(membership.get("user") or ""),
+                display_name=str(user.get("display_name") or user.id) if user else "",
+                email=str(user.get("email") or "") if user else "",
+                role=str(membership.get("role") or ""),
+                membership_status=str(membership.get("membership_status") or ""),
+            )
+        )
+
+    return refs
 
 
 def _ref(entity: ForgeCanonEntity) -> ProjectRef:
@@ -148,6 +181,9 @@ class WorkspaceStudioService:
             reverse=True,
         )[:10]
 
+        members = _members(query.canon, workspace.id)
+        owners = [member for member in members if member.role == "owner" and member.membership_status == "active"]
+
         return WorkspaceDetail(
             id=workspace.id,
             name=_display_name(workspace),
@@ -156,6 +192,8 @@ class WorkspaceStudioService:
             description=workspace.get("description"),
             project_count=len(projects),
             projects=[_ref(project) for project in projects],
+            owners=owners,
+            members=members,
             entity_count=len(visible_entities),
             entity_counts_by_type=_counts_by_type(visible_entities),
             recent_activity=[

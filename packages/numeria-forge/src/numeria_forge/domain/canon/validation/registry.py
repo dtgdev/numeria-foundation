@@ -25,6 +25,10 @@ v0.80.0 ("Project References") adds one more -- `ProjectReferenceValidator`
 -- bringing the default set to twenty-one. See
 `docs/architecture/PROJECT_REFERENCES.md`.
 
+v0.81.0 ("Permission Foundation") adds one more -- `MembershipValidator`
+-- bringing the default set to twenty-two. See
+`docs/architecture/PERMISSIONS.md`.
+
 Not named `ValidatorRegistry`: `numeria_forge.domain.validators.registry`
 already defines a class with that exact name, for a completely
 unrelated, pre-existing "Forge extensions" concept (plain
@@ -168,7 +172,7 @@ def _stable_topological_order(
 
 
 def build_default_registry() -> CanonValidatorRegistry:
-    """The registry Forge ships with: twenty-one validators (the
+    """The registry Forge ships with: twenty-two validators (the
     sixteen from v0.21.0/v0.32.0 -- fifteen from v0.21.0's initial
     "Canon Validator" pass, plus `StoryValidator`, previously opt-in,
     promoted to `default_enabled` -- plus four more added in v0.33.0's
@@ -227,6 +231,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     )
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
+    )
+    from numeria_forge.domain.canon.validation.permissions import (
+        MembershipValidator,
     )
     from numeria_forge.domain.canon.validation.project_reference import (
         ProjectReferenceValidator,
@@ -294,6 +301,25 @@ def build_default_registry() -> CanonValidatorRegistry:
             category="structural",
             factory=ProjectReferenceValidator,
             dependencies=("canon.relationships",),
+        )
+    )
+
+    # v0.81.0 -- "Permission Foundation": same reasoning as
+    # canon.project-reference above -- depends on
+    # canon.cross-reference-integrity since that validator already
+    # confirms every `user`/`workspace` bare-id field resolves to a
+    # real, correctly-typed entity; this one only adds the
+    # authorization-specific checks on top (recognized role, no
+    # duplicate active memberships, no orphaned-inactive-user
+    # memberships, every membership-enabled Workspace keeps an active
+    # Owner).
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.permissions",
+            name="Membership Integrity",
+            category="structural",
+            factory=MembershipValidator,
+            dependencies=("canon.cross-reference-integrity",),
         )
     )
 

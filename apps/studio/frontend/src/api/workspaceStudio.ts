@@ -45,6 +45,18 @@ export interface ProjectRef {
   slug?: string;
 }
 
+export interface MemberRef {
+  // v0.81.0 -- "Permission Foundation". Read-only display of a
+  // WorkspaceMembership -- no member-management UI yet (`forge
+  // workspace member add/remove/role` is still the only way to
+  // change one).
+  user_id: string;
+  display_name: string;
+  email: string;
+  role: string;
+  membership_status: string;
+}
+
 export interface RecentActivityItem {
   id: string;
   type: string;
@@ -68,6 +80,9 @@ export interface WorkspaceDetail extends WorkspaceSummary {
   entity_counts_by_type: Record<string, number>;
   recent_activity: RecentActivityItem[];
   last_build: Record<string, unknown> | null;
+  // v0.81.0 -- "Permission Foundation".
+  owners: MemberRef[];
+  members: MemberRef[];
 }
 
 export interface ProjectSummary {

@@ -1,0 +1,10 @@
+id: NUM-MEM-000001
+name: Dawit Gebremichael -- owner of NUM-WS-000001
+type: WorkspaceMembership
+status: CANON
+version: 1.0.0
+slug: dawit-owner-of-numeria
+user: NUM-USR-000001
+workspace: NUM-WS-000001
+role: owner
+membership_status: active

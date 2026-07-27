@@ -30,6 +30,20 @@ class ProjectRef(BaseModel):
     slug: str = ""
 
 
+class MemberRef(BaseModel):
+    """One `WorkspaceMembership`, resolved to its User's display
+    identity (v0.81.0 -- "Permission Foundation"). Read-only here --
+    Studio has no member-management UI yet (`forge workspace member
+    add/remove/role` is still the only way to change one); see
+    docs/architecture/PERMISSIONS.md's "Studio scope" section."""
+
+    user_id: str
+    display_name: str
+    email: str
+    role: str
+    membership_status: str
+
+
 class RecentActivityItem(BaseModel):
     """One recently-modified Canon entity, ordered by real filesystem
     mtime on its `entity.yaml` -- not a fabricated "activity feed":
@@ -56,6 +70,19 @@ class WorkspaceSummary(BaseModel):
 
 class WorkspaceDetail(WorkspaceSummary):
     projects: list[ProjectRef] = Field(default_factory=list)
+    #: v0.81.0 -- "Permission Foundation". The active Owner(s) and
+    #: full active membership list, resolved through
+    #: `WorkspaceMembership` entities -- distinct from `owner_id`
+    #: above, which stays the v0.78.0 plain-text field for backward
+    #: compatibility (see PERMISSIONS.md's "status field conflict"
+    #: note for why `WorkspaceMembership` needed its own
+    #: `membership_status` rather than reusing this Canon's `status`).
+    #: Empty for a Workspace that hasn't opted into the permission
+    #: system yet (no memberships declared) -- not an error, matching
+    #: this release's "nothing breaks until you declare a member"
+    #: stance.
+    owners: list[MemberRef] = Field(default_factory=list)
+    members: list[MemberRef] = Field(default_factory=list)
     #: Distinct entities visible across every Project in this
     #: Workspace (global Canon + anything scoped to one of its
     #: Projects) -- a set union, not a sum, so a global entity

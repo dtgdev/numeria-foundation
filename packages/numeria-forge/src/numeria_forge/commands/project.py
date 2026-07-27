@@ -17,6 +17,14 @@ docs/architecture/PROJECT_REFERENCES.md.
     forge project reference remove  -- undeclare one
     forge project reference list    -- show a Project's references +
                                         resolved dependencies
+
+v0.81.0 ("Permission Foundation") gates `create` and `reference add`/
+`remove` behind `--as-user` -- but only once the owning Workspace has
+at least one active member declared. A Workspace with zero members
+hasn't opted into the permission system yet, so these commands stay
+exactly as unrestricted as they were before this release for it --
+see docs/architecture/PERMISSIONS.md's "nothing breaks until you
+declare a member" section.
 """
 
 from __future__ import annotations
@@ -39,8 +47,38 @@ from numeria_forge.commands._workspace_shared import (
 )
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.knowledge.model import CanonicalKnowledgeModel
+from numeria_forge.permissions import PermissionDenied, require
 
 console = Console()
+
+
+def _guard(canon, *, as_user: str | None, workspace_id: str) -> None:
+    """If `workspace_id` has any active members, `as_user` must be
+    supplied and hold `project.manage`. If it has none, this is a
+    no-op -- the Workspace hasn't opted into the permission system
+    (see this module's own docstring)."""
+
+    has_members = any(
+        membership.get("workspace") == workspace_id
+        and membership.get("membership_status") == "active"
+        for membership in canon.by_type("WorkspaceMembership")
+    )
+
+    if not has_members:
+        return
+
+    if not as_user:
+        console.print(
+            "[bold red]Error:[/bold red] --as-user is required -- this "
+            "Workspace already has members."
+        )
+        raise typer.Exit(code=1)
+
+    try:
+        require(canon, as_user, "project.manage", workspace_id=workspace_id)
+    except PermissionDenied as error:
+        console.print(f"[bold red]Denied:[/bold red] {error.message} ({error.code})")
+        raise typer.Exit(code=1)
 
 project_app = typer.Typer(
     help="Create and list Projects (v0.78.0 Workspace Foundation).",
@@ -108,6 +146,14 @@ def create_command(
     description: str = typer.Option(
         "", "--description", help="Optional free-text description."
     ),
+    as_user: str = typer.Option(
+        None,
+        "--as-user",
+        help=(
+            "Acting user's id or email. Required once --workspace already "
+            "has active members (v0.81.0)."
+        ),
+    ),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
 ) -> None:
@@ -117,7 +163,10 @@ def create_command(
     Workspace in the Canon -- checked eagerly here for fast feedback,
     the same integrity `forge validate`'s
     `CrossReferenceIntegrityValidator` would enforce afterward anyway,
-    just without the write-then-fail round trip.
+    just without the write-then-fail round trip. Also fails if
+    `--workspace` has active members and either `--as-user` is missing
+    or doesn't hold `project.manage` there (v0.81.0) -- see this
+    module's own docstring.
     """
 
     knowledge_root = _knowledge_root(path)
@@ -128,6 +177,8 @@ def create_command(
             f"[bold red]Error:[/bold red] no Workspace found with id '{workspace}'"
         )
         raise typer.Exit(code=1)
+
+    _guard(canon, as_user=as_user, workspace_id=workspace)
 
     entity_id = id_ or next_entity_id(knowledge_root, "Project")
     resolved_slug = slug or slugify(name)
@@ -279,6 +330,14 @@ def reference_add_command(
     description: str = typer.Option(
         "", "--description", help="Optional free-text description of why this is referenced."
     ),
+    as_user: str = typer.Option(
+        None,
+        "--as-user",
+        help=(
+            "Acting user's id or email. Required once the Project's "
+            "Workspace already has active members (v0.81.0)."
+        ),
+    ),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
 ) -> None:
@@ -288,10 +347,12 @@ def reference_add_command(
     doesn't resolve to a real Project; `entity` doesn't resolve to a
     real entity; `entity`'s type isn't a valid PROJECT_REFERENCES
     target (Workspace/Project themselves, or an unregistered type);
-    or this exact reference already exists. Each of these is a real
-    `RelationshipValidator`/ontology rule this command checks eagerly,
-    the same "fail before writing, not after" precedent `project
-    create` set for its own `--workspace` check.
+    this exact reference already exists; or (v0.81.0) the Project's
+    Workspace has active members and `--as-user` is missing or lacks
+    `project.manage` there. Each of these is a real
+    `RelationshipValidator`/ontology/permission rule this command
+    checks eagerly, the same "fail before writing, not after"
+    precedent `project create` set for its own `--workspace` check.
     """
 
     knowledge_root = _knowledge_root(path)
@@ -304,6 +365,11 @@ def reference_add_command(
             f"[bold red]Error:[/bold red] no Project found with id '{project}'"
         )
         raise typer.Exit(code=1)
+
+    project_workspace_id = (project_entity.get("workspace") or {}).get("id")
+
+    if project_workspace_id:
+        _guard(canon, as_user=as_user, workspace_id=project_workspace_id)
 
     target_entity = canon.entities.get(entity)
 
@@ -367,6 +433,14 @@ def reference_add_command(
 def reference_remove_command(
     project: str = typer.Argument(..., help="Referencing Project's id."),
     entity: str = typer.Argument(..., help="The referenced Canon entity id to un-reference."),
+    as_user: str = typer.Option(
+        None,
+        "--as-user",
+        help=(
+            "Acting user's id or email. Required once the Project's "
+            "Workspace already has active members (v0.81.0)."
+        ),
+    ),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
 ) -> None:
@@ -378,11 +452,21 @@ def reference_remove_command(
     here because undeclaring a reference is meant to be reversible
     and cheap (just `reference add` it back), unlike deleting real
     authored content. Fails (exit code 1) if no such reference exists
-    rather than silently no-op-ing.
+    rather than silently no-op-ing, or (v0.81.0) if the Project's
+    Workspace has active members and `--as-user` is missing or lacks
+    `project.manage` there.
     """
 
     knowledge_root = _knowledge_root(path)
     canon = CanonLoader().load(knowledge_root)
+
+    project_entity = canon.entities.get(project)
+    project_workspace_id = (
+        (project_entity.get("workspace") or {}).get("id") if project_entity else None
+    )
+
+    if project_workspace_id:
+        _guard(canon, as_user=as_user, workspace_id=project_workspace_id)
 
     match = None
 

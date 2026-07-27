@@ -117,6 +117,47 @@ export default function WorkspaceOverview({
         </div>
       </Card>
 
+      <Card
+        title="Members"
+        description={
+          workspace.members.length === 0
+            ? "This Workspace hasn't declared any members yet"
+            : `${workspace.owners.length} active Owner(s), ${workspace.members.length} total`
+        }
+        padding="small"
+      >
+        {workspace.members.length === 0 ? (
+          <StatusMessage tone="info">
+            No members declared yet -- run{" "}
+            <code>forge workspace member add</code> to declare the first
+            one (it must be --role owner).
+          </StatusMessage>
+        ) : (
+          <ul className="workspace-studio-list">
+            {workspace.members.map((member) => (
+              <li key={member.user_id}>
+                <div>
+                  <strong>{member.display_name || member.email || member.user_id}</strong>
+                  <small>{member.email}</small>
+                </div>
+
+                <div className="workspace-studio-highlight-row">
+                  <Badge tone="brand">
+                    {member.role.charAt(0).toUpperCase() + member.role.slice(1)}
+                  </Badge>
+                  <Badge
+                    tone={member.membership_status === "active" ? "success" : "warning"}
+                  >
+                    {member.membership_status.charAt(0).toUpperCase() +
+                      member.membership_status.slice(1)}
+                  </Badge>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       <Card title="Projects" padding="small">
         {workspace.projects.length === 0 ? (
           <StatusMessage tone="info">
