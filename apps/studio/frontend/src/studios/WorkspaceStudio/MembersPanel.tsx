@@ -10,6 +10,8 @@ import {
   TextInput,
 } from "../../components/ui";
 
+import { useAuth } from "../../hooks";
+
 import {
   ApiError,
   addMember,
@@ -61,18 +63,20 @@ function errorMessage(error: unknown): string {
  * is duplicated here; every "Can"/"Cannot" badge below renders
  * exactly what the backend's `capabilities` field says.
  *
- * No authentication exists yet (v0.83), so every mutation needs an
- * explicit acting user -- the "Acting as" selector below is this
- * panel's stand-in for a logged-in session: it only ever offers
- * *already-active members* of this Workspace (not free text), so a
- * request can't silently claim to be someone who was never granted
- * access in the first place.
+ * v0.83.0 -- "Authentication" replaced v0.82.0's "Acting as" selector
+ * with a real signed-in session (`useAuth()`): every mutation now
+ * resolves its acting user from the `numeria_session` cookie
+ * server-side, so this panel no longer passes an `actor` anywhere --
+ * it only reads the signed-in `user` to decide what to show (the
+ * "Transfer ownership" button, the sign-in prompt below) and lets the
+ * backend's `401`/`403` responses speak for anything it gets wrong.
  */
 export default function MembersPanel({ workspaceId }: MembersPanelProps) {
+  const { user: authUser, status: authStatus } = useAuth();
+
   const [members, setMembers] = useState<MemberDetail[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actingAs, setActingAs] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -102,7 +106,6 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
   };
 
   useEffect(() => {
-    setActingAs("");
     setActionError(null);
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,8 +121,9 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
   );
 
   const hasAnyMember = (members ?? []).length > 0;
+  const isSignedIn = authStatus === "signed-in" && !!authUser;
   const actingOwner = activeMembers.find(
-    (member) => member.user_id === actingAs && member.role === "owner",
+    (member) => member.user_id === authUser?.id && member.role === "owner",
   );
 
   async function handleAdd() {
@@ -127,11 +131,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
     setActionError(null);
 
     try {
-      await addMember(
-        workspaceId,
-        { user: addUser.trim(), role: addRole },
-        hasAnyMember ? actingAs || null : null,
-      );
+      await addMember(workspaceId, { user: addUser.trim(), role: addRole });
       setAddOpen(false);
       setAddUser("");
       setAddRole("viewer");
@@ -150,7 +150,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
     setActionError(null);
 
     try {
-      await changeMemberRole(workspaceId, member.membership_id, role, actingAs);
+      await changeMemberRole(workspaceId, member.membership_id, role);
       await refresh();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -164,7 +164,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
     setActionError(null);
 
     try {
-      await removeMember(workspaceId, member.membership_id, actingAs);
+      await removeMember(workspaceId, member.membership_id);
       await refresh();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -178,11 +178,10 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
     setActionError(null);
 
     try {
-      await transferOwnership(
-        workspaceId,
-        { to_user: transferTo.trim(), demote_to: transferDemoteTo },
-        actingAs,
-      );
+      await transferOwnership(workspaceId, {
+        to_user: transferTo.trim(),
+        demote_to: transferDemoteTo,
+      });
       setTransferOpen(false);
       setTransferTo("");
       setTransferDemoteTo("administrator");
@@ -249,24 +248,11 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
         </div>
       }
     >
-      {hasAnyMember && (
-        <FormField
-          label="Acting as"
-          description="No login exists yet -- pick an active member to act as before making changes."
-        >
-          <select
-            className="numeria-text-input"
-            value={actingAs}
-            onChange={(event) => setActingAs(event.target.value)}
-          >
-            <option value="">Select who you are…</option>
-            {activeMembers.map((member) => (
-              <option key={member.user_id} value={member.user_id}>
-                {member.display_name || member.email} -- {titleCase(member.role)}
-              </option>
-            ))}
-          </select>
-        </FormField>
+      {hasAnyMember && !isSignedIn && (
+        <StatusMessage tone="info">
+          Sign in (top right) to change roles, remove members, or transfer
+          ownership.
+        </StatusMessage>
       )}
 
       {actionError && (
@@ -291,7 +277,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
                   <select
                     className="numeria-text-input workspace-members-role-select"
                     value={member.role}
-                    disabled={busyId === member.membership_id}
+                    disabled={!isSignedIn || busyId === member.membership_id}
                     onChange={(event) => void handleRoleChange(member, event.target.value)}
                   >
                     {ROLE_OPTIONS.map((role) => (
@@ -303,7 +289,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
 
                   <Button
                     variant="danger"
-                    disabled={busyId === member.membership_id}
+                    disabled={!isSignedIn || busyId === member.membership_id}
                     onClick={() => void handleRemove(member)}
                   >
                     Remove

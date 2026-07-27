@@ -40,6 +40,14 @@ interface StudioShellProps {
    * each stays a single-purpose prop `StudioApplication` composes
    * independently. */
   contextSelector?: ReactNode;
+  /** v0.83.0 -- "Authentication". The sign-in/"Signed in as ..."
+   * control (`AccountControl`) -- same "always rendered regardless
+   * of `activeSection`" contract as `contextSelector`/`refreshAction`
+   * above, since a signed-in session applies Studio-wide, not to one
+   * section. Kept as its own slot rather than folded into either
+   * existing one so `StudioApplication` keeps composing each
+   * concern independently. */
+  accountControl?: ReactNode;
 }
 
 export default function StudioShell({
@@ -52,6 +60,7 @@ export default function StudioShell({
   toolbar,
   refreshAction,
   contextSelector,
+  accountControl,
   children,
 }: PropsWithChildren<StudioShellProps>) {
   return (
@@ -84,6 +93,7 @@ export default function StudioShell({
             {contextSelector}
             {toolbar}
             {refreshAction}
+            {accountControl}
           </div>
         </header>
 

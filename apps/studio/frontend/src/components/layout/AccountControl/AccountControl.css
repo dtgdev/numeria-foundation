@@ -1,0 +1,63 @@
+/* v0.83.0 -- "Authentication". Small, always-visible header control --
+   mirrors WorkspaceProjectSelector.css's "compact, header-scale, uses
+   the shared token set" precedent rather than introducing new visual
+   language for what is a small addition to the shell chrome. */
+
+.numeria-account-control {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.numeria-account-loading {
+  min-width: 90px;
+}
+
+.numeria-account-signed-in {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+  white-space: nowrap;
+}
+
+.numeria-account-signed-in strong {
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.numeria-account-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.numeria-account-picker-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.numeria-account-picker-row:hover:not(:disabled) {
+  border-color: var(--numeria-canon-blue);
+}
+
+.numeria-account-picker-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.numeria-account-picker-row small {
+  color: var(--numeria-text-muted);
+}

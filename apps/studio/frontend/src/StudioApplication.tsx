@@ -31,6 +31,7 @@ import {
 } from "./components/creator";
 
 import {
+  AccountControl,
   StudioShell,
   WorkspaceProjectSelector,
 } from "./components/layout";
@@ -439,6 +440,7 @@ export default function StudioApplication() {
         }
         toolbar={renderToolbar()}
         contextSelector={<WorkspaceProjectSelector />}
+        accountControl={<AccountControl />}
         refreshAction={
           <div className="genesis-refresh-canon">
             <Button

@@ -1,11 +1,16 @@
 /** Client for `/api/workspaces/{id}/members`, `/transfer-ownership`,
- * and `/permissions/{user_id}` (v0.82.0 -- "Permissions Studio").
- * Mirrors `api/workspaceStudio.ts`'s fetch-wrapper convention, with
- * one addition: the backend's write endpoints return a structured
+ * and `/permissions/{user_id}` (v0.82.0 -- "Permissions Studio";
+ * session-derived actor as of v0.83.0 -- "Authentication"). Mirrors
+ * `api/workspaceStudio.ts`'s fetch-wrapper convention, with two
+ * additions: the backend's write endpoints return a structured
  * `{code, message}` `detail` on 4xx responses (not a bare string,
  * unlike every other Studio endpoint so far) so the UI can react to
  * *which* rule was violated (e.g. `membership.error.final-owner`),
- * not just show prose -- see `ApiError` below. */
+ * not just show prose -- see `ApiError` below; and every call sends
+ * `credentials: "include"` so the `numeria_session` cookie
+ * (`api/auth.ts`) rides along -- the backend now resolves the acting
+ * user from that cookie instead of an `actor` query parameter, which
+ * this client no longer sends at all. */
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -29,6 +34,7 @@ async function request<TResponse>(
   init?: RequestInit,
 ): Promise<TResponse> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     ...init,
   });
@@ -60,10 +66,6 @@ async function request<TResponse>(
   return payload as TResponse;
 }
 
-function actorQuery(actor: string | null): string {
-  return actor ? `?actor=${encodeURIComponent(actor)}` : "";
-}
-
 export interface MemberDetail {
   membership_id: string;
   user_id: string;
@@ -93,10 +95,9 @@ export function listMembers(workspaceId: string): Promise<MemberDetail[]> {
 export function addMember(
   workspaceId: string,
   body: { user: string; role: string },
-  actor: string | null,
 ): Promise<MemberDetail> {
   return request<MemberDetail>(
-    `/api/workspaces/${workspaceId}/members${actorQuery(actor)}`,
+    `/api/workspaces/${workspaceId}/members`,
     { method: "POST", body: JSON.stringify(body) },
   );
 }
@@ -105,10 +106,9 @@ export function changeMemberRole(
   workspaceId: string,
   membershipId: string,
   role: string,
-  actor: string,
 ): Promise<MemberDetail> {
   return request<MemberDetail>(
-    `/api/workspaces/${workspaceId}/members/${membershipId}${actorQuery(actor)}`,
+    `/api/workspaces/${workspaceId}/members/${membershipId}`,
     { method: "PATCH", body: JSON.stringify({ role }) },
   );
 }
@@ -116,10 +116,9 @@ export function changeMemberRole(
 export function removeMember(
   workspaceId: string,
   membershipId: string,
-  actor: string,
 ): Promise<MemberDetail> {
   return request<MemberDetail>(
-    `/api/workspaces/${workspaceId}/members/${membershipId}${actorQuery(actor)}`,
+    `/api/workspaces/${workspaceId}/members/${membershipId}`,
     { method: "DELETE" },
   );
 }
@@ -127,10 +126,9 @@ export function removeMember(
 export function transferOwnership(
   workspaceId: string,
   body: { to_user: string; demote_to: string },
-  actor: string,
 ): Promise<TransferOwnershipResult> {
   return request<TransferOwnershipResult>(
-    `/api/workspaces/${workspaceId}/transfer-ownership${actorQuery(actor)}`,
+    `/api/workspaces/${workspaceId}/transfer-ownership`,
     { method: "POST", body: JSON.stringify(body) },
   );
 }

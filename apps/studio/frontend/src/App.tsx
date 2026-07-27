@@ -1,10 +1,12 @@
 import StudioApplication from "./StudioApplication";
-import { StudioProvider } from "./state";
+import { AuthProvider, StudioProvider } from "./state";
 
 export default function App() {
   return (
-    <StudioProvider>
-      <StudioApplication />
-    </StudioProvider>
+    <AuthProvider>
+      <StudioProvider>
+        <StudioApplication />
+      </StudioProvider>
+    </AuthProvider>
   );
 }

@@ -1,5 +1,6 @@
 """`/api/workspaces/{id}/members`, `/transfer-ownership`, and
-`/permissions/{user_id}` (v0.82.0 -- "Permissions Studio").
+`/permissions/{user_id}` (v0.82.0 -- "Permissions Studio"; session-
+derived actor as of v0.83.0 -- "Authentication").
 
     GET    /api/workspaces/{id}/members
     POST   /api/workspaces/{id}/members
@@ -8,22 +9,26 @@
     POST   /api/workspaces/{id}/transfer-ownership
     GET    /api/workspaces/{id}/permissions/{user_id}
 
-No authentication exists yet (planned v0.83) -- every write endpoint
-here takes the acting user explicitly via an `actor` query parameter
-(an id or email), the exact same thing the CLI's `--as-user` already
-requires. "For commands run without a supplied user during this
-transitional release, require an explicit actor... not silent
-universal permission" applies just as much to an HTTP request as a
-terminal command -- there is no current-session identity to fall back
-on here either. `actor` is optional only on `POST .../members`,
-matching `add_member()`'s own bootstrap rule (a Workspace's first
-membership has no one to authorize against yet).
+v0.82.0's `actor` query parameter is gone -- every write endpoint now
+resolves the acting user from the `numeria_session` cookie
+(`app.dependencies`), the same way the CLI resolves `--as-user`, just
+without a caller having to say who they are on every single call.
+`PATCH`/`DELETE .../members/{id}` and `POST .../transfer-ownership`
+require a signed-in session (`require_current_user` -- 401 if signed
+out); `POST .../members` accepts a signed-out caller
+(`get_current_user_optional`), matching `add_member()`'s own
+bootstrap rule that a Workspace's first membership has no one to
+authorize against yet. `workspace_members_service.py`'s own
+`actor: str | None` parameter shape is unchanged -- only where the
+value comes from changed.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.dependencies import get_current_user_optional, require_current_user
+from app.models.auth import UserSummary
 from app.models.workspace_members import (
     AddMemberRequest,
     ChangeRoleRequest,
@@ -40,8 +45,6 @@ from app.services.workspace_members_service import (
 )
 
 router = APIRouter(tags=["workspace-members"])
-
-ACTOR_HELP = "The acting user's id or email (no login exists yet -- see PERMISSIONS_STUDIO.md)."
 
 
 def _raise_for(error: Exception) -> None:
@@ -105,11 +108,14 @@ def list_members(workspace_id: str) -> list[MemberDetail]:
 def add_member(
     workspace_id: str,
     body: AddMemberRequest,
-    actor: str | None = Query(None, description=ACTOR_HELP),
+    current_user: UserSummary | None = Depends(get_current_user_optional),
 ) -> MemberDetail:
     try:
         return workspace_members_service.add_member(
-            workspace_id, user=body.user, role=body.role, actor=actor,
+            workspace_id,
+            user=body.user,
+            role=body.role,
+            actor=current_user.id if current_user is not None else None,
         )
     except (WorkspaceNotFoundError, MembershipActionError) as error:
         _raise_for(error)
@@ -124,11 +130,11 @@ def change_member_role(
     workspace_id: str,
     membership_id: str,
     body: ChangeRoleRequest,
-    actor: str = Query(..., description=ACTOR_HELP),
+    current_user: UserSummary = Depends(require_current_user),
 ) -> MemberDetail:
     try:
         return workspace_members_service.change_member_role(
-            workspace_id, membership_id, role=body.role, actor=actor,
+            workspace_id, membership_id, role=body.role, actor=current_user.id,
         )
     except (WorkspaceNotFoundError, MembershipNotFoundError, MembershipActionError) as error:
         _raise_for(error)
@@ -142,11 +148,11 @@ def change_member_role(
 def remove_member(
     workspace_id: str,
     membership_id: str,
-    actor: str = Query(..., description=ACTOR_HELP),
+    current_user: UserSummary = Depends(require_current_user),
 ) -> MemberDetail:
     try:
         return workspace_members_service.remove_member(
-            workspace_id, membership_id, actor=actor,
+            workspace_id, membership_id, actor=current_user.id,
         )
     except (WorkspaceNotFoundError, MembershipNotFoundError, MembershipActionError) as error:
         _raise_for(error)
@@ -160,11 +166,11 @@ def remove_member(
 def transfer_ownership(
     workspace_id: str,
     body: TransferOwnershipRequest,
-    actor: str = Query(..., description=ACTOR_HELP),
+    current_user: UserSummary = Depends(require_current_user),
 ) -> TransferOwnershipResponse:
     try:
         return workspace_members_service.transfer_ownership(
-            workspace_id, to_user=body.to_user, actor=actor, demote_to=body.demote_to,
+            workspace_id, to_user=body.to_user, actor=current_user.id, demote_to=body.demote_to,
         )
     except (WorkspaceNotFoundError, MembershipActionError) as error:
         _raise_for(error)

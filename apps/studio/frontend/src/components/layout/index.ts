@@ -14,3 +14,6 @@ export {
 
 export { default as WorkspaceProjectSelector } from
   "./WorkspaceProjectSelector/WorkspaceProjectSelector";
+
+export { default as AccountControl } from
+  "./AccountControl/AccountControl";
