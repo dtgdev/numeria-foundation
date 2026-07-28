@@ -100,6 +100,11 @@
   margin: var(--numeria-space-3) 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
+}
+
+.numeria-production-list li {
+  min-width: 0;
 }
 
 .numeria-production-list-item {
@@ -108,6 +113,8 @@
   justify-content: space-between;
   gap: var(--numeria-space-2);
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: var(--numeria-space-2) var(--numeria-space-3);
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-md, 10px);
@@ -121,8 +128,17 @@
 /* v0.90.0: each row now doubles as a status summary -- the percent
    and current-stage badge answer "which Production needs attention"
    before any one of them is even selected, per the brief's own
-   "make multiple productions much easier to scan" ask. */
+   "make multiple productions much easier to scan" ask.
+
+   v0.93.x fix -- text-overflow: ellipsis alone does nothing here: a
+   <button>'s flex children default to min-width: auto just like the
+   Book <select> above did, so this span was refusing to shrink below
+   its own content width and pushing the whole row (and therefore the
+   whole panel) wider than its grid track. flex-shrink + min-width: 0
+   is what actually lets the ellipsis take effect. */
 .numeria-production-list-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -147,13 +163,20 @@
 
 .numeria-production-create-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--numeria-space-2);
   align-items: center;
   margin-top: var(--numeria-space-3);
 }
 
+/* v0.93.x fix -- in the narrow left-column track, "+ New Production"
+   (fixed content width) was claiming most of the row and squeezing
+   the input down to a sliver (just enough to show "New" of its own
+   placeholder). flex-basis gives it a sane minimum before it's
+   allowed to shrink, and flex-wrap above lets it drop to its own
+   full-width line rather than fight the button for space. */
 .numeria-production-create-row input {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
 }
 
