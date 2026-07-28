@@ -88,6 +88,9 @@
 }
 
 .studio-navigation-group-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin: var(--numeria-space-3) var(--numeria-space-2) 2px;
   padding-top: var(--numeria-space-2);
   border-top: 1px solid var(--numeria-border);
@@ -96,6 +99,14 @@
   font-weight: var(--numeria-font-weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+/* v0.98.3 -- "Next Navigation Evolution": one decorative glyph per
+ * section, rendered at roughly the label's own cap-height so it
+ * reads as a small marker, not an oversized platform-emoji icon. */
+.studio-navigation-group-icon {
+  font-size: 0.85rem;
+  line-height: 1;
 }
 
 .studio-navigation-entry:first-child .studio-navigation-group-label {

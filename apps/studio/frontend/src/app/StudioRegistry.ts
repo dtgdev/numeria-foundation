@@ -27,6 +27,23 @@ export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
   production: "Production",
 };
 
+/** v0.98.3 -- "Next Navigation Evolution" (product feedback: "making
+ * the section headers more visually distinct... as more modules are
+ * added, it will improve navigation"). A single decorative glyph per
+ * group label, purely visual -- unlike `IconName`/`Icon.tsx` (the
+ * curated monochrome SVG set used for every per-Studio nav icon),
+ * this is deliberately a small, isolated exception scored the same
+ * way `Icon.tsx`'s own docstring already carves out for a handful of
+ * "decorative emoji... cataloged as deliberately deferred": four
+ * fixed section dividers, not a per-entity icon that could grow
+ * without bound. */
+export const NAV_GROUP_ICONS: Record<NavGroup, string> = {
+  universe: "\ud83c\udf0c",
+  authoring: "\u270d\ufe0f",
+  media: "\ud83c\udfac",
+  production: "\ud83c\udfed",
+};
+
 export interface StudioDefinition {
   id: StudioSection;
   title: string;

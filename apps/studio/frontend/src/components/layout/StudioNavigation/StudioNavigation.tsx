@@ -3,6 +3,7 @@ import "./StudioNavigation.css";
 import { Icon } from "../../ui";
 
 import {
+  NAV_GROUP_ICONS,
   NAV_GROUP_LABELS,
   STUDIOS,
   type StudioSection,
@@ -41,6 +42,12 @@ export default function StudioNavigation({
             <div key={studio.id} className="studio-navigation-entry">
               {showGroupLabel && (
                 <p className="studio-navigation-group-label">
+                  <span
+                    className="studio-navigation-group-icon"
+                    aria-hidden="true"
+                  >
+                    {NAV_GROUP_ICONS[studio.group]}
+                  </span>
                   {NAV_GROUP_LABELS[studio.group]}
                 </p>
               )}
