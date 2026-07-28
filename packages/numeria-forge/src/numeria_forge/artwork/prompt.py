@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.appearance import ResolvedAppearance
+from numeria_forge.composition import ResolvedCompositionBible
 from numeria_forge.style import ResolvedStyle
 
 #: v0.68.0 -- "Artwork Studio Redesign". A version stamp for this
@@ -72,6 +73,23 @@ PROMPT_BUILDER_VERSION_WITH_STYLE = "1.1"
 #: produced.
 PROMPT_BUILDER_VERSION_WITH_APPEARANCE = "1.2"
 
+#: v1.3.0 -- "Composition Bible Foundation" adds a third optional,
+#: deterministic clause (see `_composition_clause()` below) to both
+#: `build_portrait_prompt()` AND `build_scene_prompt()` -- unlike
+#: appearance (portrait-only, since a Scene can involve several
+#: characters), a Composition Bible's own governed `target_use` can
+#: cover `portrait`, `book_page`, and `scene_illustration` alike, so
+#: composition folding is not scoped to one builder the way appearance
+#: is. Bumped, same reasoning as the two version constants above,
+#: because the builders' own *composition rules* changed shape;
+#: passing `composition=None` (every call site's default, and every
+#: call site that predates this release) produces byte-for-byte
+#: identical `.text` to whatever version style/appearance alone would
+#: have produced. Takes priority over appearance/style in the version
+#: ladder below: `composition` given -> "1.3" regardless of whether
+#: `style`/`appearance` are also given.
+PROMPT_BUILDER_VERSION_WITH_COMPOSITION = "1.3"
+
 
 class ArtworkPromptError(Exception):
     """Raised when a governed prompt cannot be built: the Character
@@ -104,6 +122,15 @@ class ArtworkPrompt:
     #: `style_version` already established.
     appearance_id: str | None = None
     appearance_version: str | None = None
+    #: v1.3.0 -- non-`None` iff a `ResolvedCompositionBible` was
+    #: folded into `text` (see `_composition_clause()`). Carried onto
+    #: every take's own `generation:` block by
+    #: `artwork.pipeline.generate_take()`/`generate_scene_take()`,
+    #: purely for audit provenance -- same "never read by a provider
+    #: to reconstruct prompt text" discipline `style_bible_id`/
+    #: `appearance_id` already established.
+    composition_bible_id: str | None = None
+    composition_version: str | None = None
 
 
 def _style_clause(style: ResolvedStyle) -> str:
@@ -151,12 +178,48 @@ def _appearance_clause(appearance: ResolvedAppearance) -> str:
     return f"Character appearance: {sentence}"
 
 
+def _composition_clause(composition: ResolvedCompositionBible) -> str:
+    """The one deterministic passage a `ResolvedCompositionBible` ever
+    contributes to a governed prompt's text -- built from named
+    `ResolvedCompositionBible` fields only, the same "named Canon
+    fields, never free text" discipline `_style_clause()`/
+    `_appearance_clause()` already apply to `ResolvedStyle`/
+    `ResolvedAppearance`. Unlike either of those (a shared rendering
+    technique, and what one Character looks like), this clause
+    describes how the *shot itself* should be framed and balanced --
+    camera, subject placement, reading flow, negative space, depth
+    layering -- independent of which character or scene is in it, per
+    the v1.3.0 spec's own "how the image communicates the story"
+    framing. Identical wording regardless of which builder folds it
+    in, the same "one shared clause, many callers" property
+    `_style_clause()` already has."""
+
+    depth_layers = ", ".join(composition.depth_layers)
+    return (
+        "Composition direction: "
+        f"Use a {composition.camera_distance.replace('_', ' ')} shot at "
+        f"{composition.camera_angle.replace('_', ' ')}. "
+        f"Place the primary subject using "
+        f"{composition.subject_placement.replace('_', ' ')} placement. "
+        f"Preserve {composition.negative_space.replace('_', ' ')} negative "
+        f"space, with the text-safe area at "
+        f"{composition.text_safe_area.replace('_', ' ')}. "
+        f"Keep the background {composition.background_complexity.replace('_', ' ')} "
+        f"with {composition.foreground_density.replace('_', ' ')} foreground "
+        f"layering across depth layers: {depth_layers}. "
+        f"Emphasize {composition.visual_emphasis.replace('_', ' ')} and preserve "
+        f"{composition.reading_direction.replace('_', ' ')} reading flow, with "
+        f"the horizon at {composition.horizon_position.replace('_', ' ')}."
+    )
+
+
 def build_portrait_prompt(
     *,
     character: CanonEntity,
     artwork: CanonEntity,
     style: ResolvedStyle | None = None,
     appearance: ResolvedAppearance | None = None,
+    composition: ResolvedCompositionBible | None = None,
 ) -> ArtworkPrompt:
     """Build a governed prompt for one Artwork slot's generation
     attempt, from `character`'s own Canon fields. `artwork.category`
@@ -221,7 +284,12 @@ def build_portrait_prompt(
     if appearance is not None:
         text = f"{text} {_appearance_clause(appearance)}".strip()
 
-    if appearance is not None:
+    if composition is not None:
+        text = f"{text} {_composition_clause(composition)}".strip()
+
+    if composition is not None:
+        version = PROMPT_BUILDER_VERSION_WITH_COMPOSITION
+    elif appearance is not None:
         version = PROMPT_BUILDER_VERSION_WITH_APPEARANCE
     elif style is not None:
         version = PROMPT_BUILDER_VERSION_WITH_STYLE
@@ -238,11 +306,19 @@ def build_portrait_prompt(
         style_version=style.version if style is not None else None,
         appearance_id=appearance.appearance_id if appearance is not None else None,
         appearance_version=appearance.version if appearance is not None else None,
+        composition_bible_id=(
+            composition.composition_bible_id if composition is not None else None
+        ),
+        composition_version=composition.version if composition is not None else None,
     )
 
 
 def build_scene_prompt(
-    *, scene: CanonEntity, scene_artwork: CanonEntity, style: ResolvedStyle | None = None
+    *,
+    scene: CanonEntity,
+    scene_artwork: CanonEntity,
+    style: ResolvedStyle | None = None,
+    composition: ResolvedCompositionBible | None = None,
 ) -> ArtworkPrompt:
     """Build a governed prompt for one SceneArtwork illustration
     requirement (v0.70.0 -- "Book Composition Pipeline"), from
@@ -308,14 +384,26 @@ def build_scene_prompt(
     if style is not None:
         text = f"{text} {_style_clause(style)}".strip()
 
+    if composition is not None:
+        text = f"{text} {_composition_clause(composition)}".strip()
+
+    if composition is not None:
+        version = PROMPT_BUILDER_VERSION_WITH_COMPOSITION
+    elif style is not None:
+        version = PROMPT_BUILDER_VERSION_WITH_STYLE
+    else:
+        version = PROMPT_BUILDER_VERSION
+
     return ArtworkPrompt(
         text=text,
         character_id=scene.id,
         category=category,
         source_fields=source_fields,
-        version=(
-            PROMPT_BUILDER_VERSION_WITH_STYLE if style is not None else PROMPT_BUILDER_VERSION
-        ),
+        version=version,
         style_bible_id=style.style_bible_id if style is not None else None,
         style_version=style.version if style is not None else None,
+        composition_bible_id=(
+            composition.composition_bible_id if composition is not None else None
+        ),
+        composition_version=composition.version if composition is not None else None,
     )

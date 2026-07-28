@@ -1,0 +1,37 @@
+id: NUM-COMP-000001
+name: Numeria Storybook Composition
+type: CompositionBible
+status: CANON
+version: 1.0.0
+slug: numeria-storybook-composition
+is_default: true
+camera_distance: medium
+camera_angle: eye_level
+subject_placement: rule_of_thirds_left
+reading_direction: left_to_right
+focus_strategy: single_primary_subject
+background_complexity: moderate
+foreground_density: light
+negative_space: balanced
+visual_emphasis: character_action
+page_orientation: landscape
+text_safe_area: upper_right
+horizon_position: middle
+depth_layers:
+  - foreground
+  - subject
+  - background
+target_use:
+  - portrait
+  - book_page
+  - scene_illustration
+description: >
+  The default visual composition language for Numeria storybook
+  artwork -- how a scene is framed, balanced, and visually
+  communicated, as distinct from the Style Bible (shared rendering
+  technique) and every Character's own Appearance Bible (what that
+  character looks like). Subject sits on the left rule-of-thirds line
+  so the upper-right text-safe area stays clear for page copy, with a
+  medium eye-level shot, moderate background detail, and light
+  foreground layering that keeps focus on the primary subject's
+  action without crowding the frame.

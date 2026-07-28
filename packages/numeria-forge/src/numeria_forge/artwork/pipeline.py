@@ -42,6 +42,11 @@ from numeria_forge.appearance import (
     find_appearance_for_character,
     resolve_character_appearance,
 )
+from numeria_forge.composition import (
+    CompositionResolutionError,
+    default_composition_bible_id_for_target_use,
+    resolve_composition_bible,
+)
 from numeria_forge.style import (
     StyleBibleResolutionError,
     default_style_bible_id,
@@ -139,6 +144,59 @@ def _resolve_optional_appearance(
         raise ArtworkPipelineError(str(error)) from error
 
 
+def _resolve_optional_composition(
+    canon: Canon, target_use: str, composition_bible_id: str | None
+):
+    """v1.3.0 -- "Composition Bible Foundation". `composition_bible_id`
+    explicit -> resolve exactly that one, raising `ArtworkPipelineError`
+    if it doesn't resolve (same treatment as an unresolvable Character)
+    OR if it resolves but its own governed `target_use` doesn't include
+    `target_use` -- an explicit request for a Composition Bible that
+    doesn't declare support for this generation context is a caller
+    mistake, loud enough to reject rather than silently ignore (the
+    v1.3.0 spec's own "Unsupported target types do not receive
+    composition accidentally" acceptance criterion, applied to the
+    *explicit* path).
+
+    `composition_bible_id=None` (every call site before this release,
+    and every call site after it that doesn't pass one) -> auto-resolve
+    the Foundation's one unambiguous default Composition Bible *for
+    this `target_use`* via `default_composition_bible_id_for_target_use()`
+    -- `None` if no default exists, more than one exists, or the
+    default doesn't declare support for `target_use`, so a Foundation
+    without composition governance (or with a default that doesn't
+    apply to this generation context) generates exactly as it did
+    before this release, byte for byte. This is the *quiet* half of
+    the same acceptance criterion: an auto-resolved default that
+    doesn't apply here is simply skipped, never an error."""
+
+    if composition_bible_id is not None:
+        try:
+            resolved = resolve_composition_bible(composition_bible_id, canon=canon)
+        except CompositionResolutionError as error:
+            raise ArtworkPipelineError(str(error)) from error
+
+        if target_use not in resolved.target_use:
+            raise ArtworkPipelineError(
+                f"CompositionBible '{composition_bible_id}' doesn't "
+                f"declare support for target_use {target_use!r} (its own "
+                f"target_use is {list(resolved.target_use)}) -- pass a "
+                "Composition Bible that supports this generation "
+                "context, or omit composition_bible_id to auto-resolve "
+                "the Foundation's default instead."
+            )
+        return resolved
+
+    resolved_id = default_composition_bible_id_for_target_use(canon, target_use)
+    if resolved_id is None:
+        return None
+
+    try:
+        return resolve_composition_bible(resolved_id, canon=canon)
+    except CompositionResolutionError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+
 def _existing_takes_for_artwork(canon: Canon, artwork_id: str) -> tuple[CanonEntity, ...]:
     takes = []
 
@@ -228,6 +286,7 @@ def generate_take(
     generation_params: dict | None = None,
     style_bible_id: str | None = None,
     appearance_id: str | None = None,
+    composition_bible_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for `artwork_id`: build a
     governed prompt from the slot's Character, synthesize an image via
@@ -258,10 +317,15 @@ def generate_take(
 
     style = _resolve_optional_style(canon, style_bible_id)
     appearance = _resolve_optional_appearance(canon, character.id, appearance_id)
+    composition = _resolve_optional_composition(canon, "portrait", composition_bible_id)
 
     try:
         prompt = build_portrait_prompt(
-            character=character, artwork=artwork, style=style, appearance=appearance
+            character=character,
+            artwork=artwork,
+            style=style,
+            appearance=appearance,
+            composition=composition,
         )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
@@ -363,6 +427,17 @@ def generate_take(
         entity_data["generation"]["appearance_id"] = appearance.appearance_id
         entity_data["generation"]["appearance_version"] = appearance.version
 
+    # v1.3.0 -- "Composition Bible Foundation". Same conditional-
+    # recording rule as `style_*`/`appearance_*` above: only present
+    # when a Composition Bible was actually resolved (explicit or
+    # auto-resolved default) -- a take generated before this release,
+    # or generated in a Foundation with no applicable Composition
+    # Bible, has no `composition_*` keys at all, keeping its
+    # `generation:` block exactly the shape it always was.
+    if composition is not None:
+        entity_data["generation"]["composition_bible_id"] = composition.composition_bible_id
+        entity_data["generation"]["composition_version"] = composition.version
+
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"
     )
@@ -428,6 +503,7 @@ def generate_scene_take(
     provider: ArtworkProvider,
     generation_params: dict | None = None,
     style_bible_id: str | None = None,
+    composition_bible_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for a `SceneArtwork` illustration
     requirement (v0.70.0 -- "Book Composition Pipeline") -- the scene-
@@ -464,9 +540,17 @@ def generate_scene_take(
         )
 
     style = _resolve_optional_style(canon, style_bible_id)
+    composition = _resolve_optional_composition(
+        canon, "scene_illustration", composition_bible_id
+    )
 
     try:
-        prompt = build_scene_prompt(scene=scene, scene_artwork=scene_artwork, style=style)
+        prompt = build_scene_prompt(
+            scene=scene,
+            scene_artwork=scene_artwork,
+            style=style,
+            composition=composition,
+        )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
 
@@ -542,6 +626,12 @@ def generate_scene_take(
     if style is not None:
         entity_data["generation"]["style_bible_id"] = style.style_bible_id
         entity_data["generation"]["style_version"] = style.version
+
+    # v1.3.0 -- see generate_take()'s own comment on this block above;
+    # identical reasoning applies to scene-illustration takes.
+    if composition is not None:
+        entity_data["generation"]["composition_bible_id"] = composition.composition_bible_id
+        entity_data["generation"]["composition_version"] = composition.version
 
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"

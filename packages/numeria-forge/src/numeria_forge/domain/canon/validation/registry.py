@@ -227,6 +227,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.character_appearance import (
         CharacterAppearanceValidator,
     )
+    from numeria_forge.domain.canon.validation.composition_bible import (
+        CompositionBibleValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -502,6 +505,29 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Character Appearance",
             category="creative",
             factory=CharacterAppearanceValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.3.0 -- "Composition Bible Foundation". Checks the semantic
+    # governance quality of `CompositionBible` records (unrecognized
+    # controlled-vocabulary value, invalid/ambiguous default
+    # configuration, invalid depth-layer ordering, empty/unsupported
+    # `target_use`, incompatible text-safe-area/page-orientation
+    # pairing) plus cross-entity `ArtworkTake` provenance checks
+    # (dangling `composition_bible_id` reference, a Composition Bible
+    # used by a take kind it doesn't declare support for) --
+    # independent of `resolve_composition_bible()`'s own, stricter
+    # structural gate (see that module's own docstring for the
+    # split). Opt-in, same reasoning as StyleBible/CharacterAppearance
+    # above: promote once more than the one proof-of-concept
+    # Composition Bible exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.composition-bible.governance",
+            name="Composition Bible",
+            category="creative",
+            factory=CompositionBibleValidator,
             default_enabled=False,
         )
     )

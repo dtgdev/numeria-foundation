@@ -6,10 +6,12 @@ from numeria_forge.appearance import ResolvedAppearance
 from numeria_forge.artwork.prompt import (
     PROMPT_BUILDER_VERSION,
     PROMPT_BUILDER_VERSION_WITH_APPEARANCE,
+    PROMPT_BUILDER_VERSION_WITH_COMPOSITION,
     PROMPT_BUILDER_VERSION_WITH_STYLE,
     build_portrait_prompt,
     build_scene_prompt,
 )
+from numeria_forge.composition import ResolvedCompositionBible
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.style import ResolvedStyle
 
@@ -98,6 +100,27 @@ def _appearance() -> ResolvedAppearance:
         expression_range=("Curious", "Determined", "Joyful"),
         accessories=("Silver Delta Necklace", "Detective Hat", "Detective Coat"),
         forbidden=("No Beard", "No Glasses", "No Mustache"),
+    )
+
+
+def _composition() -> ResolvedCompositionBible:
+    return ResolvedCompositionBible(
+        composition_bible_id="NUM-COMP-000001",
+        name="Numeria Storybook Composition",
+        camera_distance="medium",
+        camera_angle="eye_level",
+        subject_placement="rule_of_thirds_left",
+        reading_direction="left_to_right",
+        focus_strategy="single_primary_subject",
+        background_complexity="moderate",
+        foreground_density="light",
+        negative_space="balanced",
+        visual_emphasis="character_action",
+        page_orientation="landscape",
+        text_safe_area="upper_right",
+        horizon_position="middle",
+        depth_layers=("foreground", "subject", "background"),
+        target_use=("portrait", "scene_illustration"),
     )
 
 
@@ -251,6 +274,149 @@ def test_appearance_clause_is_deterministic() -> None:
     )
     second = build_portrait_prompt(
         character=character, artwork=artwork, style=style, appearance=appearance
+    )
+
+    assert first.text == second.text
+    assert first.version == second.version
+
+
+def test_portrait_prompt_composition_none_is_byte_identical_to_appearance_only() -> None:
+    """The v1.3.0 regression contract: every existing call site (every
+    call before this release, and every call after it that doesn't
+    pass `composition=`) gets exactly the same text/version
+    style+appearance alone would have produced."""
+
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+    appearance = _appearance()
+
+    without_composition = build_portrait_prompt(
+        character=character, artwork=artwork, style=style, appearance=appearance
+    )
+    with_composition_none = build_portrait_prompt(
+        character=character,
+        artwork=artwork,
+        style=style,
+        appearance=appearance,
+        composition=None,
+    )
+
+    assert without_composition.text == with_composition_none.text
+    assert (
+        without_composition.version
+        == with_composition_none.version
+        == PROMPT_BUILDER_VERSION_WITH_APPEARANCE
+    )
+    assert with_composition_none.composition_bible_id is None
+    assert with_composition_none.composition_version is None
+    assert "Composition direction:" not in with_composition_none.text
+
+
+def test_portrait_prompt_with_composition_folds_in_governed_fields() -> None:
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+    appearance = _appearance()
+    composition = _composition()
+
+    prompt = build_portrait_prompt(
+        character=character,
+        artwork=artwork,
+        style=style,
+        appearance=appearance,
+        composition=composition,
+    )
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_COMPOSITION
+    assert prompt.composition_bible_id == "NUM-COMP-000001"
+    assert prompt.composition_version == composition.version
+    assert "Composition direction:" in prompt.text
+    assert "medium shot" in prompt.text
+    assert "eye level" in prompt.text
+    assert "rule of thirds left" in prompt.text
+    assert "upper right" in prompt.text
+    # Style and appearance clauses still present alongside composition
+    # -- all three are additive, never mutually exclusive.
+    assert "Storybook Illustration" in prompt.text
+    assert "Character appearance:" in prompt.text
+
+
+def test_portrait_prompt_composition_without_style_or_appearance_still_versions_1_3() -> None:
+    """`composition` alone (no `style`/`appearance`) still bumps the
+    version to 1.3 -- composition is the highest-priority ingredient
+    in the version ladder, per this module's own
+    PROMPT_BUILDER_VERSION_WITH_COMPOSITION docstring."""
+
+    character = _character()
+    artwork = _artwork()
+    composition = _composition()
+
+    prompt = build_portrait_prompt(character=character, artwork=artwork, composition=composition)
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_COMPOSITION
+    assert prompt.style_bible_id is None
+    assert prompt.appearance_id is None
+    assert prompt.composition_bible_id == "NUM-COMP-000001"
+
+
+def test_scene_prompt_composition_none_is_byte_identical_to_style_only() -> None:
+    scene = _scene()
+    scene_artwork = _scene_artwork()
+    style = _style()
+
+    without_composition = build_scene_prompt(scene=scene, scene_artwork=scene_artwork, style=style)
+    with_composition_none = build_scene_prompt(
+        scene=scene, scene_artwork=scene_artwork, style=style, composition=None
+    )
+
+    assert without_composition.text == with_composition_none.text
+    assert (
+        without_composition.version
+        == with_composition_none.version
+        == PROMPT_BUILDER_VERSION_WITH_STYLE
+    )
+
+
+def test_scene_prompt_with_composition_folds_in_governed_fields() -> None:
+    scene = _scene()
+    scene_artwork = _scene_artwork()
+    style = _style()
+    composition = _composition()
+
+    prompt = build_scene_prompt(
+        scene=scene, scene_artwork=scene_artwork, style=style, composition=composition
+    )
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_COMPOSITION
+    assert prompt.composition_bible_id == "NUM-COMP-000001"
+    assert "Composition direction:" in prompt.text
+    assert "Storybook Illustration" in prompt.text
+
+
+def test_composition_clause_is_deterministic() -> None:
+    """Same character/artwork/style/appearance/composition in ->
+    byte-identical text out, across repeated calls."""
+
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+    appearance = _appearance()
+    composition = _composition()
+
+    first = build_portrait_prompt(
+        character=character,
+        artwork=artwork,
+        style=style,
+        appearance=appearance,
+        composition=composition,
+    )
+    second = build_portrait_prompt(
+        character=character,
+        artwork=artwork,
+        style=style,
+        appearance=appearance,
+        composition=composition,
     )
 
     assert first.text == second.text

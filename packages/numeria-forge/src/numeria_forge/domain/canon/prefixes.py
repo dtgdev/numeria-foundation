@@ -226,6 +226,22 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # the one Character this Appearance Bible describes -- see
     # docs/architecture/CHARACTER_APPEARANCE_BIBLE.md.
     "CharacterAppearance": "NUM-APPEAR",
+    # v1.3.0 -- "Composition Bible Foundation": the governed scene-
+    # framing authority every portrait/scene artwork prompt now reads
+    # from -- how an illustration is *composed* (camera distance/
+    # angle, subject placement, reading direction, focus, background/
+    # foreground density, negative space, visual emphasis, page
+    # orientation, text-safe area, horizon position, depth layering),
+    # as distinct from StyleBible (shared rendering *technique*) and
+    # CharacterAppearance (what one Character *looks like*).
+    # Foundation-wide, like StyleBible (no per-Character/per-Book
+    # pointer) -- multiple CompositionBibles may exist, with at most
+    # one flagged `is_default: true` at a time (see
+    # `CompositionBibleValidator`'s own `composition.multiple-
+    # defaults` check). Brand-new type, requires `slug` from day one,
+    # same convention as every prior brand-new type in this table.
+    # See docs/architecture/COMPOSITION_BIBLE.md.
+    "CompositionBible": "NUM-COMP",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -717,6 +733,43 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "skin_tone",
         "smile",
         "expression_range",
+    ),
+    # v1.3.0 -- "Composition Bible Foundation". Brand-new type,
+    # requires `slug` from day one, same convention as every prior
+    # brand-new type. `is_default` is required (not merely optional
+    # enrichment) since it's the field the Foundation-wide default-
+    # resolution precedence tier reads (`default_composition_bible_id()`)
+    # -- a CompositionBible that hasn't declared whether it's the
+    # default can't participate in that precedence at all. The twelve
+    # `camera_distance` .. `horizon_position` fields plus
+    # `depth_layers`/`target_use` are the governed composition fields
+    # `resolve_composition_bible()` reads and `CompositionBibleValidator`
+    # checks against the shared controlled vocabulary -- required from
+    # day one since a Composition Bible with any of these missing
+    # can't actually govern a composition yet. `description` stays
+    # optional enrichment.
+    "CompositionBible": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "is_default",
+        "camera_distance",
+        "camera_angle",
+        "subject_placement",
+        "reading_direction",
+        "focus_strategy",
+        "background_complexity",
+        "foreground_density",
+        "negative_space",
+        "visual_emphasis",
+        "page_orientation",
+        "text_safe_area",
+        "horizon_position",
+        "depth_layers",
+        "target_use",
     ),
 }
 

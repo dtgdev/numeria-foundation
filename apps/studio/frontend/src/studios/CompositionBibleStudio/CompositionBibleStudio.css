@@ -1,0 +1,71 @@
+.composition-bible-studio {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4);
+  align-items: start;
+}
+
+.composition-bible-status {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+/* --------------------------------------------------------------- detail */
+
+.composition-bible-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.composition-bible-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.composition-bible-detail-header h2 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xl);
+}
+
+.composition-bible-detail-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}
+
+/* ----------------------------------------------------------------- form */
+
+.composition-bible-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+}
+
+.composition-bible-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.composition-bible-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-3);
+}
+
+.composition-bible-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}

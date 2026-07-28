@@ -7,6 +7,7 @@ from app.routers.animation_studio import router as animation_studio_router
 from app.routers.artwork_authoring import router as artwork_authoring_router
 from app.routers.artwork_style import router as artwork_style_router
 from app.routers.character_appearance import router as character_appearance_router
+from app.routers.composition_bible import router as composition_bible_router
 from app.routers.asset_management import router as asset_management_router
 from app.routers.auth import router as auth_router
 from app.routers.book_studio import router as book_studio_router
@@ -62,6 +63,7 @@ app.include_router(voice_authoring_router)
 app.include_router(artwork_authoring_router)
 app.include_router(artwork_style_router)
 app.include_router(character_appearance_router)
+app.include_router(composition_bible_router)
 app.include_router(asset_management_router)
 app.include_router(book_studio_router)
 app.include_router(workspace_studio_router)

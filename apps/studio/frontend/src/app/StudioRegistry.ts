@@ -16,6 +16,7 @@ export type StudioSection =
   | "animation"
   | "artwork-style"
   | "character-appearance"
+  | "composition-bible"
   | "generation"
   | "assets"
   | "build";
@@ -178,6 +179,19 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Character Appearance",
     icon: "artwork",
     description: "Character Appearance Studio",
+    group: "media",
+  },
+  {
+    id: "composition-bible",
+    // v1.3.0 -- "Composition Bible Foundation". Sits right after
+    // Character Appearance: the third governed artwork-prompt
+    // ingredient (how a scene is framed/balanced), alongside Style
+    // Bible (how the universe looks) and Character Appearance (how a
+    // character looks) -- belongs next to the releases it governs
+    // alongside, same reasoning their own placement comments give.
+    title: "Composition",
+    icon: "artwork",
+    description: "Composition Bible Studio",
     group: "media",
   },
   {
