@@ -404,6 +404,35 @@
   opacity: 0.6;
 }
 
+/* v0.93.1 -- "Action"/"Target" now render as real visible labels
+   (previously aria-label only, per user feedback that the two
+   unlabeled selects made the picker feel like a diagnostic tool
+   rather than a producer-facing control). Each field is its own
+   label element wrapping a small caption + the select, stacked
+   vertically so the caption reads above the control the way a form
+   field normally does. */
+.numeria-production-param-action-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-1);
+}
+
+.numeria-production-param-action-field-label {
+  font-size: var(--numeria-font-size-xs, 0.75rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--numeria-text-muted);
+}
+
+/* v0.93.1 -- the selected target's current take state (Published /
+   Approved, not yet published / N draft takes / No take generated
+   yet), read fresh from the backend's status_summary field. */
+.numeria-production-param-action-target-status {
+  margin: var(--numeria-space-2) 0 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
 /* v0.90.0: the Jobs card -- real `ProductionJob`/`ProductionJobAttempt`
    records from the v0.87-89 backend, the first time any of that work
    has ever been rendered in the Studio. */

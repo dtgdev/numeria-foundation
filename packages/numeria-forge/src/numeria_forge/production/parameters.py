@@ -160,6 +160,68 @@ def registered_parameterized_action_types() -> tuple[str, ...]:
     return tuple(sorted(_PARAMETERIZED_ACTIONS))
 
 
+_TAKE_RELATIONSHIP_TYPE: dict[str, str] = {
+    "Artwork": "HAS_ARTWORK_TAKE",
+    "VoiceLine": "HAS_VOICE_TAKE",
+}
+
+
+def _target_status(
+    entity_type: str, entity_id: str, query: KnowledgeQuery
+) -> tuple[str, int, str | None]:
+    """`(status_summary, take_count, last_generated_at)` for one
+    eligible target -- read-only, computed fresh every call. Walks
+    `_TAKE_RELATIONSHIP_TYPE[entity_type]` outgoing from the target
+    entity to find every take (`ArtworkTake`/`VoiceTake`) generated
+    for it so far, the same edge
+    `compiler/stages/generate_missing_assets.py` and
+    `reel/resolver.py` already walk for the identical entities --
+    reused here rather than re-deriving the pointer-scan
+    `artwork/pipeline.py`'s `_existing_takes_for_artwork()` (and
+    `voice/pipeline.py`'s `_existing_takes_for_line()`) use, since
+    those operate over a raw `Canon` with no `KnowledgeQuery` in
+    scope and this module already has one.
+
+    A take counts as "published" the same way `resolve_book()` and
+    every other read path in this Foundation already treats it:
+    `published: true` on the take record. "Approved" means
+    `approval_status == "approved"` but not yet published -- a real,
+    distinct state a producer can be in (reviewed, not yet released).
+    Anything else is a draft."""
+
+    relationship_type = _TAKE_RELATIONSHIP_TYPE.get(entity_type)
+    if relationship_type is None:
+        return ("Status unavailable for this entity type.", 0, None)
+
+    takes = query.related(entity_id, relationship_type, direction="outgoing")
+    if not takes:
+        return ("No take generated yet.", 0, None)
+
+    generated_ats = [
+        str((take.get("generation") or {}).get("requested_at") or "")
+        for take in takes
+    ]
+    last_generated_at = max(generated_ats) if any(generated_ats) else None
+
+    published = [take for take in takes if take.get("published")]
+    if published:
+        attempt = (published[0].get("generation") or {}).get("attempt_number")
+        version = f" (attempt {attempt})" if attempt is not None else ""
+        summary = f"Published{version}."
+        return (summary, len(takes), last_generated_at)
+
+    approved = [take for take in takes if take.get("approval_status") == "approved"]
+    if approved:
+        summary = (
+            f"Approved, not yet published ({len(approved)} of {len(takes)} take"
+            f"{'s' if len(takes) != 1 else ''})."
+        )
+        return (summary, len(takes), last_generated_at)
+
+    summary = f"{len(takes)} draft take{'s' if len(takes) != 1 else ''}, none approved."
+    return (summary, len(takes), last_generated_at)
+
+
 @dataclass(frozen=True, slots=True)
 class ProductionScope:
     """The Character/Narration ids a Production's own Book actually
@@ -299,10 +361,20 @@ def validate_parameters(
 class EligibleTarget:
     """One entity a parameterized action could validly target for a
     given Production right now -- what a Studio's own target picker
-    (the spec's own "Artwork ▼ Detective Portrait" mockup) lists."""
+    (the spec's own "Artwork ▼ Detective Portrait" mockup) lists.
+
+    `status_summary`/`take_count`/`last_generated_at` are v0.93.1
+    additions answering a producer's next question after "what can I
+    target": *what state is it already in*. Computed fresh from the
+    same take entities `validate_parameters()`/`jobs.py` themselves
+    read -- never cached, same "ask Canon, not a snapshot" rule as
+    everything else in this module."""
 
     id: str
     label: str
+    status_summary: str
+    take_count: int
+    last_generated_at: str | None
 
 
 def list_eligible_targets(
@@ -344,7 +416,18 @@ def list_eligible_targets(
     for entity in query.entities_of_type(parameter.entity_type):
         if _entity_eligible(parameter.entity_type, entity, scope):
             name = entity.get("name") or entity.id
-            targets.append(EligibleTarget(id=entity.id, label=str(name)))
+            status_summary, take_count, last_generated_at = _target_status(
+                parameter.entity_type, entity.id, query
+            )
+            targets.append(
+                EligibleTarget(
+                    id=entity.id,
+                    label=str(name),
+                    status_summary=status_summary,
+                    take_count=take_count,
+                    last_generated_at=last_generated_at,
+                )
+            )
 
     return tuple(sorted(targets, key=lambda target: target.label))
 

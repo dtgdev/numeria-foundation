@@ -154,7 +154,16 @@ def list_parameterized_action_targets(
         targets = _list_eligible_targets(action_type, production_id, query=model.query)
     except ProductionJobError as error:
         raise ProductionJobsProductionNotFoundError(error.code, error.message) from error
-    return [ParameterizedActionTargetResponse(id=t.id, label=t.label) for t in targets]
+    return [
+        ParameterizedActionTargetResponse(
+            id=t.id,
+            label=t.label,
+            status_summary=t.status_summary,
+            take_count=t.take_count,
+            last_generated_at=t.last_generated_at,
+        )
+        for t in targets
+    ]
 
 
 def list_production_jobs(production_id: str) -> list[ProductionJobResponse]:

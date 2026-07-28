@@ -721,34 +721,58 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                       The producer picks the action, then the exact
                       target; the UI stays deterministic -- it only
                       ever lists entities the backend already confirmed
-                      eligible. */}
+                      eligible.
+
+                      v0.93.1 renamed this section from "Generate
+                      Artwork or Voice Take" to "Targeted Actions" --
+                      the old name named today's two actions instead
+                      of the pattern, so it would have needed renaming
+                      again the moment animation.generate or a
+                      publish.take action is registered. The two
+                      selects also gained real visible "Action"/
+                      "Target" labels (previously aria-label only),
+                      and the selected target's current take state
+                      (Published / Approved, not yet published / N
+                      draft takes / No take generated yet) now renders
+                      under the controls -- a producer can see what
+                      they're about to regenerate before they queue
+                      another take, rather than discovering it only
+                      after the fact in Job History. */}
                   <div className="numeria-production-param-action">
-                    <h3>Generate Artwork or Voice Take</h3>
+                    <h3>Targeted Actions</h3>
                     <div className="numeria-production-param-action-controls">
-                      <select
-                        value={paramActionType}
-                        onChange={(event) => setParamActionType(event.target.value)}
-                        aria-label="Parameterized action"
-                      >
-                        {PARAMETERIZED_ACTIONS.map((action) => (
-                          <option key={action.actionType} value={action.actionType}>
-                            {action.label}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={paramTargetId}
-                        onChange={(event) => setParamTargetId(event.target.value)}
-                        disabled={loadingParamTargets || paramTargets.length === 0}
-                        aria-label="Target entity"
-                      >
-                        {paramTargets.length === 0 && <option value="">No eligible targets</option>}
-                        {paramTargets.map((target) => (
-                          <option key={target.id} value={target.id}>
-                            {target.label}
-                          </option>
-                        ))}
-                      </select>
+                      <label className="numeria-production-param-action-field">
+                        <span className="numeria-production-param-action-field-label">
+                          Action
+                        </span>
+                        <select
+                          value={paramActionType}
+                          onChange={(event) => setParamActionType(event.target.value)}
+                        >
+                          {PARAMETERIZED_ACTIONS.map((action) => (
+                            <option key={action.actionType} value={action.actionType}>
+                              {action.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="numeria-production-param-action-field">
+                        <span className="numeria-production-param-action-field-label">
+                          Target
+                        </span>
+                        <select
+                          value={paramTargetId}
+                          onChange={(event) => setParamTargetId(event.target.value)}
+                          disabled={loadingParamTargets || paramTargets.length === 0}
+                        >
+                          {paramTargets.length === 0 && <option value="">No eligible targets</option>}
+                          {paramTargets.map((target) => (
+                            <option key={target.id} value={target.id}>
+                              {target.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <Button
                         onClick={handleQueueParameterizedAction}
                         disabled={busy === "param-queue" || !paramTargetId}
@@ -756,6 +780,15 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                         {busy === "param-queue" ? "Queuing..." : "Approve and Queue"}
                       </Button>
                     </div>
+                    {!loadingParamTargets &&
+                      !paramTargetsError &&
+                      paramTargetId &&
+                      paramTargets.find((target) => target.id === paramTargetId) && (
+                        <p className="numeria-production-param-action-target-status">
+                          Current status:{" "}
+                          {paramTargets.find((target) => target.id === paramTargetId)!.status_summary}
+                        </p>
+                      )}
                     {loadingParamTargets && (
                       <StatusMessage tone="info">Loading eligible targets...</StatusMessage>
                     )}

@@ -44,10 +44,19 @@ class ParameterizedActionTargetResponse(BaseModel):
     {action_type}/targets` (v0.92.0) -- an entity currently eligible
     to be the target of `action_type` for this Production, for the
     Studio's own target picker. Field-for-field
-    `numeria_forge.production.parameters.EligibleTarget`."""
+    `numeria_forge.production.parameters.EligibleTarget`.
+
+    `status_summary`/`take_count`/`last_generated_at` (v0.93.1) let
+    the picker show a target's current take state -- "Published",
+    "Approved, not yet published", "2 draft takes, none approved", or
+    "No take generated yet" -- before a producer queues another
+    generation."""
 
     id: str
     label: str
+    status_summary: str
+    take_count: int
+    last_generated_at: str | None = None
 
 
 class ProductionJobAttemptResponse(BaseModel):

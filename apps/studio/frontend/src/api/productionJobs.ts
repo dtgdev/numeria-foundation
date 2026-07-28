@@ -138,9 +138,19 @@ export function createProductionJob(
 //: currently eligible to be actionType's target for a Production --
 //: what the Planning card's own target picker lists. Field-for-field
 //: the backend's ParameterizedActionTargetResponse.
+//:
+//: v0.93.1 adds status_summary/take_count/last_generated_at -- a
+//: target's current take state (Published / Approved, not yet
+//: published / N draft takes / No take generated yet), so a producer
+//: can see what they're about to regenerate before they queue
+//: another take. Field names match the backend's snake_case JSON
+//: directly, same convention every other field in this file follows.
 export interface ParameterizedActionTarget {
   id: string;
   label: string;
+  status_summary: string;
+  take_count: number;
+  last_generated_at: string | null;
 }
 
 export function listParameterizedActionTargets(

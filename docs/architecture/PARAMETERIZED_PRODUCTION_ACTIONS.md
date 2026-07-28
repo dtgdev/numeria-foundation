@@ -207,3 +207,70 @@ real `voice.generate` run and found identical.
   backend `production_jobs` files) parses cleanly.
 - **`npx tsc -b`**: zero errors across `apps/studio/frontend` after
   `productionJobs.ts` and `ProductionStudio.tsx`/`.css`.
+
+
+## v0.93.1 addendum -- "Targeted Actions" naming + current take status
+
+A review of the Studio panel this doc describes made two concrete
+requests: the section header ("Generate Artwork or Voice Take") named
+today's two actions instead of the pattern, so it would have needed
+renaming again the moment a third parameterized action type
+(`animation.generate`, a future `publish.take`, ...) is registered;
+and the Action/Target selects had no visible labels, only
+`aria-label`, so the picker read like a diagnostic tool rather than a
+producer-facing form.
+
+**Rename.** The section header is now "Targeted Actions" -- names the
+pattern, not the current two actions. `PARAMETERIZED_ACTIONS`'s own
+labels ("Generate Artwork", "Generate Voice Take") still say exactly
+what each option does; only the section-level heading needed to stop
+over-specifying.
+
+**Visible Action/Target labels.** Each `<select>` is now wrapped in
+its own `<label>` with a real caption ("Action" / "Target") above it,
+replacing the `aria-label`-only approach. No new backend surface --
+purely `ProductionStudio.tsx`/`.css`.
+
+**Current take status.** The second ask -- show the selected target's
+current state before a producer queues another generation -- did need
+new backend data: `ParameterizedActionTargetResponse` only ever
+carried `id`/`label`. `numeria_forge.production.parameters.
+EligibleTarget` gains `status_summary`/`take_count`/
+`last_generated_at`, computed by a new `_target_status()` helper that
+walks `HAS_ARTWORK_TAKE`/`HAS_VOICE_TAKE` outgoing from the target
+entity via `KnowledgeQuery.related()` -- the identical edge
+`compiler/stages/generate_missing_assets.py` and `reel/resolver.py`
+already walk for the same take entities, not a new traversal. A take
+counts as published the same way `resolve_book()` and every other
+read path already treat it (`published: true`); "approved" means
+`approval_status == "approved"` but not yet published, a real and
+distinct state; anything else is a draft. `status_summary` is one of
+four shapes: `"Published (attempt N)."`, `"Approved, not yet published
+(M of N takes)."`, `"N draft take(s), none approved."`, or `"No take
+generated yet."`. The Studio renders it as a line under the controls
+once a target is selected.
+
+`Job History`/`Take History` -- the reviewer's own explicitly-framed
+"next major UI milestone" -- remains out of scope for this pass; the
+new status line answers "what state is this target in right now," not
+"what happened to it over time."
+
+### Verification (v0.93.1)
+
+- **Real runtime execution**: `list_eligible_targets()` re-run against
+  the real Detective Derivative Canon (`NUM-PROD-000001`) confirmed
+  all four `status_summary` shapes appear against genuine data --
+  `"Published (attempt 3)."` for a 4-take Artwork, `"1 draft take,
+  none approved."` for a 1-take Artwork, `"No take generated yet."`
+  for Artworks with zero takes, and multiple `"Published (attempt
+  N)."` VoiceLines with 1-4 takes each -- and `last_generated_at`
+  matched the newest take's real `generation.requested_at` in every
+  case. Read-only; no Canon writes.
+- **`ast.parse`**: `parameters.py`, `production_jobs.py` (models),
+  `production_jobs_service.py` all parse cleanly.
+- **`npx tsc -b --force`**: zero errors across `apps/studio/frontend`
+  after `productionJobs.ts`, `ProductionStudio.tsx`, and
+  `ProductionStudio.css`.
+- **`git status --porcelain`**: only the 6 intended files touched,
+  plus the four pre-existing untracked leftovers unrelated to this
+  change.
