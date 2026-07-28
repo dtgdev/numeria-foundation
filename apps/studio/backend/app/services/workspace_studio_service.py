@@ -23,15 +23,19 @@ from __future__ import annotations
 import datetime
 from pathlib import Path
 
+from numeria_forge.books import BookCompositionError
+from numeria_forge.books.resolver import ResolvedBook, resolve_book
 from numeria_forge.domain.canon.entity import CanonEntity as ForgeCanonEntity
 
 from app.core import repository_root
 from app.models.workspace_studio import (
+    BookCard,
     MemberRef,
     ProjectDetail,
     ProjectRef,
     ProjectSummary,
     RecentActivityItem,
+    StoryCard,
     WorkspaceDetail,
     WorkspaceSummary,
 )
@@ -118,6 +122,61 @@ def _project_scope_id(entity: ForgeCanonEntity) -> str | None:
         return str(project_id) if project_id else None
 
     return None
+
+
+def _ids_by_type(entities: list[ForgeCanonEntity]) -> dict[str, list[str]]:
+    """v0.93.0 -- "Workspace Studio Polish". Same grouping
+    `_counts_by_type()` does, but keeping the ids instead of throwing
+    them away -- what a clicked Canon Summary chip resolves to."""
+
+    grouped: dict[str, list[str]] = {}
+
+    for entity in entities:
+        grouped.setdefault(entity.type, []).append(entity.id)
+
+    for ids in grouped.values():
+        ids.sort()
+
+    return dict(sorted(grouped.items()))
+
+
+def _book_reel_animation_ready(query, book_id: str) -> tuple[str | None, bool]:
+    """v0.93.0. A Book's own Reel (`HAS_REEL`, at most one per the
+    v0.75.0 "no orphan reels" rule `reel/resolver.py` enforces) and
+    whether that Reel has at least one authored `AnimationDirection`
+    (`HAS_ANIMATION_DIRECTION`) -- the same edges Animation Studio's
+    own `resolve_animation()` walks, read directly rather than through
+    that resolver since only existence is needed here, not a full
+    manifest resolution."""
+
+    reels = query.related(book_id, "HAS_REEL")
+    if not reels:
+        return None, False
+
+    reel = reels[0]
+    directions = query.related(reel.id, "HAS_ANIMATION_DIRECTION")
+    return reel.id, len(directions) > 0
+
+
+def _resolve_book_cache(
+    query, book_ids: list[str]
+) -> dict[str, ResolvedBook | None]:
+    """v0.93.0. `resolve_book()` walks every page of a Book -- calling
+    it once per Book (not once per Scene) and sharing the result
+    across every Scene's `StoryCard` avoids re-walking the same Book
+    once per page. `None` means the Book failed to resolve
+    (`BookCompositionError`) -- callers degrade gracefully rather than
+    raising, matching `BookCard.resolvable`'s own docstring."""
+
+    cache: dict[str, ResolvedBook | None] = {}
+
+    for book_id in book_ids:
+        try:
+            cache[book_id] = resolve_book(book_id, query)
+        except BookCompositionError:
+            cache[book_id] = None
+
+    return cache
 
 
 def _last_build() -> dict | None:
@@ -258,6 +317,119 @@ class WorkspaceStudioService:
             description=project.get("description"),
         )
 
+    def _book_cards(self, query, books: list[ForgeCanonEntity]) -> list[BookCard]:
+        """v0.93.0 -- "Workspace Studio Polish". One `BookCard` per
+        visible Book, `resolve_book()`'d for real scene/artwork/
+        narration counts (see `_resolve_book_cache()`'s docstring for
+        why resolution is shared rather than repeated per-Scene)."""
+
+        resolved = _resolve_book_cache(query, [book.id for book in books])
+        cards: list[BookCard] = []
+
+        for book in books:
+            reel_id, animation_ready = _book_reel_animation_ready(query, book.id)
+            result = resolved.get(book.id)
+
+            if result is None:
+                cards.append(
+                    BookCard(
+                        id=book.id,
+                        name=_display_name(book),
+                        slug=str(book.get("slug") or book.id),
+                        resolvable=False,
+                        reel_id=reel_id,
+                        animation_ready=animation_ready,
+                    )
+                )
+                continue
+
+            cards.append(
+                BookCard(
+                    id=book.id,
+                    name=_display_name(book),
+                    slug=str(book.get("slug") or book.id),
+                    resolvable=True,
+                    scene_count=len(result.pages),
+                    artwork_ready_count=sum(
+                        1 for page in result.pages if page.artwork_take is not None
+                    ),
+                    narration_ready_count=sum(
+                        1 for page in result.pages if page.narration is not None
+                    ),
+                    animation_ready=animation_ready,
+                    reel_id=reel_id,
+                )
+            )
+
+        return cards
+
+    def _story_cards(
+        self, query, scenes: list[ForgeCanonEntity], books: list[ForgeCanonEntity]
+    ) -> list[StoryCard]:
+        """v0.93.0. One `StoryCard` per visible Scene -- owning Book
+        found by walking `COMPOSES_SCENE` (incoming) to the BookPage,
+        then `HAS_BOOK_PAGE` (incoming) to the Book, reusing the same
+        `resolve_book()` cache `_book_cards()` already built so a
+        Book shared by many Scenes is only resolved once total across
+        both card types."""
+
+        resolved = _resolve_book_cache(query, [book.id for book in books])
+        book_names = {book.id: _display_name(book) for book in books}
+        book_animation = {
+            book.id: _book_reel_animation_ready(query, book.id)[1]
+            for book in books
+        }
+
+        cards: list[StoryCard] = []
+
+        for scene in scenes:
+            pages = query.related(scene.id, "COMPOSES_SCENE", direction="incoming")
+            page = pages[0] if pages else None
+
+            book_id: str | None = None
+            if page is not None:
+                owners = query.related(page.id, "HAS_BOOK_PAGE", direction="incoming")
+                book_id = owners[0].id if owners else None
+
+            resolved_book = resolved.get(book_id) if book_id else None
+            resolved_page = None
+
+            if resolved_book is not None and page is not None:
+                resolved_page = next(
+                    (
+                        candidate
+                        for candidate in resolved_book.pages
+                        if candidate.book_page.id == page.id
+                    ),
+                    None,
+                )
+
+            cards.append(
+                StoryCard(
+                    id=scene.id,
+                    name=_display_name(scene),
+                    slug=str(scene.get("slug") or scene.id),
+                    book_id=book_id,
+                    book_name=book_names.get(book_id) if book_id else None,
+                    scene_number=(
+                        resolved_page.page_number if resolved_page else None
+                    ),
+                    artwork_ready=(
+                        resolved_page is not None
+                        and resolved_page.artwork_take is not None
+                    ),
+                    voice_ready=(
+                        resolved_page is not None
+                        and resolved_page.narration is not None
+                    ),
+                    animation_ready=book_animation.get(book_id, False)
+                    if book_id
+                    else False,
+                )
+            )
+
+        return cards
+
     def get_project_summary(self, project_id: str) -> ProjectDetail:
         query = self._query()
         project = query.get(project_id)
@@ -279,6 +451,9 @@ class WorkspaceStudioService:
             entity for entity in visible if entity.id not in local_ids
         ]
 
+        visible_books = [entity for entity in visible if entity.type == "Book"]
+        visible_scenes = [entity for entity in visible if entity.type == "Scene"]
+
         # v0.80.0 -- "Project References": the stricter "referenced
         # Canon" view, resolved through the real `PROJECT_REFERENCES`
         # graph edges rather than the broad visibility rule above.
@@ -297,12 +472,9 @@ class WorkspaceStudioService:
             global_entity_count=len(global_),
             local_entity_count=len(local),
             entity_counts_by_type=_counts_by_type(visible),
-            books=[
-                _ref(entity) for entity in visible if entity.type == "Book"
-            ],
-            stories=[
-                _ref(entity) for entity in visible if entity.type == "Scene"
-            ],
+            entity_ids_by_type=_ids_by_type(visible),
+            books=self._book_cards(query, visible_books),
+            stories=self._story_cards(query, visible_scenes, visible_books),
             reels=[
                 _ref(entity) for entity in visible if entity.type == "Reel"
             ],
@@ -310,6 +482,7 @@ class WorkspaceStudioService:
             referenced_entity_count=len(composition.referenced),
             dependency_entity_count=len(composition.dependencies),
             referenced=[_ref(entity) for entity in composition.referenced],
+            referenced_ids_by_type=_ids_by_type(list(composition.referenced)),
         )
 
 

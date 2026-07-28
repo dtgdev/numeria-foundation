@@ -67,6 +67,13 @@ export default function StudioApplication() {
     error,
     loadStudio,
     refreshStudio,
+    // v0.93.0 -- "Workspace Studio Polish". A clicked Canon Summary/
+    // Referenced Canon chip (`ProjectOverview.tsx`) sets this; shown
+    // as an always-visible banner (next to "Refresh Canon", in the
+    // shell's `refreshAction` slot) regardless of which section it
+    // navigated to, with a one-click way back to the unfiltered view.
+    projectFilter,
+    setProjectFilter,
   } = useStudio();
 
   // "Refresh Canon" -- the backend caches its whole in-memory Canon
@@ -543,7 +550,23 @@ export default function StudioApplication() {
         contextSelector={<WorkspaceProjectSelector />}
         accountControl={<AccountControl />}
         refreshAction={
-          <div className="genesis-refresh-canon">
+          <>
+            {projectFilter && (
+              <div className="numeria-project-filter-banner">
+                <Badge tone="brand">
+                  {projectFilter.entityType} filtered to{" "}
+                  {projectFilter.projectName}
+                </Badge>
+                <Button
+                  variant="ghost"
+                  onClick={() => setProjectFilter(null)}
+                >
+                  Clear filter
+                </Button>
+              </div>
+            )}
+
+            <div className="genesis-refresh-canon">
             <Button
               variant="ghost"
               onClick={handleRefreshCanon}
@@ -576,7 +599,8 @@ export default function StudioApplication() {
                 Refresh failed -- is the backend running?
               </StatusMessage>
             )}
-          </div>
+            </div>
+          </>
         }
       >
         <StudioRouter

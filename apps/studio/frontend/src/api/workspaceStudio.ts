@@ -94,13 +94,52 @@ export interface ProjectSummary {
   description: string | null;
 }
 
+// v0.93.0 -- "Workspace Studio Polish". A richer replacement for
+// `ProjectRef` on `books` below: real per-Book production signal
+// instead of just a name -- see the backend `BookCard` model's own
+// docstring for how `scene_count`/`artwork_ready_count`/
+// `narration_ready_count`/`animation_ready` are actually computed
+// (`resolve_book()`, not guessed).
+export interface BookCard {
+  id: string;
+  type: string;
+  name: string;
+  slug: string;
+  resolvable: boolean;
+  scene_count: number;
+  artwork_ready_count: number;
+  narration_ready_count: number;
+  animation_ready: boolean;
+  reel_id: string | null;
+}
+
+// v0.93.0 -- same idea as `BookCard`, for `stories` below. See the
+// backend `StoryCard` model's docstring for why `animation_ready` is
+// inherited from the owning Book (Animation Direction is authored
+// per-Reel, not per-Scene).
+export interface StoryCard {
+  id: string;
+  type: string;
+  name: string;
+  slug: string;
+  book_id: string | null;
+  book_name: string | null;
+  scene_number: number | null;
+  artwork_ready: boolean;
+  voice_ready: boolean;
+  animation_ready: boolean;
+}
+
 export interface ProjectDetail extends ProjectSummary {
   total_entity_count: number;
   global_entity_count: number;
   local_entity_count: number;
   entity_counts_by_type: Record<string, number>;
-  books: ProjectRef[];
-  stories: ProjectRef[];
+  // v0.93.0 -- what a clicked Canon Summary chip resolves to (see
+  // `StudioContext.tsx`'s `ProjectFilter`/`setProjectFilter`).
+  entity_ids_by_type: Record<string, string[]>;
+  books: BookCard[];
+  stories: StoryCard[];
   reels: ProjectRef[];
   last_build: Record<string, unknown> | null;
 
@@ -110,6 +149,9 @@ export interface ProjectDetail extends ProjectSummary {
   referenced_entity_count: number;
   dependency_entity_count: number;
   referenced: ProjectRef[];
+  // v0.93.0 -- same idea as `entity_ids_by_type` above, scoped to
+  // `referenced` instead of the broader visible set.
+  referenced_ids_by_type: Record<string, string[]>;
 }
 
 export function listWorkspaces(): Promise<WorkspaceSummary[]> {

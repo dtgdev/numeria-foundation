@@ -67,7 +67,8 @@ const EMPTY_DIRECTION_STATE = (): AnimationDirectionView => ({
  * shape `BookStudio`/`ArtworkStudio` established.
  */
 export default function AnimationStudio() {
-  const { entities } = useStudio();
+  // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
+  const { scopedEntities: entities } = useStudio();
 
   const reels = useMemo(() => resolveReels(entities), [entities]);
   const [selectedReelId, setSelectedReelId] = useState<string>(() => reels[0]?.id ?? "");

@@ -111,6 +111,162 @@
   font-size: var(--numeria-font-size-xs);
 }
 
+/* v0.93.0 -- "Workspace Studio Polish". Canon Summary's breakdown
+   grid becomes clickable -- each `<li>` now wraps a full-bleed
+   `<button>` instead of plain text, styled to still read like the
+   existing count-grid tiles but with an obvious hover affordance. */
+
+.workspace-studio-count-grid-clickable li {
+  padding: 0;
+  overflow: hidden;
+}
+
+.workspace-studio-count-grid-clickable button {
+  all: unset;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: var(--numeria-space-1) var(--numeria-space-2);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.workspace-studio-count-grid-clickable button:hover,
+.workspace-studio-count-grid-clickable button:focus-visible {
+  background: var(--numeria-surface-hover, rgba(0, 0, 0, 0.04));
+}
+
+.workspace-studio-count-grid-clickable button span {
+  color: var(--numeria-text-muted);
+}
+
+/* v0.93.0 -- suggestion #3/#4 ("Books/Stories should become cards").
+   A responsive card grid shared by `BookCards`/`StoryCards`. */
+
+.workspace-studio-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--numeria-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-studio-entity-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+}
+
+.workspace-studio-entity-card-glyph {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.workspace-studio-entity-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.workspace-studio-entity-card-body strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-studio-entity-card-body small {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.workspace-studio-entity-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-1) var(--numeria-space-2);
+  margin-top: var(--numeria-space-1);
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.workspace-studio-entity-card-stats .numeria-badge {
+  font-size: var(--numeria-font-size-xs);
+}
+
+/* v0.93.0 -- suggestion #2 ("Referenced Canon deserves more visual
+   emphasis"). A small dependency-flow layout: Project -> References
+   -> one clickable chip per referenced entity type. */
+
+.workspace-studio-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3) 0;
+  text-align: center;
+}
+
+.workspace-studio-flow-node {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.workspace-studio-flow-root {
+  font-weight: var(--numeria-font-weight-semibold);
+  background: var(--numeria-surface-raised, var(--numeria-surface));
+}
+
+.workspace-studio-flow-arrow {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.workspace-studio-flow-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--numeria-space-2);
+}
+
+.workspace-studio-flow-chip {
+  all: unset;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  min-width: 88px;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+}
+
+.workspace-studio-flow-chip:hover,
+.workspace-studio-flow-chip:focus-visible {
+  border-color: var(--numeria-brand, var(--numeria-border));
+}
+
+.workspace-studio-flow-chip strong {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.workspace-studio-flow-chip span {
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
 /* v0.82.0 -- "Permissions Studio". MembersPanel -- add/change-role/
    remove/transfer-ownership, plus a per-member capability preview. */
 

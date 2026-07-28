@@ -60,6 +60,20 @@
   flex-wrap: wrap;
 }
 
+/* v0.93.0 -- "Workspace Studio Polish". A clicked Canon Summary/
+   Referenced Canon chip (`ProjectOverview.tsx`) sets `StudioContext`'s
+   `projectFilter` and navigates away from Workspace Studio entirely --
+   this banner (rendered next to "Refresh Canon", so it's visible
+   regardless of which section that navigation landed on) is the only
+   remaining sign the filter is active, plus a one-click way to clear
+   it. */
+
+.numeria-project-filter-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
 .genesis-refresh-canon .numeria-status-message {
   padding: var(--numeria-space-1) var(--numeria-space-2);
   font-size: var(--numeria-font-size-xs);

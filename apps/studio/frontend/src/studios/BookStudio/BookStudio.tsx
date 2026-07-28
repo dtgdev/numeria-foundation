@@ -39,7 +39,8 @@ function diagnosticTone(severity: string): BadgeTone {
  * and unlocks the "Compiled Artifacts" viewer below.
  */
 export default function BookStudio() {
-  const { entities } = useStudio();
+  // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
+  const { scopedEntities: entities } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
 

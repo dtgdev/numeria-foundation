@@ -35,7 +35,8 @@ function approvalTone(status: string): BadgeTone {
  * once for the whole app.
  */
 export default function ArtworkStudio() {
-  const { entities, refreshStudio, refreshNeighbors } = useStudio();
+  // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
+  const { scopedEntities: entities, refreshStudio, refreshNeighbors } = useStudio();
 
   // v0.65.0 -- "Canon Authoring Studio". Off by default, same
   // deliberate-opt-in reasoning `CharacterStudio.tsx`'s own "Author

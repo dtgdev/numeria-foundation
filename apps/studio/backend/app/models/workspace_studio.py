@@ -1,5 +1,7 @@
 """Pydantic response models for `/api/workspaces/*` and
-`/api/projects/*` (v0.79.0 -- "Workspace & Project Studio").
+`/api/projects/*` (v0.79.0 -- "Workspace & Project Studio"; `BookCard`/
+`StoryCard`/`entity_ids_by_type`/`referenced_ids_by_type` added in
+v0.93.0 -- "Workspace Studio Polish").
 
 Deliberately thin: identity fields mirror the real Canon `Workspace`/
 `Project` entities from `numeria_forge` (v0.78.0 -- "Workspace
@@ -28,6 +30,60 @@ class ProjectRef(BaseModel):
     type: str = ""
     name: str
     slug: str = ""
+
+
+class BookCard(BaseModel):
+    """v0.93.0 -- "Workspace Studio Polish". A richer replacement for
+    `ProjectRef` on `ProjectDetail.books`: real per-Book production
+    signal (scene count, how many of those scenes already have
+    published artwork/approved narration, whether the Book's Reel has
+    an authored AnimationDirection) computed the same way Production
+    Studio's own readiness rollup does -- by actually resolving the
+    Book (`numeria_forge.books.resolve_book()`), not by guessing from
+    field presence. `resolvable=False` (composition errors -- a
+    missing page, an unresolvable Scene, etc.) degrades gracefully to
+    the counts staying at 0 rather than the whole card disappearing;
+    the Book itself is still real Canon and still worth showing."""
+
+    id: str
+    type: str = "Book"
+    name: str
+    slug: str = ""
+    resolvable: bool = True
+    scene_count: int = 0
+    artwork_ready_count: int = 0
+    narration_ready_count: int = 0
+    #: Whether this Book's Reel (if any -- `HAS_REEL`) has at least
+    #: one authored `AnimationDirection` (`HAS_ANIMATION_DIRECTION`).
+    #: Animation is authored per-Reel (a whole-Book timeline), not
+    #: per-Scene -- see `StoryCard.animation_ready`'s docstring for
+    #: why that same flag is repeated per-Scene below.
+    animation_ready: bool = False
+    reel_id: str | None = None
+
+
+class StoryCard(BaseModel):
+    """v0.93.0 -- "Workspace Studio Polish". A richer replacement for
+    `ProjectRef` on `ProjectDetail.stories`: which Book/page this
+    Scene belongs to, and the same three readiness signals a producer
+    checks in Production Studio -- artwork, voice (narration), and
+    animation -- each True/False rather than requiring a separate
+    click-through to find out. `animation_ready` is inherited from the
+    owning Book's Reel (see `BookCard.animation_ready`): Animation
+    Direction is authored once per Reel/Book, not per Scene, so every
+    Scene card in the same Book legitimately shows the same value --
+    this is an honest architectural fact, not an approximation."""
+
+    id: str
+    type: str = "Scene"
+    name: str
+    slug: str = ""
+    book_id: str | None = None
+    book_name: str | None = None
+    scene_number: int | None = None
+    artwork_ready: bool = False
+    voice_ready: bool = False
+    animation_ready: bool = False
 
 
 class MemberRef(BaseModel):
@@ -124,8 +180,16 @@ class ProjectDetail(ProjectSummary):
     global_entity_count: int = 0
     local_entity_count: int = 0
     entity_counts_by_type: dict[str, int] = Field(default_factory=dict)
-    books: list[ProjectRef] = Field(default_factory=list)
-    stories: list[ProjectRef] = Field(default_factory=list)
+    #: v0.93.0 -- "Workspace Studio Polish". Every visible entity's id,
+    #: grouped by type -- what the Canon Summary card's chips resolve
+    #: to when clicked ("Artwork (24)" -> the 24 real ids behind it),
+    #: so Studio can open the right type-specific view pre-filtered to
+    #: exactly this Project rather than the whole Canon. Same grouping
+    #: `entity_counts_by_type` above already counts, just with the ids
+    #: kept instead of thrown away.
+    entity_ids_by_type: dict[str, list[str]] = Field(default_factory=dict)
+    books: list[BookCard] = Field(default_factory=list)
+    stories: list[StoryCard] = Field(default_factory=list)
     reels: list[ProjectRef] = Field(default_factory=list)
     #: See `WorkspaceDetail.last_build`'s docstring -- same caveat,
     #: same field shape, not Project-scoped.
@@ -143,3 +207,8 @@ class ProjectDetail(ProjectSummary):
     referenced_entity_count: int = 0
     dependency_entity_count: int = 0
     referenced: list[ProjectRef] = Field(default_factory=list)
+    #: v0.93.0 -- same idea as `entity_ids_by_type` above, but grouping
+    #: `referenced` (the stricter, intentional set) instead of the
+    #: broad `visible` set -- powers clickable chips on the
+    #: "Referenced Canon" card specifically.
+    referenced_ids_by_type: dict[str, list[str]] = Field(default_factory=dict)

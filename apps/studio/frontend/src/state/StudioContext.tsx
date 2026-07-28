@@ -26,6 +26,17 @@ import type {
   StudioSection,
 } from "../components/layout";
 
+/** v0.93.0 -- "Workspace Studio Polish". `entityIds` is the exact
+ * set a clicked chip resolved to server-side (`ProjectDetail.
+ * entity_ids_by_type`/`referenced_ids_by_type`) -- membership, not a
+ * client-side re-derivation of Project visibility rules. */
+export interface ProjectFilter {
+  projectId: string;
+  projectName: string;
+  entityType: string;
+  entityIds: Set<string>;
+}
+
 interface StudioContextValue {
   activeSection: StudioSection;
   setActiveSection: (
@@ -53,6 +64,19 @@ interface StudioContextValue {
 
   entityTypes: string[];
   filteredEntities: CanonEntity[];
+
+  // v0.93.0 -- "Workspace Studio Polish". A Project's clickable Canon
+  // Summary/Referenced Canon chips (`ProjectOverview.tsx`) set this,
+  // then navigate -- an opt-in content scope every content Studio
+  // (Artwork/Book/Reel/Animation, plus `filteredEntities` above,
+  // which `CanonStudio` already renders) can respect without any of
+  // them needing to know Projects exist. Deliberately *not* applied
+  // to the raw `entities` field itself: `workspaces`/`projects`/
+  // `selectedEntity` lookups below all need the full, unscoped graph
+  // regardless of whether a content filter happens to be active.
+  projectFilter: ProjectFilter | null;
+  setProjectFilter: (filter: ProjectFilter | null) => void;
+  scopedEntities: CanonEntity[];
 
   characters: CanonEntity[];
   worlds: CanonEntity[];
@@ -119,6 +143,13 @@ export function StudioProvider({
     useState("All");
 
   const [query, setQuery] = useState("");
+
+  // v0.93.0 -- "Workspace Studio Polish". Declared here (ahead of
+  // `filteredEntities` below, which reads it) rather than down by
+  // `scopedEntities` -- both derive from it, and `filteredEntities`
+  // is defined first in this file.
+  const [projectFilter, setProjectFilter] =
+    useState<ProjectFilter | null>(null);
 
   const [neighborData, setNeighborData] =
     useState<EntityNeighbors | null>(null);
@@ -190,9 +221,19 @@ export function StudioProvider({
                 normalizedQuery,
               );
 
+          // v0.93.0 -- a Project-scoped chip click narrows Canon
+          // Studio's own list too, not just the specialized Studios
+          // below -- same `scopedEntities` membership test, applied
+          // here so `CanonStudio.tsx` needs zero changes to inherit
+          // it.
+          const matchesProjectFilter =
+            !projectFilter ||
+            projectFilter.entityIds.has(entity.id);
+
           return (
             matchesType &&
-            matchesQuery
+            matchesQuery &&
+            matchesProjectFilter
           );
         },
       );
@@ -201,6 +242,7 @@ export function StudioProvider({
       entities,
       query,
       selectedType,
+      projectFilter,
     ],
   );
 
@@ -229,6 +271,16 @@ export function StudioProvider({
           entity.type === "Region",
       ),
     [entities],
+  );
+
+  const scopedEntities = useMemo(
+    () =>
+      projectFilter
+        ? entities.filter((entity) =>
+            projectFilter.entityIds.has(entity.id),
+          )
+        : entities,
+    [entities, projectFilter],
   );
 
   // -- v0.79.0: Workspace & Project Studio ---------------------------
@@ -558,6 +610,10 @@ export function StudioProvider({
       entityTypes,
       filteredEntities,
 
+      projectFilter,
+      setProjectFilter,
+      scopedEntities,
+
       characters,
       worlds,
       regions,
@@ -591,6 +647,8 @@ export function StudioProvider({
       query,
       entityTypes,
       filteredEntities,
+      projectFilter,
+      scopedEntities,
       characters,
       worlds,
       regions,
