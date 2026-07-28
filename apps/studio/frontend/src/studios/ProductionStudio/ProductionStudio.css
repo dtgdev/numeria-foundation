@@ -309,6 +309,48 @@
   min-width: 200px;
 }
 
+/* v0.92.0 -- "Parameterized Production Actions": the Planning card's
+   second mini-section -- a producer-chosen action + entity target,
+   kept visually distinct from the planner-driven recommendation
+   above (its own bordered block, not folded into
+   .numeria-production-next-step). */
+
+.numeria-production-param-action {
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  margin-top: var(--numeria-space-3);
+}
+
+.numeria-production-param-action h3 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-param-action-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.numeria-production-param-action-controls select {
+  padding: var(--numeria-space-1) var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-sm, 6px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  min-width: 160px;
+}
+
+.numeria-production-param-action-controls select:disabled {
+  opacity: 0.6;
+}
+
 /* v0.90.0: the Jobs card -- real `ProductionJob`/`ProductionJobAttempt`
    records from the v0.87-89 backend, the first time any of that work
    has ever been rendered in the Studio. */

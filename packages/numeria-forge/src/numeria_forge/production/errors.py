@@ -30,6 +30,37 @@ class ErrorCode(str, Enum):
     #: the attempt schema must be able to represent a real failure
     #: even though this release's own placeholder never produces one.
     EXECUTION_ERROR = "production.job.execution-error"
+    #: v0.92.0 -- "Parameterized Production Actions". `action_id`
+    #: resolves to a real registered *stage* action (or isn't
+    #: registered at all -- see the codes above), but parameters were
+    #: supplied for it anyway; only a `ParameterizedActionDefinition`
+    #: (`production.parameters`) accepts parameters at all.
+    ACTION_NOT_PARAMETERIZED = "production.job.action-not-parameterized"
+    #: A required parameter (per the action's own
+    #: `ParameterizedActionDefinition.parameters`) is missing from the
+    #: request.
+    PARAMETER_MISSING = "production.job.parameter-missing"
+    #: The request supplied a parameter name the action's own
+    #: definition doesn't declare at all -- rejected rather than
+    #: silently ignored, so a typo'd parameter name never gets
+    #: silently dropped.
+    PARAMETER_UNKNOWN = "production.job.parameter-unknown"
+    #: A parameter value doesn't resolve to any Canon entity, or
+    #: resolves to the wrong entity type for that parameter.
+    PARAMETER_ENTITY_NOT_FOUND = "production.job.parameter-entity-not-found"
+    #: A parameter value resolves to a real entity of the right type,
+    #: but that entity isn't eligible for this action against this
+    #: Production right now -- e.g. an `Artwork` whose `Character`
+    #: never appears in this Production's own Book.
+    PARAMETER_ENTITY_INELIGIBLE = "production.job.parameter-entity-ineligible"
+    #: The exact same `idempotency_key` was already used for this
+    #: `(production_id, action_id)` pair, but with a *different*
+    #: parameter set. Approval is bound to the action *and* its
+    #: parameters together (per the spec's own "changing artworkId
+    #: invalidates approval" requirement) -- silently treating this as
+    #: the same request and returning the old job would let a changed
+    #: target slip through under an approval that never covered it.
+    IDEMPOTENCY_KEY_PARAMETER_MISMATCH = "production.job.idempotency-key-parameter-mismatch"
 
 
 class ProductionJobError(Exception):

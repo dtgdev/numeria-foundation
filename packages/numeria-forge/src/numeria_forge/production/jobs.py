@@ -80,6 +80,11 @@ from typing import Any
 from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.production.approvals import ProductionJobApproval
 from numeria_forge.production.errors import ErrorCode, ProductionJobError
+from numeria_forge.production.parameters import (
+    get_parameterized_action,
+    is_parameterized_action_type,
+    validate_parameters,
+)
 from numeria_forge.production.planner import plan_production
 from numeria_forge.production.registry import is_registered
 from numeria_forge.production.resolver import ProductionResolutionError
@@ -130,6 +135,17 @@ class ProductionJob:
     #: denormalized here for cheap access without listing attempts;
     #: `attempts.list_attempts()` remains the source of truth.
     attempt_count: int = 0
+    #: v0.92.0 -- "Parameterized Production Actions". `None` for every
+    #: classic-catalog job (`review_animation`, `export_reel`, ...) --
+    #: those actions take no per-entity target. Populated with the
+    #: exact validated `{parameter_name: entity_id}` mapping
+    #: `production.parameters.validate_parameters()` returned, for a
+    #: job whose `action_id` names a `ParameterizedActionDefinition`
+    #: (`artwork.generate`, `voice.generate`). Immutable once set --
+    #: this release never mutates an existing job's `parameters`;
+    #: changing the target means a new `idempotency_key` and a new job
+    #: (see `_find_duplicate()`'s own mismatch check below).
+    parameters: dict[str, str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -147,10 +163,12 @@ class ProductionJob:
             "claimed_at": self.claimed_at,
             "lease_expires_at": self.lease_expires_at,
             "attempt_count": self.attempt_count,
+            "parameters": self.parameters,
         }
 
     @staticmethod
     def from_dict(data: dict[str, Any]) -> "ProductionJob":
+        raw_parameters = data.get("parameters")
         return ProductionJob(
             job_id=str(data["job_id"]),
             production_id=str(data["production_id"]),
@@ -166,6 +184,11 @@ class ProductionJob:
             claimed_at=data.get("claimed_at"),
             lease_expires_at=data.get("lease_expires_at"),
             attempt_count=int(data.get("attempt_count", 0)),
+            parameters=(
+                {str(k): str(v) for k, v in raw_parameters.items()}
+                if isinstance(raw_parameters, dict)
+                else None
+            ),
         )
 
 
@@ -234,12 +257,38 @@ def list_jobs(
 
 
 def _find_duplicate(
-    op_root: Path, production_id: str, action_id: str, idempotency_key: str | None
+    op_root: Path,
+    production_id: str,
+    action_id: str,
+    idempotency_key: str | None,
+    parameters: dict[str, str] | None = None,
 ) -> ProductionJob | None:
+    """Unchanged for a classic (non-parameterized) job: same
+    `(production_id, action_id, idempotency_key)` triple always
+    returns the existing job, `parameters` is always `None` on both
+    sides. For a parameterized job, `parameters` must also match --
+    v0.92.0's own "changing artworkId invalidates approval"
+    requirement, enforced here rather than left to a caller to notice:
+    reusing an `idempotency_key` for the same action but a *different*
+    validated target raises `IDEMPOTENCY_KEY_PARAMETER_MISMATCH`
+    instead of silently returning the old job (which would let a
+    changed target slip through under an approval that never covered
+    it) or silently creating a second job under the same key (which
+    would break the idempotent-POST contract)."""
+
     if not idempotency_key:
         return None
     for job in list_jobs(op_root, production_id=production_id):
         if job.action_id == action_id and job.idempotency_key == idempotency_key:
+            if job.parameters != parameters:
+                raise ProductionJobError(
+                    ErrorCode.IDEMPOTENCY_KEY_PARAMETER_MISMATCH,
+                    f"idempotency_key '{idempotency_key}' was already used for "
+                    f"'{action_id}' on Production '{production_id}' with "
+                    f"different parameters ({job.parameters!r} vs "
+                    f"{parameters!r}) -- use a new idempotency_key to queue a "
+                    "different target.",
+                )
             return job
     return None
 
@@ -255,8 +304,64 @@ def create_job(
     approved_by: str,
     idempotency_key: str | None = None,
     note: str | None = None,
+    parameters: dict[str, str] | None = None,
 ) -> ProductionJob:
-    duplicate = _find_duplicate(operational_root, production_id, action_id, idempotency_key)
+    """v0.92.0 adds one new branch, taken first: if `action_id` names a
+    registered `ParameterizedActionDefinition` (`artwork.generate`,
+    `voice.generate` -- see `production.parameters`), this function
+    never consults `registry.is_registered()` or `plan_production()`
+    at all -- a parameterized action is, by this release's own design,
+    never a member of `planner.ACTION_CATALOG` and never gated on plan
+    membership; it is gated on entity-level eligibility instead
+    (`validate_parameters()`). Everything below the branch is the
+    unmodified v0.87.0 classic path -- byte-for-byte the same
+    idempotency-first / registered / resolvable / not-blocked /
+    available / approval-recorded sequence the module docstring above
+    already documents, with `parameters` simply threaded through as
+    `None` throughout, since a classic action never carries any."""
+
+    if is_parameterized_action_type(action_id):
+        validated_parameters = validate_parameters(
+            action_id, parameters or {}, production_id=production_id, query=query
+        )
+
+        duplicate = _find_duplicate(
+            operational_root, production_id, action_id, idempotency_key, validated_parameters
+        )
+        if duplicate is not None:
+            return duplicate
+
+        definition = get_parameterized_action(action_id)
+        action_label = definition.label if definition is not None else action_id
+        target_summary = ", ".join(
+            f"{name}={value}" for name, value in sorted(validated_parameters.items())
+        )
+
+        now = _now()
+        job = ProductionJob(
+            job_id=f"job-{uuid.uuid4().hex[:12]}",
+            production_id=production_id,
+            action_id=action_id,
+            action_label=action_label,
+            status=JobStatus.QUEUED,
+            idempotency_key=idempotency_key,
+            approval=ProductionJobApproval(approved_by=approved_by, approved_at=now, note=note),
+            reason=f"Parameterized action '{action_id}' requested against {target_summary}.",
+            created_at=now,
+            updated_at=now,
+            parameters=validated_parameters,
+        )
+        write_job(operational_root, job)
+        return job
+
+    if parameters is not None:
+        raise ProductionJobError(
+            ErrorCode.ACTION_NOT_PARAMETERIZED,
+            f"'{action_id}' does not accept parameters -- only a registered "
+            "parameterized action (production.parameters) does.",
+        )
+
+    duplicate = _find_duplicate(operational_root, production_id, action_id, idempotency_key, None)
     if duplicate is not None:
         return duplicate
 

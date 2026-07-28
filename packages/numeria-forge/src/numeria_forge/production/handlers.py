@@ -98,6 +98,50 @@ decision is made once, by `plan_production()`, before a handler is
 even looked up. This is the "never duplicate planner rules inside the
 handler" rule the spec asks for, structurally enforced: a handler
 literally cannot see the plan, only the one job it was asked to run.
+
+## v0.92.0 -- `artwork.generate` and `voice.generate`
+
+The two actions v0.89.0's own docstring (above) named as "deliberately
+deferred" pending a job schema that "can carry a target entity id" now
+have that schema (`ProductionJob.parameters`, `production.parameters`)
+and get real handlers here. Both follow the identical shape the
+classic handlers above already established -- read from `context`,
+call exactly one existing governed pipeline function, wrap its own
+exception type, return a `HandlerResult` -- with one addition: each
+receives a small *typed* execution context (`ArtworkGenerationContext`
+/ `VoiceGenerationContext`) built from the already-validated
+`job.parameters`, rather than reading `job.parameters` as a bare
+`dict[str, Any]` inline. This is a direct implementation of the
+spec's own "the worker should receive a typed execution context
+instead of `dict[str, Any]`" requirement -- a typo'd parameter key or
+a missing entry becomes an `AttributeError` at construction time
+(caught, wrapped as `ProductionActionHandlerError`, same as any other
+handler-body exception) rather than a silent `None` read three lines
+into the handler body.
+
+Both handlers call `generate_take()` -- `numeria_forge.artwork.
+pipeline.generate_take()` / `numeria_forge.voice.pipeline.
+generate_take()` -- the exact same function `forge artwork generate`/
+`forge voice generate` already call, using each pipeline's own
+deterministic/offline default provider (`DeterministicRenderProvider`
+for artwork -- its only provider; `LocalToneSynthesizerProvider` for
+voice -- the offline default `forge voice generate` itself falls back
+to). A headless worker never exposes a `--provider` choice: picking a
+cloud TTS/image provider is an operational decision this release
+doesn't ask the worker to make, and every real call site
+(`commands/artwork.py`'s own `_provider()`, `commands/voice.py`'s own
+default) already hardcodes exactly this same choice for its own
+unparameterized default path. `generate_take()` always creates a
+brand-new Take with `approval_status: "draft"`/`published: False` --
+immutable take history is satisfied for free, by construction, the
+same way every CLI-triggered generation already works; nothing here
+auto-approves or auto-publishes, so `resolve_production()`/
+`plan_production()`'s own output is unaffected by a parameterized job
+succeeding (Published Canon truth hasn't changed, only a new
+candidate take exists) -- exactly the "confirm `ProductionPlan`
+changes only when Canon state changes" acceptance criterion, met
+because generation was never a Canon-approving operation to begin
+with.
 """
 
 from __future__ import annotations
@@ -153,11 +197,25 @@ class HandlerContext:
     """Exactly the inputs `revalidate_and_run()` already has in hand
     at the moment it's about to run a job -- a handler never re-loads
     the Canon or re-resolves the Production itself; `query` is the
-    identical fresh `KnowledgeQuery` the caller built this instant."""
+    identical fresh `KnowledgeQuery` the caller built this instant.
+
+    `knowledge_root` (v0.92.0) is `None` for every caller that only
+    ever runs classic handlers (`review_animation`/`export_reel`,
+    which read exclusively through `query`/`compiled_root` -- neither
+    touches raw Canon files). Only `_artwork_generate_handler`/
+    `_voice_generate_handler` require it: `artwork.pipeline.
+    generate_take()`/`voice.pipeline.generate_take()` both take a
+    `knowledge_root: Path` directly (they load and rewrite Canon YAML
+    themselves, the same as every other CLI-triggered pipeline call),
+    which is a different path than `compiled_root` (the *reels*
+    output directory `resolve_animation()`/`export_reel_mp4()` read
+    from) -- the two were never interchangeable, this release just
+    needed to plumb the one no classic handler had needed yet."""
 
     query: KnowledgeQuery
     compiled_root: Path
     music_root: Path | None
+    knowledge_root: Path | None = None
 
 
 ActionHandler = Callable[[ProductionJob, HandlerContext], HandlerResult]
@@ -305,3 +363,147 @@ def _export_reel_handler(job: ProductionJob, context: HandlerContext) -> Handler
 
 register_handler("review_animation", _review_animation_handler)
 register_handler("export_reel", _export_reel_handler)
+
+
+@dataclass(frozen=True, slots=True)
+class ArtworkGenerationContext:
+    """The typed execution context `_artwork_generate_handler()`
+    builds from `job.parameters["artwork_id"]` before calling
+    `artwork.pipeline.generate_take()` -- the spec's own
+    `ArtworkGenerationContext(production, artwork, request)` example,
+    adapted to what this handler actually has on hand: the
+    `ProductionJob` itself already *is* "the request" (it carries
+    `production_id`, `parameters`, `approval`), so this type carries
+    the two ids the handler needs to act, resolved and validated
+    already by `production.parameters.validate_parameters()` before
+    the job was ever queued -- never re-derived here."""
+
+    production_id: str
+    artwork_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class VoiceGenerationContext:
+    """`VoiceGenerationContext`'s own equivalent for `voice.generate`
+    -- see `ArtworkGenerationContext` above for the shape rationale."""
+
+    production_id: str
+    voice_line_id: str
+
+
+def _artwork_generation_context(job: ProductionJob) -> ArtworkGenerationContext:
+    parameters = job.parameters or {}
+    try:
+        artwork_id = parameters["artwork_id"]
+    except KeyError as error:
+        # Unreachable in practice -- `jobs.create_job()` never queues
+        # an `artwork.generate` job without a validated `artwork_id`
+        # -- but a handler must still fail loudly rather than silently
+        # if a job record is ever malformed, the same defensive
+        # posture `_require_animation_direction_id()` already takes
+        # for `animation_direction`.
+        raise ProductionActionHandlerError(
+            f"job '{job.job_id}' is missing required parameter 'artwork_id'"
+        ) from error
+    return ArtworkGenerationContext(production_id=job.production_id, artwork_id=artwork_id)
+
+
+def _voice_generation_context(job: ProductionJob) -> VoiceGenerationContext:
+    parameters = job.parameters or {}
+    try:
+        voice_line_id = parameters["voice_line_id"]
+    except KeyError as error:
+        raise ProductionActionHandlerError(
+            f"job '{job.job_id}' is missing required parameter 'voice_line_id'"
+        ) from error
+    return VoiceGenerationContext(production_id=job.production_id, voice_line_id=voice_line_id)
+
+
+def _artwork_generate_handler(job: ProductionJob, context: HandlerContext) -> HandlerResult:
+    """Real handler for `artwork.generate` (v0.92.0). Calls the exact
+    same `artwork.pipeline.generate_take()` `forge artwork generate`
+    already calls, against the one `Artwork` id
+    `production.parameters.validate_parameters()` already confirmed
+    belongs to this Production's own Book. Uses
+    `DeterministicRenderProvider` -- artwork's only provider -- as a
+    hardcoded default; see the module docstring's own v0.92.0 section
+    for why a headless worker never exposes a provider choice. Always
+    creates a brand-new draft, unpublished `ArtworkTake` -- no Canon
+    write beyond that, no approval, no publish; those remain separate,
+    human-reviewed steps exactly as they already are for every
+    CLI-triggered generation."""
+
+    from numeria_forge.artwork import pipeline as artwork_pipeline
+    from numeria_forge.artwork.providers import DeterministicRenderProvider
+
+    if context.knowledge_root is None:
+        raise ProductionActionHandlerError(
+            "artwork.generate requires a knowledge_root -- none was provided "
+            "to this worker run (see 'forge production worker run --knowledge-root')."
+        )
+
+    generation_context = _artwork_generation_context(job)
+
+    try:
+        result = artwork_pipeline.generate_take(
+            knowledge_root=context.knowledge_root,
+            artwork_id=generation_context.artwork_id,
+            provider=DeterministicRenderProvider(),
+        )
+    except artwork_pipeline.ArtworkPipelineError as error:
+        raise ProductionActionHandlerError(str(error)) from error
+
+    message = (
+        f"Generated take '{result.take_id}' for Artwork "
+        f"'{generation_context.artwork_id}' -- {result.width}x{result.height}px, "
+        f"validation {'passed' if result.validation.passed else 'failed'}."
+    )
+
+    return HandlerResult(
+        outcome="succeeded",
+        message=message,
+        created_entity_ids=(result.take_id,),
+        artifact_paths=(str(result.image_path),),
+    )
+
+
+def _voice_generate_handler(job: ProductionJob, context: HandlerContext) -> HandlerResult:
+    """Real handler for `voice.generate` (v0.92.0). Mirrors
+    `_artwork_generate_handler()` exactly, one media type over: calls
+    `voice.pipeline.generate_take()` against the one `VoiceLine` id
+    already confirmed eligible, using `LocalToneSynthesizerProvider`
+    -- the same offline default `forge voice generate` itself falls
+    back to when no `--provider` is given. Always creates a
+    brand-new draft, unpublished `VoiceTake`."""
+
+    from numeria_forge.voice import pipeline as voice_pipeline
+    from numeria_forge.voice.providers import LocalToneSynthesizerProvider
+
+    if context.knowledge_root is None:
+        raise ProductionActionHandlerError(
+            "voice.generate requires a knowledge_root -- none was provided "
+            "to this worker run (see 'forge production worker run --knowledge-root')."
+        )
+
+    generation_context = _voice_generation_context(job)
+
+    try:
+        result = voice_pipeline.generate_take(
+            knowledge_root=context.knowledge_root,
+            voice_line_id=generation_context.voice_line_id,
+            provider=LocalToneSynthesizerProvider(),
+        )
+    except voice_pipeline.VoicePipelineError as error:
+        raise ProductionActionHandlerError(str(error)) from error
+
+    message = f"Generated take '{result.take_id}' for VoiceLine '{generation_context.voice_line_id}'."
+
+    return HandlerResult(
+        outcome="succeeded",
+        message=message,
+        created_entity_ids=(result.take_id,),
+    )
+
+
+register_handler("artwork.generate", _artwork_generate_handler)
+register_handler("voice.generate", _voice_generate_handler)

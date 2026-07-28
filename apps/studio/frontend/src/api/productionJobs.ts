@@ -1,8 +1,9 @@
 /** Client for the Production Job API (v0.87.0 -- "Production Job
  * Foundation"; job fields extended in v0.88.0 -- "Job Processing";
  * attempt result shape extended in v0.89.0 -- "Governed Production
- * Handlers"). Mirrors `api/productionStudio.ts`'s fetch-wrapper
- * convention.
+ * Handlers"; `parameters` + eligible-target listing added in v0.92.0
+ * -- "Parameterized Production Actions"). Mirrors
+ * `api/productionStudio.ts`'s fetch-wrapper convention.
  *
  * A deliberately separate module, not folded into `productionStudio.ts`:
  * the backend itself keeps jobs under a distinct URL namespace
@@ -91,6 +92,10 @@ export interface ProductionJob {
   lease_expires_at: string | null;
   attempt_count: number;
   attempts: ProductionJobAttempt[];
+  //: v0.92.0 -- null for every classic job; the validated
+  //: {parameter_name: entity_id} target mapping for a parameterized
+  //: one (artwork.generate/voice.generate).
+  parameters: Record<string, string> | null;
 }
 
 export function listProductionJobs(productionId: string): Promise<ProductionJob[]> {
@@ -106,6 +111,11 @@ export interface CreateProductionJobInput {
   approvedBy?: string;
   note?: string;
   idempotencyKey?: string;
+  //: v0.92.0 -- supply only for a parameterized actionId (e.g.
+  //: { artwork_id: "NUM-ARTWORK-000001" } for "artwork.generate").
+  //: Validated server-side; omitted/undefined for every classic
+  //: actionId, unchanged from v0.87.0.
+  parameters?: Record<string, string>;
 }
 
 export function createProductionJob(
@@ -119,8 +129,27 @@ export function createProductionJob(
       approved_by: input.approvedBy ?? null,
       note: input.note ?? null,
       idempotency_key: input.idempotencyKey ?? null,
+      parameters: input.parameters ?? null,
     }),
   });
+}
+
+//: v0.92.0 -- "Parameterized Production Actions". One entity
+//: currently eligible to be actionType's target for a Production --
+//: what the Planning card's own target picker lists. Field-for-field
+//: the backend's ParameterizedActionTargetResponse.
+export interface ParameterizedActionTarget {
+  id: string;
+  label: string;
+}
+
+export function listParameterizedActionTargets(
+  productionId: string,
+  actionType: string,
+): Promise<ParameterizedActionTarget[]> {
+  return request<ParameterizedActionTarget[]>(
+    `/api/productions/${productionId}/parameterized-actions/${actionType}/targets`,
+  );
 }
 
 export function cancelProductionJob(jobId: string): Promise<ProductionJob> {

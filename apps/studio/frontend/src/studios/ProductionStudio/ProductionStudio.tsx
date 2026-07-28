@@ -15,9 +15,10 @@ import type { ProductionPlan, ProductionStatus } from "../../api/productionStudi
 import {
   createProductionJob,
   isTerminalJobStatus,
+  listParameterizedActionTargets,
   listProductionJobs,
 } from "../../api/productionJobs";
-import type { ProductionJob } from "../../api/productionJobs";
+import type { ParameterizedActionTarget, ProductionJob } from "../../api/productionJobs";
 
 import { resolveBooks, resolveProductions } from "./productionProfile";
 
@@ -173,6 +174,17 @@ function formatRelativeTime(iso: string): string {
  * processed for it -- rather than three separate, disconnected reads
  * a creator had to piece together themselves.
  */
+//: v0.92.0 -- "Parameterized Production Actions". The Planning card's
+//: own target-picker mini-section offers exactly the two actions this
+//: release wires real handlers for -- artwork.generate/voice.generate
+//: -- each paired with the parameter name `production.parameters`
+//: itself declares, so the request body key always matches what the
+//: backend's `validate_parameters()` expects.
+const PARAMETERIZED_ACTIONS: { actionType: string; label: string; parameterName: string }[] = [
+  { actionType: "artwork.generate", label: "Generate Artwork", parameterName: "artwork_id" },
+  { actionType: "voice.generate", label: "Generate Voice Take", parameterName: "voice_line_id" },
+];
+
 export default function ProductionStudio({ onFocusChange }: ProductionStudioProps) {
   const { entities } = useStudio();
 
@@ -201,6 +213,20 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
   const [loadingJobs, setLoadingJobs] = useState(false);
 
   const [queueError, setQueueError] = useState<string | null>(null);
+
+  // v0.92.0: the Planning card's parameterized-action mini-section --
+  // a producer picks which parameterized action, then which eligible
+  // entity to target, kept entirely separate from the planner-driven
+  // `plan.recommended_actions[0]` flow above (parameterized actions
+  // are never planner-recommended by this release's own design).
+  const [paramActionType, setParamActionType] = useState<string>(
+    PARAMETERIZED_ACTIONS[0].actionType,
+  );
+  const [paramTargets, setParamTargets] = useState<ParameterizedActionTarget[]>([]);
+  const [paramTargetId, setParamTargetId] = useState<string>("");
+  const [loadingParamTargets, setLoadingParamTargets] = useState(false);
+  const [paramTargetsError, setParamTargetsError] = useState<string | null>(null);
+  const [paramQueueError, setParamQueueError] = useState<string | null>(null);
 
   // v0.90.0: every listed Production's own status, keyed by id --
   // powers the left rail's percent/current-stage badge so the list
@@ -307,6 +333,26 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     }
   }
 
+  async function refreshParamTargets(productionId: string, actionType: string) {
+    setLoadingParamTargets(true);
+    setParamTargetsError(null);
+    try {
+      const result = await listParameterizedActionTargets(productionId, actionType);
+      setParamTargets(result);
+      setParamTargetId((previous) =>
+        result.some((target) => target.id === previous) ? previous : (result[0]?.id ?? ""),
+      );
+    } catch (error) {
+      setParamTargetsError(
+        error instanceof Error ? error.message : "Failed to load eligible targets.",
+      );
+      setParamTargets([]);
+      setParamTargetId("");
+    } finally {
+      setLoadingParamTargets(false);
+    }
+  }
+
   useEffect(() => {
     if (selectedProductionId) {
       void refreshStatus(selectedProductionId);
@@ -322,6 +368,22 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProductionId]);
+
+  // v0.92.0: re-fetch eligible targets whenever the selected
+  // Production or the chosen parameterized action type changes --
+  // never cached across either, so a Book edit that adds/removes an
+  // eligible Artwork/VoiceLine is reflected the next time this picker
+  // is opened.
+  useEffect(() => {
+    if (selectedProductionId) {
+      void refreshParamTargets(selectedProductionId, paramActionType);
+    } else {
+      setParamTargets([]);
+      setParamTargetId("");
+      setParamTargetsError(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProductionId, paramActionType]);
 
   // v0.90.0: push a Production-shaped focus up to `StudioApplication`
   // whenever the thing the Inspector should show has actually
@@ -404,6 +466,35 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
       ]);
     } catch (error) {
       setQueueError(error instanceof Error ? error.message : "Failed to queue job.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleQueueParameterizedAction() {
+    if (!status || !paramTargetId) return;
+    const definition = PARAMETERIZED_ACTIONS.find((a) => a.actionType === paramActionType);
+    if (!definition) return;
+    const target = paramTargets.find((t) => t.id === paramTargetId);
+    setBusy("param-queue");
+    setParamQueueError(null);
+    try {
+      await createProductionJob(status.production_id, {
+        actionId: definition.actionType,
+        approvedBy: "studio-user",
+        note: `Approved from Production Studio's ${definition.label} picker (${target?.label ?? paramTargetId}).`,
+        parameters: { [definition.parameterName]: paramTargetId },
+      });
+      await Promise.all([
+        refreshStatus(status.production_id),
+        refreshPlan(status.production_id),
+        refreshJobs(status.production_id),
+        refreshParamTargets(status.production_id, paramActionType),
+      ]);
+    } catch (error) {
+      setParamQueueError(
+        error instanceof Error ? error.message : "Failed to queue parameterized action.",
+      );
     } finally {
       setBusy(null);
     }
@@ -619,6 +710,66 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                           </ul>
                         )}
                       </div>
+                    )}
+                  </div>
+
+                  {/* v0.92.0 -- "Parameterized Production Actions": a
+                      second, separate mini-section -- never folded
+                      into the planner-driven recommendation above,
+                      since a parameterized action is never
+                      plan-recommended by this release's own design.
+                      The producer picks the action, then the exact
+                      target; the UI stays deterministic -- it only
+                      ever lists entities the backend already confirmed
+                      eligible. */}
+                  <div className="numeria-production-param-action">
+                    <h3>Generate Artwork or Voice Take</h3>
+                    <div className="numeria-production-param-action-controls">
+                      <select
+                        value={paramActionType}
+                        onChange={(event) => setParamActionType(event.target.value)}
+                        aria-label="Parameterized action"
+                      >
+                        {PARAMETERIZED_ACTIONS.map((action) => (
+                          <option key={action.actionType} value={action.actionType}>
+                            {action.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={paramTargetId}
+                        onChange={(event) => setParamTargetId(event.target.value)}
+                        disabled={loadingParamTargets || paramTargets.length === 0}
+                        aria-label="Target entity"
+                      >
+                        {paramTargets.length === 0 && <option value="">No eligible targets</option>}
+                        {paramTargets.map((target) => (
+                          <option key={target.id} value={target.id}>
+                            {target.label}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        onClick={handleQueueParameterizedAction}
+                        disabled={busy === "param-queue" || !paramTargetId}
+                      >
+                        {busy === "param-queue" ? "Queuing..." : "Approve and Queue"}
+                      </Button>
+                    </div>
+                    {loadingParamTargets && (
+                      <StatusMessage tone="info">Loading eligible targets...</StatusMessage>
+                    )}
+                    {paramTargetsError && (
+                      <StatusMessage tone="danger">{paramTargetsError}</StatusMessage>
+                    )}
+                    {!loadingParamTargets && !paramTargetsError && paramTargets.length === 0 && (
+                      <StatusMessage tone="info">
+                        No entity is currently eligible for this action -- it must belong to
+                        this Production's own Book.
+                      </StatusMessage>
+                    )}
+                    {paramQueueError && (
+                      <StatusMessage tone="danger">{paramQueueError}</StatusMessage>
                     )}
                   </div>
                 </Card>

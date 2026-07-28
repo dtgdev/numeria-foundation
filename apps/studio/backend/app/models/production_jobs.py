@@ -1,6 +1,7 @@
 """Request/response models for the Production Job API (v0.87.0 --
-"Production Job Foundation"; extended in v0.88.0 -- "Job Processing").
-Lives under `/api/productions/...` and `/api/production-jobs/...` -- a
+"Production Job Foundation"; extended in v0.88.0 -- "Job Processing";
+extended in v0.92.0 -- "Parameterized Production Actions"). Lives
+under `/api/productions/...` and `/api/production-jobs/...` -- a
 distinct resource namespace from `/api/production-studio/...`
 (status/plan), matching the release's own explicit API paths.
 
@@ -10,6 +11,11 @@ over HTTP. This release only extends the existing job response shape
 so the Studio can *observe* what the worker already did: the
 claim/lease fields a claimed-or-later job now carries, and the
 attempt history a processed job has accumulated.
+
+v0.92.0 adds one new field (`parameters`, on both the create request
+and the job response) and one new GET endpoint's response shape
+(`ParameterizedActionTargetResponse`) -- everything else here is
+unchanged.
 """
 
 from __future__ import annotations
@@ -22,6 +28,26 @@ class ProductionJobCreateRequest(BaseModel):
     idempotency_key: str | None = None
     approved_by: str | None = None
     note: str | None = None
+    #: v0.92.0 -- populated only for a parameterized `action_id`
+    #: (`artwork.generate`, `voice.generate`); the exact `{parameter_
+    #: name: entity_id}` mapping, e.g. `{"artwork_id":
+    #: "NUM-ARTWORK-000001"}`. `None`/omitted for every classic
+    #: action_id, unchanged from v0.87.0. Validated server-side by
+    #: `numeria_forge.production.parameters.validate_parameters()`
+    #: before a job is ever created -- this request field is never
+    #: trusted as-is.
+    parameters: dict[str, str] | None = None
+
+
+class ParameterizedActionTargetResponse(BaseModel):
+    """One row of `GET /api/productions/{id}/parameterized-actions/
+    {action_type}/targets` (v0.92.0) -- an entity currently eligible
+    to be the target of `action_type` for this Production, for the
+    Studio's own target picker. Field-for-field
+    `numeria_forge.production.parameters.EligibleTarget`."""
+
+    id: str
+    label: str
 
 
 class ProductionJobAttemptResponse(BaseModel):
@@ -62,3 +88,7 @@ class ProductionJobResponse(BaseModel):
     lease_expires_at: str | None
     attempt_count: int
     attempts: list[ProductionJobAttemptResponse]
+    #: v0.92.0 -- `None` for every classic job; the validated target
+    #: mapping for a parameterized one. See `ProductionJobCreateRequest.
+    #: parameters` above.
+    parameters: dict[str, str] | None = None

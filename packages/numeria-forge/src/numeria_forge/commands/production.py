@@ -371,6 +371,10 @@ def _job_dict(job) -> dict:
         "reason": job.reason,
         "created_at": job.created_at,
         "updated_at": job.updated_at,
+        #: v0.92.0 -- "Parameterized Production Actions". `None` for
+        #: every classic job; the validated `{name: entity_id}` target
+        #: mapping for an `artwork.generate`/`voice.generate` job.
+        "parameters": job.parameters,
     }
 
 
@@ -396,6 +400,9 @@ def _print_job(job, *, show_processing: bool = False) -> None:
     console.print(f"  Approved by {job.approval.approved_by} at {job.approval.approved_at}")
     if job.idempotency_key:
         console.print(f"  Idempotency key: {job.idempotency_key}")
+    if job.parameters:
+        target_summary = ", ".join(f"{k}={v}" for k, v in sorted(job.parameters.items()))
+        console.print(f"  Parameters: {target_summary}")
     if show_processing:
         console.print(f"  Attempts:   {job.attempt_count}")
         if job.claimed_by:
@@ -440,7 +447,7 @@ def _print_attempts(op_root, job_id: str) -> None:
 @production_app.command("execute")
 def execute_command(
     production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
-    action_id: str = typer.Argument(..., help="An action id from `forge production plan`'s available_actions."),
+    action_id: str = typer.Argument(..., help="An action id from `forge production plan`'s available_actions, or a parameterized action id (e.g. artwork.generate)."),
     as_user: str = typer.Option(
         "cli-user", "--as-user", help="The acting user's id or email, recorded as this job's approval."
     ),
@@ -448,6 +455,15 @@ def execute_command(
         None, "--idempotency-key", help="Supply to make a retried request return the same job instead of creating a duplicate."
     ),
     note: str = typer.Option(None, "--note", help="Optional free-text note recorded on the approval."),
+    param: list[str] = typer.Option(
+        None, "--param",
+        help=(
+            "A 'name=value' parameter for a parameterized action_id "
+            "(e.g. --param artwork_id=NUM-ARTWORK-000001). Repeatable. "
+            "Only accepted for a registered parameterized action -- see "
+            "`numeria_forge.production.parameters`."
+        ),
+    ),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     reels_root: Path = typer.Option(None, "--reels-root", help="See `forge production status --reels-root`."),
     music_root: Path = typer.Option(None, "--music-root", help="See `forge production status --music-root`."),
@@ -457,7 +473,15 @@ def execute_command(
     (v0.87.0, "Production Job Foundation") -- only if `action_id` is
     registered *and* currently in `plan_production()`'s own
     `available_actions`. Approval is recorded as part of this call;
-    nothing is executed -- no worker runs yet in this release."""
+    nothing is executed -- no worker runs yet in this release.
+
+    v0.92.0: if `action_id` names a parameterized action instead
+    (`artwork.generate`, `voice.generate`), pass its target via one or
+    more `--param name=value` flags (e.g.
+    `--param artwork_id=NUM-ARTWORK-000001`) -- this bypasses the
+    `available_actions` gate entirely and is instead validated at the
+    entity level (exists, belongs to this Production's Book, is
+    eligible); see `numeria_forge.production.parameters`."""
 
     from numeria_forge.knowledge import CanonicalKnowledgeModel
     from numeria_forge.production import create_job
@@ -469,6 +493,18 @@ def execute_command(
     reels_root_resolved = reels_root if reels_root is not None else default_reels_root
     music_root_resolved = music_root if music_root is not None else default_music_root
     op_root = _operational_root(knowledge_root)
+
+    parameters: dict[str, str] | None = None
+    if param:
+        parameters = {}
+        for raw in param:
+            if "=" not in raw:
+                console.print(
+                    f"[bold red]Error:[/bold red] --param '{raw}' is not in 'name=value' form"
+                )
+                raise typer.Exit(code=1)
+            key, _, value = raw.partition("=")
+            parameters[key] = value
 
     model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
 
@@ -483,6 +519,7 @@ def execute_command(
             approved_by=as_user,
             idempotency_key=idempotency_key,
             note=note,
+            parameters=parameters,
         )
     except ProductionJobError as error:
         if as_json:
@@ -675,6 +712,15 @@ def worker_run_command(
         max_iterations=resolved_max_iterations,
         production_id=production_id,
         on_result=_on_result,
+        # v0.92.0: `knowledge_root` was resolved above (from --path)
+        # but never actually threaded into `run_worker_loop()` --
+        # harmless while every handler read only through `query`/
+        # `compiled_root`, but `artwork.generate`/`voice.generate`'s
+        # own handlers need the real Canon root (distinct from
+        # `reels_root_resolved`, the *compiled reels* directory) to
+        # call `generate_take()`. Passing it through here is what
+        # makes those two handlers reachable from a real worker run.
+        knowledge_root=knowledge_root,
     )
 
     if not as_json:

@@ -66,13 +66,14 @@ from typing import Any, Callable
 
 from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.production.attempts import AttemptStatus, ProductionJobAttempt, save_attempt
-from numeria_forge.production.errors import ErrorCode
+from numeria_forge.production.errors import ErrorCode, ProductionJobError
 from numeria_forge.production.handlers import (
     HandlerContext,
     ProductionActionHandlerError,
     get_handler,
 )
 from numeria_forge.production.jobs import JobStatus, ProductionJob, get_job, list_jobs, write_job
+from numeria_forge.production.parameters import is_parameterized_action_type, validate_parameters
 from numeria_forge.production.planner import build_plan
 from numeria_forge.production.resolver import ProductionResolutionError, resolve_production
 
@@ -225,6 +226,7 @@ def revalidate_and_run(
     compiled_root: Path,
     music_root: Path | None,
     operational_root: Path,
+    knowledge_root: Path | None = None,
 ) -> ProductionJob:
     """The one rule this whole release is built around: re-resolve and
     re-plan the Production fresh, right here, before this job is ever
@@ -245,6 +247,31 @@ def revalidate_and_run(
     - `job.action_id` is still available -- the job moves to
       `RUNNING`, `execute_placeholder()` runs, and the job finishes
       `SUCCEEDED`.
+
+    `knowledge_root` (v0.92.0) is `None` for every classic job -- only
+    a parameterized handler (`artwork.generate`/`voice.generate`)
+    needs it, to call `generate_take()` against the real Canon root
+    (distinct from `compiled_root`, which is the *reels* output
+    directory, not Canon). Threaded straight through to
+    `HandlerContext` unchanged; this function itself never reads
+    Canon files directly.
+
+    v0.92.0 also adds one revalidation branch, taken instead of (never
+    in addition to) the `blocked`/`available` plan-membership check
+    above: if `job.action_id` names a parameterized action
+    (`production.parameters.is_parameterized_action_type()`), that
+    action was never a member of `plan.available_actions` in the first
+    place (see `production.parameters`'s own module docstring for why)
+    -- so the plan-membership check below would always incorrectly
+    mark it `SUPERSEDED`. Instead, `validate_parameters()` is re-run
+    fresh, right here, against the current Canon -- the exact same
+    "always revalidate against current state" rule the classic path
+    already follows, just checked via entity eligibility instead of
+    plan membership. A validation failure (the target was edited out
+    of the Production's Book, deleted, or otherwise no longer
+    eligible) becomes `SUPERSEDED` with the validation error as the
+    message; success proceeds straight to `RUNNING` + handler lookup,
+    identically to the classic path.
     """
 
     attempt_number = job.attempt_count + 1
@@ -273,28 +300,52 @@ def revalidate_and_run(
         }
         return _finish(job, attempt, operational_root, outcome=JobStatus.SUPERSEDED, result=result)
 
-    plan = build_plan(resolved)
-    blocked = {action.action_id: action for action in plan.blocked_actions}
-    available = {action.action_id: action for action in plan.available_actions}
+    if is_parameterized_action_type(job.action_id):
+        # v0.92.0 -- parameterized jobs are never plan-membership
+        # gated (see the docstring above); re-validate the job's own
+        # stored target against the fresh `query` instead.
+        try:
+            validate_parameters(
+                job.action_id,
+                job.parameters or {},
+                production_id=job.production_id,
+                query=query,
+            )
+        except ProductionJobError as error:
+            result = {
+                "placeholder": False,
+                "outcome": "superseded",
+                "message": (
+                    f"'{job.action_id}' parameters are no longer valid for "
+                    f"Production '{job.production_id}': {error.message}"
+                ),
+            }
+            return _finish(
+                job, attempt, operational_root, outcome=JobStatus.SUPERSEDED, result=result
+            )
+    else:
+        plan = build_plan(resolved)
+        blocked = {action.action_id: action for action in plan.blocked_actions}
+        available = {action.action_id: action for action in plan.available_actions}
 
-    if job.action_id in blocked:
-        result = {
-            "placeholder": True,
-            "outcome": "blocked",
-            "message": blocked[job.action_id].reason,
-        }
-        return _finish(job, attempt, operational_root, outcome=JobStatus.BLOCKED, result=result)
+        if job.action_id in blocked:
+            result = {
+                "placeholder": True,
+                "outcome": "blocked",
+                "message": blocked[job.action_id].reason,
+            }
+            return _finish(job, attempt, operational_root, outcome=JobStatus.BLOCKED, result=result)
 
-    if job.action_id not in available:
-        result = {
-            "placeholder": True,
-            "outcome": "superseded",
-            "message": (
-                f"'{job.action_id}' is no longer part of Production "
-                f"'{job.production_id}''s current plan."
-            ),
-        }
-        return _finish(job, attempt, operational_root, outcome=JobStatus.SUPERSEDED, result=result)
+        if job.action_id not in available:
+            result = {
+                "placeholder": True,
+                "outcome": "superseded",
+                "message": (
+                    f"'{job.action_id}' is no longer part of Production "
+                    f"'{job.production_id}''s current plan."
+                ),
+            }
+            return _finish(job, attempt, operational_root, outcome=JobStatus.SUPERSEDED, result=result)
 
     running_job = replace(job, status=JobStatus.RUNNING, updated_at=_now())
     write_job(operational_root, running_job)
@@ -312,7 +363,12 @@ def revalidate_and_run(
 
     try:
         if handler is not None:
-            handler_context = HandlerContext(query=query, compiled_root=compiled_root, music_root=music_root)
+            handler_context = HandlerContext(
+                query=query,
+                compiled_root=compiled_root,
+                music_root=music_root,
+                knowledge_root=knowledge_root,
+            )
             handler_result = handler(running_job, handler_context)
             if handler_result.outcome != "succeeded":
                 raise ProductionActionHandlerError(handler_result.message)
@@ -364,13 +420,18 @@ def process_one(
     music_root: Path | None = None,
     lease_seconds: float = 300.0,
     production_id: str | None = None,
+    knowledge_root: Path | None = None,
 ) -> ProductionJob | None:
     """One full worker step: recover abandoned claims, then claim and
     fully process at most one job. Returns the processed job, or
     `None` if the queue was empty. `query_factory` is called fresh
     immediately before revalidation -- never reused from claim time --
     so revalidation genuinely re-reads the Canon as it stands right
-    now, not as it stood when this job was queued or claimed."""
+    now, not as it stood when this job was queued or claimed.
+    `knowledge_root` (v0.92.0) is threaded straight through to
+    `revalidate_and_run()`/`HandlerContext` -- `None` is fine for a
+    worker that only ever processes classic (non-parameterized) jobs,
+    since only `artwork.generate`/`voice.generate` handlers read it."""
 
     recover_abandoned_claims(op_root)
     job = claim_next_job(op_root, worker_id=worker_id, lease_seconds=lease_seconds, production_id=production_id)
@@ -379,7 +440,12 @@ def process_one(
 
     query = query_factory()
     return revalidate_and_run(
-        job, query=query, compiled_root=compiled_root, music_root=music_root, operational_root=op_root
+        job,
+        query=query,
+        compiled_root=compiled_root,
+        music_root=music_root,
+        operational_root=op_root,
+        knowledge_root=knowledge_root,
     )
 
 
@@ -396,6 +462,7 @@ def run_worker_loop(
     production_id: str | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     on_result: Callable[[ProductionJob | None], None] | None = None,
+    knowledge_root: Path | None = None,
 ) -> int:
     """The standalone worker process's own main loop: repeatedly call
     `process_one()`, sleeping `poll_interval_seconds` only when the
@@ -422,6 +489,7 @@ def run_worker_loop(
             music_root=music_root,
             lease_seconds=lease_seconds,
             production_id=production_id,
+            knowledge_root=knowledge_root,
         )
         if on_result is not None:
             on_result(job)

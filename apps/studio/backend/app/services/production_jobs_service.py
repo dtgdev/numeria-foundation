@@ -21,12 +21,17 @@ from numeria_forge.production import cancel_job as _cancel_job
 from numeria_forge.production import create_job as _create_job
 from numeria_forge.production import get_job as _get_job
 from numeria_forge.production import list_attempts as _list_attempts
+from numeria_forge.production import list_eligible_targets as _list_eligible_targets
 from numeria_forge.production import list_jobs as _list_jobs
 from numeria_forge.production import operational_root as _operational_root
 from numeria_forge.production.errors import ErrorCode, ProductionJobError
 
 from app.core import repository_root
-from app.models.production_jobs import ProductionJobAttemptResponse, ProductionJobResponse
+from app.models.production_jobs import (
+    ParameterizedActionTargetResponse,
+    ProductionJobAttemptResponse,
+    ProductionJobResponse,
+)
 
 _DEFAULT_APPROVER = "studio-user"
 
@@ -102,6 +107,7 @@ def _to_response(job) -> ProductionJobResponse:
         lease_expires_at=job.lease_expires_at,
         attempt_count=job.attempt_count,
         attempts=[_to_attempt_response(attempt) for attempt in attempts],
+        parameters=job.parameters,
     )
 
 
@@ -112,6 +118,7 @@ def create_production_job(
     idempotency_key: str | None,
     approved_by: str | None,
     note: str | None,
+    parameters: dict[str, str] | None = None,
 ) -> ProductionJobResponse:
     model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
     try:
@@ -125,10 +132,29 @@ def create_production_job(
             approved_by=approved_by or _DEFAULT_APPROVER,
             idempotency_key=idempotency_key,
             note=note,
+            parameters=parameters,
         )
     except ProductionJobError as error:
         raise ProductionJobsProductionNotFoundError(error.code, error.message) from error
     return _to_response(job)
+
+
+def list_parameterized_action_targets(
+    production_id: str, action_type: str
+) -> list[ParameterizedActionTargetResponse]:
+    """v0.92.0 -- the Studio's own target-picker data source: every
+    entity currently eligible to be `action_type`'s target for
+    `production_id`, computed fresh from Canon (never cached). Thin
+    wrapper over `numeria_forge.production.list_eligible_targets()`,
+    matching the "package does the work" convention every other
+    function in this module already follows."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+    try:
+        targets = _list_eligible_targets(action_type, production_id, query=model.query)
+    except ProductionJobError as error:
+        raise ProductionJobsProductionNotFoundError(error.code, error.message) from error
+    return [ParameterizedActionTargetResponse(id=t.id, label=t.label) for t in targets]
 
 
 def list_production_jobs(production_id: str) -> list[ProductionJobResponse]:
