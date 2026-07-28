@@ -1,0 +1,26 @@
+# NUM-ARTQ-000001 -- "Numeria Storybook Artwork Quality" (v1.4.0 --
+# "Artwork Quality Gate Foundation"). The Foundation's one active
+# default ArtworkQualityProfile: the governed production contract
+# every generated ArtworkTake is checked against after generation.
+# minimum_width/minimum_height match DeterministicRenderProvider's
+# own DEFAULT_WIDTH_PX/DEFAULT_HEIGHT_PX (256x256) -- the honest
+# floor for a Foundation still using the placeholder provider; raise
+# this once a higher-fidelity provider (e.g. OpenAIArtworkProvider)
+# is the default. All five require_* flags are true, matching the
+# v1.4.0 spec's own example profile.
+id: NUM-ARTQ-000001
+name: Numeria Storybook Artwork Quality
+type: ArtworkQualityProfile
+status: CANON
+version: 1.0.0
+slug: numeria-storybook-artwork-quality
+is_default: true
+minimum_width: 256
+minimum_height: 256
+allowed_formats:
+- png
+require_style_bible: true
+require_appearance_bible: true
+require_composition_bible: true
+require_prompt_checksum: true
+require_output_checksum: true

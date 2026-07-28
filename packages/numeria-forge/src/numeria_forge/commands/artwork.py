@@ -287,3 +287,171 @@ def publish_command(
         raise typer.Exit(code=1) from error
 
     console.print(f"[bold green]Published[/bold green] {take.id}")
+
+
+# ---------------------------------------------------------------- quality
+#
+# v1.4.0 -- "Artwork Quality Gate Foundation". A nested `forge artwork
+# quality` group, mirroring `forge production worker`/`forge production
+# asset`'s own sub-`Typer` convention:
+#
+#     forge artwork quality evaluate <take_id>   -- re-run the quality
+#         gate for one take, writing a fresh `quality:` block. Exits
+#         non-zero when the resulting report's status is FAIL, so CI
+#         pipelines can gate on it directly.
+#     forge artwork quality report <take_id>     -- print whatever
+#         `quality:` block a take already carries (no re-evaluation).
+#     forge artwork quality profiles              -- list every
+#         ArtworkQualityProfile in this Foundation, flagging the
+#         active default.
+
+quality_app = typer.Typer(
+    help=(
+        "Evaluate generated ArtworkTakes against a governed "
+        "ArtworkQualityProfile: dimensions, allowed formats, "
+        "checksums, and Style/Appearance/Composition Bible "
+        "provenance (v1.4.0, \"Artwork Quality Gate Foundation\")."
+    ),
+    no_args_is_help=True,
+)
+artwork_app.add_typer(quality_app, name="quality")
+
+
+def _quality_report_dict(report) -> dict:
+    return report.to_dict()
+
+
+def _print_quality_report(report_dict: dict) -> None:
+    status = report_dict["status"]
+    tone = {"PASS": "green", "WARNING": "yellow", "FAIL": "red"}.get(status, "white")
+    console.print(
+        f"  [bold]{report_dict['take_id']}[/bold]  "
+        f"quality: [bold {tone}]{status}[/bold {tone}]  "
+        f"(profile {report_dict['quality_profile_id']}, "
+        f"evaluated {report_dict['evaluated_at']})"
+    )
+    for check in report_dict["checks"]:
+        mark = "[green]OK[/green]" if check["passed"] else (
+            "[red]FAIL[/red]" if check["blocking"] else "[yellow]WARN[/yellow]"
+        )
+        console.print(f"    [{mark}] {check['label']} -- {check['message']}")
+
+
+@quality_app.command("evaluate")
+def quality_evaluate_command(
+    take_id: str = typer.Argument(..., help="The ArtworkTake id, e.g. NUM-ARTTAKE-000001."),
+    profile: str = typer.Option(
+        None,
+        "--profile",
+        help=(
+            "An explicit ArtworkQualityProfile id to evaluate against. "
+            "Defaults to the Foundation's one unambiguous default profile."
+        ),
+    ),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """Re-evaluate one ArtworkTake against a Quality Profile, writing
+    a fresh `quality:` block. Exits non-zero when the resulting
+    report's `status` is `FAIL` -- CI pipelines can fail a build on
+    this exit code directly, without parsing output."""
+
+    from numeria_forge.quality import ArtworkQualityEvaluationError, evaluate_artwork_take
+
+    knowledge_root = _knowledge_root(path)
+
+    try:
+        report = evaluate_artwork_take(
+            knowledge_root=knowledge_root, take_id=take_id, quality_profile_id=profile
+        )
+    except ArtworkQualityEvaluationError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    report_dict = _quality_report_dict(report)
+
+    if as_json:
+        console.print_json(data=report_dict)
+    else:
+        _print_quality_report(report_dict)
+
+    if report.status == "FAIL":
+        raise typer.Exit(code=1)
+
+
+@quality_app.command("report")
+def quality_report_command(
+    take_id: str = typer.Argument(..., help="The ArtworkTake id, e.g. NUM-ARTTAKE-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """Print whatever `quality:` block a take already carries --
+    never re-evaluates. Use `forge artwork quality evaluate` first if
+    a take has no `quality:` block yet (generated before any Quality
+    Profile existed) or you want a fresh evaluation."""
+
+    from numeria_forge.domain.canon.loader import CanonLoader
+
+    knowledge_root = _knowledge_root(path)
+    canon = CanonLoader().load(knowledge_root)
+    take = canon.entities.get(take_id)
+
+    if take is None or take.type != "ArtworkTake":
+        console.print(f"[bold red]Error:[/bold red] no ArtworkTake found with id '{take_id}'")
+        raise typer.Exit(code=1)
+
+    report_dict = take.get("quality")
+
+    if not report_dict:
+        console.print(
+            f"(no quality report recorded for {take_id} -- run "
+            "`forge artwork quality evaluate` to produce one)"
+        )
+        return
+
+    if as_json:
+        console.print_json(data=report_dict)
+    else:
+        _print_quality_report(report_dict)
+
+
+@quality_app.command("profiles")
+def quality_profiles_command(
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """List every ArtworkQualityProfile in this Foundation, flagging
+    the Foundation's one unambiguous active default (if any)."""
+
+    from numeria_forge.domain.canon.loader import CanonLoader
+    from numeria_forge.quality import default_artwork_quality_profile_id
+
+    knowledge_root = _knowledge_root(path)
+    canon = CanonLoader().load(knowledge_root)
+    default_id = default_artwork_quality_profile_id(canon)
+
+    profiles = sorted(canon.by_type("ArtworkQualityProfile"), key=lambda entity: entity.id)
+
+    rows = [
+        {
+            "id": entity.id,
+            "name": entity.get("name"),
+            "status": entity.get("status"),
+            "is_default": entity.id == default_id,
+        }
+        for entity in profiles
+    ]
+
+    if as_json:
+        console.print_json(data=rows)
+        return
+
+    if not rows:
+        console.print("(no ArtworkQualityProfile entities found)")
+        return
+
+    console.print(f"[bold]{len(rows)} quality profile(s)[/bold]")
+    console.print()
+    for row in rows:
+        default_marker = " [bold green](default)[/bold green]" if row["is_default"] else ""
+        console.print(f"  [bold]{row['id']}[/bold]  {row['name']} ({row['status']}){default_marker}")

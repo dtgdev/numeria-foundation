@@ -185,6 +185,54 @@ span.asset-status-dot.asset-status-draft {
   background: var(--numeria-text-muted);
 }
 
+/* ------------------------------------------------------------- quality
+   v1.4.0 -- "Artwork Quality Gate Foundation". */
+.asset-quality-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  border-radius: var(--numeria-radius-md, 8px);
+  border: 1px solid var(--numeria-border);
+}
+
+.asset-quality-status {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.asset-quality-pass {
+  background: rgba(46, 160, 67, 0.1);
+}
+.asset-quality-pass .asset-quality-status {
+  color: #1e7a34;
+}
+
+.asset-quality-warning {
+  background: rgba(217, 164, 6, 0.1);
+}
+.asset-quality-warning .asset-quality-status {
+  color: #a5760a;
+}
+
+.asset-quality-fail {
+  background: rgba(192, 57, 43, 0.1);
+}
+.asset-quality-fail .asset-quality-status {
+  color: #a5342a;
+}
+
+.asset-quality-none .asset-quality-status {
+  color: var(--numeria-text-muted);
+}
+
+.asset-quality-checks {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--numeria-text-muted);
+}
+
 /* ------------------------------------------------------------- detail */
 
 .asset-detail-column {

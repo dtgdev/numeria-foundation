@@ -5,9 +5,11 @@ from app.models.artwork_authoring import (
     ArtworkDetail,
     AttachAssetResponse,
     CreateArtworkRequest,
+    EvaluateQualityRequest,
     GenerateArtworkResponse,
     PortraitSlotRequest,
     PublishedArtwork,
+    QualityReportResponse,
     RejectArtworkRequest,
     RejectTakeRequest,
     TakeActionResponse,
@@ -204,6 +206,28 @@ def reject_artwork_take(
 def publish_artwork_take(take_id: str) -> TakeActionResponse:
     try:
         return artwork_authoring_service.publish_take(take_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/evaluate-quality",
+    response_model=QualityReportResponse,
+)
+def evaluate_artwork_take_quality(
+    take_id: str, request: EvaluateQualityRequest = EvaluateQualityRequest()
+) -> QualityReportResponse:
+    """v1.4.0 -- "Artwork Quality Gate Foundation". Re-run the quality
+    gate for one take on demand -- the Studio's own "re-evaluate"
+    action (e.g. after a Quality Profile changes, or for a take
+    generated before any Quality Profile existed)."""
+
+    try:
+        return artwork_authoring_service.evaluate_take_quality(
+            take_id, request.quality_profile_id
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)

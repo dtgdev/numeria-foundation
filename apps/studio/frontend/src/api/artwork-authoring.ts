@@ -80,6 +80,32 @@ export interface PublishedArtwork {
   message: string;
 }
 
+/** One check's outcome within a `QualityReport` (v1.4.0 -- "Artwork
+ * Quality Gate Foundation"). Mirrors `numeria_forge.quality.evaluator.
+ * QualityCheck.to_dict()` field-for-field. */
+export interface QualityCheck {
+  code: string;
+  label: string;
+  passed: boolean;
+  blocking: boolean;
+  message: string;
+}
+
+/** A take's own recorded `quality:` block -- an immutable snapshot of
+ * one evaluation against one `ArtworkQualityProfile`. Mirrors
+ * `numeria_forge.quality.evaluator.QualityReport.to_dict()`
+ * field-for-field. Empty object (`{}`) means the take has never been
+ * evaluated. */
+export interface QualityReport {
+  take_id: string;
+  quality_profile_id: string;
+  quality_profile_version: string;
+  evaluator_version: string;
+  evaluated_at: string;
+  status: "PASS" | "WARNING" | "FAIL" | string;
+  checks: QualityCheck[];
+}
+
 export interface ArtworkTakeSummary {
   id: string;
   name: string;
@@ -99,6 +125,10 @@ export interface ArtworkTakeSummary {
     file_integrity_ok?: boolean;
     reasons?: string[];
   };
+  //: The take's own `quality:` block (v1.4.0). `{}` (no `status` key)
+  //: when no Quality Profile has evaluated this take yet -- the
+  //: Studio renders "Not evaluated" rather than fabricating a status.
+  quality: Partial<QualityReport>;
   generation: Record<string, unknown>;
   notes: string;
 }
@@ -256,5 +286,25 @@ export function publishArtworkTake(
 ): Promise<ArtworkTakeActionResponse> {
   return postJson<ArtworkTakeActionResponse>(
     `/api/artwork-authoring/artwork-takes/${takeId}/publish`,
+  );
+}
+
+export interface QualityReportResponse {
+  take_id: string;
+  report: QualityReport;
+}
+
+/** Re-run the quality gate for one ArtworkTake, writing a fresh
+ * `quality:` block (v1.4.0 -- "Artwork Quality Gate Foundation").
+ * `qualityProfileId` omitted -> the Foundation's one unambiguous
+ * default Quality Profile. Mirrors `forge artwork quality evaluate`'s
+ * own resolution rules server-side. */
+export function evaluateArtworkTakeQuality(
+  takeId: string,
+  qualityProfileId?: string | null,
+): Promise<QualityReportResponse> {
+  return postJson<QualityReportResponse>(
+    `/api/artwork-authoring/artwork-takes/${takeId}/evaluate-quality`,
+    { quality_profile_id: qualityProfileId ?? null },
   );
 }

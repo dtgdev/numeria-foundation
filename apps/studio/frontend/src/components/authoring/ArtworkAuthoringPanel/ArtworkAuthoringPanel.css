@@ -175,6 +175,36 @@
   flex-wrap: wrap;
 }
 
+/* ------------------------------------------------------------- quality
+   v1.4.0 -- "Artwork Quality Gate Foundation". */
+.artwork-authoring-take-quality {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--numeria-space-2, 8px);
+  border-radius: var(--numeria-radius-md, 8px);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.artwork-authoring-take-quality-none {
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.72rem;
+}
+
+.artwork-authoring-take-quality-checks {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 0.7rem;
+}
+
+.artwork-authoring-take-quality-check-fail {
+  color: var(--numeria-danger, #b91c1c);
+}
+
+.artwork-authoring-take-quality-check-warn {
+  color: var(--numeria-warning, #b45309);
+}
+
 /* ------------------------------------------------- Version comparison */
 .artwork-authoring-compare {
   display: flex;

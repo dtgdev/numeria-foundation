@@ -189,6 +189,7 @@ def _to_summary(take: CanonEntity, context: _AssetContext) -> AssetSummary:
         requested_at=generation.get("requested_at"),
         image=take.get("image") or {},
         validation=take.get("validation") or {},
+        quality=take.get("quality") or {},
         character_id=resolved["character_id"],
         character_name=resolved["character_name"],
         book_id=resolved["book_id"],

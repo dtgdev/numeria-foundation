@@ -230,6 +230,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.composition_bible import (
         CompositionBibleValidator,
     )
+    from numeria_forge.domain.canon.validation.artwork_quality_profile import (
+        ArtworkQualityProfileValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -528,6 +531,28 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Composition Bible",
             category="creative",
             factory=CompositionBibleValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.4.0 -- "Artwork Quality Gate Foundation". Checks the semantic
+    # governance quality of `ArtworkQualityProfile` records (missing
+    # name, invalid/ambiguous default configuration, a non-positive
+    # governed minimum dimension, an empty/unrecognized
+    # `allowed_formats` entry, a non-boolean `require_*` flag) plus a
+    # cross-entity `ArtworkTake` provenance check (dangling
+    # `quality.quality_profile_id` reference) -- independent of
+    # `resolve_artwork_quality_profile()`'s own, stricter structural
+    # gate (see that module's own docstring for the split). Opt-in,
+    # same reasoning as every other brand-new-type validator above:
+    # promote once more than the one proof-of-concept Quality Profile
+    # exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.quality-profile.governance",
+            name="Artwork Quality Profile",
+            category="production",
+            factory=ArtworkQualityProfileValidator,
             default_enabled=False,
         )
     )

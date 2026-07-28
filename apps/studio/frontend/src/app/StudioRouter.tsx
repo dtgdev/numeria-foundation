@@ -3,6 +3,7 @@ import { ArtworkStudio } from "../studios/ArtworkStudio";
 import { ArtworkStyleStudio } from "../studios/ArtworkStyleStudio";
 import { CharacterAppearanceStudio } from "../studios/CharacterAppearanceStudio";
 import { CompositionBibleStudio } from "../studios/CompositionBibleStudio";
+import { QualityProfileStudio } from "../studios/QualityProfileStudio";
 import { BookStudio } from "../studios/BookStudio";
 import { StoryReel } from "../studios/StoryReel";
 import { AnimationStudio } from "../studios/AnimationStudio";
@@ -102,6 +103,8 @@ export default function StudioRouter({
       return <CharacterAppearanceStudio />;
     case "composition-bible":
       return <CompositionBibleStudio />;
+    case "quality-profile":
+      return <QualityProfileStudio />;
 
     case "books":
       return <BookStudio />;

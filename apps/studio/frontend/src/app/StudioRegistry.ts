@@ -17,6 +17,7 @@ export type StudioSection =
   | "artwork-style"
   | "character-appearance"
   | "composition-bible"
+  | "quality-profile"
   | "generation"
   | "assets"
   | "build";
@@ -192,6 +193,23 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Composition",
     icon: "artwork",
     description: "Composition Bible Studio",
+    group: "media",
+  },
+  {
+    id: "quality-profile",
+    // v1.4.0 -- "Artwork Quality Gate Foundation". Sits right after
+    // Composition, closing out the "governed artwork-prompt
+    // ingredient" run (Style/Appearance/Composition) with the one
+    // Bible-shaped record that is deliberately NOT a prompt
+    // ingredient: the production contract every generated Artwork
+    // Take is checked against after generation, not folded into the
+    // prompt before it. Belongs next to the releases it verifies,
+    // same reasoning their own placement comments give -- "teach
+    // Numeria how to verify what it generated," immediately following
+    // "teach Numeria what to generate."
+    title: "Quality",
+    icon: "artwork",
+    description: "Artwork Quality Gate Studio",
     group: "media",
   },
   {

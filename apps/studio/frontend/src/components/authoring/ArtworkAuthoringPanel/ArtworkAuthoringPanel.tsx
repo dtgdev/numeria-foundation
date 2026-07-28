@@ -6,6 +6,7 @@ import {
   approveArtworkTake,
   attachAsset,
   createArtwork,
+  evaluateArtworkTakeQuality,
   generateArtwork,
   getArtwork,
   publishArtworkTake,
@@ -51,6 +52,18 @@ function statusLabel(status: string): string {
   if (status === "approved") return "Approved";
   if (status === "rejected") return "Rejected";
   return status;
+}
+
+/** v1.4.0 -- "Artwork Quality Gate Foundation". Tone for a take's own
+ * `quality.status` (PASS/WARNING/FAIL) -- deliberately distinct from
+ * `statusTone()` above, which reads `approval_status` (a human
+ * review decision), not `quality.status` (a deterministic machine
+ * verdict against the Foundation's `ArtworkQualityProfile`). */
+function qualityTone(status: string | undefined): BadgeTone {
+  if (status === "PASS") return "success";
+  if (status === "WARNING") return "warning";
+  if (status === "FAIL") return "danger";
+  return "neutral";
 }
 
 /** `v1`, `v2`, ... -- a take's position (1-indexed) in its Artwork
@@ -136,7 +149,7 @@ export default function ArtworkAuthoringPanel({
   const [comparisonBusy, setComparisonBusy] = useState(false);
 
   const [generating, setGenerating] = useState(false);
-  const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
+  const [takeBusyId, setTakeBusyId] = useState<string | null>(null);  const [qualityBusyId, setQualityBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -290,6 +303,23 @@ export default function ArtworkAuthoringPanel({
       );
     } finally {
       setTakeBusyId(null);
+    }
+  }
+
+  async function handleEvaluateQuality(takeId: string) {
+    setQualityBusyId(takeId);
+    setError("");
+
+    try {
+      await evaluateArtworkTakeQuality(takeId);
+      await refresh();
+      onChanged();
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Failed to evaluate quality.",
+      );
+    } finally {
+      setQualityBusyId(null);
     }
   }
 
@@ -538,6 +568,56 @@ export default function ArtworkAuthoringPanel({
               >
                 {formatProvenance(take)}
               </small>
+
+              {/* -------------------------------------------- Quality
+                  v1.4.0 -- "Artwork Quality Gate Foundation". `Numeria
+                  verifying what it generated`, not `judging whether
+                  the art is good` -- a PASS/WARNING/FAIL badge plus
+                  every individual check's outcome, read straight from
+                  the take's own recorded `quality:` block (empty
+                  until evaluated at least once). */}
+              <div className="artwork-authoring-take-quality">
+                {take.quality?.status ? (
+                  <>
+                    <Badge tone={qualityTone(take.quality.status)}>
+                      Quality: {take.quality.status}
+                    </Badge>
+                    {take.quality.checks && take.quality.checks.length > 0 && (
+                      <ul className="artwork-authoring-take-quality-checks">
+                        {take.quality.checks
+                          .filter((check) => !check.passed)
+                          .map((check) => (
+                            <li
+                              key={check.code}
+                              className={
+                                check.blocking
+                                  ? "artwork-authoring-take-quality-check-fail"
+                                  : "artwork-authoring-take-quality-check-warn"
+                              }
+                            >
+                              {check.label}: {check.message}
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  <span className="artwork-authoring-take-quality-none">
+                    Not evaluated
+                  </span>
+                )}
+                <Button
+                  variant="secondary"
+                  disabled={qualityBusyId === take.id}
+                  onClick={() => handleEvaluateQuality(take.id)}
+                >
+                  {qualityBusyId === take.id
+                    ? "Evaluating..."
+                    : take.quality?.status
+                      ? "Re-evaluate Quality"
+                      : "Evaluate Quality"}
+                </Button>
+              </div>
 
               <div className="artwork-authoring-take-actions">
                 <Button

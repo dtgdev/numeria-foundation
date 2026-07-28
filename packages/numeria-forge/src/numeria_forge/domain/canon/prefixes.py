@@ -242,6 +242,29 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # same convention as every prior brand-new type in this table.
     # See docs/architecture/COMPOSITION_BIBLE.md.
     "CompositionBible": "NUM-COMP",
+    # v1.4.0 -- "Artwork Quality Gate Foundation": the governed
+    # production-contract authority every generated `ArtworkTake` is
+    # checked against *after* generation -- minimum resolution,
+    # allowed output formats, and which provenance fields (Style/
+    # Appearance/Composition Bible ids, prompt checksum, output
+    # checksum) must be present. This is deliberately NOT a creative
+    # brief ingredient like StyleBible/CharacterAppearance/
+    # CompositionBible above (it contributes nothing to prompt text --
+    # `numeria_forge.artwork.prompt` never imports this package) --
+    # it governs whether a *generated artifact* satisfies the
+    # Foundation's own technical/provenance contract, checked by
+    # `numeria_forge.quality.evaluate_artwork_take()` and recorded
+    # onto the take's own `quality:` block, never a judgment of
+    # aesthetic quality. Foundation-wide, like StyleBible/
+    # CompositionBible (no per-Character/per-Book pointer) -- multiple
+    # profiles may exist (e.g. a stricter "print" profile alongside a
+    # looser "draft" one), with at most one flagged `is_default: true`
+    # at a time (see `ArtworkQualityProfileValidator`'s own
+    # `quality-profile.multiple-defaults` check). Brand-new type,
+    # requires `slug` from day one, same convention as every prior
+    # brand-new type in this table. See
+    # docs/architecture/ARTWORK_QUALITY_GATE.md.
+    "ArtworkQualityProfile": "NUM-ARTQ",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -770,6 +793,38 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "horizon_position",
         "depth_layers",
         "target_use",
+    ),
+    # v1.4.0 -- "Artwork Quality Gate Foundation". Brand-new type,
+    # requires `slug` from day one, same convention as every prior
+    # brand-new type. `is_default` is required for the same reason as
+    # CompositionBible's own `is_default` above -- it's what
+    # `default_artwork_quality_profile_id()` reads. `minimum_width`/
+    # `minimum_height`/`allowed_formats` are the governed technical
+    # floor `evaluate_artwork_take()` checks every take's own `image:`
+    # block against; `require_style_bible`/`require_appearance_bible`/
+    # `require_composition_bible`/`require_prompt_checksum`/
+    # `require_output_checksum` are the governed provenance-
+    # completeness flags it checks the take's own `generation:`/
+    # `image:` blocks against. All ten are required from day one since
+    # a quality profile with any of them missing can't actually gate
+    # anything yet -- there is no optional enrichment field on this
+    # type (unlike CompositionBible's `description`).
+    "ArtworkQualityProfile": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "is_default",
+        "minimum_width",
+        "minimum_height",
+        "allowed_formats",
+        "require_style_bible",
+        "require_appearance_bible",
+        "require_composition_bible",
+        "require_prompt_checksum",
+        "require_output_checksum",
     ),
 }
 

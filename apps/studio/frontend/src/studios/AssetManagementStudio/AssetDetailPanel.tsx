@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { mediaUrl } from "../../api/media";
 import {
   approveArtworkTake,
+  evaluateArtworkTakeQuality,
   generateArtwork,
   publishArtworkTake,
   rejectArtworkTake,
@@ -19,6 +20,19 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: "Rejected",
   draft: "Draft",
 };
+
+/** v1.4.0 -- "Artwork Quality Gate Foundation". Tone class suffix for
+ * a take's own `quality.status` (PASS/WARNING/FAIL) -- deliberately
+ * distinct from the `asset-status-*` classes above, which read
+ * `approval_status` (a human review decision), not `quality.status`
+ * (a deterministic machine verdict against the Foundation's
+ * `ArtworkQualityProfile`). */
+function qualityStatusClass(status: string | undefined): string {
+  if (status === "PASS") return "asset-quality-pass";
+  if (status === "WARNING") return "asset-quality-warning";
+  if (status === "FAIL") return "asset-quality-fail";
+  return "asset-quality-none";
+}
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "Not available";
@@ -64,6 +78,7 @@ export function AssetDetailPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
+  const [qualityBusy, setQualityBusy] = useState(false);
 
   useEffect(() => {
     setHistory(null);
@@ -96,6 +111,19 @@ export function AssetDetailPanel({
       setActionError(error instanceof Error ? error.message : String(error));
     } finally {
       setActionBusy(false);
+    }
+  }
+
+  async function handleEvaluateQuality() {
+    setQualityBusy(true);
+    setActionError(null);
+    try {
+      await evaluateArtworkTakeQuality(asset.id);
+      onChanged();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setQualityBusy(false);
     }
   }
 
@@ -180,6 +208,33 @@ export function AssetDetailPanel({
         <MetaRow label="Book" value={asset.book_id} />
         <MetaRow label="Production" value={asset.production_id} />
         <MetaRow label="Notes" value={asset.notes} />
+      </section>
+
+      <section className="asset-detail-section">
+        <h3>Quality</h3>
+        <div className={`asset-quality-card ${qualityStatusClass(asset.quality?.status)}`}>
+          <span className="asset-quality-status">
+            {asset.quality?.status ? `Quality: ${asset.quality.status}` : "Not evaluated"}
+          </span>
+          {asset.quality?.checks && asset.quality.checks.length > 0 && (
+            <ul className="asset-quality-checks">
+              {asset.quality.checks
+                .filter((check) => !check.passed)
+                .map((check) => (
+                  <li key={check.code}>
+                    {check.label}: {check.message}
+                  </li>
+                ))}
+            </ul>
+          )}
+          <button type="button" disabled={qualityBusy} onClick={handleEvaluateQuality}>
+            {qualityBusy
+              ? "Evaluating..."
+              : asset.quality?.status
+                ? "Re-evaluate Quality"
+                : "Evaluate Quality"}
+          </button>
+        </div>
       </section>
 
       <section className="asset-detail-section">

@@ -87,6 +87,15 @@ class ArtworkTakeSummary(BaseModel):
     image: dict[str, Any] = Field(default_factory=dict)
     validation: dict[str, Any] = Field(default_factory=dict)
     generation: dict[str, Any] = Field(default_factory=dict)
+    #: v1.4.0 -- "Artwork Quality Gate Foundation". Whatever `quality:`
+    #: block this take carries (status PASS/WARNING/FAIL + per-check
+    #: detail) -- read straight from the take's own Canon data, empty
+    #: `{}` when no Quality Profile existed to evaluate this take
+    #: against (a take generated before this release, or in a
+    #: Foundation with no Quality Profile authored yet). Never
+    #: recomputed here -- see `evaluate_artwork_take_quality()` for
+    #: the one action endpoint that actually re-evaluates.
+    quality: dict[str, Any] = Field(default_factory=dict)
     notes: str = ""
 
 
@@ -128,6 +137,26 @@ class TakeActionResponse(BaseModel):
 
 class RejectArtworkRequest(BaseModel):
     reason: str = ""
+
+
+class EvaluateQualityRequest(BaseModel):
+    #: An explicit ArtworkQualityProfile id to evaluate against.
+    #: Omitted (`None`) auto-resolves the Foundation's one
+    #: unambiguous default profile -- mirrors
+    #: `evaluate_artwork_take()`'s own `quality_profile_id` parameter.
+    quality_profile_id: str | None = None
+
+
+class QualityReportResponse(BaseModel):
+    """v1.4.0 -- "Artwork Quality Gate Foundation". The freshly
+    computed `QualityReport`, as a plain dict (`status`, `checks[]`,
+    `quality_profile_id`, `evaluated_at`, ...) -- passed through from
+    `numeria_forge.quality.QualityReport.to_dict()` unmodified, the
+    same "Studio visualizes Canon, never reinvents it" discipline this
+    Foundation's own backend already follows everywhere else."""
+
+    take_id: str
+    report: dict[str, Any] = Field(default_factory=dict)
 
 
 class PortraitSlotRequest(BaseModel):

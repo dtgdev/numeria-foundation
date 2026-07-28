@@ -35,6 +35,11 @@ class AssetSummary(BaseModel):
     requested_at: str | None = None
     image: dict[str, Any] = Field(default_factory=dict)
     validation: dict[str, Any] = Field(default_factory=dict)
+    #: The take's own `quality:` block (v1.4.0 -- "Artwork Quality
+    #: Gate Foundation"), written by `evaluate()`/`evaluate_artwork_take()`
+    #: -- `{}` when no Quality Profile has evaluated this take yet.
+    #: Read straight from Canon, never recomputed here.
+    quality: dict[str, Any] = Field(default_factory=dict)
     character_id: str | None = None
     character_name: str | None = None
     book_id: str | None = None

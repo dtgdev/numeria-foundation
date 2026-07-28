@@ -52,6 +52,21 @@ export interface AssetSummary {
     file_integrity_ok?: boolean;
     reasons?: string[];
   };
+  //: The take's own `quality:` block (v1.4.0 -- "Artwork Quality Gate
+  //: Foundation"), read straight from Canon. `{}` when no Quality
+  //: Profile has evaluated this take yet.
+  quality: {
+    status?: "PASS" | "WARNING" | "FAIL" | string;
+    quality_profile_id?: string;
+    evaluated_at?: string;
+    checks?: {
+      code: string;
+      label: string;
+      passed: boolean;
+      blocking: boolean;
+      message: string;
+    }[];
+  };
   character_id: string | null;
   character_name: string | null;
   book_id: string | null;

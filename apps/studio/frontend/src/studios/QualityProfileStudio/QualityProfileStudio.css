@@ -1,0 +1,82 @@
+.quality-profile-studio {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4);
+  align-items: start;
+}
+
+.quality-profile-status {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+/* --------------------------------------------------------------- detail */
+
+.quality-profile-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.quality-profile-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.quality-profile-detail-header h2 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xl);
+}
+
+.quality-profile-detail-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}
+
+/* ----------------------------------------------------------------- form */
+
+.quality-profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+}
+
+.quality-profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.quality-profile-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-3);
+}
+
+.quality-profile-checklist-column {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: var(--numeria-space-2);
+}
+
+.quality-profile-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.quality-profile-checkbox-description {
+  color: var(--numeria-text-muted);
+  font-weight: normal;
+}

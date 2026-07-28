@@ -24,6 +24,7 @@ VoiceLine's own take resolution already established.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -37,6 +38,12 @@ from numeria_forge.artwork.validation import ValidationResult, validate_image
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.quality import default_artwork_quality_profile_id
+from numeria_forge.quality import evaluate as evaluate_quality
+from numeria_forge.quality.resolver import (
+    QualityProfileResolutionError,
+    resolve_artwork_quality_profile,
+)
 from numeria_forge.appearance import (
     AppearanceResolutionError,
     find_appearance_for_character,
@@ -195,6 +202,40 @@ def _resolve_optional_composition(
         return resolve_composition_bible(resolved_id, canon=canon)
     except CompositionResolutionError as error:
         raise ArtworkPipelineError(str(error)) from error
+
+
+def _resolve_optional_quality_profile(canon: Canon):
+    """v1.4.0 -- "Artwork Quality Gate Foundation". Auto-resolve the
+    Foundation's one unambiguous default `ArtworkQualityProfile`
+    (`default_artwork_quality_profile_id()`), returning `None` if zero
+    or more than one CANON profile has `is_default: true` -- the same
+    "quiet, backward-compatible" convention `_resolve_optional_style()`/
+    `_resolve_optional_appearance()`/`_resolve_optional_composition()`
+    already established: a Foundation that hasn't authored a Quality
+    Profile yet (or has authored more than one, ambiguously) generates
+    exactly as it did before this release, and simply gets no
+    `quality:` block recorded on the take -- never an error. Unlike
+    those three, there is no *explicit* id parameter on `generate_take()`/
+    `generate_scene_take()` for this release -- automatic, default-only
+    resolution is the only path during generation; explicit-profile
+    evaluation is only available via the standalone
+    `numeria_forge.quality.evaluate_artwork_take()` (see `forge artwork
+    quality evaluate --profile`), which re-evaluates a take that
+    already exists."""
+
+    resolved_id = default_artwork_quality_profile_id(canon)
+    if resolved_id is None:
+        return None
+
+    try:
+        return resolve_artwork_quality_profile(resolved_id, canon=canon)
+    except QualityProfileResolutionError:
+        # A default that fails to resolve (a governed field was
+        # cleared out from under it after being marked CANON, e.g.)
+        # is treated the same as "no default" -- generation must never
+        # fail because quality *evaluation* couldn't run; a missing
+        # `quality:` block is a legitimate, visible signal on its own.
+        return None
 
 
 def _existing_takes_for_artwork(canon: Canon, artwork_id: str) -> tuple[CanonEntity, ...]:
@@ -363,6 +404,17 @@ def generate_take(
     image_path = take_dir / f"image.{generated.format}"
     image_path.write_bytes(generated.image_bytes)
 
+    # v1.4.0 -- "Artwork Quality Gate Foundation". `prompt_checksum`/
+    # `checksum` are unconditional, recorded for every take regardless
+    # of provider or whether any Quality Profile exists -- unlike
+    # `style_*`/`appearance_*`/`composition_*` below (which are only
+    # present when the *creative brief* actually used one), a
+    # checksum is cheap, always computable audit provenance for the
+    # artifact this take itself produced, so there is no "quiet if
+    # absent" case here the way there is for an unauthored Bible.
+    prompt_checksum = hashlib.sha256(prompt.text.encode("utf-8")).hexdigest()
+    output_checksum = hashlib.sha256(generated.image_bytes).hexdigest()
+
     entity_data = {
         "id": take_id,
         "name": take_name,
@@ -382,6 +434,7 @@ def generate_take(
             "prompt_version": prompt.version,
             "prompt_source_fields": list(prompt.source_fields),
             "generation_params": resolved_generation_params,
+            "prompt_checksum": prompt_checksum,
         },
         "image": {
             "path": f"image.{generated.format}",
@@ -389,6 +442,7 @@ def generate_take(
             "width": generated.width,
             "height": generated.height,
             "file_size_bytes": len(generated.image_bytes),
+            "checksum": output_checksum,
         },
         "validation": validation.to_dict(),
         "notes": "",
@@ -437,6 +491,31 @@ def generate_take(
     if composition is not None:
         entity_data["generation"]["composition_bible_id"] = composition.composition_bible_id
         entity_data["generation"]["composition_version"] = composition.version
+
+    # v1.4.0 -- "Artwork Quality Gate Foundation". Runs automatically,
+    # right here, right after generation succeeded and before this
+    # take's own `entity.yaml` is ever written -- so the very first
+    # on-disk copy of a new take already carries its `quality:` block,
+    # never a separate follow-up write. Silently absent (no `quality:`
+    # key at all, not an empty/error one) when no unambiguous default
+    # `ArtworkQualityProfile` exists in this Foundation yet -- the same
+    # backward-compatible convention `style`/`appearance`/`composition`
+    # above already established. A failed quality evaluation is still
+    # recorded normally: this never blocks the take from being written,
+    # never deletes the generated image, and never raises -- only
+    # `approve_take()` (see below) actually enforces it.
+    quality_profile = _resolve_optional_quality_profile(canon)
+    if quality_profile is not None:
+        quality_report = evaluate_quality(
+            take_id=take_id,
+            profile=quality_profile,
+            generation=entity_data["generation"],
+            image=entity_data["image"],
+            validation=validation.to_dict(),
+            take_kind="portrait",
+            image_path=image_path,
+        )
+        entity_data["quality"] = quality_report.to_dict()
 
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"
@@ -582,6 +661,11 @@ def generate_scene_take(
     image_path = take_dir / f"image.{generated.format}"
     image_path.write_bytes(generated.image_bytes)
 
+    # v1.4.0 -- see generate_take()'s own comment on this block above;
+    # identical reasoning applies to scene-illustration takes.
+    prompt_checksum = hashlib.sha256(prompt.text.encode("utf-8")).hexdigest()
+    output_checksum = hashlib.sha256(generated.image_bytes).hexdigest()
+
     entity_data = {
         "id": take_id,
         "name": take_name,
@@ -601,6 +685,7 @@ def generate_scene_take(
             "prompt_version": prompt.version,
             "prompt_source_fields": list(prompt.source_fields),
             "generation_params": resolved_generation_params,
+            "prompt_checksum": prompt_checksum,
         },
         "image": {
             "path": f"image.{generated.format}",
@@ -608,6 +693,7 @@ def generate_scene_take(
             "width": generated.width,
             "height": generated.height,
             "file_size_bytes": len(generated.image_bytes),
+            "checksum": output_checksum,
         },
         "validation": validation.to_dict(),
         "notes": (
@@ -632,6 +718,25 @@ def generate_scene_take(
     if composition is not None:
         entity_data["generation"]["composition_bible_id"] = composition.composition_bible_id
         entity_data["generation"]["composition_version"] = composition.version
+
+    # v1.4.0 -- see generate_take()'s own comment on this block above;
+    # identical reasoning applies to scene-illustration takes, except
+    # `take_kind="scene_illustration"` -- so an Appearance Bible
+    # requirement on the resolved Quality Profile (if any) is never
+    # checked here, the same portrait-only scope
+    # `_resolve_optional_appearance()` itself already has.
+    quality_profile = _resolve_optional_quality_profile(canon)
+    if quality_profile is not None:
+        quality_report = evaluate_quality(
+            take_id=take_id,
+            profile=quality_profile,
+            generation=entity_data["generation"],
+            image=entity_data["image"],
+            validation=validation.to_dict(),
+            take_kind="scene_illustration",
+            image_path=image_path,
+        )
+        entity_data["quality"] = quality_report.to_dict()
 
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"
@@ -687,7 +792,20 @@ def _rewrite_take(knowledge_root: Path, take_id: str, mutate) -> CanonEntity:
 def approve_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
     """Approve a take -- hard-gated on its own validation having
     passed, so a take that failed dimension/format/integrity
-    validation can never be approved regardless of how review goes."""
+    validation can never be approved regardless of how review goes.
+
+    v1.4.0 -- "Artwork Quality Gate Foundation" adds a second, equally
+    hard gate: a take that carries a `quality:` block (i.e. a Quality
+    Profile existed to evaluate it against at generation time, or it
+    was re-evaluated since) can never be approved while that report's
+    own `status` is `FAIL` -- a blocking production-contract
+    violation. A `WARNING`-status report does NOT block approval (see
+    `QualityCheck.blocking`'s own docstring -- only advisory checks
+    ever produce a bare WARNING), and a take with no `quality:` block
+    at all (no Quality Profile existed when it was generated) is
+    treated exactly as it was before this release -- this gate never
+    retroactively blocks approval for takes this Foundation has no
+    quality opinion about."""
 
     canon = _load_canon(knowledge_root)
     take = _read_take(canon, take_id)
@@ -697,6 +815,18 @@ def approve_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
         raise ArtworkPipelineError(
             f"take '{take_id}' failed validation and cannot be approved: "
             f"{', '.join(validation_block.get('reasons', [])) or 'no validation recorded'}"
+        )
+
+    quality_block = take.get("quality") or {}
+    if quality_block.get("status") == "FAIL":
+        failed_codes = [
+            check.get("code")
+            for check in quality_block.get("checks", [])
+            if not check.get("passed") and check.get("blocking")
+        ]
+        raise ArtworkPipelineError(
+            f"take '{take_id}' failed its quality gate and cannot be approved: "
+            f"{', '.join(failed_codes) or 'no failing checks recorded'}"
         )
 
     def mutate(data: dict) -> None:

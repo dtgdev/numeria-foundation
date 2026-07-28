@@ -43,6 +43,7 @@ from typing import Any
 import yaml
 
 from numeria_forge.artwork import pipeline as artwork_pipeline
+from numeria_forge.quality import ArtworkQualityEvaluationError, evaluate_artwork_take
 
 from app.core import repository_root
 from app.models.artwork_authoring import (
@@ -53,6 +54,7 @@ from app.models.artwork_authoring import (
     CreateArtworkRequest,
     GenerateArtworkResponse,
     PublishedArtwork,
+    QualityReportResponse,
     TakeActionResponse,
     UpdateArtworkRequest,
 )
@@ -243,6 +245,7 @@ class ArtworkAuthoringService:
                 image=take.get("image") or {},
                 validation=take.get("validation") or {},
                 generation=take.get("generation") or {},
+                quality=take.get("quality") or {},
                 notes=take.get("notes") or "",
             )
             for take in takes
@@ -513,6 +516,28 @@ class ArtworkAuthoringService:
             published=bool(take.get("published")),
             message=f"Take {take.id} published.",
         )
+
+    def evaluate_take_quality(
+        self, take_id: str, quality_profile_id: str | None = None
+    ) -> QualityReportResponse:
+        """v1.4.0 -- "Artwork Quality Gate Foundation". Re-run the
+        quality gate for one take, writing a fresh `quality:` block --
+        the Studio's own "re-evaluate" action, backed by the exact
+        same `evaluate_artwork_take()` `forge artwork quality
+        evaluate` itself calls."""
+
+        try:
+            report = evaluate_artwork_take(
+                knowledge_root=self._knowledge_root(),
+                take_id=take_id,
+                quality_profile_id=quality_profile_id,
+            )
+        except ArtworkQualityEvaluationError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return QualityReportResponse(take_id=take_id, report=report.to_dict())
 
 
 artwork_authoring_service = ArtworkAuthoringService()
