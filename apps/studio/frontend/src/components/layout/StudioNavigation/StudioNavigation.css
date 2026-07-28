@@ -76,6 +76,34 @@
   gap: var(--numeria-space-1);
 }
 
+/* v0.98.1 -- sidebar grouping (product feedback: "The sidebar is
+ * getting large... visual grouping... No functionality changes.
+ * Just easier scanning."). `.studio-navigation-entry` is a plain
+ * wrapper (one per STUDIOS item) so an optional group label can sit
+ * directly above its first item without disturbing the existing
+ * `.studio-navigation-list` grid/gap rhythm. */
+.studio-navigation-entry {
+  display: grid;
+  gap: var(--numeria-space-1);
+}
+
+.studio-navigation-group-label {
+  margin: var(--numeria-space-3) var(--numeria-space-2) 2px;
+  padding-top: var(--numeria-space-2);
+  border-top: 1px solid var(--numeria-border);
+  color: var(--numeria-text-muted);
+  font-size: 0.65rem;
+  font-weight: var(--numeria-font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.studio-navigation-entry:first-child .studio-navigation-group-label {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
 .studio-navigation-item {
   position: relative;
   display: grid;

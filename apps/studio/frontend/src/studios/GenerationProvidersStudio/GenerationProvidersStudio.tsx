@@ -16,6 +16,17 @@ const DOMAIN_LABELS: Record<string, string> = {
   book_rendering: "Book Rendering",
 };
 
+/** v0.98.1 -- maps the three statuses the backend now distinguishes
+ * (`Ready`, `Configured`, `Unavailable`) onto a status-dot/badge CSS
+ * class. "Configured" means `numeria.yaml` names a preferred provider
+ * for this domain but it isn't currently resolvable (e.g. missing
+ * credentials); "Unavailable" means no preference is set at all. */
+function statusClass(status: string): "ready" | "configured" | "unavailable" {
+  if (status === "Ready") return "ready";
+  if (status === "Configured") return "configured";
+  return "unavailable";
+}
+
 /** v0.96.0 -- "Creative Generation Provider Framework". Read-only:
  * lists every generation domain's currently-resolved default provider
  * (config-driven via `numeria.yaml`'s `generation:` block, falling
@@ -69,29 +80,33 @@ export function GenerationProvidersStudio() {
       {data && (
         <>
           <div className="generation-providers-domain-grid">
-            {data.domains.map((domain) => (
-              <div key={domain.domain} className="generation-providers-domain-card">
-                <h2>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</h2>
-                <p className="generation-providers-provider-name">
-                  {domain.provider_id ?? "—"}
-                </p>
-                <span
-                  className={[
-                    "generation-providers-badge",
-                    domain.status === "Ready"
-                      ? "generation-providers-badge-ready"
-                      : "generation-providers-badge-unconfigured",
-                  ].join(" ")}
-                >
-                  {domain.status}
-                </span>
-                {domain.configured && (
-                  <small className="generation-providers-configured-note">
-                    configured in numeria.yaml
-                  </small>
-                )}
-              </div>
-            ))}
+            {data.domains.map((domain) => {
+              const cls = statusClass(domain.status);
+              return (
+                <div key={domain.domain} className="generation-providers-domain-card">
+                  <h2>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</h2>
+                  <span className={`generation-providers-badge generation-providers-badge-${cls}`}>
+                    <span className={`generation-providers-dot generation-providers-dot-${cls}`} />
+                    {domain.status}
+                  </span>
+                  <dl className="generation-providers-meta">
+                    <div className="generation-providers-meta-row">
+                      <dt>Provider</dt>
+                      <dd>{domain.provider_id ?? "—"}</dd>
+                    </div>
+                    <div className="generation-providers-meta-row">
+                      <dt>Version</dt>
+                      <dd>{domain.provider_version ?? "—"}</dd>
+                    </div>
+                  </dl>
+                  {cls === "ready" && domain.configured && (
+                    <small className="generation-providers-configured-note">
+                      configured in numeria.yaml
+                    </small>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <section className="generation-providers-registered">

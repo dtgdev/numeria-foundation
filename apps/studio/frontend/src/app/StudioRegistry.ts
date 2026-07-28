@@ -18,11 +18,27 @@ export type StudioSection =
   | "assets"
   | "build";
 
+export type NavGroup = "universe" | "authoring" | "media" | "production";
+
+export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
+  universe: "Universe",
+  authoring: "Authoring",
+  media: "Media",
+  production: "Production",
+};
+
 export interface StudioDefinition {
   id: StudioSection;
   title: string;
   icon: IconName;
   description: string;
+  //  Feedback pass (frontend.pdf review): "The sidebar is getting
+  //  large... I'd introduce visual grouping. No functionality
+  //  changes. Just easier scanning." `group` drives
+  //  `StudioNavigation`'s section labels/dividers only -- it changes
+  //  no routing, no `StudioSection` id, nothing `StudioRouter.tsx`
+  //  or any other consumer of `STUDIOS`/`getStudio()` depends on.
+  group: NavGroup;
 }
 
 export const STUDIOS: StudioDefinition[] = [
@@ -31,6 +47,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Dashboard",
     icon: "dashboard",
     description: "Universe Mission Control",
+    group: "universe",
   },
   {
     id: "workspace",
@@ -43,6 +60,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Workspace",
     icon: "world",
     description: "Workspace Studio",
+    group: "universe",
   },
   {
     id: "production",
@@ -58,24 +76,28 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Production",
     icon: "production",
     description: "Production Studio",
+    group: "universe",
   },
   {
     id: "explorer",
     title: "Explorer",
     icon: "explorer",
     description: "Universe Explorer",
+    group: "universe",
   },
   {
     id: "characters",
     title: "Characters",
     icon: "characters",
     description: "Hero Forge",
+    group: "authoring",
   },
   {
     id: "stories",
     title: "Stories",
     icon: "stories",
     description: "Story Forge",
+    group: "authoring",
   },
   {
     id: "world",
@@ -86,27 +108,33 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Worlds",
     icon: "world",
     description: "World Forge",
+    group: "authoring",
   },
   {
     id: "canon",
     title: "Canon",
     icon: "canon",
     description: "Canon Studio",
+    group: "authoring",
   },
   {
     id: "relationships",
     title: "Relationships",
     icon: "relationships",
     description: "Canon Graph",
+    group: "authoring",
   },
   {
     id: "artwork",
     // v0.68.0 -- relabeled "Artwork" -> "Art" (creative-discipline
-    // nav language pass). `id` stays "artwork" -- a routing key used
-    // elsewhere unchanged.
-    title: "Art",
+    // nav language pass). v0.98.1 -- reverted per product feedback
+    // ("Everything else uses domain terminology. 'Art' feels
+    // informal.") -- back to "Artwork". `id` stays "artwork" -- a
+    // routing key used elsewhere unchanged either way.
+    title: "Artwork",
     icon: "artwork",
     description: "Artwork Studio",
+    group: "media",
   },
   {
     id: "books",
@@ -119,6 +147,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Books",
     icon: "books",
     description: "Book Studio",
+    group: "media",
   },
   {
     id: "reel",
@@ -131,6 +160,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Reel",
     icon: "play",
     description: "Story Reel",
+    group: "media",
   },
   {
     id: "animation",
@@ -143,6 +173,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Animation",
     icon: "play",
     description: "Animation Studio",
+    group: "media",
   },
   {
     id: "generation",
@@ -155,6 +186,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Generation",
     icon: "sparkle",
     description: "Generation Providers",
+    group: "production",
   },
   {
     id: "assets",
@@ -168,6 +200,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Assets",
     icon: "artwork",
     description: "Production Asset Management",
+    group: "production",
   },
   {
     id: "build",
@@ -178,6 +211,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Compiler",
     icon: "build",
     description: "Compiler Studio",
+    group: "production",
   },
 ];
 

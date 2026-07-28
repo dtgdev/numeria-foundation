@@ -3,6 +3,7 @@ import "./StudioNavigation.css";
 import { Icon } from "../../ui";
 
 import {
+  NAV_GROUP_LABELS,
   STUDIOS,
   type StudioSection,
 } from "../../../app/StudioRegistry";
@@ -18,6 +19,8 @@ export default function StudioNavigation({
   activeSection,
   onSelect,
 }: StudioNavigationProps) {
+  let previousGroup: string | null = null;
+
   return (
     <nav className="studio-navigation">
       <header className="studio-navigation-header">
@@ -30,28 +33,39 @@ export default function StudioNavigation({
       </header>
 
       <div className="studio-navigation-list">
-        {STUDIOS.map((studio) => (
-          <button
-            key={studio.id}
-            type="button"
-            className={[
-              "studio-navigation-item",
-              activeSection === studio.id ? "active" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={() => onSelect(studio.id)}
-          >
-            <span className="studio-navigation-icon">
-              <Icon name={studio.icon} size={18} />
-            </span>
+        {STUDIOS.map((studio) => {
+          const showGroupLabel = studio.group !== previousGroup;
+          previousGroup = studio.group;
 
-            <div>
-              <strong>{studio.title}</strong>
-              <small>{studio.description}</small>
+          return (
+            <div key={studio.id} className="studio-navigation-entry">
+              {showGroupLabel && (
+                <p className="studio-navigation-group-label">
+                  {NAV_GROUP_LABELS[studio.group]}
+                </p>
+              )}
+              <button
+                type="button"
+                className={[
+                  "studio-navigation-item",
+                  activeSection === studio.id ? "active" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                onClick={() => onSelect(studio.id)}
+              >
+                <span className="studio-navigation-icon">
+                  <Icon name={studio.icon} size={18} />
+                </span>
+
+                <div>
+                  <strong>{studio.title}</strong>
+                  <small>{studio.description}</small>
+                </div>
+              </button>
             </div>
-          </button>
-        ))}
+          );
+        })}
       </div>
     </nav>
   );

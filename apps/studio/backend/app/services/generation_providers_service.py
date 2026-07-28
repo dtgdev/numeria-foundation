@@ -47,13 +47,17 @@ def get_generation_providers() -> GenerationProvidersResponse:
         try:
             provider = registry.get_default(domain, config=config)
         except ProviderNotFoundError:
+            # v0.98.1: distinguish "has a numeria.yaml preference but it
+            # isn't currently resolvable" from "never configured at all",
+            # rather than collapsing both into `configured=False`.
+            preferred = config.preferred_provider(domain)
             domains.append(
                 DomainProviderStatus(
                     domain=domain,
-                    provider_id=None,
+                    provider_id=preferred,
                     provider_version=None,
-                    configured=False,
-                    status="Not configured",
+                    configured=preferred is not None,
+                    status="Configured" if preferred is not None else "Unavailable",
                 )
             )
             continue
