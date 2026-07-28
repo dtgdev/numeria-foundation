@@ -1,0 +1,246 @@
+import { useEffect, useState } from "react";
+
+import { mediaUrl } from "../../api/media";
+import {
+  approveArtworkTake,
+  generateArtwork,
+  publishArtworkTake,
+  rejectArtworkTake,
+} from "../../api/artwork-authoring";
+import {
+  fetchArtworkHistory,
+  type AssetDetail,
+  type ArtworkVersionHistory,
+} from "../../api/asset-management";
+
+const STATUS_LABELS: Record<string, string> = {
+  published: "Published",
+  approved: "Approved",
+  rejected: "Rejected",
+  draft: "Draft",
+};
+
+function formatValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Not available";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/** A single labeled metadata row -- "Not available" for anything
+ * absent from Canon rather than an empty cell or an error, per the
+ * spec's own Metadata Inspection acceptance criterion. */
+function MetaRow({ label, value }: { label: string; value: unknown }) {
+  return (
+    <div className="asset-meta-row">
+      <span className="asset-meta-label">{label}</span>
+      <span className="asset-meta-value">{formatValue(value)}</span>
+    </div>
+  );
+}
+
+interface AssetDetailPanelProps {
+  asset: AssetDetail;
+  onSelectTake: (takeId: string) => void;
+  onCompareRequest: (takeId: string) => void;
+  onChanged: () => void;
+}
+
+/** Preview + Metadata Inspector + Version History + Timeline +
+ * Actions for one selected `ArtworkTake` -- the right-hand detail
+ * pane of the Asset Management Studio. Every action button here
+ * (Approve/Reject/Publish/Regenerate) calls the existing
+ * `/api/artwork-authoring/...` endpoints verbatim (v0.65.0/v0.67.0) --
+ * no approval/publish rule is re-implemented here, per spec ("Studio
+ * does not implement approval rules; backend remains the source of
+ * truth"). */
+export function AssetDetailPanel({
+  asset,
+  onSelectTake,
+  onCompareRequest,
+  onChanged,
+}: AssetDetailPanelProps) {
+  const [history, setHistory] = useState<ArtworkVersionHistory | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [imageBroken, setImageBroken] = useState(false);
+
+  useEffect(() => {
+    setHistory(null);
+    setHistoryError(null);
+    setImageBroken(false);
+
+    if (!asset.artwork_id) return;
+
+    let cancelled = false;
+    fetchArtworkHistory(asset.artwork_id)
+      .then((response) => {
+        if (!cancelled) setHistory(response);
+      })
+      .catch((error: Error) => {
+        if (!cancelled) setHistoryError(error.message);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [asset.artwork_id]);
+
+  async function runAction(action: () => Promise<unknown>) {
+    setActionBusy(true);
+    setActionError(null);
+    try {
+      await action();
+      onChanged();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  const generationMetadata = asset.generation ?? {};
+  const providerMetadata =
+    (generationMetadata["provider_metadata"] as Record<string, unknown> | undefined) ?? null;
+
+  return (
+    <div className="asset-detail-panel">
+      <header className="asset-detail-header">
+        <h2>{asset.name}</h2>
+        <span className={`asset-status-badge asset-status-${asset.status}`}>
+          {STATUS_LABELS[asset.status] ?? asset.status}
+        </span>
+      </header>
+
+      <div className="asset-detail-preview">
+        {imageBroken ? (
+          <div className="asset-preview-placeholder">
+            Preview unavailable -- image file could not be loaded for this take.
+          </div>
+        ) : (
+          <img
+            key={asset.id}
+            src={mediaUrl("artwork-take", asset.id)}
+            alt={asset.name}
+            onError={() => setImageBroken(true)}
+          />
+        )}
+      </div>
+
+      <section className="asset-detail-actions">
+        <button
+          type="button"
+          disabled={actionBusy || asset.published}
+          onClick={() => runAction(() => approveArtworkTake(asset.id))}
+        >
+          Approve
+        </button>
+        <button
+          type="button"
+          disabled={actionBusy || asset.published}
+          onClick={() => runAction(() => rejectArtworkTake(asset.id))}
+        >
+          Reject
+        </button>
+        <button
+          type="button"
+          disabled={actionBusy || asset.status !== "approved"}
+          onClick={() => runAction(() => publishArtworkTake(asset.id))}
+        >
+          Publish
+        </button>
+        <button
+          type="button"
+          disabled={actionBusy || !asset.artwork_id}
+          onClick={() => asset.artwork_id && runAction(() => generateArtwork(asset.artwork_id!))}
+        >
+          Regenerate
+        </button>
+        <button type="button" disabled={actionBusy} onClick={() => onCompareRequest(asset.id)}>
+          Compare this version...
+        </button>
+      </section>
+      {actionError && <p className="asset-detail-error">{actionError}</p>}
+
+      <section className="asset-detail-section">
+        <h3>Metadata</h3>
+        <MetaRow label="Take ID" value={asset.id} />
+        <MetaRow label="Generation Provider" value={asset.provider_id} />
+        <MetaRow label="Provider Version" value={asset.provider_version} />
+        <MetaRow label="Model" value={asset.model} />
+        <MetaRow label="Generated" value={asset.requested_at} />
+        <MetaRow label="Resolution" value={
+          asset.image.width && asset.image.height
+            ? `${asset.image.width}x${asset.image.height}`
+            : null
+        } />
+        <MetaRow label="File Size (bytes)" value={asset.image.file_size_bytes} />
+        <MetaRow label="Validation Passed" value={asset.validation.passed} />
+        <MetaRow label="Character" value={asset.character_name ?? asset.character_id} />
+        <MetaRow label="Book" value={asset.book_id} />
+        <MetaRow label="Production" value={asset.production_id} />
+        <MetaRow label="Notes" value={asset.notes} />
+      </section>
+
+      <section className="asset-detail-section">
+        <h3>Generation Provenance</h3>
+        <MetaRow label="Prompt Hash" value={providerMetadata?.["normalized_prompt_checksum"]} />
+        <MetaRow label="Output Hash" value={providerMetadata?.["output_checksum"]} />
+        <MetaRow label="Request ID" value={providerMetadata?.["external_request_id"]} />
+        <MetaRow label="Revised Prompt" value={providerMetadata?.["revised_prompt"]} />
+        <MetaRow
+          label="Generation Parameters"
+          value={generationMetadata["generation_params"] ?? providerMetadata?.["request_parameters"]}
+        />
+        <MetaRow label="Seed" value={generationMetadata["generation_params"] ? (generationMetadata["generation_params"] as Record<string, unknown>)["seed"] : null} />
+        <MetaRow label="Prompt Version" value={generationMetadata["prompt_version"]} />
+      </section>
+
+      <section className="asset-detail-section">
+        <h3>Version History{asset.artwork_id ? ` -- ${asset.artwork_id}` : ""}</h3>
+        {!asset.artwork_id && <p className="asset-status-note">This take has no parent Artwork reference.</p>}
+        {historyError && <p className="asset-detail-error">{historyError}</p>}
+        {history && (
+          <ul className="asset-version-list">
+            {history.takes.map((version) => (
+              <li key={version.id}>
+                <button
+                  type="button"
+                  className={
+                    "asset-version-item" + (version.id === asset.id ? " asset-version-item-active" : "")
+                  }
+                  onClick={() => onSelectTake(version.id)}
+                >
+                  <span className={`asset-status-dot asset-status-${version.status}`} />
+                  {version.name}
+                  {version.id === history.published_take_id && (
+                    <span className="asset-published-tag">current</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {history && history.takes.length > 1 && (
+        <section className="asset-detail-section">
+          <h3>Timeline</h3>
+          <div className="asset-timeline">
+            {history.takes.map((version, index) => (
+              <div className="asset-timeline-step" key={version.id}>
+                <span className="asset-timeline-generate">Generate</span>
+                <span className={`asset-timeline-outcome asset-status-${version.status}`}>
+                  {STATUS_LABELS[version.status] ?? version.status}
+                </span>
+                {index < history.takes.length - 1 && <span className="asset-timeline-arrow">&#8595;</span>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default AssetDetailPanel;

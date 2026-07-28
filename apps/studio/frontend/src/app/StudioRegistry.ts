@@ -15,6 +15,7 @@ export type StudioSection =
   | "reel"
   | "animation"
   | "generation"
+  | "assets"
   | "build";
 
 export interface StudioDefinition {
@@ -154,6 +155,19 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Generation",
     icon: "sparkle",
     description: "Generation Providers",
+  },
+  {
+    id: "assets",
+    // v0.98.0 -- "Production Asset Management Studio". Sits right
+    // after Generation, still ahead of Compiler: v0.97.0 made a real
+    // provider available; this release is the lifecycle-management
+    // layer over what that provider (or the placeholder) actually
+    // produces -- browse/inspect/compare/act on every ArtworkTake --
+    // still upstream of the pipeline that consumes only the
+    // *published* ones.
+    title: "Assets",
+    icon: "artwork",
+    description: "Production Asset Management",
   },
   {
     id: "build",

@@ -43,7 +43,6 @@ from typing import Any
 import yaml
 
 from numeria_forge.artwork import pipeline as artwork_pipeline
-from numeria_forge.artwork.providers import DeterministicRenderProvider
 
 from app.core import repository_root
 from app.models.artwork_authoring import (
@@ -428,11 +427,25 @@ class ArtworkAuthoringService:
     def generate_artwork(self, artwork_id: str) -> GenerateArtworkResponse:
         self._artwork_entity_path(artwork_id)  # existence check
 
+        # v0.98.0 -- resolved through the same Generation Provider
+        # Registry `_artwork_generate_handler()` (v0.96.0) and `forge
+        # artwork generate` (v0.97.0) already use, rather than a
+        # hardcoded `DeterministicRenderProvider()` -- this endpoint
+        # is the "Regenerate" action the new Asset Management Studio
+        # calls, and it must honor whichever provider `numeria.yaml`
+        # actually configures, not silently ignore it.
+        from numeria_forge.generation.config import load_generation_config
+        from numeria_forge.generation.defaults import default_registry
+        from numeria_forge.generation.provider import DOMAIN_ARTWORK
+
+        generation_config = load_generation_config(repository_root())
+        provider = default_registry().get_default(DOMAIN_ARTWORK, config=generation_config)
+
         try:
             result = artwork_pipeline.generate_take(
                 knowledge_root=self._knowledge_root(),
                 artwork_id=artwork_id,
-                provider=DeterministicRenderProvider(),
+                provider=provider.legacy_artwork_provider,
             )
         except artwork_pipeline.ArtworkPipelineError as exc:
             raise ValueError(str(exc)) from exc

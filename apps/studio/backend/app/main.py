@@ -5,6 +5,7 @@ from app.routers import router as graph_router
 from app.routers.ai import router as ai_router
 from app.routers.animation_studio import router as animation_studio_router
 from app.routers.artwork_authoring import router as artwork_authoring_router
+from app.routers.asset_management import router as asset_management_router
 from app.routers.auth import router as auth_router
 from app.routers.book_studio import router as book_studio_router
 from app.routers.build_explorer import router as build_explorer_router
@@ -57,6 +58,7 @@ app.include_router(generation_providers_router)
 app.include_router(media_router)
 app.include_router(voice_authoring_router)
 app.include_router(artwork_authoring_router)
+app.include_router(asset_management_router)
 app.include_router(book_studio_router)
 app.include_router(workspace_studio_router)
 app.include_router(workspace_members_router)
