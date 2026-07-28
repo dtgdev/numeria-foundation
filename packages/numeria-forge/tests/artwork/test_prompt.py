@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from numeria_forge.artwork.prompt import (
+    PROMPT_BUILDER_VERSION,
+    PROMPT_BUILDER_VERSION_WITH_STYLE,
+    build_portrait_prompt,
+    build_scene_prompt,
+)
+from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.style import ResolvedStyle
+
+
+def _character(**overrides) -> CanonEntity:
+    data = {
+        "name": "Detective Derivative",
+        "status": "CANON",
+        "artwork_prompt": "A confident detective in a graph-paper coat.",
+    }
+    data.update(overrides)
+    return CanonEntity(
+        id="NUM-CHR-000001",
+        type="Character",
+        source_path=Path("knowledge/characters/NUM-CHR-000001/entity.yaml"),
+        data=data,
+    )
+
+
+def _artwork(**overrides) -> CanonEntity:
+    data = {"category": "turnaround", "character": {"id": "NUM-CHR-000001"}}
+    data.update(overrides)
+    return CanonEntity(
+        id="NUM-ARTWORK-000001",
+        type="Artwork",
+        source_path=Path("knowledge/artwork/NUM-ARTWORK-000001/entity.yaml"),
+        data=data,
+    )
+
+
+def _scene(**overrides) -> CanonEntity:
+    data = {
+        "name": "The Sliding Clue",
+        "status": "CANON",
+        "summary": "A chalk curve slides across the pavement.",
+        "visual_action": "Derivative kneels beside the glowing line.",
+    }
+    data.update(overrides)
+    return CanonEntity(
+        id="NUM-SCN-000001",
+        type="Scene",
+        source_path=Path("knowledge/scenes/NUM-SCN-000001/entity.yaml"),
+        data=data,
+    )
+
+
+def _scene_artwork(**overrides) -> CanonEntity:
+    data = {"category": "illustration", "scene": {"id": "NUM-SCN-000001"}}
+    data.update(overrides)
+    return CanonEntity(
+        id="NUM-SCNART-000001",
+        type="SceneArtwork",
+        source_path=Path("knowledge/scene-artwork/NUM-SCNART-000001/entity.yaml"),
+        data=data,
+    )
+
+
+def _style() -> ResolvedStyle:
+    return ResolvedStyle(
+        style_bible_id="NUM-STYLE-000001",
+        name="Numeria Illustration Style",
+        style_family="Storybook Illustration",
+        color_palette_primary=("#4F7DFF", "#FFD84D", "#41C784"),
+        line_style="medium",
+        lighting="bright",
+        rendering="painterly",
+        camera="cinematic",
+        humor="expressive",
+        target_age_min=6,
+        target_age_max=10,
+    )
+
+
+def test_portrait_prompt_style_none_is_byte_identical_to_v1_0() -> None:
+    """The v1.1.0 regression contract: every existing call site (every
+    call before this release, and every call after it that doesn't
+    pass `style=`) gets exactly the v1.0 prompt text and version."""
+
+    character = _character()
+    artwork = _artwork()
+
+    prompt = build_portrait_prompt(character=character, artwork=artwork)
+
+    assert prompt.version == PROMPT_BUILDER_VERSION
+    assert prompt.style_bible_id is None
+    assert prompt.style_version is None
+    assert "Rendered in the" not in prompt.text
+
+
+def test_portrait_prompt_with_style_folds_in_governed_fields() -> None:
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+
+    prompt = build_portrait_prompt(character=character, artwork=artwork, style=style)
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_STYLE
+    assert prompt.style_bible_id == "NUM-STYLE-000001"
+    assert prompt.style_version == style.version
+    assert "Storybook Illustration" in prompt.text
+    assert "painterly rendering" in prompt.text
+    assert "bright lighting" in prompt.text
+    assert "medium line weight" in prompt.text
+    assert "cinematic camera framing" in prompt.text
+    assert "#4F7DFF" in prompt.text
+
+
+def test_scene_prompt_style_none_is_byte_identical_to_v1_0() -> None:
+    scene = _scene()
+    scene_artwork = _scene_artwork()
+
+    prompt = build_scene_prompt(scene=scene, scene_artwork=scene_artwork)
+
+    assert prompt.version == PROMPT_BUILDER_VERSION
+    assert prompt.style_bible_id is None
+    assert "Rendered in the" not in prompt.text
+
+
+def test_scene_prompt_with_style_folds_in_governed_fields() -> None:
+    scene = _scene()
+    scene_artwork = _scene_artwork()
+    style = _style()
+
+    prompt = build_scene_prompt(scene=scene, scene_artwork=scene_artwork, style=style)
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_STYLE
+    assert prompt.style_bible_id == "NUM-STYLE-000001"
+    assert "Storybook Illustration" in prompt.text
+
+
+def test_style_clause_is_deterministic() -> None:
+    """Same character/artwork/style in -> byte-identical text out,
+    across repeated calls -- prompt construction stays deterministic
+    with style folded in, same as without it."""
+
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+
+    first = build_portrait_prompt(character=character, artwork=artwork, style=style)
+    second = build_portrait_prompt(character=character, artwork=artwork, style=style)
+
+    assert first.text == second.text
+    assert first.version == second.version

@@ -14,6 +14,7 @@ export type StudioSection =
   | "books"
   | "reel"
   | "animation"
+  | "artwork-style"
   | "generation"
   | "assets"
   | "build";
@@ -151,6 +152,19 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Artwork",
     icon: "artwork",
     description: "Artwork Studio",
+    group: "media",
+  },
+  {
+    id: "artwork-style",
+    // v1.1.0 -- "Artwork Style Bible Foundation". Sits right after
+    // Artwork, ahead of Books: the governed visual-language layer
+    // every artwork provider now reads from before Artwork Studio's
+    // ArtworkAuthoringPanel ever calls a provider -- belongs next to
+    // the release it governs, upstream of the pipeline that consumes
+    // it.
+    title: "Artwork Style",
+    icon: "artwork",
+    description: "Artwork Style Studio",
     group: "media",
   },
   {

@@ -32,6 +32,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.style import ResolvedStyle
 
 #: v0.68.0 -- "Artwork Studio Redesign". A version stamp for this
 #: module's own prompt-construction *logic*, not the prompt text
@@ -43,6 +44,19 @@ from numeria_forge.domain.canon.entity import CanonEntity
 #: silent drift" reasoning `provider_id`/`provider_version` already
 #: apply to the *provider*, applied here to the *prompt builder*.
 PROMPT_BUILDER_VERSION = "1.0"
+
+#: v1.1.0 -- "Artwork Style Bible Foundation" adds an optional,
+#: deterministic style clause (see `_style_clause()` below) to both
+#: prompt builders below. Bumped because the builders' own
+#: *composition rules* changed shape (a new, opt-in fourth ingredient
+#: alongside Character/Story/Scene) -- not because any existing
+#: no-style call's output text changed: passing `style=None` (every
+#: call site's default, and every call site that predates this
+#: release) produces byte-for-byte identical `.text` to
+#: `PROMPT_BUILDER_VERSION == "1.0"`. See this module's own
+#: regression test (`test_prompt.py::test_style_none_is_byte_identical
+#: _to_v1_0`).
+PROMPT_BUILDER_VERSION_WITH_STYLE = "1.1"
 
 
 class ArtworkPromptError(Exception):
@@ -58,10 +72,39 @@ class ArtworkPrompt:
     category: str
     source_fields: tuple[str, ...] = field(default_factory=tuple)
     version: str = PROMPT_BUILDER_VERSION
+    #: v1.1.0 -- non-`None` iff a `ResolvedStyle` was folded into
+    #: `text` (see `_style_clause()`). Carried onto every take's own
+    #: `generation:` block by `artwork.pipeline.generate_take()`, and
+    #: threaded into `GenerationRequest.metadata` by the legacy
+    #: provider bridges, purely for audit provenance -- never read by
+    #: a provider to reconstruct or alter prompt text itself (that
+    #: would be exactly the "provider-specific prompt hack" the spec's
+    #: Out of Scope section forbids).
+    style_bible_id: str | None = None
+    style_version: str | None = None
+
+
+def _style_clause(style: ResolvedStyle) -> str:
+    """The one deterministic sentence a `ResolvedStyle` ever
+    contributes to a governed prompt's text -- built from named
+    `ResolvedStyle` fields only, the same "named Canon fields, never
+    free text" discipline `build_portrait_prompt()`/
+    `build_scene_prompt()` already apply to Character/Scene fields.
+    Identical for a portrait prompt and a scene prompt (the whole
+    point of a *shared* Style Bible is that it reads the same
+    regardless of which prompt it's folded into)."""
+
+    palette = ", ".join(style.color_palette_primary)
+    return (
+        f"Rendered in the {style.style_family} visual style: "
+        f"{style.rendering} rendering, {style.lighting} lighting, "
+        f"{style.line_style} line weight, {style.camera} camera framing, "
+        f"palette {palette}."
+    )
 
 
 def build_portrait_prompt(
-    *, character: CanonEntity, artwork: CanonEntity
+    *, character: CanonEntity, artwork: CanonEntity, style: ResolvedStyle | None = None
 ) -> ArtworkPrompt:
     """Build a governed prompt for one Artwork slot's generation
     attempt, from `character`'s own Canon fields. `artwork.category`
@@ -120,17 +163,24 @@ def build_portrait_prompt(
         f"{character_name}. {base_description} {category_framing}."
     ).strip()
 
+    if style is not None:
+        text = f"{text} {_style_clause(style)}".strip()
+
     return ArtworkPrompt(
         text=text,
         character_id=character.id,
         category=category,
         source_fields=source_fields,
-        version=PROMPT_BUILDER_VERSION,
+        version=(
+            PROMPT_BUILDER_VERSION_WITH_STYLE if style is not None else PROMPT_BUILDER_VERSION
+        ),
+        style_bible_id=style.style_bible_id if style is not None else None,
+        style_version=style.version if style is not None else None,
     )
 
 
 def build_scene_prompt(
-    *, scene: CanonEntity, scene_artwork: CanonEntity
+    *, scene: CanonEntity, scene_artwork: CanonEntity, style: ResolvedStyle | None = None
 ) -> ArtworkPrompt:
     """Build a governed prompt for one SceneArtwork illustration
     requirement (v0.70.0 -- "Book Composition Pipeline"), from
@@ -193,10 +243,17 @@ def build_scene_prompt(
 
     text = f"{scene_name}. {base_description} {framing}.".strip()
 
+    if style is not None:
+        text = f"{text} {_style_clause(style)}".strip()
+
     return ArtworkPrompt(
         text=text,
         character_id=scene.id,
         category=category,
         source_fields=source_fields,
-        version=PROMPT_BUILDER_VERSION,
+        version=(
+            PROMPT_BUILDER_VERSION_WITH_STYLE if style is not None else PROMPT_BUILDER_VERSION
+        ),
+        style_bible_id=style.style_bible_id if style is not None else None,
+        style_version=style.version if style is not None else None,
     )

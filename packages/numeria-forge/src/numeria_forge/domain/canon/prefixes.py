@@ -201,6 +201,17 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # brand-new type in this table) it requires `slug` from day one.
     # See docs/architecture/GOVERNED_PRODUCTION_ASSETS.md.
     "ProductionAsset": "NUM-PRODASSET",
+    # v1.1.0 -- "Artwork Style Bible Foundation": the governed visual
+    # authority every Artwork provider's prompt is built against --
+    # the visual-language counterpart to a Character Bible. Brand-new
+    # type, requires `slug` from day one, same convention as every
+    # prior brand-new type in this table. Deliberately Foundation-wide
+    # (no `book`/`production` pointer) -- see this table's own
+    # REQUIRED_FIELDS_BY_TYPE entry and
+    # docs/architecture/ARTWORK_STYLE_BIBLE.md for why one shared
+    # visual language, not a per-book one, is the whole point of this
+    # release.
+    "StyleBible": "NUM-STYLE",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -638,6 +649,30 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "size_bytes",
         "source_action",
         "state",
+    ),
+    # v1.1.0 -- "Artwork Style Bible Foundation". Brand-new type,
+    # requires `slug` from day one, same convention as every prior
+    # brand-new type. `style_family`/`color_palette`/`line_style`/
+    # `lighting`/`rendering`/`camera` are the six governed visual
+    # fields `resolve_style_bible()` reads and `StyleBibleValidator`
+    # checks against closed vocabularies -- required from day one
+    # since a Style Bible with any of these missing can't actually
+    # govern anything. `target_age`/`humor`/`description` stay
+    # optional enrichment, not structurally required to resolve a
+    # style.
+    "StyleBible": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "style_family",
+        "color_palette",
+        "line_style",
+        "lighting",
+        "rendering",
+        "camera",
     ),
 }
 

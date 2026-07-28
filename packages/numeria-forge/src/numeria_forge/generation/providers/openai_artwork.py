@@ -352,6 +352,14 @@ class OpenAIArtworkProvider(GenerationProvider):
             "normalized_prompt_checksum": _sha256(request.prompt.encode("utf-8")),
             "output_checksum": _sha256(image_bytes),
         }
+        # v1.1.0 -- "Artwork Style Bible Foundation". Only present when
+        # the caller's `GenerationRequest.metadata` actually carried a
+        # style (see `_OpenAIArtworkLegacyBridge.generate()` above) --
+        # a request generated with no Style Bible resolved gets exactly
+        # the provenance shape this adapter always produced.
+        if request.metadata.get("style_bible_id") is not None:
+            provenance["style_bible_id"] = request.metadata["style_bible_id"]
+            provenance["style_version"] = request.metadata.get("style_version")
 
         output = GenerationOutput(
             kind="png",
@@ -419,15 +427,32 @@ class _OpenAIArtworkLegacyBridge(ArtworkProvider):
         return self._outer.provider_version
 
     def generate(self, prompt: ArtworkPrompt, generation_params: dict) -> GeneratedImage:
+        metadata: dict = {
+            "generation_params": generation_params,
+            "character_id": prompt.character_id,
+            "category": prompt.category,
+        }
+        # v1.1.0 -- "Artwork Style Bible Foundation". `prompt.text`
+        # already contains the style clause (folded in upstream by
+        # `artwork.prompt`'s own `_style_clause()`, if a style was
+        # resolved) -- this provider never reconstructs or alters
+        # prompt text from style fields itself (that would be exactly
+        # the "provider-specific prompt hack" the spec's Out of Scope
+        # section forbids). `style_bible_id` is threaded through
+        # purely so `OpenAIArtworkProvider.generate()` can record it
+        # into its own returned provenance below, proving (for the
+        # integration test, and for any real take's audit trail) that
+        # this adapter genuinely received the resolved style, not just
+        # that the text happened to look right.
+        if prompt.style_bible_id is not None:
+            metadata["style_bible_id"] = prompt.style_bible_id
+            metadata["style_version"] = prompt.style_version
+
         request = GenerationRequest(
             domain=DOMAIN_ARTWORK,
             prompt=prompt.text,
             seed=generation_params.get("seed"),
-            metadata={
-                "generation_params": generation_params,
-                "character_id": prompt.character_id,
-                "category": prompt.category,
-            },
+            metadata=metadata,
         )
 
         result = self._outer.generate(request)

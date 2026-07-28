@@ -37,6 +37,11 @@ from numeria_forge.artwork.validation import ValidationResult, validate_image
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.style import (
+    StyleBibleResolutionError,
+    default_style_bible_id,
+    resolve_style_bible,
+)
 
 TAKE_ID_PREFIX = "NUM-ARTTAKE"
 TAKE_DIRECTORY_NAME = "artwork-takes"
@@ -75,6 +80,31 @@ def _utc_now_iso() -> str:
 
 def _load_canon(knowledge_root: Path) -> Canon:
     return CanonLoader().load(knowledge_root)
+
+
+def _resolve_optional_style(canon: Canon, style_bible_id: str | None):
+    """v1.1.0 -- "Artwork Style Bible Foundation". `style_bible_id`
+    explicit -> resolve exactly that one (raising `ArtworkPipelineError`
+    if it doesn't resolve, same treatment as an unresolvable Character).
+    `style_bible_id=None` (every call site before this release, and
+    every call site after it that doesn't pass one) -> auto-resolve
+    the Foundation's one unambiguous default Style Bible if exactly
+    one CANON `StyleBible` exists, else `None` -- so a Foundation that
+    hasn't authored a Style Bible yet (or has authored more than one,
+    ambiguously) generates exactly as it did before this release, byte
+    for byte. This is the one place "every artwork generation request
+    is driven by a governed Style Bible" (the v1.1.0 Definition of
+    Done) actually becomes true by default, without any caller (the
+    CLI, the `artwork.generate` production handler) having to change."""
+
+    resolved_id = style_bible_id or default_style_bible_id(canon)
+    if resolved_id is None:
+        return None
+
+    try:
+        return resolve_style_bible(resolved_id, canon=canon)
+    except StyleBibleResolutionError as error:
+        raise ArtworkPipelineError(str(error)) from error
 
 
 def _existing_takes_for_artwork(canon: Canon, artwork_id: str) -> tuple[CanonEntity, ...]:
@@ -164,6 +194,7 @@ def generate_take(
     artwork_id: str,
     provider: ArtworkProvider,
     generation_params: dict | None = None,
+    style_bible_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for `artwork_id`: build a
     governed prompt from the slot's Character, synthesize an image via
@@ -192,8 +223,10 @@ def generate_take(
             "prompt from"
         )
 
+    style = _resolve_optional_style(canon, style_bible_id)
+
     try:
-        prompt = build_portrait_prompt(character=character, artwork=artwork)
+        prompt = build_portrait_prompt(character=character, artwork=artwork, style=style)
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
 
@@ -273,6 +306,16 @@ def generate_take(
     if generated.metadata:
         entity_data["generation"]["provider_metadata"] = generated.metadata
 
+    # v1.1.0 -- "Artwork Style Bible Foundation". Only present when a
+    # style was actually resolved (explicit or auto-resolved default)
+    # -- a take generated before this release, or generated in a
+    # Foundation with no Style Bible authored yet, has no `style_*`
+    # keys at all, keeping its `generation:` block exactly the shape
+    # it always was.
+    if style is not None:
+        entity_data["generation"]["style_bible_id"] = style.style_bible_id
+        entity_data["generation"]["style_version"] = style.version
+
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"
     )
@@ -337,6 +380,7 @@ def generate_scene_take(
     scene_artwork_id: str,
     provider: ArtworkProvider,
     generation_params: dict | None = None,
+    style_bible_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for a `SceneArtwork` illustration
     requirement (v0.70.0 -- "Book Composition Pipeline") -- the scene-
@@ -372,8 +416,10 @@ def generate_scene_take(
             f"(scene.id={scene_id!r}) to build a governed prompt from"
         )
 
+    style = _resolve_optional_style(canon, style_bible_id)
+
     try:
-        prompt = build_scene_prompt(scene=scene, scene_artwork=scene_artwork)
+        prompt = build_scene_prompt(scene=scene, scene_artwork=scene_artwork, style=style)
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
 
@@ -443,6 +489,12 @@ def generate_scene_take(
     # identical reasoning applies to scene-illustration takes.
     if generated.metadata:
         entity_data["generation"]["provider_metadata"] = generated.metadata
+
+    # v1.1.0 -- see generate_take()'s own comment on this block above;
+    # identical reasoning applies to scene-illustration takes.
+    if style is not None:
+        entity_data["generation"]["style_bible_id"] = style.style_bible_id
+        entity_data["generation"]["style_version"] = style.version
 
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"

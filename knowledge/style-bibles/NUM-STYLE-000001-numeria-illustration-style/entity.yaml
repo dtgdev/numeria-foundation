@@ -1,0 +1,27 @@
+id: NUM-STYLE-000001
+name: Numeria Illustration Style
+type: StyleBible
+status: CANON
+version: 1.0.0
+slug: numeria-illustration-style
+style_family: Storybook Illustration
+target_age:
+  min: 6
+  max: 10
+color_palette:
+  primary:
+    - "#4F7DFF"
+    - "#FFD84D"
+    - "#41C784"
+line_style: medium
+lighting: bright
+rendering: painterly
+camera: cinematic
+humor: expressive
+description: >
+  The one shared visual language every Numeria illustration -- character
+  portrait, scene, or book page -- should read as belonging to. Warm,
+  painterly storybook rendering with medium linework, bright and
+  optimistic lighting, and a cinematic sense of framing, so that a page
+  generated today and a page generated months from now still visibly
+  belong to the same book.

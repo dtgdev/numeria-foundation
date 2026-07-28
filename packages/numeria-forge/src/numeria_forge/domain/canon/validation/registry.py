@@ -221,6 +221,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.artwork_generation import (
         ArtworkGenerationValidator,
     )
+    from numeria_forge.domain.canon.validation.style_bible import (
+        StyleBibleValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -460,6 +463,24 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Artwork Generation",
             category="creative",
             factory=ArtworkGenerationValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.1.0 -- "Artwork Style Bible Foundation". Checks the semantic
+    # governance quality of `StyleBible` records (missing governed
+    # field, unrecognized vocabulary, invalid/duplicated palette
+    # color) -- independent of `resolve_style_bible()`'s own, stricter
+    # structural gate (see that module's own docstring for the split).
+    # Opt-in, same reasoning as Artwork/Voice Generation above:
+    # promote once more than the one proof-of-concept Style Bible
+    # exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.style-bible.unrecognized-vocabulary",
+            name="Style Bible",
+            category="creative",
+            factory=StyleBibleValidator,
             default_enabled=False,
         )
     )
