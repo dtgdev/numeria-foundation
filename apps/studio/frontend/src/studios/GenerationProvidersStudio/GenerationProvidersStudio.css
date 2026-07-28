@@ -54,46 +54,11 @@
   text-transform: uppercase;
 }
 
-.generation-providers-badge {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: var(--numeria-font-size-xs);
-  font-weight: 700;
-}
-
-.generation-providers-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  margin-right: 6px;
-}
-
-.generation-providers-badge-ready {
-  background: rgba(46, 160, 67, 0.15);
-  color: #1e7a34;
-}
-.generation-providers-dot-ready {
-  background: #1e7a34;
-}
-
-.generation-providers-badge-configured {
-  background: rgba(214, 158, 46, 0.15);
-  color: #92650f;
-}
-.generation-providers-dot-configured {
-  background: #d69e2e;
-}
-
-.generation-providers-badge-unavailable {
-  background: rgba(150, 150, 150, 0.15);
-  color: var(--numeria-text-muted);
-}
-.generation-providers-dot-unavailable {
-  background: var(--numeria-text-muted);
+/* v0.98.2 -- status is now the shared `Badge` (tone) + `Icon`
+ * component (see Badge.css / Icon.tsx) instead of bespoke dot/badge
+ * classes; this rule only adds the icon-to-label gap. */
+.generation-providers-status-badge {
+  gap: 4px;
 }
 
 .generation-providers-configured-note {

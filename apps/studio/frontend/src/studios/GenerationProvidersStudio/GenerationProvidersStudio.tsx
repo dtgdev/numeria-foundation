@@ -6,6 +6,7 @@ import {
   fetchGenerationProviders,
   type GenerationProvidersResponse,
 } from "../../api/generationProviders";
+import { Badge, Icon, type BadgeTone, type IconName } from "../../components/ui";
 
 const DOMAIN_LABELS: Record<string, string> = {
   artwork: "Artwork",
@@ -16,15 +17,18 @@ const DOMAIN_LABELS: Record<string, string> = {
   book_rendering: "Book Rendering",
 };
 
-/** v0.98.1 -- maps the three statuses the backend now distinguishes
- * (`Ready`, `Configured`, `Unavailable`) onto a status-dot/badge CSS
- * class. "Configured" means `numeria.yaml` names a preferred provider
- * for this domain but it isn't currently resolvable (e.g. missing
- * credentials); "Unavailable" means no preference is set at all. */
-function statusClass(status: string): "ready" | "configured" | "unavailable" {
-  if (status === "Ready") return "ready";
-  if (status === "Configured") return "configured";
-  return "unavailable";
+/** v0.98.2 -- maps the three statuses the backend now distinguishes
+ * (`Ready`, `Configured`, `Unavailable`) onto the shared design
+ * system's `Badge` tone + `Icon` glyph, per the reviewer's "compact
+ * status badges" suggestion, rather than the bespoke dot/badge CSS
+ * v0.98.1 introduced. "Configured" means `numeria.yaml` names a
+ * preferred provider for this domain but it isn't currently
+ * resolvable (e.g. missing credentials); "Unavailable" means no
+ * preference is set at all. */
+function statusPresentation(status: string): { tone: BadgeTone; icon: IconName } {
+  if (status === "Ready") return { tone: "success", icon: "check" };
+  if (status === "Configured") return { tone: "warning", icon: "circle" };
+  return { tone: "neutral", icon: "circle" };
 }
 
 /** v0.96.0 -- "Creative Generation Provider Framework". Read-only:
@@ -81,14 +85,14 @@ export function GenerationProvidersStudio() {
         <>
           <div className="generation-providers-domain-grid">
             {data.domains.map((domain) => {
-              const cls = statusClass(domain.status);
+              const { tone, icon } = statusPresentation(domain.status);
               return (
                 <div key={domain.domain} className="generation-providers-domain-card">
                   <h2>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</h2>
-                  <span className={`generation-providers-badge generation-providers-badge-${cls}`}>
-                    <span className={`generation-providers-dot generation-providers-dot-${cls}`} />
+                  <Badge tone={tone} className="generation-providers-status-badge">
+                    <Icon name={icon} size={12} />
                     {domain.status}
-                  </span>
+                  </Badge>
                   <dl className="generation-providers-meta">
                     <div className="generation-providers-meta-row">
                       <dt>Provider</dt>
@@ -99,7 +103,7 @@ export function GenerationProvidersStudio() {
                       <dd>{domain.provider_version ?? "—"}</dd>
                     </div>
                   </dl>
-                  {cls === "ready" && domain.configured && (
+                  {domain.status === "Ready" && domain.configured && (
                     <small className="generation-providers-configured-note">
                       configured in numeria.yaml
                     </small>
