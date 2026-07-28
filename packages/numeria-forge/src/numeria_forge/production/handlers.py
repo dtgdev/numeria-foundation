@@ -142,11 +142,36 @@ candidate take exists) -- exactly the "confirm `ProductionPlan`
 changes only when Canon state changes" acceptance criterion, met
 because generation was never a Canon-approving operation to begin
 with.
-"""
+
+## v0.94.0 -- Governed Production Assets
+
+Every handler below that writes a real file now also calls
+`production.assets.record_asset()` immediately after that file is
+verified to exist, turning what used to be only a transient
+`HandlerResult.artifact_paths` string into a durable `ProductionAsset`
+Canon record -- linked to this Production (`HAS_PRODUCTION_ASSET`),
+the specific entity the handler acted on (`DERIVED_FROM`), and this
+job (`source_job_id`, a plain field -- see `assets.py`'s own docstring
+for why that's not a graph edge). `_review_animation_handler` gained a
+small new behavior to support this: it now writes its readiness
+diagnostics to a real JSON file
+(`<compiled_root>/<reel_id>/animations/<direction_id>-readiness.json`)
+before recording it as an `animation-readiness-report` asset --
+previously this handler was purely read-only with no artifact at all;
+recording *a report about readiness* as a governed asset requires that
+report to actually exist on disk first, the same "must describe an
+existing verified artifact" rule every other asset_kind already
+follows. Asset recording happens *after* the underlying pipeline call
+already succeeded and *never* affects `HandlerResult.outcome` -- a
+recording failure (an unexpected `ProductionAssetError`) is treated as
+part of the same execution failure the pipeline call itself would
+have been, not a silent no-op, since an unrecorded artifact is exactly
+the gap this release exists to close."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -268,14 +293,68 @@ def _require_animation_direction_id(job: ProductionJob, context: HandlerContext)
     return direction_id
 
 
+def _record_asset_or_raise(
+    *,
+    context: HandlerContext,
+    job: ProductionJob,
+    asset_kind: str,
+    name: str,
+    media_type: str,
+    absolute_path: Path,
+    source_action: str,
+    derived_from_id: str,
+    derived_from_type: str,
+    duration_seconds: float | None = None,
+):
+    """Shared `record_asset()` call site for every handler below --
+    wraps `ProductionAssetError` the same way every other
+    pipeline-specific error type in this module already gets wrapped
+    into `ProductionActionHandlerError`, so a recording failure
+    surfaces as this job's own execution failure rather than a
+    silently-dropped side effect."""
+
+    from numeria_forge.production.assets import ProductionAssetError, record_asset
+
+    if context.knowledge_root is None:
+        raise ProductionActionHandlerError(
+            f"'{source_action}' requires a knowledge_root to record its ProductionAsset -- "
+            "none was provided to this worker run (see 'forge production worker run --knowledge-root')."
+        )
+
+    try:
+        return record_asset(
+            context.knowledge_root,
+            production_id=job.production_id,
+            asset_kind=asset_kind,
+            name=name,
+            media_type=media_type,
+            absolute_path=absolute_path,
+            source_action=source_action,
+            source_job_id=job.job_id,
+            created_by=job.approval.approved_by,
+            derived_from_id=derived_from_id,
+            derived_from_type=derived_from_type,
+            duration_seconds=duration_seconds,
+        )
+    except ProductionAssetError as error:
+        raise ProductionActionHandlerError(str(error)) from error
+
+
 def _review_animation_handler(job: ProductionJob, context: HandlerContext) -> HandlerResult:
     """Real handler for `review_animation`. Calls the exact same
-    `resolve_animation()` `forge animation preview` already uses --
-    read-only, no Canon write, no artifact. Reports readiness as the
-    result message; never treats "not ready yet" as a handler
-    failure -- that's information a review is supposed to surface,
-    not an execution error. Only an actual resolution failure (a
-    broken pointer, an uncompiled Reel) raises."""
+    `resolve_animation()` `forge animation preview` already uses,
+    then (v0.94.0) writes its readiness diagnostics to a real JSON
+    file and records that file as a governed `animation-readiness-
+    report` `ProductionAsset` -- the one asset_kind this release
+    requires that has no pre-existing pipeline output to point at, so
+    this handler now creates that output itself rather than recording
+    an asset for a file nothing wrote. Never treats "not ready yet" as
+    a handler failure -- that's information a review is supposed to
+    surface, not an execution error, and the report is written either
+    way. Only an actual resolution failure (a broken pointer, an
+    uncompiled Reel) raises."""
+
+    import json
 
     from numeria_forge.animation import AnimationResolutionError, resolve_animation
 
@@ -299,7 +378,40 @@ def _review_animation_handler(job: ProductionJob, context: HandlerContext) -> Ha
         f"diagnostic(s) ({error_count} error, {warning_count} warning)."
     )
 
-    return HandlerResult(outcome="succeeded", message=message)
+    report_path = (
+        context.compiled_root / resolved.reel_id / "animations" / f"{direction_id}-readiness.json"
+    )
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report = {
+        "direction_id": direction_id,
+        "reel_id": resolved.reel_id,
+        "ready": resolved.ready,
+        "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "diagnostics": [
+            {"severity": d.severity.value, "code": d.code, "message": d.message}
+            for d in resolved.readiness
+        ],
+    }
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=False), encoding="utf-8")
+
+    recorded = _record_asset_or_raise(
+        context=context,
+        job=job,
+        asset_kind="animation-readiness-report",
+        name=f"{direction_id} -- Animation Readiness Report",
+        media_type="application/json",
+        absolute_path=report_path,
+        source_action="review_animation",
+        derived_from_id=direction_id,
+        derived_from_type="AnimationDirection",
+    )
+
+    return HandlerResult(
+        outcome="succeeded",
+        message=message,
+        created_entity_ids=(recorded.asset_id,),
+        artifact_paths=(str(report_path),),
+    )
 
 
 def _export_reel_handler(job: ProductionJob, context: HandlerContext) -> HandlerResult:
@@ -354,9 +466,23 @@ def _export_reel_handler(job: ProductionJob, context: HandlerContext) -> Handler
         f"-> {output_path}"
     )
 
+    recorded = _record_asset_or_raise(
+        context=context,
+        job=job,
+        asset_kind="reel-export",
+        name=f"{direction_id} -- Reel Export",
+        media_type="video/mp4",
+        absolute_path=output_path,
+        source_action="export_reel",
+        derived_from_id=direction_id,
+        derived_from_type="AnimationDirection",
+        duration_seconds=result.duration_seconds,
+    )
+
     return HandlerResult(
         outcome="succeeded",
         message=message,
+        created_entity_ids=(recorded.asset_id,),
         artifact_paths=(str(output_path),),
     )
 
@@ -459,10 +585,22 @@ def _artwork_generate_handler(job: ProductionJob, context: HandlerContext) -> Ha
         f"validation {'passed' if result.validation.passed else 'failed'}."
     )
 
+    recorded = _record_asset_or_raise(
+        context=context,
+        job=job,
+        asset_kind="artwork-take-output",
+        name=f"{result.take_id} -- Artwork Take Output",
+        media_type="image/png",
+        absolute_path=result.image_path,
+        source_action="artwork.generate",
+        derived_from_id=result.take_id,
+        derived_from_type="ArtworkTake",
+    )
+
     return HandlerResult(
         outcome="succeeded",
         message=message,
-        created_entity_ids=(result.take_id,),
+        created_entity_ids=(result.take_id, recorded.asset_id),
         artifact_paths=(str(result.image_path),),
     )
 
@@ -498,10 +636,24 @@ def _voice_generate_handler(job: ProductionJob, context: HandlerContext) -> Hand
 
     message = f"Generated take '{result.take_id}' for VoiceLine '{generation_context.voice_line_id}'."
 
+    recorded = _record_asset_or_raise(
+        context=context,
+        job=job,
+        asset_kind="voice-take-output",
+        name=f"{result.take_id} -- Voice Take Output",
+        media_type="audio/wav",
+        absolute_path=result.audio_path,
+        source_action="voice.generate",
+        derived_from_id=result.take_id,
+        derived_from_type="VoiceTake",
+        duration_seconds=result.duration_seconds,
+    )
+
     return HandlerResult(
         outcome="succeeded",
         message=message,
-        created_entity_ids=(result.take_id,),
+        created_entity_ids=(result.take_id, recorded.asset_id),
+        artifact_paths=(str(result.audio_path),),
     )
 
 

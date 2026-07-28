@@ -756,3 +756,126 @@ def worker_recover_command(
     console.print(f"[bold yellow]Recovered {len(recovered)} abandoned claim(s):[/bold yellow]")
     for job in recovered:
         console.print(f"  {job.job_id} -- back to queued")
+
+
+# --------------------------------------------------------------- asset
+
+asset_app = typer.Typer(
+    help=(
+        "Governed Production Assets (v0.94.0): list and inspect the "
+        "concrete, on-disk outputs (reel exports, animation readiness "
+        "reports, artwork/voice take outputs) a Production's governed "
+        "handlers have produced -- each backed by a real ProductionAsset "
+        "Canon record, not just a job result."
+    ),
+    no_args_is_help=True,
+)
+production_app.add_typer(asset_app, name="asset")
+
+
+def _asset_dict(entity) -> dict:
+    return {
+        "id": entity.id,
+        "name": entity.get("name"),
+        "asset_kind": entity.get("asset_kind"),
+        "media_type": entity.get("media_type"),
+        "path": entity.get("path"),
+        "sha256": entity.get("sha256"),
+        "size_bytes": entity.get("size_bytes"),
+        "duration_seconds": entity.get("duration_seconds"),
+        "production_id": (entity.get("production") or {}).get("id"),
+        "derived_from": entity.get("derived_from"),
+        "source_action": entity.get("source_action"),
+        "source_job_id": entity.get("source_job_id"),
+        "created_at": entity.get("created_at"),
+        "created_by": entity.get("created_by"),
+        "state": entity.get("state"),
+    }
+
+
+def _print_asset(entity) -> None:
+    state = entity.get("state") or {}
+    current = state.get("current")
+    color = "green" if current else "white"
+    label = "current" if current else state.get("lifecycle", "unknown")
+    console.print(f"[bold]{entity.id}[/bold]  [bold {color}]{label}[/bold {color}]  {entity.get('name')}")
+    console.print(f"  Kind:   {entity.get('asset_kind')}  ({entity.get('media_type')})")
+    console.print(f"  Path:   {entity.get('path')}")
+    size_bytes = entity.get("size_bytes")
+    size_display = f"{size_bytes / 1_000_000:.2f} MB" if isinstance(size_bytes, int) else "?"
+    console.print(f"  Size:   {size_display}  sha256:{(entity.get('sha256') or '')[:12]}...")
+    if entity.get("duration_seconds") is not None:
+        console.print(f"  Duration: {entity.get('duration_seconds'):.1f}s")
+    derived_from = entity.get("derived_from") or {}
+    if derived_from.get("id"):
+        console.print(f"  Derived from: {derived_from.get('type')} '{derived_from.get('id')}'")
+    console.print(f"  Source: {entity.get('source_action')} (job {entity.get('source_job_id')})")
+    console.print(f"  Created: {entity.get('created_at')} by {entity.get('created_by')}")
+
+
+@asset_app.command("list")
+def asset_list_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    asset_kind: str = typer.Option(None, "--asset-kind", help="Filter to one asset_kind, e.g. reel-export."),
+    current_only: bool = typer.Option(False, "--current-only", help="Only show assets with state.current: true."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """List every `ProductionAsset` recorded for `production_id`, oldest
+    first. Read-only."""
+
+    from numeria_forge.production.assets import list_assets
+
+    knowledge_root = _knowledge_root(path)
+    assets = list_assets(
+        knowledge_root,
+        production_id=production_id,
+        asset_kind=asset_kind,
+        current_only=current_only,
+    )
+
+    if as_json:
+        console.print_json(data=[_asset_dict(entity) for entity in assets])
+        return
+
+    if not assets:
+        console.print(f"No ProductionAssets recorded for '{production_id}'.")
+        return
+
+    for entity in assets:
+        _print_asset(entity)
+        console.print()
+
+
+@asset_app.command("inspect")
+def asset_inspect_command(
+    asset_id: str = typer.Argument(..., help="The ProductionAsset id, e.g. NUM-PRODASSET-000001."),
+    verify: bool = typer.Option(False, "--verify", help="Re-hash the file on disk and confirm it matches the recorded sha256."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Show one ProductionAsset's full provenance. Read-only."""
+
+    from numeria_forge.production.assets import get_asset, verify_asset
+
+    knowledge_root = _knowledge_root(path)
+    entity = get_asset(knowledge_root, asset_id)
+
+    if entity is None:
+        console.print(f"[bold red]Error:[/bold red] no ProductionAsset found with id '{asset_id}'")
+        raise typer.Exit(code=1)
+
+    verified = verify_asset(knowledge_root, asset_id) if verify else None
+
+    if as_json:
+        data = _asset_dict(entity)
+        if verify:
+            data["verified"] = verified
+        console.print_json(data=data)
+        return
+
+    _print_asset(entity)
+    if verify:
+        color = "green" if verified else "red"
+        status = "matches file on disk" if verified else "MISMATCH or file missing"
+        console.print(f"  Verify: [bold {color}]{status}[/bold {color}]")

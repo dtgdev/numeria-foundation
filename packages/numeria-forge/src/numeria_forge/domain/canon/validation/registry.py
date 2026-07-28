@@ -232,6 +232,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.production_planning import (
         ProductionPlanningValidator,
     )
+    from numeria_forge.domain.canon.validation.production_assets import (
+        ProductionAssetValidator,
+    )
     from numeria_forge.domain.canon.validation.permissions import (
         MembershipValidator,
     )
@@ -532,6 +535,23 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Book Narration Voice",
             category="creative",
             factory=BookNarrationVoiceValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v0.94.0 -- "Governed Production Assets". Same opt-in, WARNING-
+    # severity reasoning as every other production-pipeline-state
+    # validator above: checks recorded-ProductionAsset integrity
+    # (missing/mismatched file, ambiguous current asset, dangling
+    # production/derived_from pointers) rather than authoring
+    # completeness. Promote once asset recording covers more than a
+    # handful of proof-of-concept assets.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.production-assets.ambiguous-current-asset",
+            name="Production Assets",
+            category="creative",
+            factory=ProductionAssetValidator,
             default_enabled=False,
         )
     )

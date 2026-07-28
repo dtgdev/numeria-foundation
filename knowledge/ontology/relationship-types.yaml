@@ -426,6 +426,62 @@ relationship_types:
     target: Production
     category: publishing
 
+  # v0.94.0 -- "Governed Production Assets": the formal graph edge
+  # from a Production to one concrete, verified output it produced --
+  # same dual-modeled shape HAS_PRODUCTION/HAS_ANIMATION_DIRECTION
+  # already established (a ProductionAsset also carries its own
+  # `production: {id: ...}` pointer back to this edge's source).
+  # Deliberately does not enforce "at most one asset per
+  # Production" -- a Production accumulates many ProductionAssets
+  # over time (one per asset_kind per generation), the same
+  # append-only-history convention HAS_ARTWORK_TAKE/HAS_VOICE_TAKE
+  # already established for takes; `state.current` (a plain field on
+  # ProductionAsset, not a relationship-level concept) is what marks
+  # which one of several same-kind assets is the live one.
+  HAS_PRODUCTION_ASSET:
+    source: Production
+    target: ProductionAsset
+    category: production
+
+  # v0.94.0 -- "Governed Production Assets": what a ProductionAsset
+  # was actually built from -- the governed Canon record its source
+  # action operated on (an AnimationDirection for a reel-export or
+  # animation-readiness-report, an ArtworkTake/VoiceTake for that
+  # take's own output file). Multi-target, the same explicit-list
+  # convention APPEARS_IN/USES_ASSET/PROJECT_REFERENCES already use
+  # rather than an unbounded wildcard target -- Reel/Book are included
+  # ahead of need, for the optional book-render asset_kind this
+  # release's spec names but doesn't implement (see
+  # GOVERNED_PRODUCTION_ASSETS.md's "what stays out"). Deliberately
+  # NOT how a ProductionAsset points at the ProductionJob that
+  # produced it -- a ProductionJob is an operational record (`var/`),
+  # never Canon, so that provenance is a plain `source_job_id` string
+  # field on ProductionAsset itself, not a graph edge (see this file's
+  # own "every relationship type connects two Canon entity types"
+  # convention, which a job record can never satisfy).
+  DERIVED_FROM:
+    source: ProductionAsset
+    target:
+      - AnimationDirection
+      - ArtworkTake
+      - VoiceTake
+      - Reel
+      - Book
+    category: production
+
+  # v0.94.0 -- "Governed Production Assets": a newer ProductionAsset
+  # of the same `asset_kind` for the same Production replacing an
+  # older one as the current live output -- self-referential, the
+  # same shape FOLLOWS_SCENE (Scene -> Scene) already established for
+  # a different type. Recorded automatically by
+  # `production.assets.record_asset()` at the moment it flips the
+  # prior current asset's `state.current` to `false`; never authored
+  # by hand.
+  SUPERSEDES:
+    source: ProductionAsset
+    target: ProductionAsset
+    category: production
+
   # v0.80.0 -- "Project References": the formal graph edge for what a
   # Project *intentionally* uses, distinct from v0.78.0's
   # `KnowledgeQuery.in_project()` ("what a Project can *see*" -- every
