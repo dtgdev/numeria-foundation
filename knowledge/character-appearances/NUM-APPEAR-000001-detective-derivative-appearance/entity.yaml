@@ -1,0 +1,34 @@
+id: NUM-APPEAR-000001
+name: Detective Derivative -- Appearance Bible
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: detective-derivative-appearance
+character:
+  id: NUM-CHR-000001
+hair: Dark Brown
+eyes: Emerald Green
+face_shape: Round
+build: Slim
+height: child
+skin_tone: Medium
+smile: Confident
+expression_range:
+  - Curious
+  - Determined
+  - Joyful
+accessories:
+  - Silver Delta Necklace
+  - Detective Hat
+  - Detective Coat
+forbidden:
+  - No Beard
+  - No Glasses
+  - No Mustache
+description: >
+  Detective Derivative's governed visual identity -- what this Character
+  actually looks like, Canon, not a prompt fragment. Feeds
+  build_portrait_prompt() alongside (not instead of) the Foundation's
+  Style Bible: this record governs what Derivative looks like; the
+  Style Bible governs how every illustration, of any character, is
+  rendered.

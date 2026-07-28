@@ -212,6 +212,20 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # visual language, not a per-book one, is the whole point of this
     # release.
     "StyleBible": "NUM-STYLE",
+    # v1.2.0 -- "Character Appearance Bible": the per-Character visual
+    # identity governed record -- what a Character's face/build/
+    # coloring/signature accessories actually are, Canon, not a prompt
+    # fragment. Distinct from StyleBible (which governs the shared
+    # illustration *technique* every character is drawn with) --
+    # CharacterAppearance governs *what this one Character looks like*,
+    # feeding `build_portrait_prompt()` alongside (not instead of) a
+    # resolved StyleBible. Brand-new type, requires `slug` from day
+    # one, same convention as every prior brand-new type in this
+    # table. Per-Character rather than Foundation-wide (unlike
+    # StyleBible): the `character` field below is the pointer back to
+    # the one Character this Appearance Bible describes -- see
+    # docs/architecture/CHARACTER_APPEARANCE_BIBLE.md.
+    "CharacterAppearance": "NUM-APPEAR",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -673,6 +687,36 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "lighting",
         "rendering",
         "camera",
+    ),
+    # v1.2.0 -- "Character Appearance Bible". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type. `character` is the one required pointer (the same
+    # lightweight `{id: ...}` shape Artwork/VoiceLine's own `character`
+    # field uses) -- a CharacterAppearance always belongs to exactly
+    # one Character. `hair`/`eyes`/`face_shape`/`build`/`height`/
+    # `skin_tone`/`smile`/`expression_range` are the eight governed
+    # visual fields `resolve_character_appearance()` reads and
+    # `CharacterAppearanceValidator` checks -- required from day one
+    # since an Appearance Bible with any of these missing can't
+    # actually govern a portrait yet. `accessories`/`forbidden`/
+    # `description` stay optional enrichment, not structurally
+    # required to resolve an appearance.
+    "CharacterAppearance": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "character",
+        "hair",
+        "eyes",
+        "face_shape",
+        "build",
+        "height",
+        "skin_tone",
+        "smile",
+        "expression_range",
     ),
 }
 

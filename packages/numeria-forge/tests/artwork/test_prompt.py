@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from numeria_forge.appearance import ResolvedAppearance
 from numeria_forge.artwork.prompt import (
     PROMPT_BUILDER_VERSION,
+    PROMPT_BUILDER_VERSION_WITH_APPEARANCE,
     PROMPT_BUILDER_VERSION_WITH_STYLE,
     build_portrait_prompt,
     build_scene_prompt,
@@ -81,6 +83,24 @@ def _style() -> ResolvedStyle:
     )
 
 
+def _appearance() -> ResolvedAppearance:
+    return ResolvedAppearance(
+        appearance_id="NUM-APPEAR-000001",
+        character_id="NUM-CHR-000001",
+        name="Detective Derivative -- Appearance Bible",
+        hair="Dark Brown",
+        eyes="Emerald Green",
+        face_shape="Round",
+        build="Slim",
+        height="child",
+        skin_tone="Medium",
+        smile="Confident",
+        expression_range=("Curious", "Determined", "Joyful"),
+        accessories=("Silver Delta Necklace", "Detective Hat", "Detective Coat"),
+        forbidden=("No Beard", "No Glasses", "No Mustache"),
+    )
+
+
 def test_portrait_prompt_style_none_is_byte_identical_to_v1_0() -> None:
     """The v1.1.0 regression contract: every existing call site (every
     call before this release, and every call after it that doesn't
@@ -149,6 +169,89 @@ def test_style_clause_is_deterministic() -> None:
 
     first = build_portrait_prompt(character=character, artwork=artwork, style=style)
     second = build_portrait_prompt(character=character, artwork=artwork, style=style)
+
+    assert first.text == second.text
+    assert first.version == second.version
+
+
+def test_portrait_prompt_appearance_none_is_byte_identical_to_style_only() -> None:
+    """The v1.2.0 regression contract: every existing call site (every
+    call before this release, and every call after it that doesn't
+    pass `appearance=`) gets exactly the same text/version style alone
+    would have produced."""
+
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+
+    without_appearance = build_portrait_prompt(character=character, artwork=artwork, style=style)
+    with_appearance_none = build_portrait_prompt(
+        character=character, artwork=artwork, style=style, appearance=None
+    )
+
+    assert without_appearance.text == with_appearance_none.text
+    assert without_appearance.version == with_appearance_none.version == PROMPT_BUILDER_VERSION_WITH_STYLE
+    assert with_appearance_none.appearance_id is None
+    assert with_appearance_none.appearance_version is None
+    assert "Character appearance:" not in with_appearance_none.text
+
+
+def test_portrait_prompt_with_appearance_folds_in_governed_fields() -> None:
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+    appearance = _appearance()
+
+    prompt = build_portrait_prompt(
+        character=character, artwork=artwork, style=style, appearance=appearance
+    )
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_APPEARANCE
+    assert prompt.appearance_id == "NUM-APPEAR-000001"
+    assert prompt.appearance_version == appearance.version
+    assert "Character appearance:" in prompt.text
+    assert "Dark Brown hair" in prompt.text
+    assert "Emerald Green eyes" in prompt.text
+    assert "Curious, Determined, Joyful" in prompt.text
+    assert "Silver Delta Necklace" in prompt.text
+    assert "No Beard" in prompt.text
+    # Style clause still present alongside appearance -- the two are
+    # additive, never mutually exclusive.
+    assert "Storybook Illustration" in prompt.text
+
+
+def test_portrait_prompt_appearance_without_style_still_versions_1_2() -> None:
+    """`appearance` alone (no `style`) still bumps the version to 1.2
+    -- appearance is the higher-priority ingredient in the version
+    ladder, per this module's own PROMPT_BUILDER_VERSION_WITH_APPEARANCE
+    docstring."""
+
+    character = _character()
+    artwork = _artwork()
+    appearance = _appearance()
+
+    prompt = build_portrait_prompt(character=character, artwork=artwork, appearance=appearance)
+
+    assert prompt.version == PROMPT_BUILDER_VERSION_WITH_APPEARANCE
+    assert prompt.style_bible_id is None
+    assert prompt.appearance_id == "NUM-APPEAR-000001"
+
+
+def test_appearance_clause_is_deterministic() -> None:
+    """Same character/artwork/style/appearance in -> byte-identical
+    text out, across repeated calls."""
+
+    character = _character()
+    artwork = _artwork()
+    style = _style()
+    appearance = _appearance()
+
+    first = build_portrait_prompt(
+        character=character, artwork=artwork, style=style, appearance=appearance
+    )
+    second = build_portrait_prompt(
+        character=character, artwork=artwork, style=style, appearance=appearance
+    )
 
     assert first.text == second.text
     assert first.version == second.version

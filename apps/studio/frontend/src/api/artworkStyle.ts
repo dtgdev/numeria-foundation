@@ -85,6 +85,13 @@ export interface ResolvedStyle {
   version: string;
 }
 
+export interface StyleBibleUsageItem {
+  take_id: string;
+  label: string;
+  approval_status: string;
+  published: boolean;
+}
+
 export interface StyleBibleDetail {
   id: string;
   status: string;
@@ -93,6 +100,7 @@ export interface StyleBibleDetail {
   resolved: ResolvedStyle | null;
   resolution_error: string | null;
   validation_warnings: string[];
+  usage: StyleBibleUsageItem[];
 }
 
 export function listStyleBibles(): Promise<StyleBibleSummary[]> {

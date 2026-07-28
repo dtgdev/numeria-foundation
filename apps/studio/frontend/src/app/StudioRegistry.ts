@@ -15,6 +15,7 @@ export type StudioSection =
   | "reel"
   | "animation"
   | "artwork-style"
+  | "character-appearance"
   | "generation"
   | "assets"
   | "build";
@@ -165,6 +166,18 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Artwork Style",
     icon: "artwork",
     description: "Artwork Style Studio",
+    group: "media",
+  },
+  {
+    id: "character-appearance",
+    // v1.2.0 -- "Character Appearance Bible". Sits right after
+    // Artwork Style: the per-Character governed visual identity that
+    // feeds build_portrait_prompt() alongside a resolved Style Bible
+    // -- belongs next to the release it governs, same reasoning
+    // Artwork Style's own placement comment gives.
+    title: "Character Appearance",
+    icon: "artwork",
+    description: "Character Appearance Studio",
     group: "media",
   },
   {

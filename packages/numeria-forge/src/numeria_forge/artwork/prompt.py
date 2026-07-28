@@ -32,6 +32,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from numeria_forge.domain.canon.entity import CanonEntity
+from numeria_forge.appearance import ResolvedAppearance
 from numeria_forge.style import ResolvedStyle
 
 #: v0.68.0 -- "Artwork Studio Redesign". A version stamp for this
@@ -58,6 +59,19 @@ PROMPT_BUILDER_VERSION = "1.0"
 #: _to_v1_0`).
 PROMPT_BUILDER_VERSION_WITH_STYLE = "1.1"
 
+#: v1.2.0 -- "Character Appearance Bible" adds a second optional,
+#: deterministic clause (see `_appearance_clause()` below) to
+#: `build_portrait_prompt()` only -- `build_scene_prompt()` has no
+#: single-Character concept (a Scene can involve several characters at
+#: once), so appearance folding is deliberately scoped to portraits.
+#: Bumped, same reasoning as `PROMPT_BUILDER_VERSION_WITH_STYLE`,
+#: because the builder's own *composition rules* changed shape;
+#: passing `appearance=None` (every call site's default, and every
+#: call site that predates this release) produces byte-for-byte
+#: identical `.text` to whatever version style alone would have
+#: produced.
+PROMPT_BUILDER_VERSION_WITH_APPEARANCE = "1.2"
+
 
 class ArtworkPromptError(Exception):
     """Raised when a governed prompt cannot be built: the Character
@@ -82,6 +96,14 @@ class ArtworkPrompt:
     #: Out of Scope section forbids).
     style_bible_id: str | None = None
     style_version: str | None = None
+    #: v1.2.0 -- non-`None` iff a `ResolvedAppearance` was folded into
+    #: `text` (see `_appearance_clause()`). Carried onto every take's
+    #: own `generation:` block by `artwork.pipeline.generate_take()`,
+    #: purely for audit provenance -- same "never read by a provider
+    #: to reconstruct prompt text" discipline `style_bible_id`/
+    #: `style_version` already established.
+    appearance_id: str | None = None
+    appearance_version: str | None = None
 
 
 def _style_clause(style: ResolvedStyle) -> str:
@@ -103,8 +125,38 @@ def _style_clause(style: ResolvedStyle) -> str:
     )
 
 
+def _appearance_clause(appearance: ResolvedAppearance) -> str:
+    """The one deterministic passage a `ResolvedAppearance` ever
+    contributes to a governed portrait prompt's text -- built from
+    named `ResolvedAppearance` fields only, the same "named Canon
+    fields, never free text" discipline `_style_clause()` already
+    applies to `ResolvedStyle`. Unlike a Style Bible (shared,
+    Foundation-wide technique), this clause describes what *this one
+    Character* actually looks like -- Canon, not a prompt fragment, as
+    the product feedback that motivated this release put it."""
+
+    expressions = ", ".join(appearance.expression_range)
+    sentence = (
+        f"{appearance.hair} hair, {appearance.eyes} eyes, "
+        f"{appearance.face_shape} face shape, {appearance.build} build, "
+        f"{appearance.height} height, {appearance.skin_tone} skin tone, "
+        f"{appearance.smile} smile. Expression range: {expressions}."
+    )
+    if appearance.accessories:
+        sentence += (
+            f" Signature accessories: {', '.join(appearance.accessories)}."
+        )
+    if appearance.forbidden:
+        sentence += f" Never depict: {', '.join(appearance.forbidden)}."
+    return f"Character appearance: {sentence}"
+
+
 def build_portrait_prompt(
-    *, character: CanonEntity, artwork: CanonEntity, style: ResolvedStyle | None = None
+    *,
+    character: CanonEntity,
+    artwork: CanonEntity,
+    style: ResolvedStyle | None = None,
+    appearance: ResolvedAppearance | None = None,
 ) -> ArtworkPrompt:
     """Build a governed prompt for one Artwork slot's generation
     attempt, from `character`'s own Canon fields. `artwork.category`
@@ -166,16 +218,26 @@ def build_portrait_prompt(
     if style is not None:
         text = f"{text} {_style_clause(style)}".strip()
 
+    if appearance is not None:
+        text = f"{text} {_appearance_clause(appearance)}".strip()
+
+    if appearance is not None:
+        version = PROMPT_BUILDER_VERSION_WITH_APPEARANCE
+    elif style is not None:
+        version = PROMPT_BUILDER_VERSION_WITH_STYLE
+    else:
+        version = PROMPT_BUILDER_VERSION
+
     return ArtworkPrompt(
         text=text,
         character_id=character.id,
         category=category,
         source_fields=source_fields,
-        version=(
-            PROMPT_BUILDER_VERSION_WITH_STYLE if style is not None else PROMPT_BUILDER_VERSION
-        ),
+        version=version,
         style_bible_id=style.style_bible_id if style is not None else None,
         style_version=style.version if style is not None else None,
+        appearance_id=appearance.appearance_id if appearance is not None else None,
+        appearance_version=appearance.version if appearance is not None else None,
     )
 
 

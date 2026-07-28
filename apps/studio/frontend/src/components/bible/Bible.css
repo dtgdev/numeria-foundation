@@ -1,0 +1,219 @@
+/* Shared layout for every "Bible" Studio (Artwork Style, Character
+   Appearance, ...) -- see types.ts's own docstring for why this set
+   of sections was chosen. */
+
+.bible-studio {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4);
+  align-items: start;
+}
+
+/* ----------------------------------------------------------------- rail */
+
+.bible-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  position: sticky;
+  top: var(--numeria-space-4);
+}
+
+.bible-rail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+}
+
+.bible-rail-header h1 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+}
+
+.bible-rail-description {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  line-height: 1.5;
+}
+
+.bible-status {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.bible-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-1);
+}
+
+.bible-list-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--numeria-radius-md);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--numeria-text-primary);
+}
+
+.bible-list-item:hover {
+  background: var(--numeria-surface-hover, var(--numeria-surface));
+  border-color: var(--numeria-border);
+}
+
+.bible-list-item-active {
+  border-color: var(--numeria-brand, var(--numeria-border));
+  background: var(--numeria-surface-hover, var(--numeria-surface));
+}
+
+.bible-list-name {
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+}
+
+.bible-list-subtitle {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.bible-list-meta {
+  display: flex;
+  gap: 6px;
+}
+
+/* --------------------------------------------------------------- detail */
+
+.bible-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.bible-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.bible-detail-header h2 {
+  margin: 0 0 6px;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xl);
+}
+
+.bible-detail-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------ metadata */
+
+.bible-metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--numeria-space-3);
+  margin: 0;
+}
+
+.bible-metadata-grid dt {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.bible-metadata-grid dd {
+  margin: 2px 0 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bible-metadata-default-badge {
+  margin-left: 2px;
+}
+
+/* ------------------------------------------------------------ resolved */
+
+.bible-resolved-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--numeria-space-3);
+  margin: 0;
+}
+
+.bible-resolved-grid dt {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.bible-resolved-grid dd {
+  margin: 2px 0 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------- diagnostics */
+
+.bible-diagnostics-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------- usage */
+
+.bible-usage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bible-usage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.bible-usage-item:last-child {
+  border-bottom: none;
+}
+
+.bible-usage-label {
+  color: var(--numeria-text-primary);
+}

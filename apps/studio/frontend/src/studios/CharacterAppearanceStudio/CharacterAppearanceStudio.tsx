@@ -1,0 +1,499 @@
+import { useEffect, useState } from "react";
+
+import "./CharacterAppearanceStudio.css";
+
+import {
+  createCharacterAppearance,
+  getCharacterAppearance,
+  listCharacterAppearances,
+  listCharacters,
+  publishCharacterAppearance,
+  updateCharacterAppearance,
+  type CharacterAppearanceDetail,
+  type CharacterAppearanceGovernedFields,
+  type CharacterAppearanceSummary,
+  type CharacterOption,
+} from "../../api/characterAppearance";
+import { Button, FormField, StatusMessage, TextInput } from "../../components/ui";
+import type { BadgeTone } from "../../components/ui";
+import {
+  BibleDiagnosticsPanel,
+  BibleMetadataPanel,
+  BibleRail,
+  BibleResolvedSpecificationPanel,
+  BibleUsagePanel,
+  type BibleListItem,
+  type BibleResolvedField,
+  type BibleUsageItem,
+} from "../../components/bible";
+
+//  Mirrors `numeria_forge.appearance.vocabulary`'s closed vocabulary
+//  exactly -- single source of truth lives there. Only `height` has a
+//  closed vocabulary in v1.2.0 (see that module's own docstring for
+//  why the other fields stay open freeform text).
+const HEIGHT_CATEGORIES = ["child", "teen", "young-adult", "adult", "elder"];
+
+function emptyFields(defaultCharacterId = ""): CharacterAppearanceGovernedFields {
+  return {
+    name: "",
+    character_id: defaultCharacterId,
+    hair: "",
+    eyes: "",
+    face_shape: "",
+    build: "",
+    height: "",
+    skin_tone: "",
+    smile: "",
+    expression_range: [],
+    accessories: [],
+    forbidden: [],
+    description: null,
+  };
+}
+
+function fieldsFromDetail(detail: CharacterAppearanceDetail): CharacterAppearanceGovernedFields {
+  return {
+    ...detail.fields,
+    expression_range: [...detail.fields.expression_range],
+    accessories: [...detail.fields.accessories],
+    forbidden: [...detail.fields.forbidden],
+  };
+}
+
+function listToText(items: string[]): string {
+  return items.join(", ");
+}
+
+function textToList(text: string): string[] {
+  return text
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+function usageStatusTone(item: { approval_status: string; published: boolean }): BadgeTone {
+  if (item.published) return "success";
+  if (item.approval_status === "approved") return "success";
+  if (item.approval_status === "rejected") return "danger";
+  return "neutral";
+}
+
+/** v1.2.0 -- "Character Appearance Bible". Browse, author, and
+ * preview `CharacterAppearance` Canon records -- what a Character
+ * actually looks like (hair/eyes/face/build/height/skin
+ * tone/smile/expression range/signature accessories/forbidden
+ * traits), Canon, not a prompt fragment. Feeds
+ * `build_portrait_prompt()` alongside (not instead of) a resolved
+ * Style Bible: this Studio only ever writes the `CharacterAppearance`
+ * record itself; generating a real illustration from it stays on
+ * Artwork Studio / `ArtworkAuthoringPanel`, unchanged. Built directly
+ * on the shared `components/bible/` layout (Bible / Metadata /
+ * Governed Fields / Resolved Specification / Diagnostics / Usage),
+ * the same pattern Artwork Style Studio was rebuilt onto in this same
+ * release, per the product feedback that every governed-Canon "Bible"
+ * Studio should "eventually look identical." */
+export function CharacterAppearanceStudio() {
+  const [appearances, setAppearances] = useState<CharacterAppearanceSummary[] | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [characters, setCharacters] = useState<CharacterOption[]>([]);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<CharacterAppearanceDetail | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  const [draft, setDraft] = useState<CharacterAppearanceGovernedFields | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNote, setActionNote] = useState<string | null>(null);
+
+  function refreshList(selectAfter?: string) {
+    setLoading(true);
+    setListError(null);
+    listCharacterAppearances()
+      .then((response) => {
+        setAppearances(response);
+        if (selectAfter) {
+          setSelectedId(selectAfter);
+        } else if (!selectedId && response.length > 0) {
+          setSelectedId(response[0].id);
+        }
+      })
+      .catch((error: Error) => setListError(error.message))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(refreshList, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    listCharacters()
+      .then(setCharacters)
+      .catch(() => setCharacters([]));
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId || creating) {
+      return;
+    }
+    let cancelled = false;
+    setDetailError(null);
+    setActionError(null);
+    setActionNote(null);
+    getCharacterAppearance(selectedId)
+      .then((response) => {
+        if (cancelled) return;
+        setDetail(response);
+        setDraft(fieldsFromDetail(response));
+      })
+      .catch((error: Error) => {
+        if (!cancelled) setDetailError(error.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, creating]);
+
+  function startCreate() {
+    setCreating(true);
+    setDetail(null);
+    setDraft(emptyFields(characters[0]?.id ?? ""));
+    setActionError(null);
+    setActionNote(null);
+  }
+
+  function cancelCreate() {
+    setCreating(false);
+    setDraft(detail ? fieldsFromDetail(detail) : null);
+  }
+
+  function updateDraft<K extends keyof CharacterAppearanceGovernedFields>(
+    key: K,
+    value: CharacterAppearanceGovernedFields[K],
+  ) {
+    setDraft((current) => (current ? { ...current, [key]: value } : current));
+  }
+
+  async function handleSave() {
+    if (!draft) return;
+    setSaving(true);
+    setActionError(null);
+    setActionNote(null);
+    try {
+      if (creating) {
+        const created = await createCharacterAppearance(draft);
+        setCreating(false);
+        refreshList(created.id);
+        setActionNote(`Created ${created.id} as a draft.`);
+      } else if (selectedId) {
+        const updated = await updateCharacterAppearance(selectedId, draft);
+        setDetail(updated);
+        setDraft(fieldsFromDetail(updated));
+        refreshList(selectedId);
+        setActionNote("Saved.");
+      }
+    } catch (error) {
+      setActionError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handlePublish() {
+    if (!selectedId) return;
+    setPublishing(true);
+    setActionError(null);
+    setActionNote(null);
+    try {
+      const updated = await publishCharacterAppearance(selectedId);
+      setDetail(updated);
+      setDraft(fieldsFromDetail(updated));
+      refreshList(selectedId);
+      setActionNote("Published -- status is now CANON.");
+    } catch (error) {
+      setActionError((error as Error).message);
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  const railItems: BibleListItem[] = (appearances ?? []).map((appearance) => ({
+    id: appearance.id,
+    name: appearance.name,
+    status: appearance.status,
+    isDefault: appearance.is_default,
+    subtitle: appearance.character_name,
+  }));
+
+  const resolvedFields: BibleResolvedField[] | null = detail?.resolved
+    ? [
+        { label: "Hair", value: detail.resolved.hair },
+        { label: "Eyes", value: detail.resolved.eyes },
+        { label: "Face Shape", value: detail.resolved.face_shape },
+        { label: "Build", value: detail.resolved.build },
+        { label: "Height", value: detail.resolved.height },
+        { label: "Skin Tone", value: detail.resolved.skin_tone },
+        { label: "Smile", value: detail.resolved.smile },
+        { label: "Expression Range", value: detail.resolved.expression_range.join(", ") },
+        ...(detail.resolved.accessories.length > 0
+          ? [{ label: "Accessories", value: detail.resolved.accessories.join(", ") }]
+          : []),
+        ...(detail.resolved.forbidden.length > 0
+          ? [{ label: "Forbidden", value: detail.resolved.forbidden.join(", ") }]
+          : []),
+      ]
+    : null;
+
+  const usageItems: BibleUsageItem[] = (detail?.usage ?? []).map((item) => ({
+    id: item.take_id,
+    label: item.label,
+    status: item.published ? "Published" : item.approval_status || "pending",
+    statusTone: usageStatusTone(item),
+  }));
+
+  return (
+    <div className="character-appearance-studio">
+      <BibleRail
+        title="Character Appearance"
+        description="What a Character actually looks like -- governed Canon, not a prompt fragment. Feeds build_portrait_prompt() alongside the Foundation's Style Bible. No image generation lives here."
+        items={railItems}
+        selectedId={selectedId}
+        isCreating={creating}
+        loading={loading}
+        error={listError}
+        onSelect={(id) => {
+          setCreating(false);
+          setSelectedId(id);
+        }}
+        onCreate={startCreate}
+      />
+
+      <section className="character-appearance-detail">
+        {detailError && <StatusMessage tone="danger">{detailError}</StatusMessage>}
+
+        {!creating && !detail && !detailError && (
+          <p className="character-appearance-status">
+            Select an Appearance Bible, or create a new one.
+          </p>
+        )}
+
+        {draft && (creating || detail) && (
+          <>
+            <header className="character-appearance-detail-header">
+              <h2>{creating ? "New Appearance Bible" : detail?.fields.name}</h2>
+              <div className="character-appearance-detail-actions">
+                {creating && (
+                  <Button variant="ghost" onClick={cancelCreate}>
+                    Cancel
+                  </Button>
+                )}
+                <Button
+                  onClick={handleSave}
+                  disabled={saving || !draft.name || !draft.character_id}
+                >
+                  {saving ? "Saving..." : creating ? "Create Draft" : "Save"}
+                </Button>
+                {!creating && detail && detail.status !== "CANON" && (
+                  <Button
+                    variant="secondary"
+                    onClick={handlePublish}
+                    disabled={publishing || !detail.resolved}
+                    title={
+                      detail.resolved
+                        ? undefined
+                        : "Every governed field must resolve before publishing"
+                    }
+                  >
+                    {publishing ? "Publishing..." : "Publish"}
+                  </Button>
+                )}
+              </div>
+            </header>
+
+            {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
+            {actionNote && <StatusMessage tone="success">{actionNote}</StatusMessage>}
+
+            {!creating && detail && (
+              <BibleMetadataPanel
+                id={detail.id}
+                status={detail.status}
+                isDefault={detail.is_default}
+                rows={[
+                  {
+                    label: "Character",
+                    value:
+                      characters.find((c) => c.id === draft.character_id)?.name ??
+                      draft.character_id,
+                  },
+                ]}
+              />
+            )}
+
+            <div className="character-appearance-form">
+              <FormField label="Name" htmlFor="appearance-name" required>
+                <TextInput
+                  id="appearance-name"
+                  value={draft.name}
+                  onChange={(event) => updateDraft("name", event.target.value)}
+                />
+              </FormField>
+
+              {creating && (
+                <FormField
+                  label="Character"
+                  htmlFor="appearance-character"
+                  description="Which Character this Appearance Bible describes -- one Character, one canonical Appearance Bible."
+                  required
+                >
+                  <select
+                    id="appearance-character"
+                    className="numeria-text-input"
+                    value={draft.character_id}
+                    onChange={(event) => updateDraft("character_id", event.target.value)}
+                  >
+                    <option value="">-- select --</option>
+                    {characters.map((character) => (
+                      <option key={character.id} value={character.id}>
+                        {character.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              )}
+
+              <div className="character-appearance-form-grid">
+                <FormField label="Hair" htmlFor="appearance-hair">
+                  <TextInput
+                    id="appearance-hair"
+                    value={draft.hair}
+                    onChange={(event) => updateDraft("hair", event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Eyes" htmlFor="appearance-eyes">
+                  <TextInput
+                    id="appearance-eyes"
+                    value={draft.eyes}
+                    onChange={(event) => updateDraft("eyes", event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Face Shape" htmlFor="appearance-face-shape">
+                  <TextInput
+                    id="appearance-face-shape"
+                    value={draft.face_shape}
+                    onChange={(event) => updateDraft("face_shape", event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Build" htmlFor="appearance-build">
+                  <TextInput
+                    id="appearance-build"
+                    value={draft.build}
+                    onChange={(event) => updateDraft("build", event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Height" htmlFor="appearance-height">
+                  <select
+                    id="appearance-height"
+                    className="numeria-text-input"
+                    value={draft.height}
+                    onChange={(event) => updateDraft("height", event.target.value)}
+                  >
+                    <option value="">-- select --</option>
+                    {HEIGHT_CATEGORIES.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="Skin Tone" htmlFor="appearance-skin-tone">
+                  <TextInput
+                    id="appearance-skin-tone"
+                    value={draft.skin_tone}
+                    onChange={(event) => updateDraft("skin_tone", event.target.value)}
+                  />
+                </FormField>
+                <FormField label="Smile" htmlFor="appearance-smile">
+                  <TextInput
+                    id="appearance-smile"
+                    value={draft.smile}
+                    onChange={(event) => updateDraft("smile", event.target.value)}
+                  />
+                </FormField>
+              </div>
+
+              <FormField
+                label="Expression Range"
+                htmlFor="appearance-expression-range"
+                description="Comma-separated (e.g. 'Curious, Determined, Joyful')."
+              >
+                <TextInput
+                  id="appearance-expression-range"
+                  value={listToText(draft.expression_range)}
+                  onChange={(event) =>
+                    updateDraft("expression_range", textToList(event.target.value))
+                  }
+                />
+              </FormField>
+
+              <FormField
+                label="Signature Accessories"
+                htmlFor="appearance-accessories"
+                description="Optional, comma-separated (e.g. 'Silver Delta Necklace, Detective Hat')."
+              >
+                <TextInput
+                  id="appearance-accessories"
+                  value={listToText(draft.accessories)}
+                  onChange={(event) =>
+                    updateDraft("accessories", textToList(event.target.value))
+                  }
+                />
+              </FormField>
+
+              <FormField
+                label="Forbidden Traits"
+                htmlFor="appearance-forbidden"
+                description="Optional, comma-separated -- what must never appear (e.g. 'No Beard, No Glasses')."
+              >
+                <TextInput
+                  id="appearance-forbidden"
+                  value={listToText(draft.forbidden)}
+                  onChange={(event) => updateDraft("forbidden", textToList(event.target.value))}
+                />
+              </FormField>
+
+              <FormField label="Description" htmlFor="appearance-description">
+                <TextInput
+                  id="appearance-description"
+                  value={draft.description ?? ""}
+                  onChange={(event) =>
+                    updateDraft("description", event.target.value || null)
+                  }
+                />
+              </FormField>
+            </div>
+
+            {!creating && detail && (
+              <>
+                <BibleResolvedSpecificationPanel
+                  fields={resolvedFields}
+                  resolutionError={detail.resolution_error}
+                  version={detail.resolved?.version}
+                  unresolvedHint="Not yet resolvable -- every governed field must be filled in and status must be CANON."
+                />
+                <BibleDiagnosticsPanel warnings={detail.validation_warnings} />
+                <BibleUsagePanel
+                  items={usageItems}
+                  emptyMessage="No Artwork Takes have been generated with this Appearance Bible yet."
+                />
+              </>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default CharacterAppearanceStudio;

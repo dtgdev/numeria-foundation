@@ -1,0 +1,121 @@
+"""Request/response models for `/api/character-appearance` (v1.2.0 --
+"Character Appearance Bible"). Read-only browse + governed-field
+authoring for `CharacterAppearance` Canon records, plus a "preview
+resolved appearance" endpoint that calls the exact same
+`numeria_forge.appearance.resolve_character_appearance()` the artwork
+pipeline itself calls -- Studio and the real generation pipeline can
+never disagree about what an Appearance Bible resolves to. Mirrors
+`app.models.artwork_style`'s own shape field-for-field; the one
+structural difference is that a CharacterAppearance always belongs to
+exactly one Character (`character_id` on the summary/governed fields),
+where a StyleBible is Foundation-wide.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+
+class CharacterOption(BaseModel):
+    """A minimal Character reference for the Studio's "which Character
+    is this Appearance Bible for" picker -- id/name only, not a full
+    Character record."""
+
+    id: str
+    name: str
+
+
+class CharacterAppearanceSummary(BaseModel):
+    id: str
+    name: str
+    status: str
+    character_id: str
+    character_name: str
+    #: True iff this is the one unambiguous CANON CharacterAppearance
+    #: for `character_id` -- mirrors StyleBibleSummary's own
+    #: `is_default`, scoped per-Character instead of Foundation-wide.
+    is_default: bool
+
+
+class CharacterAppearanceGovernedFields(BaseModel):
+    """Every field `resolve_character_appearance()` reads, plus the
+    optional enrichment fields (`accessories`/`forbidden`/
+    `description`) -- exactly the shape the Studio's "edit governed
+    fields" form both reads from and writes back."""
+
+    name: str
+    character_id: str = ""
+    hair: str = ""
+    eyes: str = ""
+    face_shape: str = ""
+    build: str = ""
+    height: str = ""
+    skin_tone: str = ""
+    smile: str = ""
+    expression_range: list[str] = []
+    accessories: list[str] = []
+    forbidden: list[str] = []
+    description: str | None = None
+
+
+class ResolvedAppearanceModel(BaseModel):
+    appearance_id: str
+    character_id: str
+    name: str
+    hair: str
+    eyes: str
+    face_shape: str
+    build: str
+    height: str
+    skin_tone: str
+    smile: str
+    expression_range: list[str]
+    accessories: list[str]
+    forbidden: list[str]
+    description: str | None
+    version: str
+
+
+class CharacterAppearanceUsageItem(BaseModel):
+    """One `ArtworkTake` that was actually generated with this
+    Appearance Bible, read from that take's own recorded
+    `generation.appearance_id` provenance -- mirrors
+    `StyleBibleUsageItem` exactly, never a static "compatible with"
+    claim."""
+
+    take_id: str
+    label: str
+    approval_status: str
+    published: bool
+
+
+class CharacterAppearanceDetail(BaseModel):
+    id: str
+    status: str
+    is_default: bool
+    fields: CharacterAppearanceGovernedFields
+    #: Present iff every governed field resolves cleanly -- absent
+    #: (not an error response) while an Appearance Bible is still
+    #: being authored, mirroring `resolve_character_appearance()`'s
+    #: own "usable mid-authoring" design.
+    resolved: ResolvedAppearanceModel | None = None
+    #: `resolve_character_appearance()`'s own structural error
+    #: message, when `resolved` is absent.
+    resolution_error: str | None = None
+    #: `CharacterAppearanceValidator`'s own semantic warnings for this
+    #: one entity (missing governed field, unrecognized `height`,
+    #: duplicated list entry) -- separate from `resolution_error`,
+    #: since an Appearance Bible can resolve cleanly and still carry a
+    #: quality warning.
+    validation_warnings: list[str] = []
+    #: Which ArtworkTakes actually used this Appearance Bible. See
+    #: `CharacterAppearanceUsageItem`.
+    usage: list[CharacterAppearanceUsageItem] = []
+
+
+class CreateCharacterAppearanceRequest(BaseModel):
+    fields: CharacterAppearanceGovernedFields
+
+
+class UpdateCharacterAppearanceRequest(BaseModel):
+    fields: CharacterAppearanceGovernedFields

@@ -32,6 +32,7 @@ from app.models.artwork_style import (
     StyleBibleDetail,
     StyleBibleGovernedFields,
     StyleBibleSummary,
+    StyleBibleUsageItem,
     TargetAgeModel,
     UpdateStyleBibleRequest,
 )
@@ -103,6 +104,32 @@ def _warnings_for(entity_id: str, canon) -> list[str]:  # noqa: ANN001
     ]
 
 
+def _usage_for(style_bible_id: str, canon) -> list[StyleBibleUsageItem]:  # noqa: ANN001
+    """Bible-unification pass: every real `ArtworkTake` whose own
+    `generation.style_bible_id` provenance names this Style Bible --
+    computed fresh from the loaded Canon each call, never cached,
+    since a take's `generation:` block is only ever written once at
+    generation time and this is simply reading it back."""
+
+    usage: list[StyleBibleUsageItem] = []
+
+    for take in canon.by_type("ArtworkTake"):
+        generation = take.data.get("generation") or {}
+        if generation.get("style_bible_id") != style_bible_id:
+            continue
+
+        usage.append(
+            StyleBibleUsageItem(
+                take_id=take.id,
+                label=str(take.data.get("name") or take.id),
+                approval_status=str(take.data.get("approval_status") or ""),
+                published=bool(take.data.get("published")),
+            )
+        )
+
+    return sorted(usage, key=lambda item: item.take_id)
+
+
 class ArtworkStyleService:
     def list_style_bibles(self) -> list[StyleBibleSummary]:
         canon = CanonLoader().load(_knowledge_root())
@@ -149,6 +176,7 @@ class ArtworkStyleService:
             resolved=resolved,
             resolution_error=resolution_error,
             validation_warnings=_warnings_for(entity_id, canon),
+            usage=_usage_for(entity_id, canon),
         )
 
     def create_style_bible(self, request: CreateStyleBibleRequest) -> StyleBibleDetail:

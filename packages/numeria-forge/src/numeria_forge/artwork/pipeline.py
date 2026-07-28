@@ -37,6 +37,11 @@ from numeria_forge.artwork.validation import ValidationResult, validate_image
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.appearance import (
+    AppearanceResolutionError,
+    find_appearance_for_character,
+    resolve_character_appearance,
+)
 from numeria_forge.style import (
     StyleBibleResolutionError,
     default_style_bible_id,
@@ -104,6 +109,33 @@ def _resolve_optional_style(canon: Canon, style_bible_id: str | None):
     try:
         return resolve_style_bible(resolved_id, canon=canon)
     except StyleBibleResolutionError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+
+def _resolve_optional_appearance(
+    canon: Canon, character_id: str, appearance_id: str | None
+):
+    """v1.2.0 -- "Character Appearance Bible". Mirrors
+    `_resolve_optional_style()`'s own reasoning exactly, scoped
+    per-Character instead of Foundation-wide: `appearance_id` explicit
+    -> resolve exactly that one (raising `ArtworkPipelineError` if it
+    doesn't resolve). `appearance_id=None` (every call site before
+    this release, and every call site after it that doesn't pass one)
+    -> auto-resolve the one unambiguous CANON `CharacterAppearance`
+    whose `character.id` matches `character_id`, if exactly one
+    exists, else `None` -- so a Character with no Appearance Bible
+    authored yet (or with more than one, ambiguously) generates
+    exactly as it did before this release, byte for byte."""
+
+    resolved_id = appearance_id or find_appearance_for_character(
+        character_id, canon=canon
+    )
+    if resolved_id is None:
+        return None
+
+    try:
+        return resolve_character_appearance(resolved_id, canon=canon)
+    except AppearanceResolutionError as error:
         raise ArtworkPipelineError(str(error)) from error
 
 
@@ -195,6 +227,7 @@ def generate_take(
     provider: ArtworkProvider,
     generation_params: dict | None = None,
     style_bible_id: str | None = None,
+    appearance_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for `artwork_id`: build a
     governed prompt from the slot's Character, synthesize an image via
@@ -224,9 +257,12 @@ def generate_take(
         )
 
     style = _resolve_optional_style(canon, style_bible_id)
+    appearance = _resolve_optional_appearance(canon, character.id, appearance_id)
 
     try:
-        prompt = build_portrait_prompt(character=character, artwork=artwork, style=style)
+        prompt = build_portrait_prompt(
+            character=character, artwork=artwork, style=style, appearance=appearance
+        )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
 
@@ -315,6 +351,17 @@ def generate_take(
     if style is not None:
         entity_data["generation"]["style_bible_id"] = style.style_bible_id
         entity_data["generation"]["style_version"] = style.version
+
+    # v1.2.0 -- "Character Appearance Bible". Same conditional-
+    # recording rule as `style_*` above: only present when an
+    # Appearance Bible was actually resolved (explicit or
+    # auto-resolved default) -- a take generated before this release,
+    # or generated for a Character with no Appearance Bible authored
+    # yet, has no `appearance_*` keys at all, keeping its
+    # `generation:` block exactly the shape it always was.
+    if appearance is not None:
+        entity_data["generation"]["appearance_id"] = appearance.appearance_id
+        entity_data["generation"]["appearance_version"] = appearance.version
 
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"

@@ -63,6 +63,19 @@ class ResolvedStyleModel(BaseModel):
     version: str
 
 
+class StyleBibleUsageItem(BaseModel):
+    """One `ArtworkTake` that was actually generated with this Style
+    Bible, read from that take's own recorded
+    `generation.style_bible_id` provenance -- never a static
+    "compatible with" claim, always real usage computed from real
+    Canon data (Bible-unification pass, following v1.1.0)."""
+
+    take_id: str
+    label: str
+    approval_status: str
+    published: bool
+
+
 class StyleBibleDetail(BaseModel):
     id: str
     status: str
@@ -81,6 +94,9 @@ class StyleBibleDetail(BaseModel):
     #: color) -- separate from `resolution_error`, since a Style
     #: Bible can resolve cleanly and still carry a quality warning.
     validation_warnings: list[str] = []
+    #: Bible-unification pass: which ArtworkTakes actually used this
+    #: Style Bible. See `StyleBibleUsageItem`.
+    usage: list[StyleBibleUsageItem] = []
 
 
 class CreateStyleBibleRequest(BaseModel):

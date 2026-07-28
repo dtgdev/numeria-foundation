@@ -1,6 +1,7 @@
 import DashboardStudio from "../studios/DashboardStudio";
 import { ArtworkStudio } from "../studios/ArtworkStudio";
 import { ArtworkStyleStudio } from "../studios/ArtworkStyleStudio";
+import { CharacterAppearanceStudio } from "../studios/CharacterAppearanceStudio";
 import { BookStudio } from "../studios/BookStudio";
 import { StoryReel } from "../studios/StoryReel";
 import { AnimationStudio } from "../studios/AnimationStudio";
@@ -96,6 +97,8 @@ export default function StudioRouter({
 
     case "artwork-style":
       return <ArtworkStyleStudio />;
+    case "character-appearance":
+      return <CharacterAppearanceStudio />;
 
     case "books":
       return <BookStudio />;

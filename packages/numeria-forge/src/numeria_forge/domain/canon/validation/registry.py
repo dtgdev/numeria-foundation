@@ -224,6 +224,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.style_bible import (
         StyleBibleValidator,
     )
+    from numeria_forge.domain.canon.validation.character_appearance import (
+        CharacterAppearanceValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -481,6 +484,24 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Style Bible",
             category="creative",
             factory=StyleBibleValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.2.0 -- "Character Appearance Bible". Checks the semantic
+    # governance quality of `CharacterAppearance` records (missing
+    # governed field, unrecognized `height` category, duplicated
+    # accessories/forbidden-trait entry) -- independent of
+    # `resolve_character_appearance()`'s own, stricter structural gate
+    # (see that module's own docstring for the split). Opt-in, same
+    # reasoning as StyleBible above: promote once more than the one
+    # proof-of-concept Appearance Bible exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.character-appearance.unrecognized-height",
+            name="Character Appearance",
+            category="creative",
+            factory=CharacterAppearanceValidator,
             default_enabled=False,
         )
     )

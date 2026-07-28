@@ -12,7 +12,18 @@ import {
   type StyleBibleGovernedFields,
   type StyleBibleSummary,
 } from "../../api/artworkStyle";
-import { Badge, Button, FormField, Icon, StatusMessage, TextInput } from "../../components/ui";
+import { Button, FormField, StatusMessage, TextInput } from "../../components/ui";
+import type { BadgeTone } from "../../components/ui";
+import {
+  BibleDiagnosticsPanel,
+  BibleMetadataPanel,
+  BibleRail,
+  BibleResolvedSpecificationPanel,
+  BibleUsagePanel,
+  type BibleListItem,
+  type BibleResolvedField,
+  type BibleUsageItem,
+} from "../../components/bible";
 
 //  Mirrors `numeria_forge.style.vocabulary`'s closed vocabularies
 //  exactly -- single source of truth lives there; this is the "offer
@@ -55,6 +66,13 @@ function fieldsFromDetail(detail: StyleBibleDetail): StyleBibleGovernedFields {
   };
 }
 
+function usageStatusTone(item: { approval_status: string; published: boolean }): BadgeTone {
+  if (item.published) return "success";
+  if (item.approval_status === "approved") return "success";
+  if (item.approval_status === "rejected") return "danger";
+  return "neutral";
+}
+
 /** v1.1.0 -- "Artwork Style Bible Foundation". Browse, author, and
  * preview `StyleBible` Canon records -- the visual equivalent of a
  * Character Bible, and (once published) the governed source every
@@ -62,7 +80,13 @@ function fieldsFromDetail(detail: StyleBibleDetail): StyleBibleGovernedFields {
  * no image-generation control anywhere on this page: this Studio
  * only ever writes the `StyleBible` record itself; generating a real
  * illustration from it stays on Artwork Studio /
- * `ArtworkAuthoringPanel`, unchanged. */
+ * `ArtworkAuthoringPanel`, unchanged.
+ *
+ * v1.2.0 -- rebuilt on the shared `components/bible/` layout (Bible /
+ * Metadata / Governed Fields / Resolved Specification / Diagnostics /
+ * Usage), the same pattern Character Appearance Studio now follows,
+ * per the product feedback that every governed-Canon "Bible" Studio
+ * should "eventually look identical." */
 export function ArtworkStyleStudio() {
   const [styleBibles, setStyleBibles] = useState<StyleBibleSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -195,54 +219,47 @@ export function ArtworkStyleStudio() {
     return draft.color_palette.primary.filter((color) => !HEX_COLOR_PATTERN.test(color));
   }, [draft]);
 
+  const railItems: BibleListItem[] = (styleBibles ?? []).map((bible) => ({
+    id: bible.id,
+    name: bible.name,
+    status: bible.status,
+    isDefault: bible.is_default,
+    subtitle: bible.style_family,
+  }));
+
+  const resolvedFields: BibleResolvedField[] | null = detail?.resolved
+    ? [
+        { label: "Style Family", value: detail.resolved.style_family },
+        { label: "Line Style", value: detail.resolved.line_style },
+        { label: "Lighting", value: detail.resolved.lighting },
+        { label: "Rendering", value: detail.resolved.rendering },
+        { label: "Camera", value: detail.resolved.camera },
+      ]
+    : null;
+
+  const usageItems: BibleUsageItem[] = (detail?.usage ?? []).map((item) => ({
+    id: item.take_id,
+    label: item.label,
+    status: item.published ? "Published" : item.approval_status || "pending",
+    statusTone: usageStatusTone(item),
+  }));
+
   return (
     <div className="artwork-style-studio">
-      <aside className="artwork-style-rail">
-        <header className="artwork-style-rail-header">
-          <h1>Artwork Style</h1>
-          <Button variant="secondary" onClick={startCreate}>
-            <Icon name="plus" size={14} /> New
-          </Button>
-        </header>
-        <p className="artwork-style-rail-description">
-          The governed Style Bible every artwork provider now reads
-          from -- Character + Story + Scene + Style Bible drives every
-          prompt. No image generation lives here.
-        </p>
-
-        {loading && <p className="artwork-style-status">Loading...</p>}
-        {listError && (
-          <StatusMessage tone="danger">{listError}</StatusMessage>
-        )}
-
-        <ul className="artwork-style-list">
-          {(styleBibles ?? []).map((bible) => (
-            <li key={bible.id}>
-              <button
-                type="button"
-                className={
-                  "artwork-style-list-item" +
-                  (bible.id === selectedId && !creating
-                    ? " artwork-style-list-item-active"
-                    : "")
-                }
-                onClick={() => {
-                  setCreating(false);
-                  setSelectedId(bible.id);
-                }}
-              >
-                <span className="artwork-style-list-name">{bible.name}</span>
-                <span className="artwork-style-list-meta">
-                  <Badge tone={bible.status === "CANON" ? "success" : "neutral"}>
-                    {bible.status}
-                  </Badge>
-                  {bible.is_default && <Badge tone="brand">Default</Badge>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
+      <BibleRail
+        title="Artwork Style"
+        description="The governed Style Bible every artwork provider now reads from -- Character + Story + Scene + Style Bible drives every prompt. No image generation lives here."
+        items={railItems}
+        selectedId={selectedId}
+        isCreating={creating}
+        loading={loading}
+        error={listError}
+        onSelect={(id) => {
+          setCreating(false);
+          setSelectedId(id);
+        }}
+        onCreate={startCreate}
+      />
 
       <section className="artwork-style-detail">
         {detailError && <StatusMessage tone="danger">{detailError}</StatusMessage>}
@@ -256,17 +273,7 @@ export function ArtworkStyleStudio() {
         {draft && (creating || detail) && (
           <>
             <header className="artwork-style-detail-header">
-              <div>
-                <h2>{creating ? "New Style Bible" : detail?.id}</h2>
-                {!creating && detail && (
-                  <span className="artwork-style-detail-subtitle">
-                    <Badge tone={detail.status === "CANON" ? "success" : "neutral"}>
-                      {detail.status}
-                    </Badge>
-                    {detail.is_default && <Badge tone="brand">Default</Badge>}
-                  </span>
-                )}
-              </div>
+              <h2>{creating ? "New Style Bible" : detail?.fields.name}</h2>
               <div className="artwork-style-detail-actions">
                 {creating && (
                   <Button variant="ghost" onClick={cancelCreate}>
@@ -295,6 +302,14 @@ export function ArtworkStyleStudio() {
 
             {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
             {actionNote && <StatusMessage tone="success">{actionNote}</StatusMessage>}
+
+            {!creating && detail && (
+              <BibleMetadataPanel
+                id={detail.id}
+                status={detail.status}
+                isDefault={detail.is_default}
+              />
+            )}
 
             <div className="artwork-style-form">
               <FormField label="Name" htmlFor="style-name" required>
@@ -466,53 +481,19 @@ export function ArtworkStyleStudio() {
             </div>
 
             {!creating && detail && (
-              <section className="artwork-style-preview">
-                <h3>Resolved Specification</h3>
-                {detail.resolved ? (
-                  <dl className="artwork-style-preview-grid">
-                    <div>
-                      <dt>Style Family</dt>
-                      <dd>{detail.resolved.style_family}</dd>
-                    </div>
-                    <div>
-                      <dt>Line Style</dt>
-                      <dd>{detail.resolved.line_style}</dd>
-                    </div>
-                    <div>
-                      <dt>Lighting</dt>
-                      <dd>{detail.resolved.lighting}</dd>
-                    </div>
-                    <div>
-                      <dt>Rendering</dt>
-                      <dd>{detail.resolved.rendering}</dd>
-                    </div>
-                    <div>
-                      <dt>Camera</dt>
-                      <dd>{detail.resolved.camera}</dd>
-                    </div>
-                    <div>
-                      <dt>Resolver Version</dt>
-                      <dd>{detail.resolved.version}</dd>
-                    </div>
-                  </dl>
-                ) : (
-                  <StatusMessage tone="warning">
-                    {detail.resolution_error ??
-                      "Not yet resolvable -- every governed field must be filled in and status must be CANON."}
-                  </StatusMessage>
-                )}
-
-                {detail.validation_warnings.length > 0 && (
-                  <div className="artwork-style-warnings">
-                    <h4>Validator Warnings</h4>
-                    <ul>
-                      {detail.validation_warnings.map((warning, index) => (
-                        <li key={index}>{warning}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </section>
+              <>
+                <BibleResolvedSpecificationPanel
+                  fields={resolvedFields}
+                  resolutionError={detail.resolution_error}
+                  version={detail.resolved?.version}
+                  unresolvedHint="Not yet resolvable -- every governed field must be filled in and status must be CANON."
+                />
+                <BibleDiagnosticsPanel warnings={detail.validation_warnings} />
+                <BibleUsagePanel
+                  items={usageItems}
+                  emptyMessage="No Artwork Takes have been generated with this Style Bible yet."
+                />
+              </>
             )}
           </>
         )}
