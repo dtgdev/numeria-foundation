@@ -20,6 +20,18 @@ import {
 } from "../../api/productionJobs";
 import type { ParameterizedActionTarget, ProductionJob } from "../../api/productionJobs";
 
+import {
+  fetchProductionAssets,
+  fetchProductionDashboard,
+} from "../../api/asset-management";
+import type {
+  ProductionAssetsResponse,
+  ProductionDashboardResponse,
+} from "../../api/asset-management";
+
+import { getBuildHistory } from "../../api/build";
+import type { BuildHistoryEntry } from "../../api/build";
+
 import { resolveBooks, resolveProductions } from "./productionProfile";
 
 import "./ProductionStudio.css";
@@ -136,7 +148,7 @@ function overallReadiness(status: ProductionStatus): { label: string; tone: Badg
   const warnings = countWarnings(status);
   if (warnings > 0) {
     return {
-      label: `Ready \u00b7 ${warnings} Warning${warnings === 1 ? "" : "s"}`,
+      label: `Ready · ${warnings} Warning${warnings === 1 ? "" : "s"}`,
       tone: "warning",
     };
   }
@@ -164,15 +176,72 @@ function formatRelativeTime(iso: string): string {
   return `${days}d ago`;
 }
 
+//: v0.99.0 -- "Production Workspace". A voice/artwork target is
+//: "done" iff `status_summary` starts with "Published" -- the exact
+//: prefix v0.93.1's own `status_summary` construction always uses for
+//: that state (see `EligibleTarget.status_summary` in
+//: `numeria_forge.production.parameters`). Reusing that string
+//: instead of adding a new boolean field anywhere -- this is display
+//: bucketing over an existing human-readable field, not a new
+//: completion computation.
+function isPublishedTarget(target: ParameterizedActionTarget): boolean {
+  return target.status_summary.startsWith("Published");
+}
+function isNotStartedTarget(target: ParameterizedActionTarget): boolean {
+  return target.status_summary.startsWith("No take generated yet");
+}
+
+//: v0.99.0 -- a `ProductionAsset`'s raw `.data` dict (see
+//: `fetchProductionAssets()`'s own "raw pass-through" docstring) --
+//: reading `asset_kind`/`state.current` defensively since the
+//: response type is intentionally `Record<string, unknown>[]`, not a
+//: typed model, per `asset_management_service.get_production_assets()`
+//: staying a thin, schema-agnostic passthrough.
+function assetKind(asset: Record<string, unknown>): string {
+  return typeof asset.asset_kind === "string" ? asset.asset_kind : "";
+}
+function assetIsCurrent(asset: Record<string, unknown>): boolean {
+  const state = asset.state;
+  if (state && typeof state === "object" && "current" in state) {
+    return (state as { current?: unknown }).current !== false;
+  }
+  return true;
+}
+
 /**
  * v0.85.0 -- "Production Foundation", extended through v0.86-89
- * (Planning/Jobs/Worker/Handlers), and redesigned in v0.90.0
- * ("Production Mission Control") into the operational cockpit those
- * five releases were building toward: select a Production and
- * immediately see its full status board, its recommended next action
- * with a one-click "Approve and Queue," and the real jobs a worker has
- * processed for it -- rather than three separate, disconnected reads
- * a creator had to piece together themselves.
+ * (Planning/Jobs/Worker/Handlers), redesigned in v0.90.0 ("Production
+ * Mission Control") into an operational cockpit, and again in v0.99.0
+ * ("Production Workspace") per product feedback: "stop adding
+ * standalone pages -- start making Production the center of the
+ * entire Studio." Rather than build a second, parallel page (this
+ * Studio already owned exactly the readiness/plan/jobs machinery the
+ * request described), v0.99.0 extends this component in place:
+ *
+ * - An always-visible header (name, status, %, book, last updated)
+ *   answers "is this Production okay?" with zero clicks.
+ * - Pipeline Cards (Book/Artwork/Voice/Animation/Assets) turn each
+ *   stage's already-resolved state, plus counts pulled from the
+ *   Asset Management Studio (v0.98.0) and Targeted Actions (v0.92.0/
+ *   93.1) endpoints, into an "Open ->"/"Generate ->" card -- existing
+ *   Studios keep owning all editing, this page only links to them.
+ * - A compact Production Graph -- a fixed Production -> Book ->
+ *   Artwork -> Voice -> Animation -> Assets chain, not a data-driven
+ *   traversal, since no existing resolver exposes that shape as a
+ *   real graph (see `_AssetContext`'s own "Story filter" limitation
+ *   in v0.98.0 for the same reasoning).
+ * - A Publishing Readiness panel folds the same four stage states
+ *   together with the Foundation-wide compiler's last recorded
+ *   result (`getBuildHistory(1)`, v0.32.0) -- explicitly labeled
+ *   Foundation-wide, since compilation has never been scoped to one
+ *   Production in this codebase.
+ * - The existing Jobs list (v0.87-90) already *is* a chronological,
+ *   read-only Activity Feed -- kept, not rebuilt.
+ *
+ * Zero new backend code was needed for any of this: every field
+ * traces to an endpoint this Studio (or Asset Management Studio)
+ * already called before v0.99.0. See docs/architecture/
+ * PRODUCTION_WORKSPACE.md for the full field-by-field trace.
  */
 //: v0.92.0 -- "Parameterized Production Actions". The Planning card's
 //: own target-picker mini-section offers exactly the two actions this
@@ -185,8 +254,49 @@ const PARAMETERIZED_ACTIONS: { actionType: string; label: string; parameterName:
   { actionType: "voice.generate", label: "Generate Voice Take", parameterName: "voice_line_id" },
 ];
 
+//: v0.99.0 -- the workspace tab bar. "Characters"/"Assets"/"Book"/
+//: "Voice"/"Animation" from the original request's own mockup are
+//: deliberately NOT tabs here -- they're Pipeline Card links instead
+//: (see the module docstring above): a tab implies inline content,
+//: and rebuilding Character/Book/Voice/Animation editing inside this
+//: page would be exactly the "duplicated business logic" / second
+//: standalone surface the request asked to stop building.
+type WorkspaceTab =
+  | "overview"
+  | "planning"
+  | "activity"
+  | "timeline"
+  | "diagnostics"
+  | "publish"
+  | "settings";
+
+const WORKSPACE_TABS: { id: WorkspaceTab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "planning", label: "Planning" },
+  { id: "activity", label: "Activity" },
+  { id: "timeline", label: "Timeline" },
+  { id: "diagnostics", label: "Diagnostics" },
+  { id: "publish", label: "Publish" },
+  { id: "settings", label: "Settings" },
+];
+
+//: v0.99.0 -- the Production Graph's fixed node sequence. Not derived
+//: from any traversal -- a deliberate, hardcoded chain mirroring
+//: `STAGE_ORDER` plus the two endpoints (Production/Assets) it
+//: doesn't itself cover. Each node's `onOpen` is supplied at render
+//: time (needs `setActiveSection`/`setActiveProductionId`/tab state).
+type GraphNodeId = "production" | "book" | "artwork" | "voice" | "animation" | "assets";
+const GRAPH_NODES: { id: GraphNodeId; label: string }[] = [
+  { id: "production", label: "Production" },
+  { id: "book", label: "Book" },
+  { id: "artwork", label: "Artwork" },
+  { id: "voice", label: "Voice" },
+  { id: "animation", label: "Animation" },
+  { id: "assets", label: "Assets" },
+];
+
 export default function ProductionStudio({ onFocusChange }: ProductionStudioProps) {
-  const { entities } = useStudio();
+  const { entities, activeProductionId, setActiveProductionId, setActiveSection } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
   const [selectedBookId, setSelectedBookId] = useState<string>(() => books[0]?.id ?? "");
@@ -196,6 +306,8 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     [entities, selectedBookId],
   );
   const [selectedProductionId, setSelectedProductionId] = useState<string>("");
+
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
 
   const [creatingName, setCreatingName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -214,18 +326,28 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
 
   const [queueError, setQueueError] = useState<string | null>(null);
 
+  // v0.99.0 -- Pipeline Cards / Asset Summary data. Four independent,
+  // already-existing reads, fetched in parallel whenever the selected
+  // Production changes; each is allowed to fail on its own (a missing
+  // Asset Management Studio response shouldn't blank the whole page).
+  const [dashboard, setDashboard] = useState<ProductionDashboardResponse | null>(null);
+  const [productionAssets, setProductionAssets] = useState<ProductionAssetsResponse | null>(null);
+  const [artworkTargets, setArtworkTargets] = useState<ParameterizedActionTarget[]>([]);
+  const [voiceTargets, setVoiceTargets] = useState<ParameterizedActionTarget[]>([]);
+  const [buildHistory, setBuildHistory] = useState<BuildHistoryEntry[]>([]);
+  const [pipelineDataError, setPipelineDataError] = useState<string | null>(null);
+
   // v0.92.0: the Planning card's parameterized-action mini-section --
   // a producer picks which parameterized action, then which eligible
-  // entity to target, kept entirely separate from the planner-driven
-  // `plan.recommended_actions[0]` flow above (parameterized actions
-  // are never planner-recommended by this release's own design).
+  // entity to target. v0.99.0 -- now derived from `artworkTargets`/
+  // `voiceTargets` above (fetched unconditionally for the Pipeline
+  // Cards) instead of its own separate fetch, so switching the
+  // picker's Action select no longer triggers a network call.
   const [paramActionType, setParamActionType] = useState<string>(
     PARAMETERIZED_ACTIONS[0].actionType,
   );
-  const [paramTargets, setParamTargets] = useState<ParameterizedActionTarget[]>([]);
+  const paramTargets = paramActionType === "voice.generate" ? voiceTargets : artworkTargets;
   const [paramTargetId, setParamTargetId] = useState<string>("");
-  const [loadingParamTargets, setLoadingParamTargets] = useState(false);
-  const [paramTargetsError, setParamTargetsError] = useState<string | null>(null);
   const [paramQueueError, setParamQueueError] = useState<string | null>(null);
 
   // v0.90.0: every listed Production's own status, keyed by id --
@@ -254,6 +376,14 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
   // selected, so the dashboard is never the empty "select a
   // Production" state while a Production is sitting right there in
   // the list looking selected.
+  //
+  // v0.99.0: prefers `activeProductionId` (the cross-Studio "current
+  // Production" context) over the first alphabetical row, so
+  // returning to this page after navigating to Assets/Books/Animation
+  // Studio via a Pipeline Card lands back on the same Production --
+  // the acceptance criterion this release's own spec calls out by
+  // name ("Returning to the Production Workspace preserves the
+  // selected Production context").
   useEffect(() => {
     if (productions.length === 0) {
       if (selectedProductionId !== "") setSelectedProductionId("");
@@ -261,7 +391,12 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     }
     const stillValid = productions.some((production) => production.id === selectedProductionId);
     if (!stillValid) {
-      setSelectedProductionId(productions[0].id);
+      const remembered =
+        activeProductionId &&
+        productions.some((production) => production.id === activeProductionId)
+          ? activeProductionId
+          : null;
+      setSelectedProductionId(remembered ?? productions[0].id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productions]);
@@ -333,23 +468,34 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     }
   }
 
-  async function refreshParamTargets(productionId: string, actionType: string) {
-    setLoadingParamTargets(true);
-    setParamTargetsError(null);
-    try {
-      const result = await listParameterizedActionTargets(productionId, actionType);
-      setParamTargets(result);
-      setParamTargetId((previous) =>
-        result.some((target) => target.id === previous) ? previous : (result[0]?.id ?? ""),
+  // v0.99.0 -- Pipeline Cards / Asset Summary / Publishing Readiness
+  // data, fetched in parallel. Every one of these already existed
+  // before this release; only the "fetch them together and render
+  // them on one page" part is new. Failures are collected into one
+  // banner rather than blanking individual cards -- a card with no
+  // data yet still renders its stage-state half from `status`.
+  async function refreshPipelineData(productionId: string) {
+    setPipelineDataError(null);
+    const results = await Promise.allSettled([
+      fetchProductionDashboard(productionId),
+      fetchProductionAssets(productionId),
+      listParameterizedActionTargets(productionId, "artwork.generate"),
+      listParameterizedActionTargets(productionId, "voice.generate"),
+      getBuildHistory(1),
+    ]);
+    const [dashboardResult, assetsResult, artworkResult, voiceResult, historyResult] = results;
+
+    setDashboard(dashboardResult.status === "fulfilled" ? dashboardResult.value : null);
+    setProductionAssets(assetsResult.status === "fulfilled" ? assetsResult.value : null);
+    setArtworkTargets(artworkResult.status === "fulfilled" ? artworkResult.value : []);
+    setVoiceTargets(voiceResult.status === "fulfilled" ? voiceResult.value : []);
+    setBuildHistory(historyResult.status === "fulfilled" ? historyResult.value : []);
+
+    const failureCount = results.filter((r) => r.status === "rejected").length;
+    if (failureCount > 0) {
+      setPipelineDataError(
+        `${failureCount} of the Pipeline/Asset panels failed to load -- the rest of this page is still accurate.`,
       );
-    } catch (error) {
-      setParamTargetsError(
-        error instanceof Error ? error.message : "Failed to load eligible targets.",
-      );
-      setParamTargets([]);
-      setParamTargetId("");
-    } finally {
-      setLoadingParamTargets(false);
     }
   }
 
@@ -358,6 +504,8 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
       void refreshStatus(selectedProductionId);
       void refreshPlan(selectedProductionId);
       void refreshJobs(selectedProductionId);
+      void refreshPipelineData(selectedProductionId);
+      setActiveProductionId(selectedProductionId);
     } else {
       setStatus(null);
       setStatusError(null);
@@ -365,25 +513,25 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
       setPlanError(null);
       setJobs([]);
       setJobsError(null);
+      setDashboard(null);
+      setProductionAssets(null);
+      setArtworkTargets([]);
+      setVoiceTargets([]);
+      setBuildHistory([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProductionId]);
 
-  // v0.92.0: re-fetch eligible targets whenever the selected
-  // Production or the chosen parameterized action type changes --
-  // never cached across either, so a Book edit that adds/removes an
-  // eligible Artwork/VoiceLine is reflected the next time this picker
-  // is opened.
+  // v0.92.0/v0.99.0: keep the picker's remembered target valid
+  // whenever the underlying target list (now `artworkTargets`/
+  // `voiceTargets`, refreshed by `refreshPipelineData`) or the chosen
+  // action type changes.
   useEffect(() => {
-    if (selectedProductionId) {
-      void refreshParamTargets(selectedProductionId, paramActionType);
-    } else {
-      setParamTargets([]);
-      setParamTargetId("");
-      setParamTargetsError(null);
-    }
+    setParamTargetId((previous) =>
+      paramTargets.some((target) => target.id === previous) ? previous : (paramTargets[0]?.id ?? ""),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedProductionId, paramActionType]);
+  }, [paramActionType, artworkTargets, voiceTargets]);
 
   // v0.90.0: push a Production-shaped focus up to `StudioApplication`
   // whenever the thing the Inspector should show has actually
@@ -489,7 +637,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
         refreshStatus(status.production_id),
         refreshPlan(status.production_id),
         refreshJobs(status.production_id),
-        refreshParamTargets(status.production_id, paramActionType),
+        refreshPipelineData(status.production_id),
       ]);
     } catch (error) {
       setParamQueueError(
@@ -500,15 +648,100 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     }
   }
 
+  // v0.99.0 -- Pipeline Card / Production Graph navigation. Every
+  // "Open ->" hands off to an existing Studio via `setActiveSection`
+  // -- this page never renders another Studio's editing surface
+  // inline. "Generate ->" (Voice) stays on this page: there is no
+  // standalone Voice Studio to link to (voice authoring lives inside
+  // Character Studio's `VoiceAuthoringPanel` with no production-scope
+  // prop, per this release's own research) -- it switches to the
+  // Planning tab and selects the Targeted Actions picker's
+  // voice.generate action instead, which already targets exactly
+  // this Production.
+  function openBookStudio() {
+    setActiveSection("books");
+  }
+  function openAssetsStudio() {
+    if (selectedProductionId) setActiveProductionId(selectedProductionId);
+    setActiveSection("assets");
+  }
+  function openAnimationStudio() {
+    setActiveSection("animation");
+  }
+  function openVoiceGeneration() {
+    setParamActionType("voice.generate");
+    setActiveTab("planning");
+  }
+  function openCharactersStudio() {
+    setActiveSection("characters");
+  }
+
+  function handleGraphNodeOpen(nodeId: GraphNodeId) {
+    if (nodeId === "production") return;
+    if (nodeId === "book") return openBookStudio();
+    if (nodeId === "artwork") return openAssetsStudio();
+    if (nodeId === "voice") return openVoiceGeneration();
+    if (nodeId === "animation") return openAnimationStudio();
+    if (nodeId === "assets") return openAssetsStudio();
+  }
+
+  const bookStage = status?.stages.find((stage) => stage.name === "story") ?? null;
+  const artworkStage = status?.stages.find((stage) => stage.name === "artwork") ?? null;
+  const voiceStage = status?.stages.find((stage) => stage.name === "voice") ?? null;
+  const animationStage = status?.stages.find((stage) => stage.name === "animation") ?? null;
+
+  const voicePublished = voiceTargets.filter(isPublishedTarget).length;
+  const voiceNotStarted = voiceTargets.filter(isNotStartedTarget).length;
+
+  const animationAssets = (productionAssets?.assets ?? []).filter(
+    (asset) => assetIsCurrent(asset) && assetKind(asset) === "reel-export",
+  ).length;
+  const animationReports = (productionAssets?.assets ?? []).filter(
+    (asset) => assetIsCurrent(asset) && assetKind(asset) === "animation-readiness-report",
+  ).length;
+
+  const totalCurrentAssets = (productionAssets?.assets ?? []).filter(assetIsCurrent).length;
+
+  const latestBuild = buildHistory[0] ?? null;
+
+  const publishItems = status
+    ? [
+        { name: "Book", ready: bookStage?.state === "ready", detail: bookStage?.state ?? "unknown" },
+        {
+          name: "Artwork",
+          ready: artworkStage?.state === "ready",
+          detail: artworkStage?.state ?? "unknown",
+        },
+        { name: "Voice", ready: voiceStage?.state === "ready", detail: voiceStage?.state ?? "unknown" },
+        {
+          name: "Animation",
+          ready: animationStage?.state === "ready",
+          detail: animationStage?.state ?? "unknown",
+        },
+        {
+          name: "Compiler (Foundation-wide)",
+          ready: latestBuild?.success ?? null,
+          detail: latestBuild
+            ? latestBuild.success
+              ? `Passing as of last compile (${formatRelativeTime(latestBuild.compiled_at)})`
+              : `Failing -- ${latestBuild.error_count} error(s) as of last compile`
+            : "No compile recorded yet",
+        },
+      ]
+    : [];
+  const publishOverallReady =
+    publishItems.length > 0 && publishItems.every((item) => item.ready === true);
+
   return (
     <div className="numeria-production-studio">
       <header className="numeria-production-studio-header">
         <div>
-          <h1>Production</h1>
+          <h1>Production Workspace</h1>
           <p>
-            Mission control for one Production: its Story/Artwork/
-            Voice/Animation status, the recommended next action, and
-            the jobs a worker has actually processed for it.
+            Open one Production and see everything about it: Story/Artwork/
+            Voice/Animation readiness, the recommended next action, every
+            asset and job, and whether it's ready to publish -- without
+            leaving this page.
           </p>
         </div>
       </header>
@@ -600,28 +833,48 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
 
             {status && (
               <>
-                <Card className="numeria-production-dashboard">
-                  <p className="numeria-production-section-eyebrow">Overview</p>
-                  <div className="numeria-production-dashboard-header">
-                    <div>
-                      <p className="numeria-production-book-line">
-                        Book: {books.find((book) => book.id === status.book_id)?.title ?? status.book_id}
-                      </p>
+                {/* v0.99.0 -- always-visible header: name, status,
+                    percent, book, last updated -- the spec's own
+                    "no navigation required" line, answered before any
+                    tab is even chosen. */}
+                <Card className="numeria-production-header-bar">
+                  <div className="numeria-production-header-bar-top">
+                    <div className="numeria-production-header-bar-title">
                       <h2>{status.name}</h2>
+                      <Badge tone={overallReadiness(status).tone}>
+                        {overallReadiness(status).label}
+                      </Badge>
                     </div>
+                    <div className="numeria-production-header-bar-percent">
+                      {status.overall_percent}%
+                    </div>
+                  </div>
+                  <div className="numeria-production-header-bar-meta">
+                    <span>{books.find((book) => book.id === status.book_id)?.title ?? status.book_id}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Production</span>
+                    {mostRecentJobFirst(jobs)[0] && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          Last updated {formatRelativeTime(mostRecentJobFirst(jobs)[0].updated_at)}
+                        </span>
+                      </>
+                    )}
                     <Button
                       variant="secondary"
+                      className="numeria-production-header-bar-refresh"
                       onClick={() => {
                         void refreshStatus(status.production_id);
                         void refreshPlan(status.production_id);
                         void refreshJobs(status.production_id);
+                        void refreshPipelineData(status.production_id);
                       }}
                       disabled={loadingStatus || loadingPlan || loadingJobs}
                     >
                       Refresh
                     </Button>
                   </div>
-
                   <div className="numeria-production-overall numeria-production-overall-hero">
                     <div className="numeria-production-overall-bar">
                       <div
@@ -629,316 +882,436 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                         style={{ width: `${status.overall_percent}%` }}
                       />
                     </div>
-                    <div className="numeria-production-overall-line">
-                      <span>
-                        Overall: <strong>{status.overall_percent}%</strong>
-                      </span>
-                      <Badge tone={overallReadiness(status).tone}>
-                        {overallReadiness(status).label}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <dl className="numeria-production-stage-summary">
-                    {status.stages.map((stage) => (
-                      <div key={stage.name} className="numeria-production-stage-summary-row">
-                        <dt>{stageLabel(stage.name)}</dt>
-                        <dd>
-                          <Badge tone={stageTone(stage.state)}>
-                            {stageGlyph(stage.state)} {stage.state.replace("_", " ")}
-                          </Badge>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  <div className="numeria-production-quick-stats">
-                    <span>
-                      <strong>{jobs.length}</strong> job{jobs.length === 1 ? "" : "s"}
-                    </span>
-                    <span>
-                      <strong>{countWarnings(status)}</strong> warning
-                      {countWarnings(status) === 1 ? "" : "s"}
-                    </span>
-                    {mostRecentJobFirst(jobs)[0] && (
-                      <span>
-                        Last activity {formatRelativeTime(mostRecentJobFirst(jobs)[0].updated_at)}
-                      </span>
-                    )}
                   </div>
                 </Card>
 
-                <Card className="numeria-production-planning">
-                  <p className="numeria-production-section-eyebrow">Planning</p>
-                  <div className="numeria-production-next-step">
-                    <h3>Recommended Next Step</h3>
-                    {loadingPlan && <StatusMessage tone="info">Calculating plan...</StatusMessage>}
-                    {planError && <StatusMessage tone="danger">{planError}</StatusMessage>}
-                    {plan && plan.recommended_actions.length > 0 && (
-                      <div className="numeria-production-next-step-recommended">
-                        <div>
-                          <strong>{plan.recommended_actions[0].label}</strong>
-                          <p>{plan.recommended_actions[0].reason}</p>
+                {pipelineDataError && (
+                  <StatusMessage tone="warning">{pipelineDataError}</StatusMessage>
+                )}
+
+                <nav className="numeria-production-tabs" aria-label="Production Workspace sections">
+                  {WORKSPACE_TABS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={
+                        activeTab === tab.id
+                          ? "numeria-production-tab is-active"
+                          : "numeria-production-tab"
+                      }
+                      onClick={() => setActiveTab(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </nav>
+
+                {activeTab === "overview" && (
+                  <>
+                    <Card className="numeria-production-dashboard">
+                      <p className="numeria-production-section-eyebrow">Overview</p>
+
+                      <dl className="numeria-production-stage-summary">
+                        {status.stages.map((stage) => (
+                          <div key={stage.name} className="numeria-production-stage-summary-row">
+                            <dt>{stageLabel(stage.name)}</dt>
+                            <dd>
+                              <Badge tone={stageTone(stage.state)}>
+                                {stageGlyph(stage.state)} {stage.state.replace("_", " ")}
+                              </Badge>
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      <div className="numeria-production-quick-stats">
+                        <span>
+                          <strong>{jobs.length}</strong> job{jobs.length === 1 ? "" : "s"}
+                        </span>
+                        <span>
+                          <strong>{countWarnings(status)}</strong> warning
+                          {countWarnings(status) === 1 ? "" : "s"}
+                        </span>
+                        <span>
+                          Publish:{" "}
+                          <Badge tone={publishOverallReady ? "success" : "warning"}>
+                            {publishOverallReady ? "Ready" : "Blocked"}
+                          </Badge>
+                        </span>
+                      </div>
+                    </Card>
+
+                    <Card className="numeria-production-pipeline-cards">
+                      <p className="numeria-production-section-eyebrow">Pipeline</p>
+                      <div className="numeria-production-card-grid">
+                        <div className="numeria-production-stage-card">
+                          <h3>Book</h3>
+                          <Badge tone={stageTone(bookStage?.state ?? "not_started")}>
+                            {stageGlyph(bookStage?.state ?? "not_started")}{" "}
+                            {(bookStage?.state ?? "not_started").replace("_", " ")}
+                          </Badge>
+                          <p className="numeria-production-stage-card-detail">
+                            {bookStage?.diagnostics.length ?? 0} diagnostic
+                            {(bookStage?.diagnostics.length ?? 0) === 1 ? "" : "s"}
+                          </p>
+                          <Button variant="secondary" onClick={openBookStudio}>
+                            Open Book Studio →
+                          </Button>
                         </div>
-                        <Button onClick={handleApproveAndQueue} disabled={busy === "queue"}>
-                          {busy === "queue" ? "Queuing..." : "Approve and Queue"}
+
+                        <div className="numeria-production-stage-card">
+                          <h3>Artwork</h3>
+                          <Badge tone={stageTone(artworkStage?.state ?? "not_started")}>
+                            {stageGlyph(artworkStage?.state ?? "not_started")}{" "}
+                            {(artworkStage?.state ?? "not_started").replace("_", " ")}
+                          </Badge>
+                          <p className="numeria-production-stage-card-detail">
+                            {dashboard
+                              ? `${dashboard.published_assets} Published`
+                              : `${artworkTargets.filter(isPublishedTarget).length} Published`}
+                          </p>
+                          <p className="numeria-production-stage-card-detail">
+                            {dashboard
+                              ? `${dashboard.missing[0]?.missing_count ?? 0} Missing`
+                              : `${artworkTargets.filter(isNotStartedTarget).length} Missing`}
+                          </p>
+                          <Button variant="secondary" onClick={openAssetsStudio}>
+                            Open Assets Studio →
+                          </Button>
+                        </div>
+
+                        <div className="numeria-production-stage-card">
+                          <h3>Voice</h3>
+                          <Badge tone={stageTone(voiceStage?.state ?? "not_started")}>
+                            {stageGlyph(voiceStage?.state ?? "not_started")}{" "}
+                            {(voiceStage?.state ?? "not_started").replace("_", " ")}
+                          </Badge>
+                          <p className="numeria-production-stage-card-detail">
+                            {voicePublished} Published
+                          </p>
+                          <p className="numeria-production-stage-card-detail">
+                            {voiceNotStarted} Missing
+                          </p>
+                          <Button variant="secondary" onClick={openVoiceGeneration}>
+                            Generate →
+                          </Button>
+                        </div>
+
+                        <div className="numeria-production-stage-card">
+                          <h3>Animation</h3>
+                          <Badge tone={stageTone(animationStage?.state ?? "not_started")}>
+                            {stageGlyph(animationStage?.state ?? "not_started")}{" "}
+                            {(animationStage?.state ?? "not_started").replace("_", " ")}
+                          </Badge>
+                          <p className="numeria-production-stage-card-detail">
+                            {animationAssets} reel export{animationAssets === 1 ? "" : "s"}
+                          </p>
+                          <p className="numeria-production-stage-card-detail">
+                            {animationReports} readiness report{animationReports === 1 ? "" : "s"}
+                          </p>
+                          <Button variant="secondary" onClick={openAnimationStudio}>
+                            Open Animation Studio →
+                          </Button>
+                        </div>
+
+                        <div className="numeria-production-stage-card">
+                          <h3>Assets</h3>
+                          <p className="numeria-production-stage-card-detail">
+                            {totalCurrentAssets} total governed asset
+                            {totalCurrentAssets === 1 ? "" : "s"}
+                          </p>
+                          <p className="numeria-production-stage-card-detail">
+                            reel exports, animation reports, artwork &amp; voice
+                            takes
+                          </p>
+                          <Button variant="secondary" onClick={openAssetsStudio}>
+                            Open Assets Studio →
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+
+                    <Card className="numeria-production-graph-card">
+                      <p className="numeria-production-section-eyebrow">Production Graph</p>
+                      <p className="numeria-production-hint">
+                        A fixed dependency chain, not a data-driven traversal --
+                        click any node to open where that stage is actually
+                        edited.
+                      </p>
+                      <div className="numeria-production-graph">
+                        {GRAPH_NODES.map((node, index) => (
+                          <div key={node.id} className="numeria-production-graph-item">
+                            <button
+                              type="button"
+                              className={
+                                node.id === "production"
+                                  ? "numeria-production-graph-node is-current"
+                                  : "numeria-production-graph-node"
+                              }
+                              onClick={() => handleGraphNodeOpen(node.id)}
+                              disabled={node.id === "production"}
+                            >
+                              {node.label}
+                            </button>
+                            {index < GRAPH_NODES.length - 1 && (
+                              <span className="numeria-production-graph-connector" aria-hidden="true">
+                                →
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <Button variant="secondary" onClick={openCharactersStudio}>
+                        Open Character Studio →
+                      </Button>
+                    </Card>
+                  </>
+                )}
+
+                {activeTab === "planning" && (
+                  <Card className="numeria-production-planning">
+                    <p className="numeria-production-section-eyebrow">Planning</p>
+                    <div className="numeria-production-next-step">
+                      <h3>Recommended Next Step</h3>
+                      {loadingPlan && <StatusMessage tone="info">Calculating plan...</StatusMessage>}
+                      {planError && <StatusMessage tone="danger">{planError}</StatusMessage>}
+                      {plan && plan.recommended_actions.length > 0 && (
+                        <div className="numeria-production-next-step-recommended">
+                          <div>
+                            <strong>{plan.recommended_actions[0].label}</strong>
+                            <p>{plan.recommended_actions[0].reason}</p>
+                          </div>
+                          <Button onClick={handleApproveAndQueue} disabled={busy === "queue"}>
+                            {busy === "queue" ? "Queuing..." : "Approve and Queue"}
+                          </Button>
+                        </div>
+                      )}
+                      {queueError && <StatusMessage tone="danger">{queueError}</StatusMessage>}
+                      {plan && plan.recommended_actions.length === 0 && (
+                        <StatusMessage tone="success">
+                          Nothing outstanding -- fully ready.
+                        </StatusMessage>
+                      )}
+                      {plan && (plan.available_actions.length > 0 || plan.blocked_actions.length > 0) && (
+                        <div className="numeria-production-next-step-lists">
+                          {plan.available_actions.length > 0 && (
+                            <ul className="numeria-production-action-list is-available">
+                              {plan.available_actions.map((action) => (
+                                <li key={action.id}>{action.label}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {plan.blocked_actions.length > 0 && (
+                            <ul className="numeria-production-action-list is-blocked">
+                              {plan.blocked_actions.map((action) => (
+                                <li key={action.id}>
+                                  {action.label} -- {action.reason}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="numeria-production-param-action">
+                      <h3>Targeted Actions</h3>
+                      <div className="numeria-production-param-action-controls">
+                        <label className="numeria-production-param-action-field">
+                          <span className="numeria-production-param-action-field-label">
+                            Action
+                          </span>
+                          <select
+                            value={paramActionType}
+                            onChange={(event) => setParamActionType(event.target.value)}
+                          >
+                            {PARAMETERIZED_ACTIONS.map((action) => (
+                              <option key={action.actionType} value={action.actionType}>
+                                {action.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="numeria-production-param-action-field">
+                          <span className="numeria-production-param-action-field-label">
+                            Target
+                          </span>
+                          <select
+                            value={paramTargetId}
+                            onChange={(event) => setParamTargetId(event.target.value)}
+                            disabled={paramTargets.length === 0}
+                          >
+                            {paramTargets.length === 0 && <option value="">No eligible targets</option>}
+                            {paramTargets.map((target) => (
+                              <option key={target.id} value={target.id}>
+                                {target.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <Button
+                          onClick={handleQueueParameterizedAction}
+                          disabled={busy === "param-queue" || !paramTargetId}
+                        >
+                          {busy === "param-queue" ? "Queuing..." : "Approve and Queue"}
                         </Button>
                       </div>
-                    )}
-                    {queueError && <StatusMessage tone="danger">{queueError}</StatusMessage>}
-                    {plan && plan.recommended_actions.length === 0 && (
-                      <StatusMessage tone="success">
-                        Nothing outstanding -- fully ready.
-                      </StatusMessage>
-                    )}
-                    {plan && (plan.available_actions.length > 0 || plan.blocked_actions.length > 0) && (
-                      <div className="numeria-production-next-step-lists">
-                        {plan.available_actions.length > 0 && (
-                          <ul className="numeria-production-action-list is-available">
-                            {plan.available_actions.map((action) => (
-                              <li key={action.id}>{action.label}</li>
-                            ))}
-                          </ul>
+                      {paramTargetId &&
+                        paramTargets.find((target) => target.id === paramTargetId) && (
+                          <p className="numeria-production-param-action-target-status">
+                            Current status:{" "}
+                            {paramTargets.find((target) => target.id === paramTargetId)!.status_summary}
+                          </p>
                         )}
-                        {plan.blocked_actions.length > 0 && (
-                          <ul className="numeria-production-action-list is-blocked">
-                            {plan.blocked_actions.map((action) => (
-                              <li key={action.id}>
-                                {action.label} -- {action.reason}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* v0.92.0 -- "Parameterized Production Actions": a
-                      second, separate mini-section -- never folded
-                      into the planner-driven recommendation above,
-                      since a parameterized action is never
-                      plan-recommended by this release's own design.
-                      The producer picks the action, then the exact
-                      target; the UI stays deterministic -- it only
-                      ever lists entities the backend already confirmed
-                      eligible.
-
-                      v0.93.1 renamed this section from "Generate
-                      Artwork or Voice Take" to "Targeted Actions" --
-                      the old name named today's two actions instead
-                      of the pattern, so it would have needed renaming
-                      again the moment animation.generate or a
-                      publish.take action is registered. The two
-                      selects also gained real visible "Action"/
-                      "Target" labels (previously aria-label only),
-                      and the selected target's current take state
-                      (Published / Approved, not yet published / N
-                      draft takes / No take generated yet) now renders
-                      under the controls -- a producer can see what
-                      they're about to regenerate before they queue
-                      another take, rather than discovering it only
-                      after the fact in Job History. */}
-                  <div className="numeria-production-param-action">
-                    <h3>Targeted Actions</h3>
-                    <div className="numeria-production-param-action-controls">
-                      <label className="numeria-production-param-action-field">
-                        <span className="numeria-production-param-action-field-label">
-                          Action
-                        </span>
-                        <select
-                          value={paramActionType}
-                          onChange={(event) => setParamActionType(event.target.value)}
-                        >
-                          {PARAMETERIZED_ACTIONS.map((action) => (
-                            <option key={action.actionType} value={action.actionType}>
-                              {action.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="numeria-production-param-action-field">
-                        <span className="numeria-production-param-action-field-label">
-                          Target
-                        </span>
-                        <select
-                          value={paramTargetId}
-                          onChange={(event) => setParamTargetId(event.target.value)}
-                          disabled={loadingParamTargets || paramTargets.length === 0}
-                        >
-                          {paramTargets.length === 0 && <option value="">No eligible targets</option>}
-                          {paramTargets.map((target) => (
-                            <option key={target.id} value={target.id}>
-                              {target.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <Button
-                        onClick={handleQueueParameterizedAction}
-                        disabled={busy === "param-queue" || !paramTargetId}
-                      >
-                        {busy === "param-queue" ? "Queuing..." : "Approve and Queue"}
-                      </Button>
-                    </div>
-                    {!loadingParamTargets &&
-                      !paramTargetsError &&
-                      paramTargetId &&
-                      paramTargets.find((target) => target.id === paramTargetId) && (
-                        <p className="numeria-production-param-action-target-status">
-                          Current status:{" "}
-                          {paramTargets.find((target) => target.id === paramTargetId)!.status_summary}
-                        </p>
+                      {paramTargets.length === 0 && (
+                        <StatusMessage tone="info">
+                          No entity is currently eligible for this action -- it must belong to
+                          this Production's own Book.
+                        </StatusMessage>
                       )}
-                    {loadingParamTargets && (
-                      <StatusMessage tone="info">Loading eligible targets...</StatusMessage>
-                    )}
-                    {paramTargetsError && (
-                      <StatusMessage tone="danger">{paramTargetsError}</StatusMessage>
-                    )}
-                    {!loadingParamTargets && !paramTargetsError && paramTargets.length === 0 && (
+                      {paramQueueError && (
+                        <StatusMessage tone="danger">{paramQueueError}</StatusMessage>
+                      )}
+                    </div>
+                  </Card>
+                )}
+
+                {activeTab === "activity" && (
+                  <Card className="numeria-production-jobs">
+                    <p className="numeria-production-section-eyebrow">Activity</p>
+                    <div className="numeria-production-dashboard-header">
+                      <h2>Activity Feed</h2>
+                    </div>
+                    <p className="numeria-production-hint">
+                      Every job a worker has claimed and processed for this
+                      Production (v0.87-89: Jobs, Worker, Handlers), most
+                      recent first. Read-only.
+                    </p>
+
+                    {loadingJobs && <StatusMessage tone="info">Loading jobs...</StatusMessage>}
+                    {jobsError && <StatusMessage tone="danger">{jobsError}</StatusMessage>}
+
+                    {!loadingJobs && jobs.length === 0 && (
                       <StatusMessage tone="info">
-                        No entity is currently eligible for this action -- it must belong to
-                        this Production's own Book.
+                        No activity recorded yet -- approve the recommended
+                        action on the Planning tab to queue the first one.
                       </StatusMessage>
                     )}
-                    {paramQueueError && (
-                      <StatusMessage tone="danger">{paramQueueError}</StatusMessage>
-                    )}
-                  </div>
-                </Card>
 
-                <Card className="numeria-production-jobs">
-                  <p className="numeria-production-section-eyebrow">Execution</p>
-                  <div className="numeria-production-dashboard-header">
-                    <h2>Jobs</h2>
-                  </div>
-                  <p className="numeria-production-hint">
-                    Approved production work, claimed and processed by
-                    the worker (v0.87-89: Jobs, Worker, Handlers).
-                  </p>
-
-                  {loadingJobs && <StatusMessage tone="info">Loading jobs...</StatusMessage>}
-                  {jobsError && <StatusMessage tone="danger">{jobsError}</StatusMessage>}
-
-                  {!loadingJobs && jobs.length === 0 && (
-                    <StatusMessage tone="info">
-                      No jobs recorded yet -- approve the recommended
-                      action above to queue the first one.
-                    </StatusMessage>
-                  )}
-
-                  {jobs.length > 0 && (
-                    <ul className="numeria-production-job-list">
-                      {mostRecentJobFirst(jobs).map((job) => {
-                        const latestAttempt = job.attempts[job.attempts.length - 1];
-                        return (
-                          <li key={job.job_id} className="numeria-production-job-row">
-                            <div className="numeria-production-job-row-main">
-                              <Badge tone={JOB_STATUS_TONE[job.status] ?? "neutral"}>
-                                {jobStatusGlyph(job.status)} {job.status}
-                              </Badge>
-                              <span className="numeria-production-job-label">
-                                {job.action_label}
-                              </span>
-                            </div>
-                            {latestAttempt?.result?.message && (
-                              <p className="numeria-production-job-message">
-                                {latestAttempt.result.message}
-                              </p>
-                            )}
-                            {latestAttempt?.result?.artifact_paths &&
-                              latestAttempt.result.artifact_paths.length > 0 && (
-                                <p className="numeria-production-job-artifact">
-                                  Artifact: {latestAttempt.result.artifact_paths[0]}
+                    {jobs.length > 0 && (
+                      <ul className="numeria-production-job-list">
+                        {mostRecentJobFirst(jobs).map((job) => {
+                          const latestAttempt = job.attempts[job.attempts.length - 1];
+                          const touchedIds = [
+                            ...(latestAttempt?.result?.created_entity_ids ?? []),
+                            ...(latestAttempt?.result?.changed_entity_ids ?? []),
+                          ];
+                          return (
+                            <li key={job.job_id} className="numeria-production-job-row">
+                              <div className="numeria-production-job-row-main">
+                                <Badge tone={JOB_STATUS_TONE[job.status] ?? "neutral"}>
+                                  {jobStatusGlyph(job.status)} {job.status}
+                                </Badge>
+                                <span className="numeria-production-job-label">
+                                  {job.action_label}
+                                </span>
+                                <span className="numeria-production-job-time">
+                                  {formatRelativeTime(job.updated_at)}
+                                </span>
+                              </div>
+                              {latestAttempt?.result?.message && (
+                                <p className="numeria-production-job-message">
+                                  {latestAttempt.result.message}
                                 </p>
                               )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </Card>
+                              {touchedIds.length > 0 && (
+                                <p className="numeria-production-job-entities">
+                                  {touchedIds.join(", ")}
+                                </p>
+                              )}
+                              {latestAttempt?.result?.artifact_paths &&
+                                latestAttempt.result.artifact_paths.length > 0 && (
+                                  <p className="numeria-production-job-artifact">
+                                    Artifact: {latestAttempt.result.artifact_paths[0]}
+                                  </p>
+                                )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </Card>
+                )}
 
-                <Card className="numeria-production-timeline">
-                  <h2>Timeline</h2>
-                  <p className="numeria-production-hint">
-                    Deterministic dependency order -- Story feeds Artwork
-                    and Voice, all three feed Animation. No AI planning.
-                  </p>
+                {activeTab === "timeline" && (
+                  <Card className="numeria-production-timeline">
+                    <h2>Readiness Timeline</h2>
+                    <p className="numeria-production-hint">
+                      Deterministic dependency order -- Story feeds Artwork
+                      and Voice, all three feed Animation, all four feed
+                      Publish. No AI planning.
+                    </p>
 
-                  <div className="numeria-production-pipeline">
-                    {status.stages.map((stage, index) => (
-                      <div key={stage.name} className="numeria-production-pipeline-item">
-                        <div
-                          className={`numeria-production-pipeline-node is-${stage.state}`}
-                        >
-                          <span className="numeria-production-pipeline-glyph">
-                            {stageGlyph(stage.state)}
-                          </span>
-                          <span className="numeria-production-pipeline-label">
-                            {stageLabel(stage.name)}
-                          </span>
-                        </div>
-                        {index < status.stages.length - 1 && (
+                    <div className="numeria-production-pipeline">
+                      {status.stages.map((stage) => (
+                        <div key={stage.name} className="numeria-production-pipeline-item">
+                          <div
+                            className={`numeria-production-pipeline-node is-${stage.state}`}
+                          >
+                            <span className="numeria-production-pipeline-glyph">
+                              {stageGlyph(stage.state)}
+                            </span>
+                            <span className="numeria-production-pipeline-label">
+                              {stageLabel(stage.name)}
+                            </span>
+                          </div>
                           <div
                             className="numeria-production-pipeline-connector"
                             aria-hidden="true"
                           >
                             <span />
                           </div>
-                        )}
+                        </div>
+                      ))}
+                      <div className="numeria-production-pipeline-item">
+                        <div
+                          className={`numeria-production-pipeline-node is-${publishOverallReady ? "ready" : "not_started"}`}
+                        >
+                          <span className="numeria-production-pipeline-glyph">
+                            {publishOverallReady ? "✓" : "□"}
+                          </span>
+                          <span className="numeria-production-pipeline-label">Publish</span>
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </Card>
-
-                <Card className="numeria-production-diagnostics-panel">
-                  <p className="numeria-production-section-eyebrow">Diagnostics</p>
-                  <h2>Diagnostics</h2>
-                  <p className="numeria-production-hint">
-                    Every finding the four stage pipelines and the
-                    Production's own graph wiring have reported, grouped
-                    by where it came from -- info, warning, and error
-                    verbatim from the underlying pipeline (Book
-                    Composition, the voice pipeline, Animation Studio).
-                  </p>
-
-                  {status.graph_diagnostics.length === 0 &&
-                    status.stages.every((stage) => stage.diagnostics.length === 0) && (
-                      <StatusMessage tone="success">
-                        No diagnostics -- fully clean.
-                      </StatusMessage>
-                    )}
-
-                  {status.graph_diagnostics.length > 0 && (
-                    <div className="numeria-production-diagnostics-group">
-                      <h3>Production</h3>
-                      <ul className="numeria-production-diagnostics">
-                        {status.graph_diagnostics.map((diagnostic, index) => (
-                          <li key={index}>
-                            <Badge tone={diagnosticTone(diagnostic.severity)}>
-                              {diagnostic.severity}
-                            </Badge>{" "}
-                            {diagnostic.code}: {diagnostic.message}
-                          </li>
-                        ))}
-                      </ul>
                     </div>
-                  )}
+                  </Card>
+                )}
 
-                  {status.stages
-                    .filter((stage) => stage.diagnostics.length > 0)
-                    .map((stage) => (
-                      <div key={stage.name} className="numeria-production-diagnostics-group">
-                        <h3>
-                          <Badge tone={stageTone(stage.state)}>
-                            {stageGlyph(stage.state)}
-                          </Badge>{" "}
-                          {stageLabel(stage.name)}
-                        </h3>
+                {activeTab === "diagnostics" && (
+                  <Card className="numeria-production-diagnostics-panel">
+                    <p className="numeria-production-section-eyebrow">Diagnostics</p>
+                    <h2>Diagnostics</h2>
+                    <p className="numeria-production-hint">
+                      Every finding the four stage pipelines and the
+                      Production's own graph wiring have reported, grouped
+                      by where it came from -- info, warning, and error
+                      verbatim from the underlying pipeline (Book
+                      Composition, the voice pipeline, Animation Studio).
+                    </p>
+
+                    {status.graph_diagnostics.length === 0 &&
+                      status.stages.every((stage) => stage.diagnostics.length === 0) && (
+                        <StatusMessage tone="success">
+                          No diagnostics -- fully clean.
+                        </StatusMessage>
+                      )}
+
+                    {status.graph_diagnostics.length > 0 && (
+                      <div className="numeria-production-diagnostics-group">
+                        <h3>Production</h3>
                         <ul className="numeria-production-diagnostics">
-                          {stage.diagnostics.map((diagnostic, diagIndex) => (
-                            <li key={diagIndex}>
+                          {status.graph_diagnostics.map((diagnostic, index) => (
+                            <li key={index}>
                               <Badge tone={diagnosticTone(diagnostic.severity)}>
                                 {diagnostic.severity}
                               </Badge>{" "}
@@ -947,8 +1320,89 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                           ))}
                         </ul>
                       </div>
-                    ))}
-                </Card>
+                    )}
+
+                    {status.stages
+                      .filter((stage) => stage.diagnostics.length > 0)
+                      .map((stage) => (
+                        <div key={stage.name} className="numeria-production-diagnostics-group">
+                          <h3>
+                            <Badge tone={stageTone(stage.state)}>
+                              {stageGlyph(stage.state)}
+                            </Badge>{" "}
+                            {stageLabel(stage.name)}
+                          </h3>
+                          <ul className="numeria-production-diagnostics">
+                            {stage.diagnostics.map((diagnostic, diagIndex) => (
+                              <li key={diagIndex}>
+                                <Badge tone={diagnosticTone(diagnostic.severity)}>
+                                  {diagnostic.severity}
+                                </Badge>{" "}
+                                {diagnostic.code}: {diagnostic.message}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                  </Card>
+                )}
+
+                {activeTab === "publish" && (
+                  <Card className="numeria-production-publish">
+                    <p className="numeria-production-section-eyebrow">Publish</p>
+                    <div className="numeria-production-publish-header">
+                      <h2>Ready to Publish</h2>
+                      <Badge tone={publishOverallReady ? "success" : "warning"}>
+                        Overall: {publishOverallReady ? "Ready" : "Blocked"}
+                      </Badge>
+                    </div>
+                    <p className="numeria-production-hint">
+                      Derived from the same four stage states above, plus the
+                      Foundation-wide compiler's last recorded result --
+                      nothing here is computed independently.
+                    </p>
+                    <ul className="numeria-production-publish-list">
+                      {publishItems.map((item) => (
+                        <li key={item.name} className="numeria-production-publish-item">
+                          <Badge tone={item.ready === true ? "success" : item.ready === false ? "danger" : "neutral"}>
+                            {item.ready === true ? "✓" : item.ready === false ? "✕" : "?"}
+                          </Badge>
+                          <span className="numeria-production-publish-item-name">{item.name}</span>
+                          <span className="numeria-production-publish-item-detail">{item.detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                )}
+
+                {activeTab === "settings" && (
+                  <Card className="numeria-production-settings">
+                    <p className="numeria-production-section-eyebrow">Settings</p>
+                    <dl className="numeria-production-settings-list">
+                      <div className="numeria-production-settings-row">
+                        <dt>Production ID</dt>
+                        <dd>{status.production_id}</dd>
+                      </div>
+                      <div className="numeria-production-settings-row">
+                        <dt>Name</dt>
+                        <dd>{status.name}</dd>
+                      </div>
+                      <div className="numeria-production-settings-row">
+                        <dt>Book</dt>
+                        <dd>
+                          {books.find((book) => book.id === status.book_id)?.title ?? status.book_id}
+                          {" "}
+                          ({status.book_id})
+                        </dd>
+                      </div>
+                    </dl>
+                    <StatusMessage tone="info">
+                      Renaming and configuration aren't supported in Studio
+                      yet -- edit <code>knowledge/**/entity.yaml</code>{" "}
+                      directly, then use "Refresh Canon" in the header.
+                    </StatusMessage>
+                  </Card>
+                )}
               </>
             )}
           </div>

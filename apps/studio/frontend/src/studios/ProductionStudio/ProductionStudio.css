@@ -642,3 +642,254 @@
   align-items: center;
   gap: var(--numeria-space-2);
 }
+
+/* v0.99.0 -- "Production Workspace". New classes only: the header
+   bar, tab system, Pipeline Cards, Production Graph, Publish
+   checklist, and Settings panel this release adds on top of the
+   existing Overview/Planning/Activity/Timeline/Diagnostics cards
+   (whose CSS classes above are unchanged and reused as-is). */
+
+.numeria-production-header-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-header-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.numeria-production-header-bar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-header-bar-title h2 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+}
+
+.numeria-production-header-bar-percent {
+  color: var(--numeria-canon-blue);
+  font-size: var(--numeria-font-size-lg);
+  font-weight: 900;
+}
+
+.numeria-production-header-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.numeria-production-header-bar-refresh {
+  margin-left: auto;
+}
+
+.numeria-production-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-1);
+  border-bottom: 1px solid var(--numeria-border);
+  padding-bottom: 1px;
+}
+
+.numeria-production-tab {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition: color var(--numeria-motion-duration-md),
+    border-color var(--numeria-motion-duration-md);
+}
+
+.numeria-production-tab:hover {
+  color: var(--numeria-text-primary);
+}
+
+.numeria-production-tab.is-active {
+  color: var(--numeria-canon-blue);
+  border-bottom-color: var(--numeria-canon-blue);
+}
+
+.numeria-production-pipeline-cards .numeria-production-section-eyebrow,
+.numeria-production-graph-card .numeria-production-section-eyebrow,
+.numeria-production-publish .numeria-production-section-eyebrow,
+.numeria-production-settings .numeria-production-section-eyebrow {
+  margin-bottom: var(--numeria-space-2);
+}
+
+.numeria-production-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.numeria-production-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--numeria-space-1);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+}
+
+.numeria-production-stage-card h3 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-stage-card-detail {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.numeria-production-stage-card button {
+  margin-top: auto;
+}
+
+.numeria-production-graph-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.numeria-production-graph {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-1);
+}
+
+.numeria-production-graph-item {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-1);
+}
+
+.numeria-production-graph-node {
+  padding: var(--numeria-space-1) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-sm);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.numeria-production-graph-node:hover:not(:disabled) {
+  border-color: var(--numeria-canon-blue);
+  color: var(--numeria-canon-blue);
+}
+
+.numeria-production-graph-node:disabled {
+  cursor: default;
+}
+
+.numeria-production-graph-node.is-current {
+  border-color: var(--numeria-canon-blue);
+  color: var(--numeria-canon-blue);
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.numeria-production-graph-connector {
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-publish-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+}
+
+.numeria-production-publish-header h2 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+}
+
+.numeria-production-publish-list {
+  list-style: none;
+  margin: var(--numeria-space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-1);
+}
+
+.numeria-production-publish-item {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) 0;
+  border-bottom: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-publish-item-name {
+  color: var(--numeria-text-primary);
+  font-weight: 700;
+  min-width: 160px;
+}
+
+.numeria-production-publish-item-detail {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.numeria-production-settings-list {
+  margin: 0 0 var(--numeria-space-3);
+}
+
+.numeria-production-settings-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) 0;
+  border-bottom: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.numeria-production-settings-row dt {
+  color: var(--numeria-text-muted);
+}
+
+.numeria-production-settings-row dd {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-weight: 700;
+  text-align: right;
+  word-break: break-word;
+  max-width: 60%;
+}
+
+.numeria-production-job-time {
+  margin-left: auto;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-family: var(--numeria-font-mono);
+}
+
+.numeria-production-job-entities {
+  margin: var(--numeria-space-1) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-family: var(--numeria-font-mono);
+  word-break: break-word;
+}

@@ -101,6 +101,18 @@ interface StudioContextValue {
   activeProjectId: string | null;
   setActiveProjectId: (projectId: string | null) => void;
 
+  // v0.99.0 -- "Production Workspace". Mirrors `activeWorkspaceId`/
+  // `activeProjectId` exactly: localStorage-persisted UI state, not
+  // Canon persistence, so (a) the Production Studio's own selection
+  // survives a page refresh, and (b) other Studios (Asset Management
+  // Studio, so far) can read "which Production is the user currently
+  // working in" to pre-filter themselves without Production Studio
+  // having to pass anything through `StudioRouter`'s props. No hash
+  // routing (unlike `activeProjectId`) -- Production doesn't have a
+  // dedicated deep-linkable URL shape yet.
+  activeProductionId: string | null;
+  setActiveProductionId: (productionId: string | null) => void;
+
   neighborData: EntityNeighbors | null;
   neighborsLoading: boolean;
   neighborsError: string;
@@ -308,6 +320,8 @@ export function StudioProvider({
     "numeria-studio.activeWorkspaceId";
   const ACTIVE_PROJECT_STORAGE_KEY =
     "numeria-studio.activeProjectId";
+  const ACTIVE_PRODUCTION_STORAGE_KEY =
+    "numeria-studio.activeProductionId";
 
   const [
     activeWorkspaceId,
@@ -340,6 +354,22 @@ export function StudioProvider({
       return (
         window.localStorage.getItem(
           ACTIVE_PROJECT_STORAGE_KEY,
+        ) || null
+      );
+    } catch {
+      return null;
+    }
+  });
+
+  // v0.99.0 -- "Production Workspace".
+  const [
+    activeProductionId,
+    setActiveProductionIdState,
+  ] = useState<string | null>(() => {
+    try {
+      return (
+        window.localStorage.getItem(
+          ACTIVE_PRODUCTION_STORAGE_KEY,
         ) || null
       );
     } catch {
@@ -420,6 +450,30 @@ export function StudioProvider({
       }
     },
     [activeSection],
+  );
+
+  // v0.99.0 -- "Production Workspace". Same shape as
+  // `setActiveWorkspaceId` -- no hash mirroring.
+  const setActiveProductionId = useCallback(
+    (productionId: string | null) => {
+      setActiveProductionIdState(productionId);
+
+      try {
+        if (productionId) {
+          window.localStorage.setItem(
+            ACTIVE_PRODUCTION_STORAGE_KEY,
+            productionId,
+          );
+        } else {
+          window.localStorage.removeItem(
+            ACTIVE_PRODUCTION_STORAGE_KEY,
+          );
+        }
+      } catch {
+        // See setActiveWorkspaceId's comment above.
+      }
+    },
+    [],
   );
 
   const refreshNeighbors =
@@ -624,6 +678,8 @@ export function StudioProvider({
       setActiveWorkspaceId,
       activeProjectId,
       setActiveProjectId,
+      activeProductionId,
+      setActiveProductionId,
 
       neighborData,
       neighborsLoading,
@@ -658,6 +714,8 @@ export function StudioProvider({
       setActiveWorkspaceId,
       activeProjectId,
       setActiveProjectId,
+      activeProductionId,
+      setActiveProductionId,
       neighborData,
       neighborsLoading,
       neighborsError,

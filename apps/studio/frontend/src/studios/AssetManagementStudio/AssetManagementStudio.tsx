@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./AssetManagementStudio.css";
 
 import { mediaUrl } from "../../api/media";
+import { useStudio } from "../../hooks";
 import {
   fetchArtworkTakes,
   fetchArtworkTake,
@@ -54,7 +55,18 @@ export function AssetManagementStudio() {
   const [listError, setListError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  // v0.99.0 -- if the user arrived here via a Production Workspace
+  // Pipeline Card ("Open Assets Studio ->"), `activeProductionId`
+  // (StudioContext, mirrors `activeWorkspaceId`/`activeProjectId`)
+  // already names the Production they were looking at -- seed the
+  // existing `production_id` filter with it instead of opening on an
+  // unfiltered "everything" view. Purely an initial value: the user
+  // can still clear/change the filter afterward like any other.
+  const { activeProductionId } = useStudio();
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...EMPTY_FILTERS,
+    production_id: activeProductionId ?? "",
+  }));
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<AssetDetail | null>(null);
