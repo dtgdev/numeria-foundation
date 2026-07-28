@@ -51,15 +51,26 @@ def _knowledge_root(path: Path | None) -> Path:
     return resolve_knowledge_root(target)
 
 
-def _provider():
-    from numeria_forge.artwork.providers import DeterministicRenderProvider
+def _provider(knowledge_root: Path):
+    # v0.96.0 ("Creative Generation Provider Framework") added the
+    # registry this now resolves through; v0.97.0 ("OpenAI Artwork
+    # Provider") is the first release where that resolution can
+    # actually differ from the placeholder -- `forge generation
+    # provider set artwork openai-artwork` (backed by an
+    # `OPENAI_API_KEY` in the environment) is what changes this
+    # command's behavior, not a CLI flag here. Still no `--provider`
+    # flag on this command by design: `ArtworkProvider` stays
+    # provider-agnostic, and *which* provider runs is a deployment
+    # config choice (`numeria.yaml`), not a per-invocation one --
+    # mirrors how `_artwork_generate_handler()` resolves its own
+    # provider.
+    from numeria_forge.generation.config import load_generation_config
+    from numeria_forge.generation.defaults import default_registry
+    from numeria_forge.generation.provider import DOMAIN_ARTWORK
 
-    # v1 has exactly one provider, so there is no `--provider` flag yet
-    # -- `ArtworkProvider` (which every take's `generation.provider_id`
-    # is recorded against) is provider-agnostic specifically so a real
-    # cloud adapter can be added here later without changing any of
-    # the commands below.
-    return DeterministicRenderProvider()
+    generation_config = load_generation_config(knowledge_root.parent)
+    provider = default_registry().get_default(DOMAIN_ARTWORK, config=generation_config)
+    return provider.legacy_artwork_provider
 
 
 def _take_dict(take) -> dict:
@@ -122,7 +133,7 @@ def generate_command(
         result = pipeline.generate_take(
             knowledge_root=knowledge_root,
             artwork_id=artwork_id,
-            provider=_provider(),
+            provider=_provider(knowledge_root),
         )
     except pipeline.ArtworkPipelineError as error:
         console.print(f"[bold red]Error:[/bold red] {error}")

@@ -19,7 +19,8 @@ on the resulting record say so.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from numeria_forge.artwork.prompt import ArtworkPrompt
 
@@ -29,12 +30,24 @@ class GeneratedImage:
     """The raw result of one `ArtworkProvider.generate()` call --
     everything `pipeline.generate_take()` needs to write the take's
     image file and validate/describe it, before any Canon entity
-    exists yet."""
+    exists yet.
+
+    `metadata` (v0.97.0 -- "OpenAI Artwork Provider") is empty for
+    every provider before this release and stays empty for
+    `DeterministicRenderProvider` -- it exists so a real, nondeterministic
+    remote provider can hand back the audit provenance a byte-identical
+    local renderer never needed (model id, external request id, output/
+    prompt checksums, request parameters, ...). `pipeline.generate_take()`
+    folds this into the take's `generation.provider_metadata` block only
+    when non-empty, so every take generated before this release --
+    and every placeholder-provider take generated after it -- is
+    byte-for-byte unaffected."""
 
     image_bytes: bytes
     format: str
     width: int
     height: int
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class ArtworkProvider(ABC):
