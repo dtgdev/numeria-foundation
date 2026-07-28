@@ -31,6 +31,25 @@
   gap: var(--numeria-space-1);
   font-size: var(--numeria-font-size-sm);
   color: var(--numeria-text-muted);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* v0.93.x fix -- a long Book title (e.g. "The Adventures of
+   Detective Derivative") was forcing the native <select> to its full
+   intrinsic content width, which overflowed the list panel and
+   visually overlapped the status board column next to it. Capping
+   width here and letting the browser truncate long option text is
+   the standard fix for native form controls in a constrained flex/
+   grid layout. */
+.numeria-production-book-select select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* v0.90.0 -- "Production Mission Control": the Book select moved out
@@ -45,6 +64,8 @@
   justify-content: space-between;
   gap: var(--numeria-space-3);
   margin-bottom: var(--numeria-space-2);
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .numeria-production-list-panel-header h2 {
@@ -62,6 +83,15 @@
   grid-template-columns: minmax(220px, 0.8fr) minmax(420px, 2fr);
   gap: var(--numeria-space-5);
   align-items: start;
+}
+
+/* v0.93.x fix -- grid items default to min-width: auto, which lets
+   an oversized child (the Book <select> above) push the whole
+   left-column Card wider than its track and overlap the status
+   board next to it. min-width: 0 here is what actually lets the
+   fixes above take effect. */
+.numeria-production-list-panel {
+  min-width: 0;
 }
 
 .numeria-production-list {
