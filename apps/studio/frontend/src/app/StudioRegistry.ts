@@ -14,6 +14,7 @@ export type StudioSection =
   | "books"
   | "reel"
   | "animation"
+  | "generation"
   | "build";
 
 export interface StudioDefinition {
@@ -141,6 +142,18 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Animation",
     icon: "play",
     description: "Animation Studio",
+  },
+  {
+    id: "generation",
+    // v0.96.0 -- "Creative Generation Provider Framework". Sits right
+    // before Compiler: a read-only view of which provider each
+    // generation domain (artwork/voice/...) currently resolves to,
+    // the operational layer immediately below the content-authoring
+    // Studios above it and immediately above the pipeline (Compiler)
+    // that consumes their output.
+    title: "Generation",
+    icon: "sparkle",
+    description: "Generation Providers",
   },
   {
     id: "build",

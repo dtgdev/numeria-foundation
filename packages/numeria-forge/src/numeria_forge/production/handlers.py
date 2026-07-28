@@ -122,16 +122,19 @@ into the handler body.
 Both handlers call `generate_take()` -- `numeria_forge.artwork.
 pipeline.generate_take()` / `numeria_forge.voice.pipeline.
 generate_take()` -- the exact same function `forge artwork generate`/
-`forge voice generate` already call, using each pipeline's own
-deterministic/offline default provider (`DeterministicRenderProvider`
-for artwork -- its only provider; `LocalToneSynthesizerProvider` for
-voice -- the offline default `forge voice generate` itself falls back
-to). A headless worker never exposes a `--provider` choice: picking a
-cloud TTS/image provider is an operational decision this release
-doesn't ask the worker to make, and every real call site
-(`commands/artwork.py`'s own `_provider()`, `commands/voice.py`'s own
-default) already hardcodes exactly this same choice for its own
-unparameterized default path. `generate_take()` always creates a
+`forge voice generate` already call. As of v0.96.0 ("Creative
+Generation Provider Framework"), the `provider:` object each call
+receives comes from `numeria_forge.generation.defaults.
+default_registry().get_default("artwork"/"voice")` rather than a
+hardcoded `DeterministicRenderProvider()`/`LocalToneSynthesizerProvider()`
+constructor call -- this handler no longer references either concrete
+class by name, only the registry's own domain lookup (config-driven
+via `numeria.yaml`'s `generation:` block, defaulting to each domain's
+one registered placeholder when unconfigured). A headless worker still
+never exposes a per-job `--provider` choice: picking a cloud TTS/image
+provider remains an operational/configuration decision, now made once
+in `numeria.yaml` rather than hardcoded per call site. `generate_take()`
+always creates a
 brand-new Take with `approval_status: "draft"`/`published: False` --
 immutable take history is satisfied for free, by construction, the
 same way every CLI-triggered generation already works; nothing here
@@ -546,21 +549,25 @@ def _voice_generation_context(job: ProductionJob) -> VoiceGenerationContext:
 
 
 def _artwork_generate_handler(job: ProductionJob, context: HandlerContext) -> HandlerResult:
-    """Real handler for `artwork.generate` (v0.92.0). Calls the exact
-    same `artwork.pipeline.generate_take()` `forge artwork generate`
-    already calls, against the one `Artwork` id
+    """Real handler for `artwork.generate` (v0.92.0; provider selection
+    routed through the Generation Provider Registry as of v0.96.0).
+    Calls the exact same `artwork.pipeline.generate_take()` `forge
+    artwork generate` already calls, against the one `Artwork` id
     `production.parameters.validate_parameters()` already confirmed
-    belongs to this Production's own Book. Uses
-    `DeterministicRenderProvider` -- artwork's only provider -- as a
-    hardcoded default; see the module docstring's own v0.92.0 section
-    for why a headless worker never exposes a provider choice. Always
-    creates a brand-new draft, unpublished `ArtworkTake` -- no Canon
-    write beyond that, no approval, no publish; those remain separate,
-    human-reviewed steps exactly as they already are for every
-    CLI-triggered generation."""
+    belongs to this Production's own Book. The `provider:` object comes
+    from `default_registry().get_default("artwork", config=...)`'s own
+    `legacy_artwork_provider` -- this handler doesn't know or care
+    whether that resolves to the placeholder or a future real adapter;
+    see the module docstring's own v0.96.0 section. Always creates a
+    brand-new draft, unpublished `ArtworkTake` -- no Canon write beyond
+    that, no approval, no publish; those remain separate, human-reviewed
+    steps exactly as they already are for every CLI-triggered
+    generation."""
 
     from numeria_forge.artwork import pipeline as artwork_pipeline
-    from numeria_forge.artwork.providers import DeterministicRenderProvider
+    from numeria_forge.generation.config import load_generation_config
+    from numeria_forge.generation.defaults import default_registry
+    from numeria_forge.generation.provider import DOMAIN_ARTWORK
 
     if context.knowledge_root is None:
         raise ProductionActionHandlerError(
@@ -570,11 +577,16 @@ def _artwork_generate_handler(job: ProductionJob, context: HandlerContext) -> Ha
 
     generation_context = _artwork_generation_context(job)
 
+    generation_config = load_generation_config(context.knowledge_root.parent)
+    artwork_provider = default_registry().get_default(
+        DOMAIN_ARTWORK, config=generation_config
+    )
+
     try:
         result = artwork_pipeline.generate_take(
             knowledge_root=context.knowledge_root,
             artwork_id=generation_context.artwork_id,
-            provider=DeterministicRenderProvider(),
+            provider=artwork_provider.legacy_artwork_provider,
         )
     except artwork_pipeline.ArtworkPipelineError as error:
         raise ProductionActionHandlerError(str(error)) from error
@@ -606,16 +618,20 @@ def _artwork_generate_handler(job: ProductionJob, context: HandlerContext) -> Ha
 
 
 def _voice_generate_handler(job: ProductionJob, context: HandlerContext) -> HandlerResult:
-    """Real handler for `voice.generate` (v0.92.0). Mirrors
-    `_artwork_generate_handler()` exactly, one media type over: calls
-    `voice.pipeline.generate_take()` against the one `VoiceLine` id
-    already confirmed eligible, using `LocalToneSynthesizerProvider`
-    -- the same offline default `forge voice generate` itself falls
-    back to when no `--provider` is given. Always creates a
-    brand-new draft, unpublished `VoiceTake`."""
+    """Real handler for `voice.generate` (v0.92.0; provider selection
+    routed through the Generation Provider Registry as of v0.96.0).
+    Mirrors `_artwork_generate_handler()` exactly, one media type over:
+    calls `voice.pipeline.generate_take()` against the one `VoiceLine`
+    id already confirmed eligible, using
+    `default_registry().get_default("voice", config=...)`'s own
+    `legacy_voice_provider` in place of a hardcoded
+    `LocalToneSynthesizerProvider()`. Always creates a brand-new draft,
+    unpublished `VoiceTake`."""
 
+    from numeria_forge.generation.config import load_generation_config
+    from numeria_forge.generation.defaults import default_registry
+    from numeria_forge.generation.provider import DOMAIN_VOICE
     from numeria_forge.voice import pipeline as voice_pipeline
-    from numeria_forge.voice.providers import LocalToneSynthesizerProvider
 
     if context.knowledge_root is None:
         raise ProductionActionHandlerError(
@@ -625,11 +641,16 @@ def _voice_generate_handler(job: ProductionJob, context: HandlerContext) -> Hand
 
     generation_context = _voice_generation_context(job)
 
+    generation_config = load_generation_config(context.knowledge_root.parent)
+    voice_provider = default_registry().get_default(
+        DOMAIN_VOICE, config=generation_config
+    )
+
     try:
         result = voice_pipeline.generate_take(
             knowledge_root=context.knowledge_root,
             voice_line_id=generation_context.voice_line_id,
-            provider=LocalToneSynthesizerProvider(),
+            provider=voice_provider.legacy_voice_provider,
         )
     except voice_pipeline.VoicePipelineError as error:
         raise ProductionActionHandlerError(str(error)) from error

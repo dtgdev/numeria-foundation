@@ -13,6 +13,7 @@ import { WorldStudio } from "../studios/WorldStudio";
 import { ProductionStudio } from "../studios/ProductionStudio";
 import type { ProductionFocus } from "../studios/ProductionStudio";
 import { WorkspaceStudio } from "../studios/WorkspaceStudio";
+import { GenerationProvidersStudio } from "../studios/GenerationProvidersStudio";
 
 interface StudioRouterProps {
   activeSection: string;
@@ -99,6 +100,9 @@ export default function StudioRouter({
 
     case "animation":
       return <AnimationStudio />;
+
+    case "generation":
+      return <GenerationProvidersStudio />;
 
     case "build":
       return <BuildStudio onOpenEntity={onOpenEntity} />;

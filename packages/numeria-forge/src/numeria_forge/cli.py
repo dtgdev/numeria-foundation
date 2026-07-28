@@ -9,6 +9,7 @@ from numeria_forge.commands._shared import resolve_knowledge_root as _resolve_kn
 from numeria_forge.commands.artwork import artwork_app
 from numeria_forge.commands.book import book_app
 from numeria_forge.commands.curriculum import curriculum_app
+from numeria_forge.commands.generation import generation_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
@@ -102,6 +103,11 @@ app.add_typer(
     production_app,
     name="production",
     help="Author a governed Production rooted at a Book, and check its Story/Artwork/Voice/Animation status (v0.85.0).",
+)
+app.add_typer(
+    generation_app,
+    name="generation",
+    help="Inspect and configure Creative Generation providers -- artwork, voice, and future domains (v0.96.0).",
 )
 
 

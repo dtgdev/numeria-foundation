@@ -1,0 +1,137 @@
+import { useEffect, useState } from "react";
+
+import "./GenerationProvidersStudio.css";
+
+import {
+  fetchGenerationProviders,
+  type GenerationProvidersResponse,
+} from "../../api/generationProviders";
+
+const DOMAIN_LABELS: Record<string, string> = {
+  artwork: "Artwork",
+  voice: "Voice",
+  animation: "Animation",
+  video: "Video",
+  music: "Music",
+  book_rendering: "Book Rendering",
+};
+
+/** v0.96.0 -- "Creative Generation Provider Framework". Read-only:
+ * lists every generation domain's currently-resolved default provider
+ * (config-driven via `numeria.yaml`'s `generation:` block, falling
+ * back to the first registered provider supporting that domain) and
+ * every registered provider's advertised capabilities. No provider
+ * editing here yet, per spec -- that's `forge generation provider
+ * set`, a CLI-only surface in this release. */
+export function GenerationProvidersStudio() {
+  const [data, setData] = useState<GenerationProvidersResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchGenerationProviders()
+      .then((response) => {
+        if (!cancelled) setData(response);
+      })
+      .catch((fetchError: Error) => {
+        if (!cancelled) setError(fetchError.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="generation-providers-studio">
+      <header className="generation-providers-header">
+        <h1>Generation Providers</h1>
+        <p>
+          Every creative-generation domain's currently active provider.
+          The Canon never stores which engine produced a take -- this
+          page reads it from the runtime registry and{" "}
+          <code>numeria.yaml</code>, not from Canon.
+        </p>
+      </header>
+
+      {loading && <p className="generation-providers-status">Loading...</p>}
+      {error && (
+        <p className="generation-providers-status generation-providers-error">
+          {error}
+        </p>
+      )}
+
+      {data && (
+        <>
+          <div className="generation-providers-domain-grid">
+            {data.domains.map((domain) => (
+              <div key={domain.domain} className="generation-providers-domain-card">
+                <h2>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</h2>
+                <p className="generation-providers-provider-name">
+                  {domain.provider_id ?? "—"}
+                </p>
+                <span
+                  className={[
+                    "generation-providers-badge",
+                    domain.status === "Ready"
+                      ? "generation-providers-badge-ready"
+                      : "generation-providers-badge-unconfigured",
+                  ].join(" ")}
+                >
+                  {domain.status}
+                </span>
+                {domain.configured && (
+                  <small className="generation-providers-configured-note">
+                    configured in numeria.yaml
+                  </small>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <section className="generation-providers-registered">
+            <h2>Registered Providers</h2>
+            <table className="generation-providers-table">
+              <thead>
+                <tr>
+                  <th>Provider ID</th>
+                  <th>Version</th>
+                  <th>Domains</th>
+                  <th>Seed</th>
+                  <th>Max Resolution</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.registered_providers.map((provider) => {
+                  const domains = Object.entries(DOMAIN_LABELS)
+                    .filter(([key]) => (provider.capabilities as never)[key])
+                    .map(([, label]) => label);
+                  return (
+                    <tr key={provider.provider_id}>
+                      <td>{provider.provider_id}</td>
+                      <td>{provider.provider_version}</td>
+                      <td>{domains.join(", ") || "—"}</td>
+                      <td>{provider.capabilities.supports_seed ? "Yes" : "No"}</td>
+                      <td>
+                        {provider.capabilities.max_resolution
+                          ? provider.capabilities.max_resolution.join("x")
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default GenerationProvidersStudio;
