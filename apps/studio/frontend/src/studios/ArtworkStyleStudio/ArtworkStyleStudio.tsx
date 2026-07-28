@@ -467,7 +467,7 @@ export function ArtworkStyleStudio() {
 
             {!creating && detail && (
               <section className="artwork-style-preview">
-                <h3>Resolved Preview</h3>
+                <h3>Resolved Specification</h3>
                 {detail.resolved ? (
                   <dl className="artwork-style-preview-grid">
                     <div>
