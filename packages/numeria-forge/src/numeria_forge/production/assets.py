@@ -62,6 +62,45 @@ itself: enough to look the job up in the operational store while it
 still exists, without requiring it to exist forever, and without
 inventing a Canon record for something this Foundation has
 consistently treated as operational, not canonical, since v0.87.0.
+
+## v0.95.0 -- Asset Versioning & Lifecycle
+
+`record_asset()`'s automatic supersession (every asset kind has at
+most one `current` record per Production, prior ones flip to
+`superseded`) already existed as of v0.94.0. This release adds the
+rest of the lifecycle spec's own five states -- `generated ->
+verified -> approved -> superseded -> archived` -- as *governed*
+transitions, each its own function, each refusing an invalid jump
+rather than silently allowing one:
+
+- `mark_verified()` -- `generated`/`verified`/`approved` -> re-hashes
+  the file and, if it still matches, records the check
+  (`verified_at`/`verified_by`) and (only the first time) advances
+  `generated` -> `verified`. Refuses on a `superseded`/`archived`
+  asset -- a retired revision isn't a meaningful target for "is this
+  still current" questions -- and refuses if the checksum no longer
+  matches, the same integrity gate `ProductionAssetValidator` already
+  enforces read-only.
+- `approve_asset()` -- `verified` -> `approved` only; refuses an
+  asset that hasn't been verified yet, the same "approval requires a
+  prior gate" shape `artwork.pipeline.approve_take()` already
+  enforces via `validation.passed`.
+- `archive_asset()` -- `superseded` -> `archived` only; refuses a
+  still-`current` asset regardless of its lifecycle stage, since
+  archiving is for retired revisions, not the live one.
+
+`record_asset()`'s own automatic supersession is unchanged and still
+fires from *any* prior lifecycle stage (a `generated`, `verified`, or
+`approved` asset can all be superseded by a new one of the same
+kind) -- being replaced by a newer revision doesn't depend on whether
+the old one was ever verified or approved.
+
+`asset_history()` is new: the ordered revision chain for one
+`(production_id, asset_kind)` pair, each entry carrying its own
+`revision` number (1-indexed, oldest first) and `superseded_by`
+(recorded on the *old* asset at supersession time, not just inferred
+from a `SUPERSEDES` edge) -- a real answer to "show me this asset's
+full history", not just `list_assets()` filtering left to the caller.
 """
 
 from __future__ import annotations
@@ -116,6 +155,18 @@ ASSET_KIND_DERIVED_FROM_TYPE = {
     ARTWORK_TAKE_OUTPUT: "ArtworkTake",
     VOICE_TAKE_OUTPUT: "VoiceTake",
 }
+
+#: The v0.95.0 lifecycle, in order. `record_asset()` always starts a
+#: new asset at LIFECYCLE_GENERATED; `_mark_superseded()` can move any
+#: of GENERATED/VERIFIED/APPROVED straight to SUPERSEDED (being
+#: replaced doesn't require having been verified or approved first).
+#: VERIFIED/APPROVED/ARCHIVED are only ever reached through their own
+#: governed transition function below.
+LIFECYCLE_GENERATED = "generated"
+LIFECYCLE_VERIFIED = "verified"
+LIFECYCLE_APPROVED = "approved"
+LIFECYCLE_SUPERSEDED = "superseded"
+LIFECYCLE_ARCHIVED = "archived"
 
 
 class ProductionAssetError(Exception):
@@ -201,20 +252,39 @@ def _current_assets_of_kind(
     return tuple(sorted(matches, key=lambda entity: entity.id))
 
 
-def _mark_superseded(entity: CanonEntity) -> None:
-    """Rewrites `entity`'s own `entity.yaml` in place, flipping
-    `state.current` to `false` and `state.lifecycle` to `"superseded"`
-    -- the identical read/mutate/write-in-place shape `artwork.
-    pipeline._rewrite_take()`/`voice.pipeline._rewrite_take()` already
-    established for flipping `approval_status`/`published` in place,
-    applied here to `state` instead."""
+def _rewrite_state(entity: CanonEntity, state_updates: dict) -> None:
+    """Rewrites `entity`'s own `entity.yaml` in place, merging
+    `state_updates` into its existing `state` block -- the identical
+    read/mutate/write-in-place shape `artwork.pipeline._rewrite_take()`/
+    `voice.pipeline._rewrite_take()` already established for flipping
+    `approval_status`/`published` in place, generalized here so every
+    v0.95.0 governed transition (`mark_verified`/`approve_asset`/
+    `archive_asset`) shares one implementation instead of four
+    near-identical copies."""
 
     data = dict(entity.data)
     state = dict(data.get("state") or {})
-    state["current"] = False
-    state["lifecycle"] = "superseded"
+    state.update(state_updates)
     data["state"] = state
     entity.source_path.write_text(_render_yaml(data), encoding="utf-8")
+
+
+def _mark_superseded(entity: CanonEntity, *, superseded_by: str) -> None:
+    """Flips `state.current` to `false` and `state.lifecycle` to
+    `"superseded"`, and records `state.superseded_by` (the id of the
+    new asset that replaced it) plus `state.superseded_at` -- both new
+    in v0.95.0, so `asset_history()` can report the full chain without
+    re-deriving it from `SUPERSEDES` relationship files."""
+
+    _rewrite_state(
+        entity,
+        {
+            "current": False,
+            "lifecycle": LIFECYCLE_SUPERSEDED,
+            "superseded_by": superseded_by,
+            "superseded_at": _utc_now_iso(),
+        },
+    )
 
 
 def _write_relationship(
@@ -331,7 +401,7 @@ def record_asset(
         "source_job_id": source_job_id,
         "created_at": _utc_now_iso(),
         "created_by": created_by,
-        "state": {"lifecycle": "generated", "current": True},
+        "state": {"lifecycle": LIFECYCLE_GENERATED, "current": True},
     }
     if duration_seconds is not None:
         data["duration_seconds"] = duration_seconds
@@ -374,7 +444,7 @@ def record_asset(
 
     superseded_asset_id: str | None = None
     for prior in prior_current:
-        _mark_superseded(prior)
+        _mark_superseded(prior, superseded_by=asset_id)
         _write_relationship(
             knowledge_root,
             relationship_type="SUPERSEDES",
@@ -436,7 +506,10 @@ def verify_asset(knowledge_root: Path, asset_id: str) -> bool:
     real file at its recorded `path`, and that file still exists --
     what `forge production asset inspect --verify` and
     `ProductionAssetValidator` both check. Read-only; never repairs a
-    mismatch, only reports one."""
+    mismatch, only reports one, and never changes `state.lifecycle`
+    -- that's what `mark_verified()` below is for. Callable on an
+    asset in any lifecycle stage; integrity revalidation isn't gated
+    the way the governed transitions below are."""
 
     entity = get_asset(knowledge_root, asset_id)
     if entity is None:
@@ -448,3 +521,181 @@ def verify_asset(knowledge_root: Path, asset_id: str) -> bool:
         return False
 
     return _sha256_of(absolute_path) == entity.get("sha256")
+
+
+def mark_verified(knowledge_root: Path, asset_id: str, *, verified_by: str | None = None) -> CanonEntity:
+    """Governed transition: `generated` -> `verified`. Re-hashes the
+    file at the asset's recorded `path` (via `verify_asset()`) and
+    refuses the transition outright if it no longer matches -- a
+    `verified` asset is an explicit claim "this file still is what it
+    says it is", not a rubber stamp. Idempotent on an already-
+    `verified`/`approved` asset (each call re-confirms integrity and
+    refreshes `verified_at`/`verified_by` without regressing
+    `state.lifecycle`), but refuses on a `superseded`/`archived`
+    asset -- both are retired revisions, past the point where
+    "is this still current" is a meaningful question. Raises
+    `ProductionAssetError` for any unknown asset id, a checksum
+    mismatch, or an asset in a terminal/retired state."""
+
+    entity = get_asset(knowledge_root, asset_id)
+    if entity is None:
+        raise ProductionAssetError(f"no ProductionAsset found with id '{asset_id}'")
+
+    state = entity.get("state") or {}
+    lifecycle = state.get("lifecycle", LIFECYCLE_GENERATED)
+
+    if lifecycle in (LIFECYCLE_SUPERSEDED, LIFECYCLE_ARCHIVED):
+        raise ProductionAssetError(
+            f"cannot verify '{asset_id}' -- it is already '{lifecycle}', a "
+            "retired revision, not the current artifact"
+        )
+
+    if not verify_asset(knowledge_root, asset_id):
+        raise ProductionAssetError(
+            f"cannot verify '{asset_id}' -- its recorded sha256 no longer "
+            "matches the file on disk, or the file is missing"
+        )
+
+    updates: dict = {"verified_at": _utc_now_iso(), "verified_by": verified_by}
+    if lifecycle == LIFECYCLE_GENERATED:
+        updates["lifecycle"] = LIFECYCLE_VERIFIED
+    _rewrite_state(entity, updates)
+
+    refreshed = get_asset(knowledge_root, asset_id)
+    assert refreshed is not None
+    return refreshed
+
+
+def approve_asset(
+    knowledge_root: Path, asset_id: str, *, approved_by: str, note: str | None = None
+) -> CanonEntity:
+    """Governed transition: `verified` -> `approved`. Refuses an asset
+    that hasn't been verified yet -- the same "approval requires a
+    prior gate" shape `artwork.pipeline.approve_take()` already
+    enforces via `validation.passed` -- and refuses a
+    `superseded`/`archived` asset, since approving a retired revision
+    after the fact would misrepresent it as the production's current
+    sign-off. Idempotent no-op if the asset is already `approved`.
+    Raises `ProductionAssetError` for any unknown asset id, a missing
+    `approved_by`, or an invalid source state."""
+
+    entity = get_asset(knowledge_root, asset_id)
+    if entity is None:
+        raise ProductionAssetError(f"no ProductionAsset found with id '{asset_id}'")
+
+    if not approved_by:
+        raise ProductionAssetError("approve_asset() requires a non-empty approved_by")
+
+    state = entity.get("state") or {}
+    lifecycle = state.get("lifecycle", LIFECYCLE_GENERATED)
+
+    if lifecycle == LIFECYCLE_APPROVED:
+        return entity
+
+    if lifecycle != LIFECYCLE_VERIFIED:
+        raise ProductionAssetError(
+            f"cannot approve '{asset_id}' -- it is '{lifecycle}', not "
+            "'verified'; call mark_verified() first"
+        )
+
+    updates: dict = {
+        "lifecycle": LIFECYCLE_APPROVED,
+        "approved_at": _utc_now_iso(),
+        "approved_by": approved_by,
+    }
+    if note is not None:
+        updates["approval_note"] = note
+    _rewrite_state(entity, updates)
+
+    refreshed = get_asset(knowledge_root, asset_id)
+    assert refreshed is not None
+    return refreshed
+
+
+def archive_asset(knowledge_root: Path, asset_id: str, *, archived_by: str | None = None) -> CanonEntity:
+    """Governed transition: `superseded` -> `archived`, the lifecycle's
+    own terminal state. Refuses any asset that is still `current`
+    (whatever its lifecycle stage) or hasn't been superseded yet --
+    archiving is for retired revisions only, never the live one.
+    Idempotent no-op if already `archived`. Raises
+    `ProductionAssetError` for any unknown asset id or invalid source
+    state."""
+
+    entity = get_asset(knowledge_root, asset_id)
+    if entity is None:
+        raise ProductionAssetError(f"no ProductionAsset found with id '{asset_id}'")
+
+    state = entity.get("state") or {}
+    lifecycle = state.get("lifecycle", LIFECYCLE_GENERATED)
+
+    if lifecycle == LIFECYCLE_ARCHIVED:
+        return entity
+
+    if lifecycle != LIFECYCLE_SUPERSEDED:
+        raise ProductionAssetError(
+            f"cannot archive '{asset_id}' -- it is '{lifecycle}', not "
+            "'superseded'; only a retired revision can be archived"
+        )
+
+    updates: dict = {"lifecycle": LIFECYCLE_ARCHIVED, "archived_at": _utc_now_iso(), "archived_by": archived_by}
+    _rewrite_state(entity, updates)
+
+    refreshed = get_asset(knowledge_root, asset_id)
+    assert refreshed is not None
+    return refreshed
+
+
+@dataclass(frozen=True, slots=True)
+class AssetHistoryEntry:
+    """One revision in `asset_history()`'s ordered chain -- richer
+    than a bare `CanonEntity`, since it also carries the entry's
+    1-indexed `revision` number and the full set of lifecycle
+    timestamps, exactly what a "revision browser" (the v0.96.0 Studio
+    spec's own term) needs without re-deriving it from `state` on the
+    caller's side."""
+
+    asset_id: str
+    revision: int
+    lifecycle: str
+    current: bool
+    created_at: str | None
+    verified_at: str | None
+    approved_at: str | None
+    superseded_at: str | None
+    superseded_by: str | None
+    archived_at: str | None
+
+
+def asset_history(
+    knowledge_root: Path, *, production_id: str, asset_kind: str
+) -> tuple[AssetHistoryEntry, ...]:
+    """The full, ordered revision chain for one `(production_id,
+    asset_kind)` pair -- oldest first, each entry numbered `revision`
+    1, 2, 3, ... At most one entry has `current: True` (the same
+    invariant `record_asset()`/`ProductionAssetValidator` enforce);
+    every other entry's `superseded_by` names the asset that replaced
+    it, recorded at supersession time rather than inferred from a
+    `SUPERSEDES` relationship file. `list_assets()` already returns
+    the same underlying entities filtered the same way; this is the
+    dedicated read shape for "show me this asset's history",
+    acceptance-criterion language straight from the v0.95.0 spec."""
+
+    assets = list_assets(knowledge_root, production_id=production_id, asset_kind=asset_kind)
+    entries = []
+    for revision, asset in enumerate(assets, start=1):
+        state = asset.get("state") or {}
+        entries.append(
+            AssetHistoryEntry(
+                asset_id=asset.id,
+                revision=revision,
+                lifecycle=state.get("lifecycle", LIFECYCLE_GENERATED),
+                current=bool(state.get("current")),
+                created_at=asset.get("created_at"),
+                verified_at=state.get("verified_at"),
+                approved_at=state.get("approved_at"),
+                superseded_at=state.get("superseded_at"),
+                superseded_by=state.get("superseded_by"),
+                archived_at=state.get("archived_at"),
+            )
+        )
+    return tuple(entries)

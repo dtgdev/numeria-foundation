@@ -27,6 +27,19 @@ state rather than authoring completeness.
    (its `type` varies per asset_kind), not a bare pointer, so it needs
    its own check here rather than relying on the generic one.
 
+4. `state.lifecycle` is one of the five real values
+   (`generated`/`verified`/`approved`/`superseded`/`archived`) --
+   catches a hand-edited or pre-v0.95.0 record with a stray value.
+5. An `approved` asset must carry a `verified_at` timestamp --
+   `approve_asset()` itself already refuses to approve anything that
+   isn't `verified` first, so a record that's `approved` without ever
+   having been verified could only exist via a hand-edit that
+   bypassed the governed transition, exactly the "approval
+   transitions are governed" invariant this release's spec calls out.
+6. An `archived` asset must not also be `state.current: true` --
+   `archive_asset()` itself already refuses a still-current asset, so
+   this, too, only catches a hand-edited inconsistency.
+
 All WARNING, not ERROR, opt-in (`default_enabled=False`) -- the same
 reasoning every other brand-new-type validator in this codebase
 follows: today only a handful of proof-of-concept assets exist, and
@@ -51,6 +64,18 @@ MISSING_FILE_CODE = "canon.production-assets.missing-file"
 CHECKSUM_MISMATCH_CODE = "canon.production-assets.checksum-mismatch"
 DANGLING_PRODUCTION_CODE = "canon.production-assets.dangling-production"
 DANGLING_DERIVED_FROM_CODE = "canon.production-assets.dangling-derived-from"
+INVALID_LIFECYCLE_CODE = "canon.production-assets.invalid-lifecycle"
+UNGOVERNED_APPROVAL_CODE = "canon.production-assets.ungoverned-approval"
+ARCHIVED_BUT_CURRENT_CODE = "canon.production-assets.archived-but-current"
+
+#: v0.95.0's own five real lifecycle values -- kept here, not imported
+#: from `production.assets`, to avoid a validation-package -> domain-
+#: package import direction this codebase's other validators don't
+#: take either (they check shape, not reimplement the writer's own
+#: constants module).
+_VALID_LIFECYCLE_VALUES = frozenset(
+    {"generated", "verified", "approved", "superseded", "archived"}
+)
 
 
 def _sha256_of(path: Path) -> str:
@@ -95,6 +120,51 @@ class ProductionAssetValidator(CanonValidator):
             production_id = production_pointer.get("id")
             asset_kind = asset.get("asset_kind")
             state = asset.get("state") or {}
+            lifecycle = state.get("lifecycle")
+
+            if lifecycle is not None and lifecycle not in _VALID_LIFECYCLE_VALUES:
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=INVALID_LIFECYCLE_CODE,
+                        message=(
+                            f"ProductionAsset '{asset.id}' has "
+                            f"state.lifecycle={lifecycle!r}, not one of "
+                            f"{sorted(_VALID_LIFECYCLE_VALUES)}."
+                        ),
+                        location=asset.source_path,
+                    )
+                )
+
+            if lifecycle == "approved" and not state.get("verified_at"):
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=UNGOVERNED_APPROVAL_CODE,
+                        message=(
+                            f"ProductionAsset '{asset.id}' is 'approved' but "
+                            "has no verified_at -- approve_asset() itself "
+                            "requires a prior mark_verified(), so this "
+                            "record was likely hand-edited into this state."
+                        ),
+                        location=asset.source_path,
+                    )
+                )
+
+            if lifecycle == "archived" and state.get("current"):
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=ARCHIVED_BUT_CURRENT_CODE,
+                        message=(
+                            f"ProductionAsset '{asset.id}' is 'archived' but "
+                            "state.current is still true -- archive_asset() "
+                            "itself refuses a still-current asset, so this "
+                            "record was likely hand-edited."
+                        ),
+                        location=asset.source_path,
+                    )
+                )
 
             if production_id and canon.entities.get(production_id) is None:
                 diagnostics.append(

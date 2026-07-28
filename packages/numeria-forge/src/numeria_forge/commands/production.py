@@ -879,3 +879,141 @@ def asset_inspect_command(
         color = "green" if verified else "red"
         status = "matches file on disk" if verified else "MISMATCH or file missing"
         console.print(f"  Verify: [bold {color}]{status}[/bold {color}]")
+
+
+# ---------------------------------------------------- asset lifecycle (v0.95.0)
+
+
+@asset_app.command("verify")
+def asset_verify_command(
+    asset_id: str = typer.Argument(..., help="The ProductionAsset id, e.g. NUM-PRODASSET-000001."),
+    verified_by: str = typer.Option(None, "--verified-by", help="Who/what performed this verification."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Governed transition: generated -> verified. Re-hashes the file
+    on disk; refuses if it no longer matches the recorded sha256, or
+    if the asset is already superseded/archived."""
+
+    from numeria_forge.production.assets import ProductionAssetError, mark_verified
+
+    knowledge_root = _knowledge_root(path)
+    try:
+        entity = mark_verified(knowledge_root, asset_id, verified_by=verified_by)
+    except ProductionAssetError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1)
+
+    if as_json:
+        console.print_json(data=_asset_dict(entity))
+        return
+    _print_asset(entity)
+
+
+@asset_app.command("approve")
+def asset_approve_command(
+    asset_id: str = typer.Argument(..., help="The ProductionAsset id, e.g. NUM-PRODASSET-000001."),
+    approved_by: str = typer.Option(..., "--approved-by", help="Who is approving this asset."),
+    note: str = typer.Option(None, "--note", help="Optional approval note."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Governed transition: verified -> approved. Refuses an asset
+    that hasn't been verified yet."""
+
+    from numeria_forge.production.assets import ProductionAssetError, approve_asset
+
+    knowledge_root = _knowledge_root(path)
+    try:
+        entity = approve_asset(knowledge_root, asset_id, approved_by=approved_by, note=note)
+    except ProductionAssetError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1)
+
+    if as_json:
+        console.print_json(data=_asset_dict(entity))
+        return
+    _print_asset(entity)
+
+
+@asset_app.command("archive")
+def asset_archive_command(
+    asset_id: str = typer.Argument(..., help="The ProductionAsset id, e.g. NUM-PRODASSET-000001."),
+    archived_by: str = typer.Option(None, "--archived-by", help="Who/what is archiving this asset."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Governed transition: superseded -> archived, the lifecycle's
+    own terminal state. Refuses a still-current asset."""
+
+    from numeria_forge.production.assets import ProductionAssetError, archive_asset
+
+    knowledge_root = _knowledge_root(path)
+    try:
+        entity = archive_asset(knowledge_root, asset_id, archived_by=archived_by)
+    except ProductionAssetError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1)
+
+    if as_json:
+        console.print_json(data=_asset_dict(entity))
+        return
+    _print_asset(entity)
+
+
+@asset_app.command("history")
+def asset_history_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    asset_kind: str = typer.Option(..., "--asset-kind", help="The asset_kind to show history for, e.g. reel-export."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """The full, ordered revision chain for one (production, asset_kind)
+    pair -- oldest first, each entry numbered. Read-only."""
+
+    from numeria_forge.production.assets import asset_history
+
+    knowledge_root = _knowledge_root(path)
+    entries = asset_history(knowledge_root, production_id=production_id, asset_kind=asset_kind)
+
+    if as_json:
+        console.print_json(
+            data=[
+                {
+                    "asset_id": entry.asset_id,
+                    "revision": entry.revision,
+                    "lifecycle": entry.lifecycle,
+                    "current": entry.current,
+                    "created_at": entry.created_at,
+                    "verified_at": entry.verified_at,
+                    "approved_at": entry.approved_at,
+                    "superseded_at": entry.superseded_at,
+                    "superseded_by": entry.superseded_by,
+                    "archived_at": entry.archived_at,
+                }
+                for entry in entries
+            ]
+        )
+        return
+
+    if not entries:
+        console.print(f"No ProductionAssets recorded for '{production_id}' of kind '{asset_kind}'.")
+        return
+
+    for entry in entries:
+        color = "green" if entry.current else "white"
+        label = "current" if entry.current else entry.lifecycle
+        console.print(
+            f"[bold]Revision {entry.revision}[/bold]  {entry.asset_id}  "
+            f"[bold {color}]{label}[/bold {color}]"
+        )
+        console.print(f"  Created:   {entry.created_at}")
+        if entry.verified_at:
+            console.print(f"  Verified:  {entry.verified_at}")
+        if entry.approved_at:
+            console.print(f"  Approved:  {entry.approved_at}")
+        if entry.superseded_at:
+            console.print(f"  Superseded: {entry.superseded_at}  by {entry.superseded_by}")
+        if entry.archived_at:
+            console.print(f"  Archived:  {entry.archived_at}")
+        console.print()
