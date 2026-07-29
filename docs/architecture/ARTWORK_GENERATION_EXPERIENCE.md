@@ -194,3 +194,144 @@ manually-authored Artwork id at any point.
   `provenance.compiled_at`, and per-stage `duration_seconds` --
   exactly the volatile fields Compiler Law #1 has always excluded from
   the determinism guarantee (see `governance/COMPILER_LAWS.md`).
+
+## v1.6.2 -- Polish round
+
+A round of pure UX feedback on the shipped v1.6.1 flow, from someone
+actually using it against real Canon data (Detective Derivative,
+Captain Chain Rule). None of it changed what gets generated or how --
+every change here is either a Studio-only presentation detail or a
+small, backward-compatible default-resolution preference.
+
+**Default to the best provider.** `GenerationProviderRegistry.
+get_default()`'s fallback step used to be "the first-registered
+provider that supports this domain" -- correct, but it meant a
+Foundation with both `PlaceholderArtworkProvider` (always registered
+first, for offline safety) and a real provider like
+`OpenAIArtworkProvider` (only registered when `OPENAI_API_KEY` is
+set) would still default to the placeholder unless a producer knew to
+configure `numeria.yaml`'s `generation:` block by hand. `Provider
+Capabilities` gained a new `is_placeholder: bool` flag (`True` only
+for `PlaceholderArtworkProvider`/`PlaceholderVoiceProvider`); `get_
+default()`'s fallback now prefers the first registered *non-
+placeholder* provider, falling back to the placeholder only if
+nothing else is registered. An explicit `numeria.yaml` provider
+preference (the resolver's first, highest-priority step) is
+completely unaffected -- a producer who explicitly pinned the
+placeholder (for a deterministic CI run, say) is never silently
+overridden. This sandbox has no `OPENAI_API_KEY`, so its own registry
+still only ever has the placeholder registered -- this change has
+zero observable effect here, verified by a standalone test registering
+a fake real provider (see "Verification" below).
+
+**Provider display.** `ArtworkProviderOption` gained `display_name`
+(a small Studio-only lookup table -- `"placeholder-artwork"` ->
+`"Local Placeholder Renderer"`, `"openai-artwork"` -> `"OpenAI GPT
+Image"`, with a title-cased fallback for anything else -- kept out of
+the core `GenerationProvider` interface entirely, so it can never
+collide with the v0.39.0 plugin-API compatibility lock) and `ready`
+(always `True` for anything actually listed, since a provider that
+fails to construct -- e.g. missing credentials -- was never registered
+in the first place; see `defaults.py`). The Provider select now shows
+`OpenAI GPT Image (default)` instead of `openai-artwork (default)`,
+next to a small "✓ Ready" badge.
+
+**Resolved Creative Brief.** The "Resolved Canon" card is renamed
+"Resolved Creative Brief" and each row now stacks its label and
+resolved value on two lines instead of one crowded row -- reads as a
+brief being assembled, not a table being filled in. The underlying
+data is unchanged (still `get_creative_brief()`'s five
+`ResolvedBibleStatus` rows); this is styling only.
+
+**Generation Readiness.** A new card, computed entirely client-side
+from the already-resolved `CreativeBriefResponse` plus the selected
+Character/Provider -- no new endpoint. Consistent with every resolver
+in this pipeline being "quiet if absent" (see `numeria_forge.artwork.
+pipeline`'s own contract), none of the five governed Bibles can ever
+block Generate -- a missing one is a warning row (`"Appearance
+Missing"`), never a wall. Only two things are true blockers, because
+they mean there is nothing to generate *with*: no Character selected,
+and no ready Provider registered for the artwork domain. `"Canon
+Complete"` reports green when Style, Composition, and Quality Profile
+(the three Foundation-level Bibles, almost always authored once and
+shared across every Character) are all resolved, regardless of
+whether the two per-Character Bibles (Appearance, Reference Set) are
+-- exactly reproducing the real screenshot's own state (Style/
+Composition/Quality resolved, Appearance/Reference Set not yet
+authored for this Character) as "Canon Complete ✓" plus two explicit
+warning rows underneath. `Ready: N / 5` counts how many of the five
+Bibles are actually resolved, independent of that narrower "Canon
+Complete" definition. Overall card color (and the Generate button's
+own disabled state) is red only when blocked, yellow when merely
+warned, green otherwise -- red disables Generate, yellow still allows
+it (with a one-line note that Numeria will fall back to its own
+structural defaults for whatever's missing).
+
+**Hero CTA.** "Generate Artwork" moved into the new Readiness card,
+directly beneath the checklist, full-width and visually heavier
+(larger type, more padding) than every other button on the page --
+the one thing this page exists to lead a producer's eye to. Everything
+above it (Target, Resolved Creative Brief, Provider, Readiness)
+explains why it's ready to click; everything below it (Result,
+History) explains what happened after it was clicked.
+
+**Target thumbnail.** `CreativeBriefResponse` gained `current_artwork:
+ArtworkPreview | null` -- a small, read-only preview of whatever
+Artwork already exists for the exact (Character, Artwork Type) Target
+currently selected: the published take if one exists, otherwise the
+most recent take of any status, otherwise `null` (no slot yet). Backed
+by a new read-only `_find_existing_artwork_slot()` (the same lookup
+`_find_or_create_artwork_slot()` already did, minus the "create"
+half) plus `_artwork_preview()`. Purely informational -- it never
+influences `generate_for_target()`'s own find-or-create logic. The
+Target card now shows this as a small thumbnail (with a status badge)
+next to the Character/Scene/Artwork Type fields, or a plain "No
+artwork yet" placeholder when `current_artwork` is `null`.
+
+**Celebration.** The Result card now distinguishes a take a producer
+just generated from one they're merely browsing to from History: right
+after a successful `generate_for_target()` call, the card header reads
+"🎉 Artwork Generated" with the take id on its own line underneath;
+selecting an older Attempt via History's "View" (or changing the
+Target) clears that state, and the same card reverts to its plain
+`Artwork Take ######` header. Purely a `justGenerated` boolean in
+component state -- no backend change.
+
+### Item not implemented: Book -> Scene -> Character workflow inversion
+
+The feedback's own "one future improvement" -- inverting today's
+Character-first Target ("Character, then optionally a Scene") into a
+Scene-first Target ("Book, then Scene, then whichever Character(s) the
+Scene already names") -- is intentionally **not** built in this
+release. It depends on Scene Planning (v1.6.0) being adopted widely
+enough that most Artwork generation naturally starts from a Scene
+rather than a bare Character, which isn't yet true of this Foundation
+(most Characters still have zero linked ScenePlans). Recorded here as
+the natural next step once that adoption happens, not implemented
+speculatively ahead of it.
+
+### Verification
+
+- `tsc -b --noEmit` across the frontend: clean, zero errors.
+- `ast.parse` on every edited backend file
+  (`models/artwork_authoring.py`, `services/artwork_authoring_service.
+  py`, `generation/provider.py`, `generation/registry.py`,
+  `generation/providers/placeholder_artwork.py`, `generation/
+  providers/placeholder_voice.py`).
+- A standalone test registering a fake non-placeholder provider
+  alongside the real `PlaceholderArtworkProvider` confirms:
+  `get_default()` now prefers the fake real provider when unconfigured
+  (despite the placeholder being registered first); an explicit
+  `numeria.yaml` preference for the placeholder still wins over that
+  preference; a placeholder-only registry (this sandbox's actual
+  state, no `OPENAI_API_KEY`) still resolves exactly as before; an
+  empty registry still raises `ProviderNotFoundError`.
+- The `current_artwork` preview logic verified against
+  `NUM-ARTWORK-000025` (the v1.6.1 proof-of-concept slot, now with an
+  approved + published take): resolves to the published take
+  (`NUM-ARTTAKE-000019`), and a Target with no existing Artwork slot
+  (Detective Derivative / `prop`) correctly resolves to no preview.
+- A full real compile (`FoundationCompiler().compile()`): `success=
+  True`, 0 errors, 77 warnings -- identical to the v1.6.1 baseline,
+  confirming this UI/registry-preference polish round changed no
+  Canon content and introduced no new diagnostics.

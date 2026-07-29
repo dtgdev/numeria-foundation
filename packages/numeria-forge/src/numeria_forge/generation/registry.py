@@ -88,9 +88,24 @@ class GenerationProviderRegistry:
         order: (1) `config`'s own preferred `provider_id` for this
         domain, if one is configured *and* that provider is actually
         registered and does support this domain; (2) the
-        first-registered provider that supports this domain; (3)
-        `ProviderNotFoundError` if nothing registered supports this
-        domain at all."""
+        first-registered *non-placeholder* provider that supports this
+        domain, if one is registered; (3) the first-registered
+        provider that supports this domain at all (which may be the
+        placeholder); (4) `ProviderNotFoundError` if nothing
+        registered supports this domain at all.
+
+        Step (2) is v1.6.2's own addition ("Artwork Generation
+        Experience Polish"): a Foundation with a real, configured
+        provider (e.g. `OpenAIArtworkProvider`, only ever registered
+        when `OPENAI_API_KEY` is actually set -- see
+        `generation/defaults.py`) should default to it without a
+        producer needing to know `numeria.yaml`'s `generation:` block
+        exists, exactly as offline/no-credentials Foundations have
+        always defaulted to the placeholder by simply having nothing
+        else registered. An explicit `numeria.yaml` preference (step
+        1) always wins over this -- a producer who explicitly
+        configured the placeholder as their domain's provider (for a
+        deterministic CI/test run, say) is never silently overridden."""
 
         candidates = self.by_capability(domain)
         if not candidates:
@@ -109,5 +124,9 @@ class GenerationProviderRegistry:
                     f"provider for domain '{domain}', but no registered "
                     f"provider with that id supports '{domain}'"
                 )
+
+        for candidate in candidates:
+            if not candidate.capabilities.is_placeholder:
+                return candidate
 
         return candidates[0]

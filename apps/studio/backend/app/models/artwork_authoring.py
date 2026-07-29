@@ -209,14 +209,47 @@ class ResolvedBibleStatus(BaseModel):
 
 class ArtworkProviderOption(BaseModel):
     """One artwork-capable entry from the Generation Provider
-    Registry (v0.96.0) -- id/version only, enough for a picker.
-    `is_default` marks whichever provider `get_default(DOMAIN_ARTWORK,
-    ...)` would resolve to if the caller doesn't pick one explicitly,
-    so the Studio can pre-select it."""
+    Registry (v0.96.0) -- id/version, enough for a picker, plus (v1.6.2
+    -- "Artwork Generation Experience Polish") a producer-facing
+    `display_name` and `ready` flag so the Studio never shows a raw
+    `provider_id` like `"openai-artwork"` as the only label. `ready` is
+    always `True` for every option in this list: a provider only
+    appears here at all if it's actually registered in the process-
+    wide registry, and (for a real network-backed adapter like
+    `OpenAIArtworkProvider`) registration itself already fails closed
+    at construction time when required credentials are missing (see
+    `generation/defaults.py`) -- so "listed" and "ready" are the same
+    fact here, not two separately-tracked ones. `is_default` marks
+    whichever provider `get_default(DOMAIN_ARTWORK, ...)` would
+    resolve to if the caller doesn't pick one explicitly (v1.6.2: this
+    now prefers a real, non-placeholder provider over the offline
+    stand-in whenever one is registered and `numeria.yaml` doesn't
+    explicitly configure otherwise -- see
+    `GenerationProviderRegistry.get_default()`)."""
 
     provider_id: str
     provider_version: str
+    display_name: str
+    ready: bool = True
     is_default: bool
+
+
+class ArtworkPreview(BaseModel):
+    """v1.6.2 -- "Artwork Generation Experience Polish". A small,
+    read-only preview of whatever Artwork already exists for a Target
+    (Character, Artwork Type) pair -- the currently published take if
+    one has been published, otherwise the most recent take of any
+    status, otherwise `None` entirely (no Artwork slot for this Target
+    yet). Purely informational: this is never used to resolve or
+    generate anything -- `generate_for_target()`'s own find-or-create
+    logic is unaffected by whether this preview exists. Lets the
+    Studio show a face instead of only a name before a producer
+    clicks Generate."""
+
+    artwork_id: str
+    take_id: str
+    published: bool
+    approval_status: str
 
 
 class CreativeBriefResponse(BaseModel):
@@ -238,6 +271,9 @@ class CreativeBriefResponse(BaseModel):
     reference_set: ResolvedBibleStatus
     quality_profile: ResolvedBibleStatus
     providers: list[ArtworkProviderOption] = Field(default_factory=list)
+    #: v1.6.2. `None` iff no Artwork slot exists yet for this exact
+    #: (character_id, category) Target.
+    current_artwork: ArtworkPreview | None = None
 
 
 class GenerateForTargetRequest(BaseModel):

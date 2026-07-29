@@ -46,8 +46,11 @@ function statusLabel(status: string): string {
   return status;
 }
 
-/** Row of the "Resolved Canon" checklist -- a checkmark (or dash)
- * plus the resolved record's own name/id, never a prompt fragment. */
+/** Row of the "Resolved Creative Brief" -- a checkmark (or dash), the
+ * governed input's own label, and (stacked underneath, not crammed
+ * onto one line) the resolved record's own name -- never a prompt
+ * fragment. Reads like a brief being assembled, not a form being
+ * filled in. */
 function CanonRow({
   label,
   status,
@@ -56,7 +59,13 @@ function CanonRow({
   status: ResolvedBibleStatus;
 }) {
   return (
-    <div className="artwork-generation-canon-row">
+    <div
+      className={
+        status.resolved
+          ? "artwork-generation-canon-row"
+          : "artwork-generation-canon-row is-unresolved"
+      }
+    >
       <span
         className={
           status.resolved
@@ -67,12 +76,27 @@ function CanonRow({
       >
         {status.resolved ? "✓" : "–"}
       </span>
-      <span className="artwork-generation-canon-label">{label}</span>
-      <span className="artwork-generation-canon-value">
-        {status.resolved ? status.name : "Not authored yet"}
-      </span>
+      <div className="artwork-generation-canon-text">
+        <span className="artwork-generation-canon-label">{label}</span>
+        <span className="artwork-generation-canon-value">
+          {status.resolved ? status.name : "Not authored yet"}
+        </span>
+      </div>
     </div>
   );
+}
+
+type ReadinessTone = "ok" | "warn" | "block";
+
+interface ReadinessRow {
+  label: string;
+  tone: ReadinessTone;
+}
+
+function readinessIcon(tone: ReadinessTone): string {
+  if (tone === "ok") return "✓";
+  if (tone === "warn") return "⚠";
+  return "✕";
 }
 
 /**
@@ -95,6 +119,21 @@ function CanonRow({
  * genuinely new backend piece is `generate_for_target()`, which finds
  * or creates the right Artwork slot automatically so a producer never
  * needs to know or create one by hand first.
+ *
+ * v1.6.2 -- "Artwork Generation Experience Polish". A round of pure
+ * UX feedback on the above, none of it a backend change: the
+ * Generation Provider select now shows a producer-facing name and a
+ * "Ready" badge instead of a raw `provider_id`; the Resolved Canon
+ * checklist is now titled "Resolved Creative Brief" and reads as a
+ * brief (label, then its resolved value on its own line) rather than
+ * a flat table; a new Generation Readiness card sits directly above
+ * the (now visually heavier) Generate button, gating it red only when
+ * there's truly nothing to generate with (no Character, no ready
+ * Provider) and warning-but-allowing when some optional governed
+ * input hasn't been authored yet; the Target card shows a small
+ * thumbnail of whatever Artwork already exists for this exact Target,
+ * if any; and a fresh, successful generation gets a celebratory
+ * result header that a merely-viewed prior Attempt does not.
  */
 export default function ArtworkGenerationPanel() {
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
@@ -115,6 +154,11 @@ export default function ArtworkGenerationPanel() {
 
   const [artwork, setArtwork] = useState<ArtworkDetail | null>(null);
   const [lastTakeId, setLastTakeId] = useState<string | null>(null);
+  // v1.6.2 -- true only immediately after a Generate click resolves;
+  // cleared as soon as the Target changes or a producer browses to an
+  // older Attempt via History's "View" -- the celebration belongs to
+  // the click that produced it, not to every later look at the take.
+  const [justGenerated, setJustGenerated] = useState(false);
 
   const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
   const [qualityBusyId, setQualityBusyId] = useState<string | null>(null);
@@ -146,6 +190,8 @@ export default function ArtworkGenerationPanel() {
   // the checklist is always describing what "Generate" would
   // currently do -- never a stale resolution from a prior selection.
   useEffect(() => {
+    setJustGenerated(false);
+
     if (!characterId) {
       setBrief(null);
       return;
@@ -189,16 +235,88 @@ export default function ArtworkGenerationPanel() {
     [characters, characterId],
   );
 
+  const selectedProvider = useMemo(
+    () => brief?.providers.find((p) => p.provider_id === providerId) ?? null,
+    [brief, providerId],
+  );
+
+  // v1.6.2 -- "Generation Readiness". Nothing among the five governed
+  // Bibles ever blocks Generate -- every one of them already resolves
+  // "quiet if absent" (see `numeria_forge.artwork.pipeline`'s own
+  // resolver contract), so a missing one is a warning, never a wall.
+  // The only two things that truly block are having no Character and
+  // having no ready Provider at all -- both mean there is nothing to
+  // generate *with*, not just something ungoverned.
+  const readiness = useMemo(() => {
+    const rows: ReadinessRow[] = [];
+
+    const hasCharacter = Boolean(characterId);
+    rows.push({
+      label: hasCharacter ? "Character Selected" : "No Character Selected",
+      tone: hasCharacter ? "ok" : "block",
+    });
+
+    const providerReady = Boolean(providerId) && Boolean(selectedProvider?.ready);
+    rows.push({
+      label: providerReady ? "Provider Ready" : "No Provider Available",
+      tone: providerReady ? "ok" : "block",
+    });
+
+    const bibleFields: Array<[string, ResolvedBibleStatus | undefined]> = brief
+      ? [
+          ["Style", brief.style],
+          ["Appearance", brief.appearance],
+          ["Composition", brief.composition],
+          ["Reference Set", brief.reference_set],
+          ["Quality Profile", brief.quality_profile],
+        ]
+      : [];
+
+    const resolvedCount = bibleFields.filter(([, status]) => status?.resolved).length;
+    const foundationCore = brief
+      ? brief.style.resolved && brief.composition.resolved && brief.quality_profile.resolved
+      : false;
+
+    if (brief) {
+      rows.push({
+        label: foundationCore ? "Canon Complete" : "Canon Incomplete",
+        tone: foundationCore ? "ok" : "warn",
+      });
+
+      for (const [label, status] of bibleFields) {
+        if (!status?.resolved) {
+          rows.push({ label: `${label} Missing`, tone: "warn" });
+        }
+      }
+    }
+
+    if (scenePlanId) {
+      rows.push({ label: "Scene Linked", tone: "ok" });
+    }
+
+    const blocked = rows.some((row) => row.tone === "block");
+    const warned = rows.some((row) => row.tone === "warn");
+    const overall: ReadinessTone = blocked ? "block" : warned ? "warn" : "ok";
+
+    return {
+      rows,
+      overall,
+      resolvedCount,
+      resolvedTotal: bibleFields.length,
+    };
+  }, [characterId, providerId, selectedProvider, brief, scenePlanId]);
+
   async function refreshArtwork(artworkId: string) {
     const loaded = await getArtwork(artworkId);
     setArtwork(loaded);
   }
 
   async function handleGenerate() {
-    if (!characterId) return;
+    if (!characterId || readiness.overall === "block") return;
 
     setGenerating(true);
     setGenerateError("");
+    setJustGenerated(false);
 
     try {
       const result = await generateForTarget({
@@ -211,6 +329,7 @@ export default function ArtworkGenerationPanel() {
       setBrief(result.brief);
       setLastTakeId(result.take_id);
       await refreshArtwork(result.artwork_id);
+      setJustGenerated(true);
     } catch (caught) {
       setGenerateError(
         caught instanceof Error ? caught.message : "Failed to generate artwork.",
@@ -266,59 +385,83 @@ export default function ArtworkGenerationPanel() {
     <div className="artwork-generation-panel">
       {/* ------------------------------------------------------ Target */}
       <Card title="Target" className="artwork-generation-target-card">
-        <FormField label="Character" required>
-          <select
-            className="artwork-generation-select"
-            value={characterId}
-            onChange={(event) => setCharacterId(event.target.value)}
-          >
-            {characters.length === 0 && <option value="">No Characters found</option>}
-            {characters.map((character) => (
-              <option key={character.id} value={character.id}>
-                {character.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
+        <div className="artwork-generation-target-layout">
+          <div className="artwork-generation-target-thumb">
+            {brief?.current_artwork ? (
+              <>
+                <img
+                  src={mediaUrl("artwork-take", brief.current_artwork.take_id)}
+                  alt={`Current artwork for ${selectedCharacterName || "this Target"}`}
+                />
+                <Badge tone={statusTone(brief.current_artwork.approval_status)}>
+                  {brief.current_artwork.published
+                    ? "★ Published"
+                    : statusLabel(brief.current_artwork.approval_status)}
+                </Badge>
+              </>
+            ) : (
+              <div className="artwork-generation-target-thumb-empty">
+                <span>No artwork yet</span>
+              </div>
+            )}
+          </div>
 
-        <FormField
-          label="Scene"
-          description="Optional -- ties this generation to a specific Scene Plan for production provenance."
-        >
-          <select
-            className="artwork-generation-select"
-            value={scenePlanId}
-            onChange={(event) => setScenePlanId(event.target.value)}
-          >
-            <option value="">Optional</option>
-            {scenePlans.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.book_title} -- {plan.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
+          <div className="artwork-generation-target-fields">
+            <FormField label="Character" required>
+              <select
+                className="artwork-generation-select"
+                value={characterId}
+                onChange={(event) => setCharacterId(event.target.value)}
+              >
+                {characters.length === 0 && <option value="">No Characters found</option>}
+                {characters.map((character) => (
+                  <option key={character.id} value={character.id}>
+                    {character.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
 
-        <FormField label="Artwork Type">
-          <select
-            className="artwork-generation-select"
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-          >
-            {ARTWORK_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {value.charAt(0).toUpperCase() + value.slice(1)}
-              </option>
-            ))}
-          </select>
-        </FormField>
+            <FormField
+              label="Scene"
+              description="Optional -- ties this generation to a specific Scene Plan for production provenance."
+            >
+              <select
+                className="artwork-generation-select"
+                value={scenePlanId}
+                onChange={(event) => setScenePlanId(event.target.value)}
+              >
+                <option value="">Optional</option>
+                {scenePlans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.book_title} -- {plan.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField label="Artwork Type">
+              <select
+                className="artwork-generation-select"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+              >
+                {ARTWORK_CATEGORIES.map((value) => (
+                  <option key={value} value={value}>
+                    {value.charAt(0).toUpperCase() + value.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+        </div>
 
         {loadError && <p className="artwork-generation-error">{loadError}</p>}
       </Card>
 
-      {/* ---------------------------------------------- Resolved Canon */}
+      {/* -------------------------------------- Resolved Creative Brief */}
       <Card
-        title="Resolved Canon"
+        title="Resolved Creative Brief"
         description={
           characterId
             ? `What Numeria will use to produce ${selectedCharacterName || "this Character"}.`
@@ -336,38 +479,79 @@ export default function ArtworkGenerationPanel() {
             <CanonRow label="Composition" status={brief.composition} />
             <CanonRow label="Reference Set" status={brief.reference_set} />
             <CanonRow label="Quality Profile" status={brief.quality_profile} />
-            {scenePlanId && <CanonRow label="Scene Plan" status={brief.scene_plan} />}
+            {scenePlanId && <CanonRow label="Scene" status={brief.scene_plan} />}
           </div>
         )}
       </Card>
 
-      {/* ------------------------------------------ Provider + Generate */}
+      {/* ------------------------------------------------- Provider */}
       <Card title="Generation Provider" className="artwork-generation-provider-card">
         <FormField label="Provider">
-          <select
-            className="artwork-generation-select"
-            value={providerId}
-            onChange={(event) => setProviderId(event.target.value)}
-            disabled={!brief || brief.providers.length === 0}
-          >
-            {(!brief || brief.providers.length === 0) && (
-              <option value="">No providers registered</option>
+          <div className="artwork-generation-provider-row">
+            <select
+              className="artwork-generation-select"
+              value={providerId}
+              onChange={(event) => setProviderId(event.target.value)}
+              disabled={!brief || brief.providers.length === 0}
+            >
+              {(!brief || brief.providers.length === 0) && (
+                <option value="">No providers registered</option>
+              )}
+              {brief?.providers.map((option) => (
+                <option key={option.provider_id} value={option.provider_id}>
+                  {option.display_name}
+                  {option.is_default ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+            {selectedProvider && (
+              <Badge tone={selectedProvider.ready ? "success" : "neutral"}>
+                {selectedProvider.ready ? "✓ Ready" : "Not Ready"}
+              </Badge>
             )}
-            {brief?.providers.map((option) => (
-              <option key={option.provider_id} value={option.provider_id}>
-                {option.provider_id}
-                {option.is_default ? " (default)" : ""}
-              </option>
-            ))}
-          </select>
+          </div>
         </FormField>
+      </Card>
+
+      {/* ------------------------------------------ Generation Readiness */}
+      <Card
+        title="Generation Readiness"
+        className={`artwork-generation-readiness-card artwork-generation-readiness-${readiness.overall}`}
+      >
+        <ul className="artwork-generation-readiness-list">
+          {readiness.rows.map((row) => (
+            <li
+              key={row.label}
+              className={`artwork-generation-readiness-row artwork-generation-readiness-row-${row.tone}`}
+            >
+              <span aria-hidden="true">{readinessIcon(row.tone)}</span>
+              {row.label}
+            </li>
+          ))}
+        </ul>
+
+        {readiness.resolvedTotal > 0 && (
+          <p className="artwork-generation-readiness-summary">
+            Ready: {readiness.resolvedCount} / {readiness.resolvedTotal}
+          </p>
+        )}
 
         <Button
+          className="artwork-generation-cta"
+          fullWidth
           onClick={handleGenerate}
-          disabled={generating || !characterId || !brief || brief.providers.length === 0}
+          disabled={generating || readiness.overall === "block"}
         >
           {generating ? "Generating..." : "Generate Artwork"}
         </Button>
+
+        {readiness.overall === "warn" && !generating && (
+          <p className="artwork-generation-note">
+            Some governed inputs aren't authored yet -- Numeria will still
+            generate, using its own structural defaults for whatever's
+            missing.
+          </p>
+        )}
 
         {generateError && <p className="artwork-generation-error">{generateError}</p>}
       </Card>
@@ -375,9 +559,23 @@ export default function ArtworkGenerationPanel() {
       {/* -------------------------------------------------------- Result */}
       {artwork && lastTake && (
         <Card
-          title={`Artwork Take ${lastTake.id.split("-").pop()}`}
-          className="artwork-generation-result-card"
+          title={
+            justGenerated
+              ? "🎉 Artwork Generated"
+              : `Artwork Take ${lastTake.id.split("-").pop()}`
+          }
+          className={
+            justGenerated
+              ? "artwork-generation-result-card artwork-generation-result-celebrate"
+              : "artwork-generation-result-card"
+          }
         >
+          {justGenerated && (
+            <p className="artwork-generation-result-take-id">
+              Take {lastTake.id.split("-").pop()}
+            </p>
+          )}
+
           <div className="artwork-generation-result-badges">
             <Badge tone={statusTone(lastTake.approval_status)}>
               {statusLabel(lastTake.approval_status)}
@@ -502,7 +700,10 @@ export default function ArtworkGenerationPanel() {
                   <button
                     type="button"
                     className="artwork-generation-history-view"
-                    onClick={() => setLastTakeId(take.id)}
+                    onClick={() => {
+                      setLastTakeId(take.id);
+                      setJustGenerated(false);
+                    }}
                   >
                     View
                   </button>

@@ -36,7 +36,7 @@ class PlaceholderVoiceProvider(GenerationProvider):
 
     @property
     def capabilities(self) -> ProviderCapabilities:
-        return ProviderCapabilities(voice=True, supports_seed=False)
+        return ProviderCapabilities(voice=True, supports_seed=False, is_placeholder=True)
 
     @property
     def legacy_voice_provider(self) -> VoiceProvider:

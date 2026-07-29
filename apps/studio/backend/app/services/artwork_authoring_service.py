@@ -63,6 +63,7 @@ from app.core import repository_root
 from app.models.artwork_authoring import (
     ArtworkActionResponse,
     ArtworkDetail,
+    ArtworkPreview,
     ArtworkProviderOption,
     ArtworkTakeSummary,
     AttachAssetResponse,
@@ -88,6 +89,28 @@ RELATIONSHIP_ID_PATTERN = re.compile(r"^NUM-REL-(\d{6})$")
 #: and matches this project's own "prove it renders for real"
 #: discipline rather than accepting arbitrary uploaded bytes.
 ALLOWED_ASSET_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+
+#: v1.6.2 -- "Artwork Generation Experience Polish". Producer-facing
+#: names for the two providers this Foundation ships knowing about by
+#: id -- kept as a small lookup here (Studio-only presentation detail)
+#: rather than a new field on `GenerationProvider` itself, so adding a
+#: friendly name for a future provider never requires touching the
+#: core plugin interface (see `numeria_forge.api`'s own compatibility-
+#: lock policy). A provider id not in this table falls back to a
+#: title-cased version of its own id (`_provider_display_name()`
+#: below) -- never a raw, unformatted id like the mockup this release
+#: fixes explicitly called out.
+PROVIDER_DISPLAY_NAMES: dict[str, str] = {
+    "placeholder-artwork": "Local Placeholder Renderer",
+    "openai-artwork": "OpenAI GPT Image",
+}
+
+
+def _provider_display_name(provider_id: str) -> str:
+    if provider_id in PROVIDER_DISPLAY_NAMES:
+        return PROVIDER_DISPLAY_NAMES[provider_id]
+
+    return provider_id.replace("-", " ").replace("_", " ").title()
 
 
 class CharacterNotFoundError(LookupError):
@@ -593,7 +616,12 @@ class ArtworkAuthoringService:
         domain, plus which one is the resolved default -- exactly the
         same registry `generate_artwork()`/`generate_for_target()`
         below actually generate through, so this list can never show
-        a provider generation itself can't reach."""
+        a provider generation itself can't reach. v1.6.2 adds a
+        producer-facing `display_name` (see `_provider_display_name()`
+        above) and `ready=True` (every listed provider is, by
+        definition, actually registered and therefore usable -- see
+        `ArtworkProviderOption`'s own docstring) so the Studio never
+        renders a bare `provider_id` as its only label."""
 
         registry = default_registry()
         candidates = registry.by_capability(DOMAIN_ARTWORK)
@@ -611,10 +639,63 @@ class ArtworkAuthoringService:
             ArtworkProviderOption(
                 provider_id=provider.provider_id,
                 provider_version=provider.provider_version,
+                display_name=_provider_display_name(provider.provider_id),
+                ready=True,
                 is_default=provider.provider_id == default_provider_id,
             )
             for provider in candidates
         ]
+
+    def _find_existing_artwork_slot(
+        self, character_id: str, category: str
+    ) -> str | None:
+        """Read-only sibling of `_find_or_create_artwork_slot()` --
+        looks for an existing Artwork slot for this exact (Character,
+        Artwork Type) pair but never creates one. Used by
+        `get_creative_brief()` to build a `current_artwork` preview
+        *before* a producer has clicked Generate; `generate_for_target()`
+        itself still calls the find-or-create version below, so this
+        method never influences what generation actually does."""
+
+        for entity in graph_service.get_entities():
+            if entity.type != "Artwork":
+                continue
+            if (entity.data.get("character") or {}).get("id") != character_id:
+                continue
+            if entity.data.get("category") != category:
+                continue
+            return entity.id
+
+        return None
+
+    def _artwork_preview(self, artwork_id: str | None) -> ArtworkPreview | None:
+        """v1.6.2. The take the Studio should show as this Target's
+        "current" artwork: the published take if one exists, otherwise
+        the most recently generated take of any status (so a Target
+        that has only ever been rejected still shows *something*
+        rather than nothing), otherwise `None` (a slot exists but has
+        no takes yet -- rare, but possible for a manually-created
+        Artwork record that was never generated against)."""
+
+        if not artwork_id:
+            return None
+
+        takes = artwork_pipeline.list_takes(
+            knowledge_root=self._knowledge_root(), artwork_id=artwork_id
+        )
+
+        if not takes:
+            return None
+
+        published = next((take for take in takes if take.get("published")), None)
+        chosen = published or takes[-1]
+
+        return ArtworkPreview(
+            artwork_id=artwork_id,
+            take_id=chosen.id,
+            published=bool(chosen.get("published")),
+            approval_status=chosen.get("approval_status") or "draft",
+        )
 
     def get_creative_brief(
         self,
@@ -660,6 +741,8 @@ class ArtworkAuthoringService:
         )
         scene_plan_status = self._bible_status_from_id(canon, scene_plan_id)
 
+        existing_artwork_id = self._find_existing_artwork_slot(character_id, category)
+
         return CreativeBriefResponse(
             character_id=character.id,
             character_name=str(character.get("name") or character.id),
@@ -671,6 +754,7 @@ class ArtworkAuthoringService:
             reference_set=reference_set_status,
             quality_profile=quality_status,
             providers=self._artwork_providers(),
+            current_artwork=self._artwork_preview(existing_artwork_id),
         )
 
     def _find_or_create_artwork_slot(
@@ -686,14 +770,9 @@ class ArtworkAuthoringService:
         fresh one via the same `create_artwork()` this module already
         exposes for the manual authoring path."""
 
-        for entity in graph_service.get_entities():
-            if entity.type != "Artwork":
-                continue
-            if (entity.data.get("character") or {}).get("id") != character_id:
-                continue
-            if entity.data.get("category") != category:
-                continue
-            return entity.id
+        existing = self._find_existing_artwork_slot(character_id, category)
+        if existing is not None:
+            return existing
 
         created = self.create_artwork(
             CreateArtworkRequest(

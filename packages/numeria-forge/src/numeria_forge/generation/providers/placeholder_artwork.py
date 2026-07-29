@@ -49,6 +49,7 @@ class PlaceholderArtworkProvider(GenerationProvider):
             supports_seed=True,
             supports_transparency=False,
             max_resolution=(4096, 4096),
+            is_placeholder=True,
         )
 
     @property

@@ -84,6 +84,19 @@ class ProviderCapabilities:
     #: meaningful duration ceiling (artwork).
     max_duration_seconds: float | None = None
 
+    #: v1.6.2 -- "Artwork Generation Experience Polish". `True` for a
+    #: local, offline, always-available stand-in (`Placeholder
+    #: ArtworkProvider`/`PlaceholderVoiceProvider`) that exists so this
+    #: Foundation works with no network and no credentials -- never for
+    #: a real network-backed adapter, whatever domain or vendor.
+    #: `GenerationProviderRegistry.get_default()` reads this (not a
+    #: `provider_id` string check) to prefer a real provider over the
+    #: offline stand-in when both are registered and neither is
+    #: explicitly configured -- the same "capabilities instead of
+    #: hardcoded types" principle every other flag on this dataclass
+    #: already follows.
+    is_placeholder: bool = False
+
     def supports_domain(self, domain: str) -> bool:
         """`True` iff this provider advertises support for `domain` --
         the one method `GenerationProviderRegistry.by_capability()`

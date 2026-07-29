@@ -2,7 +2,13 @@
    -> Provider -> Generate -> Preview -> Approve -> Publish, laid out
    as one vertical stack of Cards so the flow reads top-to-bottom in
    the exact order a producer acts on it -- no tabs, no wizard steps,
-   just the whole thing visible at once. */
+   just the whole thing visible at once.
+
+   v1.6.2 -- "Artwork Generation Experience Polish". Target gains a
+   thumbnail column; the Resolved Canon checklist becomes a stacked
+   "Resolved Creative Brief"; a new Generation Readiness card (green/
+   yellow/red) sits directly above a visually heavier Generate button;
+   a successful generation gets a celebratory result header. */
 
 .artwork-generation-panel {
   display: flex;
@@ -30,28 +36,88 @@
   font-size: 0.85rem;
 }
 
-/* ------------------------------------------------------ Resolved Canon
-   Deliberately not a form -- a checklist. Each row is either a
-   resolved governed record's own name, or a plain "Not authored yet"
-   -- there is no prompt fragment anywhere in this panel. */
+/* ------------------------------------------------------------ Target */
+
+.artwork-generation-target-layout {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: var(--numeria-space-4, 16px);
+  align-items: start;
+}
+
+.artwork-generation-target-thumb {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--numeria-radius-md, 8px);
+  overflow: hidden;
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.artwork-generation-target-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artwork-generation-target-thumb .numeria-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  font-size: 0.62rem;
+  padding: 1px 6px;
+}
+
+.artwork-generation-target-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px;
+}
+
+.artwork-generation-target-thumb-empty span {
+  color: var(--numeria-text-muted, #9ca3af);
+  font-size: 0.7rem;
+  line-height: 1.2;
+}
+
+.artwork-generation-target-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3, 12px);
+  min-width: 0;
+}
+
+/* ------------------------------------------------------ Resolved Brief
+   Deliberately not a form -- a stacked brief. Each row reads as a
+   label followed by its own resolved value on the next line, never a
+   prompt fragment anywhere in this panel. */
 
 .artwork-generation-canon-list {
   display: flex;
   flex-direction: column;
-  gap: var(--numeria-space-2, 8px);
+  gap: var(--numeria-space-3, 12px);
 }
 
 .artwork-generation-canon-row {
   display: grid;
-  grid-template-columns: 20px 140px 1fr;
-  align-items: baseline;
+  grid-template-columns: 20px 1fr;
   gap: var(--numeria-space-2, 8px);
   font-size: 0.9rem;
 }
 
+.artwork-generation-canon-row.is-unresolved {
+  opacity: 0.72;
+}
+
 .artwork-generation-canon-check {
   font-weight: 700;
-  text-align: center;
+  line-height: 1.4;
 }
 
 .artwork-generation-canon-check-yes {
@@ -62,16 +128,119 @@
   color: var(--numeria-text-muted, #9ca3af);
 }
 
+.artwork-generation-canon-text {
+  display: flex;
+  flex-direction: column;
+}
+
 .artwork-generation-canon-label {
-  color: var(--numeria-text-muted, #6b7280);
-  font-weight: 600;
+  color: var(--numeria-text, #1f2430);
+  font-weight: 700;
 }
 
 .artwork-generation-canon-value {
-  color: var(--numeria-text, #1f2430);
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+/* -------------------------------------------------------- Provider */
+
+.artwork-generation-provider-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-generation-provider-row .artwork-generation-select {
+  flex: 1;
+}
+
+.artwork-generation-provider-row .numeria-badge {
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------- Generation Readiness */
+
+.artwork-generation-readiness-card {
+  border-width: 2px;
+  transition: border-color 0.15s ease;
+}
+
+.artwork-generation-readiness-ok {
+  border-color: var(--numeria-success, #1a7f37);
+}
+
+.artwork-generation-readiness-warn {
+  border-color: var(--numeria-warning, #b45309);
+}
+
+.artwork-generation-readiness-block {
+  border-color: var(--numeria-danger, #c0392b);
+}
+
+.artwork-generation-readiness-list {
+  list-style: none;
+  margin: 0 0 var(--numeria-space-3, 12px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-generation-readiness-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.artwork-generation-readiness-row-ok {
+  color: var(--numeria-success, #1a7f37);
+}
+
+.artwork-generation-readiness-row-warn {
+  color: var(--numeria-warning, #b45309);
+}
+
+.artwork-generation-readiness-row-block {
+  color: var(--numeria-danger, #c0392b);
+}
+
+.artwork-generation-readiness-summary {
+  margin: 0 0 var(--numeria-space-3, 12px);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--numeria-text-muted, #6b7280);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* --------------------------------------------------------- Hero CTA
+   "Generate Artwork" is the one button this whole page exists to
+   lead a producer's eye to -- everything in the Target/Brief/
+   Provider/Readiness cards above explains why it's ready; everything
+   in Result/History below explains what happened after it's
+   clicked. */
+
+.artwork-generation-cta {
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 14px 20px;
+  margin-top: var(--numeria-space-2, 8px);
 }
 
 /* ------------------------------------------------------------ Result */
+
+.artwork-generation-result-celebrate {
+  border-color: var(--numeria-success, #1a7f37);
+}
+
+.artwork-generation-result-take-id {
+  margin: -4px 0 var(--numeria-space-3, 12px);
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
 
 .artwork-generation-result-badges {
   display: flex;
@@ -192,4 +361,15 @@
   padding: 2px 8px;
   font-size: 0.8rem;
   cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .artwork-generation-target-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .artwork-generation-target-thumb {
+    width: 100%;
+    height: 140px;
+  }
 }

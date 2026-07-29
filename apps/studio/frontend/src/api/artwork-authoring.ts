@@ -327,7 +327,22 @@ export interface ResolvedBibleStatus {
 export interface ArtworkProviderOption {
   provider_id: string;
   provider_version: string;
+  display_name: string;
+  ready: boolean;
   is_default: boolean;
+}
+
+// v1.6.2 -- "Artwork Generation Experience Polish". A read-only
+// preview of whatever Artwork already exists for a Target -- the
+// published take if one exists, otherwise the most recent take of
+// any status, otherwise absent entirely (no Artwork slot for this
+// Target yet). Never affects what Generate does; purely a face to
+// show before a producer clicks it.
+export interface ArtworkPreview {
+  artwork_id: string;
+  take_id: string;
+  published: boolean;
+  approval_status: string;
 }
 
 export interface CreativeBriefResponse {
@@ -341,6 +356,7 @@ export interface CreativeBriefResponse {
   reference_set: ResolvedBibleStatus;
   quality_profile: ResolvedBibleStatus;
   providers: ArtworkProviderOption[];
+  current_artwork: ArtworkPreview | null;
 }
 
 export interface GenerateForTargetRequest {
