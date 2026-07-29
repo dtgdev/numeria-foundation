@@ -34,6 +34,10 @@ from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.voice.providers.base import VoiceProvider
 from numeria_forge.voice.validation import ValidationResult, validate_audio
+from numeria_forge.scene_plan import (
+    ScenePlanResolutionError,
+    resolve_scene_plan,
+)
 
 TAKE_ID_PREFIX = "NUM-TAKE"
 TAKE_DIRECTORY_NAME = "voice-takes"
@@ -159,6 +163,7 @@ def generate_take(
     voice_line_id: str,
     provider: VoiceProvider,
     voice_params: dict | None = None,
+    scene_plan_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `VoiceTake` for `voice_line_id`: synthesize
     audio via `provider`, validate it, and write both a new
@@ -166,10 +171,27 @@ def generate_take(
     Always creates a brand-new take (never overwrites a prior one) --
     "retry/regenerate" is simply calling this again, so a VoiceLine's
     take history is a real, inspectable audit trail rather than a
-    single mutable slot."""
+    single mutable slot.
+
+    `scene_plan_id` (v1.6.0 -- "Scene Planning Foundation") is
+    optional and never auto-discovered -- a VoiceLine has no Book/
+    Scene relationship of its own to resolve one from, so a caller
+    (the CLI or Studio action already producing audio *for* a
+    specific ScenePlan) must supply it explicitly. Omitted (every call
+    site before this release, and every call site after it that
+    doesn't pass one), this take's `generation:` block gains no
+    `scene_plan_*`/`book_id` keys at all -- byte-for-byte the same
+    shape it always was."""
 
     voice_params = voice_params or {}
     canon = _load_canon(knowledge_root)
+
+    scene_plan = None
+    if scene_plan_id is not None:
+        try:
+            scene_plan = resolve_scene_plan(scene_plan_id, canon=canon)
+        except ScenePlanResolutionError as error:
+            raise VoicePipelineError(str(error)) from error
 
     voice_line = canon.entities.get(voice_line_id)
     if voice_line is None or voice_line.type != "VoiceLine":
@@ -228,6 +250,15 @@ def generate_take(
         "validation": validation.to_dict(),
         "notes": "",
     }
+
+    # v1.6.0 -- "Scene Planning Foundation". Same conditional-
+    # recording rule as `artwork.pipeline.generate_take()`'s own
+    # `scene_plan_*`/`book_id` fields: only present when a caller
+    # explicitly supplied `scene_plan_id`.
+    if scene_plan is not None:
+        entity_data["generation"]["scene_plan_id"] = scene_plan.scene_plan_id
+        entity_data["generation"]["scene_plan_version"] = scene_plan.version
+        entity_data["generation"]["book_id"] = scene_plan.book_id
 
     (take_dir / "entity.yaml").write_text(
         _render_take_entity_yaml(entity_data), encoding="utf-8"

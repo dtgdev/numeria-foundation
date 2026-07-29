@@ -236,6 +236,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.character_reference_set import (
         CharacterReferenceSetValidator,
     )
+    from numeria_forge.domain.canon.validation.scene_plan import (
+        ScenePlanValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -578,6 +581,28 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Character Reference Set",
             category="creative",
             factory=CharacterReferenceSetValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.6.0 -- "Scene Planning Foundation". Checks the semantic
+    # governance quality of `ScenePlan` records (missing name, blank
+    # purpose, an unrecognized `transition`, no `required_outputs`
+    # declared or one outside this Foundation's own vocabulary, zero
+    # participants even after the linked Scene's own `participants`
+    # are considered, a `scene` pointer that doesn't resolve) plus one
+    # cross-entity, per-Book check (two ScenePlans sharing one
+    # `sequence`) -- independent of `resolve_scene_plan()`'s/
+    # `resolve_story_timeline()`'s own, stricter structural gate (see
+    # that module's own docstring for the split). Opt-in, same
+    # reasoning as every other brand-new-type validator above: promote
+    # once more than the one proof-of-concept Story Timeline exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.scene-plan.governance",
+            name="Scene Plan",
+            category="creative",
+            factory=ScenePlanValidator,
             default_enabled=False,
         )
     )

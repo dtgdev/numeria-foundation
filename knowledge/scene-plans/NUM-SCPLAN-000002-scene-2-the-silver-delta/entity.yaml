@@ -1,0 +1,18 @@
+id: NUM-SCPLAN-000002
+name: 'Scene 2: The Silver Delta'
+type: ScenePlan
+status: CANON
+version: 1.0.0
+slug: scene-2-the-silver-delta
+book:
+  id: NUM-BOOK-000001
+sequence: 2
+purpose: Reveal the Silver Delta pendant and its rule (it only glows for real, explained change)
+  to raise the stakes before Derivative attempts an explanation of his own.
+scene:
+  id: NUM-SCN-000002
+required_outputs:
+- artwork
+- voice
+estimated_duration_seconds: 50
+transition: cut

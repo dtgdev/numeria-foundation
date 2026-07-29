@@ -1,25 +1,27 @@
-"""`resolve_production()` -- Production Foundation (v0.85.0).
+"""`resolve_production()` -- Production Foundation (v0.85.0), extended
+by v1.6.0 -- "Scene Planning Foundation".
 
-Rolls up four *already governed* pipelines' own existing readiness
-signals into one Story/Artwork/Voice/Animation status board:
+Rolls up five *already governed* pipelines' own existing readiness
+signals into one Scenes/Story/Artwork/Voice/Animation status board:
 
+    Scenes            <- resolve_story_timeline()  (Scene Planning, v1.6.0)
     Story / Artwork  <- resolve_book()             (Book Composition, v0.70.0)
     Voice             <- narration VoiceLine/VoiceTake  (Voice Generation
                           v0.64.0 / Narrated Reel v0.73.0)
     Animation         <- resolve_animation()        (Animation Studio, v0.84.0)
 
 This module generates nothing and calls no AI provider. It reads
-Canon, calls three existing resolvers, and buckets their diagnostics
+Canon, calls four existing resolvers, and buckets their diagnostics
 -- the same "orchestrate what already exists" boundary `animation.
 resolver` itself established one layer down for Reel/AnimationDirection
 ("the exporter never re-resolves the Book graph"): here, Production
-never re-derives Story/Artwork/Voice/Animation readiness itself, it
-only asks the pipeline that already owns each answer.
+never re-derives Scenes/Story/Artwork/Voice/Animation readiness
+itself, it only asks the pipeline that already owns each answer.
 
 Deliberately excluded from this release (see docs/architecture/
 PRODUCTION_FOUNDATION.md for the full list): an AI Producer that
 decides what to run next, a job queue, cost accounting, and any stage
-beyond these four (Music/Captions/Publishing are named in the
+beyond these five (Music/Captions/Publishing are named in the
 long-term roadmap but not resolved here).
 """
 
@@ -39,6 +41,7 @@ from numeria_forge.production.models import (
     STAGE_ORDER,
     StageState,
 )
+from numeria_forge.scene_plan import ScenePlanResolutionError, resolve_story_timeline
 
 #: `resolve_book()`'s own diagnostic codes that are about the
 #: SceneArtwork -> ArtworkTake chain specifically -- everything else
@@ -70,6 +73,64 @@ def _pointer_id(value: object) -> str | None:
         pointer_id = value.get("id")
         return str(pointer_id) if pointer_id else None
     return None
+
+
+def _resolve_scenes_stage(book_id: str, query: KnowledgeQuery) -> ProductionStage:
+    """The Scenes stage (v1.6.0 -- "Scene Planning Foundation"): rolls
+    up a Book's ScenePlan sequence into the same three-state readout
+    every other stage produces. `NOT_STARTED` if the Book has no
+    ScenePlan records at all yet -- Scene Planning is opt-in, most
+    Books predate v1.6.0 and were produced without ever having one.
+    `IN_PROGRESS` if the Story Timeline itself fails to resolve
+    (a duplicate `sequence`, an unresolvable `book`/`scene`/pointer --
+    see `ScenePlanResolutionError`), or if any ScenePlan for this Book
+    is still DRAFT (not yet part of the resolved Timeline, since
+    `resolve_story_timeline()` only ever considers CANON records).
+    `READY` once every ScenePlan for the Book is CANON and the Timeline
+    resolves cleanly. Never calls `resolve_scene_plan()` itself --
+    exactly the same "ask the pipeline that already owns the answer"
+    boundary every other stage in this module follows."""
+
+    scene_plans_for_book = [
+        entity
+        for entity in query.entities_of_type("ScenePlan")
+        if _pointer_id(entity.get("book")) == book_id
+    ]
+    if not scene_plans_for_book:
+        return ProductionStage("scenes", StageState.NOT_STARTED, ())
+
+    try:
+        resolve_story_timeline(book_id, canon=query.canon)
+    except ScenePlanResolutionError as error:
+        return ProductionStage(
+            "scenes",
+            StageState.IN_PROGRESS,
+            (
+                _err(
+                    "production.scene-plan-not-resolved",
+                    f"This Book's Story Timeline does not resolve: {error}",
+                ),
+            ),
+        )
+
+    draft_count = sum(
+        1 for entity in scene_plans_for_book if entity.get("status") != "CANON"
+    )
+    if draft_count:
+        return ProductionStage(
+            "scenes",
+            StageState.IN_PROGRESS,
+            (
+                _warn(
+                    "production.scene-plan-draft",
+                    f"{draft_count} of {len(scene_plans_for_book)} Scene Plan(s) "
+                    "for this Book are still DRAFT -- not yet part of the "
+                    "resolved Story Timeline.",
+                ),
+            ),
+        )
+
+    return ProductionStage("scenes", StageState.READY, ())
 
 
 def _resolve_story_and_artwork(
@@ -265,11 +326,12 @@ def resolve_production(
         production.get("name") or book.get("title") or book.get("name") or book_id
     )
 
+    scenes_stage = _resolve_scenes_stage(book_id, query)
     story_stage, artwork_stage, pages = _resolve_story_and_artwork(book_id, query)
     voice_stage = _resolve_voice(pages, query)
     animation_stage = _resolve_animation_stage(production, query, compiled_root, music_root)
 
-    stages = (story_stage, artwork_stage, voice_stage, animation_stage)
+    stages = (scenes_stage, story_stage, artwork_stage, voice_stage, animation_stage)
     assert tuple(stage.name for stage in stages) == STAGE_ORDER
 
     return ResolvedProduction(

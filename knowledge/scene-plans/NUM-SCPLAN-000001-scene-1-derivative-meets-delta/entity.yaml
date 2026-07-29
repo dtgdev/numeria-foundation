@@ -1,0 +1,19 @@
+id: NUM-SCPLAN-000001
+name: 'Scene 1: Derivative Meets Delta'
+type: ScenePlan
+status: CANON
+version: 1.0.0
+slug: scene-1-derivative-meets-delta
+book:
+  id: NUM-BOOK-000001
+sequence: 1
+purpose: Cold-open Derivative and Delta's first meeting so it can hook Lesson 1's "Noticing
+  Change" worksheet -- establishes that noticing is a skill worth taking seriously before
+  any vocabulary or math is introduced.
+scene:
+  id: NUM-SCN-000001
+required_outputs:
+- artwork
+- voice
+estimated_duration_seconds: 55
+transition: hold

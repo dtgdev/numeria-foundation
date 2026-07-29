@@ -658,6 +658,9 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
   // Planning tab and selects the Targeted Actions picker's
   // voice.generate action instead, which already targets exactly
   // this Production.
+  function openScenePlanningStudio() {
+    setActiveSection("scene-planning");
+  }
   function openBookStudio() {
     setActiveSection("books");
   }
@@ -685,6 +688,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     if (nodeId === "assets") return openAssetsStudio();
   }
 
+  const scenesStage = status?.stages.find((stage) => stage.name === "scenes") ?? null;
   const bookStage = status?.stages.find((stage) => stage.name === "story") ?? null;
   const artworkStage = status?.stages.find((stage) => stage.name === "artwork") ?? null;
   const voiceStage = status?.stages.find((stage) => stage.name === "voice") ?? null;
@@ -706,6 +710,11 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
 
   const publishItems = status
     ? [
+        {
+          name: "Scenes",
+          ready: scenesStage?.state === "ready",
+          detail: scenesStage?.state ?? "unknown",
+        },
         { name: "Book", ready: bookStage?.state === "ready", detail: bookStage?.state ?? "unknown" },
         {
           name: "Artwork",
@@ -738,9 +747,9 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
         <div>
           <h1>Production Workspace</h1>
           <p>
-            Open one Production and see everything about it: Story/Artwork/
-            Voice/Animation readiness, the recommended next action, every
-            asset and job, and whether it's ready to publish -- without
+            Open one Production and see everything about it: Scenes/Story/
+            Artwork/Voice/Animation readiness, the recommended next action,
+            every asset and job, and whether it's ready to publish -- without
             leaving this page.
           </p>
         </div>
@@ -944,6 +953,21 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                     <Card className="numeria-production-pipeline-cards">
                       <p className="numeria-production-section-eyebrow">Pipeline</p>
                       <div className="numeria-production-card-grid">
+                        <div className="numeria-production-stage-card">
+                          <h3>Scenes</h3>
+                          <Badge tone={stageTone(scenesStage?.state ?? "not_started")}>
+                            {stageGlyph(scenesStage?.state ?? "not_started")}{" "}
+                            {(scenesStage?.state ?? "not_started").replace("_", " ")}
+                          </Badge>
+                          <p className="numeria-production-stage-card-detail">
+                            {scenesStage?.diagnostics.length ?? 0} diagnostic
+                            {(scenesStage?.diagnostics.length ?? 0) === 1 ? "" : "s"}
+                          </p>
+                          <Button variant="secondary" onClick={openScenePlanningStudio}>
+                            Open Scene Planning →
+                          </Button>
+                        </div>
+
                         <div className="numeria-production-stage-card">
                           <h3>Book</h3>
                           <Badge tone={stageTone(bookStage?.state ?? "not_started")}>
@@ -1410,8 +1434,8 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
           <Card className="numeria-production-empty-state">
             <StatusMessage tone="info">
               {productions.length === 0
-                ? "Create a Production to see its Story/Artwork/Voice/Animation status."
-                : "Select a Production to see its Story/Artwork/Voice/Animation status."}
+                ? "Create a Production to see its Scenes/Story/Artwork/Voice/Animation status."
+                : "Select a Production to see its Scenes/Story/Artwork/Voice/Animation status."}
             </StatusMessage>
           </Card>
         )}

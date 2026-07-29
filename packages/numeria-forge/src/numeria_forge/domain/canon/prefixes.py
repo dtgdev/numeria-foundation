@@ -285,6 +285,35 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # type in this table. See
     # docs/architecture/CHARACTER_REFERENCE_SET.md.
     "CharacterReferenceSet": "NUM-CHARREF",
+    # v1.6.0 -- "Scene Planning Foundation": the production-orchestration
+    # layer above a Book -- an ordered, governed sequence of "scene
+    # plans" that turns a Book from a pile of separately-produced
+    # assets into a plannable Story Timeline. Deliberately NOT a
+    # replacement for the pre-existing `Scene` type (NUM-SCN, 19 real
+    # records carrying rich narrative content -- summary/
+    # emotional_beat/dialogue_objective/visual_action/narrative_beat/
+    # atmosphere/learning_objectives/participants/location, authored
+    # across v0.46.0 "Story Experience Expansion" and v0.63.0 "Story
+    # Cinematics"): a ScenePlan optionally *points at* an existing
+    # Scene (`scene: {id: ...}`) to reuse its narrative content rather
+    # than duplicating it (the same "governed in exactly one place"
+    # rule BookPage's own Scene/Narration/PageLayout pointers already
+    # established), and carries its own production-orchestration
+    # fields on top -- `sequence` (this scene's position in its Book's
+    # timeline), `purpose` (why this scene exists in the production,
+    # always authored even when no Scene is linked), `required_outputs`
+    # (which pipelines -- artwork/voice/reel/animation -- this scene
+    # still needs), `transition` (how it connects to the next scene),
+    # and `estimated_duration_seconds`. `book` (not `story`) is the
+    # required pointer: there is no `Story` Canon entity type
+    # registered anywhere in this table (`StoryService.ts`'s own
+    # v0.63.0 code comment is explicit that real book-length
+    # adventures live entirely under the `Book` type) -- a deliberate,
+    # documented deviation from an early illustrative spec that
+    # imagined a `NUM-STORY-...` id. Brand-new type, requires `slug`
+    # from day one, same convention as every prior brand-new type in
+    # this table. See docs/architecture/SCENE_PLANNING.md.
+    "ScenePlan": "NUM-SCPLAN",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -870,6 +899,35 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "character",
         "is_active",
         "references",
+    ),
+    # v1.6.0 -- "Scene Planning Foundation". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type. `book` is the one required pointer (the same lightweight
+    # `{id: ...}` shape Reel/Production's own `book` field uses) --
+    # every ScenePlan roots at exactly one Book. `sequence` (a plain
+    # int, not a pointer) is required since it is the one field
+    # `resolve_story_timeline()` sorts by -- a ScenePlan that hasn't
+    # declared its position can't participate in a Story Timeline at
+    # all. `purpose` is required for the same reason CompositionBible's
+    # governed fields are required from day one: it is the one
+    # narrative field guaranteed present even when no `scene` link
+    # exists to fall back to (everything else -- `scene`, `summary`,
+    # `characters`, `location`, `educational_objectives`, `concepts`,
+    # `environment`, `required_outputs`, `transition`,
+    # `estimated_duration_seconds`, `notes` -- stays optional
+    # enrichment, resolved with a fallback to a linked Scene's own
+    # fields by `resolve_scene_plan()` where one exists; see
+    # docs/architecture/SCENE_PLANNING.md for the full fallback rule).
+    "ScenePlan": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "book",
+        "sequence",
+        "purpose",
     ),
 }
 

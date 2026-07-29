@@ -1,0 +1,18 @@
+id: NUM-SCPLAN-000003
+name: 'Scene 3: The Book of Change Awakens'
+type: ScenePlan
+status: CANON
+version: 1.0.0
+slug: scene-3-the-book-of-change-awakens
+book:
+  id: NUM-BOOK-000001
+sequence: 3
+purpose: Show the Book of Change rejecting a vague first explanation, establishing the evidence
+  bar Derivative still has to clear.
+scene:
+  id: NUM-SCN-000003
+required_outputs:
+- artwork
+- voice
+estimated_duration_seconds: 45
+transition: dissolve

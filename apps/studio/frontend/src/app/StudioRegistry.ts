@@ -7,6 +7,7 @@ export type StudioSection =
   | "explorer"
   | "characters"
   | "stories"
+  | "scene-planning"
   | "world"
   | "canon"
   | "relationships"
@@ -118,6 +119,21 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Stories",
     icon: "stories",
     description: "Story Forge",
+    group: "authoring",
+  },
+  {
+    id: "scene-planning",
+    // v1.6.0 -- "Scene Planning Foundation". Sits right after Stories,
+    // ahead of Worlds -- the release's own framing is a pivot "from
+    // asset production to story production": a ScenePlan orchestrates
+    // an already-authored Story's Scenes into an ordered, governed
+    // Story Timeline, so it belongs immediately next to the Story
+    // Forge whose output it plans, upstream of every Bible/asset
+    // Studio (Artwork Style, Character Appearance, Composition,
+    // Quality) that a scene's own generation later reads from.
+    title: "Scene Planning",
+    icon: "production",
+    description: "Scene Planning Studio",
     group: "authoring",
   },
   {

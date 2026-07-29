@@ -1,0 +1,256 @@
+/* v1.6.0 -- "Scene Planning Foundation". Layout: a Book-scoped List
+   rail on the left (narrower than Bible's own rail -- a ScenePlan
+   list is sequence-ordered within one Book, not a flat alphabetical
+   catalog), then a main column stacking the Story Timeline strip
+   above a Details/Inspector split -- the release's own "List ->
+   Timeline -> Details -> Inspector" layout. Reuses `bible-*` class
+   names' visual language (spacing tokens, card borders) without
+   reusing `BibleRail` itself, since the rail here needs a Book
+   picker above the list, unlike any prior Bible Studio. */
+
+.scene-planning-studio {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4);
+  align-items: start;
+}
+
+.scene-planning-status {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+/* ------------------------------------------------------------------ rail */
+
+.scene-planning-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  position: sticky;
+  top: var(--numeria-space-4);
+}
+
+.scene-planning-rail-header h1 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+}
+
+.scene-planning-rail-description {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  line-height: 1.5;
+}
+
+.scene-planning-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-1);
+}
+
+.scene-planning-list-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--numeria-radius-md);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--numeria-text-primary);
+}
+
+.scene-planning-list-item:hover {
+  background: var(--numeria-surface-hover, var(--numeria-surface));
+  border-color: var(--numeria-border);
+}
+
+.scene-planning-list-item-active {
+  border-color: var(--numeria-brand, var(--numeria-border));
+  background: var(--numeria-surface-hover, var(--numeria-surface));
+}
+
+.scene-planning-list-seq {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.scene-planning-list-name {
+  flex: 1;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-planning-list-meta {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------------ main */
+
+.scene-planning-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+/* --------------------------------------------------------------- timeline */
+
+.scene-planning-timeline {
+  display: flex;
+  align-items: stretch;
+  gap: var(--numeria-space-2);
+  overflow-x: auto;
+  padding-bottom: var(--numeria-space-2);
+}
+
+.scene-planning-timeline-entry-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}
+
+.scene-planning-timeline-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 160px;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--numeria-text-primary);
+}
+
+.scene-planning-timeline-entry:hover {
+  background: var(--numeria-surface-hover, var(--numeria-surface));
+}
+
+.scene-planning-timeline-entry-active {
+  border-color: var(--numeria-brand, var(--numeria-border));
+  box-shadow: var(--numeria-shadow-sm, none);
+}
+
+.scene-planning-timeline-seq {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+}
+
+.scene-planning-timeline-name {
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+}
+
+.scene-planning-timeline-beat {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.scene-planning-timeline-transition {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ---------------------------------------------------------- detail split */
+
+.scene-planning-detail-columns {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: var(--numeria-space-4);
+  align-items: start;
+}
+
+.scene-planning-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+.scene-planning-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+.scene-planning-detail-header h2 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xl);
+}
+
+.scene-planning-detail-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}
+
+.scene-planning-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+}
+
+/* -------------------------------------------------------------------- form */
+
+.scene-planning-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+}
+
+.scene-planning-form-section-label {
+  margin: var(--numeria-space-2) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scene-planning-form-section-label:first-child {
+  margin-top: 0;
+}
+
+.scene-planning-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-3);
+}
+
+.scene-planning-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}

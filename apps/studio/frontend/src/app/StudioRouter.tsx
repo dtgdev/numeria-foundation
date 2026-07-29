@@ -4,6 +4,7 @@ import { ArtworkStyleStudio } from "../studios/ArtworkStyleStudio";
 import { CharacterAppearanceStudio } from "../studios/CharacterAppearanceStudio";
 import { CompositionBibleStudio } from "../studios/CompositionBibleStudio";
 import { QualityProfileStudio } from "../studios/QualityProfileStudio";
+import { ScenePlanningStudio } from "../studios/ScenePlanningStudio";
 import { BookStudio } from "../studios/BookStudio";
 import { StoryReel } from "../studios/StoryReel";
 import { AnimationStudio } from "../studios/AnimationStudio";
@@ -83,6 +84,9 @@ export default function StudioRouter({
           onOpenEntity={onOpenEntity}
         />
       );
+
+    case "scene-planning":
+      return <ScenePlanningStudio />;
 
     case "world":
       return (

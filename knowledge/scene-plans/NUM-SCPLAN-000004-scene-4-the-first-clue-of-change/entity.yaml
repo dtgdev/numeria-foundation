@@ -1,0 +1,18 @@
+id: NUM-SCPLAN-000004
+name: 'Scene 4: The First Clue of Change'
+type: ScenePlan
+status: CANON
+version: 1.0.0
+slug: scene-4-the-first-clue-of-change
+book:
+  id: NUM-BOOK-000001
+sequence: 4
+purpose: Land Derivative's first real observation -- one sunflower taller than the rest --
+  as the direct story hook for Lesson 1's plant-height worksheet item.
+scene:
+  id: NUM-SCN-000004
+required_outputs:
+- artwork
+- voice
+estimated_duration_seconds: 55
+transition: match_cut

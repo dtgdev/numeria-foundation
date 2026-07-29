@@ -1,0 +1,17 @@
+id: NUM-SCPLAN-000006
+name: 'Scene 6: The Pattern Appears'
+type: ScenePlan
+status: CANON
+version: 1.0.0
+slug: scene-6-the-pattern-appears
+book:
+  id: NUM-BOOK-000001
+sequence: 6
+purpose: Close Book 1's arc by showing several days of measurements forming a pattern, handing
+  off cleanly to Lesson 1's worksheet while seeding later Function/rule thinking.
+scene:
+  id: NUM-SCN-000006
+required_outputs:
+- artwork
+- voice
+estimated_duration_seconds: 55

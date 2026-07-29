@@ -534,3 +534,18 @@ relationship_types:
       - Narration
       - PageLayout
     category: platform
+
+  # v1.6.0 -- "Scene Planning Foundation": the formal graph edge from
+  # a Book to a ScenePlan that roots at it -- the same dual-modeled
+  # shape HAS_REEL/HAS_PRODUCTION already established (a ScenePlan
+  # also carries its own `book: {id: ...}` pointer back to this edge's
+  # source, checked the same way `resolve_reel()` already checks
+  # HAS_REEL against a Reel's own `book` pointer). Deliberately does
+  # not enforce "at most one ScenePlan per Book" -- a Book's Story
+  # Timeline is normally several ScenePlans (one per `sequence`
+  # position), the same append-only-collection convention
+  # HAS_BOOK_PAGE already established for Book -> BookPage.
+  HAS_SCENE_PLAN:
+    source: Book
+    target: ScenePlan
+    category: publishing

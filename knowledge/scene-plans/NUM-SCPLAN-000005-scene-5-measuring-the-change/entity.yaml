@@ -1,0 +1,19 @@
+id: NUM-SCPLAN-000005
+name: 'Scene 5: Measuring the Change'
+type: ScenePlan
+status: CANON
+version: 1.0.0
+slug: scene-5-measuring-the-change
+book:
+  id: NUM-BOOK-000001
+sequence: 5
+purpose: Dramatize Derivative measuring and stating the before/after difference precisely
+  enough for the Book of Change to accept it, giving the audience the same evidentiary model
+  Lesson 1's worksheet asks learners to follow.
+scene:
+  id: NUM-SCN-000005
+required_outputs:
+- artwork
+- voice
+estimated_duration_seconds: 55
+transition: hold

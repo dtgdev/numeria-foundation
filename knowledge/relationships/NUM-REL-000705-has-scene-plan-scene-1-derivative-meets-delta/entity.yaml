@@ -1,0 +1,12 @@
+id: NUM-REL-000705
+type: HAS_SCENE_PLAN
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-BOOK-000001
+  type: Book
+  name: The Adventures of Detective Derivative
+target:
+  id: NUM-SCPLAN-000001
+  type: ScenePlan
+  name: 'Scene 1: Derivative Meets Delta'

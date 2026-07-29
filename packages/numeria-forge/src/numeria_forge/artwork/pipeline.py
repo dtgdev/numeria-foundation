@@ -64,6 +64,10 @@ from numeria_forge.style import (
     default_style_bible_id,
     resolve_style_bible,
 )
+from numeria_forge.scene_plan import (
+    ScenePlanResolutionError,
+    resolve_scene_plan,
+)
 
 TAKE_ID_PREFIX = "NUM-ARTTAKE"
 TAKE_DIRECTORY_NAME = "artwork-takes"
@@ -239,6 +243,31 @@ def _resolve_optional_reference_set(
         raise ArtworkPipelineError(str(error)) from error
 
 
+def _resolve_optional_scene_plan(canon: Canon, scene_plan_id: str | None):
+    """v1.6.0 -- "Scene Planning Foundation". Unlike every
+    `_resolve_optional_*` helper above, there is no auto-discovery
+    fallback here: a Style/Appearance/Composition/Reference Bible
+    answers "what should everything look like," resolvable without
+    the caller knowing anything; a ScenePlan answers "which production
+    task is this specific generation call fulfilling," which is
+    inherently a caller-supplied fact (the CLI/Studio action already
+    knows which scene it's producing artwork for) -- an Artwork slot
+    has no Book/Scene relationship of its own to auto-discover a
+    "the" ScenePlan from the way a Character has "the" active
+    CharacterReferenceSet. `scene_plan_id=None` (every call site
+    before this release, and every call site after it that doesn't
+    pass one) -> `None`, so nothing about this take's `generation:`
+    block changes unless a caller explicitly opts in."""
+
+    if scene_plan_id is None:
+        return None
+
+    try:
+        return resolve_scene_plan(scene_plan_id, canon=canon)
+    except ScenePlanResolutionError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+
 def _resolve_optional_quality_profile(canon: Canon):
     """v1.4.0 -- "Artwork Quality Gate Foundation". Auto-resolve the
     Foundation's one unambiguous default `ArtworkQualityProfile`
@@ -364,6 +393,7 @@ def generate_take(
     appearance_id: str | None = None,
     composition_bible_id: str | None = None,
     reference_set_id: str | None = None,
+    scene_plan_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for `artwork_id`: build a
     governed prompt from the slot's Character, synthesize an image via
@@ -396,6 +426,7 @@ def generate_take(
     appearance = _resolve_optional_appearance(canon, character.id, appearance_id)
     composition = _resolve_optional_composition(canon, "portrait", composition_bible_id)
     reference_set = _resolve_optional_reference_set(canon, character.id, reference_set_id)
+    scene_plan = _resolve_optional_scene_plan(canon, scene_plan_id)
 
     try:
         prompt = build_portrait_prompt(
@@ -552,6 +583,20 @@ def generate_take(
             }
             for reference in reference_set.references
         ]
+
+    # v1.6.0 -- "Scene Planning Foundation". Same conditional-
+    # recording rule as `style_*`/`appearance_*`/`composition_*`/
+    # `reference_*` above: only present when a caller explicitly
+    # supplied `scene_plan_id` (there is no auto-discovery here -- see
+    # `_resolve_optional_scene_plan()`'s own docstring) -- a take
+    # generated without one, which is every take generated before
+    # this release plus any call site that still doesn't pass one,
+    # has no `scene_plan_*`/`book_id` keys at all, keeping its
+    # `generation:` block exactly the shape it always was.
+    if scene_plan is not None:
+        entity_data["generation"]["scene_plan_id"] = scene_plan.scene_plan_id
+        entity_data["generation"]["scene_plan_version"] = scene_plan.version
+        entity_data["generation"]["book_id"] = scene_plan.book_id
 
     # v1.4.0 -- "Artwork Quality Gate Foundation". Runs automatically,
     # right here, right after generation succeeded and before this

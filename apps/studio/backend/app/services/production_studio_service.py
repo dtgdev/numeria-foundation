@@ -6,8 +6,8 @@ client-side through the entity graph, so this module adds only what
 the client graph genuinely can't produce on its own -- authoring a new
 Production (id assignment + the formal `HAS_PRODUCTION` edge, reusing
 the exact same `numeria_forge.commands._workspace_shared` helpers
-`forge production create` itself calls) and resolving its Story/
-Artwork/Voice/Animation status via `numeria_forge.production.
+`forge production create` itself calls) and resolving its Scenes/
+Story/Artwork/Voice/Animation status via `numeria_forge.production.
 resolve_production()`. This module generates nothing and calls no AI
 provider -- it only reads Canon and calls existing resolvers, the same
 boundary `resolve_production()` itself documents.
@@ -129,8 +129,9 @@ def create_production(book_id: str, name: str | None) -> ProductionSummary:
 
 
 def get_production_status(production_id: str) -> ProductionStatus:
-    """Resolve `production_id`'s Story -> Artwork -> Voice -> Animation
-    Timeline. Read-only -- generates nothing, compiles nothing."""
+    """Resolve `production_id`'s Scenes -> Story -> Artwork -> Voice ->
+    Animation Timeline. Read-only -- generates nothing, compiles
+    nothing."""
 
     model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
 

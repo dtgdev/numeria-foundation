@@ -19,14 +19,19 @@ from enum import Enum
 from numeria_forge.diagnostics import Diagnostic, Severity
 
 #: Fixed, deterministic dependency order -- the Timeline. Not a graph
-#: solver: v1 of Production Foundation only ever has these four
-#: stages, always in this order (Story feeds Artwork/Voice, all three
-#: feed Animation), per the roadmap's own "no AI planning required"
-#: scope decision. A future release that adds more stages (Music,
-#: Captions, Publishing -- explicitly deferred, see PRODUCTION_
-#: FOUNDATION.md) would extend this tuple, not replace it with a real
-#: dependency-graph traversal.
-STAGE_ORDER: tuple[str, ...] = ("story", "artwork", "voice", "animation")
+#: solver: v1 of Production Foundation only ever had four stages,
+#: always in that order (Story feeds Artwork/Voice, all three feed
+#: Animation), per the roadmap's own "no AI planning required" scope
+#: decision. v1.6.0 -- "Scene Planning Foundation" -- extends this
+#: tuple with a `"scenes"` stage ahead of `"story"`: a ScenePlan
+#: orchestrates a Book's Scenes *before* Book Composition resolves
+#: Story/Artwork, the same "pivot from asset production to story
+#: production" ordering `ScenePlanningStudio` itself sits ahead of
+#: Worlds for in the Studio nav. A future release that adds more
+#: stages (Music, Captions, Publishing -- explicitly deferred, see
+#: PRODUCTION_FOUNDATION.md) would extend this tuple further, not
+#: replace it with a real dependency-graph traversal.
+STAGE_ORDER: tuple[str, ...] = ("scenes", "story", "artwork", "voice", "animation")
 
 
 class ProductionResolutionError(Exception):

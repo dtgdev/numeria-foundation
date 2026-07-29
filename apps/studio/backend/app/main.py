@@ -10,6 +10,7 @@ from app.routers.character_appearance import router as character_appearance_rout
 from app.routers.composition_bible import router as composition_bible_router
 from app.routers.quality_profile import router as quality_profile_router
 from app.routers.character_reference_set import router as character_reference_set_router
+from app.routers.scene_planning import router as scene_planning_router
 from app.routers.asset_management import router as asset_management_router
 from app.routers.auth import router as auth_router
 from app.routers.book_studio import router as book_studio_router
@@ -68,6 +69,7 @@ app.include_router(character_appearance_router)
 app.include_router(composition_bible_router)
 app.include_router(quality_profile_router)
 app.include_router(character_reference_set_router)
+app.include_router(scene_planning_router)
 app.include_router(asset_management_router)
 app.include_router(book_studio_router)
 app.include_router(workspace_studio_router)
