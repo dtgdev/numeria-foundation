@@ -647,3 +647,68 @@ or provenance-construction paths added above.
   times (identical to v1.6.3's own last recorded count) -- confirming
   this release's new provenance fields don't trip any validator and
   introduce no new build-time nondeterminism.
+
+## v1.6.5 -- "Image-First Result Card"
+
+Direct producer feedback after the first real OpenAI-generated take
+went through the v1.6.4 pipeline: the Result Card buried its own
+emotional payoff. The image existed in the DOM (it was never actually
+missing), but it competed for attention with a six-field metadata
+grid and sat visually behind the celebration header and badges rather
+than commanding the card the moment it renders. This release inverts
+that hierarchy and gives Take History the same treatment.
+
+### Result Card: image first, everything else after
+
+The generated image now renders immediately below the card's title --
+before the Take id, before the approval/quality badges, before
+Provider/Model. It's also considerably larger (`max-height` raised
+from `560px` to `720px`) and now carries a soft elevation shadow
+(`--numeria-shadow-hero`) instead of a flat border, visually marking
+it as the card's hero content rather than one attachment among many.
+
+Everything that used to sit in a dense six-field grid alongside the
+image -- Provider, Model, the raw generation timestamp, pixel
+dimensions, and both checksums -- is now split by importance:
+Provider and Model (what a producer actually wants to know at a
+glance) stay in a compact summary block directly under the image,
+right where the Take id and status badges are. The purely audit-trail
+fields -- timestamp, dimensions, both checksums -- moved into the
+existing Advanced panel, one click away, never deleted. Diagnostics
+and failed quality checks stay visible in the primary view (they're
+safety-relevant, not just provenance trivia) directly below the
+summary block, before the action row.
+
+### Take History: git-commit-with-a-preview
+
+Every attempt in the History list now renders its own 56×56 thumbnail
+(lazy-loaded) to the left of its "Attempt N" label and status badges,
+instead of a plain text row. The goal named directly in the feedback
+that prompted this release: scan the images to recognize the take you
+remember, and read the badge only to confirm its status -- rather
+than reading "Attempt 3" and having to click "View" blind to see what
+it actually looked like.
+
+### What didn't change
+
+No backend change was needed -- every field this release re-positions
+was already present on `ArtworkTakeSummary`/`ArtworkDetail` (the open-
+dict `image`/`generation`/`quality` fields v1.6.4's own note already
+relied on). This is a pure frontend reflow: JSX reordering plus CSS.
+No new component, no new API call -- the History thumbnails reuse the
+exact same `mediaUrl("artwork-take", take.id)` call the Result Card's
+own image already made, just once per attempt instead of once for the
+active one.
+
+### Verification
+
+- `tsc -b --noEmit` across the frontend: clean, zero errors.
+- Static structural check: `<Card>`/`</Card>` tag counts balanced (6
+  each) after the JSX reorder; exactly one `artwork-generation-result-
+  image` and one `artwork-generation-history-thumb` reference, ruling
+  out an accidental duplicate block from the rewrite.
+- Visual/static review of the full re-ordered Result Card and History
+  JSX against the feedback's own mockup: title -> image -> Take id/
+  badges/Provider/Model -> diagnostics/quality warnings -> actions ->
+  Advanced (timestamp/dimensions/checksums/raw prompt/raw JSON), and
+  History as thumbnail + Attempt label + status badges + View.

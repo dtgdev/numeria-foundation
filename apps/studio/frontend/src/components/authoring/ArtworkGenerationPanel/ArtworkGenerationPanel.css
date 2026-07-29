@@ -250,8 +250,31 @@
   border-color: var(--numeria-success, #1a7f37);
 }
 
+/* v1.6.5 -- "Image-First Result Card". The image is now the first
+   thing rendered under the title (see the .tsx's own v1.6.5 comment)
+   -- it is the emotional payoff, so it gets the most visual weight
+   this card has: a taller cap height, a soft elevation shadow instead
+   of a flat border, and the first margin below it, with everything
+   else (Take id, badges, Provider/Model) grouped into one compact
+   summary block underneath rather than spread across the card. */
+.artwork-generation-result-image {
+  display: block;
+  width: 100%;
+  max-height: 720px;
+  object-fit: contain;
+  border-radius: var(--numeria-radius-lg, 12px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  box-shadow: var(--numeria-shadow-hero, 0 16px 48px rgba(20, 20, 23, 0.16));
+  margin-bottom: var(--numeria-space-4, 16px);
+}
+
+.artwork-generation-result-summary {
+  margin-bottom: var(--numeria-space-3, 12px);
+}
+
 .artwork-generation-result-take-id {
-  margin: -4px 0 var(--numeria-space-3, 12px);
+  margin: 0 0 var(--numeria-space-2, 8px);
   color: var(--numeria-text-muted, #6b7280);
   font-size: 0.85rem;
   font-weight: 600;
@@ -260,23 +283,12 @@
 .artwork-generation-result-badges {
   display: flex;
   gap: var(--numeria-space-2, 8px);
-  margin-bottom: var(--numeria-space-2, 8px);
-}
-
-.artwork-generation-result-image {
-  display: block;
-  width: 100%;
-  max-height: 560px;
-  object-fit: contain;
-  border-radius: var(--numeria-radius-md, 8px);
-  border: 1px solid var(--numeria-border, #d8dce3);
-  background: var(--numeria-surface-subtle, #f4f4f5);
   margin-bottom: var(--numeria-space-3, 12px);
 }
 
 .artwork-generation-result-meta {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: var(--numeria-space-3, 12px);
   margin: 0 0 var(--numeria-space-3, 12px);
 }
@@ -391,18 +403,44 @@
 .artwork-generation-history-item {
   display: flex;
   align-items: center;
-  gap: var(--numeria-space-2, 8px);
+  gap: var(--numeria-space-3, 12px);
   padding: var(--numeria-space-2, 8px);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .artwork-generation-history-item.active {
   background: var(--numeria-surface-subtle, #f4f4f5);
 }
 
+/* v1.6.5 -- "Image-First Result Card". Each attempt gets its own
+   thumbnail -- git-commit-with-a-preview: scan the images to
+   recognize the take you want, read the badge only to confirm its
+   status, rather than reading "Attempt 3" text and clicking through
+   blind. */
+.artwork-generation-history-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--numeria-radius-md, 8px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  flex-shrink: 0;
+}
+
+.artwork-generation-history-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 90px;
+}
+
+.artwork-generation-history-badges {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+}
+
 .artwork-generation-history-version {
   font-weight: 600;
-  min-width: 90px;
 }
 
 .artwork-generation-history-view {

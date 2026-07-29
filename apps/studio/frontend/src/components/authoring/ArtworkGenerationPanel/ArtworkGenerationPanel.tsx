@@ -653,94 +653,73 @@ export default function ArtworkGenerationPanel() {
               : "artwork-generation-result-card"
           }
         >
-          {justGenerated && (
-            <p className="artwork-generation-result-take-id">
-              Take {lastTake.id.split("-").pop()}
-            </p>
-          )}
-
-          <div className="artwork-generation-result-badges">
-            <Badge tone={statusTone(lastTake.approval_status)}>
-              {statusLabel(lastTake.approval_status)}
-            </Badge>
-            {lastTake.published && <Badge tone="success">★ LIVE</Badge>}
-            {lastTake.quality?.status && (
-              <Badge tone={qualityTone(lastTake.quality.status)}>
-                Quality: {lastTake.quality.status}
-              </Badge>
-            )}
-          </div>
-
+          {/* v1.6.5 -- "Image-First Result Card". The generated image
+              is the emotional payoff of this whole page -- it now
+              renders immediately under the title, before any text,
+              per this release's own design note: "people remember
+              what they see, not what they read." Fields that used to
+              compete with it for top-of-card attention (checksums,
+              the raw timestamp, pixel dimensions) moved into the
+              Advanced panel below -- still one click away, never
+              deleted, just no longer fighting the image for the
+              producer's first glance. */}
           <img
             className="artwork-generation-result-image"
             src={mediaUrl("artwork-take", lastTake.id)}
             alt={lastTake.name}
           />
 
-          <dl className="artwork-generation-result-meta">
-            <div>
-              <dt>Provider</dt>
-              <dd>
-                {String(lastTake.generation.provider_id ?? "–")}
-                {lastTake.generation.provider_version
-                  ? ` v${String(lastTake.generation.provider_version)}`
-                  : ""}
-              </dd>
-            </div>
-            {/* v1.6.4 -- "First Real Image". `model` only ever appears
-                for a provider that records provenance beyond id/version
-                (the placeholder never sets `provider_metadata` at all --
-                see `pipeline.py`'s own "quiet if absent" convention). */}
-            {typeof lastTake.generation.provider_metadata === "object" &&
-              lastTake.generation.provider_metadata !== null &&
-              "model" in (lastTake.generation.provider_metadata as Record<string, unknown>) && (
-                <div>
-                  <dt>Model</dt>
-                  <dd>
-                    {String(
-                      (lastTake.generation.provider_metadata as Record<string, unknown>).model ??
-                        "–"
-                    )}
-                  </dd>
-                </div>
+          <div className="artwork-generation-result-summary">
+            <p className="artwork-generation-result-take-id">
+              Take {lastTake.id.split("-").pop()}
+            </p>
+
+            <div className="artwork-generation-result-badges">
+              <Badge tone={statusTone(lastTake.approval_status)}>
+                {statusLabel(lastTake.approval_status)}
+              </Badge>
+              {lastTake.published && <Badge tone="success">★ LIVE</Badge>}
+              {lastTake.quality?.status && (
+                <Badge tone={qualityTone(lastTake.quality.status)}>
+                  Quality: {lastTake.quality.status}
+                </Badge>
               )}
-            <div>
-              <dt>Generated</dt>
-              <dd>{String(lastTake.generation.requested_at ?? "–")}</dd>
             </div>
-            <div>
-              <dt>Dimensions</dt>
-              <dd>
-                {lastTake.image.width ?? "?"}×{lastTake.image.height ?? "?"}px
-              </dd>
-            </div>
-            {/* v1.6.4 -- "First Real Image". Both checksums are
-                unconditional on every take (v1.4.0's own "cheap, always
-                computable audit provenance" convention), so these two
-                rows always render once a take exists. */}
-            {typeof lastTake.generation.prompt_checksum === "string" && (
+
+            <dl className="artwork-generation-result-meta">
               <div>
-                <dt>Prompt Checksum</dt>
-                <dd className="artwork-generation-result-checksum">
-                  {String(lastTake.generation.prompt_checksum).slice(0, 16)}…
+                <dt>Provider</dt>
+                <dd>
+                  {String(lastTake.generation.provider_id ?? "–")}
+                  {lastTake.generation.provider_version
+                    ? ` v${String(lastTake.generation.provider_version)}`
+                    : ""}
                 </dd>
               </div>
-            )}
-            {typeof lastTake.image.checksum === "string" && (
-              <div>
-                <dt>Output Checksum</dt>
-                <dd className="artwork-generation-result-checksum">
-                  {String(lastTake.image.checksum).slice(0, 16)}…
-                </dd>
-              </div>
-            )}
-          </dl>
+              {/* v1.6.4 -- "First Real Image". `model` only ever appears
+                  for a provider that records provenance beyond id/version
+                  (the placeholder never sets `provider_metadata` at all --
+                  see `pipeline.py`'s own "quiet if absent" convention). */}
+              {typeof lastTake.generation.provider_metadata === "object" &&
+                lastTake.generation.provider_metadata !== null &&
+                "model" in (lastTake.generation.provider_metadata as Record<string, unknown>) && (
+                  <div>
+                    <dt>Model</dt>
+                    <dd>
+                      {String(
+                        (lastTake.generation.provider_metadata as Record<string, unknown>)
+                          .model ?? "–"
+                      )}
+                    </dd>
+                  </div>
+                )}
+            </dl>
+          </div>
 
           {/* v1.6.4 -- "First Real Image". Non-fatal `generation.*`
-              diagnostics (e.g. a Reference Set the provider didn't
-              consume, a fresh quality FAIL) -- empty for the
-              overwhelming majority of takes, so this section only
-              renders when there's actually something to say. */}
+              diagnostics -- still surfaced prominently (safety-
+              relevant), just below the compact summary now instead of
+              inside a six-field grid. */}
           {Array.isArray(lastTake.generation.diagnostics) &&
             (lastTake.generation.diagnostics as unknown[]).length > 0 && (
               <ul className="artwork-generation-result-diagnostics">
@@ -815,6 +794,40 @@ export default function ArtworkGenerationPanel() {
 
           {showAdvanced && (
             <div className="artwork-generation-advanced">
+              {/* v1.6.5 -- "Image-First Result Card". Dimensions and
+                  both checksums moved here from the primary summary --
+                  audit-trail detail a producer can still reach in one
+                  click, no longer competing with the image and the
+                  Take/Quality/Provider/Model summary for top-of-card
+                  attention. */}
+              <dl className="artwork-generation-result-meta">
+                <div>
+                  <dt>Generated</dt>
+                  <dd>{String(lastTake.generation.requested_at ?? "–")}</dd>
+                </div>
+                <div>
+                  <dt>Dimensions</dt>
+                  <dd>
+                    {lastTake.image.width ?? "?"}×{lastTake.image.height ?? "?"}px
+                  </dd>
+                </div>
+                {typeof lastTake.generation.prompt_checksum === "string" && (
+                  <div>
+                    <dt>Prompt Checksum</dt>
+                    <dd className="artwork-generation-result-checksum">
+                      {String(lastTake.generation.prompt_checksum).slice(0, 16)}…
+                    </dd>
+                  </div>
+                )}
+                {typeof lastTake.image.checksum === "string" && (
+                  <div>
+                    <dt>Output Checksum</dt>
+                    <dd className="artwork-generation-result-checksum">
+                      {String(lastTake.image.checksum).slice(0, 16)}…
+                    </dd>
+                  </div>
+                )}
+              </dl>
               <h4>Generated Prompt</h4>
               <p className="artwork-generation-advanced-prompt">
                 {String(lastTake.generation.prompt ?? "No prompt recorded.")}
@@ -831,6 +844,12 @@ export default function ArtworkGenerationPanel() {
       {/* ------------------------------------------------------- History */}
       {artwork && artwork.takes.length > 0 && (
         <Card title="History" className="artwork-generation-history-card">
+          {/* v1.6.5 -- "Image-First Result Card". Each attempt now
+              carries its own thumbnail -- a git-commit-with-a-preview
+              feel: scan the images to find the take you remember,
+              read the badge only to confirm its status, rather than
+              reading "Attempt 3" text and having to click through to
+              see what it actually looked like. */}
           <ol className="artwork-generation-history-list">
             {artwork.takes.map((take, index) => (
               <li
@@ -841,13 +860,23 @@ export default function ArtworkGenerationPanel() {
                     : "artwork-generation-history-item"
                 }
               >
-                <span className="artwork-generation-history-version">
-                  Attempt {index + 1}
-                </span>
-                <Badge tone={statusTone(take.approval_status)}>
-                  {statusLabel(take.approval_status)}
-                </Badge>
-                {take.published && <Badge tone="success">Published</Badge>}
+                <img
+                  className="artwork-generation-history-thumb"
+                  src={mediaUrl("artwork-take", take.id)}
+                  alt={take.name}
+                  loading="lazy"
+                />
+                <div className="artwork-generation-history-info">
+                  <span className="artwork-generation-history-version">
+                    Attempt {index + 1}
+                  </span>
+                  <div className="artwork-generation-history-badges">
+                    <Badge tone={statusTone(take.approval_status)}>
+                      {statusLabel(take.approval_status)}
+                    </Badge>
+                    {take.published && <Badge tone="success">Published</Badge>}
+                  </div>
+                </div>
                 {take.id !== lastTake?.id && (
                   <button
                     type="button"
