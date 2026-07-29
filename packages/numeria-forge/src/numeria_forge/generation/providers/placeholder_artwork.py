@@ -23,6 +23,7 @@ from numeria_forge.artwork.providers.base import ArtworkProvider
 from numeria_forge.artwork.providers.deterministic_render import DeterministicRenderProvider
 from numeria_forge.generation.errors import UnsupportedCapabilityError
 from numeria_forge.generation.provider import DOMAIN_ARTWORK, GenerationProvider, ProviderCapabilities
+from numeria_forge.generation.reference import ReferenceAsset
 from numeria_forge.generation.request import GenerationRequest
 from numeria_forge.generation.result import GenerationOutput, GenerationResult
 
@@ -76,6 +77,18 @@ class PlaceholderArtworkProvider(GenerationProvider):
             source_fields=tuple(request.metadata.get("prompt_source_fields", ())),
             version=str(request.metadata.get("prompt_version", "1.0")),
         )
+
+        # v1.5.0 -- "Character Reference Set Foundation". This
+        # provider's own `capabilities.supports_reference_images` is
+        # `False` (see below) -- `DeterministicRenderProvider.generate()`
+        # never reads `request.reference_assets` -- so nothing here
+        # actually changes this provider's rendering behavior. This
+        # bridge exists purely so `PlaceholderArtworkProvider` never
+        # silently drops a caller's reference assets on the floor
+        # when translating between the domain-neutral
+        # `GenerationRequest` and the legacy `ArtworkPrompt` shape --
+        # a real reference-capable provider swapped in later reads
+        # `request.reference_assets` from this exact translation path.
 
         params: dict = dict(request.metadata.get("generation_params") or {})
         if request.seed is not None:

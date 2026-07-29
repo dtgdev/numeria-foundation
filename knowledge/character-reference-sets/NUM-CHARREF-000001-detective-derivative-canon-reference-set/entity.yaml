@@ -1,0 +1,12 @@
+id: NUM-CHARREF-000001
+name: Detective Derivative -- Canon Reference Set
+type: CharacterReferenceSet
+status: CANON
+version: 1.0.0
+slug: detective-derivative-canon-reference-set
+character:
+  id: NUM-CHR-000001
+is_active: true
+references:
+- role: front_portrait
+  artwork_take_id: NUM-ARTTAKE-000016

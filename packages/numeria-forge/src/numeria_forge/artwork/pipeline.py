@@ -49,6 +49,11 @@ from numeria_forge.appearance import (
     find_appearance_for_character,
     resolve_character_appearance,
 )
+from numeria_forge.reference import (
+    ReferenceResolutionError,
+    find_active_reference_set_for_character,
+    resolve_character_reference_set,
+)
 from numeria_forge.composition import (
     CompositionResolutionError,
     default_composition_bible_id_for_target_use,
@@ -204,6 +209,36 @@ def _resolve_optional_composition(
         raise ArtworkPipelineError(str(error)) from error
 
 
+def _resolve_optional_reference_set(
+    canon: Canon, character_id: str, reference_set_id: str | None
+):
+    """v1.5.0 -- "Character Reference Set Foundation". Mirrors
+    `_resolve_optional_appearance()`'s own reasoning exactly, scoped
+    per-Character exactly the same way: `reference_set_id` explicit ->
+    resolve exactly that one (raising `ArtworkPipelineError` if it
+    doesn't resolve -- including if it points at an unpublished
+    ArtworkTake, the structural "published references only" Canon
+    rule `resolve_character_reference_set()` itself enforces).
+    `reference_set_id=None` (every call site before this release, and
+    every call site after it that doesn't pass one) -> auto-resolve
+    the one unambiguous CANON `CharacterReferenceSet` with
+    `is_active: true` whose `character.id` matches `character_id`, if
+    exactly one exists, else `None` -- so a Character with no active
+    reference set authored yet (or with more than one, ambiguously)
+    generates exactly as it did before this release, byte for byte."""
+
+    resolved_id = reference_set_id or find_active_reference_set_for_character(
+        character_id, canon=canon
+    )
+    if resolved_id is None:
+        return None
+
+    try:
+        return resolve_character_reference_set(resolved_id, canon=canon)
+    except ReferenceResolutionError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+
 def _resolve_optional_quality_profile(canon: Canon):
     """v1.4.0 -- "Artwork Quality Gate Foundation". Auto-resolve the
     Foundation's one unambiguous default `ArtworkQualityProfile`
@@ -328,6 +363,7 @@ def generate_take(
     style_bible_id: str | None = None,
     appearance_id: str | None = None,
     composition_bible_id: str | None = None,
+    reference_set_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for `artwork_id`: build a
     governed prompt from the slot's Character, synthesize an image via
@@ -359,6 +395,7 @@ def generate_take(
     style = _resolve_optional_style(canon, style_bible_id)
     appearance = _resolve_optional_appearance(canon, character.id, appearance_id)
     composition = _resolve_optional_composition(canon, "portrait", composition_bible_id)
+    reference_set = _resolve_optional_reference_set(canon, character.id, reference_set_id)
 
     try:
         prompt = build_portrait_prompt(
@@ -367,6 +404,7 @@ def generate_take(
             style=style,
             appearance=appearance,
             composition=composition,
+            reference_set=reference_set,
         )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
@@ -491,6 +529,29 @@ def generate_take(
     if composition is not None:
         entity_data["generation"]["composition_bible_id"] = composition.composition_bible_id
         entity_data["generation"]["composition_version"] = composition.version
+
+    # v1.5.0 -- "Character Reference Set Foundation". Same
+    # conditional-recording rule as `style_*`/`appearance_*`/
+    # `composition_*` above: only present when an active reference set
+    # was actually resolved (explicit or auto-resolved active) -- a
+    # take generated before this release, or generated for a
+    # Character with no active CharacterReferenceSet authored yet, has
+    # no `reference_*` keys at all, keeping its `generation:` block
+    # exactly the shape it always was. Every referenced asset's own id
+    # and checksum is persisted here (not just the reference set's own
+    # id) so this take's own generation is independently reproducible/
+    # auditable even if the reference set itself is later edited.
+    if reference_set is not None:
+        entity_data["generation"]["reference_set_id"] = reference_set.reference_set_id
+        entity_data["generation"]["reference_set_version"] = reference_set.version
+        entity_data["generation"]["reference_assets"] = [
+            {
+                "role": reference.role,
+                "artwork_take_id": reference.artwork_take_id,
+                "checksum": reference.checksum,
+            }
+            for reference in reference_set.references
+        ]
 
     # v1.4.0 -- "Artwork Quality Gate Foundation". Runs automatically,
     # right here, right after generation succeeded and before this

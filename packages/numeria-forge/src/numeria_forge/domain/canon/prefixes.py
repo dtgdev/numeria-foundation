@@ -265,6 +265,26 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # brand-new type in this table. See
     # docs/architecture/ARTWORK_QUALITY_GATE.md.
     "ArtworkQualityProfile": "NUM-ARTQ",
+    # v1.5.0 -- "Character Reference Set Foundation": the governed
+    # bridge between Canon and production-quality image generation --
+    # "use these already-published Artwork Takes as the authoritative
+    # visual references" for one Character, Canon, not an ad hoc
+    # upload. Distinct from CharacterAppearance (which governs *what a
+    # Character looks like*, in words) -- CharacterReferenceSet
+    # governs *which already-generated images* a provider should
+    # treat as ground truth when it supports reference-guided
+    # generation. Per-Character, like CharacterAppearance (the
+    # `character` field below is the pointer back to the one Character
+    # this reference set describes) -- a Character may have several
+    # CharacterReferenceSet records over time (draft ones being
+    # assembled, superseded ones kept for history), with at most one
+    # flagged `is_active: true` at a time (see
+    # `CharacterReferenceSetValidator`'s own
+    # `reference-set.multiple-active` check). Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type in this table. See
+    # docs/architecture/CHARACTER_REFERENCE_SET.md.
+    "CharacterReferenceSet": "NUM-CHARREF",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -825,6 +845,31 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "require_composition_bible",
         "require_prompt_checksum",
         "require_output_checksum",
+    ),
+    # v1.5.0 -- "Character Reference Set Foundation". Brand-new type,
+    # requires `slug` from day one, same convention as every prior
+    # brand-new type. `character` is the one required pointer (the
+    # same lightweight `{id: ...}` shape CharacterAppearance's own
+    # `character` field uses) -- a CharacterReferenceSet always
+    # belongs to exactly one Character. `is_active` is required (not
+    # merely optional enrichment) since it's the field
+    # `find_active_reference_set_for_character()` reads -- a reference
+    # set that hasn't declared whether it's the active one can't
+    # participate in that per-Character precedence at all. `references`
+    # is the one governed list `resolve_character_reference_set()`
+    # reads -- each entry a `{role, artwork_take_id}` pair -- required
+    # from day one since a reference set with no references can't
+    # govern anything yet. `description` stays optional enrichment.
+    "CharacterReferenceSet": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "character",
+        "is_active",
+        "references",
     ),
 }
 

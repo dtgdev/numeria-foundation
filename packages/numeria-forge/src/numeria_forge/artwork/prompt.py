@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.appearance import ResolvedAppearance
 from numeria_forge.composition import ResolvedCompositionBible
+from numeria_forge.reference import ResolvedCharacterReferenceSet, ResolvedReferenceAsset
 from numeria_forge.style import ResolvedStyle
 
 #: v0.68.0 -- "Artwork Studio Redesign". A version stamp for this
@@ -131,6 +132,25 @@ class ArtworkPrompt:
     #: `appearance_id` already established.
     composition_bible_id: str | None = None
     composition_version: str | None = None
+    #: v1.5.0 -- non-`None`/non-empty iff a `ResolvedCharacterReferenceSet`
+    #: was resolved for this generation (`build_portrait_prompt()`
+    #: only -- a CharacterReferenceSet is per-Character, the same
+    #: "no single-Character concept" scoping `appearance_id` already
+    #: has). Deliberately NEVER folded into `.text` -- unlike
+    #: style/appearance/composition, reference images are structured
+    #: data a reference-capable provider reads directly off
+    #: `references` below, never a sentence the prompt builder writes;
+    #: the prompt builder remains the one place a governed
+    #: specification becomes *text*, and reference images are never
+    #: that. Carried onto every take's own `generation:` block by
+    #: `artwork.pipeline.generate_take()`, purely for audit
+    #: provenance and provider consumption -- same "structural
+    #: passthrough, never a prompt-text hack" discipline
+    #: `style_bible_id`/`appearance_id`/`composition_bible_id` already
+    #: established.
+    reference_set_id: str | None = None
+    reference_version: str | None = None
+    references: tuple[ResolvedReferenceAsset, ...] = ()
 
 
 def _style_clause(style: ResolvedStyle) -> str:
@@ -220,6 +240,7 @@ def build_portrait_prompt(
     style: ResolvedStyle | None = None,
     appearance: ResolvedAppearance | None = None,
     composition: ResolvedCompositionBible | None = None,
+    reference_set: ResolvedCharacterReferenceSet | None = None,
 ) -> ArtworkPrompt:
     """Build a governed prompt for one Artwork slot's generation
     attempt, from `character`'s own Canon fields. `artwork.category`
@@ -310,6 +331,11 @@ def build_portrait_prompt(
             composition.composition_bible_id if composition is not None else None
         ),
         composition_version=composition.version if composition is not None else None,
+        reference_set_id=(
+            reference_set.reference_set_id if reference_set is not None else None
+        ),
+        reference_version=reference_set.version if reference_set is not None else None,
+        references=reference_set.references if reference_set is not None else (),
     )
 
 

@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from numeria_forge.generation.reference import ReferenceAsset
+
 
 @dataclass(frozen=True)
 class GenerationRequest:
@@ -39,3 +41,15 @@ class GenerationRequest:
     #: `ArtworkProvider.generate()`'s own `generation_params` already
     #: has.
     metadata: dict[str, Any] = field(default_factory=dict)
+    #: v1.5.0 -- "Character Reference Set Foundation". Structured
+    #: reference images offered alongside `prompt` -- never folded
+    #: into the prompt text itself (that discipline stays entirely in
+    #: each domain's own prompt-construction module, exactly like
+    #: `metadata` above). Empty for every request built before this
+    #: release, and for any request whose caller has no resolved
+    #: `CharacterReferenceSet` to offer -- a provider that doesn't
+    #: read this field (every provider shipped before this release)
+    #: behaves byte-for-byte as before. A reference-capable provider
+    #: opts in by reading it and advertising
+    #: `ProviderCapabilities.supports_reference_images = True`.
+    reference_assets: tuple[ReferenceAsset, ...] = field(default_factory=tuple)

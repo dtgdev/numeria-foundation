@@ -65,6 +65,17 @@ class ProviderCapabilities:
     supports_seed: bool = False
     supports_negative_prompt: bool = False
     supports_transparency: bool = False
+    #: v1.5.0 -- "Character Reference Set Foundation". `True` iff this
+    #: provider actually reads `GenerationRequest.reference_assets`
+    #: and uses them to guide generation (an image-to-image or
+    #: reference-conditioned endpoint) -- queried the same way every
+    #: other capability flag here is, never inferred from
+    #: `provider_id`. `False` (the default) for every provider shipped
+    #: before this release; a caller offering reference assets to a
+    #: provider that doesn't advertise this should expect them to be
+    #: silently ignored, the same "provider ignores what it doesn't
+    #: recognize" contract `metadata` already has.
+    supports_reference_images: bool = False
 
     #: (width_px, height_px) -- artwork/video only; `None` for a
     #: provider with no meaningful resolution ceiling (voice/music).

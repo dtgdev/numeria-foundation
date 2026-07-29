@@ -233,6 +233,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.artwork_quality_profile import (
         ArtworkQualityProfileValidator,
     )
+    from numeria_forge.domain.canon.validation.character_reference_set import (
+        CharacterReferenceSetValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -553,6 +556,28 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Artwork Quality Profile",
             category="production",
             factory=ArtworkQualityProfileValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.5.0 -- "Character Reference Set Foundation". Checks the
+    # semantic governance quality of `CharacterReferenceSet` records
+    # (missing name, invalid/ambiguous per-Character `is_active`
+    # configuration, a duplicated or unrecognized `role`, a missing
+    # recommended role) plus two cross-entity checks (a reference
+    # pointing at an unpublished ArtworkTake, a reference pointing at
+    # an ArtworkTake that doesn't exist at all) -- independent of
+    # `resolve_character_reference_set()`'s own, stricter structural
+    # gate (see that module's own docstring for the split). Opt-in,
+    # same reasoning as every other brand-new-type validator above:
+    # promote once more than the one proof-of-concept reference set
+    # exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.reference-set.governance",
+            name="Character Reference Set",
+            category="creative",
+            factory=CharacterReferenceSetValidator,
             default_enabled=False,
         )
     )

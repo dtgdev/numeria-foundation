@@ -108,6 +108,7 @@ from numeria_forge.generation.provider import (
     GenerationProvider,
     ProviderCapabilities,
 )
+from numeria_forge.generation.reference import ReferenceAsset
 from numeria_forge.generation.request import GenerationRequest
 from numeria_forge.generation.result import GenerationOutput, GenerationResult
 
@@ -217,6 +218,20 @@ class OpenAIArtworkProvider(GenerationProvider):
             supports_negative_prompt=False,
             supports_transparency=False,
             max_resolution=(1536, 1536),
+            # v1.5.0 -- "Character Reference Set Foundation". Honestly
+            # `False`: this adapter's own `generate()` still calls
+            # `images.generate` (text-to-image only) -- it receives
+            # `request.reference_assets` structurally (see
+            # `_OpenAIArtworkLegacyBridge.generate()` below, which
+            # threads them through for real) but does not yet call
+            # OpenAI's separate image-edit/variation endpoint that
+            # would actually consume them. Flip this to `True` in a
+            # future release once `generate()` is extended to call
+            # that endpoint when references are present -- the same
+            # "structural readiness now, live behavior later" scope
+            # boundary this module's own docstring already draws
+            # around network calls in this sandbox.
+            supports_reference_images=False,
         )
 
     @property
@@ -360,6 +375,15 @@ class OpenAIArtworkProvider(GenerationProvider):
         if request.metadata.get("style_bible_id") is not None:
             provenance["style_bible_id"] = request.metadata["style_bible_id"]
             provenance["style_version"] = request.metadata.get("style_version")
+        # v1.5.0 -- "Character Reference Set Foundation". Same
+        # conditional-recording rule as `style_bible_id` above.
+        if request.metadata.get("reference_set_id") is not None:
+            provenance["reference_set_id"] = request.metadata["reference_set_id"]
+            provenance["reference_version"] = request.metadata.get("reference_version")
+        if request.reference_assets:
+            provenance["reference_asset_ids"] = [
+                asset.asset_id for asset in request.reference_assets
+            ]
 
         output = GenerationOutput(
             kind="png",
@@ -448,11 +472,38 @@ class _OpenAIArtworkLegacyBridge(ArtworkProvider):
             metadata["style_bible_id"] = prompt.style_bible_id
             metadata["style_version"] = prompt.style_version
 
+        # v1.5.0 -- "Character Reference Set Foundation". Same
+        # "thread it through purely for provenance/future readiness"
+        # reasoning as `style_bible_id` above -- `prompt.references`
+        # already carries each `ResolvedReferenceAsset` this take's
+        # own `CharacterReferenceSet` resolved to (if any); this
+        # bridge translates each one into the domain-neutral
+        # `ReferenceAsset` shape `GenerationRequest.reference_assets`
+        # expects, so a real reference-capable provider (or this one,
+        # once it calls a reference-guided endpoint -- see
+        # `capabilities.supports_reference_images`'s own docstring)
+        # receives them structurally, never as invented prompt text.
+        if prompt.reference_set_id is not None:
+            metadata["reference_set_id"] = prompt.reference_set_id
+            metadata["reference_version"] = prompt.reference_version
+
+        reference_assets = tuple(
+            ReferenceAsset(
+                role=reference.role,
+                asset_id=reference.artwork_take_id,
+                checksum=reference.checksum,
+                media_type="image/png",
+                path=reference.image_path,
+            )
+            for reference in prompt.references
+        )
+
         request = GenerationRequest(
             domain=DOMAIN_ARTWORK,
             prompt=prompt.text,
             seed=generation_params.get("seed"),
             metadata=metadata,
+            reference_assets=reference_assets,
         )
 
         result = self._outer.generate(request)

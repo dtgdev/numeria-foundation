@@ -26,6 +26,7 @@ import {
   type BibleResolvedField,
   type BibleUsageItem,
 } from "../../components/bible";
+import { CharacterReferenceSetSection } from "./CharacterReferenceSetSection";
 
 //  Mirrors `numeria_forge.appearance.vocabulary`'s closed vocabulary
 //  exactly -- single source of truth lives there. Only `height` has a
@@ -486,6 +487,12 @@ export function CharacterAppearanceStudio() {
                 <BibleUsagePanel
                   items={usageItems}
                   emptyMessage="No Artwork Takes have been generated with this Appearance Bible yet."
+                />
+                <CharacterReferenceSetSection
+                  characterId={detail.fields.character_id}
+                  characterName={
+                    characters.find((c) => c.id === detail.fields.character_id)?.name ?? ""
+                  }
                 />
               </>
             )}
