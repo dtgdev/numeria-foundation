@@ -59,18 +59,26 @@ generation failure (auth rejected, request timed out, the API itself
 failed, the response didn't contain usable image bytes) -- it returns
 `GenerationResult(success=False, diagnostics=(...))` instead, exactly
 the contract `GenerationProvider.generate()`'s own docstring already
-documents. Each diagnostic string is prefixed with the stable
-`generation.*` code it maps to (`generation.authentication-failed`,
-`.timeout`, `.provider-failed`, `.output-invalid`), with the OpenAI
-SDK's own exception message kept verbatim after it as diagnostic
-detail -- never invented or reworded. `UnsupportedCapabilityError` is
-still *raised* for a wrong-domain request, same as
-`PlaceholderArtworkProvider` -- that's a caller precondition failure,
-not an ordinary generation failure. A missing `OPENAI_API_KEY` raises
-at construction time (mirroring `OpenAITTSProvider`'s own
-`__init__`); a missing `openai` package raises from `generate()`
-directly, uncaught -- both are deployment/setup problems, not a
-specific generation attempt failing.
+documents. Each diagnostic string is prefixed with one of the 10
+stable `generation.*` codes v1.6.4 -- "First Real Image" names
+verbatim (`generation.provider-not-ready`, `.authentication-failed`,
+`.rate-limited`, `.request-rejected`, `.provider-timeout`,
+`.provider-unavailable`, `.invalid-output`, `.output-write-failed`,
+`.quality-failed`, `.reference-images-unsupported` -- the last three
+are recorded by `artwork.pipeline.generate_take()` itself, never by
+this adapter), with the OpenAI SDK's own exception message kept
+verbatim after it as diagnostic detail -- never invented or reworded.
+`UnsupportedCapabilityError` is still *raised* for a wrong-domain
+request, same as `PlaceholderArtworkProvider` -- that's a caller
+precondition failure, not an ordinary generation failure. Since
+v1.6.3 -- "Real Provider Readiness", a missing `OPENAI_API_KEY` no
+longer raises at construction time -- this provider always
+constructs and registers, so `readiness()` can explain *why* it isn't
+ready; `generate()` itself still refuses to attempt a network call
+with no key, via its own early guard (`generation.credentials-
+missing`). A missing `openai` package still raises from `generate()`
+directly, uncaught -- a deployment/setup problem, not an ordinary
+generation attempt failing.
 
 Output boundary: this adapter's own job stops at handing back real
 bytes + a real, independently-measured width/height (see
@@ -80,7 +88,7 @@ trusted from the `size` request parameter) inside a `GenerationResult`.
 `artwork.validation.validate_image()` on every take regardless of
 which provider produced it -- unchanged by this release. A response
 whose bytes don't even parse as a valid PNG is treated as a failed
-generation right here (`generation.output-invalid`) rather than
+generation right here (`generation.invalid-output`) rather than
 handed downstream as a fake success.
 
 This sandbox has no outbound network access and the `openai` package
@@ -393,7 +401,12 @@ class OpenAIArtworkProvider(GenerationProvider):
 
         return ProviderReadiness(
             provider_id=self.provider_id,
-            display_name="OpenAI GPT Image",
+            # v1.6.4 -- "First Real Image". Renamed from "OpenAI
+            # GPT Image" to match every Studio-facing mockup this
+            # release specifies -- purely cosmetic, `provider_id`
+            # ("openai-artwork") is completely unchanged and remains
+            # the one stable identifier anything persists or keys off.
+            display_name="OpenAI Image Provider",
             registered=True,
             enabled=enabled,
             credentials_available=credentials_available,
@@ -489,6 +502,18 @@ class OpenAIArtworkProvider(GenerationProvider):
         openai, client = self._client()
         requested_at = _utc_now_iso()
 
+        # v1.6.4 -- "First Real Image". Exception mapping split to the
+        # 10 stable `generation.*` diagnostic codes the spec's own
+        # "Structured Failure Handling" section names verbatim --
+        # before this release everything but authentication/timeout
+        # collapsed into one generic `generation.provider-failed`
+        # code, which told a caller *that* something went wrong but
+        # not which of "retry later" (rate-limited), "fix the prompt"
+        # (request-rejected), or "OpenAI is down" (provider-
+        # unavailable) applied. `openai`'s own exception hierarchy
+        # already distinguishes exactly these cases -- this just
+        # surfaces that distinction as a stable code rather than
+        # collapsing it.
         try:
             response = client.images.generate(**request_kwargs)
         except openai.AuthenticationError as error:
@@ -496,28 +521,43 @@ class OpenAIArtworkProvider(GenerationProvider):
                 success=False,
                 diagnostics=(f"generation.authentication-failed: {error}",),
             )
-        except openai.APITimeoutError as error:
-            return GenerationResult(
-                success=False, diagnostics=(f"generation.timeout: {error}",)
-            )
         except openai.RateLimitError as error:
             return GenerationResult(
                 success=False,
-                diagnostics=(f"generation.provider-failed: rate limited -- {error}",),
+                diagnostics=(f"generation.rate-limited: {error}",),
+            )
+        except (
+            openai.BadRequestError,
+            openai.PermissionDeniedError,
+            openai.UnprocessableEntityError,
+        ) as error:
+            return GenerationResult(
+                success=False,
+                diagnostics=(f"generation.request-rejected: {error}",),
+            )
+        except openai.APITimeoutError as error:
+            return GenerationResult(
+                success=False,
+                diagnostics=(f"generation.provider-timeout: {error}",),
             )
         except openai.APIConnectionError as error:
             return GenerationResult(
                 success=False,
-                diagnostics=(f"generation.provider-failed: connection error -- {error}",),
+                diagnostics=(
+                    f"generation.provider-unavailable: connection error -- {error}",
+                ),
             )
         except openai.APIError as error:
             return GenerationResult(
-                success=False, diagnostics=(f"generation.provider-failed: {error}",)
+                success=False,
+                diagnostics=(f"generation.provider-unavailable: {error}",),
             )
         except Exception as error:  # noqa: BLE001 -- ordinary generation failure, not a caller precondition; see GenerationProvider.generate()'s own docstring.
             return GenerationResult(
                 success=False,
-                diagnostics=(f"generation.provider-failed: unexpected error -- {error}",),
+                diagnostics=(
+                    f"generation.provider-unavailable: unexpected error -- {error}",
+                ),
             )
 
         image_bytes = _extract_image_bytes(response)
@@ -525,7 +565,7 @@ class OpenAIArtworkProvider(GenerationProvider):
             return GenerationResult(
                 success=False,
                 diagnostics=(
-                    "generation.output-invalid: OpenAI's response contained "
+                    "generation.invalid-output: OpenAI's response contained "
                     "neither b64_json image data nor a usable data field.",
                 ),
             )
@@ -535,7 +575,7 @@ class OpenAIArtworkProvider(GenerationProvider):
             return GenerationResult(
                 success=False,
                 diagnostics=(
-                    "generation.output-invalid: OpenAI returned a successful "
+                    "generation.invalid-output: OpenAI returned a successful "
                     "response, but the downloaded bytes do not parse as a "
                     "valid PNG image.",
                 ),
@@ -576,6 +616,18 @@ class OpenAIArtworkProvider(GenerationProvider):
             provenance["reference_asset_ids"] = [
                 asset.asset_id for asset in request.reference_assets
             ]
+            # v1.6.4 -- "First Real Image". Recorded whenever reference
+            # assets were offered to this provider, regardless of
+            # whether it actually consumed them -- `False` here (this
+            # provider's own `capabilities.supports_reference_images`,
+            # still `False` as of this release -- see that property's
+            # own docstring) is exactly what lets `artwork.pipeline.
+            # generate_take()` raise the `generation.reference-images-
+            # unsupported` diagnostic instead of a producer silently
+            # assuming a Reference Set actually guided this image.
+            provenance["reference_images_supported"] = (
+                self.capabilities.supports_reference_images
+            )
 
         output = GenerationOutput(
             kind="png",

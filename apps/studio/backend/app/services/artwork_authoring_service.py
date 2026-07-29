@@ -641,9 +641,16 @@ class ArtworkAuthoringService:
             return
 
         reasons = "; ".join(d.message for d in readiness.diagnostics)
+        # v1.6.4 -- "First Real Image". Prefixed with the stable
+        # `generation.provider-not-ready` code -- the one diagnostic
+        # code in the spec's own 10-code table that isn't emitted by
+        # a provider's own `generate()` (see `openai_artwork.py`'s
+        # updated module docstring), because refusing generation
+        # before it's even attempted is this method's job, not the
+        # provider's.
         raise ValueError(
-            f"Cannot generate artwork with '{provider.provider_id}': "
-            f"provider is not ready"
+            f"generation.provider-not-ready: Cannot generate artwork "
+            f"with '{provider.provider_id}': provider is not ready"
             + (f" ({reasons})" if reasons else ".")
         )
 

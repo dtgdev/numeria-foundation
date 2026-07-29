@@ -117,6 +117,11 @@ export interface ArtworkTakeSummary {
     width?: number;
     height?: number;
     file_size_bytes?: number;
+    //: v1.6.4 -- "First Real Image". Unconditional since v1.4.0's own
+    //: "cheap, always computable audit provenance" convention -- typed
+    //: optional here only because a take generated before that release
+    //: predates it.
+    checksum?: string;
   };
   validation: {
     passed?: boolean;

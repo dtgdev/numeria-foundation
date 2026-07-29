@@ -687,6 +687,23 @@ export default function ArtworkGenerationPanel() {
                   : ""}
               </dd>
             </div>
+            {/* v1.6.4 -- "First Real Image". `model` only ever appears
+                for a provider that records provenance beyond id/version
+                (the placeholder never sets `provider_metadata` at all --
+                see `pipeline.py`'s own "quiet if absent" convention). */}
+            {typeof lastTake.generation.provider_metadata === "object" &&
+              lastTake.generation.provider_metadata !== null &&
+              "model" in (lastTake.generation.provider_metadata as Record<string, unknown>) && (
+                <div>
+                  <dt>Model</dt>
+                  <dd>
+                    {String(
+                      (lastTake.generation.provider_metadata as Record<string, unknown>).model ??
+                        "–"
+                    )}
+                  </dd>
+                </div>
+              )}
             <div>
               <dt>Generated</dt>
               <dd>{String(lastTake.generation.requested_at ?? "–")}</dd>
@@ -697,7 +714,59 @@ export default function ArtworkGenerationPanel() {
                 {lastTake.image.width ?? "?"}×{lastTake.image.height ?? "?"}px
               </dd>
             </div>
+            {/* v1.6.4 -- "First Real Image". Both checksums are
+                unconditional on every take (v1.4.0's own "cheap, always
+                computable audit provenance" convention), so these two
+                rows always render once a take exists. */}
+            {typeof lastTake.generation.prompt_checksum === "string" && (
+              <div>
+                <dt>Prompt Checksum</dt>
+                <dd className="artwork-generation-result-checksum">
+                  {String(lastTake.generation.prompt_checksum).slice(0, 16)}…
+                </dd>
+              </div>
+            )}
+            {typeof lastTake.image.checksum === "string" && (
+              <div>
+                <dt>Output Checksum</dt>
+                <dd className="artwork-generation-result-checksum">
+                  {String(lastTake.image.checksum).slice(0, 16)}…
+                </dd>
+              </div>
+            )}
           </dl>
+
+          {/* v1.6.4 -- "First Real Image". Non-fatal `generation.*`
+              diagnostics (e.g. a Reference Set the provider didn't
+              consume, a fresh quality FAIL) -- empty for the
+              overwhelming majority of takes, so this section only
+              renders when there's actually something to say. */}
+          {Array.isArray(lastTake.generation.diagnostics) &&
+            (lastTake.generation.diagnostics as unknown[]).length > 0 && (
+              <ul className="artwork-generation-result-diagnostics">
+                {(lastTake.generation.diagnostics as string[]).map((diagnostic) => (
+                  <li key={diagnostic}>{diagnostic}</li>
+                ))}
+              </ul>
+            )}
+
+          {/* v1.6.4 -- "First Real Image". Failed/warned quality
+              checks, when this take has been evaluated -- mirrors
+              AssetDetailPanel.tsx's own "only show what needs
+              attention" convention rather than repeating every
+              passing check. */}
+          {Array.isArray(lastTake.quality?.checks) &&
+            (lastTake.quality!.checks ?? []).some((check) => !check.passed) && (
+              <ul className="artwork-generation-result-quality-checks">
+                {(lastTake.quality!.checks ?? [])
+                  .filter((check) => !check.passed)
+                  .map((check) => (
+                    <li key={check.code}>
+                      {check.label}: {check.message}
+                    </li>
+                  ))}
+              </ul>
+            )}
 
           <div className="artwork-generation-result-actions">
             <Button

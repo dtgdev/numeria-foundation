@@ -293,6 +293,43 @@
   font-size: 0.9rem;
 }
 
+/* v1.6.4 -- "First Real Image". Prompt/output checksums render as a
+   monospace fragment (never the full 64-char hex string -- a
+   producer needs to recognize "this is a checksum" and compare two
+   at a glance, not read the whole thing). */
+.artwork-generation-result-checksum {
+  font-family: var(--numeria-font-mono, ui-monospace, "SFMono-Regular", monospace);
+  font-size: 0.82rem;
+}
+
+/* v1.6.4 -- "First Real Image". Non-fatal `generation.*` diagnostics
+   -- same visual language as the provider-diagnostics list above
+   (warning-toned, not error-toned -- these never blocked generation). */
+.artwork-generation-result-diagnostics {
+  margin: 0 0 var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  list-style: disc;
+  padding-left: calc(var(--numeria-space-4, 16px) + var(--numeria-space-2, 8px));
+  background: var(--numeria-warning-subtle, #fef3c7);
+  border: 1px solid var(--numeria-warning, #b45309);
+  border-radius: var(--numeria-radius-md, 8px);
+  color: var(--numeria-warning-strong, #92400e);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* v1.6.4 -- "First Real Image". Only the failed/warned quality checks
+   for this take -- mirrors AssetDetailPanel.tsx's own quality-checks
+   list styling. */
+.artwork-generation-result-quality-checks {
+  margin: 0 0 var(--numeria-space-3, 12px);
+  padding-left: var(--numeria-space-4, 16px);
+  list-style: disc;
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
 .artwork-generation-result-actions {
   display: flex;
   flex-wrap: wrap;
