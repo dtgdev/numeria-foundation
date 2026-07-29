@@ -1,0 +1,13 @@
+id: NUM-REL-000713
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000025
+  type: Artwork
+  name: Detective Derivative -- Costume
+target:
+  id: NUM-ARTTAKE-000019
+  type: ArtworkTake
+  name: Detective Derivative -- Costume -- Take 000019 (attempt 2)
+description: A generated image take for Detective Derivative -- Costume.

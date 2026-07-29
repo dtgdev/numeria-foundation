@@ -1,0 +1,17 @@
+id: NUM-ARTWORK-000025
+name: Detective Derivative -- Costume
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: detective-derivative-costume
+character:
+  id: NUM-CHR-000001
+category: costume
+approval_status: draft
+portrait_slot: false
+source_prompt: ''
+generation_metadata: {}
+supersedes: null
+image_path: ''
+notes: v1.6.1 proof-of-concept -- created via the new Generate-Artwork Target flow (find-or-create
+  Artwork slot), not manual authoring.

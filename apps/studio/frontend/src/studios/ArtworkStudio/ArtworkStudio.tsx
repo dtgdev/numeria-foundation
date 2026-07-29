@@ -4,6 +4,7 @@ import { Badge, Button, Card, Icon } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
 
 import { ArtworkAuthoringPanel } from "../../components/authoring/ArtworkAuthoringPanel";
+import { ArtworkGenerationPanel } from "../../components/authoring/ArtworkGenerationPanel";
 
 import { useStudio } from "../../hooks";
 
@@ -19,6 +20,8 @@ function approvalTone(status: string): BadgeTone {
   return status === "approved" ? "success" : "warning";
 }
 
+type StudioMode = "generate" | "browse";
+
 /**
  * v0.54.0 -- "Artwork Studio". A Figma/Lightroom-style browser over
  * every Artwork record in the Canon: a category-grouped thumbnail
@@ -27,21 +30,89 @@ function approvalTone(status: string): BadgeTone {
  * source prompt, generation metadata, and the version-history chain
  * walked through `supersedes`.
  *
- * Read-only against the live Canon-authoring graph, matching every
- * other Studio surface's own read-only-first precedent (Character/
- * Concept/Scene creators all came well after their read-only display
- * existed). No new backend endpoint -- everything here derives from
- * `entities`, the same full Canon list `StudioContext` already loads
- * once for the whole app.
+ * v1.6.1 -- "Artwork Generation Experience". Before this release, the
+ * only door into this Studio was the read-only gallery above -- a
+ * producer with a fully-authored Character (Style, Appearance,
+ * Composition, Reference Set, Quality Profile all resolved) still had
+ * no visible way to actually generate a picture; that flow only
+ * existed as a backend capability (`artwork_pipeline.generate_take()`)
+ * and a manual authoring form under an opt-in "Author" toggle. This
+ * mode toggle makes "Generate" the default surface -- Target ->
+ * Resolved Canon -> Provider -> Generate -> Preview -> Approve ->
+ * Publish, via `ArtworkGenerationPanel` -- while "Browse" preserves
+ * the original gallery/version-history/manual-authoring experience
+ * unchanged for inspecting or hand-editing existing records. Neither
+ * mode depends on the other: Browse still works with zero Artwork
+ * records ever generated, and Generate works identically whether or
+ * not any records exist yet, which is why the old "no records" early
+ * return has moved inside the Browse branch instead of gating the
+ * whole Studio.
  */
 export default function ArtworkStudio() {
+  const [mode, setMode] = useState<StudioMode>("generate");
+
+  return (
+    <div className="artwork-studio-page">
+      <div className="artwork-studio-mode-toggle" role="tablist" aria-label="Artwork Studio mode">
+        <Button
+          variant={mode === "generate" ? "primary" : "secondary"}
+          onClick={() => setMode("generate")}
+          aria-pressed={mode === "generate"}
+        >
+          Generate
+        </Button>
+        <Button
+          variant={mode === "browse" ? "primary" : "secondary"}
+          onClick={() => setMode("browse")}
+          aria-pressed={mode === "browse"}
+        >
+          Browse
+        </Button>
+      </div>
+
+      {mode === "generate" ? <ArtworkGenerationView /> : <ArtworkBrowseView />}
+    </div>
+  );
+}
+
+/**
+ * v1.6.1 -- default view. A thin wrapper around `ArtworkGenerationPanel`
+ * so the mode toggle above stays free of any gallery-specific state;
+ * the panel is entirely self-contained (loads its own Characters/Scene
+ * Plans/Creative Brief/providers).
+ */
+function ArtworkGenerationView() {
+  return (
+    <div className="artwork-studio-generate">
+      <header className="artwork-studio-generate-header">
+        <p className="artwork-studio-eyebrow">ARTWORK PIPELINE</p>
+        <h2>Generate Artwork</h2>
+        <p>
+          Pick a Character. Numeria resolves the governed Canon behind
+          it. Click Generate.
+        </p>
+      </header>
+
+      <ArtworkGenerationPanel />
+    </div>
+  );
+}
+
+/**
+ * v0.54.0's original gallery/detail experience, preserved as-is under
+ * "Browse" -- unchanged except for moving here out of the top-level
+ * component and its "no records" state now describing an empty
+ * gallery rather than an empty Studio (Generate remains available
+ * regardless).
+ */
+function ArtworkBrowseView() {
   // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
   const { scopedEntities: entities, refreshStudio, refreshNeighbors } = useStudio();
 
   // v0.65.0 -- "Canon Authoring Studio". Off by default, same
   // deliberate-opt-in reasoning `CharacterStudio.tsx`'s own "Author
   // Voice" toggle uses -- this Studio's read-only gallery/detail view
-  // (v0.54.0) stays the default experience.
+  // (v0.54.0) stays the default experience within Browse.
   const [showAuthoring, setShowAuthoring] = useState(false);
 
   const records = useMemo(
@@ -78,8 +149,8 @@ export default function ArtworkStudio() {
         >
           <p>
             Artwork records are authored directly against the Canon
-            (`knowledge/artwork/`) -- once one exists, it appears here
-            automatically.
+            (`knowledge/artwork/`), or produced from the Generate tab
+            above -- once one exists, it appears here automatically.
           </p>
         </Card>
       </div>
@@ -172,8 +243,8 @@ export default function ArtworkStudio() {
                   <Icon name="artwork" size={28} />
                   <p>No image generated yet</p>
                   <small>
-                    This release is the Canon foundation -- image
-                    generation is a later round.
+                    Use the Generate tab above to produce one from this
+                    Character's governed Canon.
                   </small>
                 </div>
               )}

@@ -308,3 +308,80 @@ export function evaluateArtworkTakeQuality(
     { quality_profile_id: qualityProfileId ?? null },
   );
 }
+
+// --------------------------------------------------------------------
+// v1.6.1 -- "Artwork Generation Experience". The Target -> Resolved
+// Canon -> Provider -> Generate flow: `getCreativeBrief` resolves and
+// shows the same five governed inputs `generateForTarget` is about to
+// use, before anything is generated; `generateForTarget` is the
+// single "Generate Artwork" action -- no Artwork id, no prompt, no
+// required provider choice.
+
+export interface ResolvedBibleStatus {
+  resolved: boolean;
+  id: string | null;
+  name: string | null;
+  version: string | null;
+}
+
+export interface ArtworkProviderOption {
+  provider_id: string;
+  provider_version: string;
+  is_default: boolean;
+}
+
+export interface CreativeBriefResponse {
+  character_id: string;
+  character_name: string;
+  category: string;
+  scene_plan: ResolvedBibleStatus;
+  style: ResolvedBibleStatus;
+  appearance: ResolvedBibleStatus;
+  composition: ResolvedBibleStatus;
+  reference_set: ResolvedBibleStatus;
+  quality_profile: ResolvedBibleStatus;
+  providers: ArtworkProviderOption[];
+}
+
+export interface GenerateForTargetRequest {
+  character_id: string;
+  category: string;
+  scene_plan_id?: string | null;
+  provider_id?: string | null;
+}
+
+export interface GenerateForTargetResponse {
+  artwork_id: string;
+  take_id: string;
+  image_path: string;
+  width: number;
+  height: number;
+  validation_passed: boolean;
+  validation_reasons: string[];
+  provider_id: string;
+  provider_version: string;
+  brief: CreativeBriefResponse;
+}
+
+export function getCreativeBrief(
+  characterId: string,
+  category: string,
+  scenePlanId?: string | null,
+): Promise<CreativeBriefResponse> {
+  const params = new URLSearchParams({ character_id: characterId, category });
+  if (scenePlanId) params.set("scene_plan_id", scenePlanId);
+
+  return request<CreativeBriefResponse>(
+    `/api/artwork-authoring/creative-brief?${params.toString()}`,
+    { method: "GET" },
+  );
+}
+
+export function generateForTarget(
+  request_: GenerateForTargetRequest,
+): Promise<GenerateForTargetResponse> {
+  return postJson<GenerateForTargetResponse>(
+    "/api/artwork-authoring/generate-for-target",
+    request_,
+  );
+}

@@ -1,0 +1,195 @@
+/* v1.6.1 -- "Artwork Generation Experience". Target -> Resolved Canon
+   -> Provider -> Generate -> Preview -> Approve -> Publish, laid out
+   as one vertical stack of Cards so the flow reads top-to-bottom in
+   the exact order a producer acts on it -- no tabs, no wizard steps,
+   just the whole thing visible at once. */
+
+.artwork-generation-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4, 16px);
+  max-width: 720px;
+}
+
+.artwork-generation-select {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--numeria-border, #d8dce3);
+  padding: 8px 10px;
+  font: inherit;
+  background: var(--numeria-surface, #ffffff);
+}
+
+.artwork-generation-error {
+  color: var(--numeria-danger, #c0392b);
+  font-size: 0.85rem;
+}
+
+.artwork-generation-note {
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.85rem;
+}
+
+/* ------------------------------------------------------ Resolved Canon
+   Deliberately not a form -- a checklist. Each row is either a
+   resolved governed record's own name, or a plain "Not authored yet"
+   -- there is no prompt fragment anywhere in this panel. */
+
+.artwork-generation-canon-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-generation-canon-row {
+  display: grid;
+  grid-template-columns: 20px 140px 1fr;
+  align-items: baseline;
+  gap: var(--numeria-space-2, 8px);
+  font-size: 0.9rem;
+}
+
+.artwork-generation-canon-check {
+  font-weight: 700;
+  text-align: center;
+}
+
+.artwork-generation-canon-check-yes {
+  color: var(--numeria-success, #1a7f37);
+}
+
+.artwork-generation-canon-check-no {
+  color: var(--numeria-text-muted, #9ca3af);
+}
+
+.artwork-generation-canon-label {
+  color: var(--numeria-text-muted, #6b7280);
+  font-weight: 600;
+}
+
+.artwork-generation-canon-value {
+  color: var(--numeria-text, #1f2430);
+}
+
+/* ------------------------------------------------------------ Result */
+
+.artwork-generation-result-badges {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+  margin-bottom: var(--numeria-space-2, 8px);
+}
+
+.artwork-generation-result-image {
+  display: block;
+  width: 100%;
+  max-height: 560px;
+  object-fit: contain;
+  border-radius: var(--numeria-radius-md, 8px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  margin-bottom: var(--numeria-space-3, 12px);
+}
+
+.artwork-generation-result-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--numeria-space-3, 12px);
+  margin: 0 0 var(--numeria-space-3, 12px);
+}
+
+.artwork-generation-result-meta dt {
+  font-size: 0.75rem;
+  color: var(--numeria-text-muted, #6b7280);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.artwork-generation-result-meta dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+}
+
+.artwork-generation-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-generation-advanced-toggle {
+  margin-top: var(--numeria-space-3, 12px);
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+.artwork-generation-advanced {
+  margin-top: var(--numeria-space-2, 8px);
+  padding: var(--numeria-space-3, 12px);
+  border-radius: var(--numeria-radius-md, 8px);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.artwork-generation-advanced h4 {
+  margin: 0 0 var(--numeria-space-1, 4px);
+  font-size: 0.8rem;
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+.artwork-generation-advanced-prompt {
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.artwork-generation-advanced-json {
+  font-size: 0.75rem;
+  overflow-x: auto;
+  background: var(--numeria-surface, #ffffff);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  border-radius: 6px;
+  padding: var(--numeria-space-2, 8px);
+}
+
+/* ------------------------------------------------------------ History
+   Git-like: Attempt 1 / Attempt 2 / ..., each with its own approval
+   status -- a plain list, not a graph, since a single Artwork slot's
+   take history is a straight line, never branching. */
+
+.artwork-generation-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.artwork-generation-history-item {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  padding: var(--numeria-space-2, 8px);
+  border-radius: 6px;
+}
+
+.artwork-generation-history-item.active {
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.artwork-generation-history-version {
+  font-weight: 600;
+  min-width: 90px;
+}
+
+.artwork-generation-history-view {
+  margin-left: auto;
+  background: none;
+  border: 1px solid var(--numeria-border, #d8dce3);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}

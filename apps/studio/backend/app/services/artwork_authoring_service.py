@@ -42,19 +42,38 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.appearance import find_appearance_for_character
 from numeria_forge.artwork import pipeline as artwork_pipeline
-from numeria_forge.quality import ArtworkQualityEvaluationError, evaluate_artwork_take
+from numeria_forge.composition import default_composition_bible_id_for_target_use
+from numeria_forge.domain.canon.canon import Canon
+from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.generation.config import load_generation_config
+from numeria_forge.generation.defaults import default_registry
+from numeria_forge.generation.errors import ProviderNotFoundError
+from numeria_forge.generation.provider import DOMAIN_ARTWORK
+from numeria_forge.quality import (
+    ArtworkQualityEvaluationError,
+    default_artwork_quality_profile_id,
+    evaluate_artwork_take,
+)
+from numeria_forge.reference import find_active_reference_set_for_character
+from numeria_forge.style import default_style_bible_id
 
 from app.core import repository_root
 from app.models.artwork_authoring import (
     ArtworkActionResponse,
     ArtworkDetail,
+    ArtworkProviderOption,
     ArtworkTakeSummary,
     AttachAssetResponse,
     CreateArtworkRequest,
+    CreativeBriefResponse,
     GenerateArtworkResponse,
+    GenerateForTargetRequest,
+    GenerateForTargetResponse,
     PublishedArtwork,
     QualityReportResponse,
+    ResolvedBibleStatus,
     TakeActionResponse,
     UpdateArtworkRequest,
 )
@@ -538,6 +557,224 @@ class ArtworkAuthoringService:
         graph_service.refresh()
 
         return QualityReportResponse(take_id=take_id, report=report.to_dict())
+
+
+    # ------------------------------------- v1.6.1 Generation Experience
+
+    def _bible_status_from_id(
+        self, canon: Canon, entity_id: str | None
+    ) -> ResolvedBibleStatus:
+        """Shared by every row of the Resolved Canon checklist below:
+        an id that failed to resolve at all (`None`) means "not
+        authored yet" -- the same quiet-if-absent meaning every
+        `_resolve_optional_*` helper in `artwork.pipeline` already
+        gives it. An id that resolves to a real entity reports its
+        `name`/`version`; the (practically unreachable, since these
+        ids come from this Foundation's own `default_*`/`find_*`
+        lookups a moment earlier) case of an id that no longer
+        resolves is still handled defensively rather than raising."""
+
+        if not entity_id:
+            return ResolvedBibleStatus(resolved=False)
+
+        entity = canon.entities.get(entity_id)
+        if entity is None:
+            return ResolvedBibleStatus(resolved=False)
+
+        return ResolvedBibleStatus(
+            resolved=True,
+            id=entity.id,
+            name=str(entity.get("name") or entity.id),
+            version=str(entity.get("version") or ""),
+        )
+
+    def _artwork_providers(self) -> list[ArtworkProviderOption]:
+        """Every registered provider that supports the `artwork`
+        domain, plus which one is the resolved default -- exactly the
+        same registry `generate_artwork()`/`generate_for_target()`
+        below actually generate through, so this list can never show
+        a provider generation itself can't reach."""
+
+        registry = default_registry()
+        candidates = registry.by_capability(DOMAIN_ARTWORK)
+
+        default_provider_id: str | None = None
+        try:
+            generation_config = load_generation_config(repository_root())
+            default_provider_id = registry.get_default(
+                DOMAIN_ARTWORK, config=generation_config
+            ).provider_id
+        except ProviderNotFoundError:
+            pass
+
+        return [
+            ArtworkProviderOption(
+                provider_id=provider.provider_id,
+                provider_version=provider.provider_version,
+                is_default=provider.provider_id == default_provider_id,
+            )
+            for provider in candidates
+        ]
+
+    def get_creative_brief(
+        self,
+        character_id: str,
+        category: str,
+        scene_plan_id: str | None = None,
+    ) -> CreativeBriefResponse:
+        """The "Resolved Creative Brief": exactly what
+        `artwork.pipeline.generate_take()` would auto-resolve for this
+        Character right now, computed the same way (the same public
+        `default_*`/`find_*` lookups the pipeline itself calls) but
+        *before* anything is generated, so the Studio can show a
+        producer what governs their next click. `composition` always
+        resolves against `target_use="portrait"` -- every category
+        this pipeline generates today builds through
+        `build_portrait_prompt()`, which hardcodes that same
+        `target_use` regardless of the Artwork slot's own `category`
+        (see `generate_take()`'s own call site) -- so resolving
+        against anything else here would show a checklist that
+        doesn't match what generation itself actually uses."""
+
+        canon = CanonLoader().load(self._knowledge_root())
+
+        character = canon.entities.get(character_id)
+        if character is None or character.type != "Character":
+            raise CharacterNotFoundError(
+                f"No Character found with id '{character_id}'."
+            )
+
+        style_status = self._bible_status_from_id(canon, default_style_bible_id(canon))
+        appearance_status = self._bible_status_from_id(
+            canon, find_appearance_for_character(character_id, canon=canon)
+        )
+        composition_status = self._bible_status_from_id(
+            canon,
+            default_composition_bible_id_for_target_use(canon, "portrait"),
+        )
+        reference_set_status = self._bible_status_from_id(
+            canon, find_active_reference_set_for_character(character_id, canon=canon)
+        )
+        quality_status = self._bible_status_from_id(
+            canon, default_artwork_quality_profile_id(canon)
+        )
+        scene_plan_status = self._bible_status_from_id(canon, scene_plan_id)
+
+        return CreativeBriefResponse(
+            character_id=character.id,
+            character_name=str(character.get("name") or character.id),
+            category=category,
+            scene_plan=scene_plan_status,
+            style=style_status,
+            appearance=appearance_status,
+            composition=composition_status,
+            reference_set=reference_set_status,
+            quality_profile=quality_status,
+            providers=self._artwork_providers(),
+        )
+
+    def _find_or_create_artwork_slot(
+        self, character_id: str, category: str, character_name: str
+    ) -> str:
+        """The Target section's whole point is that a producer never
+        sees or supplies an Artwork id -- this resolves one
+        automatically: reuse the existing Artwork slot for this exact
+        (Character, Artwork Type) pair if one already exists (so
+        "Generate" a second time for the same target adds another
+        take/attempt to the same slot's own history, matching the
+        Git-like "Attempt 1 / Attempt 2 / ..." model), or create a
+        fresh one via the same `create_artwork()` this module already
+        exposes for the manual authoring path."""
+
+        for entity in graph_service.get_entities():
+            if entity.type != "Artwork":
+                continue
+            if (entity.data.get("character") or {}).get("id") != character_id:
+                continue
+            if entity.data.get("category") != category:
+                continue
+            return entity.id
+
+        created = self.create_artwork(
+            CreateArtworkRequest(
+                character_id=character_id,
+                category=category,
+                name=f"{character_name} -- {category.title()}",
+                source_prompt="",
+                notes="",
+            )
+        )
+        return created.id
+
+    def generate_for_target(
+        self, request: GenerateForTargetRequest
+    ) -> GenerateForTargetResponse:
+        """The single "Generate Artwork" action the new Studio flow
+        calls: Target (Character + Artwork Type, optional ScenePlan)
+        in, a real governed take out -- no Artwork id, no prompt, no
+        provider choice required from the caller. Finds or creates the
+        Artwork slot, resolves whichever provider was requested (or
+        the domain default), generates through the exact same
+        `artwork_pipeline.generate_take()` every other call site in
+        this Foundation uses, and returns the resolved brief alongside
+        the take so the Studio never needs a second round trip to
+        render the "after generation" card."""
+
+        canon = CanonLoader().load(self._knowledge_root())
+        character = canon.entities.get(request.character_id)
+        if character is None or character.type != "Character":
+            raise CharacterNotFoundError(
+                f"No Character found with id '{request.character_id}'."
+            )
+        character_name = str(character.get("name") or character.id)
+
+        artwork_id = self._find_or_create_artwork_slot(
+            request.character_id, request.category, character_name
+        )
+
+        registry = default_registry()
+        if request.provider_id:
+            try:
+                provider = registry.get(request.provider_id)
+            except ProviderNotFoundError as exc:
+                raise ValueError(str(exc)) from exc
+        else:
+            generation_config = load_generation_config(repository_root())
+            try:
+                provider = registry.get_default(
+                    DOMAIN_ARTWORK, config=generation_config
+                )
+            except ProviderNotFoundError as exc:
+                raise ValueError(str(exc)) from exc
+
+        try:
+            result = artwork_pipeline.generate_take(
+                knowledge_root=self._knowledge_root(),
+                artwork_id=artwork_id,
+                provider=provider.legacy_artwork_provider,
+                scene_plan_id=request.scene_plan_id,
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        brief = self.get_creative_brief(
+            request.character_id, request.category, request.scene_plan_id
+        )
+
+        return GenerateForTargetResponse(
+            artwork_id=artwork_id,
+            take_id=result.take_id,
+            image_path=str(result.image_path.relative_to(repository_root())),
+            width=result.width,
+            height=result.height,
+            validation_passed=result.validation.passed,
+            validation_reasons=list(result.validation.reasons),
+            provider_id=provider.provider_id,
+            provider_version=provider.provider_version,
+            brief=brief,
+        )
 
 
 artwork_authoring_service = ArtworkAuthoringService()

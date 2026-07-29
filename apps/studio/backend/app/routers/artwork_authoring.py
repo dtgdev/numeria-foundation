@@ -5,8 +5,11 @@ from app.models.artwork_authoring import (
     ArtworkDetail,
     AttachAssetResponse,
     CreateArtworkRequest,
+    CreativeBriefResponse,
     EvaluateQualityRequest,
     GenerateArtworkResponse,
+    GenerateForTargetRequest,
+    GenerateForTargetResponse,
     PortraitSlotRequest,
     PublishedArtwork,
     QualityReportResponse,
@@ -23,6 +26,51 @@ from app.services.artwork_authoring_service import (
 
 
 router = APIRouter(prefix="/api/artwork-authoring", tags=["artwork-authoring"])
+
+
+# v1.6.1 -- "Artwork Generation Experience". The Target -> Resolved
+# Canon -> Provider -> Generate flow the new Studio surface drives:
+# `creative-brief` resolves and shows the same five governed inputs
+# `generate-for-target` is about to use, before anything is generated;
+# `generate-for-target` is the single "Generate Artwork" action --
+# finds or creates the right Artwork slot automatically and calls
+# straight into the same `artwork_pipeline.generate_take()` every
+# other generation path in this Foundation already uses.
+
+
+@router.get(
+    "/creative-brief",
+    response_model=CreativeBriefResponse,
+)
+def get_creative_brief(
+    character_id: str, category: str, scene_plan_id: str | None = None
+) -> CreativeBriefResponse:
+    try:
+        return artwork_authoring_service.get_creative_brief(
+            character_id, category, scene_plan_id
+        )
+    except CharacterNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/generate-for-target",
+    response_model=GenerateForTargetResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_for_target(request: GenerateForTargetRequest) -> GenerateForTargetResponse:
+    try:
+        return artwork_authoring_service.generate_for_target(request)
+    except CharacterNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
 
 
 @router.post(

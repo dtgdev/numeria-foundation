@@ -174,3 +174,111 @@ class AttachAssetResponse(BaseModel):
     id: str
     image_path: str
     message: str
+
+
+# --------------------------------------------------------------------
+# v1.6.1 -- "Artwork Generation Experience". Every field/model
+# resolver already built (Style, Appearance, Composition, Reference
+# Set, Quality Profile, Generation Provider Registry) exists and works
+# -- what was missing was a Studio surface that resolves and *shows*
+# all five before generation, instead of asking a producer to already
+# know an Artwork slot's id and trust that whatever's governed behind
+# it applies. `CreativeBriefResponse` is exactly that resolved
+# checklist -- id/name/version for whichever of the five Bibles
+# actually resolves for this Character (never a raw prompt), the same
+# "show the Canon, not the prompt" principle the release's own vision
+# statement asks for.
+
+
+class ResolvedBibleStatus(BaseModel):
+    """One row of the Resolved Canon checklist -- whether this
+    governed input actually resolves for the requested Character
+    (and, for Composition, generation context), and if so, which
+    record and version. `resolved=False` is not an error: a
+    Foundation that hasn't authored a Style Bible yet, or a Character
+    with no Appearance Bible authored, generates exactly as it always
+    has -- this is informational, not blocking, mirroring every
+    `_resolve_optional_*` helper's own "quiet if absent" contract in
+    `numeria_forge.artwork.pipeline`."""
+
+    resolved: bool
+    id: str | None = None
+    name: str | None = None
+    version: str | None = None
+
+
+class ArtworkProviderOption(BaseModel):
+    """One artwork-capable entry from the Generation Provider
+    Registry (v0.96.0) -- id/version only, enough for a picker.
+    `is_default` marks whichever provider `get_default(DOMAIN_ARTWORK,
+    ...)` would resolve to if the caller doesn't pick one explicitly,
+    so the Studio can pre-select it."""
+
+    provider_id: str
+    provider_version: str
+    is_default: bool
+
+
+class CreativeBriefResponse(BaseModel):
+    """The "Resolved Creative Brief" -- everything a producer needs to
+    see *before* generating, and again after, to understand what
+    governed this take. Deliberately has no `prompt` field of its own;
+    the actual generated prompt text only ever appears inside a
+    take's own `generation.prompt`, one layer down, behind whatever
+    "Advanced" disclosure the Studio chooses to put it -- never
+    surfaced here as something to edit."""
+
+    character_id: str
+    character_name: str
+    category: str
+    scene_plan: ResolvedBibleStatus
+    style: ResolvedBibleStatus
+    appearance: ResolvedBibleStatus
+    composition: ResolvedBibleStatus
+    reference_set: ResolvedBibleStatus
+    quality_profile: ResolvedBibleStatus
+    providers: list[ArtworkProviderOption] = Field(default_factory=list)
+
+
+class GenerateForTargetRequest(BaseModel):
+    """The one-click "Generate Artwork" call: a Target (Character +
+    Artwork Type, optionally a ScenePlan) and, optionally, which
+    registered provider to use. No prompt field -- there is nothing
+    for a producer to write; `build_portrait_prompt()` constructs the
+    governed prompt entirely from whichever of the five Bibles below
+    actually resolve."""
+
+    character_id: str = Field(min_length=1)
+    category: str
+    scene_plan_id: str | None = None
+    provider_id: str | None = None
+
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, value: str) -> str:
+        if value not in ARTWORK_CATEGORIES:
+            raise ValueError(
+                "category must be one of: " + ", ".join(ARTWORK_CATEGORIES)
+            )
+
+        return value
+
+
+class GenerateForTargetResponse(BaseModel):
+    """`GenerateArtworkResponse` plus the identity of the Artwork slot
+    this take now belongs to (found-or-created automatically -- the
+    caller never supplies or even sees an Artwork id up front) and the
+    resolved brief that governed this specific generation, so the
+    Studio can render the "after generation" card without a second
+    round trip."""
+
+    artwork_id: str
+    take_id: str
+    image_path: str
+    width: int
+    height: int
+    validation_passed: bool
+    validation_reasons: list[str] = Field(default_factory=list)
+    provider_id: str
+    provider_version: str
+    brief: CreativeBriefResponse
