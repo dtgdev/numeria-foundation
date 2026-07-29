@@ -87,25 +87,45 @@ class GenerationProviderRegistry:
         generation provider <domain>` both resolve through. Resolution
         order: (1) `config`'s own preferred `provider_id` for this
         domain, if one is configured *and* that provider is actually
-        registered and does support this domain; (2) the
-        first-registered *non-placeholder* provider that supports this
-        domain, if one is registered; (3) the first-registered
-        provider that supports this domain at all (which may be the
-        placeholder); (4) `ProviderNotFoundError` if nothing
-        registered supports this domain at all.
+        registered and does support this domain (returned regardless
+        of its own readiness -- an explicit preference is
+        authoritative here, same as it always has been; a caller that
+        needs to know *whether* that choice is actually usable right
+        now should call `numeria_forge.generation.readiness.
+        provider_readiness_report()` instead, not this method); (2)
+        the first-registered, *ready*, non-placeholder provider that
+        supports this domain, if one exists; (3) the first-registered
+        provider that is merely *ready* (which may be the placeholder);
+        (4) the first-registered provider that supports this domain at
+        all, ready or not (so this method still always returns
+        *something* for backward compatibility -- see below); (5)
+        `ProviderNotFoundError` if nothing registered supports this
+        domain at all.
 
-        Step (2) is v1.6.2's own addition ("Artwork Generation
-        Experience Polish"): a Foundation with a real, configured
-        provider (e.g. `OpenAIArtworkProvider`, only ever registered
-        when `OPENAI_API_KEY` is actually set -- see
-        `generation/defaults.py`) should default to it without a
-        producer needing to know `numeria.yaml`'s `generation:` block
-        exists, exactly as offline/no-credentials Foundations have
-        always defaulted to the placeholder by simply having nothing
-        else registered. An explicit `numeria.yaml` preference (step
-        1) always wins over this -- a producer who explicitly
-        configured the placeholder as their domain's provider (for a
-        deterministic CI/test run, say) is never silently overridden."""
+        v1.6.3 -- "Real Provider Readiness" changed what step (2)/(3)
+        actually check: before this release, every registered provider
+        was axiomatically usable (a real provider like
+        `OpenAIArtworkProvider` simply never registered itself at all
+        when unconfigured -- see `generation/defaults.py`'s prior
+        guard), so "registered" and "ready" were the same fact and
+        `is_placeholder` alone was enough to prefer a real provider.
+        Now that a real provider registers itself unconditionally and
+        reports its own readiness instead (so the Studio can show
+        *why* it isn't ready, rather than not showing it at all), this
+        method must check `.readiness(config=config).ready` too --
+        otherwise, in a Foundation with no `OPENAI_API_KEY` (this
+        sandbox's own real state), this method would start preferring
+        an unusable `OpenAIArtworkProvider` over the perfectly usable
+        placeholder, breaking every existing caller that relies on
+        `get_default()` never handing back something that can't
+        actually generate. Step (4) preserves that same "never raise
+        just because nothing's ready" guarantee for the rare case
+        where literally nothing registered for this domain is ready at
+        all (falls back to the old, pre-v1.6.3 "first registered"
+        behavior) -- callers that need to *know* readiness before
+        generating should read `ProviderReadiness.ready` themselves via
+        `provider_readiness_report()`, not infer it from what this
+        method quietly returns."""
 
         candidates = self.by_capability(domain)
         if not candidates:
@@ -125,8 +145,18 @@ class GenerationProviderRegistry:
                     f"provider with that id supports '{domain}'"
                 )
 
+        readiness_by_id = {
+            candidate.provider_id: candidate.readiness(config=config)
+            for candidate in candidates
+        }
+
         for candidate in candidates:
-            if not candidate.capabilities.is_placeholder:
+            readiness = readiness_by_id[candidate.provider_id]
+            if readiness.ready and not candidate.capabilities.is_placeholder:
+                return candidate
+
+        for candidate in candidates:
+            if readiness_by_id[candidate.provider_id].ready:
                 return candidate
 
         return candidates[0]

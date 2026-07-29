@@ -51,6 +51,7 @@ from numeria_forge.generation.config import load_generation_config
 from numeria_forge.generation.defaults import default_registry
 from numeria_forge.generation.errors import ProviderNotFoundError
 from numeria_forge.generation.provider import DOMAIN_ARTWORK
+from numeria_forge.generation.readiness import provider_readiness_report
 from numeria_forge.quality import (
     ArtworkQualityEvaluationError,
     default_artwork_quality_profile_id,
@@ -72,6 +73,7 @@ from app.models.artwork_authoring import (
     GenerateArtworkResponse,
     GenerateForTargetRequest,
     GenerateForTargetResponse,
+    GenerationDiagnosticOption,
     PublishedArtwork,
     QualityReportResponse,
     ResolvedBibleStatus,
@@ -485,6 +487,7 @@ class ArtworkAuthoringService:
 
         generation_config = load_generation_config(repository_root())
         provider = default_registry().get_default(DOMAIN_ARTWORK, config=generation_config)
+        self._require_ready(provider, generation_config)
 
         try:
             result = artwork_pipeline.generate_take(
@@ -611,39 +614,90 @@ class ArtworkAuthoringService:
             version=str(entity.get("version") or ""),
         )
 
+    def _require_ready(self, provider, generation_config) -> None:
+        """v1.6.3 -- "Real Provider Readiness". Server-side pre-flight
+        gate: refuses to attempt generation with a provider that isn't
+        actually ready, regardless of *how* that provider was chosen
+        -- an explicit `request.provider_id` from the Studio, an
+        explicit `numeria.yaml` default, or the registry's own
+        readiness-aware fallback. This exists because none of those
+        three paths alone guarantees readiness: a caller can name any
+        registered provider explicitly (ready or not), and
+        `numeria.yaml`'s own explicit preference is deliberately
+        honored by `GenerationProviderRegistry.get_default()` even
+        when the configured provider isn't ready (see that method's
+        own docstring -- "an explicit preference is authoritative
+        here"), specifically so the *report* can surface it rather
+        than silently substitute something else. This method is what
+        turns "surfaced" into "blocked" at the one place that matters
+        -- immediately before a real generation attempt -- so the spec's
+        own requirement ("prevent generation with a non-ready
+        provider") holds no matter which of the three paths a caller
+        took to get here, not just the Studio's own UI-level
+        gating."""
+
+        readiness = provider.readiness(config=generation_config)
+        if readiness.ready:
+            return
+
+        reasons = "; ".join(d.message for d in readiness.diagnostics)
+        raise ValueError(
+            f"Cannot generate artwork with '{provider.provider_id}': "
+            f"provider is not ready"
+            + (f" ({reasons})" if reasons else ".")
+        )
+
     def _artwork_providers(self) -> list[ArtworkProviderOption]:
         """Every registered provider that supports the `artwork`
         domain, plus which one is the resolved default -- exactly the
-        same registry `generate_artwork()`/`generate_for_target()`
-        below actually generate through, so this list can never show
-        a provider generation itself can't reach. v1.6.2 adds a
-        producer-facing `display_name` (see `_provider_display_name()`
-        above) and `ready=True` (every listed provider is, by
-        definition, actually registered and therefore usable -- see
-        `ArtworkProviderOption`'s own docstring) so the Studio never
-        renders a bare `provider_id` as its only label."""
+        same readiness report `generate_for_target()`'s own pre-flight
+        gate below reads, so this list can never disagree with what
+        generation itself will actually allow.
+
+        v1.6.3 -- "Real Provider Readiness" replaces the old "every
+        listed provider is ready by construction" assumption (true
+        before this release, when a real provider like
+        `OpenAIArtworkProvider` only ever registered when its
+        credentials already existed) with a real per-provider
+        `ready`/`provider_kind`/`diagnostics` computed by
+        `provider_readiness_report()` -- the same function
+        `/api/generation/providers/artwork` itself calls. A non-ready
+        provider still appears here (per the spec's own "Provider
+        Selector Behavior": "a non-ready option may remain visible for
+        diagnostics, but it must not be selectable for generation") --
+        the Studio is responsible for rendering it disabled, not this
+        method for omitting it."""
 
         registry = default_registry()
-        candidates = registry.by_capability(DOMAIN_ARTWORK)
-
-        default_provider_id: str | None = None
-        try:
-            generation_config = load_generation_config(repository_root())
-            default_provider_id = registry.get_default(
-                DOMAIN_ARTWORK, config=generation_config
-            ).provider_id
-        except ProviderNotFoundError:
-            pass
+        generation_config = load_generation_config(repository_root())
+        report = provider_readiness_report(
+            registry, DOMAIN_ARTWORK, config=generation_config
+        )
 
         return [
             ArtworkProviderOption(
-                provider_id=provider.provider_id,
-                provider_version=provider.provider_version,
-                display_name=_provider_display_name(provider.provider_id),
-                ready=True,
-                is_default=provider.provider_id == default_provider_id,
+                provider_id=readiness.provider_id,
+                provider_version=(
+                    registry.get(readiness.provider_id).provider_version
+                    if readiness.registered
+                    else None
+                ),
+                display_name=readiness.display_name or _provider_display_name(readiness.provider_id),
+                ready=readiness.ready,
+                provider_kind=readiness.provider_kind,
+                is_default=readiness.default,
+                supports_reference_images=readiness.capabilities.supports_reference_images,
+                diagnostics=[
+                    GenerationDiagnosticOption(
+                        code=diagnostic.code,
+                        severity=diagnostic.severity.value,
+                        message=diagnostic.message,
+                        provider_id=diagnostic.provider_id,
+                    )
+                    for diagnostic in readiness.diagnostics
+                ],
             )
-            for provider in candidates
+            for readiness in report.providers
         ]
 
     def _find_existing_artwork_slot(
@@ -812,19 +866,21 @@ class ArtworkAuthoringService:
         )
 
         registry = default_registry()
+        generation_config = load_generation_config(repository_root())
         if request.provider_id:
             try:
                 provider = registry.get(request.provider_id)
             except ProviderNotFoundError as exc:
                 raise ValueError(str(exc)) from exc
         else:
-            generation_config = load_generation_config(repository_root())
             try:
                 provider = registry.get_default(
                     DOMAIN_ARTWORK, config=generation_config
                 )
             except ProviderNotFoundError as exc:
                 raise ValueError(str(exc)) from exc
+
+        self._require_ready(provider, generation_config)
 
         try:
             result = artwork_pipeline.generate_take(

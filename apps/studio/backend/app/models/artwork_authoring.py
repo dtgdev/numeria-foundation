@@ -207,31 +207,66 @@ class ResolvedBibleStatus(BaseModel):
     version: str | None = None
 
 
+class GenerationDiagnosticOption(BaseModel):
+    """v1.6.3. One readiness finding for one `ArtworkProviderOption` --
+    mirrors `app.models.generation_readiness.GenerationDiagnosticModel`
+    field-for-field; kept as its own small model here (rather than
+    imported) so `artwork_authoring.py`'s existing models stay free of
+    a cross-module import purely for one nested list field."""
+
+    code: str
+    severity: str
+    message: str
+    provider_id: str
+
+
 class ArtworkProviderOption(BaseModel):
     """One artwork-capable entry from the Generation Provider
     Registry (v0.96.0) -- id/version, enough for a picker, plus (v1.6.2
     -- "Artwork Generation Experience Polish") a producer-facing
-    `display_name` and `ready` flag so the Studio never shows a raw
-    `provider_id` like `"openai-artwork"` as the only label. `ready` is
-    always `True` for every option in this list: a provider only
-    appears here at all if it's actually registered in the process-
-    wide registry, and (for a real network-backed adapter like
-    `OpenAIArtworkProvider`) registration itself already fails closed
-    at construction time when required credentials are missing (see
-    `generation/defaults.py`) -- so "listed" and "ready" are the same
-    fact here, not two separately-tracked ones. `is_default` marks
-    whichever provider `get_default(DOMAIN_ARTWORK, ...)` would
-    resolve to if the caller doesn't pick one explicitly (v1.6.2: this
-    now prefers a real, non-placeholder provider over the offline
-    stand-in whenever one is registered and `numeria.yaml` doesn't
-    explicitly configure otherwise -- see
-    `GenerationProviderRegistry.get_default()`)."""
+    `display_name`.
+
+    v1.6.3 -- "Real Provider Readiness" changes what `ready` means and
+    where it comes from. Before this release, "listed" and "ready"
+    were the same fact: a real provider like `OpenAIArtworkProvider`
+    only ever registered itself when its credentials were already
+    present, so every entry in this list was ready by construction.
+    Now that a real provider registers itself unconditionally (so the
+    Studio can show *why* it isn't ready, rather than it silently not
+    appearing at all -- see `numeria_forge.generation.providers.
+    openai_artwork`'s own updated docstring), `ready` is computed
+    per-provider from `numeria_forge.generation.readiness.
+    provider_readiness_report()`, the same function the new
+    `/api/generation/providers/artwork` endpoint calls. A non-ready
+    provider still appears in this list -- for diagnostics, per the
+    spec's own "Provider Selector Behavior" section ("a non-ready
+    option may remain visible for diagnostics, but it must not be
+    selectable for generation") -- with `ready=False` and a non-empty
+    `diagnostics`, so the Studio can render it disabled rather than
+    omitting it and leaving a producer to wonder where it went.
+    `provider_version` is `None` only for the one edge case where an
+    explicit `numeria.yaml` preference names a provider id that isn't
+    registered at all (see `provider_readiness_report()`'s own
+    docstring on that synthesized entry). `is_default` marks whichever
+    provider is the resolved default for this domain right now --
+    `provider_readiness_report()`'s own precedence rules (explicit
+    config wins even if unready; else the first ready real provider;
+    else the first ready provider at all; else no default)."""
 
     provider_id: str
-    provider_version: str
+    provider_version: str | None = None
     display_name: str
-    ready: bool = True
+    ready: bool
+    provider_kind: str = "real"
     is_default: bool
+    #: v1.6.3. Whether this provider actually consumes reference
+    #: images (`ProviderCapabilities.supports_reference_images`) --
+    #: `False` for an unregistered synthesized entry (there is no real
+    #: capability to report). Lets the Studio warn "this provider
+    #: won't use the Character's Reference Set" without guessing from
+    #: `provider_id`.
+    supports_reference_images: bool = False
+    diagnostics: list[GenerationDiagnosticOption] = Field(default_factory=list)
 
 
 class ArtworkPreview(BaseModel):

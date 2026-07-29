@@ -335,3 +335,111 @@ speculatively ahead of it.
   True`, 0 errors, 77 warnings -- identical to the v1.6.1 baseline,
   confirming this UI/registry-preference polish round changed no
   Canon content and introduced no new diagnostics.
+
+## v1.6.3 -- Real Provider Readiness
+
+`ArtworkProviderOption.ready` used to be `always True for anything
+actually listed` (see v1.6.2's own note above) -- correct only because
+a real provider that failed to construct (missing credentials) was
+never registered at all, so "listed" and "usable" were the same fact.
+That stopped being true the moment `OpenAIArtworkProvider` began
+registering itself unconditionally (see `REAL_PROVIDER_READINESS.md`),
+so `ready` is now a genuine, provider-reported boolean sourced from
+`GenerationProvider.readiness()` -- `True` only when the provider is
+registered, enabled, has credentials, and is validly configured.
+
+**Provider Select.** Every `<option>` still shows `display_name`
+(never a raw provider id, unchanged from v1.6.2), but a non-ready
+provider is now `disabled` in the dropdown (unless it's already the
+selected value, so a producer can still see *why* their explicit
+choice isn't ready rather than having it vanish) and its label gains
+a `" -- Not Ready"` suffix. Selecting a non-ready provider shows its
+own diagnostics as a small bulleted list directly under the field --
+the exact messages `OpenAIArtworkProvider.readiness()` produced
+(`"OPENAI_API_KEY is not set. Export it in your own shell
+environment..."`), never a generic "something went wrong."
+
+**Generation Readiness card.** The provider-related blocking row from
+v1.6.2 ("No ready Provider registered") is now precise instead of
+generic: "No Provider Selected" if nothing is chosen at all; one row
+per unique diagnostic (mapped to a friendly label -- e.g.
+`generation.credentials-missing` -> "Provider Credentials Missing")
+if a provider is selected but not ready; a plain "Provider Ready" ok
+row otherwise. A new nonblocking warning row appears when the selected
+provider is ready but doesn't advertise `supports_reference_images`
+and the Target's Reference Set has actually resolved -- informational
+only, since `OpenAIArtworkProvider.generate()` still receives
+reference assets structurally (see that module's own docstring) even
+though it doesn't yet call an image-edit endpoint that would use
+them.
+
+**Server-side gate, not just a UI courtesy.** `generate_for_target()`
+and `generate_artwork()` (the "Regenerate" action) both now call a new
+`_require_ready()` pre-flight check immediately before invoking
+`artwork_pipeline.generate_take()`, regardless of how the provider was
+resolved -- an explicit `request.provider_id`, an explicit
+`numeria.yaml` default, or the registry's own readiness-aware
+fallback. A request naming a non-ready provider gets HTTP 409 with a
+message naming the provider and its diagnostics, never a silent
+fallback to the placeholder and never an attempted network call with
+no credentials. This closes the gap the UI-only disabling above can't
+by itself: nothing stops a direct API call from bypassing the
+disabled `<option>`.
+
+See `docs/architecture/REAL_PROVIDER_READINESS.md` for the full
+`ProviderReadiness` model, the 8 stable diagnostic codes, and the
+selection-precedence rules this section only summarizes.
+
+### Verification
+
+- `tsc -b --noEmit` across the frontend: clean, zero errors.
+- `ast.parse` on every edited/new backend file (`generation/
+  readiness.py`, `generation/provider.py`, `generation/registry.py`,
+  `generation/config.py`, `generation/defaults.py`, `generation/
+  providers/openai_artwork.py`, and every new/edited Studio backend
+  module).
+- 34 new unit tests (`packages/numeria-forge/tests/generation/
+  test_readiness.py`, `test_registry_readiness.py`, `providers/
+  test_openai_artwork_readiness.py`) executed directly in-sandbox
+  (no real pytest install available here -- run via a minimal
+  pytest-compatible shim built for this verification) -- all passing,
+  covering the ready-rule conjunction, all four precedence rules, the
+  synthesized "configured but unregistered" entry, all of
+  `OpenAIArtworkProvider.readiness()`'s individual checks, and that no
+  field anywhere ever carries a credential value.
+- 3 new Studio backend integration test files (`test_generation_
+  readiness_router.py`, `test_generation_providers_router.py`,
+  `test_artwork_authoring_readiness_gate.py`) written against the real
+  `TestClient`/`fastapi` convention this repo's existing router tests
+  use; their underlying service-layer logic (`generation_readiness_
+  service.get_provider_readiness()`, `generation_providers_service.
+  get_generation_providers()`, `artwork_authoring_service.
+  _require_ready()`/`generate_for_target()`) was additionally
+  exercised directly in-sandbox and confirmed correct (real fastapi/
+  pydantic aren't installable in this offline sandbox, so the
+  `TestClient` layer itself couldn't be executed here -- see this
+  release's own commit message for the full verification note).
+- A 10-step proof of concept, run against this Foundation's real
+  (keyless) state: confirmed the readiness endpoint and dashboard both
+  correctly report `placeholder-artwork` as ready/default and
+  `openai-artwork` as registered-but-not-ready with a `generation.
+  credentials-missing` diagnostic; confirmed an explicit request for
+  `openai-artwork` is blocked server-side with a message naming the
+  provider and containing no credential value; confirmed that setting
+  a fake `OPENAI_API_KEY` flips `get_default()` to prefer the now-
+  ready real provider over the placeholder; confirmed an explicit
+  `numeria.yaml` preference for a not-ready provider is reported
+  honestly rather than silently swapped; confirmed a typo'd/removed
+  provider id in `numeria.yaml` produces a synthesized, visible
+  diagnostic entry rather than vanishing; confirmed the placeholder
+  provider's own real generation path is completely unaffected by all
+  of the above. No real image was generated by this proof of concept,
+  per this release's own Out of Scope.
+- A full real compile (`FoundationCompiler().compile()`) run twice
+  back-to-back: `success=True`, 0 errors, 77 warnings both times;
+  `entity_counts`, `relationship_count`, and every `CompilationReport`
+  field except the already-volatile `duration_seconds`/`provenance`/
+  `stage_timings` fields (excluded from the determinism guarantee by
+  Compiler Law #1, same as every prior release) are byte-identical
+  across the two runs -- confirming this release changed no Canon
+  content and introduced no new build-time nondeterminism.

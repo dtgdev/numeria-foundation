@@ -247,6 +247,29 @@ export default function ArtworkGenerationPanel() {
   // The only two things that truly block are having no Character and
   // having no ready Provider at all -- both mean there is nothing to
   // generate *with*, not just something ungoverned.
+  // v1.6.3 -- "Real Provider Readiness" extends this card with real
+  // provider-diagnostic rows. Blocking conditions (spec's own list,
+  // verbatim): no Character; no selected provider; provider not
+  // registered; provider disabled; credentials missing; invalid
+  // provider configuration. Nonblocking warnings: Appearance missing;
+  // Reference Set missing; selected provider doesn't support
+  // reference images; optional Scene Plan absent. Every governed
+  // Bible still resolves "quiet if absent" server-side (see
+  // `numeria_forge.artwork.pipeline`'s own resolver contract) -- a
+  // missing one is always a warning here, never a wall; only "there
+  // is nothing to generate with at all" (no Character, no ready
+  // Provider) truly blocks.
+  const providerDiagnosticLabels: Record<string, string> = {
+    "generation.provider-not-registered": "Provider Not Registered",
+    "generation.provider-disabled": "Provider Disabled",
+    "generation.credentials-missing": "Provider Credentials Missing",
+    "generation.configuration-invalid": "Provider Configuration Invalid",
+    "generation.model-missing": "Provider Configuration Invalid",
+    "generation.output-format-unsupported": "Provider Configuration Invalid",
+    "generation.output-size-invalid": "Provider Configuration Invalid",
+    "generation.provider-not-ready": "Provider Not Ready",
+  };
+
   const readiness = useMemo(() => {
     const rows: ReadinessRow[] = [];
 
@@ -256,11 +279,23 @@ export default function ArtworkGenerationPanel() {
       tone: hasCharacter ? "ok" : "block",
     });
 
-    const providerReady = Boolean(providerId) && Boolean(selectedProvider?.ready);
-    rows.push({
-      label: providerReady ? "Provider Ready" : "No Provider Available",
-      tone: providerReady ? "ok" : "block",
-    });
+    if (!providerId) {
+      rows.push({ label: "No Provider Selected", tone: "block" });
+    } else if (!selectedProvider?.ready) {
+      const diagnosticLabels = (selectedProvider?.diagnostics ?? [])
+        .map((d) => providerDiagnosticLabels[d.code])
+        .filter((label, index, all): label is string => Boolean(label) && all.indexOf(label) === index);
+
+      if (diagnosticLabels.length > 0) {
+        for (const label of diagnosticLabels) {
+          rows.push({ label, tone: "block" });
+        }
+      } else {
+        rows.push({ label: "Provider Not Ready", tone: "block" });
+      }
+    } else {
+      rows.push({ label: "Provider Ready", tone: "ok" });
+    }
 
     const bibleFields: Array<[string, ResolvedBibleStatus | undefined]> = brief
       ? [
@@ -290,8 +325,28 @@ export default function ArtworkGenerationPanel() {
       }
     }
 
+    // Only a meaningful warning once a Reference Set actually resolved
+    // for this Character -- otherwise "doesn't support reference
+    // images" is a moot fact about a capability nothing would use
+    // anyway, and once the provider itself isn't even registered
+    // (`provider_kind === "unknown"`) it has no real capability to
+    // report at all.
+    if (
+      selectedProvider &&
+      brief?.reference_set.resolved &&
+      selectedProvider.provider_kind !== "unknown" &&
+      !selectedProvider.supports_reference_images
+    ) {
+      rows.push({
+        label: `${selectedProvider.display_name} Doesn't Support Reference Images`,
+        tone: "warn",
+      });
+    }
+
     if (scenePlanId) {
       rows.push({ label: "Scene Linked", tone: "ok" });
+    } else if (brief) {
+      rows.push({ label: "Scene Plan Not Linked", tone: "warn" });
     }
 
     const blocked = rows.some((row) => row.tone === "block");
@@ -486,7 +541,14 @@ export default function ArtworkGenerationPanel() {
 
       {/* ------------------------------------------------- Provider */}
       <Card title="Generation Provider" className="artwork-generation-provider-card">
-        <FormField label="Provider">
+        <FormField
+          label="Provider"
+          description={
+            selectedProvider && !selectedProvider.ready
+              ? "This provider is registered but not ready -- see the diagnostics below. It can't be used to generate until it's ready."
+              : undefined
+          }
+        >
           <div className="artwork-generation-provider-row">
             <select
               className="artwork-generation-select"
@@ -498,9 +560,22 @@ export default function ArtworkGenerationPanel() {
                 <option value="">No providers registered</option>
               )}
               {brief?.providers.map((option) => (
-                <option key={option.provider_id} value={option.provider_id}>
+                <option
+                  key={option.provider_id}
+                  value={option.provider_id}
+                  // v1.6.3 -- "Real Provider Readiness". A non-ready
+                  // provider stays visible in this list (so a producer
+                  // can see it exists and read its diagnostics) but is
+                  // never selectable for generation -- the spec's own
+                  // "Provider Selector Behavior" requirement. The
+                  // currently-selected option is never disabled even if
+                  // it's unready, so its own diagnostics remain visible
+                  // rather than the select silently jumping away from it.
+                  disabled={!option.ready && option.provider_id !== providerId}
+                >
                   {option.display_name}
                   {option.is_default ? " (default)" : ""}
+                  {!option.ready ? " -- Not Ready" : ""}
                 </option>
               ))}
             </select>
@@ -511,6 +586,14 @@ export default function ArtworkGenerationPanel() {
             )}
           </div>
         </FormField>
+
+        {selectedProvider && selectedProvider.diagnostics.length > 0 && (
+          <ul className="artwork-generation-provider-diagnostics">
+            {selectedProvider.diagnostics.map((diagnostic) => (
+              <li key={diagnostic.code}>{diagnostic.message}</li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       {/* ------------------------------------------ Generation Readiness */}

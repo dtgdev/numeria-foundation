@@ -98,7 +98,11 @@ from __future__ import annotations
 import hashlib
 import os
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from numeria_forge.generation.config import GenerationConfig
+    from numeria_forge.generation.readiness import ProviderReadiness
 
 from numeria_forge.artwork.prompt import ArtworkPrompt
 from numeria_forge.artwork.providers.base import ArtworkProvider, GeneratedImage
@@ -152,6 +156,29 @@ def _sha256(data: bytes) -> str:
     return f"sha256:{hashlib.sha256(data).hexdigest()}"
 
 
+def _is_valid_size(size: str) -> bool:
+    """`True` iff `size` is a well-formed `WIDTHxHEIGHT` value with two
+    positive integers -- what `readiness()` checks a configured
+    `generation.artwork.providers.openai-artwork.size` setting against
+    (v1.6.3 -- "Real Provider Readiness"). Deliberately permissive
+    about which specific sizes OpenAI's own API actually accepts (this
+    adapter has no built-in enum of valid Images-API sizes to validate
+    against, and hardcoding one would go stale the moment OpenAI adds a
+    new model/size combination) -- this only catches a structurally
+    malformed value (`"square"`, `"1024"`, `"0x0"`, `"-1x100"`),
+    exactly the class of misconfiguration `generation.
+    output-size-invalid` exists to diagnose."""
+
+    parts = size.lower().split("x")
+    if len(parts) != 2:
+        return False
+    try:
+        width, height = int(parts[0]), int(parts[1])
+    except ValueError:
+        return False
+    return width > 0 and height > 0
+
+
 def _png_dimensions(data: bytes) -> tuple[int, int] | None:
     """Independently measure a PNG's real width/height from its own
     `IHDR` chunk -- never trusted from the `size` request parameter we
@@ -191,13 +218,21 @@ class OpenAIArtworkProvider(GenerationProvider):
         self._model = model
         self._api_key = api_key or os.environ.get("OPENAI_API_KEY")
 
-        if not self._api_key:
-            raise OpenAIArtworkProviderError(
-                "OPENAI_API_KEY is not set. Export it in your own shell "
-                "environment before selecting the openai-artwork provider "
-                "-- this adapter reads the key from the environment only, "
-                "and never asks for or stores it itself."
-            )
+        # v1.6.3 -- "Real Provider Readiness". This constructor no
+        # longer raises `OpenAIArtworkProviderError` for a missing
+        # `OPENAI_API_KEY` (pre-v1.6.3 behavior). A Foundation with no
+        # key configured must still be able to *construct and register*
+        # this provider -- so `readiness()` can honestly report
+        # `credentials_available=False` with a `generation.
+        # credentials-missing` diagnostic, and the Studio can show
+        # *why* OpenAI isn't ready, instead of the provider vanishing
+        # from the registry entirely with no explanation (see
+        # `generation/defaults.py`'s own updated docstring, and this
+        # module's own docstring above on why "registered" and "ready"
+        # are now two different questions). `generate()` itself still
+        # refuses to attempt a real network call with no key -- see its
+        # own early guard below -- so this relaxation never lets a
+        # request reach OpenAI without credentials.
 
     @property
     def provider_id(self) -> str:
@@ -232,6 +267,142 @@ class OpenAIArtworkProvider(GenerationProvider):
             # boundary this module's own docstring already draws
             # around network calls in this sandbox.
             supports_reference_images=False,
+        )
+
+    def readiness(
+        self, *, config: "GenerationConfig | None" = None
+    ) -> "ProviderReadiness":
+        """v1.6.3 -- "Real Provider Readiness". Checks, in order:
+        registered (always `True` -- this method only ever runs on an
+        already-constructed, already-registered instance); enabled
+        (`numeria.yaml`'s own `generation.artwork.providers.
+        openai-artwork.enabled`, defaulting to `True` when unconfigured
+        -- an operator must explicitly opt out, not opt in, to match
+        "registers unconditionally" below); `OPENAI_API_KEY` available;
+        configured model nonempty; configured `output_format` (if set)
+        is `"png"` (the only format this adapter's own `generate()`
+        ever produces -- see `_extract_image_bytes()`/`_png_dimensions()`
+        above); configured `size` (if set) matches `WIDTHxHEIGHT` with
+        positive integers. `ready` is `True` only when every one of
+        those holds -- never merely because this class exists and is
+        importable, per this method's own base-class contract."""
+
+        from numeria_forge.generation.readiness import (
+            CODE_CREDENTIALS_MISSING,
+            CODE_MODEL_MISSING,
+            CODE_OUTPUT_FORMAT_UNSUPPORTED,
+            CODE_OUTPUT_SIZE_INVALID,
+            CODE_PROVIDER_DISABLED,
+            GenerationDiagnostic,
+            ProviderReadiness,
+        )
+        from numeria_forge.diagnostics import Severity
+
+        settings = config.settings_for(DOMAIN_ARTWORK, self.provider_id) if config else {}
+
+        diagnostics: list[GenerationDiagnostic] = []
+
+        enabled = bool(settings.get("enabled", True))
+        if not enabled:
+            diagnostics.append(
+                GenerationDiagnostic(
+                    code=CODE_PROVIDER_DISABLED,
+                    severity=Severity.ERROR,
+                    message=(
+                        f"'{self.provider_id}' is disabled in numeria.yaml "
+                        "(generation.artwork.providers.openai-artwork.enabled: false)."
+                    ),
+                    provider_id=self.provider_id,
+                )
+            )
+
+        credentials_available = bool(self._api_key)
+        if not credentials_available:
+            diagnostics.append(
+                GenerationDiagnostic(
+                    code=CODE_CREDENTIALS_MISSING,
+                    severity=Severity.ERROR,
+                    message=(
+                        "OPENAI_API_KEY is not set. Export it in your own "
+                        "shell environment to make this provider ready -- "
+                        "it is never read from numeria.yaml or from the "
+                        "Studio itself."
+                    ),
+                    provider_id=self.provider_id,
+                )
+            )
+
+        configured_model = str(settings.get("model", self._model) or "")
+        model_missing = not configured_model.strip()
+        if model_missing:
+            diagnostics.append(
+                GenerationDiagnostic(
+                    code=CODE_MODEL_MISSING,
+                    severity=Severity.ERROR,
+                    message=(
+                        "No model is configured for "
+                        f"'{self.provider_id}' (generation.artwork.providers."
+                        "openai-artwork.model is empty)."
+                    ),
+                    provider_id=self.provider_id,
+                )
+            )
+
+        output_format = settings.get("output_format")
+        output_format_valid = output_format is None or str(output_format).lower() == "png"
+        if not output_format_valid:
+            diagnostics.append(
+                GenerationDiagnostic(
+                    code=CODE_OUTPUT_FORMAT_UNSUPPORTED,
+                    severity=Severity.ERROR,
+                    message=(
+                        f"Configured output_format '{output_format}' is not "
+                        "supported -- this provider only ever produces png."
+                    ),
+                    provider_id=self.provider_id,
+                )
+            )
+
+        size_setting = settings.get("size")
+        size_valid = True
+        if size_setting is not None:
+            size_valid = _is_valid_size(str(size_setting))
+            if not size_valid:
+                diagnostics.append(
+                    GenerationDiagnostic(
+                        code=CODE_OUTPUT_SIZE_INVALID,
+                        severity=Severity.ERROR,
+                        message=(
+                            f"Configured size '{size_setting}' is not a valid "
+                            "WIDTHxHEIGHT value."
+                        ),
+                        provider_id=self.provider_id,
+                    )
+                )
+
+        configuration_valid = not model_missing and output_format_valid and size_valid
+        # `generation.configuration-invalid` (CODE_CONFIGURATION_INVALID)
+        # itself is reserved for a configuration problem that isn't
+        # already covered by one of the more specific codes above
+        # (model/output-format/size) -- every configuration problem
+        # this provider currently checks for already has its own
+        # specific diagnostic, so the generic code is never emitted
+        # here today.
+
+        ready = enabled and credentials_available and configuration_valid
+
+        return ProviderReadiness(
+            provider_id=self.provider_id,
+            display_name="OpenAI GPT Image",
+            registered=True,
+            enabled=enabled,
+            credentials_available=credentials_available,
+            configuration_valid=configuration_valid,
+            ready=ready,
+            default=False,
+            provider_kind="real",
+            capabilities=self.capabilities,
+            diagnostics=tuple(diagnostics),
         )
 
     @property
@@ -274,6 +445,27 @@ class OpenAIArtworkProvider(GenerationProvider):
             raise UnsupportedCapabilityError(
                 f"'{self.provider_id}' does not support domain "
                 f"'{request.domain}' (supports: {DOMAIN_ARTWORK})"
+            )
+
+        # v1.6.3 -- "Real Provider Readiness". The constructor no
+        # longer refuses to build this provider without a key (so a
+        # keyless Foundation can still register it and report *why* it
+        # isn't ready -- see __init__'s own updated docstring). This
+        # early guard is what actually keeps that relaxation safe: no
+        # request reaches `self._client()` -- and therefore no network
+        # call is ever attempted -- without a real key present. Every
+        # caller of `generate()` should already have checked
+        # `readiness().ready` first (the Studio's own pre-flight gate,
+        # `GenerationProviderRegistry.get_default()`'s own readiness
+        # awareness), so this is a defense-in-depth backstop, not the
+        # primary gate.
+        if not self._api_key:
+            return GenerationResult(
+                success=False,
+                diagnostics=(
+                    "generation.credentials-missing: OPENAI_API_KEY is "
+                    "not available.",
+                ),
             )
 
         generation_params: dict[str, Any] = dict(

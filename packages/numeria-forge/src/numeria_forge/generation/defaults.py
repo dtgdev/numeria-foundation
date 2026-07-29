@@ -9,12 +9,7 @@ to `GenerationProviderRegistry` itself."""
 
 from __future__ import annotations
 
-import os
-
-from numeria_forge.generation.providers.openai_artwork import (
-    OpenAIArtworkProvider,
-    OpenAIArtworkProviderError,
-)
+from numeria_forge.generation.providers.openai_artwork import OpenAIArtworkProvider
 from numeria_forge.generation.providers.placeholder_artwork import PlaceholderArtworkProvider
 from numeria_forge.generation.providers.placeholder_voice import PlaceholderVoiceProvider
 from numeria_forge.generation.registry import GenerationProviderRegistry
@@ -27,29 +22,30 @@ def build_default_registry() -> GenerationProviderRegistry:
     used directly by tests (each gets its own isolated registry) and
     by `default_registry()` below (built once, reused).
 
-    `OpenAIArtworkProvider` (v0.97.0) is registered only when
-    `OPENAI_API_KEY` is actually set in the environment -- offline
-    safety, per spec: "the placeholder provider remains the default
-    unless explicitly changed; tests, compilation, and local
-    development must continue working with no network and no
-    credentials." Without a key, `OpenAIArtworkProvider()`'s own
-    constructor raises `OpenAIArtworkProviderError` immediately (the
-    same fail-fast-at-construction shape `OpenAITTSProvider` already
-    established for voice) -- this function catches exactly that one
-    error and simply doesn't register the provider, rather than
-    letting it propagate and take down every other caller of this
-    registry (the CLI, every Production handler, the Studio backend)
-    just because no OpenAI credentials happen to be configured."""
+    v1.6.3 -- "Real Provider Readiness" changed how `OpenAIArtworkProvider`
+    is registered here. Before this release it was registered only when
+    `OPENAI_API_KEY` was already set (its constructor raised otherwise) --
+    so a Foundation with no key simply never saw it at all, anywhere,
+    with no diagnostic explaining why not. `OpenAIArtworkProvider()`'s
+    constructor no longer raises for a missing key (see its own updated
+    docstring), so it is now registered here *unconditionally* -- offline
+    safety (per spec: "tests, compilation, and local development must
+    continue working with no network and no credentials") is preserved
+    not by omitting the provider, but by it honestly reporting
+    `readiness().ready == False` (with a `generation.credentials-missing`
+    diagnostic) whenever no key is present, and by `generate()`'s own
+    early guard refusing to attempt a network call without one. Every
+    existing caller that resolves a provider via `GenerationProviderRegistry.
+    get_default()` (rather than an explicit `provider_id`) is unaffected:
+    `get_default()` is itself readiness-aware as of this release (see
+    `registry.py`), so it still prefers the ready placeholder over an
+    unready OpenAI provider in exactly this sandbox's own real,
+    keyless state."""
 
     registry = GenerationProviderRegistry()
     registry.register(PlaceholderArtworkProvider())
     registry.register(PlaceholderVoiceProvider())
-
-    if os.environ.get("OPENAI_API_KEY"):
-        try:
-            registry.register(OpenAIArtworkProvider())
-        except OpenAIArtworkProviderError:
-            pass
+    registry.register(OpenAIArtworkProvider())
 
     return registry
 

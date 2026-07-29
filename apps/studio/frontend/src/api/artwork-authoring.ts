@@ -324,12 +324,29 @@ export interface ResolvedBibleStatus {
   version: string | null;
 }
 
+// v1.6.3 -- "Real Provider Readiness". `ready` is no longer always
+// `true`: a provider can appear here unready (for diagnostics -- see
+// `provider_kind`/`diagnostics` below) but must never be selectable
+// for generation in that state (the Studio, not the backend, is
+// responsible for disabling it in the picker). `provider_version` is
+// `null` only for the one edge case where an explicit `numeria.yaml`
+// preference names a provider id that isn't registered at all.
+export interface GenerationDiagnostic {
+  code: string;
+  severity: string;
+  message: string;
+  provider_id: string;
+}
+
 export interface ArtworkProviderOption {
   provider_id: string;
-  provider_version: string;
+  provider_version: string | null;
   display_name: string;
   ready: boolean;
+  provider_kind: string;
   is_default: boolean;
+  supports_reference_images: boolean;
+  diagnostics: GenerationDiagnostic[];
 }
 
 // v1.6.2 -- "Artwork Generation Experience Polish". A read-only

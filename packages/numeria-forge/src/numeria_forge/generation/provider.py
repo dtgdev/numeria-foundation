@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from numeria_forge.generation.config import GenerationConfig
+    from numeria_forge.generation.readiness import ProviderReadiness
     from numeria_forge.generation.request import GenerationRequest
     from numeria_forge.generation.result import GenerationResult
 
@@ -150,6 +152,52 @@ class GenerationProvider(ABC):
         change at runtime (e.g. discovered from a live API call)
         should recompute a fresh `ProviderCapabilities` each time this
         property is read, not cache one that can go stale."""
+
+    def readiness(
+        self, *, config: "GenerationConfig | None" = None
+    ) -> "ProviderReadiness":
+        """v1.6.3 -- "Real Provider Readiness". Whether this specific,
+        already-constructed provider instance can actually generate
+        right now -- not just whether its class exists and is
+        registered. Deliberately a concrete method with a trivial
+        "always ready" default, not an `@abstractmethod`: adding a new
+        required method to this ABC would break every external
+        `GenerationProvider` implementation built against the v1
+        plugin API's compatibility lock (see `docs/architecture/
+        PLUGIN_API.md`) the moment they upgrade, for a question their
+        provider may not even need to answer (a simple local adapter
+        with no credentials or configuration to check has nothing
+        useful to add beyond "yes, I'm ready"). A provider that *does*
+        have real preconditions -- credentials, a configured model, a
+        supported output format -- should override this, exactly as
+        `OpenAIArtworkProvider.readiness()` does; see
+        `numeria_forge.generation.readiness` for the full
+        `ProviderReadiness` shape and the `provider_readiness_report()`
+        aggregator every Studio surface actually calls."""
+
+        from numeria_forge.generation.readiness import ProviderReadiness
+
+        return ProviderReadiness(
+            provider_id=self.provider_id,
+            # A basic, still-never-the-raw-id fallback ("placeholder-artwork"
+            # -> "Placeholder Artwork") for any provider that doesn't
+            # override this method with its own producer-facing name
+            # (as `OpenAIArtworkProvider.readiness()` does with "OpenAI
+            # GPT Image") -- every Studio surface that renders
+            # `ProviderReadiness.display_name` (the Artwork Studio
+            # provider card, the Generation Providers dashboard) should
+            # never need to fall back to `provider_id` itself.
+            display_name=self.provider_id.replace("-", " ").replace("_", " ").title(),
+            registered=True,
+            enabled=True,
+            credentials_available=True,
+            configuration_valid=True,
+            ready=True,
+            default=False,
+            provider_kind="placeholder" if self.capabilities.is_placeholder else "real",
+            capabilities=self.capabilities,
+            diagnostics=(),
+        )
 
     @abstractmethod
     def generate(self, request: "GenerationRequest") -> "GenerationResult":

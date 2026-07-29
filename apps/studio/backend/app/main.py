@@ -20,6 +20,7 @@ from app.routers.production_jobs import router as production_jobs_router
 from app.routers.compiler import router as compiler_router
 from app.routers.creator import router as creator_router
 from app.routers.generation_providers import router as generation_providers_router
+from app.routers.generation_readiness import router as generation_readiness_router
 from app.routers.media import router as media_router
 from app.routers.voice_authoring import router as voice_authoring_router
 from app.routers.workspace_members import router as workspace_members_router
@@ -61,6 +62,7 @@ app.include_router(production_jobs_router)
 app.include_router(compiler_router)
 app.include_router(creator_router)
 app.include_router(generation_providers_router)
+app.include_router(generation_readiness_router)
 app.include_router(media_router)
 app.include_router(voice_authoring_router)
 app.include_router(artwork_authoring_router)

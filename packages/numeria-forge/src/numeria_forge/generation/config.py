@@ -43,14 +43,34 @@ class GenerationConfig:
     """`preferred_provider_by_domain` maps a domain name (`"artwork"`,
     `"voice"`, ...) to the `provider_id` `numeria.yaml` names for it.
     A domain absent from this mapping has no configured preference --
-    `GenerationProviderRegistry.get_default()` falls back to
-    "whichever registered provider supports this domain, registered
-    first" in that case."""
+    `GenerationProviderRegistry.get_default()` falls back to its own
+    readiness-aware fallback in that case (v1.6.3 -- "Real Provider
+    Readiness": prefer a *ready* non-placeholder provider, then any
+    ready provider, then the first registered candidate at all).
+
+    `provider_settings` (v1.6.3) maps `{domain: {provider_id: {...}}}`
+    -- the per-provider `enabled`/`model`/`size`/`quality`/
+    `output_format` settings a real provider's own `readiness()`
+    reads to decide `configuration_valid`. Never holds credentials --
+    those stay environment-only (see `load_generation_config()`'s own
+    docstring)."""
 
     preferred_provider_by_domain: dict[str, str] = field(default_factory=dict)
+    provider_settings: dict[str, dict[str, dict[str, object]]] = field(
+        default_factory=dict
+    )
 
     def preferred_provider(self, domain: str) -> str | None:
         return self.preferred_provider_by_domain.get(domain)
+
+    def settings_for(self, domain: str, provider_id: str) -> dict[str, object]:
+        """This provider's own `providers: <provider_id>: {...}`
+        block under `generation: <domain>:` -- `{}` (never `None`) if
+        `numeria.yaml` doesn't configure this provider at all, so a
+        caller can always safely `.get(key, default)` off the result
+        without a `None`-check first."""
+
+        return self.provider_settings.get(domain, {}).get(provider_id, {})
 
 
 def load_generation_config(repo_root: Path) -> GenerationConfig:
@@ -58,7 +78,22 @@ def load_generation_config(repo_root: Path) -> GenerationConfig:
     an empty `GenerationConfig` -- never raises -- if `numeria.yaml`
     doesn't exist or has no `generation:` block at all, so a
     Foundation that hasn't opted into explicit provider configuration
-    yet still works, falling back to registration order."""
+    yet still works, falling back to `GenerationProviderRegistry.
+    get_default()`'s own readiness-aware fallback.
+
+    v1.6.3 -- "Real Provider Readiness" accepts either `provider:`
+    (this module's own original key, still written by `forge
+    generation provider set` / `set_preferred_provider()` below --
+    unchanged, so existing `numeria.yaml` files and that CLI command
+    both keep working exactly as before) or `default_provider:` (the
+    spec's own preferred key going forward) for the same thing --
+    `default_provider:` wins if a domain block somehow sets both.
+    Also reads an optional nested `providers:` block per domain, each
+    key a `provider_id`, each value that provider's own settings
+    (`enabled`, `model`, `size`, `quality`, `output_format`, ...) --
+    never credentials, which stay environment-only (see
+    `OpenAIArtworkProvider`'s own docstring: this file only ever
+    records provider *selection and configuration*, never secrets)."""
 
     manifest_path = repo_root / MANIFEST_FILENAME
     if not manifest_path.is_file():
@@ -68,11 +103,29 @@ def load_generation_config(repo_root: Path) -> GenerationConfig:
     generation_block = data.get(CONFIG_KEY) or {}
 
     preferred: dict[str, str] = {}
-    for domain, domain_block in generation_block.items():
-        if isinstance(domain_block, dict) and domain_block.get("provider"):
-            preferred[domain] = str(domain_block["provider"])
+    provider_settings: dict[str, dict[str, dict[str, object]]] = {}
 
-    return GenerationConfig(preferred_provider_by_domain=preferred)
+    for domain, domain_block in generation_block.items():
+        if not isinstance(domain_block, dict):
+            continue
+
+        preferred_id = domain_block.get("default_provider") or domain_block.get("provider")
+        if preferred_id:
+            preferred[domain] = str(preferred_id)
+
+        providers_block = domain_block.get("providers")
+        if isinstance(providers_block, dict):
+            domain_settings: dict[str, dict[str, object]] = {}
+            for provider_id, settings in providers_block.items():
+                if isinstance(settings, dict):
+                    domain_settings[str(provider_id)] = dict(settings)
+            if domain_settings:
+                provider_settings[domain] = domain_settings
+
+    return GenerationConfig(
+        preferred_provider_by_domain=preferred,
+        provider_settings=provider_settings,
+    )
 
 
 def set_preferred_provider(repo_root: Path, *, domain: str, provider_id: str) -> None:

@@ -158,6 +158,21 @@
   white-space: nowrap;
 }
 
+/* v1.6.3 -- "Real Provider Readiness". The selected provider's own
+   diagnostic messages -- only rendered when it has any (a fully ready
+   provider has none). */
+.artwork-generation-provider-diagnostics {
+  margin: var(--numeria-space-2, 8px) 0 0;
+  padding-left: var(--numeria-space-4, 16px);
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.artwork-generation-provider-diagnostics li {
+  list-style: disc;
+}
+
 /* ----------------------------------------------- Generation Readiness */
 
 .artwork-generation-readiness-card {

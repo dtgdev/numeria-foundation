@@ -92,11 +92,19 @@ registry.by_capability("artwork")   # every provider supporting artwork
 registry.get_default("artwork", config=generation_config)
 ```
 
-`get_default(domain, config=...)` resolution order: (1) `config`'s
-own preferred `provider_id` for this domain, if configured and
-actually registered/capable; (2) the first-registered provider
-supporting this domain; (3) `ProviderNotFoundError` if nothing
-registered supports the domain at all.
+`get_default(domain, config=...)` resolution order (updated by
+v1.6.3 -- "Real Provider Readiness", see below -- the order below
+supersedes this section's original v0.96.0 description): (1)
+`config`'s own preferred `provider_id` for this domain, if configured
+and actually registered/capable, returned regardless of its own
+readiness; (2) the first-registered, *ready*, non-placeholder provider
+supporting this domain; (3) the first-registered provider that is
+merely *ready* (which may be the placeholder); (4) the first-
+registered provider supporting the domain at all, ready or not (never
+raises purely because nothing's ready -- preserves this method's
+original "always returns something" contract); (5)
+`ProviderNotFoundError` if nothing registered supports the domain at
+all.
 
 `numeria_forge.generation.defaults.default_registry()` is the one
 process-wide registry every real call site (handlers, CLI, Studio
@@ -268,3 +276,31 @@ Real runtime execution against Detective Derivative's actual
 - `ast.parse`: every new/edited Python file parses cleanly.
 - `tsc -b --noEmit`: the frontend (new API client, new Studio page,
   registry/router wiring) typechecks clean with zero errors.
+
+
+## v1.6.3 -- Real Provider Readiness
+
+This framework's `GenerationProvider.readiness()` (a concrete method
+on the base class, not `@abstractmethod` -- see its own docstring)
+turns "is this provider registered?" and "can this provider actually
+generate right now?" into two separately answerable questions, the
+core gap this release closes: before v1.6.3, a real provider like
+`OpenAIArtworkProvider` simply never registered itself at all when
+unconfigured, so the two questions collapsed into one boolean with no
+diagnostic explaining why. `default_registry()` now registers
+`OpenAIArtworkProvider` unconditionally; offline safety is preserved
+by `get_default()` reading `.readiness(config=...).ready` (see the
+updated resolution order above) rather than by omitting the provider
+from the registry.
+
+See `docs/architecture/REAL_PROVIDER_READINESS.md` for the full
+`ProviderReadiness` shape, the `provider_readiness_report()`
+aggregating function, the 8 stable diagnostic codes, the new `/api/
+generation/providers/{domain}` Studio endpoint, and the enhanced
+`/api/generation-providers` "operational provider dashboard" (this
+doc's own section 9 above describes the pre-v1.6.3 read-only page;
+that page's `RegisteredProviderModel` gained `display_name`,
+`provider_kind`, `registered`/`enabled`/`credentials_available`/
+`configuration_valid`/`ready`/`default` booleans, `output_config`, and
+`diagnostics` in v1.6.3, sourced from the same readiness report as the
+new endpoint so the two surfaces can never disagree).

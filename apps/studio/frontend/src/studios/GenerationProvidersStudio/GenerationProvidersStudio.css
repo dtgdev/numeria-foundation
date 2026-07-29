@@ -98,23 +98,79 @@
   font-size: var(--numeria-font-size-lg);
 }
 
-.generation-providers-table {
-  width: 100%;
-  border-collapse: collapse;
+/* v1.6.3 -- "Real Provider Readiness". The registered-providers
+ * section replaces the old plain `<table>` (Provider ID/Version/
+ * Domains/Seed/Max Resolution only) with a card grid, matching the
+ * domain-status cards above -- a table row had no good place to put
+ * multi-line diagnostics text or a nested output-configuration
+ * sub-list, both new in this release. */
+.generation-providers-registered-intro {
+  margin: 0 0 var(--numeria-space-3);
+  max-width: 720px;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  line-height: 1.5;
+}
+
+.generation-providers-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.generation-providers-provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.generation-providers-provider-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+}
+
+.generation-providers-provider-card-header h3 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md);
+  font-weight: 800;
+}
+
+.generation-providers-provider-card .generation-providers-meta-row dd code {
+  font-size: var(--numeria-font-size-xs);
+}
+
+.generation-providers-output-config,
+.generation-providers-diagnostics {
+  padding-top: var(--numeria-space-2);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.generation-providers-output-config h4,
+.generation-providers-diagnostics h4 {
+  margin: 0 0 var(--numeria-space-1);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.generation-providers-diagnostics ul {
+  margin: 0;
+  padding-left: var(--numeria-space-4);
+  color: var(--numeria-text-primary);
   font-size: var(--numeria-font-size-sm);
 }
 
-.generation-providers-table th,
-.generation-providers-table td {
-  padding: var(--numeria-space-2) var(--numeria-space-3);
-  border-bottom: 1px solid var(--numeria-border);
-  text-align: left;
-}
-
-.generation-providers-table th {
-  color: var(--numeria-text-muted);
-  font-weight: 700;
-  font-size: var(--numeria-font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.generation-providers-diagnostics li {
+  list-style: disc;
+  padding: 2px 0;
 }
