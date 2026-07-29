@@ -133,6 +133,18 @@ class TakeActionResponse(BaseModel):
     approval_status: str
     published: bool
     message: str
+    #: v1.6.6 -- "Scene Illustration Generation". Non-empty only when
+    #: publishing this exact take triggered an automatic Book
+    #: recompile -- i.e. this take fulfills a `SceneArtwork` slot that
+    #: at least one Book's own page composes. Publishing a Character
+    #: Artwork take never touches this field (always `[]`); publishing
+    #: a scene-illustration take that isn't yet placed in any Book's
+    #: page_ids also leaves it `[]` -- there is nothing to recompile.
+    #: Lets the Studio surface "Book updated" directly on the same
+    #: Publish action a producer already clicked, matching the
+    #: workflow this release's own spec describes end to end: Publish
+    #: -> Book immediately shows the new image.
+    recompiled_book_ids: list[str] = Field(default_factory=list)
 
 
 class RejectArtworkRequest(BaseModel):
@@ -353,3 +365,103 @@ class GenerateForTargetResponse(BaseModel):
     provider_id: str
     provider_version: str
     brief: CreativeBriefResponse
+
+
+# --------------------------------------------------------------------
+# v1.6.6 -- "Scene Illustration Generation". A second, parallel
+# production path alongside everything above: generating artwork for
+# a *Scene* (what a Book's own page composes), not a Character. The
+# governed pipeline this calls (`artwork.pipeline.generate_scene_take()`)
+# has existed since v0.70.0 ("Book Composition Pipeline") -- what was
+# missing was a Studio surface for it. Deliberately does not touch or
+# replace anything above: Character Artwork generation is unchanged,
+# this is a second "Generation Mode" a producer picks between, per
+# the spec's own "two distinct concepts" framing (Character Artwork
+# vs Scene Artwork serve different production purposes and should stay
+# modeled separately).
+
+
+class SceneParticipant(BaseModel):
+    """One Character listed in a Scene's own `participants` field --
+    read-only display, never a generation input (a scene-illustration
+    prompt is built entirely from the Scene's own governed fields, see
+    `build_scene_prompt()` -- no Character selection is ever required
+    to generate one)."""
+
+    id: str
+    name: str
+
+
+class ScenePageContext(BaseModel):
+    """Where a Scene sits inside its Book, if it has been composed
+    into one yet -- resolved purely for display (the mockup's own
+    "Layout: Full Bleed / Page: 1" fields), never sent back on
+    generate. Every field is `None` when the Scene has no `BookPage`
+    referencing it yet -- a Scene is frequently authored well before
+    its placement in a Book is."""
+
+    book_id: str | None = None
+    book_title: str | None = None
+    page_number: int | None = None
+    layout_name: str | None = None
+
+
+class SceneIllustrationOption(BaseModel):
+    """One selectable entry for the Scene Illustration Generation Mode's
+    own Scene picker -- every CANON Scene that already has a resolvable
+    `SceneArtwork` slot (the illustration requirement `generate_scene_take()`
+    fulfills). A Scene with no `SceneArtwork` slot yet simply doesn't
+    appear here -- this release does not add Scene->SceneArtwork slot
+    creation, only generation against slots that already exist."""
+
+    scene_id: str
+    scene_name: str
+    scene_artwork_id: str
+    participants: list[SceneParticipant] = Field(default_factory=list)
+    page_context: ScenePageContext
+
+
+class SceneIllustrationBriefResponse(BaseModel):
+    """The Scene Illustration counterpart to `CreativeBriefResponse` --
+    same "show the Canon, not the prompt" principle, narrower field set:
+    `build_scene_prompt()`/`generate_scene_take()` only ever resolve
+    Style, Composition, and (post-generation) a Quality Profile for a
+    scene take -- there is no Appearance, Reference Set, or ScenePlan
+    concept for a scene-illustration target, so this response simply
+    has no rows for them, rather than always-unresolved placeholders."""
+
+    scene_id: str
+    scene_name: str
+    scene_artwork_id: str
+    participants: list[SceneParticipant] = Field(default_factory=list)
+    page_context: ScenePageContext
+    style: ResolvedBibleStatus
+    composition: ResolvedBibleStatus
+    quality_profile: ResolvedBibleStatus
+    providers: list[ArtworkProviderOption] = Field(default_factory=list)
+    #: `None` iff this SceneArtwork slot has no takes yet.
+    current_artwork: ArtworkPreview | None = None
+
+
+class GenerateForSceneTargetRequest(BaseModel):
+    """The Scene Illustration Generation Mode's one-click "Generate"
+    call -- a SceneArtwork slot id (found via the Scene picker, never
+    typed by a producer) and, optionally, which registered provider to
+    use. No Character, no category, no prompt -- `build_scene_prompt()`
+    needs none of them."""
+
+    scene_artwork_id: str = Field(min_length=1)
+    provider_id: str | None = None
+
+
+class GenerateForSceneTargetResponse(BaseModel):
+    scene_artwork_id: str
+    take_id: str
+    image_path: str
+    width: int
+    height: int
+    validation_passed: bool
+    validation_reasons: list[str] = Field(default_factory=list)
+    provider_id: str
+    provider_version: str
+    brief: SceneIllustrationBriefResponse

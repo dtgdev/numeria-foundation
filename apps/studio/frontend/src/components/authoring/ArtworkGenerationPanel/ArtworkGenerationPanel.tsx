@@ -4,16 +4,22 @@ import {
   ARTWORK_CATEGORIES,
   approveArtworkTake,
   evaluateArtworkTakeQuality,
+  generateForSceneTarget,
   generateForTarget,
   getArtwork,
   getCreativeBrief,
+  getSceneIllustrationBrief,
+  listSceneIllustrationTargets,
   publishArtworkTake,
   rejectArtworkTake,
 } from "../../../api/artwork-authoring";
 import type {
   ArtworkDetail,
+  ArtworkProviderOption,
   CreativeBriefResponse,
   ResolvedBibleStatus,
+  SceneIllustrationBriefResponse,
+  SceneIllustrationOption,
 } from "../../../api/artwork-authoring";
 
 import { listCharacters, listScenePlans } from "../../../api/scenePlanning";
@@ -135,10 +141,23 @@ function readinessIcon(tone: ReadinessTone): string {
  * if any; and a fresh, successful generation gets a celebratory
  * result header that a merely-viewed prior Attempt does not.
  */
+type GenerationMode = "character" | "scene";
+
 export default function ArtworkGenerationPanel() {
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
   const [scenePlans, setScenePlans] = useState<ScenePlanSummary[]>([]);
   const [loadError, setLoadError] = useState("");
+
+  // v1.6.6 -- "Scene Illustration Generation". The parallel production
+  // path this release adds: "Character Artwork" (everything below,
+  // unchanged since v1.6.1) resolves and generates against a
+  // per-Character Artwork slot; "Scene Illustration" resolves and
+  // generates against a Book's own SceneArtwork slot instead -- the
+  // only difference is which slot is targeted, so Result Card/History
+  // below stay completely unmodified and work for either mode as-is
+  // (the backend's `get_artwork_detail()` already accepts both entity
+  // types generically).
+  const [mode, setMode] = useState<GenerationMode>("character");
 
   const [characterId, setCharacterId] = useState("");
   const [category, setCategory] = useState<string>(ARTWORK_CATEGORIES[0]);
@@ -148,6 +167,19 @@ export default function ArtworkGenerationPanel() {
   const [brief, setBrief] = useState<CreativeBriefResponse | null>(null);
   const [briefLoading, setBriefLoading] = useState(false);
   const [briefError, setBriefError] = useState("");
+
+  // v1.6.6 -- Scene Illustration's own Target -> Resolved Canon state,
+  // parallel to the Character path's `brief`/`briefLoading`/
+  // `briefError` above rather than reusing them -- the two response
+  // shapes (`CreativeBriefResponse` vs `SceneIllustrationBriefResponse`)
+  // have genuinely different fields (no Appearance/Reference Set/
+  // ScenePlan on the Scene side), so keeping them separate avoids
+  // fabricating always-empty rows for one mode or the other.
+  const [sceneTargets, setSceneTargets] = useState<SceneIllustrationOption[]>([]);
+  const [sceneArtworkId, setSceneArtworkId] = useState("");
+  const [sceneBrief, setSceneBrief] = useState<SceneIllustrationBriefResponse | null>(null);
+  const [sceneBriefLoading, setSceneBriefLoading] = useState(false);
+  const [sceneBriefError, setSceneBriefError] = useState("");
 
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState("");
@@ -162,6 +194,12 @@ export default function ArtworkGenerationPanel() {
 
   const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
   const [qualityBusyId, setQualityBusyId] = useState<string | null>(null);
+  // v1.6.6 -- surfaces `TakeActionResponse.recompiled_book_ids` (only
+  // ever non-empty for a Scene Illustration publish) directly on the
+  // same Publish click a producer already made -- the spec's own
+  // "Publish -> Book immediately shows the new image" workflow, made
+  // visible rather than just true.
+  const [publishNotice, setPublishNotice] = useState("");
 
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -184,12 +222,27 @@ export default function ArtworkGenerationPanel() {
         // legitimate state (no ScenePlans authored yet), not an error
         // this panel should block on.
       });
+
+    // v1.6.6 -- Scene Illustration's own picker. Empty is a
+    // legitimate state (no Scene has a resolvable SceneArtwork slot
+    // yet) -- never blocks the Character Artwork mode this panel
+    // still defaults to.
+    listSceneIllustrationTargets()
+      .then((options) => {
+        setSceneTargets(options);
+        setSceneArtworkId((current) => current || options[0]?.scene_artwork_id || "");
+      })
+      .catch(() => {
+        // Same reasoning as Scene Planning above.
+      });
   }, []);
 
-  // Re-resolve the Creative Brief every time the Target changes, so
-  // the checklist is always describing what "Generate" would
-  // currently do -- never a stale resolution from a prior selection.
+  // Re-resolve the Creative Brief every time the Character Target
+  // changes, so the checklist is always describing what "Generate"
+  // would currently do -- never a stale resolution from a prior
+  // selection. Only runs while in Character Artwork mode.
   useEffect(() => {
+    if (mode !== "character") return;
     setJustGenerated(false);
 
     if (!characterId) {
@@ -228,16 +281,88 @@ export default function ArtworkGenerationPanel() {
     return () => {
       cancelled = true;
     };
-  }, [characterId, category, scenePlanId]);
+  }, [mode, characterId, category, scenePlanId]);
+
+  // v1.6.6 -- Scene Illustration's own brief-resolution effect,
+  // parallel to the one above -- mirrors it field-for-field except it
+  // calls `getSceneIllustrationBrief()` and only runs in Scene
+  // Illustration mode.
+  useEffect(() => {
+    if (mode !== "scene") return;
+    setJustGenerated(false);
+
+    if (!sceneArtworkId) {
+      setSceneBrief(null);
+      return;
+    }
+
+    let cancelled = false;
+    setSceneBriefLoading(true);
+    setSceneBriefError("");
+
+    getSceneIllustrationBrief(sceneArtworkId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setSceneBrief(loaded);
+        setProviderId((current) => {
+          if (current && loaded.providers.some((p) => p.provider_id === current)) {
+            return current;
+          }
+          return loaded.providers.find((p) => p.is_default)?.provider_id
+            ?? loaded.providers[0]?.provider_id
+            ?? "";
+        });
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setSceneBriefError(
+            caught instanceof Error ? caught.message : "Failed to resolve Canon.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSceneBriefLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, sceneArtworkId]);
+
+  // Switching Generation Mode is switching Target entirely -- clear
+  // whatever Result/History state belonged to the previous mode's
+  // Target so a producer never sees a stale Artwork's takes labeled
+  // under the mode they just switched to.
+  useEffect(() => {
+    setArtwork(null);
+    setLastTakeId(null);
+    setJustGenerated(false);
+    setGenerateError("");
+    setPublishNotice("");
+  }, [mode]);
 
   const selectedCharacterName = useMemo(
     () => characters.find((c) => c.id === characterId)?.name ?? "",
     [characters, characterId],
   );
 
+  const selectedSceneOption = useMemo(
+    () => sceneTargets.find((s) => s.scene_artwork_id === sceneArtworkId) ?? null,
+    [sceneTargets, sceneArtworkId],
+  );
+
+  // v1.6.6 -- the one field genuinely shared between both briefs:
+  // `providers` resolves identically regardless of mode (the domain
+  // `artwork` provider registry has no notion of Character vs Scene),
+  // so the Provider card and its readiness rows read from whichever
+  // brief is active rather than duplicating the provider-selection
+  // logic per mode.
+  const activeProviders: ArtworkProviderOption[] =
+    mode === "character" ? brief?.providers ?? [] : sceneBrief?.providers ?? [];
+
   const selectedProvider = useMemo(
-    () => brief?.providers.find((p) => p.provider_id === providerId) ?? null,
-    [brief, providerId],
+    () => activeProviders.find((p) => p.provider_id === providerId) ?? null,
+    [activeProviders, providerId],
   );
 
   // v1.6.2 -- "Generation Readiness". Nothing among the five governed
@@ -273,11 +398,24 @@ export default function ArtworkGenerationPanel() {
   const readiness = useMemo(() => {
     const rows: ReadinessRow[] = [];
 
-    const hasCharacter = Boolean(characterId);
-    rows.push({
-      label: hasCharacter ? "Character Selected" : "No Character Selected",
-      tone: hasCharacter ? "ok" : "block",
-    });
+    // v1.6.6 -- the one truly mode-specific readiness row: Character
+    // Artwork blocks with no Character selected, Scene Illustration
+    // blocks with no Scene selected. Everything else below (provider
+    // readiness, governed-Bible warnings) is shared -- only which
+    // Bible fields exist differs by mode.
+    if (mode === "character") {
+      const hasCharacter = Boolean(characterId);
+      rows.push({
+        label: hasCharacter ? "Character Selected" : "No Character Selected",
+        tone: hasCharacter ? "ok" : "block",
+      });
+    } else {
+      const hasScene = Boolean(sceneArtworkId);
+      rows.push({
+        label: hasScene ? "Scene Selected" : "No Scene Selected",
+        tone: hasScene ? "ok" : "block",
+      });
+    }
 
     if (!providerId) {
       rows.push({ label: "No Provider Selected", tone: "block" });
@@ -297,22 +435,44 @@ export default function ArtworkGenerationPanel() {
       rows.push({ label: "Provider Ready", tone: "ok" });
     }
 
-    const bibleFields: Array<[string, ResolvedBibleStatus | undefined]> = brief
-      ? [
-          ["Style", brief.style],
-          ["Appearance", brief.appearance],
-          ["Composition", brief.composition],
-          ["Reference Set", brief.reference_set],
-          ["Quality Profile", brief.quality_profile],
-        ]
-      : [];
+    // v1.6.6 -- Scene Illustration only ever resolves Style,
+    // Composition, and Quality Profile (`generate_scene_take()` has
+    // no Appearance/Reference Set/ScenePlan concept at all -- see
+    // `SceneIllustrationBriefResponse`'s own narrower field set), so
+    // the governed-Bible checklist below reads from whichever brief
+    // is active and only lists the fields that mode's brief actually
+    // has.
+    const bibleFields: Array<[string, ResolvedBibleStatus | undefined]> =
+      mode === "character"
+        ? brief
+          ? [
+              ["Style", brief.style],
+              ["Appearance", brief.appearance],
+              ["Composition", brief.composition],
+              ["Reference Set", brief.reference_set],
+              ["Quality Profile", brief.quality_profile],
+            ]
+          : []
+        : sceneBrief
+          ? [
+              ["Style", sceneBrief.style],
+              ["Composition", sceneBrief.composition],
+              ["Quality Profile", sceneBrief.quality_profile],
+            ]
+          : [];
 
+    const activeBriefPresent = mode === "character" ? Boolean(brief) : Boolean(sceneBrief);
     const resolvedCount = bibleFields.filter(([, status]) => status?.resolved).length;
-    const foundationCore = brief
-      ? brief.style.resolved && brief.composition.resolved && brief.quality_profile.resolved
-      : false;
+    const foundationCore =
+      mode === "character"
+        ? brief
+          ? brief.style.resolved && brief.composition.resolved && brief.quality_profile.resolved
+          : false
+        : sceneBrief
+          ? sceneBrief.style.resolved && sceneBrief.composition.resolved && sceneBrief.quality_profile.resolved
+          : false;
 
-    if (brief) {
+    if (activeBriefPresent) {
       rows.push({
         label: foundationCore ? "Canon Complete" : "Canon Incomplete",
         tone: foundationCore ? "ok" : "warn",
@@ -330,8 +490,10 @@ export default function ArtworkGenerationPanel() {
     // images" is a moot fact about a capability nothing would use
     // anyway, and once the provider itself isn't even registered
     // (`provider_kind === "unknown"`) it has no real capability to
-    // report at all.
+    // report at all. Never applies in Scene Illustration mode -- a
+    // scene-illustration take never resolves a Reference Set.
     if (
+      mode === "character" &&
       selectedProvider &&
       brief?.reference_set.resolved &&
       selectedProvider.provider_kind !== "unknown" &&
@@ -343,10 +505,12 @@ export default function ArtworkGenerationPanel() {
       });
     }
 
-    if (scenePlanId) {
-      rows.push({ label: "Scene Linked", tone: "ok" });
-    } else if (brief) {
-      rows.push({ label: "Scene Plan Not Linked", tone: "warn" });
+    if (mode === "character") {
+      if (scenePlanId) {
+        rows.push({ label: "Scene Linked", tone: "ok" });
+      } else if (brief) {
+        rows.push({ label: "Scene Plan Not Linked", tone: "warn" });
+      }
     }
 
     const blocked = rows.some((row) => row.tone === "block");
@@ -359,7 +523,7 @@ export default function ArtworkGenerationPanel() {
       resolvedCount,
       resolvedTotal: bibleFields.length,
     };
-  }, [characterId, providerId, selectedProvider, brief, scenePlanId]);
+  }, [mode, characterId, sceneArtworkId, providerId, selectedProvider, brief, sceneBrief, scenePlanId]);
 
   async function refreshArtwork(artworkId: string) {
     const loaded = await getArtwork(artworkId);
@@ -367,23 +531,44 @@ export default function ArtworkGenerationPanel() {
   }
 
   async function handleGenerate() {
-    if (!characterId || readiness.overall === "block") return;
+    if (readiness.overall === "block") return;
 
     setGenerating(true);
     setGenerateError("");
     setJustGenerated(false);
 
     try {
-      const result = await generateForTarget({
-        character_id: characterId,
-        category,
-        scene_plan_id: scenePlanId || null,
-        provider_id: providerId || null,
-      });
+      // v1.6.6 -- the only branch in this whole handler: which Target
+      // is being generated against. Everything downstream (setting
+      // `lastTakeId`, calling `refreshArtwork`, the celebration flag)
+      // is identical either way, since both responses carry the same
+      // take_id/image_path/width/height/validation shape.
+      if (mode === "character") {
+        if (!characterId) return;
 
-      setBrief(result.brief);
-      setLastTakeId(result.take_id);
-      await refreshArtwork(result.artwork_id);
+        const result = await generateForTarget({
+          character_id: characterId,
+          category,
+          scene_plan_id: scenePlanId || null,
+          provider_id: providerId || null,
+        });
+
+        setBrief(result.brief);
+        setLastTakeId(result.take_id);
+        await refreshArtwork(result.artwork_id);
+      } else {
+        if (!sceneArtworkId) return;
+
+        const result = await generateForSceneTarget({
+          scene_artwork_id: sceneArtworkId,
+          provider_id: providerId || null,
+        });
+
+        setSceneBrief(result.brief);
+        setLastTakeId(result.take_id);
+        await refreshArtwork(result.scene_artwork_id);
+      }
+
       setJustGenerated(true);
     } catch (caught) {
       setGenerateError(
@@ -401,11 +586,23 @@ export default function ArtworkGenerationPanel() {
     if (!artwork) return;
 
     setTakeBusyId(takeId);
+    setPublishNotice("");
 
     try {
       if (action === "approve") await approveArtworkTake(takeId);
       else if (action === "reject") await rejectArtworkTake(takeId, "Rejected in Studio.");
-      else await publishArtworkTake(takeId);
+      else {
+        // v1.6.6 -- surface an automatic Book recompile (only ever
+        // triggered for a Scene Illustration publish) directly on
+        // this same click -- see `ArtworkTakeActionResponse.
+        // recompiled_book_ids`'s own doc comment in the api client.
+        const result = await publishArtworkTake(takeId);
+        if (result.recompiled_book_ids.length > 0) {
+          setPublishNotice(
+            `Book updated: ${result.recompiled_book_ids.join(", ")}.`,
+          );
+        }
+      }
 
       await refreshArtwork(artwork.id);
     } catch (caught) {
@@ -438,20 +635,83 @@ export default function ArtworkGenerationPanel() {
 
   return (
     <div className="artwork-generation-panel">
+      {/* v1.6.6 -- "Scene Illustration Generation". The one control
+          that decides everything below it: which kind of Artwork slot
+          Generate resolves and targets. Character Artwork is this
+          panel's original, unchanged flow (v1.6.1 onward); Scene
+          Illustration is the new parallel production path that
+          targets the SceneArtwork slot a Book's own page already
+          references, so a Publish on that take can update the Book
+          (see the automatic-recompile note near handleTakeAction). */}
+      <Card title="Generation Mode" className="artwork-generation-mode-card">
+        <div className="artwork-generation-mode-toggle" role="radiogroup" aria-label="Generation Mode">
+          <label
+            className={
+              mode === "character"
+                ? "artwork-generation-mode-option is-selected"
+                : "artwork-generation-mode-option"
+            }
+          >
+            <input
+              type="radio"
+              name="generation-mode"
+              value="character"
+              checked={mode === "character"}
+              onChange={() => setMode("character")}
+            />
+            Character Artwork
+          </label>
+          <label
+            className={
+              mode === "scene"
+                ? "artwork-generation-mode-option is-selected"
+                : "artwork-generation-mode-option"
+            }
+          >
+            <input
+              type="radio"
+              name="generation-mode"
+              value="scene"
+              checked={mode === "scene"}
+              onChange={() => setMode("scene")}
+            />
+            Scene Illustration
+          </label>
+        </div>
+      </Card>
+
       {/* ------------------------------------------------------ Target */}
       <Card title="Target" className="artwork-generation-target-card">
         <div className="artwork-generation-target-layout">
           <div className="artwork-generation-target-thumb">
-            {brief?.current_artwork ? (
+            {mode === "character" ? (
+              brief?.current_artwork ? (
+                <>
+                  <img
+                    src={mediaUrl("artwork-take", brief.current_artwork.take_id)}
+                    alt={`Current artwork for ${selectedCharacterName || "this Target"}`}
+                  />
+                  <Badge tone={statusTone(brief.current_artwork.approval_status)}>
+                    {brief.current_artwork.published
+                      ? "★ Published"
+                      : statusLabel(brief.current_artwork.approval_status)}
+                  </Badge>
+                </>
+              ) : (
+                <div className="artwork-generation-target-thumb-empty">
+                  <span>No artwork yet</span>
+                </div>
+              )
+            ) : sceneBrief?.current_artwork ? (
               <>
                 <img
-                  src={mediaUrl("artwork-take", brief.current_artwork.take_id)}
-                  alt={`Current artwork for ${selectedCharacterName || "this Target"}`}
+                  src={mediaUrl("artwork-take", sceneBrief.current_artwork.take_id)}
+                  alt={`Current illustration for ${selectedSceneOption?.scene_name || "this Scene"}`}
                 />
-                <Badge tone={statusTone(brief.current_artwork.approval_status)}>
-                  {brief.current_artwork.published
+                <Badge tone={statusTone(sceneBrief.current_artwork.approval_status)}>
+                  {sceneBrief.current_artwork.published
                     ? "★ Published"
-                    : statusLabel(brief.current_artwork.approval_status)}
+                    : statusLabel(sceneBrief.current_artwork.approval_status)}
                 </Badge>
               </>
             ) : (
@@ -461,54 +721,111 @@ export default function ArtworkGenerationPanel() {
             )}
           </div>
 
-          <div className="artwork-generation-target-fields">
-            <FormField label="Character" required>
-              <select
-                className="artwork-generation-select"
-                value={characterId}
-                onChange={(event) => setCharacterId(event.target.value)}
-              >
-                {characters.length === 0 && <option value="">No Characters found</option>}
-                {characters.map((character) => (
-                  <option key={character.id} value={character.id}>
-                    {character.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
+          {mode === "character" ? (
+            <div className="artwork-generation-target-fields">
+              <FormField label="Character" required>
+                <select
+                  className="artwork-generation-select"
+                  value={characterId}
+                  onChange={(event) => setCharacterId(event.target.value)}
+                >
+                  {characters.length === 0 && <option value="">No Characters found</option>}
+                  {characters.map((character) => (
+                    <option key={character.id} value={character.id}>
+                      {character.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
 
-            <FormField
-              label="Scene"
-              description="Optional -- ties this generation to a specific Scene Plan for production provenance."
-            >
-              <select
-                className="artwork-generation-select"
-                value={scenePlanId}
-                onChange={(event) => setScenePlanId(event.target.value)}
+              <FormField
+                label="Scene"
+                description="Optional -- ties this generation to a specific Scene Plan for production provenance."
               >
-                <option value="">Optional</option>
-                {scenePlans.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.book_title} -- {plan.name}
-                  </option>
-                ))}
-              </select>
-            </FormField>
+                <select
+                  className="artwork-generation-select"
+                  value={scenePlanId}
+                  onChange={(event) => setScenePlanId(event.target.value)}
+                >
+                  <option value="">Optional</option>
+                  {scenePlans.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.book_title} -- {plan.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
 
-            <FormField label="Artwork Type">
-              <select
-                className="artwork-generation-select"
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-              >
-                {ARTWORK_CATEGORIES.map((value) => (
-                  <option key={value} value={value}>
-                    {value.charAt(0).toUpperCase() + value.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
+              <FormField label="Artwork Type">
+                <select
+                  className="artwork-generation-select"
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                >
+                  {ARTWORK_CATEGORIES.map((value) => (
+                    <option key={value} value={value}>
+                      {value.charAt(0).toUpperCase() + value.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
+          ) : (
+            <div className="artwork-generation-target-fields">
+              {/* v1.6.6 -- Scene is the only required field here; the
+                  Character(s) are inferred from the Scene's own
+                  `participants`, never picked separately (a scene-
+                  illustration prompt is built entirely from the
+                  Scene's own governed fields -- see
+                  `build_scene_prompt()`). Layout/Page are read-only
+                  display of where this Scene already sits inside a
+                  Book, resolved server-side by `_resolve_scene_page_
+                  context()` -- absent entirely when the Scene hasn't
+                  been placed into a Book's page_ids yet. */}
+              <FormField label="Scene" required>
+                <select
+                  className="artwork-generation-select"
+                  value={sceneArtworkId}
+                  onChange={(event) => setSceneArtworkId(event.target.value)}
+                >
+                  {sceneTargets.length === 0 && (
+                    <option value="">No Scenes with an Illustration slot found</option>
+                  )}
+                  {sceneTargets.map((option) => (
+                    <option key={option.scene_artwork_id} value={option.scene_artwork_id}>
+                      {option.scene_name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+
+              <FormField label="Character(s)" description="Inferred from the Scene -- not selectable.">
+                <p className="artwork-generation-scene-participants">
+                  {selectedSceneOption && selectedSceneOption.participants.length > 0
+                    ? selectedSceneOption.participants.map((p) => p.name).join(", ")
+                    : "None listed"}
+                </p>
+              </FormField>
+
+              <FormField label="Book Placement" description="Where this Scene already sits, if placed.">
+                {selectedSceneOption?.page_context.book_title ? (
+                  <p className="artwork-generation-scene-placement">
+                    {selectedSceneOption.page_context.book_title}
+                    {selectedSceneOption.page_context.page_number != null
+                      ? ` -- Page ${selectedSceneOption.page_context.page_number}`
+                      : ""}
+                    {selectedSceneOption.page_context.layout_name
+                      ? ` (${selectedSceneOption.page_context.layout_name})`
+                      : ""}
+                  </p>
+                ) : (
+                  <p className="artwork-generation-scene-placement is-unplaced">
+                    Not yet placed in a Book
+                  </p>
+                )}
+              </FormField>
+            </div>
+          )}
         </div>
 
         {loadError && <p className="artwork-generation-error">{loadError}</p>}
@@ -518,24 +835,45 @@ export default function ArtworkGenerationPanel() {
       <Card
         title="Resolved Creative Brief"
         description={
-          characterId
-            ? `What Numeria will use to produce ${selectedCharacterName || "this Character"}.`
-            : "Select a Character to resolve its governed Canon."
+          mode === "character"
+            ? characterId
+              ? `What Numeria will use to produce ${selectedCharacterName || "this Character"}.`
+              : "Select a Character to resolve its governed Canon."
+            : sceneArtworkId
+              ? `What Numeria will use to illustrate ${selectedSceneOption?.scene_name || "this Scene"}.`
+              : "Select a Scene to resolve its governed Canon."
         }
         className="artwork-generation-canon-card"
       >
-        {briefLoading && <p className="artwork-generation-note">Resolving...</p>}
-        {briefError && <p className="artwork-generation-error">{briefError}</p>}
+        {mode === "character" ? (
+          <>
+            {briefLoading && <p className="artwork-generation-note">Resolving...</p>}
+            {briefError && <p className="artwork-generation-error">{briefError}</p>}
 
-        {brief && !briefLoading && (
-          <div className="artwork-generation-canon-list">
-            <CanonRow label="Appearance" status={brief.appearance} />
-            <CanonRow label="Style" status={brief.style} />
-            <CanonRow label="Composition" status={brief.composition} />
-            <CanonRow label="Reference Set" status={brief.reference_set} />
-            <CanonRow label="Quality Profile" status={brief.quality_profile} />
-            {scenePlanId && <CanonRow label="Scene" status={brief.scene_plan} />}
-          </div>
+            {brief && !briefLoading && (
+              <div className="artwork-generation-canon-list">
+                <CanonRow label="Appearance" status={brief.appearance} />
+                <CanonRow label="Style" status={brief.style} />
+                <CanonRow label="Composition" status={brief.composition} />
+                <CanonRow label="Reference Set" status={brief.reference_set} />
+                <CanonRow label="Quality Profile" status={brief.quality_profile} />
+                {scenePlanId && <CanonRow label="Scene" status={brief.scene_plan} />}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {sceneBriefLoading && <p className="artwork-generation-note">Resolving...</p>}
+            {sceneBriefError && <p className="artwork-generation-error">{sceneBriefError}</p>}
+
+            {sceneBrief && !sceneBriefLoading && (
+              <div className="artwork-generation-canon-list">
+                <CanonRow label="Style" status={sceneBrief.style} />
+                <CanonRow label="Composition" status={sceneBrief.composition} />
+                <CanonRow label="Quality Profile" status={sceneBrief.quality_profile} />
+              </div>
+            )}
+          </>
         )}
       </Card>
 
@@ -554,12 +892,12 @@ export default function ArtworkGenerationPanel() {
               className="artwork-generation-select"
               value={providerId}
               onChange={(event) => setProviderId(event.target.value)}
-              disabled={!brief || brief.providers.length === 0}
+              disabled={activeProviders.length === 0}
             >
-              {(!brief || brief.providers.length === 0) && (
+              {activeProviders.length === 0 && (
                 <option value="">No providers registered</option>
               )}
-              {brief?.providers.map((option) => (
+              {activeProviders.map((option) => (
                 <option
                   key={option.provider_id}
                   value={option.provider_id}
@@ -783,6 +1121,17 @@ export default function ArtworkGenerationPanel() {
               {qualityBusyId === lastTake.id ? "Evaluating..." : "Re-evaluate Quality"}
             </Button>
           </div>
+
+          {/* v1.6.6 -- "Scene Illustration Generation". Surfaces an
+              automatic Book recompile directly on the Publish click
+              that triggered it -- see `handleTakeAction`'s own
+              comment. Never appears for a Character Artwork publish
+              (recompiled_book_ids is always [] there). */}
+          {publishNotice && (
+            <p className="artwork-generation-note artwork-generation-publish-notice">
+              {publishNotice}
+            </p>
+          )}
 
           <button
             type="button"

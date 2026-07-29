@@ -168,6 +168,12 @@ export interface ArtworkTakeActionResponse {
   approval_status: string;
   published: boolean;
   message: string;
+  //: v1.6.6 -- "Scene Illustration Generation". Non-empty only when
+  //: publishing this take triggered an automatic Book recompile --
+  //: i.e. this take fulfills a SceneArtwork slot that at least one
+  //: Book's own page composes. Always `[]` for a Character Artwork
+  //: publish.
+  recompiled_book_ids: string[];
 }
 
 export interface ArtworkActionResponse {
@@ -420,6 +426,93 @@ export function generateForTarget(
 ): Promise<GenerateForTargetResponse> {
   return postJson<GenerateForTargetResponse>(
     "/api/artwork-authoring/generate-for-target",
+    request_,
+  );
+}
+
+// --------------------------------------------------------------------
+// v1.6.6 -- "Scene Illustration Generation". The parallel production
+// path alongside the Character Artwork Target flow above: targets a
+// Book's own SceneArtwork slot instead of a per-Character Artwork
+// slot. Deliberately mirrors the Character Target types/functions
+// above field-for-field (list targets -> resolve brief -> generate)
+// so the Studio's Generation Mode toggle can reuse the same Result
+// Card / History UI for both modes.
+
+export interface SceneParticipant {
+  id: string;
+  name: string;
+}
+
+export interface ScenePageContext {
+  book_id: string | null;
+  book_title: string | null;
+  page_number: number | null;
+  layout_name: string | null;
+}
+
+export interface SceneIllustrationOption {
+  scene_id: string;
+  scene_name: string;
+  scene_artwork_id: string;
+  participants: SceneParticipant[];
+  page_context: ScenePageContext;
+}
+
+export interface SceneIllustrationBriefResponse {
+  scene_id: string;
+  scene_name: string;
+  scene_artwork_id: string;
+  participants: SceneParticipant[];
+  page_context: ScenePageContext;
+  style: ResolvedBibleStatus;
+  composition: ResolvedBibleStatus;
+  quality_profile: ResolvedBibleStatus;
+  providers: ArtworkProviderOption[];
+  current_artwork: ArtworkPreview | null;
+}
+
+export interface GenerateForSceneTargetRequest {
+  scene_artwork_id: string;
+  provider_id?: string | null;
+}
+
+export interface GenerateForSceneTargetResponse {
+  scene_artwork_id: string;
+  take_id: string;
+  image_path: string;
+  width: number;
+  height: number;
+  validation_passed: boolean;
+  validation_reasons: string[];
+  provider_id: string;
+  provider_version: string;
+  brief: SceneIllustrationBriefResponse;
+}
+
+export function listSceneIllustrationTargets(): Promise<SceneIllustrationOption[]> {
+  return request<SceneIllustrationOption[]>(
+    "/api/artwork-authoring/scene-illustration/targets",
+    { method: "GET" },
+  );
+}
+
+export function getSceneIllustrationBrief(
+  sceneArtworkId: string,
+): Promise<SceneIllustrationBriefResponse> {
+  const params = new URLSearchParams({ scene_artwork_id: sceneArtworkId });
+
+  return request<SceneIllustrationBriefResponse>(
+    `/api/artwork-authoring/scene-illustration/brief?${params.toString()}`,
+    { method: "GET" },
+  );
+}
+
+export function generateForSceneTarget(
+  request_: GenerateForSceneTargetRequest,
+): Promise<GenerateForSceneTargetResponse> {
+  return postJson<GenerateForSceneTargetResponse>(
+    "/api/artwork-authoring/scene-illustration/generate",
     request_,
   );
 }

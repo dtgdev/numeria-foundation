@@ -712,3 +712,159 @@ active one.
   badges/Provider/Model -> diagnostics/quality warnings -> actions ->
   Advanced (timestamp/dimensions/checksums/raw prompt/raw JSON), and
   History as thumbnail + Attempt label + status badges + View.
+
+## v1.6.6 -- "Scene Illustration Generation"
+
+Direct producer feedback after using the real (OpenAI-backed) Character
+generation path end to end: a Character's own generated Artwork never
+appeared on the Book page it should illustrate. Not a bug in either
+pipeline -- `generate_take()` (Character portraits/turnarounds/etc.)
+and `generate_scene_take()` (Scene illustrations) have always targeted
+two different Canon slot types, `Artwork` and `SceneArtwork`, and only
+`Artwork` had a Studio generation path. `generate_scene_take()` itself
+has existed, fully governed (readback-checksum verification, the same
+`generation.creative_brief` block, the same 10 diagnostic codes), since
+v0.70.0 -- it simply had no CLI command, no production-job handler, and
+no Studio surface. This release adds the missing Studio path -- a
+parallel "Generation Mode" alongside Character Artwork, targeting the
+`SceneArtwork` slot a Book's own page already references -- and fixes
+two real correctness gaps that quietly stood between "Publish" and "the
+Book shows it": `resolve_book()`'s naive `takes[0]` take selection, and
+the total absence of any automatic Book recompile tied to a publish.
+
+### `resolve_book()`: publish now actually changes what a Book resolves
+
+`books.resolver.resolve_book()` picked whichever `ArtworkTake` its own
+`query.related(scene_artwork.id, "USES_ARTWORK_TAKE")` lookup happened
+to return first -- for a slot with more than one take (any slot that's
+ever been regenerated), that's not necessarily the currently published
+one, and is never guaranteed stable across compiler runs. Fixed to
+prefer the take with `published: true`, falling back to the same
+`takes[0]` behavior only when no take is published yet (preserving this
+release's own real-data proof that a Book with zero SceneArtwork
+publishes still compiles exactly as before). Verified directly against
+this Foundation's own live Detective Derivative Canon: publishing a
+fresh take for `NUM-SCNART-000001` (Scene 1's illustration slot, already
+carrying one prior take from v0.70.0's own proof-of-concept) correctly
+unpublished the old take and made `resolve_book("NUM-BOOK-000001")`
+resolve the new one -- not the old, not an arbitrary one.
+
+### `find_book_ids_for_scene()`: the missing Scene -> Book lookup
+
+New function in `numeria_forge.books.resolver` (exported from
+`numeria_forge.books`): given a `scene_id`, scans `BookPage` entities
+(a simple direct-pointer entity type -- no relationship traversal
+needed, matching `resolve_book()`'s own approach to the same data) for
+every one whose `scene.id` matches, and returns the unique, sorted set
+of `book.id`s that compose it. This is the one piece of plumbing that
+was actually missing to make "Publish -> Book updates" possible at all
+-- without it, nothing in this Foundation could answer "which Book(s)
+does this Scene's illustration affect?"
+
+### Studio backend: a parallel Target -> Brief -> Generate path
+
+Four new pieces, deliberately mirroring the Character Artwork path's
+own shape field-for-field rather than inventing a new one:
+
+- `list_scene_illustration_targets()` -- every CANON `SceneArtwork`
+  slot with a resolvable CANON `Scene`, with that Scene's participants
+  (display only -- never a generation input) and its Book placement
+  (page number, layout, book title -- `None` when not yet placed).
+- `get_scene_illustration_brief(scene_artwork_id)` -- the Scene
+  counterpart to `get_creative_brief()`: resolves Style, Composition
+  (against `target_use="scene_illustration"`), and Quality Profile the
+  same way `generate_scene_take()` itself will, with no Appearance,
+  Reference Set, or ScenePlan rows -- `generate_scene_take()` has no
+  such parameters, so this brief simply doesn't fabricate always-empty
+  ones for them.
+- `generate_for_scene_target(request)` -- the "Generate" action itself:
+  no Artwork-slot find-or-create step (unlike the Character path, a
+  `SceneArtwork` slot is a pre-existing, producer-selected Canon
+  record, never created here), calls `artwork_pipeline.
+  generate_scene_take()` directly.
+- `_recompile_books_for_published_take(take)` -- called as the last
+  step of `publish_take()`, after the publish itself already succeeded.
+  Reads the take's own `artwork.id` slot pointer; if (and only if) that
+  slot is a `SceneArtwork`, resolves its Scene, calls
+  `find_book_ids_for_scene()`, and recompiles each affected Book via
+  the exact same `book_studio_service.compile_book()` `forge book
+  compile` and Book Studio's own manual Compile action already call --
+  never a parallel, potentially-divergent implementation. A recompile
+  failure is swallowed (`except Exception: continue`) rather than
+  rolling back the publish that already succeeded; the empty
+  `recompiled_book_ids` list is itself the signal, and Book Studio's
+  own manual Compile remains available to retry by hand. Publishing a
+  Character Artwork take never touches this path at all --
+  `recompiled_book_ids` stays `[]`, zero behavioral change to the
+  Character flow this release doesn't touch.
+
+`get_artwork_detail()` and `list_takes()` both relaxed their entity-type
+check from `== "Artwork"` to `in ("Artwork", "SceneArtwork")` -- every
+other field on `ArtworkTakeSummary`/`ArtworkDetail` (image, generation,
+quality, validation) was already an open, untyped dict, so a
+scene-illustration take needed zero new backend model code to render
+correctly through the *existing* detail/History machinery.
+
+Three new endpoints under `/api/artwork-authoring/scene-illustration/`:
+`GET .../targets`, `GET .../brief?scene_artwork_id=...`, `POST
+.../generate`. `TakeActionResponse` gained `recompiled_book_ids: list[str]`
+(always `[]` for a Character Artwork publish).
+
+### Studio frontend: Generation Mode, reusing the Result Card unchanged
+
+`ArtworkGenerationPanel.tsx` gained a "Generation Mode" toggle (Character
+Artwork / Scene Illustration) above the existing Target card. Selecting
+Scene Illustration swaps the Target card's fields (Character / Scene /
+Artwork Type selects) for a Scene picker, a read-only "Character(s):
+inferred from the Scene" line, and a read-only Book-placement line --
+and swaps the Resolved Creative Brief's five rows for the narrower
+three (Style / Composition / Quality Profile) that `SceneIllustration
+BriefResponse` actually carries. Everything below that -- Provider
+selection, Generation Readiness, the Generate button, and critically
+the entire Result Card and Take History -- is completely unmodified:
+both `generateForTarget()` and `generateForSceneTarget()` return the
+same `take_id`/`image_path`/`width`/`height`/`validation_*` shape, and
+`getArtwork(artworkId)` already accepts either an `Artwork` or
+`SceneArtwork` id generically (see the backend relaxation above), so
+the "after generation" experience a producer already knows never had
+to be duplicated. A publish that triggers an automatic recompile
+surfaces a "Book updated: NUM-BOOK-000001." note directly on the same
+Result Card, right where the Publish button that triggered it lives.
+
+### What didn't change
+
+The Character Artwork flow (`generate_take()`, `generate_for_target()`,
+every existing endpoint, every existing field in the Target/Brief/
+Provider/Readiness cards) is byte-for-byte unmodified -- this release
+adds a parallel path, per the feedback's own explicit request ("I
+wouldn't change the current Character generation flow at all"), rather
+than reworking the one that already worked.
+
+### Verification
+
+- `ast.parse` on every edited backend/package file (`books/resolver.py`,
+  `books/__init__.py`, `artwork/pipeline.py`, `artwork_authoring.py`
+  models/service/router).
+- `tsc -b --noEmit` across the frontend: clean, zero errors.
+- A real (not mocked) proof of concept against this Foundation's own
+  live Detective Derivative Canon, using the always-ready
+  `DeterministicRenderProvider` (this sandbox has no outbound network
+  access, so `OpenAIArtworkProvider` itself could not be exercised
+  here): `generate_scene_take()` against `NUM-SCNART-000001` produced
+  `NUM-ARTTAKE-000023` with zero diagnostics; approving and publishing
+  it correctly unpublished the slot's prior take (`NUM-ARTTAKE-000005`)
+  and made `resolve_book("NUM-BOOK-000001")` resolve the new take, not
+  the old one -- proving the `resolve_book()` fix. A real, direct
+  `compile_book()` call against `NUM-BOOK-000001` then produced HTML
+  that references `NUM-ARTTAKE-000023`'s own image path -- proving the
+  full "Publish -> Book immediately shows the new image" chain end to
+  end, not just each piece in isolation. `NUM-ARTTAKE-000023` (real
+  placeholder-provider take, real Canon dependencies, real publish) is
+  this release's one committed proof-of-concept artifact, matching
+  v1.6.4's own precedent.
+- A full real compile (`FoundationCompiler().compile()`) run twice
+  back-to-back against this Foundation with the new take and
+  relationship present: `success=True`, 0 errors, 77 warnings both
+  times -- identical to the count recorded before this release, and
+  identical between both runs -- confirming this release introduces no
+  new build-time nondeterminism.

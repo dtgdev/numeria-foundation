@@ -1152,10 +1152,26 @@ def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
 
 
 def list_takes(*, knowledge_root: Path, artwork_id: str) -> tuple[CanonEntity, ...]:
+    """v1.6.6 -- "Scene Illustration Generation". Accepts either an
+    `Artwork` slot id (a Character's own portrait/turnaround/etc.) or
+    a `SceneArtwork` slot id (a Book's own scene-illustration
+    requirement, v0.70.0) -- both are "a slot an `ArtworkTake` can
+    fulfill" in every way this function (and everything built on top
+    of it: `approve_take()`/`reject_take()`/`publish_take()`/Studio's
+    own `_artwork_preview()`/`get_artwork_detail()`) actually cares
+    about, since every one of them already operates generically by
+    the take's own `artwork: {id: ...}` pointer field, never by
+    inspecting the pointed-at entity's type. Narrowed to these two
+    known slot types (rather than accepting anything) so a typo'd or
+    unrelated id still fails loudly here instead of silently returning
+    an empty take list."""
+
     canon = _load_canon(knowledge_root)
 
     artwork = canon.entities.get(artwork_id)
-    if artwork is None or artwork.type != "Artwork":
-        raise ArtworkPipelineError(f"no Artwork found with id '{artwork_id}'")
+    if artwork is None or artwork.type not in ("Artwork", "SceneArtwork"):
+        raise ArtworkPipelineError(
+            f"no Artwork or SceneArtwork found with id '{artwork_id}'"
+        )
 
     return _existing_takes_for_artwork(canon, artwork_id)

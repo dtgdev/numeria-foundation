@@ -44,6 +44,7 @@ import yaml
 
 from numeria_forge.appearance import find_appearance_for_character
 from numeria_forge.artwork import pipeline as artwork_pipeline
+from numeria_forge.books import find_book_ids_for_scene
 from numeria_forge.composition import default_composition_bible_id_for_target_use
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -52,6 +53,7 @@ from numeria_forge.generation.defaults import default_registry
 from numeria_forge.generation.errors import ProviderNotFoundError
 from numeria_forge.generation.provider import DOMAIN_ARTWORK
 from numeria_forge.generation.readiness import provider_readiness_report
+from numeria_forge.knowledge import CanonicalKnowledgeModel
 from numeria_forge.quality import (
     ArtworkQualityEvaluationError,
     default_artwork_quality_profile_id,
@@ -71,12 +73,18 @@ from app.models.artwork_authoring import (
     CreateArtworkRequest,
     CreativeBriefResponse,
     GenerateArtworkResponse,
+    GenerateForSceneTargetRequest,
+    GenerateForSceneTargetResponse,
     GenerateForTargetRequest,
     GenerateForTargetResponse,
     GenerationDiagnosticOption,
     PublishedArtwork,
     QualityReportResponse,
     ResolvedBibleStatus,
+    SceneIllustrationBriefResponse,
+    SceneIllustrationOption,
+    SceneParticipant,
+    ScenePageContext,
     TakeActionResponse,
     UpdateArtworkRequest,
 )
@@ -121,6 +129,13 @@ class CharacterNotFoundError(LookupError):
 
 class ArtworkNotFoundError(LookupError):
     """No Artwork exists with the requested id."""
+
+
+class SceneArtworkNotFoundError(LookupError):
+    """v1.6.6 -- "Scene Illustration Generation". No `SceneArtwork`
+    exists with the requested id, or it exists but has no resolvable
+    `Scene` to build a governed prompt from -- the Scene-illustration
+    counterpart to `CharacterNotFoundError`/`ArtworkNotFoundError`."""
 
 
 def _dump(data: dict[str, Any]) -> str:
@@ -268,11 +283,19 @@ class ArtworkAuthoringService:
         )
 
     def get_artwork_detail(self, artwork_id: str) -> ArtworkDetail:
+        # v1.6.6 -- "Scene Illustration Generation". Also accepts a
+        # `SceneArtwork` slot id -- `ArtworkTakeSummary`'s own fields
+        # (image/generation/quality/validation, all open dicts) and
+        # every take action below (approve/reject/publish, already
+        # generic by `take_id`) already work identically for a scene-
+        # illustration take, so the Studio's Result Card/History can
+        # reuse this exact same detail endpoint for both Generation
+        # Modes with zero further backend branching.
         entity = graph_service.get_entity(artwork_id)
 
-        if entity is None or entity.type != "Artwork":
+        if entity is None or entity.type not in ("Artwork", "SceneArtwork"):
             raise ArtworkNotFoundError(
-                f"No Artwork found with id '{artwork_id}'."
+                f"No Artwork or SceneArtwork found with id '{artwork_id}'."
             )
 
         takes = artwork_pipeline.list_takes(
@@ -555,12 +578,76 @@ class ArtworkAuthoringService:
 
         graph_service.refresh()
 
+        # v1.6.6 -- "Scene Illustration Generation". A published take
+        # is the "live image" for whatever slot it fulfills -- for a
+        # Character `Artwork` slot that's always been enough (nothing
+        # else derives from it at build time), but for a `SceneArtwork`
+        # slot a Book's own compiled `build/books/<book_id>/` snapshot
+        # depends on it (see `books.resolver.resolve_book()`) and never
+        # updates itself. Recompiling here, as a side effect of the
+        # exact same Publish click, is what actually makes "Publish ->
+        # Book immediately shows the new image" true rather than
+        # requiring a producer to separately remember to run Book
+        # Studio's own Compile action afterwards. A recompile failure
+        # here is never allowed to undo the publish that already
+        # succeeded -- it's surfaced as an empty `recompiled_book_ids`
+        # (the message below stays silent about it; the Book Studio's
+        # own Compile action remains available to retry by hand).
+        recompiled_book_ids = self._recompile_books_for_published_take(take)
+
+        message = f"Take {take.id} published."
+        if recompiled_book_ids:
+            message += f" Recompiled book(s): {', '.join(recompiled_book_ids)}."
+
         return TakeActionResponse(
             id=take.id,
             approval_status=take.get("approval_status") or "draft",
             published=bool(take.get("published")),
-            message=f"Take {take.id} published.",
+            message=message,
+            recompiled_book_ids=recompiled_book_ids,
         )
+
+    def _recompile_books_for_published_take(self, take) -> list[str]:
+        """v1.6.6. `[]` for every ordinary Character Artwork publish
+        (the overwhelmingly common case) -- only does real work when
+        `take` fulfills a `SceneArtwork` slot that's actually composed
+        into at least one Book's own page_ids. Reuses Book Studio's own
+        `compile_book()` (the exact same entry point `CompileBooksStage`
+        and `forge book compile` call) rather than reimplementing
+        compilation here, so a Studio-triggered recompile can never
+        disagree with a manual one."""
+
+        slot_id = (take.get("artwork") or {}).get("id")
+        if not slot_id:
+            return []
+
+        canon = CanonLoader().load(self._knowledge_root())
+        slot = canon.entities.get(slot_id)
+        if slot is None or slot.type != "SceneArtwork":
+            return []
+
+        scene_id = (slot.get("scene") or {}).get("id")
+        if not scene_id:
+            return []
+
+        model = CanonicalKnowledgeModel.build_from_root(self._knowledge_root())
+        book_ids = find_book_ids_for_scene(scene_id, model.query)
+
+        recompiled: list[str] = []
+        for book_id in book_ids:
+            try:
+                from app.services.book_studio_service import compile_book as _studio_compile_book
+
+                result = _studio_compile_book(book_id)
+            except Exception:
+                # Never let a recompile failure roll back the publish
+                # that already succeeded above -- see this method's
+                # own docstring.
+                continue
+            if result.success:
+                recompiled.append(book_id)
+
+        return recompiled
 
     def evaluate_take_quality(
         self, take_id: str, quality_profile_id: str | None = None
@@ -917,6 +1004,206 @@ class ArtworkAuthoringService:
             provider_version=provider.provider_version,
             brief=brief,
         )
+
+    # ------------------------------------- v1.6.6 Scene Illustration Generation
+
+    def _resolve_scene_page_context(self, scene_id: str, canon: Canon) -> ScenePageContext:
+        """A Scene's placement inside a Book, resolved purely for
+        display -- scans `BookPage` entities (a simple direct-pointer
+        entity type, no relationship traversal needed, mirroring
+        `books.resolver.resolve_book()`'s own approach to the same
+        data) for the first one whose `scene.id` matches. Returns an
+        all-`None` context when the Scene hasn't been placed into any
+        Book's `page_ids` yet -- common, not an error."""
+
+        for page in canon.by_type("BookPage"):
+            if (page.get("scene") or {}).get("id") != scene_id:
+                continue
+
+            book_id = (page.get("book") or {}).get("id")
+            book = canon.entities.get(book_id) if book_id else None
+            book_title = None
+            if book is not None:
+                book_title = str(book.get("title") or book.get("name") or book.id)
+
+            layout_id = (page.get("layout") or {}).get("id")
+            layout = canon.entities.get(layout_id) if layout_id else None
+            layout_name = str(layout.get("name") or layout.id) if layout is not None else None
+
+            return ScenePageContext(
+                book_id=book_id,
+                book_title=book_title,
+                page_number=page.get("page_number"),
+                layout_name=layout_name,
+            )
+
+        return ScenePageContext()
+
+    def _scene_participants(self, scene, canon: Canon) -> list[SceneParticipant]:
+        """Read-only display list -- a scene-illustration prompt is
+        built entirely from the Scene's own governed fields (see
+        `build_scene_prompt()`), so this never feeds generation, only
+        the picker/brief's own "who's in this scene" context."""
+
+        participants: list[SceneParticipant] = []
+        for character_id in scene.get("participants") or []:
+            character = canon.entities.get(character_id)
+            name = (
+                str(character.get("name") or character_id)
+                if character is not None
+                else str(character_id)
+            )
+            participants.append(SceneParticipant(id=character_id, name=name))
+        return participants
+
+    def list_scene_illustration_targets(self) -> list[SceneIllustrationOption]:
+        """Every CANON `SceneArtwork` slot whose own `scene.id`
+        resolves to a real CANON `Scene` -- the Scene Illustration
+        Generation Mode's own picker. A `SceneArtwork` with no
+        resolvable Scene is silently skipped rather than raised here
+        -- this is a list endpoint, not a single-target lookup, so one
+        malformed record should never break the whole picker."""
+
+        canon = CanonLoader().load(self._knowledge_root())
+        options: list[SceneIllustrationOption] = []
+
+        for scene_artwork in canon.by_type("SceneArtwork"):
+            if scene_artwork.get("status") != "CANON":
+                continue
+
+            scene_id = (scene_artwork.get("scene") or {}).get("id")
+            scene = canon.entities.get(scene_id) if scene_id else None
+            if scene is None or scene.type != "Scene" or scene.get("status") != "CANON":
+                continue
+
+            options.append(
+                SceneIllustrationOption(
+                    scene_id=scene.id,
+                    scene_name=str(scene.get("name") or scene.id),
+                    scene_artwork_id=scene_artwork.id,
+                    participants=self._scene_participants(scene, canon),
+                    page_context=self._resolve_scene_page_context(scene.id, canon),
+                )
+            )
+
+        options.sort(key=lambda option: option.scene_artwork_id)
+        return options
+
+    def get_scene_illustration_brief(
+        self, scene_artwork_id: str
+    ) -> SceneIllustrationBriefResponse:
+        """The Scene Illustration counterpart to `get_creative_brief()`
+        -- exactly what `artwork.pipeline.generate_scene_take()` would
+        auto-resolve for this `SceneArtwork` slot right now, computed
+        the same way (`_bible_status_from_id()` against the same
+        public `default_*` lookups the pipeline itself calls) but
+        before anything is generated. Narrower than the Character
+        brief by design: `generate_scene_take()` only ever resolves
+        Style, Composition (against `target_use="scene_illustration"`),
+        and a Quality Profile -- there is no Appearance, Reference Set,
+        or ScenePlan concept for a scene-illustration target."""
+
+        canon = CanonLoader().load(self._knowledge_root())
+
+        scene_artwork = canon.entities.get(scene_artwork_id)
+        if scene_artwork is None or scene_artwork.type != "SceneArtwork":
+            raise SceneArtworkNotFoundError(
+                f"No SceneArtwork found with id '{scene_artwork_id}'."
+            )
+
+        scene_id = (scene_artwork.get("scene") or {}).get("id")
+        scene = canon.entities.get(scene_id) if scene_id else None
+        if scene is None or scene.type != "Scene":
+            raise SceneArtworkNotFoundError(
+                f"SceneArtwork '{scene_artwork_id}' has no resolvable Scene "
+                f"(scene.id={scene_id!r})."
+            )
+
+        style_status = self._bible_status_from_id(canon, default_style_bible_id(canon))
+        composition_status = self._bible_status_from_id(
+            canon,
+            default_composition_bible_id_for_target_use(canon, "scene_illustration"),
+        )
+        quality_status = self._bible_status_from_id(
+            canon, default_artwork_quality_profile_id(canon)
+        )
+
+        return SceneIllustrationBriefResponse(
+            scene_id=scene.id,
+            scene_name=str(scene.get("name") or scene.id),
+            scene_artwork_id=scene_artwork.id,
+            participants=self._scene_participants(scene, canon),
+            page_context=self._resolve_scene_page_context(scene.id, canon),
+            style=style_status,
+            composition=composition_status,
+            quality_profile=quality_status,
+            providers=self._artwork_providers(),
+            current_artwork=self._artwork_preview(scene_artwork.id),
+        )
+
+    def generate_for_scene_target(
+        self, request: GenerateForSceneTargetRequest
+    ) -> GenerateForSceneTargetResponse:
+        """The Scene Illustration Generation Mode's own "Generate"
+        action -- mirrors `generate_for_target()` field-for-field
+        except: no Artwork-slot find-or-create step (a `SceneArtwork`
+        slot is a producer-selected, pre-existing Canon record -- this
+        release never creates one), and generation calls
+        `artwork_pipeline.generate_scene_take()` rather than
+        `generate_take()`, exactly as `forge artwork generate --scene`
+        would (see `numeria_forge.commands.artwork` for the CLI
+        counterpart, out of this release's own scope)."""
+
+        canon = CanonLoader().load(self._knowledge_root())
+        scene_artwork = canon.entities.get(request.scene_artwork_id)
+        if scene_artwork is None or scene_artwork.type != "SceneArtwork":
+            raise SceneArtworkNotFoundError(
+                f"No SceneArtwork found with id '{request.scene_artwork_id}'."
+            )
+
+        registry = default_registry()
+        generation_config = load_generation_config(repository_root())
+        if request.provider_id:
+            try:
+                provider = registry.get(request.provider_id)
+            except ProviderNotFoundError as exc:
+                raise ValueError(str(exc)) from exc
+        else:
+            try:
+                provider = registry.get_default(
+                    DOMAIN_ARTWORK, config=generation_config
+                )
+            except ProviderNotFoundError as exc:
+                raise ValueError(str(exc)) from exc
+
+        self._require_ready(provider, generation_config)
+
+        try:
+            result = artwork_pipeline.generate_scene_take(
+                knowledge_root=self._knowledge_root(),
+                scene_artwork_id=request.scene_artwork_id,
+                provider=provider.legacy_artwork_provider,
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        brief = self.get_scene_illustration_brief(request.scene_artwork_id)
+
+        return GenerateForSceneTargetResponse(
+            scene_artwork_id=request.scene_artwork_id,
+            take_id=result.take_id,
+            image_path=str(result.image_path.relative_to(repository_root())),
+            width=result.width,
+            height=result.height,
+            validation_passed=result.validation.passed,
+            validation_reasons=list(result.validation.reasons),
+            provider_id=provider.provider_id,
+            provider_version=provider.provider_version,
+            brief=brief,
+        )
+
 
 
 artwork_authoring_service = ArtworkAuthoringService()

@@ -36,6 +36,54 @@
   font-size: 0.85rem;
 }
 
+/* --------------------------------------------- Generation Mode (v1.6.6) */
+
+.artwork-generation-mode-toggle {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.artwork-generation-mode-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--numeria-radius-pill, 999px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface, #ffffff);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.artwork-generation-mode-option input {
+  margin: 0;
+}
+
+.artwork-generation-mode-option.is-selected {
+  border-color: var(--numeria-brand, #2f6fed);
+  background: var(--numeria-brand-tint, #eef3ff);
+  font-weight: 600;
+}
+
+.artwork-generation-scene-participants,
+.artwork-generation-scene-placement {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--numeria-text, #1f2430);
+}
+
+.artwork-generation-scene-placement.is-unplaced {
+  color: var(--numeria-text-muted, #6b7280);
+  font-style: italic;
+}
+
+.artwork-generation-publish-notice {
+  color: var(--numeria-success, #1f8f4d);
+  font-weight: 500;
+}
+
 /* ------------------------------------------------------------ Target */
 
 .artwork-generation-target-layout {

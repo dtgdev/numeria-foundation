@@ -8,6 +8,8 @@ from app.models.artwork_authoring import (
     CreativeBriefResponse,
     EvaluateQualityRequest,
     GenerateArtworkResponse,
+    GenerateForSceneTargetRequest,
+    GenerateForSceneTargetResponse,
     GenerateForTargetRequest,
     GenerateForTargetResponse,
     PortraitSlotRequest,
@@ -15,12 +17,15 @@ from app.models.artwork_authoring import (
     QualityReportResponse,
     RejectArtworkRequest,
     RejectTakeRequest,
+    SceneIllustrationBriefResponse,
+    SceneIllustrationOption,
     TakeActionResponse,
     UpdateArtworkRequest,
 )
 from app.services.artwork_authoring_service import (
     ArtworkNotFoundError,
     CharacterNotFoundError,
+    SceneArtworkNotFoundError,
     artwork_authoring_service,
 )
 
@@ -64,6 +69,58 @@ def generate_for_target(request: GenerateForTargetRequest) -> GenerateForTargetR
     try:
         return artwork_authoring_service.generate_for_target(request)
     except CharacterNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+# v1.6.6 -- "Scene Illustration Generation". The parallel production
+# path this release adds alongside the Character Artwork flow above:
+# targets a Book's own `SceneArtwork` slot instead of a per-Character
+# Artwork slot, and calls `artwork_pipeline.generate_scene_take()`
+# instead of `generate_take()`. Deliberately mirrors the three
+# endpoints above field-for-field (list targets -> resolve brief ->
+# generate) rather than introducing a new shape, so the Studio's own
+# Generation Mode toggle can reuse as much of its existing Target ->
+# Resolved Canon -> Provider -> Generate flow as possible.
+
+
+@router.get(
+    "/scene-illustration/targets",
+    response_model=list[SceneIllustrationOption],
+)
+def list_scene_illustration_targets() -> list[SceneIllustrationOption]:
+    return artwork_authoring_service.list_scene_illustration_targets()
+
+
+@router.get(
+    "/scene-illustration/brief",
+    response_model=SceneIllustrationBriefResponse,
+)
+def get_scene_illustration_brief(scene_artwork_id: str) -> SceneIllustrationBriefResponse:
+    try:
+        return artwork_authoring_service.get_scene_illustration_brief(scene_artwork_id)
+    except SceneArtworkNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/scene-illustration/generate",
+    response_model=GenerateForSceneTargetResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_for_scene_target(
+    request: GenerateForSceneTargetRequest,
+) -> GenerateForSceneTargetResponse:
+    try:
+        return artwork_authoring_service.generate_for_scene_target(request)
+    except SceneArtworkNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc

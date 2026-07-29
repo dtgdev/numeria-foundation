@@ -197,8 +197,30 @@ def resolve_book(book_id: str, query: KnowledgeQuery) -> ResolvedBook:
                     )
                 )
             else:
+                # v1.6.6 -- "Scene Illustration Generation". A
+                # SceneArtwork can accumulate more than one
+                # `USES_ARTWORK_TAKE` edge over its lifetime -- every
+                # `generate_scene_take()` call records a fresh one for
+                # its own new take, none of them ever removed (the
+                # take history is deliberately append-only, mirroring
+                # the Character `Artwork` slot's own take history).
+                # Blindly taking the first related take here would
+                # resolve whichever attempt the graph happens to
+                # return first -- not necessarily the one actually
+                # approved and published -- so a Book could fail to
+                # compile (or compile with a stale image) even right
+                # after a real publish. Prefer the one take that is
+                # actually published, matching `artwork.pipeline.
+                # publish_take()`'s own single-published-take-per-slot
+                # exclusivity; fall back to the first related take
+                # only when none is published yet, preserving this
+                # function's existing "books.artwork-not-published"
+                # diagnostic for that case.
                 takes = query.related(scene_artwork.id, "USES_ARTWORK_TAKE")
-                artwork_take = takes[0] if takes else None
+                published_take = next(
+                    (take for take in takes if take.get("published")), None
+                )
+                artwork_take = published_take or (takes[0] if takes else None)
 
                 if artwork_take is None:
                     diagnostics.append(
@@ -245,3 +267,37 @@ def resolve_book(book_id: str, query: KnowledgeQuery) -> ResolvedBook:
     return ResolvedBook(
         book=book, pages=tuple(resolved_pages), diagnostics=tuple(diagnostics)
     )
+
+
+def find_book_ids_for_scene(scene_id: str, query: KnowledgeQuery) -> tuple[str, ...]:
+    """v1.6.6 -- "Scene Illustration Generation". Every Book id whose
+    own `page_ids` compose `scene_id` -- what Studio's own
+    publish-a-scene-illustration-take flow calls to know which
+    compiled Book(s) need a fresh `compile_book()` run after a
+    SceneArtwork's take changes, since a compiled `build/books/
+    <book_id>/` snapshot never updates itself. Reads `BookPage`'s own
+    direct `scene: {id: ...}`/`book: {id: ...}` pointer fields
+    (present on every BookPage since v0.70.0) rather than walking the
+    `COMPOSES_SCENE`/`HAS_BOOK_PAGE` relationship graph -- a plain
+    entity scan, the same "no relationship traversal needed when a
+    direct pointer field already exists" convention `resolve_book()`'s
+    own `scene_artwork`/`artwork_take` resolution above does not
+    follow (those *do* need the graph, since a SceneArtwork's fulfilling
+    take is discovered via `USES_ARTWORK_TAKE`, not a stored pointer),
+    but `BookPage -> Scene`/`BookPage -> Book` are both already stored
+    pointers, so a scan is simpler and just as correct here.
+
+    A Scene not yet composed into any Book page returns an empty
+    tuple -- not an error: Scenes are frequently authored well before
+    their Book placement is."""
+
+    book_ids: set[str] = set()
+
+    for page in query.entities_of_type("BookPage"):
+        if (page.get("scene") or {}).get("id") != scene_id:
+            continue
+        book_id = (page.get("book") or {}).get("id")
+        if book_id:
+            book_ids.add(book_id)
+
+    return tuple(sorted(book_ids))

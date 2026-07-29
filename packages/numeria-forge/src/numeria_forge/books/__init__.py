@@ -25,7 +25,7 @@ from numeria_forge.books.models import (
     ComposedBookPage,
     CompiledBook,
 )
-from numeria_forge.books.resolver import resolve_book
+from numeria_forge.books.resolver import resolve_book, find_book_ids_for_scene
 from numeria_forge.books.composer import compose_book
 from numeria_forge.books.pipeline import compile_book, BookCompilationResult
 
@@ -34,6 +34,7 @@ __all__ = [
     "ComposedBookPage",
     "CompiledBook",
     "resolve_book",
+    "find_book_ids_for_scene",
     "compose_book",
     "compile_book",
     "BookCompilationResult",
