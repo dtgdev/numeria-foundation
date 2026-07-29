@@ -185,6 +185,36 @@ span.asset-status-dot.asset-status-draft {
   background: var(--numeria-text-muted);
 }
 
+/* v1.6.7 -- "Asset Kind Badge". A second, independent badge (never
+   replacing the status badge above -- a take always has both a
+   lifecycle status and a slot kind) distinguishing a Character
+   portrait/turnaround/etc. take from a v1.6.6 Scene Illustration
+   take, the exact ambiguity the producer feedback that prompted this
+   release named directly: "every asset looks similar." Deliberately
+   a distinct hue family from the status badges above (violet/teal,
+   not green/blue/red/gray) so the two badge kinds never get confused
+   for one another at a glance. */
+.asset-kind-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.asset-kind-character {
+  background: rgba(124, 58, 237, 0.15);
+  color: #6d28d9;
+}
+
+.asset-kind-scene {
+  background: rgba(13, 148, 136, 0.15);
+  color: #0f766e;
+}
+
 /* ------------------------------------------------------------- quality
    v1.4.0 -- "Artwork Quality Gate Foundation". */
 .asset-quality-card {

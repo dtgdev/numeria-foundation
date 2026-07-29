@@ -22,10 +22,20 @@ const STATUS_LABELS: Record<string, string> = {
   draft: "Draft",
 };
 
+// v1.6.7 -- "Asset Kind Badge". The two real slot kinds this
+// Foundation's ArtworkTake pipeline distinguishes today (see
+// AssetSummary.artwork_kind's own doc comment): a Character portrait/
+// turnaround/etc. take, or a v1.6.6 Scene Illustration take.
+const KIND_LABELS: Record<string, string> = {
+  character: "Character",
+  scene: "Scene",
+};
+
 interface Filters {
   status: string;
   provider_id: string;
   model: string;
+  artwork_kind: string;
   character_id: string;
   book_id: string;
   production_id: string;
@@ -35,6 +45,7 @@ const EMPTY_FILTERS: Filters = {
   status: "",
   provider_id: "",
   model: "",
+  artwork_kind: "",
   character_id: "",
   book_id: "",
   production_id: "",
@@ -120,6 +131,7 @@ export function AssetManagementStudio() {
       statuses: uniqueSorted(list.map((asset) => asset.status)),
       providers: uniqueSorted(list.map((asset) => asset.provider_id)),
       models: uniqueSorted(list.map((asset) => asset.model)),
+      kinds: uniqueSorted(list.map((asset) => asset.artwork_kind)),
       characters: uniqueSorted(list.map((asset) => asset.character_id)),
       books: uniqueSorted(list.map((asset) => asset.book_id)),
       productions: uniqueSorted(list.map((asset) => asset.production_id)),
@@ -132,6 +144,7 @@ export function AssetManagementStudio() {
       if (filters.status && asset.status !== filters.status) return false;
       if (filters.provider_id && asset.provider_id !== filters.provider_id) return false;
       if (filters.model && asset.model !== filters.model) return false;
+      if (filters.artwork_kind && asset.artwork_kind !== filters.artwork_kind) return false;
       if (filters.character_id && asset.character_id !== filters.character_id) return false;
       if (filters.book_id && asset.book_id !== filters.book_id) return false;
       if (filters.production_id && asset.production_id !== filters.production_id) return false;
@@ -260,6 +273,14 @@ export function AssetManagementStudio() {
             </option>
           ))}
         </select>
+        <select value={filters.artwork_kind} onChange={(event) => updateFilter("artwork_kind", event.target.value)}>
+          <option value="">All kinds</option>
+          {options.kinds.map((value) => (
+            <option key={value} value={value}>
+              {KIND_LABELS[value] ?? value}
+            </option>
+          ))}
+        </select>
         <select value={filters.character_id} onChange={(event) => updateFilter("character_id", event.target.value)}>
           <option value="">All characters</option>
           {options.characters.map((value) => (
@@ -310,6 +331,11 @@ export function AssetManagementStudio() {
               <span className={`asset-status-badge asset-status-${asset.status}`}>
                 {STATUS_LABELS[asset.status] ?? asset.status}
               </span>
+              {asset.artwork_kind && (
+                <span className={`asset-kind-badge asset-kind-${asset.artwork_kind}`}>
+                  {KIND_LABELS[asset.artwork_kind] ?? asset.artwork_kind}
+                </span>
+              )}
               <span className="asset-card-name">{asset.name}</span>
               {compareSource && compareSource !== asset.id && (
                 <span

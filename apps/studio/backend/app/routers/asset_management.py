@@ -7,7 +7,9 @@ v0.67.0) rather than this module wrapping or duplicating them.
 
     GET /api/asset-management/artwork-takes
         -- every ArtworkTake in the Canon, optionally filtered by
-           status/provider_id/model/character_id/book_id/production_id.
+           status/provider_id/model/artwork_kind/character_id/book_id/
+           production_id. `artwork_kind` (v1.6.7) is "character" |
+           "scene".
 
     GET /api/asset-management/artwork-takes/{take_id}
         -- one take's full detail, including its raw `generation:`
@@ -63,6 +65,7 @@ def list_artwork_takes_endpoint(
     status_filter: str | None = Query(default=None, alias="status"),
     provider_id: str | None = Query(default=None),
     model: str | None = Query(default=None),
+    artwork_kind: str | None = Query(default=None),
     character_id: str | None = Query(default=None),
     book_id: str | None = Query(default=None),
     production_id: str | None = Query(default=None),
@@ -71,6 +74,7 @@ def list_artwork_takes_endpoint(
         status=status_filter,
         provider_id=provider_id,
         model=model,
+        artwork_kind=artwork_kind,
         character_id=character_id,
         book_id=book_id,
         production_id=production_id,

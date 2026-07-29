@@ -67,8 +67,17 @@ export interface AssetSummary {
       message: string;
     }[];
   };
+  //: v1.6.7 -- "Asset Kind Badge". `"character"` when this take
+  //: fulfills an `Artwork` slot, `"scene"` when it fulfills a
+  //: `SceneArtwork` slot (v1.6.6 -- "Scene Illustration Generation").
+  //: `null` only for a dangling/unresolvable `artwork_id`.
+  artwork_kind: "character" | "scene" | null;
   character_id: string | null;
   character_name: string | null;
+  //: v1.6.7 -- populated instead of `character_id`/`character_name`
+  //: when `artwork_kind === "scene"`.
+  scene_id: string | null;
+  scene_name: string | null;
   book_id: string | null;
   production_id: string | null;
 }
@@ -118,6 +127,8 @@ export interface AssetTakeFilters {
   status?: string;
   provider_id?: string;
   model?: string;
+  //: v1.6.7 -- "character" | "scene".
+  artwork_kind?: string;
   character_id?: string;
   book_id?: string;
   production_id?: string;

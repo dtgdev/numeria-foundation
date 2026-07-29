@@ -5,6 +5,7 @@ import {
   approveArtworkTake,
   evaluateArtworkTakeQuality,
   generateArtwork,
+  generateForSceneTarget,
   publishArtworkTake,
   rejectArtworkTake,
 } from "../../api/artwork-authoring";
@@ -19,6 +20,17 @@ const STATUS_LABELS: Record<string, string> = {
   approved: "Approved",
   rejected: "Rejected",
   draft: "Draft",
+};
+
+// v1.6.7 -- "Asset Kind Badge". Mirrors AssetManagementStudio.tsx's
+// own KIND_LABELS -- kept as a second small const rather than a
+// shared import, matching this component's existing STATUS_LABELS
+// duplication above (both files intentionally keep their own display
+// labels rather than sharing a labels module, since the two never
+// need to change in lockstep).
+const KIND_LABELS: Record<string, string> = {
+  character: "Character",
+  scene: "Scene",
 };
 
 /** v1.4.0 -- "Artwork Quality Gate Foundation". Tone class suffix for
@@ -138,6 +150,11 @@ export function AssetDetailPanel({
         <span className={`asset-status-badge asset-status-${asset.status}`}>
           {STATUS_LABELS[asset.status] ?? asset.status}
         </span>
+        {asset.artwork_kind && (
+          <span className={`asset-kind-badge asset-kind-${asset.artwork_kind}`}>
+            {KIND_LABELS[asset.artwork_kind] ?? asset.artwork_kind}
+          </span>
+        )}
       </header>
 
       <div className="asset-detail-preview">
@@ -180,7 +197,23 @@ export function AssetDetailPanel({
         <button
           type="button"
           disabled={actionBusy || !asset.artwork_id}
-          onClick={() => asset.artwork_id && runAction(() => generateArtwork(asset.artwork_id!))}
+          onClick={() => {
+            if (!asset.artwork_id) return;
+            // v1.6.7 -- fixes a latent bug this release's own "Asset
+            // Kind Badge" investigation surfaced: this button always
+            // called `generateArtwork()` -- the Character-only
+            // `POST /artwork/{artwork_id}/generate` endpoint, which
+            // calls `generate_take()` and 404s/errors against a
+            // `SceneArtwork` id. A Scene take now regenerates through
+            // `generateForSceneTarget()` (v1.6.6's own `POST
+            // /scene-illustration/generate`) instead, matching
+            // whichever slot type `asset.artwork_kind` actually names.
+            if (asset.artwork_kind === "scene") {
+              runAction(() => generateForSceneTarget({ scene_artwork_id: asset.artwork_id! }));
+            } else {
+              runAction(() => generateArtwork(asset.artwork_id!));
+            }
+          }}
         >
           Regenerate
         </button>
@@ -204,7 +237,14 @@ export function AssetDetailPanel({
         } />
         <MetaRow label="File Size (bytes)" value={asset.image.file_size_bytes} />
         <MetaRow label="Validation Passed" value={asset.validation.passed} />
-        <MetaRow label="Character" value={asset.character_name ?? asset.character_id} />
+        <MetaRow
+          label={asset.artwork_kind === "scene" ? "Scene" : "Character"}
+          value={
+            asset.artwork_kind === "scene"
+              ? asset.scene_name ?? asset.scene_id
+              : asset.character_name ?? asset.character_id
+          }
+        />
         <MetaRow label="Book" value={asset.book_id} />
         <MetaRow label="Production" value={asset.production_id} />
         <MetaRow label="Notes" value={asset.notes} />

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from numeria_forge.artwork import pipeline as artwork_pipeline
+from numeria_forge.books import find_book_ids_for_scene
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.knowledge import CanonicalKnowledgeModel
 from numeria_forge.knowledge.query import KnowledgeQuery
@@ -143,14 +144,31 @@ class _AssetContext:
 
     def resolve(self, take: CanonEntity) -> dict[str, str | None]:
         artwork_id = (take.get("artwork") or {}).get("id")
+        artwork_kind: str | None = None
         character_id: str | None = None
         character_name: str | None = None
+        scene_id: str | None = None
+        scene_name: str | None = None
         production_id: str | None = None
         book_id: str | None = None
 
         if artwork_id:
             artwork_ref = self.query.get(artwork_id)
+
+            # v1.6.7 -- "Asset Kind Badge". The one thing every take in
+            # this Studio was missing: which *kind* of slot it fulfills.
+            # A take's own `artwork.id` pointer resolves to exactly one
+            # of the two slot entity types this Foundation ships
+            # (`Artwork` -- character portraits/turnarounds/etc., or
+            # `SceneArtwork` -- v0.70.0's Book-page illustrations, see
+            # v1.6.6's own Scene Illustration Generation Mode). Reading
+            # `artwork_ref.type` directly is the same discriminator
+            # `numeria_forge.artwork.pipeline.generate_take()` vs.
+            # `generate_scene_take()` already split on -- restated here
+            # as a Studio-facing label, never a new classification.
             if artwork_ref is not None and artwork_ref.type == "Artwork":
+                artwork_kind = "character"
+
                 pointer_id = (artwork_ref.get("character") or {}).get("id")
                 if pointer_id:
                     character_id = str(pointer_id)
@@ -158,14 +176,38 @@ class _AssetContext:
                     if character is not None:
                         character_name = str(character.get("name") or character_id)
 
-            production_id = self._artwork_production_map().get(artwork_id)
-            if production_id:
-                book_id = self._production_book.get(production_id)
+                production_id = self._artwork_production_map().get(artwork_id)
+                if production_id:
+                    book_id = self._production_book.get(production_id)
+
+            elif artwork_ref is not None and artwork_ref.type == "SceneArtwork":
+                artwork_kind = "scene"
+
+                pointer_id = (artwork_ref.get("scene") or {}).get("id")
+                if pointer_id:
+                    scene_id = str(pointer_id)
+                    scene = self.query.get(scene_id)
+                    if scene is not None:
+                        scene_name = str(scene.get("name") or scene_id)
+
+                    # v1.6.6's own `find_book_ids_for_scene()` -- the
+                    # Scene counterpart to the portrait-`Artwork` ->
+                    # Production -> Book chain above. No parameterized
+                    # `artwork.generate` action covers `SceneArtwork`
+                    # (see this class's own docstring), so
+                    # `production_id` stays unresolved for a Scene
+                    # take, but `book_id` no longer has to.
+                    book_ids = find_book_ids_for_scene(scene_id, self.query)
+                    if book_ids:
+                        book_id = book_ids[0]
 
         return {
             "artwork_id": artwork_id,
+            "artwork_kind": artwork_kind,
             "character_id": character_id,
             "character_name": character_name,
+            "scene_id": scene_id,
+            "scene_name": scene_name,
             "production_id": production_id,
             "book_id": book_id,
         }
@@ -190,8 +232,11 @@ def _to_summary(take: CanonEntity, context: _AssetContext) -> AssetSummary:
         image=take.get("image") or {},
         validation=take.get("validation") or {},
         quality=take.get("quality") or {},
+        artwork_kind=resolved["artwork_kind"],
         character_id=resolved["character_id"],
         character_name=resolved["character_name"],
+        scene_id=resolved["scene_id"],
+        scene_name=resolved["scene_name"],
         book_id=resolved["book_id"],
         production_id=resolved["production_id"],
     )
@@ -215,6 +260,7 @@ def list_artwork_takes(
     status: str | None = None,
     provider_id: str | None = None,
     model: str | None = None,
+    artwork_kind: str | None = None,
     character_id: str | None = None,
     book_id: str | None = None,
     production_id: str | None = None,
@@ -224,7 +270,13 @@ def list_artwork_takes(
     itself has no equivalent of -- that service only lists takes
     scoped to one `Artwork`), optionally filtered. Filters combine with
     AND; an unset filter matches everything. Deterministic: sorted by
-    take id."""
+    take id.
+
+    `artwork_kind` (v1.6.7 -- "Asset Kind Badge") filters on
+    `AssetSummary.artwork_kind` ("character" | "scene") -- the same
+    filter shape every other column here already has, so a producer
+    who only wants to review Scene Illustration takes can narrow the
+    list the same way they'd narrow by provider or status."""
 
     query = _build_query()
     context = _AssetContext(query)
@@ -239,6 +291,8 @@ def list_artwork_takes(
         if provider_id is not None and asset.provider_id != provider_id:
             return False
         if model is not None and asset.model != model:
+            return False
+        if artwork_kind is not None and asset.artwork_kind != artwork_kind:
             return False
         if character_id is not None and asset.character_id != character_id:
             return False

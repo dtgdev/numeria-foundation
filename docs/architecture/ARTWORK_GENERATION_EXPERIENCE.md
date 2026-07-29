@@ -868,3 +868,99 @@ than reworking the one that already worked.
   times -- identical to the count recorded before this release, and
   identical between both runs -- confirming this release introduces no
   new build-time nondeterminism.
+
+## v1.6.7 -- "Scene Artwork Resolution Fix" (verification) + Asset Kind Badge
+
+Direct follow-up question after v1.6.6 shipped: does Scene Illustration
+mode's "Generate" actually call `resolve_scene_artwork(scene_id)`, or
+does it silently fall through to the Character path's
+`resolve_character_artwork(...)`? The suspicion was specific and
+falsifiable -- inspect a Scene-generated Take's parent Artwork; if it
+names a Character turnaround, the bug is confirmed, if it names a
+Scene Illustration, it isn't.
+
+### The resolution bug: not present
+
+Traced the real call chain end to end, not just read the code in
+isolation: `ArtworkGenerationPanel.handleGenerate()` branches on
+`mode` and calls `generateForSceneTarget({ scene_artwork_id })` --
+never `generateForTarget()` -- for Scene Illustration mode (`Artwork
+GenerationPanel.tsx` line ~562). That reaches `POST /api/
+artwork-authoring/scene-illustration/generate`, `ArtworkAuthoringService
+.generate_for_scene_target()`, and `artwork_pipeline.generate_scene_take
+()` -- which loads the named `SceneArtwork` entity directly (raising
+`ArtworkPipelineError` if the id doesn't resolve to one), reads its own
+`scene: {id: ...}` pointer, and builds the prompt via `build_scene_prompt
+()` from the Scene's own Canon fields. Nowhere in this path does a
+Character id or `resolve_character_artwork()`-equivalent get consulted.
+Confirmed directly against this Foundation's own real proof-of-concept
+take from v1.6.6, `NUM-ARTTAKE-000023`: its `artwork: {id: ...}` pointer
+is `NUM-SCNART-000001` (type `SceneArtwork`, name "Derivative Meets
+Delta -- Scene Illustration"), matching the acceptance criteria's own
+"not a bug" example verbatim, not its "bug confirmed" one. `v1.6.6`'s
+own Acceptance Criteria diagram (`Scene -> resolve_scene_artwork(scene_id)
+-> SceneArtwork -> ArtworkTake -> Publish -> Book reflects it`) already
+describes the real, shipped path.
+
+### What the investigation did surface: a real Regenerate bug
+
+`AssetDetailPanel`'s "Regenerate" button (Production Assets Studio,
+v0.98.0) always called `generateArtwork(artwork_id)` -- the Character-
+only `POST /artwork/{artwork_id}/generate` endpoint, which calls
+`generate_take()` and raises against a `SceneArtwork` id. Clicking
+Regenerate on a Scene take from this Studio would have failed. Fixed:
+the button now checks `asset.artwork_kind` and calls
+`generateForSceneTarget({ scene_artwork_id })` for a Scene take,
+`generateArtwork()` (unchanged) for a Character take.
+
+### Asset Kind Badge
+
+Separately raised alongside the resolution question: Production Assets
+had no way to tell a Character turnaround take from a Scene
+illustration take apart at a glance -- exactly the ambiguity that made
+the resolution question hard to answer visually in the first place.
+This Foundation's `ArtworkTake` pipeline distinguishes exactly two real
+slot kinds today (`Artwork` and `SceneArtwork` -- see `generate_take()`
+vs. `generate_scene_take()`); "Book Cover"/"Concept"/"Reference" named
+in the request aren't yet distinct Canon slot types, so this release
+adds the two kinds that actually exist rather than fabricating three
+that don't.
+
+- `AssetSummary` (backend model) gained `artwork_kind: "character" |
+  "scene" | null`, plus `scene_id`/`scene_name` alongside the existing
+  `character_id`/`character_name` -- populated exactly once per take,
+  never both, since a take fulfills exactly one slot type.
+- `_AssetContext.resolve()` derives `artwork_kind` from the take's own
+  `artwork.id` pointer's entity type -- the same discriminator
+  `generate_take()`/`generate_scene_take()` already split on, restated
+  here as a Studio-facing label. For a Scene take, `book_id` now also
+  resolves (via v1.6.6's own `find_book_ids_for_scene()`) -- a gap this
+  class's own docstring previously called out by name ("not resolved
+  here: which *Story*/Book a SceneArtwork's illustration belongs to").
+- `list_artwork_takes()` gained an `artwork_kind` filter, mirroring
+  every other column's existing filter shape.
+- Production Assets (`AssetManagementStudio`/`AssetDetailPanel`): a new
+  "All kinds" filter dropdown, a Kind badge on every grid card and the
+  detail header (violet for Character, teal for Scene -- a distinct hue
+  family from the status badges so the two never get confused), and the
+  Metadata panel's "Character" row now reads "Scene" with the Scene's
+  own name for a Scene take instead of showing blank Character fields.
+
+### Verification
+
+- `ast.parse` on every edited backend file.
+- `tsc -b --noEmit` across the frontend: clean, zero errors.
+- Real, direct re-derivation against this Foundation's own Canon
+  (bypassing the FastAPI app layer, which this offline sandbox can't
+  import): `NUM-ARTTAKE-000023`'s and `NUM-ARTTAKE-000005`'s `artwork.id`
+  both resolve to a `SceneArtwork` entity (kind "scene"); a Character
+  take (`NUM-ARTTAKE-000001`) resolves to an `Artwork` entity (kind
+  "character") -- confirming the new discriminator lands correctly on
+  real data, including the exact take named in the original bug report.
+  `find_book_ids_for_scene("NUM-SCN-000001", query)` returns
+  `("NUM-BOOK-000001",)` -- confirming a Scene take's `book_id` now
+  resolves too.
+- Full `FoundationCompiler().compile()` run twice back-to-back:
+  `success=True`, 0 errors, 77 warnings both times -- unchanged from
+  the v1.6.6 baseline; this release touches no Canon content, only
+  Studio-layer read/display code.

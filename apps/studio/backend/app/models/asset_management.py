@@ -26,6 +26,16 @@ class AssetSummary(BaseModel):
     id: str
     name: str
     artwork_id: str | None = None
+    #: v1.6.7 -- "Asset Kind Badge". `"character"` when this take's
+    #: `artwork.id` slot resolves to an `Artwork` entity, `"scene"`
+    #: when it resolves to a `SceneArtwork` (v1.6.6 -- "Scene
+    #: Illustration Generation"), `None` if the slot itself can't be
+    #: resolved (a dangling pointer -- see `AssetSummary.artwork_id`'s
+    #: own "read straight from Canon" convention). The one thing this
+    #: Studio was missing before this release: a Character turnaround
+    #: take and a Scene illustration take looked identical in every
+    #: list/grid view.
+    artwork_kind: str | None = None
     status: str
     approval_status: str
     published: bool
@@ -42,6 +52,12 @@ class AssetSummary(BaseModel):
     quality: dict[str, Any] = Field(default_factory=dict)
     character_id: str | None = None
     character_name: str | None = None
+    #: v1.6.7 -- populated instead of `character_id`/`character_name`
+    #: when `artwork_kind == "scene"`: the Scene this SceneArtwork
+    #: illustrates -- never both a Character and a Scene, since a take
+    #: fulfills exactly one slot type.
+    scene_id: str | None = None
+    scene_name: str | None = None
     book_id: str | None = None
     production_id: str | None = None
 
