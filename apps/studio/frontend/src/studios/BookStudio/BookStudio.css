@@ -83,6 +83,13 @@
   font-size: var(--numeria-font-size-sm, 0.85rem);
 }
 
+/* v1.9.2 -- "Scene Illustration Generation UX Fix". Houses the
+   "Open in Artwork Studio" page action, directly under the
+   Dependencies list / diagnostics it's contextual to. */
+.book-studio-page-actions {
+  margin-top: var(--numeria-space-3);
+}
+
 /* -------------------------------------------------------- Page preview */
 
 .book-studio-preview-frame {

@@ -40,7 +40,14 @@ function diagnosticTone(severity: string): BadgeTone {
  */
 export default function BookStudio() {
   // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
-  const { scopedEntities: entities } = useStudio();
+  // v1.9.2 -- "Scene Illustration Generation UX Fix". `selectEntity` +
+  // `setActiveSection` are the same cross-Studio navigation primitives
+  // `ArtworkGenerationPanel.tsx`'s own "Open Appearance Bible" action
+  // already uses (v1.8.0) -- reused here for the spec's own "Generate
+  // New Illustration" / "Open in Artwork Studio" page action, so a
+  // producer never has to leave Book Studio, find the right Scene by
+  // name in a dropdown, and re-select it by hand.
+  const { scopedEntities: entities, selectEntity, setActiveSection } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
 
@@ -374,6 +381,35 @@ export default function BookStudio() {
                     </ul>
                   </StatusMessage>
                 )}
+
+                {/* v1.9.2 -- "Scene Illustration Generation UX Fix".
+                    Only ever enabled once this page's Scene already
+                    has a resolvable SceneArtwork slot -- the same
+                    slot Artwork Studio's own Scene Illustration
+                    picker (`listSceneIllustrationTargets()`) resolves
+                    against. A Scene with no SceneArtwork yet has
+                    nothing this action could preselect, so it stays
+                    disabled with an explanatory title rather than
+                    silently landing a producer on an empty picker. */}
+                <div className="book-studio-page-actions">
+                  <Button
+                    variant="secondary"
+                    disabled={!selectedPage.dependencies.sceneArtwork}
+                    title={
+                      selectedPage.dependencies.sceneArtwork
+                        ? undefined
+                        : "This Scene doesn't have an illustration slot yet."
+                    }
+                    onClick={() => {
+                      const sceneArtwork = selectedPage.dependencies.sceneArtwork;
+                      if (!sceneArtwork) return;
+                      selectEntity(sceneArtwork.id);
+                      setActiveSection("artwork");
+                    }}
+                  >
+                    Open in Artwork Studio
+                  </Button>
+                </div>
               </>
             ) : (
               <p>Select a page from the list.</p>

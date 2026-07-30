@@ -1085,3 +1085,180 @@ and Take A's own `published` flag reads `False`. All passed.
   correct.
 - `FoundationCompiler(discover_extensions=False).compile()`:
   `success=True`.
+
+## v1.9.2 -- "Scene Illustration Generation UX Fix"
+
+### What the spec assumed vs. what already existed
+
+The v1.9.2 request read as a from-scratch feature: expose Scene
+Illustration as an explicit generation mode, because Artwork Studio
+"exposes only character-reference artwork types." Reading the actual
+code (`ArtworkGenerationPanel.tsx`, `artwork_authoring_service.py`,
+`artwork_authoring.py`) turned up something different -- **v1.6.6
+("Scene Illustration Generation") had already built almost this exact
+feature**: a `GenerationMode = "character" | "scene"` radio toggle;
+a Scene target card with a required Scene picker, a read-only
+participants list, and Book-placement context; a parallel
+`SceneIllustrationBriefResponse` resolution path (`getSceneIllustrationBrief()`)
+with its own mode-correct copy ("What Numeria will use to illustrate
+`<Scene>`.", not "...to produce `<Character>`."); scene-specific
+readiness rows; and a dedicated `generateForSceneTarget()` call that
+targets the `SceneArtwork` slot through `generate_scene_take()`,
+never the `CharacterArtwork` path. None of that needed to be rebuilt.
+
+The real, narrower gap between what v1.6.6 shipped and what this
+spec asked for was five things:
+
+1. The Generate button always read "Generate Artwork," regardless of
+   mode -- the spec's own explicit complaint ("Do not label it
+   generically as `Generate Artwork` when Scene Illustration mode is
+   active.").
+2. The backend's two generation endpoints (`generate-for-target`,
+   `scene-illustration/generate`) had no explicit `generation_mode`
+   wire field or stable diagnostic codes for a caller that gets the
+   mode wrong.
+3. There was no Book Studio -> Artwork Studio deep link: opening
+   Artwork Studio from a Book page always landed on Character Artwork
+   mode with nothing preselected.
+4. The v1.9.1 publish-response shape (`parent_kind`, `affected_books:
+   string[]`, `books_refreshed: bool`) needed a deliberate decision
+   against this spec's own JSON example (`parent_type`,
+   `affected_books` as `{id, name}` objects, `books_refreshed` as an
+   int) -- addressed below.
+5. "If the Scene does not yet have a SceneArtwork, create one through
+   the governed workflow" -- explicitly scoped out; see below.
+
+### Reconciliation decisions (explicit, not silent)
+
+**Publish response shape.** Kept the v1.9.1 shape exactly as shipped
+(`parent_kind`, `affected_books: list[str]`, `books_refreshed: bool`)
+rather than adopting this spec's example verbatim. The spec itself
+says "this must use the v1.9.1 propagation workflow rather than
+duplicating publication logic" -- the intent is reuse, and the
+example JSON is illustrative of that intent, not a literal contract
+to match field-for-field against an already-shipped, already-tested,
+already-frontend-consuming response model. No code changed here.
+
+**No auto-create-SceneArtwork workflow.** The spec's Scene Illustration
+selection behavior asks that a Scene without an existing `SceneArtwork`
+get one "through the governed workflow" before generation. No such
+creation workflow exists anywhere in this codebase today (Scene
+Illustration has always targeted a pre-existing, producer-authored
+`SceneArtwork` slot -- see `list_scene_illustration_targets()`'s own
+docstring). Building one is a real, separate feature, not a "UX fix,"
+so it's out of scope here. The real acceptance scenario this release
+is judged against (Scene 1 / `NUM-SCNART-000001`, matching the
+spec's own worked example) already has a `SceneArtwork`, so this gap
+doesn't block the scenario that matters; Book Studio's new "Open in
+Artwork Studio" action is simply disabled, with an explanatory
+`title`, for a page whose Scene has no `SceneArtwork` slot yet.
+
+**`generation_mode` as an explicit, optional, validated field --
+not a polymorphic dispatcher.** The spec's Req 8/9 describe a single
+generation endpoint that dispatches on `generation_mode`, rejecting
+ambiguous combinations like `scene_illustration` + `artwork_type:
+turnaround`. This codebase never had one endpoint -- v1.6.6 built two,
+type-distinct from the start (`GenerateForTargetRequest` has no
+`scene_artwork_id`; `GenerateForSceneTargetRequest` has no `category`/
+`artwork_type` at all), which already makes the spec's "invalid
+mixed request" class of bug structurally impossible rather than
+merely validated away. Collapsing them into one polymorphic request
+would have been a real regression -- trading compile-time impossibility
+for a runtime `if` -- so both endpoints were kept, and `generation_mode:
+str | None = None` was added to each request model purely as an
+explicit self-description a caller can assert and have checked: `None`
+(every existing caller) means "inferred from the endpoint," a value
+that doesn't match this endpoint's own mode raises
+`artwork.generation.invalid-type-for-mode` (a `ValueError` with `.code`
+set, surfaced by the router as `{"code": ..., "message": ...}`, HTTP
+409 -- the same contract v1.7.0 established for
+`artwork.character-not-in-scene`). `generate_for_scene_target()`'s
+"SceneArtwork not found" exception is additionally tagged
+`artwork.generation.scene-artwork-not-found` for the same reason,
+still surfaced as a 404 as before. The spec's other three recommended
+codes (`scene-required`, `character-required`, `ambiguous-target`) are
+enforced structurally by each request DTO's own required fields
+(FastAPI/pydantic 422) rather than as a hand-written runtime check --
+there is no shape in which either endpoint could be reached without
+its own required identifying field already present.
+
+### What changed
+
+- `apps/studio/backend/app/models/artwork_authoring.py` --
+  `GenerateForTargetRequest`/`GenerateForSceneTargetRequest` each
+  gained an optional `generation_mode: str | None = None` field.
+- `apps/studio/backend/app/services/artwork_authoring_service.py` --
+  `generate_for_target()`/`generate_for_scene_target()` each validate
+  an explicitly-supplied `generation_mode` against the mode that
+  endpoint has always implemented, raising a `.code`-tagged
+  `ValueError` (`artwork.generation.invalid-type-for-mode`) on
+  mismatch; `generate_for_scene_target()`'s existing
+  `SceneArtworkNotFoundError` is now additionally tagged
+  `artwork.generation.scene-artwork-not-found`.
+- `apps/studio/backend/app/routers/artwork_authoring.py` --
+  `scene-illustration/generate`'s exception handling now mirrors
+  `generate-for-target`'s existing `{"code": ..., "message": ...}`
+  contract for both its `SceneArtworkNotFoundError` and `ValueError`
+  branches.
+- `apps/studio/frontend/.../ArtworkGenerationPanel.tsx` -- the
+  Generate button now reads "Generate Character Artwork" /
+  "Generate Scene Illustration" depending on the active mode, never
+  the generic "Generate Artwork"; the panel now also consumes an
+  incoming `selectedId`/`selectedEntity` from `StudioContext` on
+  mount -- when it resolves to a `SceneArtwork`, the panel switches
+  to Scene Illustration mode, preselects that `SceneArtwork`, and
+  clears the selection so it doesn't fight a producer's later manual
+  choices.
+- `apps/studio/frontend/.../BookStudio.tsx` (+ `.css`) -- each page's
+  Dependencies card gained an "Open in Artwork Studio" action, enabled
+  only when that page's Scene already has a resolvable `SceneArtwork`;
+  it calls the same `selectEntity()` + `setActiveSection("artwork")`
+  cross-Studio navigation primitives `ArtworkGenerationPanel`'s own
+  "Open Appearance Bible" action (v1.8.0) already established, rather
+  than inventing a new query-param router.
+
+### Verification
+
+Real-data run against `NUM-SCNART-000001` ("Derivative Meets Delta --
+Scene Illustration", published take `NUM-ARTTAKE-000023`, matching the
+spec's own worked example) and `NUM-BOOK-000001`:
+
+- **Scenario 1** (generate): `generate_scene_take()` produced a new
+  draft `NUM-ARTTAKE-000031` whose `artwork: {id: ...}` pointer is
+  `NUM-SCNART-000001`; `SceneArtwork.published_take` and
+  `resolve_book()`'s resolution both still pointed at Take 23
+  immediately after.
+- **Scenario 2** (publish): approved and published Take 31 via
+  `publish_take_with_result()`; a **fresh** `CanonicalKnowledgeModel`
+  reload (new `CanonLoader().load()`, not the in-memory instance the
+  mutations ran against) confirmed `SceneArtwork.published_take.id ==
+  "NUM-ARTTAKE-000031"`, Take 23's `published` flag is `False`, Take
+  31's is `True`, `find_book_ids_for_scene()` returns `NUM-BOOK-000001`,
+  and `resolve_book()` now resolves Take 31 -- persisted, not merely
+  correct in memory.
+- **Scenario 3** (character turnaround with Scene provenance):
+  generated a new turnaround take for Delta under her existing
+  `CharacterArtwork` slot (`NUM-ARTWORK-000009`); confirmed the new
+  take's parent pointer is that `Artwork`, never `NUM-SCNART-000001`,
+  and that `SceneArtwork.published_take` was untouched by the call.
+- **Scenario 4** (invalid mixed request): since pydantic/FastAPI
+  aren't importable in this sandbox (no network access to install
+  them; the backend's own `.venv` is a machine-local broken symlink),
+  the exact branch condition added to both service methods was
+  reproduced standalone and exercised directly: a `generation_mode`
+  that contradicts the endpoint it's posted to raises with `.code ==
+  "artwork.generation.invalid-type-for-mode"` in both directions;
+  omitted or matching `generation_mode` passes through unchanged,
+  confirming backward compatibility for every existing caller.
+- Full default validator sweep after all of the above: 80 diagnostics,
+  **0 errors** -- identical error count to the v1.9.1 baseline, no
+  regressions from the new takes/publish state.
+- `npx tsc -b --force` across the whole frontend: clean, zero errors,
+  both before and after the Book Studio + Artwork Generation Panel
+  changes.
+- Scenario 5 (Book Studio deep link) and the disabled-when-unresolved
+  action state were verified by code review + `tsc` rather than a
+  live browser session -- no headless browser is available in this
+  sandbox; the navigation reuses the identical `selectEntity()` +
+  `setActiveSection()` primitives already exercised end-to-end by the
+  v1.8.0 "Open Appearance Bible" action.

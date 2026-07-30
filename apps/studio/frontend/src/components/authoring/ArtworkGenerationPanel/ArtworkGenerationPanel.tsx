@@ -184,7 +184,15 @@ export default function ArtworkGenerationPanel() {
   // action: selects the Draft CharacterAppearance entity and jumps the
   // Studio over to the Character Appearance section, mirroring the same
   // Context-driven navigation StudioApplication.tsx uses elsewhere.
-  const { selectEntity, setActiveSection, refreshStudio } = useStudio();
+  // v1.9.2 -- "Scene Illustration Generation UX Fix". `selectedId`/
+  // `selectedEntity` read the same incoming cross-Studio selection
+  // `handleOpenAppearanceBible` below already writes *to* -- Book
+  // Studio's own "Open in Artwork Studio" action (v1.9.2) calls
+  // `selectEntity(sceneArtworkId)` then `setActiveSection("artwork")`
+  // before this panel ever mounts, so by the time it does, the
+  // incoming SceneArtwork selection is already sitting in
+  // `StudioContext`, waiting to be consumed below.
+  const { selectEntity, setActiveSection, refreshStudio, selectedId, selectedEntity } = useStudio();
   const handleOpenAppearanceBible = (draftId: string) => {
     selectEntity(draftId);
     setActiveSection("character-appearance");
@@ -281,6 +289,28 @@ export default function ArtworkGenerationPanel() {
         // Same reasoning as Scene Planning above.
       });
   }, []);
+
+  // v1.9.2 -- "Scene Illustration Generation UX Fix". Consumes an
+  // incoming cross-Studio selection: Book Studio's own "Open in
+  // Artwork Studio" page action (v1.9.2) selects a SceneArtwork id and
+  // switches to this section before this panel mounts. This is the
+  // spec's own "Opening Artwork Studio from a Book page or Scene
+  // page: open directly in Scene Illustration mode. Preselect the
+  // originating Scene" requirement -- deliberately keyed on
+  // `selectedId` (fires once per incoming navigation) rather than on
+  // `selectedEntity` (which would also fire for every unrelated
+  // context-menu selection this panel has no business reacting to),
+  // and clears the selection immediately after consuming it so a
+  // producer's later, manual mode/target choices are never fought
+  // over by a stale navigation intent.
+  useEffect(() => {
+    if (!selectedId || !selectedEntity) return;
+    if (selectedEntity.type !== "SceneArtwork") return;
+
+    setMode("scene");
+    setSceneArtworkId(selectedEntity.id);
+    selectEntity(null);
+  }, [selectedId, selectedEntity, selectEntity]);
 
   // v1.7.0 -- "Canon-Governed Character-Scene Selection". Resolve
   // the Scene dropdown's contents from the Canon graph, scoped to
@@ -1098,7 +1128,21 @@ export default function ArtworkGenerationPanel() {
           onClick={handleGenerate}
           disabled={generating || readiness.overall === "block"}
         >
-          {generating ? "Generating..." : "Generate Artwork"}
+          {/* v1.9.2 -- "Scene Illustration Generation UX Fix". The
+              spec's own requirement, verbatim: "Do not label it
+              generically as `Generate Artwork` when Scene
+              Illustration mode is active." Character Artwork's label
+              is worded the same deliberate way for symmetry, even
+              though "Generate Artwork" would have remained accurate
+              for that mode alone -- a producer switching the
+              Generation Mode toggle should see the button itself
+              confirm what it's about to do, not just infer it from
+              the radio selection above. */}
+          {generating
+            ? "Generating..."
+            : mode === "scene"
+              ? "Generate Scene Illustration"
+              : "Generate Character Artwork"}
         </Button>
 
         {readiness.overall === "warn" && !generating && (

@@ -1032,6 +1032,23 @@ class ArtworkAuthoringService:
         the take so the Studio never needs a second round trip to
         render the "after generation" card."""
 
+        # v1.9.2 -- "Scene Illustration Generation UX Fix". `generation_mode`
+        # is optional (every caller before this release omits it, and
+        # still means exactly what it always meant: Character Artwork,
+        # because that is what this endpoint does). A caller that does
+        # supply it and gets it wrong -- asserting "scene_illustration"
+        # against the one endpoint that has never generated anything but
+        # Character Artwork -- is a real, catchable mistake, not a
+        # generic 400; see `generate_for_scene_target()`'s mirror-image
+        # check below for the other direction.
+        if request.generation_mode is not None and request.generation_mode != "character_artwork":
+            error = ValueError(
+                "generation_mode must be 'character_artwork' for "
+                f"/generate-for-target (got {request.generation_mode!r})."
+            )
+            error.code = "artwork.generation.invalid-type-for-mode"  # type: ignore[attr-defined]
+            raise error
+
         canon = CanonLoader().load(self._knowledge_root())
         character = canon.entities.get(request.character_id)
         if character is None or character.type != "Character":
@@ -1255,12 +1272,32 @@ class ArtworkAuthoringService:
         would (see `numeria_forge.commands.artwork` for the CLI
         counterpart, out of this release's own scope)."""
 
+        # v1.9.2 -- see the mirror-image check in `generate_for_target()`
+        # above.
+        if request.generation_mode is not None and request.generation_mode != "scene_illustration":
+            error = ValueError(
+                "generation_mode must be 'scene_illustration' for "
+                f"/scene-illustration/generate (got {request.generation_mode!r})."
+            )
+            error.code = "artwork.generation.invalid-type-for-mode"  # type: ignore[attr-defined]
+            raise error
+
         canon = CanonLoader().load(self._knowledge_root())
         scene_artwork = canon.entities.get(request.scene_artwork_id)
         if scene_artwork is None or scene_artwork.type != "SceneArtwork":
-            raise SceneArtworkNotFoundError(
+            # v1.9.2 -- tagged with the spec's own recommended
+            # diagnostic code alongside the pre-existing, unchanged
+            # `SceneArtworkNotFoundError` -- the router below still
+            # maps this exception type to 404 either way (see
+            # `except SceneArtworkNotFoundError`), `.code` just travels
+            # along on the exception instance for any caller that
+            # wants the stable string rather than only the human
+            # message.
+            not_found = SceneArtworkNotFoundError(
                 f"No SceneArtwork found with id '{request.scene_artwork_id}'."
             )
+            not_found.code = "artwork.generation.scene-artwork-not-found"  # type: ignore[attr-defined]
+            raise not_found
 
         registry = default_registry()
         generation_config = load_generation_config(repository_root())

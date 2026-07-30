@@ -134,12 +134,29 @@ def generate_for_scene_target(
     try:
         return artwork_authoring_service.generate_for_scene_target(request)
     except SceneArtworkNotFoundError as exc:
+        # v1.9.2 -- mirrors `generate_for_target()`'s own `{"code":
+        # ..., "message": ...}` contract below: only ever present when
+        # the service tagged this specific exception instance with
+        # `.code` (currently just the "no such SceneArtwork" case),
+        # every other 404 raise site elsewhere in this router keeps
+        # its plain-string `detail`, unchanged.
+        code = getattr(exc, "code", None)
+        detail = {"code": code, "message": str(exc)} if code else str(exc)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+            status_code=status.HTTP_404_NOT_FOUND, detail=detail
         ) from exc
     except ValueError as exc:
+        # v1.9.2 -- "Scene Illustration Generation UX Fix". Same
+        # `.code`-carrying contract as `generate_for_target()`'s own
+        # `except ValueError` above -- surfaces
+        # `artwork.generation.invalid-type-for-mode` when present,
+        # falls back to a plain string `detail` for every other
+        # ValueError this call can raise (missing/not-ready provider,
+        # etc.), unchanged from before this release.
+        code = getattr(exc, "code", None)
+        detail = {"code": code, "message": str(exc)} if code else str(exc)
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+            status_code=status.HTTP_409_CONFLICT, detail=detail
         ) from exc
 
 

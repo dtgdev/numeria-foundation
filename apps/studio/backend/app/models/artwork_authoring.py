@@ -365,6 +365,24 @@ class GenerateForTargetRequest(BaseModel):
     category: str
     scene_plan_id: str | None = None
     provider_id: str | None = None
+    # v1.9.2 -- "Scene Illustration Generation UX Fix". Optional,
+    # explicit wire-contract identification of which generation mode
+    # this request belongs to (spec's own Req 8/9). Structurally
+    # redundant with *which endpoint* the caller posted to -- this
+    # module has kept Character Artwork and Scene Illustration as two
+    # distinct, independently-typed request DTOs since v1.6.6, which
+    # already makes cross-mode field confusion (e.g. a `category` on a
+    # Scene Illustration request) impossible by construction, not just
+    # validated away. This field exists anyway so a caller can say what
+    # it means and have that checked, not inferred -- and so a
+    # genuinely wrong value (this endpoint being hit with
+    # "scene_illustration") fails with the spec's own stable
+    # diagnostic (`artwork.generation.invalid-type-for-mode`) rather
+    # than a generic schema error. `None` -- the default every
+    # existing caller already sends -- means "not specified,
+    # inferred from the endpoint," preserving full backward
+    # compatibility.
+    generation_mode: str | None = None
 
     @field_validator("category")
     @classmethod
@@ -482,6 +500,12 @@ class GenerateForSceneTargetRequest(BaseModel):
 
     scene_artwork_id: str = Field(min_length=1)
     provider_id: str | None = None
+    # v1.9.2 -- see the field-for-field twin on `GenerateForTargetRequest`
+    # above. Expected value here is `"scene_illustration"`; anything
+    # else present (and non-`None`) is a caller explicitly asserting
+    # the wrong mode against this endpoint, rejected with
+    # `artwork.generation.invalid-type-for-mode`.
+    generation_mode: str | None = None
 
 
 class GenerateForSceneTargetResponse(BaseModel):
