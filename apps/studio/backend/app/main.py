@@ -26,6 +26,7 @@ from app.routers.voice_authoring import router as voice_authoring_router
 from app.routers.workspace_members import router as workspace_members_router
 from app.routers.workspace_studio import router as workspace_studio_router
 from app.routers.world_creator import router as world_creator_router
+from app.routers.characters import router as characters_router
 
 
 app = FastAPI(
@@ -77,6 +78,7 @@ app.include_router(book_studio_router)
 app.include_router(workspace_studio_router)
 app.include_router(workspace_members_router)
 app.include_router(world_creator_router)
+app.include_router(characters_router)
 
 
 @app.get("/health")

@@ -73,8 +73,21 @@ def generate_for_target(request: GenerateForTargetRequest) -> GenerateForTargetR
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
     except ValueError as exc:
+        # v1.7.0 -- "Canon-Governed Character-Scene Selection". The
+        # service attaches `.code` to this `ValueError` only for the
+        # one new failure it can raise --
+        # `artwork.character-not-in-scene` -- so every other
+        # `generate_for_target()` failure (missing provider, quality
+        # gate, etc.) still has no `.code` and falls through to the
+        # original plain-string `detail`, unchanged. Only this one
+        # failure gets the requirement spec's exact
+        # `{"code": ..., "message": ...}` JSON contract, matching what
+        # `forge artwork generate` and any direct API caller already
+        # see from `ArtworkPipelineError` itself.
+        code = getattr(exc, "code", None)
+        detail = {"code": code, "message": str(exc)} if code else str(exc)
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+            status_code=status.HTTP_409_CONFLICT, detail=detail
         ) from exc
 
 

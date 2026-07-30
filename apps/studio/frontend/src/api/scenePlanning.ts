@@ -192,8 +192,22 @@ export function listConcepts(): Promise<ConceptOption[]> {
   return request<ConceptOption[]>("/api/scene-planning/concepts");
 }
 
-export function listScenePlans(bookId?: string | null): Promise<ScenePlanSummary[]> {
-  const query = bookId ? `?book_id=${encodeURIComponent(bookId)}` : "";
+export function listScenePlans(
+  bookId?: string | null,
+  characterId?: string | null,
+): Promise<ScenePlanSummary[]> {
+  // v1.7.0 -- "Canon-Governed Character-Scene Selection". `characterId`
+  // filters to only the ScenePlans whose linked Scene the Character
+  // canonically appears in (resolved server-side from the Canon graph
+  // via `KnowledgeQuery.scenes_for_character()` -- never inferred here
+  // from names or text). The Artwork Studio's Scene picker is the one
+  // caller that passes this; every other `listScenePlans()` call site
+  // (Scene Planning Studio's own list view) keeps its old unfiltered
+  // behavior by simply not passing it.
+  const params = new URLSearchParams();
+  if (bookId) params.set("book_id", bookId);
+  if (characterId) params.set("character_id", characterId);
+  const query = params.toString() ? `?${params.toString()}` : "";
   return request<ScenePlanSummary[]>(`/api/scene-planning/scene-plans${query}`);
 }
 

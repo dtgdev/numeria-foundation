@@ -146,6 +146,13 @@ type GenerationMode = "character" | "scene";
 export default function ArtworkGenerationPanel() {
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
   const [scenePlans, setScenePlans] = useState<ScenePlanSummary[]>([]);
+  // v1.7.0 -- "Canon-Governed Character-Scene Selection". Distinguishes
+  // "haven't resolved this Character's Scenes yet" (`false`) from "resolved,
+  // and the Character has zero canonical Scene participation" (`true` with
+  // an empty `scenePlans`) -- the empty-state message below must only ever
+  // show once that resolution has actually completed, never during the
+  // brief window before the very first fetch lands.
+  const [scenePlansLoaded, setScenePlansLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   // v1.6.6 -- "Scene Illustration Generation". The parallel production
@@ -215,14 +222,6 @@ export default function ArtworkGenerationPanel() {
         );
       });
 
-    listScenePlans()
-      .then(setScenePlans)
-      .catch(() => {
-        // Scene Planning content is optional -- an empty picker is a
-        // legitimate state (no ScenePlans authored yet), not an error
-        // this panel should block on.
-      });
-
     // v1.6.6 -- Scene Illustration's own picker. Empty is a
     // legitimate state (no Scene has a resolvable SceneArtwork slot
     // yet) -- never blocks the Character Artwork mode this panel
@@ -236,6 +235,53 @@ export default function ArtworkGenerationPanel() {
         // Same reasoning as Scene Planning above.
       });
   }, []);
+
+  // v1.7.0 -- "Canon-Governed Character-Scene Selection". Resolve
+  // the Scene dropdown's contents from the Canon graph, scoped to
+  // whichever Character is currently selected -- `listScenePlans()`'s
+  // `character_id` filter walks `KnowledgeQuery.scenes_for_character()`
+  // server-side (the same method the backend enforcement in
+  // `generate_take()` and `GET /api/characters/{id}/scenes` both use),
+  // never a client-side guess from names or prompts. The Selection
+  // Reset Rule lives here too: `scenePlanId` is cleared *before* the
+  // new list is requested, so a producer can never see (or submit) a
+  // stale Scene selection that belonged to the previous Character --
+  // even for the instant between switching Characters and the new
+  // fetch resolving. Only runs in Character Artwork mode; Scene
+  // Illustration mode has no Character-scoped Scene picker to filter.
+  useEffect(() => {
+    if (mode !== "character") return;
+
+    setScenePlanId("");
+    setScenePlansLoaded(false);
+
+    if (!characterId) {
+      setScenePlans([]);
+      setScenePlansLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+
+    listScenePlans(null, characterId)
+      .then((plans) => {
+        if (cancelled) return;
+        setScenePlans(plans);
+      })
+      .catch(() => {
+        // Scene Planning content is optional -- an empty picker is a
+        // legitimate state (no ScenePlans authored yet for this
+        // Character's Scenes), not an error this panel should block on.
+        if (!cancelled) setScenePlans([]);
+      })
+      .finally(() => {
+        if (!cancelled) setScenePlansLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, characterId]);
 
   // Re-resolve the Creative Brief every time the Character Target
   // changes, so the checklist is always describing what "Generate"
@@ -345,6 +391,15 @@ export default function ArtworkGenerationPanel() {
     () => characters.find((c) => c.id === characterId)?.name ?? "",
     [characters, characterId],
   );
+
+  // v1.7.0 -- "Canon-Governed Character-Scene Selection". True only
+  // once the character-scoped Scene fetch has actually resolved (never
+  // during the brief window right after switching characters, before
+  // `scenePlansLoaded` flips back to `true`) and it came back empty --
+  // the exact condition the requirement spec's Empty State applies to.
+  // General Character artwork remains fully available either way,
+  // since the Scene field itself stays optional.
+  const hasNoCanonicalScenes = Boolean(characterId) && scenePlansLoaded && scenePlans.length === 0;
 
   const selectedSceneOption = useMemo(
     () => sceneTargets.find((s) => s.scene_artwork_id === sceneArtworkId) ?? null,
@@ -740,12 +795,22 @@ export default function ArtworkGenerationPanel() {
 
               <FormField
                 label="Scene"
-                description="Optional -- ties this generation to a specific Scene Plan for production provenance."
+                description={
+                  hasNoCanonicalScenes
+                    ? undefined
+                    : "Optional -- ties this generation to a specific Scene Plan for production provenance."
+                }
+                error={
+                  hasNoCanonicalScenes
+                    ? "No scenes are canonically associated with this character. Add the character to a scene in Scene Planning Studio before generating scene-specific character artwork."
+                    : undefined
+                }
               >
                 <select
                   className="artwork-generation-select"
                   value={scenePlanId}
                   onChange={(event) => setScenePlanId(event.target.value)}
+                  disabled={hasNoCanonicalScenes}
                 >
                   <option value="">Optional</option>
                   {scenePlans.map((plan) => (

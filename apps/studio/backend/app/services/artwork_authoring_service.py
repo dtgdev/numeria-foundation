@@ -984,7 +984,23 @@ class ArtworkAuthoringService:
                 scene_plan_id=request.scene_plan_id,
             )
         except artwork_pipeline.ArtworkPipelineError as exc:
-            raise ValueError(str(exc)) from exc
+            # v1.7.0 -- "Canon-Governed Character-Scene Selection".
+            # This is the one `generate_take()` call site in this
+            # service that ever passes a `scene_plan_id`, so it is the
+            # only place `ArtworkPipelineError.code` can be
+            # `artwork.character-not-in-scene`. Every other raise site
+            # in `generate_take()` still has `code=None`, so `error`
+            # below carries no `.code` for them -- identical behavior
+            # to before this release. Attaching `.code` directly to
+            # the `ValueError` instance (rather than a new exception
+            # class) is enough for the router below to read it back
+            # with a plain `getattr`, without teaching every other
+            # `except ValueError` call site in this Foundation about a
+            # new type.
+            error = ValueError(str(exc))
+            if exc.code:
+                error.code = exc.code  # type: ignore[attr-defined]
+            raise error from exc
 
         graph_service.refresh()
 

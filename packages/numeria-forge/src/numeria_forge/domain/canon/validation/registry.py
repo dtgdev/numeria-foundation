@@ -230,6 +230,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.character_identity_lock import (
         CharacterIdentityLockValidator,
     )
+    from numeria_forge.domain.canon.validation.story_character_participation import (
+        StoryCharacterParticipationValidator,
+    )
     from numeria_forge.domain.canon.validation.composition_bible import (
         CompositionBibleValidator,
     )
@@ -537,6 +540,28 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Character Identity Lock",
             category="creative",
             factory=CharacterIdentityLockValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.7.0 -- "Canon-Governed Character-Scene Selection". Flags any
+    # Scene with zero incoming `FEATURES_CHARACTER` relationships --
+    # the exact relationship `KnowledgeQuery.scenes_for_character()`
+    # walks to resolve the Artwork Studio's Character-scoped Scene
+    # picker and `artwork.pipeline.generate_take()`'s own
+    # character/scene-plan enforcement. A Scene with no participation
+    # data isn't invalid Canon, just incomplete -- no Character can be
+    # filtered to it yet -- so this is WARNING severity, not ERROR,
+    # per the requirement spec's own compatibility guidance. Opt-in,
+    # same as every brand-new validator here, though it produces zero
+    # diagnostics against the real Foundation today: all 18 real
+    # Scenes already carry complete `FEATURES_CHARACTER` data.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="story.character-participation-missing",
+            name="Story Character Participation",
+            category="narrative",
+            factory=StoryCharacterParticipationValidator,
             default_enabled=False,
         )
     )

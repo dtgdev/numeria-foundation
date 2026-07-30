@@ -65,6 +65,8 @@ from numeria_forge.style import (
     default_style_bible_id,
     resolve_style_bible,
 )
+from numeria_forge.knowledge.model import CanonicalKnowledgeModel
+from numeria_forge.semantics.ontology import OntologyError, RelationshipOntology
 from numeria_forge.scene_plan import (
     ScenePlanResolutionError,
     resolve_scene_plan,
@@ -75,6 +77,15 @@ TAKE_DIRECTORY_NAME = "artwork-takes"
 RELATIONSHIP_ID_PREFIX = "NUM-REL"
 RELATIONSHIP_TYPE = "HAS_ARTWORK_TAKE"
 
+#: v1.7.0 -- "Canon-Governed Character-Scene Selection". The stable
+#: error code `_ensure_character_appears_in_scene()` raises when a
+#: caller (Studio, CLI, or any direct API request) asks for a
+#: Character-scoped take against a ScenePlan whose linked Scene the
+#: Character has no `FEATURES_CHARACTER` relationship to. Matches the
+#: requirement spec's own JSON contract byte-for-byte:
+#: `{"code": "artwork.character-not-in-scene", "message": "..."}`.
+CHARACTER_NOT_IN_SCENE_CODE = "artwork.character-not-in-scene"
+
 
 class ArtworkPipelineError(Exception):
     """Raised for any pipeline precondition failure: an unknown
@@ -83,7 +94,23 @@ class ArtworkPipelineError(Exception):
     doesn't resolve. Kept as one plain exception type (rather than a
     hierarchy), mirroring `VoicePipelineError` -- every call site in
     the CLI handles this the same way: print the message, exit
-    non-zero."""
+    non-zero.
+
+    v1.7.0 -- "Canon-Governed Character-Scene Selection" adds one
+    optional `code` attribute, `None` for every pre-existing raise
+    site (unchanged behavior -- `str(error)` remains the whole
+    story). Set only where a caller (the Studio API layer, today)
+    needs a *stable, machine-checkable* identifier for one specific
+    failure -- `artwork.character-not-in-scene` -- rather than a
+    string message that could drift. A hierarchy of exception
+    subclasses would have meant every existing `except
+    ArtworkPipelineError` call site across the CLI/Studio needing to
+    know about a new subclass; an optional attribute on the one
+    existing type does not."""
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -279,6 +306,62 @@ def _resolve_optional_scene_plan(canon: Canon, scene_plan_id: str | None):
         raise ArtworkPipelineError(str(error)) from error
 
 
+def _ensure_character_appears_in_scene(
+    knowledge_root: Path, canon: Canon, character_id: str, scene_plan
+) -> None:
+    """v1.7.0 -- "Canon-Governed Character-Scene Selection". Backend
+    enforcement of the same rule the Artwork Studio's Scene picker
+    enforces in the UI: a Character-scoped take that names a
+    `scene_plan_id` may only claim a Scene the Character canonically
+    appears in. Deliberately lives inside `generate_take()` itself
+    (the one function `forge artwork generate`, the Studio's
+    `generate_for_target()`, and every future agent/direct API caller
+    all funnel through) rather than only at the Studio API layer --
+    "filtering must not exist only in the UI" per the requirement
+    spec. A no-op when `scene_plan` is `None` (no Scene claimed, so
+    nothing to check -- general Character artwork remains unrestricted)
+    or when the resolved ScenePlan has no linked Scene at all (nothing
+    for a Character to canonically appear *in*).
+
+    Resolves participation the exact same way
+    `GET /api/characters/{id}/scenes` and the Artwork Studio's Scene
+    dropdown do: `KnowledgeQuery.scenes_for_character()`, walking the
+    real `FEATURES_CHARACTER` Canon relationship -- never the
+    ScenePlan's own convenience `characters` tuple (which itself falls
+    back to the Scene's `participants` field, a parallel expression of
+    the same fact this check exists to verify independently of).
+    """
+
+    if scene_plan is None or scene_plan.scene_id is None:
+        return
+
+    try:
+        ontology = RelationshipOntology.load_from_knowledge_root(knowledge_root)
+    except OntologyError:
+        # Mirrors `CanonicalKnowledgeModel.build_from_root()`'s own
+        # fail-open fallback: an empty ontology still lets
+        # `scenes_for_character()` answer correctly, since it walks
+        # `graph`, not `ontology` -- this only protects against an
+        # unrelated ontology-file problem blocking a check that has
+        # nothing to do with the ontology file itself.
+        ontology = RelationshipOntology(
+            path=knowledge_root / "ontology" / "relationship-types.yaml",
+            version="",
+            status="",
+            types={},
+        )
+
+    model = CanonicalKnowledgeModel.build(canon, ontology)
+    scene_ids = {scene.id for scene in model.query.scenes_for_character(character_id)}
+
+    if scene_plan.scene_id not in scene_ids:
+        raise ArtworkPipelineError(
+            "The selected character does not canonically participate "
+            "in the selected scene.",
+            code=CHARACTER_NOT_IN_SCENE_CODE,
+        )
+
+
 def _resolve_optional_quality_profile(canon: Canon):
     """v1.4.0 -- "Artwork Quality Gate Foundation". Auto-resolve the
     Foundation's one unambiguous default `ArtworkQualityProfile`
@@ -438,6 +521,7 @@ def generate_take(
     composition = _resolve_optional_composition(canon, "portrait", composition_bible_id)
     reference_set = _resolve_optional_reference_set(canon, character.id, reference_set_id)
     scene_plan = _resolve_optional_scene_plan(canon, scene_plan_id)
+    _ensure_character_appears_in_scene(knowledge_root, canon, character.id, scene_plan)
 
     try:
         prompt = build_portrait_prompt(

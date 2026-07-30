@@ -64,8 +64,10 @@ def list_concepts() -> list[ConceptOption]:
 
 
 @router.get("/scene-plans", response_model=list[ScenePlanSummary])
-def list_scene_plans(book_id: str | None = None) -> list[ScenePlanSummary]:
-    return scene_planning_service.list_scene_plans(book_id)
+def list_scene_plans(
+    book_id: str | None = None, character_id: str | None = None
+) -> list[ScenePlanSummary]:
+    return scene_planning_service.list_scene_plans(book_id, character_id)
 
 
 @router.get("/scene-plans/{scene_plan_id}", response_model=ScenePlanDetail)

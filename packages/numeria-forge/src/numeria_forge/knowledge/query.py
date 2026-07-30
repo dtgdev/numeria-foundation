@@ -313,6 +313,50 @@ class KnowledgeQuery:
             if entity is not None
         )
 
+    def scenes_for_character(self, character_id: str) -> tuple[CanonEntity, ...]:
+        """Every Scene a Character canonically appears in, ordered by
+        canonical story order -- a Scene's own Book `book_number`
+        first, then the Scene's numeric id suffix as a stable
+        tiebreaker within one Book (v1.7.0 -- "Canon-Governed
+        Character-Scene Selection"). Reads the existing
+        `FEATURES_CHARACTER` relationship (Scene -> Character,
+        registered in the ontology since v0.19.0, and byte-for-byte
+        consistent with every real Scene's own `participants` field --
+        see `docs/architecture/CHARACTER_SCENE_SELECTION.md`) rather
+        than introducing a second, duplicate relationship type or
+        inferring participation from a Scene's name/summary/prompt --
+        exactly the "resolve participation through explicit Canon
+        relationships, never text inference" guarantee this method
+        exists to provide.
+
+        The one query both the Artwork Studio's Character-Artwork
+        Scene picker and `artwork.pipeline.generate_take()`'s own
+        enforcement call, so Studio, CLI, and any direct API caller
+        can never disagree about which Scenes a Character belongs to.
+
+        Returns an empty tuple if `character_id` is unknown or has no
+        `FEATURES_CHARACTER` relationship pointing at it -- an empty
+        result is a legitimate answer (a Character not yet placed in
+        any Scene), never an error.
+        """
+
+        scenes = self.related(
+            character_id, "FEATURES_CHARACTER", direction="incoming"
+        )
+
+        def _sort_key(scene: CanonEntity) -> tuple[int, int]:
+            book_id = self._pointer_id(scene.get("book"))
+            book = self.canon.entities.get(book_id) if book_id else None
+            book_number = book.get("book_number") if book is not None else None
+            book_number = book_number if isinstance(book_number, int) else 0
+
+            suffix = scene.id.rsplit("-", 1)[-1]
+            scene_number = int(suffix) if suffix.isdigit() else 0
+
+            return (book_number, scene_number)
+
+        return tuple(sorted(scenes, key=_sort_key))
+
     def traverse(
         self,
         start_id: str,

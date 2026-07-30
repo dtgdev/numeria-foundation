@@ -241,14 +241,59 @@ class ScenePlanningService:
             key=lambda option: option.name,
         )
 
-    def list_scene_plans(self, book_id: str | None = None) -> list[ScenePlanSummary]:
+    def list_scene_plans(
+        self, book_id: str | None = None, character_id: str | None = None
+    ) -> list[ScenePlanSummary]:
+        """v1.7.0 -- "Canon-Governed Character-Scene Selection" adds
+        `character_id`: when given, only ScenePlans whose linked Scene
+        the Character canonically appears in are returned. Resolved
+        through `KnowledgeQuery.scenes_for_character()` -- the exact
+        same Canon-graph traversal `GET /api/characters/{id}/scenes`
+        and `artwork.pipeline.generate_take()`'s own backend
+        enforcement both use -- never the ScenePlan's own convenience
+        `characters` field (which itself falls back to the linked
+        Scene's `participants`, a parallel expression of the same
+        fact). A ScenePlan with no linked Scene at all is excluded
+        once `character_id` is given: there is nothing for a Character
+        to canonically appear *in*."""
+
         canon = CanonLoader().load(_knowledge_root())
+
+        allowed_scene_ids: set[str] | None = None
+        if character_id:
+            from numeria_forge.knowledge.model import CanonicalKnowledgeModel
+            from numeria_forge.semantics.ontology import (
+                OntologyError,
+                RelationshipOntology,
+            )
+
+            try:
+                ontology = RelationshipOntology.load_from_knowledge_root(
+                    _knowledge_root()
+                )
+            except OntologyError:
+                ontology = RelationshipOntology(
+                    path=_knowledge_root() / "ontology" / "relationship-types.yaml",
+                    version="",
+                    status="",
+                    types={},
+                )
+
+            model = CanonicalKnowledgeModel.build(canon, ontology)
+            allowed_scene_ids = {
+                scene.id for scene in model.query.scenes_for_character(character_id)
+            }
 
         summaries: list[ScenePlanSummary] = []
         for entity in canon.by_type("ScenePlan"):
             entity_book_id = _pointer_id(entity.data.get("book"))
             if book_id and entity_book_id != book_id:
                 continue
+
+            if allowed_scene_ids is not None:
+                entity_scene_id = _pointer_id(entity.data.get("scene"))
+                if entity_scene_id not in allowed_scene_ids:
+                    continue
 
             summaries.append(
                 ScenePlanSummary(
