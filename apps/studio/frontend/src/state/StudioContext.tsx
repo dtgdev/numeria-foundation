@@ -113,6 +113,19 @@ interface StudioContextValue {
   activeProductionId: string | null;
   setActiveProductionId: (productionId: string | null) => void;
 
+  // v1.13.0 -- "Project Navigator & Workflow Continuity". Same
+  // localStorage-persisted "current context" shape as
+  // `activeProjectId`/`activeProductionId` above -- this is the
+  // Navigator's "where did the creator leave off" memory (spec:
+  // "Returning tomorrow, Automatically restores"). No hash routing
+  // (unlike `activeProjectId`) -- Book/Scene don't have dedicated
+  // deep-linkable URL shapes yet.
+  activeBookId: string | null;
+  setActiveBookId: (bookId: string | null) => void;
+
+  activeSceneId: string | null;
+  setActiveSceneId: (sceneId: string | null) => void;
+
   neighborData: EntityNeighbors | null;
   neighborsLoading: boolean;
   neighborsError: string;
@@ -322,6 +335,10 @@ export function StudioProvider({
     "numeria-studio.activeProjectId";
   const ACTIVE_PRODUCTION_STORAGE_KEY =
     "numeria-studio.activeProductionId";
+  const ACTIVE_BOOK_STORAGE_KEY =
+    "numeria-studio.activeBookId";
+  const ACTIVE_SCENE_STORAGE_KEY =
+    "numeria-studio.activeSceneId";
 
   const [
     activeWorkspaceId,
@@ -371,6 +388,33 @@ export function StudioProvider({
         window.localStorage.getItem(
           ACTIVE_PRODUCTION_STORAGE_KEY,
         ) || null
+      );
+    } catch {
+      return null;
+    }
+  });
+
+  // v1.13.0 -- "Project Navigator & Workflow Continuity".
+  const [
+    activeBookId,
+    setActiveBookIdState,
+  ] = useState<string | null>(() => {
+    try {
+      return (
+        window.localStorage.getItem(ACTIVE_BOOK_STORAGE_KEY) || null
+      );
+    } catch {
+      return null;
+    }
+  });
+
+  const [
+    activeSceneId,
+    setActiveSceneIdState,
+  ] = useState<string | null>(() => {
+    try {
+      return (
+        window.localStorage.getItem(ACTIVE_SCENE_STORAGE_KEY) || null
       );
     } catch {
       return null;
@@ -468,6 +512,42 @@ export function StudioProvider({
           window.localStorage.removeItem(
             ACTIVE_PRODUCTION_STORAGE_KEY,
           );
+        }
+      } catch {
+        // See setActiveWorkspaceId's comment above.
+      }
+    },
+    [],
+  );
+
+  // v1.13.0 -- "Project Navigator & Workflow Continuity". Same
+  // persistence shape as `setActiveProductionId` above.
+  const setActiveBookId = useCallback(
+    (bookId: string | null) => {
+      setActiveBookIdState(bookId);
+
+      try {
+        if (bookId) {
+          window.localStorage.setItem(ACTIVE_BOOK_STORAGE_KEY, bookId);
+        } else {
+          window.localStorage.removeItem(ACTIVE_BOOK_STORAGE_KEY);
+        }
+      } catch {
+        // See setActiveWorkspaceId's comment above.
+      }
+    },
+    [],
+  );
+
+  const setActiveSceneId = useCallback(
+    (sceneId: string | null) => {
+      setActiveSceneIdState(sceneId);
+
+      try {
+        if (sceneId) {
+          window.localStorage.setItem(ACTIVE_SCENE_STORAGE_KEY, sceneId);
+        } else {
+          window.localStorage.removeItem(ACTIVE_SCENE_STORAGE_KEY);
         }
       } catch {
         // See setActiveWorkspaceId's comment above.
@@ -680,6 +760,10 @@ export function StudioProvider({
       setActiveProjectId,
       activeProductionId,
       setActiveProductionId,
+      activeBookId,
+      setActiveBookId,
+      activeSceneId,
+      setActiveSceneId,
 
       neighborData,
       neighborsLoading,
@@ -716,6 +800,10 @@ export function StudioProvider({
       setActiveProjectId,
       activeProductionId,
       setActiveProductionId,
+      activeBookId,
+      setActiveBookId,
+      activeSceneId,
+      setActiveSceneId,
       neighborData,
       neighborsLoading,
       neighborsError,

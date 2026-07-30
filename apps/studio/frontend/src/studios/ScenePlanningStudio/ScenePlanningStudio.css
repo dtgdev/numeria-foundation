@@ -254,3 +254,81 @@
   font-size: var(--numeria-font-size-sm);
   color: var(--numeria-text-primary);
 }
+
+/* v1.13.0 -- "Project Navigator & Workflow Continuity". Scene
+   Workspace card: Artwork/Voice/Animation/Book status in one place,
+   Previous/Next Scene navigation, "Used By" production dependencies. */
+
+.scene-planning-workspace-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  margin-bottom: var(--numeria-space-3);
+}
+
+.scene-planning-workspace-nav-label {
+  flex: 1;
+  text-align: center;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+}
+
+.scene-planning-workspace-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--numeria-space-2);
+}
+
+.scene-planning-workspace-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--numeria-space-1);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.scene-planning-workspace-status:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.scene-planning-workspace-status span:first-child {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scene-planning-workspace-usedby {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-3);
+}
+
+.scene-planning-workspace-usedby-label {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scene-planning-workspace-usedby-chip {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill, 999px);
+  background: var(--numeria-surface-soft, var(--numeria-background));
+  padding: 2px var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+}
+
+.scene-planning-workspace-usedby-chip:hover {
+  border-color: var(--numeria-border-strong);
+}

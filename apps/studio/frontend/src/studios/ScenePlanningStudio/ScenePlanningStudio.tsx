@@ -37,6 +37,11 @@ import {
   type BibleResolvedField,
   type BibleUsageItem,
 } from "../../components/bible";
+import { useStudio } from "../../hooks";
+import { resolveSceneWorkspace } from "../../shared/navigator/navigatorProfile";
+import type { SceneWorkspaceView } from "../../shared/navigator/navigatorProfile";
+import type { StageState } from "../DashboardStudio/dashboardProfile";
+import type { StudioSection } from "../../app/StudioRegistry";
 
 //  This Foundation's own governed vocabularies for `required_outputs`
 //  and `transition` (`REQUIRED_OUTPUT_KINDS`/`TRANSITION_KINDS` in
@@ -78,6 +83,23 @@ function fieldsFromDetail(detail: ScenePlanDetail): ScenePlanGovernedFields {
     concepts: [...detail.fields.concepts],
     required_outputs: [...detail.fields.required_outputs],
   };
+}
+
+function workspaceStateTone(state: StageState): BadgeTone {
+  switch (state) {
+    case "ready":
+    case "published":
+      return "success";
+    case "in_progress":
+      return "brand";
+    case "needs_review":
+      return "warning";
+    case "blocked":
+      return "danger";
+    case "not_started":
+    default:
+      return "neutral";
+  }
 }
 
 function usageStatusTone(item: { approval_status: string; published: boolean }): BadgeTone {
@@ -354,6 +376,52 @@ export function ScenePlanningStudio() {
   }));
 
   const timelineEntries = timeline?.entries ?? null;
+
+  // v1.13.0 -- "Project Navigator & Workflow Continuity". Scene
+  // Workspace: Artwork/Voice/Animation/Book status + "Used By"
+  // dependencies for the Scene this ScenePlan resolves to, reusing
+  // `navigatorProfile.resolveSceneWorkspace()` (same helper the
+  // Dashboard's NavigatorPanel uses) so status glyphs stay identical
+  // across Studios. Previous/Next Scene navigation reuses this
+  // Studio's own already-fetched `timeline.entries` (ordered by
+  // ScenePlan sequence) rather than the Book's page order, since
+  // that's the ordering this Studio's own list/timeline already
+  // shows the creator.
+  const { entities, setActiveBookId, setActiveSceneId, setActiveSection, selectEntity } = useStudio();
+
+  const resolvedSceneId = detail?.resolved?.scene_id ?? null;
+
+  const sceneWorkspace: SceneWorkspaceView | null = useMemo(
+    () => (resolvedSceneId ? resolveSceneWorkspace(entities, resolvedSceneId) : null),
+    [entities, resolvedSceneId],
+  );
+
+  // Plants the shared activeBookId/activeSceneId context (StudioContext,
+  // v1.13.0) whenever a resolvable Scene is in view, so the global
+  // ContextBanner and any Studio opened next already knows "where" the
+  // creator is -- spec's "Remove Manual Context Switching."
+  useEffect(() => {
+    if (resolvedSceneId && sceneWorkspace?.bookId) {
+      setActiveBookId(sceneWorkspace.bookId);
+      setActiveSceneId(resolvedSceneId);
+    }
+  }, [resolvedSceneId, sceneWorkspace?.bookId, setActiveBookId, setActiveSceneId]);
+
+  const currentTimelineIndex = timelineEntries
+    ? timelineEntries.findIndex((entry) => entry.scene_plan_id === selectedId)
+    : -1;
+  const previousTimelineEntry =
+    timelineEntries && currentTimelineIndex > 0 ? timelineEntries[currentTimelineIndex - 1] : null;
+  const nextTimelineEntry =
+    timelineEntries && currentTimelineIndex >= 0 && currentTimelineIndex < timelineEntries.length - 1
+      ? timelineEntries[currentTimelineIndex + 1]
+      : null;
+
+  function openWorkspaceSection(section: StudioSection | null, entityId: string | null) {
+    if (!section) return;
+    if (entityId) selectEntity(entityId);
+    setActiveSection(section);
+  }
 
   return (
     <div className="scene-planning-studio">
@@ -692,6 +760,104 @@ export function ScenePlanningStudio() {
           <section className="scene-planning-inspector">
             {!creating && detail && (
               <>
+                {sceneWorkspace && (
+                  <Card title="Scene Workspace" padding="medium" className="scene-planning-workspace-card">
+                    <div className="scene-planning-workspace-nav">
+                      <Button
+                        variant="secondary"
+                        disabled={!previousTimelineEntry}
+                        onClick={() => {
+                          if (previousTimelineEntry) {
+                            setCreating(false);
+                            setSelectedId(previousTimelineEntry.scene_plan_id);
+                          }
+                        }}
+                      >
+                        &larr; Previous Scene
+                      </Button>
+                      <span className="scene-planning-workspace-nav-label">
+                        {sceneWorkspace.bookTitle
+                          ? `${sceneWorkspace.bookTitle}${
+                              sceneWorkspace.pageNumber ? ` -- Page ${sceneWorkspace.pageNumber}` : ""
+                            }`
+                          : sceneWorkspace.sceneName}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        disabled={!nextTimelineEntry}
+                        onClick={() => {
+                          if (nextTimelineEntry) {
+                            setCreating(false);
+                            setSelectedId(nextTimelineEntry.scene_plan_id);
+                          }
+                        }}
+                      >
+                        Next Scene &rarr;
+                      </Button>
+                    </div>
+
+                    <div className="scene-planning-workspace-status-grid">
+                      <button
+                        type="button"
+                        className="scene-planning-workspace-status"
+                        onClick={() => openWorkspaceSection("artwork", resolvedSceneId)}
+                      >
+                        <span>Artwork</span>
+                        <Badge tone={workspaceStateTone(sceneWorkspace.artworkState)}>
+                          {sceneWorkspace.artworkDetail}
+                        </Badge>
+                      </button>
+                      <button
+                        type="button"
+                        className="scene-planning-workspace-status"
+                        onClick={() => openWorkspaceSection("artwork", resolvedSceneId)}
+                      >
+                        <span>Voice</span>
+                        <Badge tone={workspaceStateTone(sceneWorkspace.voiceState)}>
+                          {sceneWorkspace.voiceDetail}
+                        </Badge>
+                      </button>
+                      <button
+                        type="button"
+                        className="scene-planning-workspace-status"
+                        onClick={() => openWorkspaceSection("animation", resolvedSceneId)}
+                      >
+                        <span>Animation</span>
+                        <Badge tone={workspaceStateTone(sceneWorkspace.animationState)}>
+                          {sceneWorkspace.animationDetail}
+                        </Badge>
+                      </button>
+                      {sceneWorkspace.bookId && (
+                        <button
+                          type="button"
+                          className="scene-planning-workspace-status"
+                          onClick={() => openWorkspaceSection("books", sceneWorkspace.bookId)}
+                        >
+                          <span>Book</span>
+                          <Badge tone="neutral">
+                            {sceneWorkspace.pageNumber ? `Page ${sceneWorkspace.pageNumber}` : "Not placed"}
+                          </Badge>
+                        </button>
+                      )}
+                    </div>
+
+                    {sceneWorkspace.usedBy.length > 0 && (
+                      <div className="scene-planning-workspace-usedby">
+                        <span className="scene-planning-workspace-usedby-label">Used by</span>
+                        {sceneWorkspace.usedBy.map((dep, index) => (
+                          <button
+                            key={`${dep.section ?? "x"}-${dep.entityId ?? index}`}
+                            type="button"
+                            className="scene-planning-workspace-usedby-chip"
+                            onClick={() => openWorkspaceSection(dep.section, dep.entityId)}
+                          >
+                            {dep.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                )}
                 <BibleResolvedSpecificationPanel
                   fields={resolvedFields}
                   resolutionError={detail.resolution_error}

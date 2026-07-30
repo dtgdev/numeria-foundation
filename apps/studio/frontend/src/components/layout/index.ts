@@ -17,3 +17,6 @@ export { default as WorkspaceProjectSelector } from
 
 export { default as AccountControl } from
   "./AccountControl/AccountControl";
+
+export { default as ContextBanner } from
+  "./ContextBanner/ContextBanner";

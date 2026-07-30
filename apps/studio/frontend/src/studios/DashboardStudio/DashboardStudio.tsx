@@ -8,6 +8,9 @@ import type { DashboardHealth } from "../../api/dashboard";
 import { getProductionPlan, getProductionStatus } from "../../api/productionStudio";
 import type { ProductionPlan, ProductionStatus } from "../../api/productionStudio";
 import { resolveBooks } from "../BookStudio/bookProfile";
+import { buildBookTimeline, resolveSmartContinue } from "../../shared/navigator/navigatorProfile";
+import type { SceneTimelineNode, TimelineNode } from "../../shared/navigator/navigatorProfile";
+import NavigatorPanel from "../../shared/navigator/NavigatorPanel";
 import { mediaUrl } from "../../api/media";
 import {
   buildCharacterCarousel,
@@ -117,8 +120,16 @@ function healthTone(score: number, criticalCount: number): BadgeTone {
 }
 
 export default function DashboardStudio() {
-  const { entities, activeProductionId, setActiveProductionId, setActiveSection, selectEntity } =
-    useStudio();
+  const {
+    entities,
+    activeProductionId,
+    setActiveProductionId,
+    setActiveSection,
+    selectEntity,
+    activeSceneId,
+    setActiveBookId,
+    setActiveSceneId,
+  } = useStudio();
   const { user } = useAuth();
 
   const [status, setStatus] = useState<ProductionStatus | null>(null);
@@ -217,7 +228,20 @@ export default function DashboardStudio() {
     () => resolveHeroArtwork(activeBookEntity, entities),
     [activeBookEntity, entities],
   );
-  const topAction = nextActions[0] ?? null;
+  // v1.13.0 -- "Project Navigator & Workflow Continuity". Upgrades the
+  // old stage-only "Continue Production" CTA with a *specific* target
+  // ("Continue -> Scene 4 -> Generate Illustration") via
+  // navigatorProfile.resolveSmartContinue(), built on this Book's own
+  // Scene timeline (buildBookTimeline) -- same rankNextActions() top pick
+  // as before, just with a named destination.
+  const bookTimeline = useMemo(
+    () => (activeBook ? buildBookTimeline(entities, activeBook.id) : null),
+    [entities, activeBook],
+  );
+  const smartContinue = useMemo(
+    () => resolveSmartContinue(entities, plan, bookTimeline),
+    [entities, plan, bookTimeline],
+  );
 
   // v1.12.0 -- "Creative Dashboard Experience". Every value below is
   // still derived purely from `entities` (already loaded) or the
@@ -251,6 +275,27 @@ export default function DashboardStudio() {
       setActiveSection(section);
     },
     [activeProduction, selectEntity, setActiveProductionId, setActiveSection],
+  );
+
+  // v1.13.0 -- NavigatorPanel row handlers. Every row also plants the
+  // shared `activeBookId`/`activeSceneId` context (StudioContext,
+  // v1.13.0) so the global ContextBanner and any Studio opened next
+  // already knows "where" the creator just came from.
+  const handleNavigatorOpenScene = useCallback(
+    (scene: SceneTimelineNode) => {
+      if (activeBook) setActiveBookId(activeBook.id);
+      if (scene.sceneId) setActiveSceneId(scene.sceneId);
+      openSection(scene.section, scene.entityId);
+    },
+    [activeBook, openSection, setActiveBookId, setActiveSceneId],
+  );
+
+  const handleNavigatorOpenNode = useCallback(
+    (node: TimelineNode) => {
+      if (activeBook) setActiveBookId(activeBook.id);
+      openSection(node.section, node.entityId);
+    },
+    [activeBook, openSection, setActiveBookId],
   );
 
   const hasAnyContent =
@@ -384,21 +429,31 @@ export default function DashboardStudio() {
              Studio's landing view, and is removed (not just left
              looking inert) when there's nowhere meaningful to go
              (feedback item 3). */}
-          {topAction ? (
+          {smartContinue ? (
             <button
               type="button"
               className="dashboard-primary-action"
-              onClick={() => openSection(resolveActionSection(topAction))}
+              onClick={() => {
+                if (activeBook) setActiveBookId(activeBook.id);
+                const targetEntity = smartContinue.entityId
+                  ? entities.find((e) => e.id === smartContinue.entityId)
+                  : null;
+                if (targetEntity?.type === "Scene") setActiveSceneId(targetEntity.id);
+                openSection(smartContinue.section, smartContinue.entityId);
+              }}
             >
-              Continue Production
-              <span className="dashboard-primary-action-detail">{topAction.label}</span>
+              Continue &rarr; {smartContinue.target}
+              <span className="dashboard-primary-action-detail">{smartContinue.action}</span>
             </button>
           ) : (
             activeBook && (
               <button
                 type="button"
                 className="dashboard-primary-action"
-                onClick={() => openSection("production")}
+                onClick={() => {
+                  setActiveBookId(activeBook.id);
+                  openSection("production");
+                }}
               >
                 Continue Production
               </button>
@@ -408,7 +463,10 @@ export default function DashboardStudio() {
             <button
               type="button"
               className="dashboard-secondary-action"
-              onClick={() => openSection("books", activeBook.id)}
+              onClick={() => {
+                setActiveBookId(activeBook.id);
+                openSection("books", activeBook.id);
+              }}
             >
               Open Book
             </button>
@@ -422,6 +480,19 @@ export default function DashboardStudio() {
           </button>
         </div>
       </header>
+
+      {/* Project Navigator (v1.13.0) -- the spec's Book -> Scenes ->
+         Animation -> Short Video tree, every row clickable. Rendered
+         only once a Book timeline resolves (needs at least one real
+         Book). */}
+      {bookTimeline && (
+        <NavigatorPanel
+          timeline={bookTimeline}
+          activeSceneId={activeSceneId}
+          onOpenScene={handleNavigatorOpenScene}
+          onOpenNode={handleNavigatorOpenNode}
+        />
+      )}
 
       {/* 15. Celebration Moment (v1.12.0) -- shown whenever the
          active Book crosses 100% Book Production; CSS-only, no
@@ -619,7 +690,7 @@ export default function DashboardStudio() {
                     key={action.id}
                     type="button"
                     className="dashboard-action-card"
-                    onClick={() => openSection("production")}
+                    onClick={() => openSection(resolveActionSection(action))}
                   >
                     <strong>{action.label}</strong>
                     <span>{action.reason}</span>

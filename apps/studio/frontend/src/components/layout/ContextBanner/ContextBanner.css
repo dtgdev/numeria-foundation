@@ -1,0 +1,66 @@
+/* v1.13.0 -- "Project Navigator & Workflow Continuity". A slim,
+   always-mounted strip between the shell header and the canvas --
+   deliberately lighter-weight than the header itself (no border,
+   small type) so it reads as a persistent trail, not a second
+   toolbar. */
+
+.context-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: 6px var(--numeria-space-5);
+  background: var(--numeria-surface-soft, var(--numeria-background));
+  border-bottom: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.context-banner-label {
+  font-weight: var(--numeria-font-weight-semibold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+  margin-right: 2px;
+}
+
+.context-banner-crumb {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  border-radius: var(--numeria-radius-sm, 4px);
+  color: var(--numeria-canon-blue);
+  font: inherit;
+  font-weight: var(--numeria-font-weight-semibold);
+  cursor: pointer;
+}
+
+.context-banner-crumb:hover {
+  background: var(--numeria-surface-selected);
+}
+
+.context-banner-sep {
+  color: var(--numeria-text-muted);
+}
+
+.context-banner-clear {
+  border: 0;
+  background: none;
+  color: var(--numeria-text-muted);
+  font: inherit;
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.context-banner-clear:hover {
+  color: var(--numeria-text-primary);
+}
+
+.context-banner-picker {
+  border: 1px solid var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xs);
+  padding: 3px 8px;
+  cursor: pointer;
+}

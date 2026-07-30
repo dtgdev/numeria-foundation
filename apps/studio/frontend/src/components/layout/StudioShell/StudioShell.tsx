@@ -15,6 +15,8 @@ import type {
 
 import { getStudio } from "../../../app/StudioRegistry";
 
+import ContextBanner from "../ContextBanner/ContextBanner";
+
 import "./StudioShell.css";
 
 /** v1.10.1 -- "Dashboard Accuracy and Visual Polish". The shell
@@ -118,6 +120,8 @@ export default function StudioShell({
             {accountControl}
           </div>
         </header>
+
+        <ContextBanner />
 
         <main className="genesis-canvas">
           {children}
