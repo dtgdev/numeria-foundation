@@ -283,3 +283,144 @@ scenario.
   `computeJourneyCompletion`, and the stage-vs-action reconciliation
   (synthetic Animation/music scenario) all verified against real or
   realistic data.
+
+## v1.12.0 -- "Creative Dashboard Experience"
+
+### Version-number note
+
+The spec that drove this release was titled "v1.11.0 -- Creative Dashboard
+Experience," but `v1.11.0` had already been used earlier in this project
+for an unrelated release (the Scene Illustration Storytelling Pass to
+`ArtworkGenerationPanel`). This release ships the Creative Dashboard
+Experience spec's content under **v1.12.0** instead, to avoid a version
+collision. No functional content was changed because of the renumbering.
+
+### Why
+
+The v1.10.0/v1.10.1 Dashboard answered "what am I building / how far
+along / what's next" but still looked and read like a production status
+board -- correct, but plain. The spec asked for a "Creative Operating
+System" feel (closer to a creative tool's home screen than a Jira board):
+a cinematic hero, creative/character spotlights, richer visual sections
+(readiness bars instead of bare percentages, a real artwork gallery, a
+character carousel), and a small amount of delight (a completion
+celebration banner). This release adds those on top of the accurate,
+real-data foundation v1.10.0/v1.10.1 already built -- no scoring or
+status-computation logic changed.
+
+### What shipped
+
+All of the following are pure, real-data-derived additions to
+`dashboardProfile.ts` (extended from ~617 to ~1067 lines) and new
+JSX/CSS in `DashboardStudio.tsx`/`.css`. Same "no new endpoint, the graph
+already has it" pattern as every prior dashboard release -- everything
+below reads from the `entities` array `useStudio()` already loads, plus
+the existing Production Studio `status`/`plan` responses.
+
+- **Cinematic Hero Banner** -- the hero's background is now the most
+  recently published scene illustration (falling back through published
+  Artwork/Character art), rendered full-bleed behind a dark gradient
+  scrim, with large white type over it. When no published art exists
+  anywhere yet, the hero falls back to the plain surface card it always
+  had (rather than compositing over nothing).
+- **Creative Spotlight** -- `resolveCreativeSpotlight()` picks the scene
+  most likely to be "what the creator is working on right now" (the most
+  recent scene with a draft-but-unpublished take, falling back to the
+  most recently published scene), and surfaces its thumbnail, educational
+  goal (reusing `resolveSceneCreativeContext` from v1.11.0's
+  `sceneStoryProfile.ts`), and character list with a "Continue Scene"
+  action.
+- **Character Spotlight ("Character of the Day")** --
+  `resolveCharacterSpotlight()` picks a character deterministically from
+  a day-number seed (so it's stable within a day, rotates daily, and
+  needs no persistence), and shows real relationship/scene-appearance
+  counts plus a portrait when one exists.
+- **Production Readiness bars** -- `resolveProductionReadinessBars()`
+  renders the Book/Animation/Short-Video stages of the same reconciled
+  Production Journey (v1.10.1) as filled progress bars instead of only a
+  status badge, so "70% there, blocked on X" is visible at a glance.
+- **Upcoming Milestones** -- `buildUpcomingMilestones()` lists the
+  Production Plan's `available_actions` (the next concrete, unblocked
+  steps) as a milestone list. No fabricated ETA/date is shown -- the spec
+  asked for one, but nothing in the Canon or Production models tracks a
+  target date for an action, so inventing one would be presenting a guess
+  as data. This is a deliberate scope cut, not an oversight.
+- **Universe Statistics** -- `buildUniverseStatistics()` renders 8
+  clickable count tiles (Characters, Stories, Scenes, Books,
+  Illustrations, Voice Lines, Animations, Shorts), each routing to its
+  Studio. "Stories" aliases to the Book count, since this Foundation has
+  no separate Story entity type -- a Book *is* its story container.
+- **Recent Artwork gallery** -- `buildRecentArtworkGallery()` renders the
+  12 most recently requested `ArtworkTake`s as a thumbnail grid with a
+  status badge (Published/Approved/Rejected/Draft).
+- **Character Carousel** -- `buildCharacterCarousel()` renders every
+  Character as a horizontally-scrolling portrait row (falling back to an
+  initial-letter placeholder when no published take exists yet).
+- **Educational Progress** -- `buildEducationalProgress()` shows real
+  Concept/Lesson/Activity/Assessment counts. The spec's "per-concept
+  coverage status" sub-detail was not built -- the Concept Canon doesn't
+  track a coverage/mastery field, so this stayed at the aggregate-count
+  level truthfully representable from real data.
+- **Creative Insights** -- `buildCreativeInsights()` is explicitly
+  rule-based, not AI-generated (the spec's "AI-powered" framing is
+  presentational only): top-2 characters by scene-appearance count,
+  books that are 100% ready for publishing. Framed as recommendations
+  ("Delta appears in 18 scenes") rather than diagnostics, capped to 6.
+- **Celebration Moments** -- a small CSS-only banner (no external
+  confetti library) that appears when a Book reaches 100% completion.
+  Respects `prefers-reduced-motion`.
+- **Production Journey polish** -- the `in_progress`/blue stage glyph now
+  has a subtle pulse animation (also respecting `prefers-reduced-motion`).
+- **Empty state polish** -- the "Welcome to Numeria" first-run card now
+  sits on the same soft radial-gradient wash used behind the rest of the
+  dashboard, per the spec's "never show an empty white card" rule,
+  instead of a flat white surface.
+
+### Explicitly deferred (with rationale)
+
+The spec's 25 sections included several that would require substantial
+new architecture with no real content to back them yet in this
+Foundation. These were deliberately scoped out rather than shipped as
+shallow/fake versions:
+
+- **Universe Map** (interactive/zoomable world view) and **Story Map**
+  (visual scene-to-scene graph) -- both are net-new visualization
+  components with real design effort; v0.72.0's existing Story
+  Visualization (Timeline/Graph/Play in Story Studio) already covers the
+  graph use case reasonably well, so duplicating a lighter version on the
+  dashboard wasn't judged worth the cost yet.
+- **AI Creative Assistant chat panel** -- the spec itself frames this as
+  "future-ready," not required for this pass; a real chat panel needs a
+  backend conversational endpoint this release doesn't have reason to
+  build yet.
+- **Production Calendar** -- no Canon or Production data currently
+  carries scheduled/target dates (see the Milestones ETA note above);
+  a calendar view has nothing real to plot.
+- **Creator Journal** (free-text notes) -- needs new persistence (a
+  write-capable notes store) that doesn't exist; out of scope for a
+  read-mostly dashboard pass.
+- **Full accessibility/performance instrumentation** (spec sections 24
+  and 25) -- reduced-motion is honored for the two new animations added
+  here (journey pulse, celebration banner); a full audit (keyboard nav
+  sweep, high-contrast mode, lazy-loading/virtualization budget testing)
+  was not run as part of this pass.
+
+### Verification
+
+- `npx tsc -b --force` across the whole frontend project -- clean, zero
+  errors, both after the `dashboardProfile.ts` helper additions and again
+  after the final `DashboardStudio.tsx` JSX wiring.
+- Real-data smoke check: `dashboardProfile.ts` (plus its
+  `sceneStoryProfile.ts` dependency) transpiled standalone and exercised
+  via `node` against a real entity snapshot built by parsing every
+  `knowledge/**/entity.yaml` file directly (1,169 entities). Confirmed
+  against the live repository: `buildUniverseStatistics` returns the
+  real counts (19 characters, 4 books/stories, 18 scenes, 12 published
+  illustrations, 25 voice lines, 2 animations, 1 short); `buildEducationalProgress`
+  returns 89 concepts/4 lessons/1 activity/1 assessment;
+  `resolveCreativeSpotlight` and `resolveCharacterSpotlight` both resolve
+  to real, currently-existing scenes/characters with correct thumbnail
+  take IDs; `buildCreativeInsights` produces real sentences ("Delta
+  appears in 18 scenes," "The Adventures of Detective Derivative is fully
+  composed and ready for publishing") from the live graph, not
+  placeholders.

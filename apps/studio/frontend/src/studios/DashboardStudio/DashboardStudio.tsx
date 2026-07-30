@@ -10,15 +10,24 @@ import type { ProductionPlan, ProductionStatus } from "../../api/productionStudi
 import { resolveBooks } from "../BookStudio/bookProfile";
 import { mediaUrl } from "../../api/media";
 import {
+  buildCharacterCarousel,
+  buildCreativeInsights,
   buildCurrentProductions,
+  buildEducationalProgress,
   buildProductionJourney,
   buildRecentActivity,
+  buildRecentArtworkGallery,
+  buildUniverseStatistics,
+  buildUpcomingMilestones,
   computeJourneyCompletion,
   rankNextActions,
   relativeDay,
   resolveActionSection,
   resolveBookCompletion,
+  resolveCharacterSpotlight,
+  resolveCreativeSpotlight,
   resolveHeroArtwork,
+  resolveProductionReadinessBars,
 } from "./dashboardProfile";
 import type { JourneyStage, StageState } from "./dashboardProfile";
 import type { StudioSection } from "../../app/StudioRegistry";
@@ -210,6 +219,30 @@ export default function DashboardStudio() {
   );
   const topAction = nextActions[0] ?? null;
 
+  // v1.12.0 -- "Creative Dashboard Experience". Every value below is
+  // still derived purely from `entities` (already loaded) or the
+  // `plan`/`journey` this page already computed -- no new backend
+  // endpoint, same discipline as v1.10.0/v1.10.1.
+  const creativeSpotlight = useMemo(() => resolveCreativeSpotlight(entities), [entities]);
+
+  // Deterministic "Character of the Day" -- seeded off the calendar
+  // day so the pick is stable for the whole day rather than
+  // reshuffling on every render/refresh.
+  const daySeed = useMemo(() => Math.floor(Date.now() / 86_400_000), []);
+  const characterSpotlight = useMemo(
+    () => resolveCharacterSpotlight(entities, daySeed),
+    [entities, daySeed],
+  );
+
+  const readinessBars = useMemo(() => resolveProductionReadinessBars(journey), [journey]);
+  const milestones = useMemo(() => buildUpcomingMilestones(plan), [plan]);
+  const universeStats = useMemo(() => buildUniverseStatistics(entities), [entities]);
+  const artworkGallery = useMemo(() => buildRecentArtworkGallery(entities), [entities]);
+  const characterCarousel = useMemo(() => buildCharacterCarousel(entities), [entities]);
+  const educationalProgress = useMemo(() => buildEducationalProgress(entities), [entities]);
+  const creativeInsights = useMemo(() => buildCreativeInsights(entities), [entities]);
+  const showCelebration = bookPercent === 100;
+
   const openSection = useCallback(
     (section: StudioSection | null, entityId?: string | null) => {
       if (!section) return;
@@ -272,18 +305,22 @@ export default function DashboardStudio() {
 
   return (
     <main className="dashboard-studio">
-      {/* 1. Hero Section */}
-      <header className="dashboard-hero">
-        {heroArtwork && (
-          <div className="dashboard-hero-art">
-            <img
-              key={heroArtwork.takeId}
-              src={mediaUrl("artwork-take", heroArtwork.takeId)}
-              alt={heroArtwork.sceneName}
-            />
-            <span className="dashboard-hero-art-caption">Latest Published Illustration</span>
-          </div>
-        )}
+      {/* 1. Cinematic Hero Banner (v1.12.0) -- the latest published
+         scene illustration (or, failing that, any published artwork
+         at all) fills the whole hero as a background image behind a
+         dark gradient, per the spec's "never show an empty white
+         card" rule; only when the universe has no published art
+         anywhere yet does the hero fall back to the plain surface
+         it always had. */}
+      <header
+        className={`dashboard-hero ${heroArtwork ? "dashboard-hero-cinematic" : ""}`}
+        style={
+          heroArtwork
+            ? { backgroundImage: `url(${mediaUrl("artwork-take", heroArtwork.takeId)})` }
+            : undefined
+        }
+      >
+        {heroArtwork && <div className="dashboard-hero-scrim" aria-hidden="true" />}
 
         <div className="dashboard-hero-copy">
           <span className="dashboard-eyebrow">
@@ -293,6 +330,12 @@ export default function DashboardStudio() {
           <h1>{activeBook?.title ?? "Your first universe"}</h1>
 
           {activeBook?.series && <p className="dashboard-hero-series">{activeBook.series}</p>}
+
+          {heroArtwork && (
+            <p className="dashboard-hero-art-caption">
+              Latest Published Illustration -- {heroArtwork.sceneName}
+            </p>
+          )}
 
           {/* v1.10.1 -- Book Production vs. Full Production, split
              (feedback item 2): a 100%-composed Book can still sit
@@ -380,6 +423,23 @@ export default function DashboardStudio() {
         </div>
       </header>
 
+      {/* 15. Celebration Moment (v1.12.0) -- shown whenever the
+         active Book crosses 100% Book Production; CSS-only, no
+         confetti library, deliberately restrained per the spec's own
+         "small confetti, not excessive." */}
+      {showCelebration && activeBook && (
+        <section className="dashboard-celebration">
+          <span className="dashboard-celebration-emoji" aria-hidden="true">🎉</span>
+          <div>
+            <strong>Book Complete!</strong>
+            <p>{activeBook.title} is fully composed and ready for publication.</p>
+          </div>
+          <button type="button" onClick={() => openSection("animation")}>
+            Continue to Animation
+          </button>
+        </section>
+      )}
+
       {/* 2. Production Journey */}
       <section className="dashboard-section">
         <div className="dashboard-section-heading">
@@ -416,6 +476,84 @@ export default function DashboardStudio() {
           ))}
         </ol>
       </section>
+
+      {/* 2. Creative Spotlight + 3. Character Spotlight (v1.12.0) */}
+      <div className="dashboard-spotlight-row">
+        {creativeSpotlight && (
+          <section className="dashboard-section dashboard-spotlight-card">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-eyebrow">Creative Spotlight</span>
+                <h2>{creativeSpotlight.sceneName}</h2>
+              </div>
+            </div>
+
+            <div className="dashboard-spotlight-body">
+              {creativeSpotlight.thumbnailTakeId && (
+                <img
+                  className="dashboard-spotlight-thumb"
+                  key={creativeSpotlight.thumbnailTakeId}
+                  src={mediaUrl("artwork-take", creativeSpotlight.thumbnailTakeId)}
+                  alt={creativeSpotlight.sceneName}
+                />
+              )}
+              <div className="dashboard-spotlight-meta">
+                {creativeSpotlight.educationalGoal && (
+                  <p className="dashboard-spotlight-goal">{creativeSpotlight.educationalGoal}</p>
+                )}
+                {creativeSpotlight.characterNames.length > 0 && (
+                  <p className="dashboard-muted">
+                    {creativeSpotlight.characterNames.join(" & ")}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="dashboard-secondary-action"
+                  onClick={() => openSection("artwork", creativeSpotlight.sceneArtworkId)}
+                >
+                  Continue Scene
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {characterSpotlight && (
+          <section className="dashboard-section dashboard-spotlight-card">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-eyebrow">Character of the Day</span>
+                <h2>{characterSpotlight.characterName}</h2>
+              </div>
+            </div>
+
+            <div className="dashboard-spotlight-body">
+              {characterSpotlight.portraitTakeId && (
+                <img
+                  className="dashboard-spotlight-thumb dashboard-spotlight-portrait"
+                  key={characterSpotlight.portraitTakeId}
+                  src={mediaUrl("artwork-take", characterSpotlight.portraitTakeId)}
+                  alt={characterSpotlight.characterName}
+                />
+              )}
+              <div className="dashboard-spotlight-meta">
+                <p className="dashboard-muted">
+                  {characterSpotlight.relationshipCount} Relationships &middot;{" "}
+                  {characterSpotlight.appearanceCount} Appearances &middot;{" "}
+                  {characterSpotlight.sceneCount} Scenes
+                </p>
+                <button
+                  type="button"
+                  className="dashboard-secondary-action"
+                  onClick={() => openSection("characters", characterSpotlight.characterId)}
+                >
+                  View Character
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
 
       <div className="dashboard-columns">
         <div className="dashboard-column">
@@ -491,6 +629,59 @@ export default function DashboardStudio() {
               </div>
             )}
           </section>
+
+          {/* 6. Upcoming Milestones (v1.12.0) */}
+          <section className="dashboard-section">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-eyebrow">Upcoming</span>
+                <h2>Upcoming Milestones</h2>
+              </div>
+            </div>
+
+            {milestones.length === 0 ? (
+              <p className="dashboard-muted">Nothing queued right now.</p>
+            ) : (
+              <ul className="dashboard-milestone-list">
+                {milestones.map((milestone) => (
+                  <li key={milestone.id}>
+                    <span className="dashboard-milestone-dot" aria-hidden="true" />
+                    <div>
+                      <strong>{milestone.label}</strong>
+                      <span>{milestone.reason}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 7. Production Readiness (v1.12.0) */}
+          {readinessBars.length > 0 && (
+            <section className="dashboard-section">
+              <div className="dashboard-section-heading">
+                <div>
+                  <span className="dashboard-eyebrow">Readiness</span>
+                  <h2>Production Readiness</h2>
+                </div>
+              </div>
+
+              <div className="dashboard-readiness-list">
+                {readinessBars.map((bar) => (
+                  <div key={bar.key} className="dashboard-readiness-row">
+                    <span className="dashboard-readiness-label">{bar.label}</span>
+                    <div className="dashboard-readiness-bar">
+                      <div
+                        className={`dashboard-readiness-fill tone-${bar.tone}`}
+                        style={{ width: `${bar.percent}%` }}
+                      />
+                    </div>
+                    <span className="dashboard-readiness-detail">{bar.detail}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <div className="dashboard-column">
@@ -579,9 +770,20 @@ export default function DashboardStudio() {
                       disabled={!entry.section}
                       onClick={() => openSection(entry.section, entry.entityId)}
                     >
-                      <span className="dashboard-activity-day">{relativeDay(entry.when)}</span>
+                      {entry.thumbnailTakeId ? (
+                        <img
+                          className="dashboard-activity-thumb"
+                          src={mediaUrl("artwork-take", entry.thumbnailTakeId)}
+                          alt=""
+                        />
+                      ) : (
+                        <span className="dashboard-activity-day">{relativeDay(entry.when)}</span>
+                      )}
                       <strong>{entry.title}</strong>
-                      <span>{entry.detail}</span>
+                      <span>
+                        {entry.detail}
+                        {entry.thumbnailTakeId && ` -- ${relativeDay(entry.when)}`}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -590,6 +792,147 @@ export default function DashboardStudio() {
           </section>
         </div>
       </div>
+
+      {/* Universe Statistics (v1.12.0) */}
+      {universeStats.length > 0 && (
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <span className="dashboard-eyebrow">Universe</span>
+              <h2>Universe Statistics</h2>
+            </div>
+          </div>
+
+          <div className="dashboard-stat-tiles">
+            {universeStats.map((tile) => (
+              <button
+                key={tile.key}
+                type="button"
+                className="dashboard-stat-tile"
+                disabled={!tile.section}
+                onClick={() => tile.section && openSection(tile.section)}
+              >
+                <span className="dashboard-stat-count">{tile.count}</span>
+                <span className="dashboard-stat-label">{tile.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Recent Artwork Gallery (v1.12.0) */}
+      {artworkGallery.length > 0 && (
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <span className="dashboard-eyebrow">Gallery</span>
+              <h2>Recent Artwork</h2>
+            </div>
+          </div>
+
+          <div className="dashboard-artwork-gallery">
+            {artworkGallery.map((item) => (
+              <button
+                key={item.takeId}
+                type="button"
+                className="dashboard-gallery-item"
+                onClick={() => openSection("artwork")}
+              >
+                <img src={mediaUrl("artwork-take", item.takeId)} alt={item.artworkName} loading="lazy" />
+                <span className={`dashboard-gallery-badge status-${item.status.toLowerCase()}`}>{item.status}</span>
+                <span className="dashboard-gallery-meta">{item.artworkName}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Character Carousel (v1.12.0) */}
+      {characterCarousel.length > 0 && (
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <span className="dashboard-eyebrow">Cast</span>
+              <h2>Characters</h2>
+            </div>
+          </div>
+
+          <div className="dashboard-character-carousel">
+            {characterCarousel.map((item) => (
+              <button
+                key={item.characterId}
+                type="button"
+                className="dashboard-carousel-item"
+                onClick={() => openSection("characters", item.characterId)}
+              >
+                {item.portraitTakeId ? (
+                  <img src={mediaUrl("artwork-take", item.portraitTakeId)} alt={item.name} loading="lazy" />
+                ) : (
+                  <span className="dashboard-carousel-placeholder">{item.name.charAt(0)}</span>
+                )}
+                <strong>{item.name}</strong>
+                <span>{item.role ?? item.latestSceneName ?? ""}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Educational Progress (v1.12.0) */}
+      <section className="dashboard-section">
+        <div className="dashboard-section-heading">
+          <div>
+            <span className="dashboard-eyebrow">Curriculum</span>
+            <h2>Educational Progress</h2>
+          </div>
+        </div>
+
+        <div className="dashboard-edu-tiles">
+          <div className="dashboard-edu-tile">
+            <span className="dashboard-edu-count">{educationalProgress.concepts}</span>
+            <span className="dashboard-edu-label">Concepts</span>
+          </div>
+          <div className="dashboard-edu-tile">
+            <span className="dashboard-edu-count">{educationalProgress.lessons}</span>
+            <span className="dashboard-edu-label">Lessons</span>
+          </div>
+          <div className="dashboard-edu-tile">
+            <span className="dashboard-edu-count">{educationalProgress.activities}</span>
+            <span className="dashboard-edu-label">Activities</span>
+          </div>
+          <div className="dashboard-edu-tile">
+            <span className="dashboard-edu-count">{educationalProgress.assessments}</span>
+            <span className="dashboard-edu-label">Assessments</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Creative Insights (v1.12.0) */}
+      {creativeInsights.length > 0 && (
+        <section className="dashboard-section">
+          <div className="dashboard-section-heading">
+            <div>
+              <span className="dashboard-eyebrow">Insights</span>
+              <h2>Creative Insights</h2>
+            </div>
+          </div>
+
+          <ul className="dashboard-insight-list">
+            {creativeInsights.map((insight) => (
+              <li key={insight.id}>
+                <button
+                  type="button"
+                  className="dashboard-insight-entry"
+                  disabled={!insight.section}
+                  onClick={() => insight.section && openSection(insight.section, insight.entityId ?? undefined)}
+                >
+                  {insight.text}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* 9. Quick Launch */}
       <section className="dashboard-section dashboard-quick-launch">

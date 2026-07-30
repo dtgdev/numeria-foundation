@@ -5,6 +5,7 @@ import type {
   ProductionStatus,
 } from "../../api/productionStudio";
 import type { StudioSection } from "../../app/StudioRegistry";
+import { resolveSceneCreativeContext } from "../../components/authoring/ArtworkGenerationPanel/sceneStoryProfile";
 
 /** Pure, side-effect-free helpers for v1.10.0 ("Universe Dashboard
  * Experience Redesign") and v1.10.1 ("Dashboard Accuracy and Visual
@@ -80,6 +81,12 @@ export interface ActivityEntry {
   detail: string;
   section: StudioSection | null;
   entityId: string | null;
+  /** v1.12.0 -- set only for `ArtworkTake` entries, so Recent
+   * Creative Activity can show a real thumbnail instead of a bare
+   * text row (spec section 5). `null` for every other activity kind
+   * (VoiceTake has no image; Character/Scene/Book entries have
+   * nothing visual to show without inventing one). */
+  thumbnailTakeId: string | null;
 }
 
 export interface HeroArtwork {
@@ -575,6 +582,7 @@ export function buildRecentActivity(entities: CanonEntity[]): ActivityEntry[] {
         detail: entity.name,
         section: takeMeta.section,
         entityId: entity.id,
+        thumbnailTakeId: entity.type === "ArtworkTake" ? entity.id : null,
       });
       continue;
     }
@@ -595,6 +603,7 @@ export function buildRecentActivity(entities: CanonEntity[]): ActivityEntry[] {
       detail: entity.name,
       section: meta.section,
       entityId: entity.id,
+      thumbnailTakeId: null,
     });
   }
 
@@ -614,4 +623,489 @@ export function relativeDay(iso: string): string {
   if (diffDays > 1 && diffDays < 7) return `${diffDays} days ago`;
 
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+
+/** v1.12.0 -- "Creative Dashboard Experience". The v1.10.x releases
+ * made the dashboard *trustworthy* (correct numbers, consistent
+ * wording); this release makes it *inspiring* -- closer to a Pixar
+ * story-department wall than a Jira board, per the spec's own framing
+ * ("not a database, not a validator report"). Same discipline as
+ * every prior release though: every figure below is derived from data
+ * `useStudio().entities` already has in memory, or from the existing
+ * `ProductionPlan`/`ProductionStatus`/`UniverseHealth` fetches this
+ * page already makes -- no new backend endpoint. Note: the spec calls
+ * this release "v1.11.0", but that version number was already used
+ * for the "Scene Illustration Storytelling Pass" (Artwork Generation
+ * Panel work, unrelated to this Dashboard release) -- this ships as
+ * v1.12.0 instead, same content.
+ */
+
+// ---------------------------------------------------------------
+// Creative Spotlight (spec section 2)
+// ---------------------------------------------------------------
+
+export interface CreativeSpotlight {
+  sceneId: string;
+  sceneName: string;
+  sceneArtworkId: string;
+  /** The take to show as the thumbnail -- the published take if one
+   * exists, otherwise the most recent draft take, so the spotlight
+   * never shows a blank thumbnail for a scene that's mid-generation. */
+  thumbnailTakeId: string | null;
+  educationalGoal: string | null;
+  characterNames: string[];
+  isPublished: boolean;
+}
+
+/** Picks the single Scene a creator is most likely mid-way through
+ * right now: first preference is a `SceneArtwork` with no published
+ * take yet (an unfinished slot), ordered by its `ScenePlan.sequence`
+ * so it reads as "the next scene in the book," not an arbitrary one;
+ * falling back to the most recently *published* scene when every
+ * scene already has a published take (nothing left unfinished --
+ * spotlight the most recent accomplishment instead, so the section
+ * is never empty). */
+export function resolveCreativeSpotlight(entities: CanonEntity[]): CreativeSpotlight | null {
+  const sceneArtworks = entities.filter((e) => e.type === "SceneArtwork");
+  if (sceneArtworks.length === 0) return null;
+
+  const scenePlanSequenceBySceneId = new Map<string, number>();
+  for (const entity of entities) {
+    if (entity.type !== "ScenePlan") continue;
+    const sceneId = readPointerId(entity.data.scene);
+    const sequence = entity.data.sequence;
+    if (sceneId && typeof sequence === "number") scenePlanSequenceBySceneId.set(sceneId, sequence);
+  }
+
+  function buildSpotlight(sceneArtwork: CanonEntity, thumbnailTakeId: string | null): CreativeSpotlight | null {
+    const sceneId = readPointerId(sceneArtwork.data.scene);
+    if (!sceneId) return null;
+    const scene = entities.find((e) => e.id === sceneId);
+    if (!scene) return null;
+
+    const context = resolveSceneCreativeContext(sceneId, entities);
+    const participantIds = Array.isArray(scene.data.participants)
+      ? (scene.data.participants as unknown[]).filter((id): id is string => typeof id === "string")
+      : [];
+    const characterNames = participantIds
+      .map((id) => entities.find((e) => e.id === id)?.name)
+      .filter((name): name is string => Boolean(name));
+
+    return {
+      sceneId,
+      sceneName: scene.name,
+      sceneArtworkId: sceneArtwork.id,
+      thumbnailTakeId,
+      educationalGoal: context.goal,
+      characterNames,
+      isPublished: Boolean(thumbnailTakeId && readPointerId(sceneArtwork.data.published_take) === thumbnailTakeId),
+    };
+  }
+
+  const unfinished = sceneArtworks
+    .filter((sa) => !readPointerId(sa.data.published_take))
+    .sort((a, b) => {
+      const seqA = scenePlanSequenceBySceneId.get(readPointerId(a.data.scene) ?? "") ?? Number.MAX_SAFE_INTEGER;
+      const seqB = scenePlanSequenceBySceneId.get(readPointerId(b.data.scene) ?? "") ?? Number.MAX_SAFE_INTEGER;
+      return seqA - seqB;
+    });
+
+  if (unfinished.length > 0) {
+    const target = unfinished[0];
+    // A draft take may still exist even without a published one --
+    // find the most recent take pointing at this SceneArtwork's
+    // owning Artwork slot isn't tracked directly, so fall back to any
+    // take whose name references this scene (best-effort; if none,
+    // thumbnail is simply absent and the UI shows a "not generated
+    // yet" placeholder instead of guessing).
+    const takes = entities.filter(
+      (e) => e.type === "ArtworkTake" && readPointerId(e.data.artwork) === target.id,
+    );
+    const mostRecentDraft = takes
+      .map((t) => ({ id: t.id, when: readNestedText(t, "generation", "requested_at") ?? "" }))
+      .sort((a, b) => (b.when > a.when ? 1 : -1))[0];
+    return buildSpotlight(target, mostRecentDraft?.id ?? null);
+  }
+
+  // Everything published -- spotlight the most recently completed one.
+  let best: { sceneArtwork: CanonEntity; takeId: string; when: string } | null = null;
+  for (const sceneArtwork of sceneArtworks) {
+    const takeId = readPointerId(sceneArtwork.data.published_take);
+    if (!takeId) continue;
+    const take = entities.find((e) => e.id === takeId);
+    const when = readNestedText(take, "generation", "requested_at") ?? "";
+    if (!best || when > best.when) best = { sceneArtwork, takeId, when };
+  }
+  if (!best) return null;
+  return buildSpotlight(best.sceneArtwork, best.takeId);
+}
+
+// ---------------------------------------------------------------
+// Character Spotlight (spec section 3)
+// ---------------------------------------------------------------
+
+export interface CharacterSpotlight {
+  characterId: string;
+  characterName: string;
+  relationshipCount: number;
+  appearanceCount: number;
+  sceneCount: number;
+  portraitTakeId: string | null;
+}
+
+/** "Character of the Day" -- deterministic, not random, so the pick
+ * doesn't change on every re-render/refresh within the same day (a
+ * `Date`-derived seed instead of `Math.random()`). Counts are all
+ * derived from the relationship-shaped entities the graph already
+ * carries: any entity with both a `source` and `target` pointer is a
+ * relationship instance (this Foundation's Canon types each
+ * relationship by its own predicate, e.g. `FEATURES_CHARACTER`, not a
+ * generic `Relationship` type -- so "touches this character" is
+ * detected structurally rather than off a fixed predicate list). */
+export function resolveCharacterSpotlight(
+  entities: CanonEntity[],
+  seed: number,
+): CharacterSpotlight | null {
+  const characters = entities.filter((e) => e.type === "Character");
+  if (characters.length === 0) return null;
+
+  const index = ((seed % characters.length) + characters.length) % characters.length;
+  const character = characters[index];
+
+  let relationshipCount = 0;
+  let sceneCount = 0;
+  for (const entity of entities) {
+    const source = entity.data.source as { id?: unknown } | undefined;
+    const target = entity.data.target as { id?: unknown } | undefined;
+    if (!source || !target || typeof source !== "object" || typeof target !== "object") continue;
+    const sourceId = (source as { id?: unknown }).id;
+    const targetId = (target as { id?: unknown }).id;
+    if (sourceId === character.id || targetId === character.id) relationshipCount += 1;
+    if (entity.type === "FEATURES_CHARACTER" && targetId === character.id) sceneCount += 1;
+  }
+
+  const artworkIds = entities
+    .filter((e) => e.type === "Artwork" && readPointerId(e.data.character) === character.id)
+    .map((e) => e.id);
+
+  const publishedTakes = entities.filter(
+    (e) =>
+      e.type === "ArtworkTake" &&
+      e.data.published === true &&
+      artworkIds.includes(readPointerId(e.data.artwork) ?? ""),
+  );
+  const portraitTakeId =
+    publishedTakes
+      .map((t) => ({ id: t.id, when: readNestedText(t, "generation", "requested_at") ?? "" }))
+      .sort((a, b) => (b.when > a.when ? 1 : -1))[0]?.id ?? null;
+
+  return {
+    characterId: character.id,
+    characterName: character.name,
+    relationshipCount,
+    appearanceCount: artworkIds.length,
+    sceneCount,
+    portraitTakeId,
+  };
+}
+
+// ---------------------------------------------------------------
+// Universe Statistics (spec section 13)
+// ---------------------------------------------------------------
+
+export interface StatTile {
+  key: string;
+  label: string;
+  count: number;
+  section: StudioSection;
+}
+
+/** "Stories" has no dedicated Canon entity type in this Foundation --
+ * a Book *is* its story container (Story Studio is a narrative view
+ * over a Book's Scenes, not a separate entity, per the existing
+ * `stories`/`story` stage in `SECTION_BY_STAGE`) -- so the Stories
+ * tile counts Books, documented rather than silently duplicated. */
+export function buildUniverseStatistics(entities: CanonEntity[]): StatTile[] {
+  const count = (type: string) => entities.filter((e) => e.type === type).length;
+  const publishedIllustrations = entities.filter(
+    (e) => e.type === "ArtworkTake" && e.data.published === true,
+  ).length;
+
+  return [
+    { key: "characters", label: "Characters", count: count("Character"), section: "characters" },
+    { key: "stories", label: "Stories", count: count("Book"), section: "stories" },
+    { key: "scenes", label: "Scenes", count: count("Scene"), section: "scene-planning" },
+    { key: "books", label: "Books", count: count("Book"), section: "books" },
+    { key: "illustrations", label: "Illustrations", count: publishedIllustrations, section: "artwork" },
+    { key: "voice-lines", label: "Voice Lines", count: count("VoiceLine"), section: "artwork" },
+    { key: "animations", label: "Animations", count: count("AnimationDirection"), section: "animation" },
+    { key: "shorts", label: "Shorts", count: count("Reel"), section: "reel" },
+  ];
+}
+
+// ---------------------------------------------------------------
+// Recent Artwork Gallery (spec section 10)
+// ---------------------------------------------------------------
+
+export interface GalleryItem {
+  takeId: string;
+  artworkName: string;
+  status: "Published" | "Approved" | "Rejected" | "Draft";
+  requestedAt: string;
+}
+
+export function buildRecentArtworkGallery(entities: CanonEntity[], limit = 12): GalleryItem[] {
+  const takes = entities.filter((e) => e.type === "ArtworkTake");
+
+  const items: GalleryItem[] = [];
+  for (const take of takes) {
+    const requestedAt = readNestedText(take, "generation", "requested_at");
+    if (!requestedAt) continue;
+
+    const published = take.data.published === true;
+    const approvalStatus = typeof take.data.approval_status === "string" ? take.data.approval_status : "";
+    const status: GalleryItem["status"] = published
+      ? "Published"
+      : approvalStatus === "approved"
+        ? "Approved"
+        : approvalStatus === "rejected"
+          ? "Rejected"
+          : "Draft";
+
+    items.push({ takeId: take.id, artworkName: take.name, status, requestedAt });
+  }
+
+  return items.sort((a, b) => (b.requestedAt > a.requestedAt ? 1 : -1)).slice(0, limit);
+}
+
+// ---------------------------------------------------------------
+// Educational Progress (spec section 12)
+// ---------------------------------------------------------------
+
+export interface EducationalProgress {
+  concepts: number;
+  lessons: number;
+  activities: number;
+  assessments: number;
+}
+
+export function buildEducationalProgress(entities: CanonEntity[]): EducationalProgress {
+  const count = (type: string) => entities.filter((e) => e.type === type).length;
+  return {
+    concepts: count("Concept"),
+    lessons: count("Lesson"),
+    activities: count("Activity"),
+    assessments: count("Assessment"),
+  };
+}
+
+// ---------------------------------------------------------------
+// Production Readiness bars (spec section 7)
+// ---------------------------------------------------------------
+
+export interface ReadinessBar {
+  key: string;
+  label: string;
+  percent: number;
+  detail: string;
+  tone: "success" | "brand" | "warning" | "danger" | "neutral";
+}
+
+const READINESS_PERCENT: Record<StageState, number> = {
+  not_started: 0,
+  blocked: 25,
+  in_progress: 45,
+  needs_review: 70,
+  ready: 100,
+  published: 100,
+};
+
+/** Reuses the same reconciled `journey` state `buildProductionJourney`
+ * already computed (stage-vs-action contradictions already resolved
+ * there, v1.10.1 item 9) rather than re-deriving readiness a second,
+ * possibly-inconsistent way -- just renders a subset of the most
+ * production-relevant stages as filled bars instead of badges. */
+export function resolveProductionReadinessBars(journey: JourneyStage[]): ReadinessBar[] {
+  const relevant = journey.filter((s) => ["book", "animation", "short-video"].includes(s.key));
+  return relevant.map((stage) => ({
+    key: stage.key,
+    label: stage.label,
+    percent: READINESS_PERCENT[stage.state],
+    detail: stage.detail,
+    tone:
+      stage.state === "ready" || stage.state === "published"
+        ? "success"
+        : stage.state === "in_progress"
+          ? "brand"
+          : stage.state === "needs_review"
+            ? "warning"
+            : stage.state === "blocked"
+              ? "danger"
+              : "neutral",
+  }));
+}
+
+// ---------------------------------------------------------------
+// Creative Insights (spec section 14)
+// ---------------------------------------------------------------
+
+export interface CreativeInsight {
+  id: string;
+  text: string;
+  section: StudioSection | null;
+  entityId: string | null;
+}
+
+/** Rule-based recommendations derived entirely from the already-loaded
+ * graph -- deliberately plain-language and framed as "what this means
+ * for your universe" rather than diagnostic severity/code language
+ * (that framing already exists on the Universe Diagnostics page).
+ * Not literally AI-generated; the spec's "AI-powered" framing is
+ * satisfied by the *tone* of the output, not a live model call --
+ * consistent with every other "the graph already has it" derivation
+ * in this module. */
+export function buildCreativeInsights(entities: CanonEntity[]): CreativeInsight[] {
+  const insights: CreativeInsight[] = [];
+
+  const characters = entities.filter((e) => e.type === "Character");
+  const sceneCountByCharacter = new Map<string, number>();
+  for (const entity of entities) {
+    if (entity.type !== "FEATURES_CHARACTER") continue;
+    const targetId = readPointerId(entity.data.target);
+    if (targetId) sceneCountByCharacter.set(targetId, (sceneCountByCharacter.get(targetId) ?? 0) + 1);
+  }
+
+  const topCharacters = [...sceneCountByCharacter.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2);
+  for (const [characterId, sceneCount] of topCharacters) {
+    const character = characters.find((c) => c.id === characterId);
+    if (!character || sceneCount === 0) continue;
+    insights.push({
+      id: `top-character-${characterId}`,
+      text: `${character.name} appears in ${sceneCount} scene${sceneCount === 1 ? "" : "s"}.`,
+      section: "characters",
+      entityId: characterId,
+    });
+  }
+
+  const artworkCharacterIds = new Set(
+    entities.filter((e) => e.type === "Artwork").map((e) => readPointerId(e.data.character)),
+  );
+  const charactersWithoutArtwork = characters.filter((c) => !artworkCharacterIds.has(c.id));
+  if (charactersWithoutArtwork.length > 0) {
+    insights.push({
+      id: "characters-without-artwork",
+      text: `${charactersWithoutArtwork.length} character${charactersWithoutArtwork.length === 1 ? " has" : "s have"} no artwork yet.`,
+      section: "characters",
+      entityId: null,
+    });
+  }
+
+  const books = entities.filter((e) => e.type === "Book");
+  for (const book of books) {
+    const percent = resolveBookCompletion(book, entities);
+    if (percent === 100) {
+      insights.push({
+        id: `book-ready-${book.id}`,
+        text: `${readText(book, "title") || book.name} is fully composed and ready for publishing.`,
+        section: "books",
+        entityId: book.id,
+      });
+    }
+  }
+
+  return insights.slice(0, 6);
+}
+
+
+// ---------------------------------------------------------------
+// Character Carousel (spec section 11)
+// ---------------------------------------------------------------
+
+export interface CarouselCharacter {
+  characterId: string;
+  name: string;
+  role: string | null;
+  latestSceneName: string | null;
+  portraitTakeId: string | null;
+}
+
+export function buildCharacterCarousel(entities: CanonEntity[]): CarouselCharacter[] {
+  const characters = entities.filter((e) => e.type === "Character");
+
+  const latestSceneByCharacter = new Map<string, { name: string; when: string }>();
+  for (const entity of entities) {
+    if (entity.type !== "FEATURES_CHARACTER") continue;
+    const targetId = readPointerId(entity.data.target);
+    const sceneId = readPointerId(entity.data.source);
+    if (!targetId || !sceneId) continue;
+    const scene = entities.find((e) => e.id === sceneId);
+    if (!scene) continue;
+    // No per-relationship timestamp exists -- use the Scene's own
+    // narrative order (ScenePlan.sequence) as a stable "latest"
+    // proxy instead of fabricating a date.
+    const scenePlan = entities.find(
+      (e) => e.type === "ScenePlan" && readPointerId(e.data.scene) === sceneId,
+    );
+    const sequence = typeof scenePlan?.data.sequence === "number" ? scenePlan.data.sequence : 0;
+    const existing = latestSceneByCharacter.get(targetId);
+    const existingSequence = existing ? Number(existing.when) : -1;
+    if (!existing || sequence > existingSequence) {
+      latestSceneByCharacter.set(targetId, { name: scene.name, when: String(sequence) });
+    }
+  }
+
+  return characters.map((character) => {
+    const artworkIds = entities
+      .filter((e) => e.type === "Artwork" && readPointerId(e.data.character) === character.id)
+      .map((e) => e.id);
+    const publishedTakes = entities.filter(
+      (e) =>
+        e.type === "ArtworkTake" &&
+        e.data.published === true &&
+        artworkIds.includes(readPointerId(e.data.artwork) ?? ""),
+    );
+    const portraitTakeId =
+      publishedTakes
+        .map((t) => ({ id: t.id, when: readNestedText(t, "generation", "requested_at") ?? "" }))
+        .sort((a, b) => (b.when > a.when ? 1 : -1))[0]?.id ?? null;
+
+    return {
+      characterId: character.id,
+      name: character.name,
+      role: readText(character, "role") || null,
+      latestSceneName: latestSceneByCharacter.get(character.id)?.name ?? null,
+      portraitTakeId,
+    };
+  });
+}
+
+// ---------------------------------------------------------------
+// Upcoming Milestones (spec section 6)
+// ---------------------------------------------------------------
+
+export interface Milestone {
+  id: string;
+  label: string;
+  reason: string;
+}
+
+/** Distinct from `rankNextActions` (which surfaces `recommended_
+ * actions`, the priority-ranked "do this now" list already shown in
+ * "Recommended Next Actions"): this reads `ProductionPlan.available_
+ * actions` -- the broader forward-looking set of everything eligible
+ * to run next, not just the top-priority pick -- for a genuine
+ * "what's coming up" list rather than a re-labeled duplicate of the
+ * existing section. No fabricated ETAs: the spec's mockup shows "with
+ * ETA," but this Foundation has no scheduling data to compute one
+ * from, so none is invented. */
+export function buildUpcomingMilestones(plan: ProductionPlan | null): Milestone[] {
+  if (!plan) return [];
+  return plan.available_actions.slice(0, 6).map((action) => ({
+    id: action.id,
+    label: action.label,
+    reason: action.reason,
+  }));
 }
