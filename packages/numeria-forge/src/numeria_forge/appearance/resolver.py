@@ -45,19 +45,38 @@ class ResolvedDiversityAttributes:
     `diversity_attributes` block, normalized the same way every other
     part of a `ResolvedAppearance` is: named fields only, strings
     stripped, list fields flattened to tuples. `hair_texture`/
-    `body_type` are closed-vocabulary fields (see
-    `appearance.vocabulary.DIVERSITY_ATTRIBUTE_VOCABULARY`) but --
+    `body_type`/`eye_shape`/`age_range` are closed-vocabulary fields
+    (see `appearance.vocabulary.DIVERSITY_ATTRIBUTE_VOCABULARY`) but --
     exactly like `height` elsewhere in this module -- resolution never
     enforces that vocabulary itself; an unrecognized value still
     resolves, it's `CharacterAppearanceValidator`'s job to flag it as
     a WARNING. `disability_traits`/`cultural_signifiers` are open
     freeform lists, the same "too varied and too personal for a fixed
-    enum" reasoning `accessories`/`forbidden` already follow."""
+    enum" reasoning `accessories`/`forbidden` already follow.
+
+    v1.9.0 -- "Character Diversity Attributes" (extension) adds eight
+    more open freeform scalar fields (see
+    `appearance.vocabulary.DIVERSITY_FREEFORM_FIELDS`) plus the two new
+    closed-vocabulary fields above -- richer structured appearance
+    detail for representing a diverse cast, still entirely optional and
+    still never enforced here."""
 
     hair_texture: str | None = None
     body_type: str | None = None
     disability_traits: tuple[str, ...] = ()
     cultural_signifiers: tuple[str, ...] = ()
+    #: v1.9.0 additions below -- closed vocabulary.
+    eye_shape: str | None = None
+    age_range: str | None = None
+    #: v1.9.0 additions below -- open freeform.
+    hair_style: str | None = None
+    hair_length: str | None = None
+    nose_profile: str | None = None
+    lips: str | None = None
+    jaw_shape: str | None = None
+    cheekbones: str | None = None
+    freckles: str | None = None
+    facial_hair: str | None = None
 
 
 @dataclass(frozen=True)
@@ -185,12 +204,50 @@ def resolve_character_appearance(
         body_type = str(diversity_block.get("body_type") or "").strip() or None
         disability_traits = _string_list(diversity_block.get("disability_traits"))
         cultural_signifiers = _string_list(diversity_block.get("cultural_signifiers"))
-        if hair_texture or body_type or disability_traits or cultural_signifiers:
+        #  v1.9.0 -- "Character Diversity Attributes" (extension).
+        eye_shape = str(diversity_block.get("eye_shape") or "").strip() or None
+        age_range = str(diversity_block.get("age_range") or "").strip() or None
+        hair_style = str(diversity_block.get("hair_style") or "").strip() or None
+        hair_length = str(diversity_block.get("hair_length") or "").strip() or None
+        nose_profile = str(diversity_block.get("nose_profile") or "").strip() or None
+        lips = str(diversity_block.get("lips") or "").strip() or None
+        jaw_shape = str(diversity_block.get("jaw_shape") or "").strip() or None
+        cheekbones = str(diversity_block.get("cheekbones") or "").strip() or None
+        freckles = str(diversity_block.get("freckles") or "").strip() or None
+        facial_hair = str(diversity_block.get("facial_hair") or "").strip() or None
+        if any(
+            (
+                hair_texture,
+                body_type,
+                disability_traits,
+                cultural_signifiers,
+                eye_shape,
+                age_range,
+                hair_style,
+                hair_length,
+                nose_profile,
+                lips,
+                jaw_shape,
+                cheekbones,
+                freckles,
+                facial_hair,
+            )
+        ):
             diversity = ResolvedDiversityAttributes(
                 hair_texture=hair_texture,
                 body_type=body_type,
                 disability_traits=disability_traits,
                 cultural_signifiers=cultural_signifiers,
+                eye_shape=eye_shape,
+                age_range=age_range,
+                hair_style=hair_style,
+                hair_length=hair_length,
+                nose_profile=nose_profile,
+                lips=lips,
+                jaw_shape=jaw_shape,
+                cheekbones=cheekbones,
+                freckles=freckles,
+                facial_hair=facial_hair,
             )
 
     return ResolvedAppearance(

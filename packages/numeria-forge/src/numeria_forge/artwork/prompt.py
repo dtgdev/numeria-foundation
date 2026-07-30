@@ -204,10 +204,41 @@ def _appearance_clause(appearance: ResolvedAppearance) -> str:
     # contributes nothing unless `appearance.diversity` is present.
     if appearance.diversity is not None:
         diversity_parts: list[str] = []
+        #  v1.9.0 -- "Character Diversity Attributes" (extension).
+        #  Hair descriptors grouped together (texture + style + length)
+        #  the same way the user's own before/after example reads --
+        #  "Black, Curly, Shoulder Length" -- rather than scattered
+        #  across separate clauses.
+        hair_bits: list[str] = []
         if appearance.diversity.hair_texture:
-            diversity_parts.append(f"{appearance.diversity.hair_texture} hair texture")
+            hair_bits.append(f"{appearance.diversity.hair_texture} texture")
+        if appearance.diversity.hair_style:
+            hair_bits.append(appearance.diversity.hair_style)
+        if appearance.diversity.hair_length:
+            hair_bits.append(appearance.diversity.hair_length)
+        if hair_bits:
+            diversity_parts.append(f"{', '.join(hair_bits)} hair")
+        if appearance.diversity.eye_shape:
+            diversity_parts.append(f"{appearance.diversity.eye_shape} eye shape")
         if appearance.diversity.body_type:
             diversity_parts.append(f"{appearance.diversity.body_type} body type")
+        if appearance.diversity.age_range:
+            diversity_parts.append(f"{appearance.diversity.age_range} age range")
+        facial_bits: list[str] = []
+        if appearance.diversity.nose_profile:
+            facial_bits.append(f"{appearance.diversity.nose_profile} nose profile")
+        if appearance.diversity.lips:
+            facial_bits.append(f"{appearance.diversity.lips} lips")
+        if appearance.diversity.jaw_shape:
+            facial_bits.append(f"{appearance.diversity.jaw_shape} jaw shape")
+        if appearance.diversity.cheekbones:
+            facial_bits.append(f"{appearance.diversity.cheekbones} cheekbones")
+        if facial_bits:
+            diversity_parts.append("; ".join(facial_bits))
+        if appearance.diversity.freckles:
+            diversity_parts.append(f"freckles: {appearance.diversity.freckles}")
+        if appearance.diversity.facial_hair:
+            diversity_parts.append(f"facial hair: {appearance.diversity.facial_hair}")
         if appearance.diversity.disability_traits:
             diversity_parts.append(
                 "represents "

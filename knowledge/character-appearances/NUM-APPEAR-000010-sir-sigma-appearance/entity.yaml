@@ -1,0 +1,44 @@
+id: NUM-APPEAR-000010
+name: Sir Sigma Appearance
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: sir-sigma-appearance
+character:
+  id: NUM-CHR-000010
+hair: Dark Brown
+eyes: Hazel
+face_shape: Square
+build: Broad and sturdy
+height: adult
+skin_tone: Medium Brown
+smile: Commanding, warm
+expression_range:
+- Resolute
+- Encouraging
+- Focused
+accessories:
+- Summation-sigil signet ring
+forbidden: []
+description: Sir Sigma commands the sum with a broad, sturdy, Middle Eastern presence and
+  a warm, steady voice.
+diversity_attributes:
+  hair_texture: wavy
+  hair_style: Short, tapered sides
+  hair_length: Short
+  eye_shape: hooded
+  body_type: stocky
+  age_range: adult
+  nose_profile: Prominent, straight bridge
+  lips: Medium fullness
+  jaw_shape: Square, strong
+  cheekbones: Moderate
+  freckles: Faint scatter across the bridge of the nose
+  facial_hair: Full, well-groomed beard
+is_default: true
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T12:31:53+00:00'
+  revision: 1
+  change_summary: Initial approval -- Sir Sigma's first Appearance Bible (v1.9.0 diverse-attributes
+    proof-of-concept).

@@ -1,0 +1,44 @@
+id: NUM-APPEAR-000008
+name: Variable Appearance
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: variable-appearance
+character:
+  id: NUM-CHR-000004
+hair: Jet Black
+eyes: Dark Brown
+face_shape: Heart
+build: Slim and quick
+height: teen
+skin_tone: Light Medium
+smile: Playful, ever-shifting
+expression_range:
+- Curious
+- Mischievous
+- Adaptable
+accessories:
+- Shape-shifting pendant that reads whatever value it holds
+forbidden: []
+description: Variable never looks quite the same twice -- but always reads as quick, curious,
+  and East Asian in feature.
+diversity_attributes:
+  hair_texture: straight
+  hair_style: Blunt bangs, chin-length bob
+  hair_length: Chin Length
+  eye_shape: monolid
+  body_type: slim
+  age_range: teen
+  nose_profile: Straight, gently upturned tip
+  lips: Soft, medium fullness
+  jaw_shape: Rounded
+  cheekbones: Subtle, high-set
+  freckles: ''
+  facial_hair: ''
+is_default: true
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T12:31:40+00:00'
+  revision: 1
+  change_summary: Initial approval -- Variable's first Appearance Bible (v1.9.0 diverse-attributes
+    proof-of-concept).

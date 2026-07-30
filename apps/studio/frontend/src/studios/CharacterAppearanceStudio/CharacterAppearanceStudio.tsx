@@ -49,6 +49,16 @@ function emptyDiversityFields(): DiversityAttributesFields {
     body_type: "",
     disability_traits: [],
     cultural_signifiers: [],
+    eye_shape: "",
+    age_range: "",
+    hair_style: "",
+    hair_length: "",
+    nose_profile: "",
+    lips: "",
+    jaw_shape: "",
+    cheekbones: "",
+    freckles: "",
+    facial_hair: "",
   };
 }
 
@@ -392,8 +402,38 @@ export function CharacterAppearanceStudio() {
         ...(detail.resolved.diversity?.hair_texture
           ? [{ label: "Hair Texture", value: detail.resolved.diversity.hair_texture }]
           : []),
+        ...(detail.resolved.diversity?.hair_style
+          ? [{ label: "Hair Style", value: detail.resolved.diversity.hair_style }]
+          : []),
+        ...(detail.resolved.diversity?.hair_length
+          ? [{ label: "Hair Length", value: detail.resolved.diversity.hair_length }]
+          : []),
+        ...(detail.resolved.diversity?.eye_shape
+          ? [{ label: "Eye Shape", value: detail.resolved.diversity.eye_shape }]
+          : []),
         ...(detail.resolved.diversity?.body_type
           ? [{ label: "Body Type", value: detail.resolved.diversity.body_type }]
+          : []),
+        ...(detail.resolved.diversity?.age_range
+          ? [{ label: "Age Range", value: detail.resolved.diversity.age_range }]
+          : []),
+        ...(detail.resolved.diversity?.nose_profile
+          ? [{ label: "Nose Profile", value: detail.resolved.diversity.nose_profile }]
+          : []),
+        ...(detail.resolved.diversity?.lips
+          ? [{ label: "Lips", value: detail.resolved.diversity.lips }]
+          : []),
+        ...(detail.resolved.diversity?.jaw_shape
+          ? [{ label: "Jaw Shape", value: detail.resolved.diversity.jaw_shape }]
+          : []),
+        ...(detail.resolved.diversity?.cheekbones
+          ? [{ label: "Cheekbones", value: detail.resolved.diversity.cheekbones }]
+          : []),
+        ...(detail.resolved.diversity?.freckles
+          ? [{ label: "Freckles", value: detail.resolved.diversity.freckles }]
+          : []),
+        ...(detail.resolved.diversity?.facial_hair
+          ? [{ label: "Facial Hair", value: detail.resolved.diversity.facial_hair }]
           : []),
         ...(detail.resolved.diversity?.disability_traits.length
           ? [
@@ -702,12 +742,22 @@ export function CharacterAppearanceStudio() {
                     ))}
                   </select>
                 </FormField>
-                <FormField label="Skin Tone" htmlFor="appearance-skin-tone">
+                <FormField
+                  label="Skin Tone"
+                  htmlFor="appearance-skin-tone"
+                  description="Freeform -- the suggestions below are v1.9.0's advisory governed vocabulary, not a requirement."
+                >
                   <TextInput
                     id="appearance-skin-tone"
+                    list="appearance-skin-tone-options"
                     value={draft.skin_tone}
                     onChange={(event) => updateDraft("skin_tone", event.target.value)}
                   />
+                  <datalist id="appearance-skin-tone-options">
+                    {(vocabulary?.fields.skin_tone ?? []).map((option) => (
+                      <option key={option} value={option} />
+                    ))}
+                  </datalist>
                 </FormField>
                 <FormField label="Smile" htmlFor="appearance-smile">
                   <TextInput
@@ -812,6 +862,142 @@ export function CharacterAppearanceStudio() {
                       </option>
                     ))}
                   </select>
+                </FormField>
+                {/*  v1.9.0 -- "Character Diversity Attributes"
+                 *  (extension). Two more closed-vocabulary pickers,
+                 *  same select pattern as Hair Texture/Body Type
+                 *  above -- both fields are brand new, so (unlike
+                 *  Skin Tone below) there's no pre-existing freeform
+                 *  data a native <select> could silently clobber. */}
+                <FormField label="Eye Shape" htmlFor="appearance-eye-shape">
+                  <select
+                    id="appearance-eye-shape"
+                    className="numeria-text-input"
+                    value={draft.diversity_attributes.eye_shape}
+                    onChange={(event) =>
+                      updateDiversityDraft("eye_shape", event.target.value)
+                    }
+                  >
+                    <option value="">-- unspecified --</option>
+                    {(vocabulary?.fields.eye_shape ?? []).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="Age Range" htmlFor="appearance-age-range">
+                  <select
+                    id="appearance-age-range"
+                    className="numeria-text-input"
+                    value={draft.diversity_attributes.age_range}
+                    onChange={(event) =>
+                      updateDiversityDraft("age_range", event.target.value)
+                    }
+                  >
+                    <option value="">-- unspecified --</option>
+                    {(vocabulary?.fields.age_range ?? []).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              </div>
+
+              <h4 className="character-appearance-section-heading">Hair</h4>
+              <p className="character-appearance-section-description">
+                Color lives on the governed "Hair" field above -- these two
+                describe styling, freeform (real hairstyles have far more
+                variety than a short enum could honestly hold).
+              </p>
+              <div className="character-appearance-form-grid">
+                <FormField label="Hair Style" htmlFor="appearance-hair-style">
+                  <TextInput
+                    id="appearance-hair-style"
+                    value={draft.diversity_attributes.hair_style}
+                    placeholder="e.g. Afro, Braided, Bob, Ponytail"
+                    onChange={(event) =>
+                      updateDiversityDraft("hair_style", event.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Hair Length" htmlFor="appearance-hair-length">
+                  <TextInput
+                    id="appearance-hair-length"
+                    value={draft.diversity_attributes.hair_length}
+                    placeholder="e.g. Shoulder Length"
+                    onChange={(event) =>
+                      updateDiversityDraft("hair_length", event.target.value)
+                    }
+                  />
+                </FormField>
+              </div>
+
+              <h4 className="character-appearance-section-heading">
+                Facial Features
+              </h4>
+              <p className="character-appearance-section-description">
+                Freeform -- facial structure has far more real variety than
+                any short enum could capture without flattening it into
+                something reductive.
+              </p>
+              <div className="character-appearance-form-grid">
+                <FormField label="Nose Profile" htmlFor="appearance-nose-profile">
+                  <TextInput
+                    id="appearance-nose-profile"
+                    value={draft.diversity_attributes.nose_profile}
+                    onChange={(event) =>
+                      updateDiversityDraft("nose_profile", event.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Lips" htmlFor="appearance-lips">
+                  <TextInput
+                    id="appearance-lips"
+                    value={draft.diversity_attributes.lips}
+                    onChange={(event) =>
+                      updateDiversityDraft("lips", event.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Jaw Shape" htmlFor="appearance-jaw-shape">
+                  <TextInput
+                    id="appearance-jaw-shape"
+                    value={draft.diversity_attributes.jaw_shape}
+                    onChange={(event) =>
+                      updateDiversityDraft("jaw_shape", event.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Cheekbones" htmlFor="appearance-cheekbones">
+                  <TextInput
+                    id="appearance-cheekbones"
+                    value={draft.diversity_attributes.cheekbones}
+                    onChange={(event) =>
+                      updateDiversityDraft("cheekbones", event.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Freckles" htmlFor="appearance-freckles">
+                  <TextInput
+                    id="appearance-freckles"
+                    value={draft.diversity_attributes.freckles}
+                    placeholder="e.g. Light scatter across nose"
+                    onChange={(event) =>
+                      updateDiversityDraft("freckles", event.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Facial Hair" htmlFor="appearance-facial-hair">
+                  <TextInput
+                    id="appearance-facial-hair"
+                    value={draft.diversity_attributes.facial_hair}
+                    placeholder="e.g. Full Beard, Clean Shaven"
+                    onChange={(event) =>
+                      updateDiversityDraft("facial_hair", event.target.value)
+                    }
+                  />
                 </FormField>
               </div>
 

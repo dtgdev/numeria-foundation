@@ -1,0 +1,46 @@
+id: NUM-APPEAR-000009
+name: Lady Limit Appearance
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: lady-limit-appearance
+character:
+  id: NUM-CHR-000006
+hair: Deep Black
+eyes: Dark Brown
+face_shape: Oval
+build: Tall and graceful
+height: adult
+skin_tone: Deep Brown
+smile: Serene, knowing
+expression_range:
+- Patient
+- Watchful
+- Wise
+accessories:
+- Horizon-etched amber pendant
+forbidden: []
+description: Lady Limit reads as a tall, serene West African guardian who always seems to
+  be watching the horizon approach.
+diversity_attributes:
+  hair_texture: coily
+  hair_style: Crown braids wound into a coiled updo
+  hair_length: Long, worn up
+  eye_shape: almond
+  body_type: athletic
+  age_range: adult
+  nose_profile: Broad, gently rounded
+  lips: Full
+  jaw_shape: Defined, angular
+  cheekbones: High and prominent
+  freckles: ''
+  facial_hair: ''
+  cultural_signifiers:
+  - Gele-inspired headwrap for ceremonial scenes
+is_default: true
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T12:31:47+00:00'
+  revision: 1
+  change_summary: Initial approval -- Lady Limit's first Appearance Bible (v1.9.0 diverse-attributes
+    proof-of-concept).

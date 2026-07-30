@@ -45,6 +45,19 @@ export interface DiversityAttributesFields {
   body_type: string;
   disability_traits: string[];
   cultural_signifiers: string[];
+  //  v1.9.0 -- "Character Diversity Attributes" (extension). Two more
+  //  closed-vocabulary sub-fields.
+  eye_shape: string;
+  age_range: string;
+  //  v1.9.0 -- open freeform sub-fields.
+  hair_style: string;
+  hair_length: string;
+  nose_profile: string;
+  lips: string;
+  jaw_shape: string;
+  cheekbones: string;
+  freckles: string;
+  facial_hair: string;
 }
 
 export interface CharacterAppearanceGovernedFields {
@@ -83,6 +96,17 @@ export interface ResolvedDiversityAttributes {
   body_type: string | null;
   disability_traits: string[];
   cultural_signifiers: string[];
+  //  v1.9.0 -- "Character Diversity Attributes" (extension).
+  eye_shape: string | null;
+  age_range: string | null;
+  hair_style: string | null;
+  hair_length: string | null;
+  nose_profile: string | null;
+  lips: string | null;
+  jaw_shape: string | null;
+  cheekbones: string | null;
+  freckles: string | null;
+  facial_hair: string | null;
 }
 
 export interface ResolvedAppearance {

@@ -23,6 +23,7 @@ from numeria_forge.appearance.vocabulary import (
     DIVERSITY_ATTRIBUTE_VOCABULARY,
     REQUIRED_GOVERNED_FIELDS,
     SUPPORTED_HEIGHT_CATEGORIES,
+    SUPPORTED_SKIN_TONE_CATEGORIES,
 )
 from numeria_forge.diagnostics import Diagnostic, Severity
 from numeria_forge.domain.canon.validation.base import CanonValidator
@@ -37,6 +38,12 @@ DUPLICATE_ENTRY_CODE = "canon.character-appearance.duplicate-list-entry"
 #: level down for whichever `diversity_attributes` sub-field the
 #: unrecognized value came from.
 UNRECOGNIZED_DIVERSITY_VALUE_CODE = "canon.character-appearance.unrecognized-diversity-value"
+#: v1.9.0 -- "Character Diversity Attributes" (extension). Same
+#: "unrecognized value" shape as `DIAGNOSTIC_CODE` (height), scoped to
+#: the pre-existing, already-required top-level `skin_tone` field --
+#: advisory only, see `SUPPORTED_SKIN_TONE_CATEGORIES`'s own docstring
+#: for why this is a WARNING suggestion, never a new requirement.
+UNRECOGNIZED_SKIN_TONE_CODE = "canon.character-appearance.unrecognized-skin-tone"
 #: v1.8.0 -- "Character Appearance Approval & Publishing Workflow".
 #: Three more governance checks, mirroring
 #: `CharacterReferenceSetValidator`'s own `is_active` triad
@@ -233,6 +240,30 @@ class CharacterAppearanceValidator(CanonValidator):
                     )
                 )
 
+            # v1.9.0 -- "Character Diversity Attributes" (extension).
+            # Same shape, applied to the pre-existing top-level
+            # `skin_tone` field -- advisory only (see
+            # `SUPPORTED_SKIN_TONE_CATEGORIES`'s own docstring).
+            skin_tone = str(appearance.data.get("skin_tone") or "").strip()
+            if skin_tone and skin_tone not in SUPPORTED_SKIN_TONE_CATEGORIES:
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=UNRECOGNIZED_SKIN_TONE_CODE,
+                        message=(
+                            f"CharacterAppearance '{appearance.id}' has "
+                            f"`skin_tone: {skin_tone!r}`, which isn't one of "
+                            "the recognized categories "
+                            f"({', '.join(SUPPORTED_SKIN_TONE_CATEGORIES)}) "
+                            "-- consider aligning it with the governed "
+                            "vocabulary for consistent artwork generation "
+                            "across providers. This is advisory only; "
+                            "`skin_tone` remains a freeform field."
+                        ),
+                        location=appearance.source_path,
+                    )
+                )
+
             for field_name, label in _LIST_FIELDS:
                 value = appearance.data.get(field_name)
                 if not isinstance(value, list):
@@ -261,15 +292,26 @@ class CharacterAppearanceValidator(CanonValidator):
 
             # v1.6.8 -- "Character Diversity Attributes". Same split as
             # every check above: the optional `diversity_attributes`
-            # block's two closed-vocabulary sub-fields
-            # (`hair_texture`/`body_type`) get an "unrecognized value"
-            # WARNING; its two open freeform list sub-fields
-            # (`disability_traits`/`cultural_signifiers`) get the same
-            # "did you list the same thing twice" duplicate check
-            # `_LIST_FIELDS` already runs for `accessories`/`forbidden`.
-            # Entirely silent when the block is absent -- most
-            # CharacterAppearance records authored before this release
-            # have no `diversity_attributes` key at all.
+            # block's closed-vocabulary sub-fields
+            # (`hair_texture`/`body_type`, plus v1.9.0's `eye_shape`/
+            # `age_range` -- this loop iterates
+            # `DIVERSITY_ATTRIBUTE_VOCABULARY` generically, so those two
+            # new fields are validated with zero extra code here) get an
+            # "unrecognized value" WARNING; its open freeform list
+            # sub-fields (`disability_traits`/`cultural_signifiers`) get
+            # the same "did you list the same thing twice" duplicate
+            # check `_LIST_FIELDS` already runs for
+            # `accessories`/`forbidden`. v1.9.0's eight new freeform
+            # *scalar* sub-fields (`hair_style`/`hair_length`/
+            # `nose_profile`/`lips`/`jaw_shape`/`cheekbones`/`freckles`/
+            # `facial_hair`) get no check at all here -- there's nothing
+            # to validate about a single freeform string beyond it being
+            # present, which `resolve_character_appearance()`/this
+            # validator's own governed-field check already never
+            # requires for optional fields. Entirely silent when the
+            # block is absent -- most CharacterAppearance records
+            # authored before this release have no `diversity_attributes`
+            # key at all.
             diversity_block = appearance.data.get("diversity_attributes")
             if isinstance(diversity_block, dict):
                 for vocab_field, allowed_values in DIVERSITY_ATTRIBUTE_VOCABULARY.items():

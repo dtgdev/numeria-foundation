@@ -86,4 +86,72 @@ DIVERSITY_ATTRIBUTE_VOCABULARY: dict[str, tuple[str, ...]] = {
         "stocky",
         "plus-size",
     ),
+    #: v1.9.0 -- "Character Diversity Attributes" (extension). Facial
+    #: structure reads as a small number of recognizable categories a
+    #: portrait prompt can act on consistently, the same reasoning
+    #: `hair_texture`/`body_type` already established -- unlike
+    #: `nose_profile`/`lips`/`jaw_shape`/`cheekbones` below, which stay
+    #: open freeform (facial structure beyond overall eye shape is too
+    #: varied, and too personal, to force into a short enum without
+    #: flattening it into something reductive).
+    "eye_shape": (
+        "round",
+        "almond",
+        "monolid",
+        "hooded",
+        "deep-set",
+    ),
+    #: v1.9.0. A Character's apparent age bracket -- deliberately the
+    #: same five categories `SUPPORTED_HEIGHT_CATEGORIES` already uses
+    #: (both read "relative to the rest of the cast," not an absolute
+    #: measurement), but tracked as its own field: a Character's
+    #: height and apparent age are correlated in the common case, not
+    #: identical -- a story may still want to draw them independently.
+    "age_range": tuple(sorted(SUPPORTED_HEIGHT_CATEGORIES)),
 }
+
+#: v1.9.0 -- "Character Diversity Attributes" (extension). Advisory
+#: only: unlike every field in `DIVERSITY_ATTRIBUTE_VOCABULARY` above,
+#: this checks the pre-existing, already-required top-level
+#: `skin_tone` field (not a `diversity_attributes` sub-field) --
+#: `skin_tone` has been a required, freeform governed field since
+#: v1.2.0, so this is deliberately a WARNING-level suggestion
+#: (`CharacterAppearanceValidator` checks it, `resolve_character_
+#: appearance()` never enforces it), not a new requirement. Every
+#: `CharacterAppearance` authored before this release keeps validating
+#: exactly as it did -- an existing value like "Fair" that predates
+#: this vocabulary simply earns an advisory WARNING the next time
+#: `forge validate` runs with this opt-in check enabled, never a build
+#: failure.
+SUPPORTED_SKIN_TONE_CATEGORIES: tuple[str, ...] = (
+    "Very Light",
+    "Light",
+    "Light Medium",
+    "Medium",
+    "Medium Brown",
+    "Dark Brown",
+    "Deep Brown",
+)
+
+#: v1.9.0 -- new freeform (open, no closed vocabulary) diversity
+#: sub-fields, added to `diversity_attributes` alongside the two
+#: closed-vocabulary fields above and the two open freeform *list*
+#: fields (`disability_traits`/`cultural_signifiers`) already there.
+#: Each is a single freeform string, the same "too varied and too
+#: personal for a fixed enum" reasoning `accessories`/`forbidden`/
+#: `disability_traits`/`cultural_signifiers` already follow -- a
+#: signature hairstyle, a nose's profile, or a beard's shape has far
+#: more honest real-world variety than any short enum could capture
+#: without flattening it into something reductive. Listed here (not
+#: enforced anywhere) purely so every reader of this module can see
+#: the complete v1.9.0 field set in one place.
+DIVERSITY_FREEFORM_FIELDS: tuple[str, ...] = (
+    "hair_style",
+    "hair_length",
+    "nose_profile",
+    "lips",
+    "jaw_shape",
+    "cheekbones",
+    "freckles",
+    "facial_hair",
+)

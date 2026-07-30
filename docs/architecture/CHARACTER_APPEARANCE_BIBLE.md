@@ -402,3 +402,195 @@ v1.8.0 ("Character Appearance Approval & Publishing Workflow") builds
 the `Draft -> Approve -> CANON` lifecycle this doc's records had never
 needed until more than one Appearance Bible per Character was
 possible: see `docs/architecture/CHARACTER_APPEARANCE_APPROVAL_WORKFLOW.md`.
+
+## v1.9.0 -- Character Diversity Attributes (extension)
+
+Real product feedback asked for a much richer set of governed
+appearance options -- skin tone, eye color/shape, hair color/texture/
+style/length, facial features (nose profile, lips, jaw shape,
+cheekbones), freckles, facial hair, body type, height category, and
+age range -- so authors can build a visibly diverse cast of *new*
+Characters from day one, while every existing design principle from
+v1.6.8 stays exactly as strict: Character identity is still immutable
+once published, diversity still only ever happens through new
+Characters (never regional variants or alternate versions of an
+existing one), and this is still a minor release because it only
+extends the existing `CharacterAppearance` entity, never introduces a
+new Canon type.
+
+### Reconciling the request against the existing schema
+
+The request's own YAML sketched a new nested `appearance:` block.
+Extending the actual schema instead of introducing a parallel,
+overlapping one meant three reconciliation decisions, made once here
+rather than left ambiguous:
+
+- **`skin_tone` already exists** (a required, freeform top-level field
+  since v1.2.0). Rather than add a second, redundant `skin_tone` under
+  a new block, this release adds an advisory closed vocabulary
+  (`SUPPORTED_SKIN_TONE_CATEGORIES`: `Very Light`/`Light`/`Light
+  Medium`/`Medium`/`Medium Brown`/`Dark Brown`/`Deep Brown`) that
+  `CharacterAppearanceValidator` checks the *existing* field against
+  as a new WARNING
+  (`canon.character-appearance.unrecognized-skin-tone`) -- never
+  enforced, never a new requirement, so every skin_tone value authored
+  before this release (`"Medium"`, `"Deep Brown"`, `"Fair"`, ...)
+  keeps validating exactly as it did, just with an optional advisory
+  the next time `forge validate` runs with this opt-in check enabled.
+- **`height_category` already exists** as the pre-existing top-level
+  `height` field's own closed vocabulary
+  (`SUPPORTED_HEIGHT_CATEGORIES`). No new field was added for it --
+  the request's `height_category` and the existing `height` are the
+  same concept.
+- **Eye color already exists** as part of the pre-existing top-level
+  `eyes` field (freeform, e.g. `"Emerald Green"`) -- so this release
+  adds `eye_shape` (the genuinely new concept) rather than a
+  duplicate, competing `eye_color`.
+
+Everything else -- `eye_shape`, `hair_style`, `hair_length`,
+`nose_profile`, `lips`, `jaw_shape`, `cheekbones`, `freckles`,
+`facial_hair`, `age_range` -- is new, and lives flat inside the
+existing, optional `diversity_attributes` block (not a separate nested
+`facial_features` sub-block as originally sketched): `hair_texture`/
+`body_type`/`eye_shape`/`age_range` join the closed-vocabulary side of
+that block (see `DIVERSITY_ATTRIBUTE_VOCABULARY` in
+`numeria_forge.appearance.vocabulary`); the other eight
+(`hair_style`/`hair_length`/`nose_profile`/`lips`/`jaw_shape`/
+`cheekbones`/`freckles`/`facial_hair`, listed in the new
+`DIVERSITY_FREEFORM_FIELDS` for reference) stay open freeform scalars,
+the same "too varied and too personal for a fixed enum" reasoning
+`disability_traits`/`cultural_signifiers`/`accessories`/`forbidden`
+already established -- facial structure beyond overall eye shape has
+far more honest real-world variety than any short enum could capture
+without flattening it into something reductive. Flattening (instead of
+nesting a nested `facial_features` object) means every existing
+resolver/validator loop that already iterates `diversity_attributes`
+generically picked up the two new closed-vocabulary fields with zero
+additional code, and needed only mechanical repetition (not new
+branching logic) for the eight new freeform ones.
+
+```yaml
+diversity_attributes:
+  hair_texture: curly          # existing (v1.6.8), closed vocabulary
+  hair_style: Afro             # new, freeform
+  hair_length: Shoulder Length # new, freeform
+  eye_shape: almond            # new, closed vocabulary
+  body_type: athletic          # existing (v1.6.8), closed vocabulary
+  age_range: young-adult       # new, closed vocabulary
+  nose_profile: Straight bridge  # new, freeform
+  lips: Full                     # new, freeform
+  jaw_shape: Rounded              # new, freeform
+  cheekbones: High                # new, freeform
+  freckles: Light scatter across nose  # new, freeform
+  facial_hair: Clean shaven             # new, freeform
+  disability_traits: []          # existing (v1.6.8), freeform list
+  cultural_signifiers: []        # existing (v1.6.8), freeform list
+```
+
+### Resolver, prompt builder, Identity Lock Rule
+
+`ResolvedDiversityAttributes` gained the ten new fields (all
+`str | None`, `None` when absent, the same convention every other
+field in this dataclass already follows);
+`resolve_character_appearance()` only builds a non-`None` `diversity`
+value when *any* of the now-fourteen sub-fields (four original plus
+ten new) is present, so a pre-v1.9.0 Appearance Bible with no
+`diversity_attributes` block at all keeps resolving byte-identically.
+`_appearance_clause()` folds the new fields into the same trailing
+diversity sentence -- hair color/texture/style/length group together
+(e.g. *"Curly texture, afro, shoulder length hair"*, matching the
+product feedback's own before/after example verbatim), followed by
+eye shape, body type, age range, a grouped facial-structure clause,
+then freckles and facial hair -- contributing nothing when `diversity`
+is absent, exactly like v1.6.8's own sentence.
+
+The Character Identity Lock Rule (`IDENTITY_DEFINING_DIVERSITY_FIELDS`
+in `numeria_forge.appearance.identity_lock`) gained six of the ten new
+fields: `eye_shape`, `age_range`, `hair_style`, `nose_profile`,
+`jaw_shape`, `facial_hair` -- every new field that reads as "facial
+structure," "signature hairstyle," or "other core visual trait" per
+the rule's own wording, the same standard that already selected
+`hair_texture`/`body_type` in v1.6.8. `hair_length`/`lips`/
+`cheekbones`/`freckles` deliberately stay outside the lock -- a
+haircut or a change in styling notes shouldn't force a new Character
+or formal Canon revision the way a change to *structural* facial
+features would, the same "how this Character is depicted, not who
+they are" line `disability_traits`/`cultural_signifiers` already draw.
+`identity_snapshot()` needed no code change to pick these up -- it
+already reads `IDENTITY_DEFINING_DIVERSITY_FIELDS` generically off the
+`diversity_attributes` block.
+
+### Character Appearance Studio
+
+The Diversity Attributes form section gained: two more closed-vocabulary
+pickers (Eye Shape, Age Range) using the same `<select>` pattern as
+Hair Texture/Body Type; a "Hair" sub-heading with freeform Hair Style/
+Hair Length inputs (color stays on the existing governed Hair field
+above); a "Facial Features" sub-heading with freeform Nose Profile/
+Lips/Jaw Shape/Cheekbones/Freckles/Facial Hair inputs. The existing
+Skin Tone field stayed a plain freeform `TextInput` (not converted to a
+`<select>`) specifically because real pre-existing values (`"Fair"`)
+don't match the new advisory vocabulary and a native `<select>` would
+silently drop them from view -- instead it gained an HTML `<datalist>`
+of suggested categories, offering autocomplete without ever discarding
+an existing or hand-typed value. The Resolved Specification panel
+surfaces every new populated field the same way it already surfaces
+Hair Texture/Body Type. `CharacterAppearanceVocabulary`'s backend
+response (`GET /api/character-appearance/vocabulary`) now also
+includes `skin_tone` alongside `hair_texture`/`body_type`/`eye_shape`/
+`age_range`, even though `skin_tone` is a top-level field, not a
+`diversity_attributes` sub-field -- one vocabulary endpoint, every
+governed picker source.
+
+### Verification
+
+Ran against the real, mutated `knowledge/` directory:
+
+- Three new Appearance Bibles created and approved through the real
+  `create + validate_for_approval + approve_appearance` workflow, for
+  three real Characters that had no Appearance Bible at all before
+  this release (`NUM-CHR-000004` Variable, `NUM-CHR-000006` Lady
+  Limit, `NUM-CHR-000010` Sir Sigma) -- each exercising a distinct,
+  intentionally diverse combination of the new fields (East Asian,
+  West African, and Middle Eastern representation respectively, per
+  the "diversity happens through new Characters" principle), each
+  auto-defaulted on approval (AC-11 from v1.8.1, unchanged), each
+  round-tripping cleanly through `resolve_character_appearance()` with
+  every new field present on the resolved `ResolvedDiversityAttributes`
+  value.
+- `NUM-APPEAR-000001` (Detective Derivative)'s own resolved appearance
+  confirmed byte-identical/untouched (`diversity=None`, exactly as
+  before this release) -- proving existing flagship characters render
+  identically unless their own appearance spec is intentionally
+  updated, per this release's own acceptance criteria.
+- Full 22-validator default sweep against the real, mutated `knowledge/`:
+  **0 ERROR-severity diagnostics**. The opt-in
+  `CharacterAppearanceValidator` returned exactly one diagnostic across
+  the entire real Foundation -- the expected advisory WARNING on a
+  pre-existing (`NUM-APPEAR-000005`, authored in v1.8.1) `skin_tone:
+  "Fair"` that predates the new vocabulary, proving the new check fires
+  correctly with zero false positives against any of this release's own
+  new content.
+- A real `FoundationCompiler().compile()` run against the repository
+  root: `success: True`.
+- `npx tsc -b --force` across the whole `apps/studio/frontend`
+  workspace: zero errors.
+
+### Definition of done
+
+v1.9.0 is complete: `CharacterAppearance` supports the full, richer
+set of optional, governed appearance attributes the product feedback
+requested (skin tone advisory vocabulary, eye shape, hair style/
+length, facial features, freckles, facial hair, age range) without
+introducing a single duplicate or competing field against what already
+existed; every new field is optional and fully backward compatible
+(zero migration, zero re-validation required for existing content);
+artwork generation automatically incorporates every new field through
+the unchanged prompt pipeline; the Character Identity Lock Rule
+extends to cover the new fields that are genuinely identity-defining;
+the Character Appearance Studio exposes editors for all of them; the
+validator reports clear, correctly-scoped diagnostics for invalid
+values; and a real, three-Character end-to-end proof demonstrates
+distinct, richly diverse, governed appearances while every pre-existing
+Character (Detective Derivative included) keeps rendering exactly as
+it did before this release.

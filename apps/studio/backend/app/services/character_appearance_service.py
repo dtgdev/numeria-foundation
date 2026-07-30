@@ -31,7 +31,10 @@ from numeria_forge.appearance import (
     revision_history,
     validate_for_approval,
 )
-from numeria_forge.appearance.vocabulary import DIVERSITY_ATTRIBUTE_VOCABULARY
+from numeria_forge.appearance.vocabulary import (
+    DIVERSITY_ATTRIBUTE_VOCABULARY,
+    SUPPORTED_SKIN_TONE_CATEGORIES,
+)
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.domain.canon.validation.character_appearance import (
@@ -104,6 +107,17 @@ def _diversity_fields_from_data(data: dict[str, Any]) -> DiversityAttributesFiel
         body_type=str(block.get("body_type") or ""),
         disability_traits=list(disability_traits) if isinstance(disability_traits, list) else [],
         cultural_signifiers=list(cultural_signifiers) if isinstance(cultural_signifiers, list) else [],
+        # v1.9.0 -- "Character Diversity Attributes" (extension).
+        eye_shape=str(block.get("eye_shape") or ""),
+        age_range=str(block.get("age_range") or ""),
+        hair_style=str(block.get("hair_style") or ""),
+        hair_length=str(block.get("hair_length") or ""),
+        nose_profile=str(block.get("nose_profile") or ""),
+        lips=str(block.get("lips") or ""),
+        jaw_shape=str(block.get("jaw_shape") or ""),
+        cheekbones=str(block.get("cheekbones") or ""),
+        freckles=str(block.get("freckles") or ""),
+        facial_hair=str(block.get("facial_hair") or ""),
     )
 
 
@@ -112,13 +126,24 @@ def _diversity_block_for_write(fields: DiversityAttributesFields) -> dict[str, A
     writes a `diversity_attributes` key to disk when there's something
     real to say, keeping every pre-v1.6.8 CharacterAppearance (and any
     new one an author doesn't fill this section in for) byte-for-byte
-    free of an empty placeholder block."""
+    free of an empty placeholder block. v1.9.0 extends this with ten
+    more optional sub-fields, same all-or-nothing-presence rule."""
 
     has_content = bool(
         fields.hair_texture.strip()
         or fields.body_type.strip()
         or fields.disability_traits
         or fields.cultural_signifiers
+        or fields.eye_shape.strip()
+        or fields.age_range.strip()
+        or fields.hair_style.strip()
+        or fields.hair_length.strip()
+        or fields.nose_profile.strip()
+        or fields.lips.strip()
+        or fields.jaw_shape.strip()
+        or fields.cheekbones.strip()
+        or fields.freckles.strip()
+        or fields.facial_hair.strip()
     )
     if not has_content:
         return None
@@ -127,6 +152,16 @@ def _diversity_block_for_write(fields: DiversityAttributesFields) -> dict[str, A
         "body_type": fields.body_type.strip(),
         "disability_traits": list(fields.disability_traits),
         "cultural_signifiers": list(fields.cultural_signifiers),
+        "eye_shape": fields.eye_shape.strip(),
+        "age_range": fields.age_range.strip(),
+        "hair_style": fields.hair_style.strip(),
+        "hair_length": fields.hair_length.strip(),
+        "nose_profile": fields.nose_profile.strip(),
+        "lips": fields.lips.strip(),
+        "jaw_shape": fields.jaw_shape.strip(),
+        "cheekbones": fields.cheekbones.strip(),
+        "freckles": fields.freckles.strip(),
+        "facial_hair": fields.facial_hair.strip(),
     }
 
 
@@ -176,6 +211,16 @@ def _resolved_to_model(resolved: ResolvedAppearance) -> ResolvedAppearanceModel:
             body_type=resolved.diversity.body_type,
             disability_traits=list(resolved.diversity.disability_traits),
             cultural_signifiers=list(resolved.diversity.cultural_signifiers),
+            eye_shape=resolved.diversity.eye_shape,
+            age_range=resolved.diversity.age_range,
+            hair_style=resolved.diversity.hair_style,
+            hair_length=resolved.diversity.hair_length,
+            nose_profile=resolved.diversity.nose_profile,
+            lips=resolved.diversity.lips,
+            jaw_shape=resolved.diversity.jaw_shape,
+            cheekbones=resolved.diversity.cheekbones,
+            freckles=resolved.diversity.freckles,
+            facial_hair=resolved.diversity.facial_hair,
         )
         if resolved.diversity is not None
         else None
@@ -463,13 +508,19 @@ class CharacterAppearanceService:
 
     def get_vocabulary(self) -> CharacterAppearanceVocabulary:
         """The single authoritative controlled vocabulary for the
-        `diversity_attributes` block's `hair_texture`/`body_type`
-        sub-fields -- see `CharacterAppearanceVocabulary`'s own
-        docstring."""
+        `diversity_attributes` block's closed-vocabulary sub-fields
+        (`hair_texture`/`body_type`/`eye_shape`/`age_range` as of
+        v1.9.0) -- see `CharacterAppearanceVocabulary`'s own docstring.
+        Also includes `skin_tone` under the same response, even though
+        that's a pre-existing top-level governed field, not a
+        `diversity_attributes` sub-field -- v1.9.0's advisory skin tone
+        vocabulary (`SUPPORTED_SKIN_TONE_CATEGORIES`) needs a picker
+        source too, and this is the one vocabulary endpoint the Studio
+        already calls."""
 
-        return CharacterAppearanceVocabulary(
-            fields={field: list(values) for field, values in DIVERSITY_ATTRIBUTE_VOCABULARY.items()}
-        )
+        fields = {field: list(values) for field, values in DIVERSITY_ATTRIBUTE_VOCABULARY.items()}
+        fields["skin_tone"] = list(SUPPORTED_SKIN_TONE_CATEGORIES)
+        return CharacterAppearanceVocabulary(fields=fields)
 
     def validate_appearance_approval(self, appearance_id: str) -> list[ApprovalDiagnosticModel]:
         """Every reason Approve would currently refuse this Appearance

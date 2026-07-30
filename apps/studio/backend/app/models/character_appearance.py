@@ -40,19 +40,38 @@ class CharacterAppearanceSummary(BaseModel):
 class DiversityAttributesFields(BaseModel):
     """v1.6.8 -- "Character Diversity Attributes". The optional
     `diversity_attributes` block: `hair_texture`/`body_type` are the
-    two closed-vocabulary sub-fields (see `CharacterAppearanceVocabulary`
-    below for the picker source); `disability_traits`/
-    `cultural_signifiers` are open freeform lists, the same
-    "accessories/forbidden" reasoning -- lived human experience of
-    disability and cultural dress is too varied, and too personal, for
-    a fixed enum. Every sub-field empty/absent is exactly equivalent
-    to no `diversity_attributes` block at all -- the service only
-    writes this block to disk when at least one sub-field is set."""
+    two original closed-vocabulary sub-fields (see
+    `CharacterAppearanceVocabulary` below for the picker source);
+    `disability_traits`/`cultural_signifiers` are open freeform lists,
+    the same "accessories/forbidden" reasoning -- lived human
+    experience of disability and cultural dress is too varied, and too
+    personal, for a fixed enum. Every sub-field empty/absent is exactly
+    equivalent to no `diversity_attributes` block at all -- the service
+    only writes this block to disk when at least one sub-field is set.
+
+    v1.9.0 -- "Character Diversity Attributes" (extension) adds two
+    more closed-vocabulary sub-fields (`eye_shape`, `age_range`) and
+    eight open freeform *scalar* sub-fields (`hair_style`/
+    `hair_length`/`nose_profile`/`lips`/`jaw_shape`/`cheekbones`/
+    `freckles`/`facial_hair`) -- richer, structured appearance detail
+    for representing a diverse cast, still entirely optional."""
 
     hair_texture: str = ""
     body_type: str = ""
     disability_traits: list[str] = []
     cultural_signifiers: list[str] = []
+    #: v1.9.0 -- closed vocabulary.
+    eye_shape: str = ""
+    age_range: str = ""
+    #: v1.9.0 -- open freeform.
+    hair_style: str = ""
+    hair_length: str = ""
+    nose_profile: str = ""
+    lips: str = ""
+    jaw_shape: str = ""
+    cheekbones: str = ""
+    freckles: str = ""
+    facial_hair: str = ""
 
 
 class CharacterAppearanceGovernedFields(BaseModel):
@@ -84,6 +103,17 @@ class ResolvedDiversityAttributesModel(BaseModel):
     body_type: str | None
     disability_traits: list[str]
     cultural_signifiers: list[str]
+    #: v1.9.0 -- "Character Diversity Attributes" (extension).
+    eye_shape: str | None = None
+    age_range: str | None = None
+    hair_style: str | None = None
+    hair_length: str | None = None
+    nose_profile: str | None = None
+    lips: str | None = None
+    jaw_shape: str | None = None
+    cheekbones: str | None = None
+    freckles: str | None = None
+    facial_hair: str | None = None
 
 
 class ResolvedAppearanceModel(BaseModel):

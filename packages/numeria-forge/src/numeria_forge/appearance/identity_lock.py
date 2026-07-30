@@ -36,6 +36,19 @@ feedback that motivated this rule named explicitly (skin tone, facial
 structure, hair texture, signature hairstyle, "other core visual
 traits") -- exactly `IDENTITY_DEFINING_FIELDS`/
 `IDENTITY_DEFINING_DIVERSITY_FIELDS` below.
+
+v1.9.0 -- "Character Diversity Attributes" (extension) adds six more
+`diversity_attributes` sub-fields to `IDENTITY_DEFINING_DIVERSITY_
+FIELDS`: `eye_shape`, `age_range`, `hair_style`, `nose_profile`,
+`jaw_shape`, `facial_hair` -- every new field this release adds that
+reads as "facial structure," "signature hairstyle," or "other core
+visual trait" per the rule's own wording. `hair_length`/`lips`/
+`cheekbones`/`freckles` deliberately stay outside the lock: a haircut
+or a subtle change in styling notes shouldn't force a new Character or
+formal revision the way a change to *structural* facial features
+would -- the same "how this Character is depicted, not who they are"
+line `disability_traits`/`cultural_signifiers`/`accessories`/
+`forbidden` already draw.
 """
 
 from __future__ import annotations
@@ -63,6 +76,14 @@ IDENTITY_DEFINING_FIELDS: tuple[str, ...] = (
 IDENTITY_DEFINING_DIVERSITY_FIELDS: tuple[str, ...] = (
     "hair_texture",
     "body_type",
+    #: v1.9.0 additions -- see the module docstring for why these six
+    #: (and not the other four v1.9.0 fields) are identity-defining.
+    "eye_shape",
+    "age_range",
+    "hair_style",
+    "nose_profile",
+    "jaw_shape",
+    "facial_hair",
 )
 
 
