@@ -27,6 +27,12 @@ import type { CharacterOption, ScenePlanSummary } from "../../../api/scenePlanni
 
 import { mediaUrl } from "../../../api/media";
 
+import {
+  buildScenePipeline,
+  resolveDownstreamImpact,
+  resolveSceneCreativeContext,
+} from "./sceneStoryProfile";
+
 import { Badge, Button, Card, FormField } from "../../ui";
 import type { BadgeTone } from "../../ui";
 import { useStudio } from "../../../hooks";
@@ -192,7 +198,7 @@ export default function ArtworkGenerationPanel() {
   // before this panel ever mounts, so by the time it does, the
   // incoming SceneArtwork selection is already sitting in
   // `StudioContext`, waiting to be consumed below.
-  const { selectEntity, setActiveSection, refreshStudio, selectedId, selectedEntity } = useStudio();
+  const { entities, selectEntity, setActiveSection, refreshStudio, selectedId, selectedEntity } = useStudio();
   const handleOpenAppearanceBible = (draftId: string) => {
     selectEntity(draftId);
     setActiveSection("character-appearance");
@@ -480,6 +486,60 @@ export default function ArtworkGenerationPanel() {
   const selectedSceneOption = useMemo(
     () => sceneTargets.find((s) => s.scene_artwork_id === sceneArtworkId) ?? null,
     [sceneTargets, sceneArtworkId],
+  );
+
+  // v1.11.0 -- "Scene Illustration Storytelling Pass". Every field
+  // below is already sitting in `entities` -- the same full Canon
+  // graph `useStudio()` loads once for the whole app -- so this is
+  // pure client-side derivation, no new backend read. See
+  // `sceneStoryProfile.ts`'s own doc comment for exactly which
+  // already-authored fields (Story Cinematics' `narrative_beat`/
+  // `atmosphere`, Scene Planning's `sequence`/`purpose`, Reel/
+  // AnimationDirection pointers) feed each card below.
+  const sceneCreativeContext = useMemo(
+    () =>
+      mode === "scene" && selectedSceneOption
+        ? resolveSceneCreativeContext(selectedSceneOption.scene_id, entities)
+        : null,
+    [mode, selectedSceneOption, entities],
+  );
+
+  const scenePlanResolved = useMemo(
+    () =>
+      mode === "scene" && selectedSceneOption
+        ? entities.some(
+            (entity) =>
+              entity.type === "ScenePlan" &&
+              (entity.data.scene as { id?: unknown } | undefined)?.id ===
+                selectedSceneOption.scene_id,
+          )
+        : false,
+    [mode, selectedSceneOption, entities],
+  );
+
+  const downstreamImpact = useMemo(
+    () =>
+      mode === "scene" && selectedSceneOption
+        ? resolveDownstreamImpact(
+            selectedSceneOption.page_context.book_id,
+            selectedSceneOption.page_context.book_title,
+            entities,
+          )
+        : null,
+    [mode, selectedSceneOption, entities],
+  );
+
+  const scenePipeline = useMemo(
+    () =>
+      mode === "scene" && selectedSceneOption
+        ? buildScenePipeline({
+            scenePlanned: scenePlanResolved,
+            briefResolved: Boolean(sceneBrief),
+            currentArtwork: sceneBrief?.current_artwork ?? null,
+            bookPlaced: Boolean(selectedSceneOption.page_context.book_title),
+          })
+        : [],
+    [mode, selectedSceneOption, scenePlanResolved, sceneBrief],
   );
 
   // v1.6.6 -- the one field genuinely shared between both briefs:
@@ -786,6 +846,38 @@ export default function ArtworkGenerationPanel() {
 
   return (
     <div className="artwork-generation-panel">
+      {/* v1.11.0 -- "Scene Illustration Storytelling Pass". The
+          header itself now tells a producer which of the two very
+          different workflows they're in, instead of the generic
+          "Generate Artwork / Pick a Character" copy every mode used
+          to share -- moved here (rather than staying in
+          `ArtworkStudio.tsx`'s static wrapper) because only this
+          component owns `mode`. */}
+      <header className="artwork-generation-header">
+        <p className="artwork-generation-eyebrow">ARTWORK PIPELINE</p>
+        {mode === "scene" ? (
+          <>
+            <h2>Generate Scene Illustration</h2>
+            <p>
+              Create the published illustration for a story scene. The
+              illustration will be reviewed, approved, and published into
+              Books, Reels, and Animation.
+            </p>
+          </>
+        ) : (
+          <>
+            <h2>Generate Character Artwork</h2>
+            <p>Create reusable artwork assets for a character.</p>
+            <ul className="artwork-generation-header-examples">
+              <li>Turnarounds</li>
+              <li>Expressions</li>
+              <li>Costumes</li>
+              <li>Props</li>
+            </ul>
+          </>
+        )}
+      </header>
+
       {/* v1.6.6 -- "Scene Illustration Generation". The one control
           that decides everything below it: which kind of Artwork slot
           Generate resolves and targets. Character Artwork is this
@@ -960,37 +1052,166 @@ export default function ArtworkGenerationPanel() {
                 </select>
               </FormField>
 
-              <FormField label="Character(s)" description="Inferred from the Scene -- not selectable.">
-                <p className="artwork-generation-scene-participants">
-                  {selectedSceneOption && selectedSceneOption.participants.length > 0
-                    ? selectedSceneOption.participants.map((p) => p.name).join(", ")
-                    : "None listed"}
-                </p>
-              </FormField>
+              {/* v1.11.0 -- "Scene Illustration Storytelling Pass".
+                  Replaces the old plain "Character(s)" / "Book
+                  Placement" fields with a single storytelling strip:
+                  which numbered scene this is, where it lives in the
+                  Book, and who's in it -- so a producer instantly
+                  knows which page/book they're about to affect,
+                  exactly the spec's own "instead of just showing the
+                  scene name" ask. */}
+              <div className="artwork-generation-scene-story">
+                <div className="artwork-generation-scene-story-heading">
+                  {sceneCreativeContext?.sequence != null && (
+                    <Badge tone="brand">Scene {sceneCreativeContext.sequence}</Badge>
+                  )}
+                  <strong>{selectedSceneOption?.scene_name ?? "Select a Scene"}</strong>
+                </div>
 
-              <FormField label="Book Placement" description="Where this Scene already sits, if placed.">
-                {selectedSceneOption?.page_context.book_title ? (
-                  <p className="artwork-generation-scene-placement">
-                    {selectedSceneOption.page_context.book_title}
-                    {selectedSceneOption.page_context.page_number != null
-                      ? ` -- Page ${selectedSceneOption.page_context.page_number}`
-                      : ""}
-                    {selectedSceneOption.page_context.layout_name
-                      ? ` (${selectedSceneOption.page_context.layout_name})`
-                      : ""}
-                  </p>
-                ) : (
-                  <p className="artwork-generation-scene-placement is-unplaced">
-                    Not yet placed in a Book
-                  </p>
+                <p className="artwork-generation-scene-placement-line">
+                  {selectedSceneOption?.page_context.book_title ? (
+                    <>
+                      Book: <strong>{selectedSceneOption.page_context.book_title}</strong>
+                      {selectedSceneOption.page_context.page_number != null
+                        ? ` -- Page ${selectedSceneOption.page_context.page_number}`
+                        : ""}
+                      {selectedSceneOption.page_context.layout_name
+                        ? ` -- Layout: ${selectedSceneOption.page_context.layout_name}`
+                        : ""}
+                    </>
+                  ) : (
+                    "Not yet placed in a Book"
+                  )}
+                </p>
+
+                <div className="artwork-generation-scene-characters">
+                  {selectedSceneOption && selectedSceneOption.participants.length > 0 ? (
+                    selectedSceneOption.participants.map((participant) => (
+                      <span key={participant.id} className="artwork-generation-character-chip">
+                        <span aria-hidden="true">{"\u{1F464}"}</span>
+                        {participant.name}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="artwork-generation-scene-placement is-unplaced">
+                      No characters listed
+                    </span>
+                  )}
+                </div>
+
+                {sceneBrief?.current_artwork && (
+                  <Button
+                    variant="secondary"
+                    className="artwork-generation-scene-story-cta"
+                    onClick={handleGenerate}
+                    disabled={generating || readiness.overall === "block"}
+                  >
+                    Generate New Version
+                  </Button>
                 )}
-              </FormField>
+              </div>
             </div>
           )}
         </div>
 
         {loadError && <p className="artwork-generation-error">{loadError}</p>}
       </Card>
+
+      {/* ---------------------------------------------- Creative Goal */}
+      {mode === "scene" && sceneCreativeContext && (
+        <Card title="Creative Goal" className="artwork-generation-creative-goal-card">
+          {sceneCreativeContext.goal && <p className="artwork-generation-creative-goal-text">{sceneCreativeContext.goal}</p>}
+
+          <dl className="artwork-generation-creative-goal-meta">
+            {sceneCreativeContext.mood.length > 0 && (
+              <div>
+                <dt>Mood</dt>
+                <dd>{sceneCreativeContext.mood.join(", ")}</dd>
+              </div>
+            )}
+            {sceneCreativeContext.purpose && (
+              <div>
+                <dt>Purpose</dt>
+                <dd>{sceneCreativeContext.purpose}</dd>
+              </div>
+            )}
+            {sceneCreativeContext.educationalFocus && (
+              <div>
+                <dt>Educational Focus</dt>
+                <dd>{sceneCreativeContext.educationalFocus}</dd>
+              </div>
+            )}
+          </dl>
+
+          {!sceneCreativeContext.goal &&
+            sceneCreativeContext.mood.length === 0 &&
+            !sceneCreativeContext.purpose &&
+            !sceneCreativeContext.educationalFocus && (
+              <p className="artwork-generation-note">
+                No Story Cinematics or Scene Plan authored for this Scene yet.
+              </p>
+            )}
+        </Card>
+      )}
+
+      {/* ------------------------------------------ Production Pipeline */}
+      {mode === "scene" && scenePipeline.length > 0 && (
+        <Card title="Production Pipeline" className="artwork-generation-pipeline-card">
+          <ol className="artwork-generation-pipeline-list">
+            {scenePipeline.map((stage) => (
+              <li
+                key={stage.key}
+                className={
+                  stage.done
+                    ? "artwork-generation-pipeline-stage is-done"
+                    : "artwork-generation-pipeline-stage"
+                }
+              >
+                <span aria-hidden="true">{stage.done ? "\u2713" : "\u25CB"}</span>
+                {stage.label}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+
+      {/* ------------------------------------------- Publishing Impact */}
+      {mode === "scene" && downstreamImpact && (
+        <Card
+          title="Publishing Impact"
+          description="This illustration is currently used by"
+          className="artwork-generation-impact-card"
+        >
+          <ul className="artwork-generation-impact-list">
+            <li className={downstreamImpact.book.present ? "is-present" : "is-absent"}>
+              <span aria-hidden="true">{"\u{1F4DA}"}</span>
+              <div>
+                <strong>Book</strong>
+                <span>{downstreamImpact.book.name ?? "Not yet placed"}</span>
+              </div>
+            </li>
+            <li className={downstreamImpact.reel.present ? "is-present" : "is-absent"}>
+              <span aria-hidden="true">{"\u{1F39E}\uFE0F"}</span>
+              <div>
+                <strong>Story Reel</strong>
+                <span>{downstreamImpact.reel.name ?? "Not yet generated"}</span>
+              </div>
+            </li>
+            <li className={downstreamImpact.animation.present ? "is-present" : "is-absent"}>
+              <span aria-hidden="true">{"\u{1F3AC}"}</span>
+              <div>
+                <strong>Animation</strong>
+                <span>{downstreamImpact.animation.name ?? "Not yet generated"}</span>
+              </div>
+            </li>
+          </ul>
+
+          <p className="artwork-generation-note">
+            Publishing a new take will automatically update all published
+            consumers.
+          </p>
+        </Card>
+      )}
 
       {/* -------------------------------------- Resolved Creative Brief */}
       <Card

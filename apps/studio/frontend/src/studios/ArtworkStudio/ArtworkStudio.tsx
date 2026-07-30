@@ -82,17 +82,14 @@ export default function ArtworkStudio() {
  * Plans/Creative Brief/providers).
  */
 function ArtworkGenerationView() {
+  // v1.11.0 -- "Scene Illustration Storytelling Pass". The header
+  // used to live here as static copy ("Generate Artwork / Pick a
+  // Character...") -- always wrong the moment Scene Illustration mode
+  // (v1.6.6) was active. `ArtworkGenerationPanel` now owns its own
+  // mode-aware header, since only it knows which of the two workflows
+  // is selected; this wrapper is back to being a thin shell.
   return (
     <div className="artwork-studio-generate">
-      <header className="artwork-studio-generate-header">
-        <p className="artwork-studio-eyebrow">ARTWORK PIPELINE</p>
-        <h2>Generate Artwork</h2>
-        <p>
-          Pick a Character. Numeria resolves the governed Canon behind
-          it. Click Generate.
-        </p>
-      </header>
-
       <ArtworkGenerationPanel />
     </div>
   );

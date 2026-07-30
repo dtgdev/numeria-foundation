@@ -511,3 +511,185 @@
     height: 140px;
   }
 }
+
+
+/* ---------------------------------------------------------- Header (v1.11.0) */
+
+.artwork-generation-header {
+  display: grid;
+  gap: 6px;
+}
+
+.artwork-generation-eyebrow {
+  margin: 0;
+  color: var(--numeria-brand, #2f6fed);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.artwork-generation-header h2 {
+  margin: 0;
+}
+
+.artwork-generation-header > p {
+  margin: 0;
+  max-width: 620px;
+  color: var(--numeria-text-muted, #6b7280);
+  line-height: 1.5;
+}
+
+.artwork-generation-header-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.artwork-generation-header-examples li {
+  padding: 4px 10px;
+  border-radius: var(--numeria-radius-pill, 999px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface, #ffffff);
+  font-size: 0.8rem;
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+/* --------------------------------------------- Scene Story (v1.11.0) */
+
+.artwork-generation-scene-story {
+  display: grid;
+  gap: 10px;
+}
+
+.artwork-generation-scene-story-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.artwork-generation-scene-story-heading strong {
+  font-size: 1.05rem;
+}
+
+.artwork-generation-scene-placement-line {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--numeria-text, #1f2430);
+}
+
+.artwork-generation-scene-characters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.artwork-generation-character-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--numeria-radius-pill, 999px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface, #ffffff);
+  font-size: 0.85rem;
+}
+
+.artwork-generation-scene-story-cta {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+/* ----------------------------------------- Creative Goal (v1.11.0) */
+
+.artwork-generation-creative-goal-text {
+  margin: 0 0 12px;
+  line-height: 1.55;
+}
+
+.artwork-generation-creative-goal-meta {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.artwork-generation-creative-goal-meta dt {
+  color: var(--numeria-brand, #2f6fed);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.artwork-generation-creative-goal-meta dd {
+  margin: 2px 0 0;
+  line-height: 1.5;
+}
+
+/* ------------------------------------- Production Pipeline (v1.11.0) */
+
+.artwork-generation-pipeline-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.artwork-generation-pipeline-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--numeria-radius-pill, 999px);
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface, #ffffff);
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.85rem;
+}
+
+.artwork-generation-pipeline-stage.is-done {
+  border-color: var(--numeria-success, #2e8b57);
+  background: var(--numeria-success-tint, #eafaf1);
+  color: var(--numeria-success, #2e8b57);
+  font-weight: 600;
+}
+
+/* -------------------------------------- Publishing Impact (v1.11.0) */
+
+.artwork-generation-impact-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.artwork-generation-impact-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--numeria-border, #d8dce3);
+  background: var(--numeria-surface, #ffffff);
+}
+
+.artwork-generation-impact-list li.is-present {
+  border-color: var(--numeria-success, #2e8b57);
+}
+
+.artwork-generation-impact-list li div {
+  display: flex;
+  flex-direction: column;
+}
+
+.artwork-generation-impact-list li span:last-child {
+  color: var(--numeria-text-muted, #6b7280);
+  font-size: 0.85rem;
+}

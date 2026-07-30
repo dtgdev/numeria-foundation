@@ -1262,3 +1262,95 @@ spec's own worked example) and `NUM-BOOK-000001`:
   sandbox; the navigation reuses the identical `selectEntity()` +
   `setActiveSection()` primitives already exercised end-to-end by the
   v1.8.0 "Open Appearance Bible" action.
+
+
+## v1.11.0 -- "Scene Illustration Storytelling Pass"
+
+### Why
+
+User feedback on the v1.9.2 panel (workflow-clarity score 8.5/10)
+identified that the remaining gap was entirely about *context and
+consequence*, not architecture: the header text stayed generic even in
+Scene Illustration mode, the hero only showed a scene name instead of
+"which book, which page, which illustration am I replacing," there was
+no creative brief, no pipeline status, no prominent view of the
+currently published take, and no visibility into which Book/Reel/
+Animation a new take would silently update on publish. The ask: "The
+page should feel like you're directing a scene in a film studio rather
+than filling out a configuration form."
+
+### What changed -- no backend, no schema changes
+
+Every field the redesign needed was already present in the
+client-side entity graph `useStudio()` loads once for the whole app,
+continuing this codebase's "no new endpoint, the graph already has
+it" pattern:
+
+- `Scene.narrative_beat`, `Scene.atmosphere.mood` (Story Cinematics,
+  v0.63.0), `Scene.summary`, `Scene.visual_action`,
+  `Scene.misconception_addressed` / `Scene.transition_to_lesson`
+  (Story Production Card, v0.46.0) -- feed the new Creative Goal card.
+- `ScenePlan.sequence`, `ScenePlan.purpose` (Scene Planning
+  Foundation, v1.6.0) -- feed the "Scene N" hero badge and the
+  Creative Goal's Purpose field.
+- `Reel.book` / `AnimationDirection.reel` pointers (v0.75.0 /
+  v0.84.0) -- resolved the same "direct-pointer scan" way
+  `_resolve_scene_page_context()` already resolves Book/Page/Layout
+  for a Scene, just walked one hop further for the Publishing Impact
+  card.
+- `ArtworkPreview` (`artwork_authoring_service.py`, unchanged) already
+  carried `take_id`, `published`, `approval_status` -- enough to
+  derive every pipeline stage (Generate / Review / Approve / Publish)
+  without a new field.
+
+New pure helper module: `sceneStoryProfile.ts`
+(`components/authoring/ArtworkGenerationPanel/`) --
+`resolveSceneCreativeContext()`, `resolveDownstreamImpact()`,
+`buildScenePipeline()`. Same shape as `bookProfile.ts` /
+`dashboardProfile.ts`: side-effect-free, takes the already-loaded
+`entities` array plus IDs already in hand, returns view-model objects.
+
+### Frontend changes
+
+- **`ArtworkGenerationPanel.tsx`** -- header is now mode-aware
+  (`Generate Character Artwork` / `Generate Scene Illustration`, each
+  with mode-specific subtext and, in Character mode, an examples
+  list). Scene mode's old plain Character/Book Placement fields were
+  replaced with a Scene Story hero (`Scene N` badge, scene title, book
+  / page / layout placement line, participant chips, and -- when a
+  published take already exists -- a "Generate New Version" CTA wired
+  to the existing `handleGenerate`). Three new cards follow the
+  Target card in scene mode only: **Creative Goal** (goal text + Mood
+  / Purpose / Educational Focus), **Production Pipeline** (7-stage
+  checklist: Scene Planned -> Creative Brief -> Generate -> Review ->
+  Approve -> Publish -> Book Updates Automatically), and **Publishing
+  Impact** (Book / Story Reel / Animation consumers, each flagged
+  present/absent, with the "publishing a new take updates all
+  published consumers" note).
+- **`ArtworkStudio.tsx`** -- `ArtworkGenerationView()` simplified to a
+  thin wrapper; the header it used to render now lives inside
+  `ArtworkGenerationPanel` itself since the header content is mode-
+  dependent and the panel already owns `mode`.
+- **`ArtworkGenerationPanel.css`** -- new rules for the header, scene
+  story hero, character chips, creative-goal definition list,
+  pipeline stage pills (`.is-done` modifier), and impact list
+  (`.is-present` modifier), all reusing the file's existing
+  `--numeria-*` design tokens rather than introducing new ones.
+
+### Verification
+
+- `npx tsc -b --force` across the frontend: clean, zero errors.
+- Real-data check against `NUM-SCN-000004` ("The First Clue of
+  Change") / `NUM-SCPLAN-000004`: `resolveSceneCreativeContext()`
+  correctly resolves `sequence: 4`, `narrativeBeat: "discovery"`,
+  `mood: ["Focused", "Attentive"]`, `purpose` from the ScenePlan, and
+  `educationalFocus` from `misconception_addressed`.
+- Downstream chain confirmed against `NUM-BOOK-000001`: `Reel`
+  `NUM-REEL-000001` points `book.id -> NUM-BOOK-000001`;
+  `AnimationDirection` `NUM-ANIMDIR-000002` points
+  `reel.id -> NUM-REEL-000001` -- `resolveDownstreamImpact()` resolves
+  both hops correctly, matching the panel's existing single-hop Book
+  Placement resolution pattern.
+- No headless browser available in this sandbox; visual layout was
+  verified by code review against the CSS rules added, consistent
+  with how v1.9.2's deep-link actions were verified.
