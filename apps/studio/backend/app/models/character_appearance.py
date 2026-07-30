@@ -147,6 +147,15 @@ class CharacterAppearanceRevisionSummary(BaseModel):
 class ApproveCharacterAppearanceRequest(BaseModel):
     approved_by: str
     change_summary: str | None = None
+    #: v1.8.1 -- "Approve & Publish / Replace Default" (AC-11/AC-12).
+    #: `None` (default): decide automatically, per
+    #: `numeria_forge.appearance.approve_appearance()`'s own docstring
+    #: -- the first CANON Appearance Bible for a Character always
+    #: becomes its default (AC-11), no user action required. `True`/
+    #: `False`: the Studio's explicit replace-default prompt answer
+    #: (AC-12), for when `CharacterAppearanceDetail.existing_default`
+    #: was non-null and the user was asked to decide.
+    make_default: bool | None = None
 
 
 class IdentityLockModel(BaseModel):
@@ -187,6 +196,21 @@ class CharacterAppearanceUsageItem(BaseModel):
     published: bool
 
 
+class ExistingDefaultModel(BaseModel):
+    """v1.8.1 -- "Approve & Publish / Replace Default" (AC-12).
+    Surfaces `numeria_forge.appearance.DefaultConflict` on a DRAFT
+    Appearance's detail response: the Character's *other* current
+    CANON default, when approving this Draft would need a decision
+    about it. `None` on `CharacterAppearanceDetail.existing_default`
+    means no decision is needed at all -- either the Character has no
+    default yet (AC-11 will just apply automatically), or the
+    existing default is this very Draft's own previous revision (the
+    default carries over automatically, no prompt needed either)."""
+
+    id: str
+    name: str
+
+
 class CharacterAppearanceDetail(BaseModel):
     id: str
     status: str
@@ -221,6 +245,11 @@ class CharacterAppearanceDetail(BaseModel):
     #: `None` iff this Appearance's identity has never been locked.
     #: See `IdentityLockModel`'s own docstring.
     identity_lock: IdentityLockModel | None = None
+    #: v1.8.1 -- "Approve & Publish / Replace Default" (AC-12).
+    #: Non-null only while `status == "DRAFT"` and approving would
+    #: require a replace-default decision -- see
+    #: `ExistingDefaultModel`'s own docstring.
+    existing_default: ExistingDefaultModel | None = None
 
 
 class CreateCharacterAppearanceRequest(BaseModel):

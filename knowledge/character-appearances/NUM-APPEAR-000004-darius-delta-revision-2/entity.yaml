@@ -29,9 +29,14 @@ diversity_attributes:
   disability_traits: []
   cultural_signifiers:
   - Arab
-is_default: true
+is_default: false
 approval:
   approved_by: Dawit
   approved_at: '2026-07-30T04:18:53+00:00'
   revision: 2
   change_summary: 'Revision 2: refined expression range for animation continuity.'
+identity_lock:
+  locked: true
+  checksum: dd7dd416c0bc161b64a4fac386bb2b3ecf04080eef94f0714c06b684190c6d8d
+  locked_at: '2026-07-30T04:29:32.649671+00:00'
+  locked_by_take_id: NUM-ARTTAKE-000026

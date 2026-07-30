@@ -153,6 +153,13 @@ export function CharacterAppearanceStudio() {
   const [approvalDiagnostics, setApprovalDiagnostics] = useState<ApprovalDiagnostic[]>([]);
   const [history, setHistory] = useState<CharacterAppearanceRevisionSummary[]>([]);
 
+  //  v1.8.1 -- "Approve & Publish / Replace Default" (AC-12). Only
+  //  read when `detail.existing_default` is non-null -- otherwise
+  //  Approve always makes this the default automatically (AC-11),
+  //  no prompt shown at all. Defaults to "Yes, replace" since that's
+  //  almost always what an author revising a Character's look wants.
+  const [makeDefaultChoice, setMakeDefaultChoice] = useState(true);
+
   function refreshList(selectAfter?: string) {
     setLoading(true);
     setListError(null);
@@ -204,6 +211,7 @@ export function CharacterAppearanceStudio() {
     setApprovalDiagnostics([]);
     setHistory([]);
     setChangeSummary("");
+    setMakeDefaultChoice(true);
     getCharacterAppearance(selectedId)
       .then((response) => {
         if (cancelled) return;
@@ -297,10 +305,15 @@ export function CharacterAppearanceStudio() {
     }
   }
 
-  //  v1.8.0 -- "Character Appearance Approval & Publishing Workflow"
-  //  (AC-2/AC-5). The only way a Draft becomes CANON -- validates
-  //  server-side first, so a stale client-side `approvalDiagnostics`
-  //  snapshot can never let an invalid approval through.
+  //  v1.8.0/v1.8.1 -- "Character Appearance Approval & Publishing
+  //  Workflow" (AC-2/AC-5, AC-11, AC-12). The only way a Draft
+  //  becomes CANON -- validates server-side first, so a stale
+  //  client-side `approvalDiagnostics` snapshot can never let an
+  //  invalid approval through. When `detail.existing_default` is
+  //  set, the user's explicit Yes/No answer (`makeDefaultChoice`) is
+  //  sent through as the override; otherwise `undefined` lets the
+  //  backend decide automatically (AC-11: first CANON appearance for
+  //  a Character always becomes its default, no prompt needed).
   async function handleApprove() {
     if (!selectedId) return;
     setApproving(true);
@@ -311,6 +324,7 @@ export function CharacterAppearanceStudio() {
         selectedId,
         approverName.trim() || "Studio User",
         changeSummary.trim() || undefined,
+        detail?.existing_default ? makeDefaultChoice : undefined,
       );
       setDetail(updated);
       setDraft(fieldsFromDetail(updated));
@@ -319,7 +333,11 @@ export function CharacterAppearanceStudio() {
       getAppearanceHistory(selectedId)
         .then(setHistory)
         .catch(() => undefined);
-      setActionNote("Approved -- status is now CANON.");
+      setActionNote(
+        updated.is_default
+          ? "Approved and published -- status is now CANON and this is the Character's default appearance."
+          : "Approved -- status is now CANON as an alternate appearance (not the Character's default).",
+      );
     } catch (error) {
       setActionError((error as Error).message);
     } finally {
@@ -463,28 +481,34 @@ export function CharacterAppearanceStudio() {
                     Save Changes
                   </Button>
                 )}
+                {/*  v1.8.1 -- "Approve & Publish / Replace Default" (AC-11/
+                 *  AC-12). The old disabled ghost "Publish" button is
+                 *  gone -- there was never a separate Publish step, and
+                 *  it only added a dead-end control with no way to
+                 *  reach CANON/Default from it. A single Approve
+                 *  action now reads "Approve & Publish" when this will
+                 *  be the Character's first CANON appearance (AC-11:
+                 *  automatic default, no prompt needed), or plain
+                 *  "Approve" alongside the explicit replace-default
+                 *  prompt below when the Character already has one
+                 *  (AC-12). */}
                 {!creating && detail?.status === "DRAFT" && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      disabled
-                      title="Approve already transitions this Appearance Bible straight to CANON -- there's no separate Publish step yet."
-                    >
-                      Publish
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={handleApprove}
-                      disabled={approving || approvalDiagnostics.length > 0}
-                      title={
-                        approvalDiagnostics.length > 0
-                          ? "Resolve the diagnostics below before this Appearance Bible can be approved."
-                          : undefined
-                      }
-                    >
-                      {approving ? "Approving..." : "Approve"}
-                    </Button>
-                  </>
+                  <Button
+                    variant="secondary"
+                    onClick={handleApprove}
+                    disabled={approving || approvalDiagnostics.length > 0}
+                    title={
+                      approvalDiagnostics.length > 0
+                        ? "Resolve the diagnostics below before this Appearance Bible can be approved."
+                        : undefined
+                    }
+                  >
+                    {approving
+                      ? "Approving..."
+                      : detail?.existing_default
+                        ? "Approve"
+                        : "Approve & Publish"}
+                  </Button>
                 )}
                 {!creating && detail?.status === "CANON" && (
                   <Button variant="secondary" onClick={handleCreateRevision} disabled={revising}>
@@ -527,6 +551,38 @@ export function CharacterAppearanceStudio() {
                       ))}
                     </ul>
                   </StatusMessage>
+                )}
+                {/*  v1.8.1 -- "Approve & Publish / Replace Default"
+                 *  (AC-12). Only rendered when the Character already
+                 *  has a different CANON default -- otherwise AC-11's
+                 *  automatic-default rule applies with no decision
+                 *  needed. Pre-selected to "Yes" (the common case:
+                 *  authoring a revised look for a Character). */}
+                {detail?.existing_default && (
+                  <div className="character-appearance-default-prompt">
+                    <p className="character-appearance-default-prompt-question">
+                      Make this the default appearance for{" "}
+                      <strong>{detail.existing_default.name}</strong>?
+                    </p>
+                    <label className="character-appearance-default-prompt-option">
+                      <input
+                        type="radio"
+                        name="appearance-make-default"
+                        checked={makeDefaultChoice}
+                        onChange={() => setMakeDefaultChoice(true)}
+                      />
+                      Yes (replaces the current default)
+                    </label>
+                    <label className="character-appearance-default-prompt-option">
+                      <input
+                        type="radio"
+                        name="appearance-make-default"
+                        checked={!makeDefaultChoice}
+                        onChange={() => setMakeDefaultChoice(false)}
+                      />
+                      No (keep as an alternate appearance)
+                    </label>
+                  </div>
                 )}
               </div>
             )}

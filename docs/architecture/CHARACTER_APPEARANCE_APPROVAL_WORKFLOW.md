@@ -1,4 +1,4 @@
-# Character Appearance Approval & Publishing Workflow (v1.8.0)
+# Character Appearance Approval & Publishing Workflow (v1.8.0 / v1.8.1)
 
 Every `CharacterAppearance` bible created since v1.2.0 has lived
 straight in `CANON` -- there was no Draft state, no approval gate, and
@@ -213,8 +213,9 @@ sandbox copy:
   Draft for the same Character.
 - **AC-3:** a synthetic Draft with a missing governed field and a
   conflicting default correctly produced both
-  `appearance.missing-governed-field` and
-  `appearance.duplicate-default` diagnostics from
+  `appearance.missing-governed-field` and (at the time, v1.8.0 only --
+  see the v1.8.1 section below for why this specific diagnostic was
+  later removed) `appearance.duplicate-default` diagnostics from
   `validate_for_approval()`, and `approve_appearance()` correctly
   refused with `appearance.approval-validation-failed`.
 - **Full validator sweep + real compile:** `build_default_registry()`'s
@@ -226,6 +227,131 @@ sandbox copy:
 - **Frontend:** `npx tsc -b --force` across the whole
   `apps/studio/frontend` workspace, zero errors, after every change
   described above including the `ArtworkGenerationPanel.tsx` wiring.
+
+## v1.8.1 -- "Approve & Publish / Replace Default"
+
+Real user feedback on the running Studio (a screenshot of a freshly
+authored Character with a Draft Appearance Bible, and only a Save
+button plus a disabled, dead-end Publish button visible) surfaced a
+gap v1.8.0's own acceptance criteria didn't cover: there was no
+visible path from Draft to CANON/Default at all for a first-time
+author, and -- worse than a UI gap -- `validate_for_approval()`'s old
+unconditional `appearance.duplicate-default` diagnostic made it
+*structurally impossible* to ever approve a second, alternate CANON
+Appearance Bible for a Character that already had a default. That
+directly contradicted this very document's own "a Character may have
+multiple Appearance Bibles but exactly one Default" framing -- the
+"No, keep as an alternate appearance" outcome the spec calls for
+literally could not be reached through this workflow.
+
+**AC-11 -- Automatic Default Assignment.** If a Character has no
+existing default CANON Appearance Bible, approving the first one
+automatically designates it as the Character's default. No additional
+user action required. This already worked correctly as of v1.8.0 (see
+the `not existing_canon` branch below) -- v1.8.1 keeps the same rule,
+just gives it an override.
+
+**AC-12 -- Replace Default.** If a Character already has a default
+CANON Appearance Bible, the user is prompted whether the newly
+approved one should become the new default. Exactly one CANON
+Appearance Bible per Character may be default at any time, regardless
+of which path (automatic or explicit override) set it.
+
+### What changed in `workflow.py`
+
+- **`DefaultConflict(existing_default_id, existing_default_name)`** --
+  a new frozen dataclass, deliberately *not* an `ApprovalDiagnostic`.
+  An `ApprovalDiagnostic` is inherently blocking; "this Character
+  already has a different CANON default" is not a reason to refuse an
+  approval, it's a decision the caller needs to make. Conflating the
+  two was the root cause of the bug this release fixes.
+- **`existing_default_conflict(appearance_id, *, canon) ->
+  DefaultConflict | None`** -- read-only. Returns `None` when no
+  decision is needed at all: either the Character has no CANON default
+  yet (AC-11 applies with no prompt), or the existing default *is*
+  this Draft's own `previous_revision_id` (AC-7's "revising the
+  default supersedes it automatically" rule already covers that case).
+  Otherwise returns the Character's current default, for a caller to
+  render AC-12's prompt against.
+- **`validate_for_approval()` no longer emits `appearance.
+  duplicate-default`.** The check that raised it is gone entirely --
+  replaced by the read-only `existing_default_conflict()` above.
+  Approving a Draft when the Character already has a different default
+  is now always allowed; what happens to `is_default` depends on the
+  new `make_default` parameter below, not on whether validation
+  passes.
+- **`approve_appearance(..., make_default: bool | None = None)`** --
+  new parameter. `None` (the v1.8.0 default, fully backward
+  compatible) keeps the exact original automatic rule: `true` if this
+  revision was already its Character's default before being revised,
+  or if the Character has no existing CANON appearance at all (AC-11);
+  `false` otherwise. An explicit `True`/`False` is the caller's own
+  decision (AC-12) and always wins over the automatic rule. Critically,
+  when the *resolved* `make_default` is `True`, every other CANON
+  sibling for the Character that currently has `is_default: true` gets
+  cleared in the same call -- not just the record's own
+  `previous_revision_id` (the only case v1.8.0 handled) -- so an
+  explicit override can replace *any* existing default, keeping
+  "exactly one default per Character" true even when the caller
+  overrides the automatic choice.
+
+### Studio: "Approve & Publish" replaces the disabled Publish button
+
+The disabled, always-visible "Publish" ghost button described in the
+v1.8.0 section above is gone -- it never did anything and only
+confused first-time authors, per the exact feedback that triggered
+this release. In its place, a single Approve button that reads:
+
+- **"Approve & Publish"** when `CharacterAppearanceDetail.
+  existing_default` is `null` (no decision needed -- AC-11 applies
+  automatically on click: status -> CANON, `is_default: true`,
+  available for artwork generation immediately).
+- **"Approve"**, alongside a Yes/No prompt -- "Make this the default
+  appearance for `{existing_default.name}`? Yes (replaces the current
+  default) / No (keep as an alternate appearance)" -- pre-selected to
+  "Yes", when `existing_default` is non-null (AC-12). The selected
+  choice is sent through as `approveCharacterAppearance()`'s new
+  `makeDefault` parameter, which the backend passes straight through
+  to `approve_appearance(..., make_default=...)`.
+
+Backend plumbing for this: `CharacterAppearanceDetail` gained an
+`existing_default: ExistingDefaultModel | null` field (populated via
+`existing_default_conflict()` whenever `status == "DRAFT"`),
+`ApproveCharacterAppearanceRequest` gained `make_default: bool | None
+= None`, and both the service and router pass it straight through with
+no additional logic of their own -- every actual decision still lives
+in `numeria_forge.appearance.workflow`, not in the Studio layer.
+
+### Verification (v1.8.1, against real data)
+
+- **AC-11:** created a real Draft `CharacterAppearance` for `NUM-CHR-000003`
+  (Function -- a Character with no prior Appearance Bible at all),
+  approved it with `make_default=None`; it became CANON with
+  `is_default: true`, no prompt involved.
+- **AC-12, "No" path:** created a second, alternate Draft for
+  `NUM-CHR-000002` (Darius Delta, whose `NUM-APPEAR-000004` was
+  already CANON+default), confirmed `existing_default_conflict()`
+  correctly identified `NUM-APPEAR-000004` as the conflict, approved
+  with `make_default=False`: the new record became CANON but
+  non-default, `NUM-APPEAR-000004` was untouched.
+- **AC-12, "Yes" path:** created a third Draft for the same Character,
+  approved with `make_default=True`: the new record became the new
+  CANON default, `NUM-APPEAR-000004` flipped to `is_default: false`
+  automatically -- confirming the override clears *any* existing
+  default, not only a `previous_revision_id`.
+- **Invariant check:** re-loaded the real Canon after all three
+  approvals and confirmed exactly one of Darius Delta's four CANON
+  Appearance Bibles (`NUM-APPEAR-000003/4/6/7`) has `is_default: true`
+  at any point in the sequence.
+- **Full validator sweep + real compile:** `build_default_registry()`'s
+  22-validator active pipeline against the real, now-mutated
+  `knowledge/` returns **0 ERROR-severity diagnostics** (the new
+  entities pick up the same pre-existing `orphaned-entity` WARNING
+  every `CharacterAppearance` record already carries -- unrelated to
+  this change); `FoundationCompiler().compile()` reports `success:
+  True`.
+- **Frontend:** `npx tsc -b --force` across `apps/studio/frontend`,
+  zero errors.
 
 ## Files
 
@@ -246,3 +372,6 @@ sandbox copy:
 - `apps/studio/frontend/src/components/authoring/ArtworkGenerationPanel/ArtworkGenerationPanel.tsx` ("Open Appearance Bible" diagnostic)
 - `knowledge/character-appearances/NUM-APPEAR-000003-darius-delta/` (real proof-of-concept: approved Draft, now Archived Canon)
 - `knowledge/character-appearances/NUM-APPEAR-000004-darius-delta-revision-2/` (real proof-of-concept: revision 2, current default)
+- `knowledge/character-appearances/NUM-APPEAR-000005-function-appearance/` (v1.8.1 real proof-of-concept: AC-11, Function's first-ever CANON appearance, auto-defaulted)
+- `knowledge/character-appearances/NUM-APPEAR-000006-darius-delta-winter-stakeout-look/` (v1.8.1 real proof-of-concept: AC-12 "No" path, CANON alternate, not default)
+- `knowledge/character-appearances/NUM-APPEAR-000007-darius-delta-summer-rooftop-chase-look/` (v1.8.1 real proof-of-concept: AC-12 "Yes" path, new CANON default)

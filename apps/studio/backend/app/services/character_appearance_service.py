@@ -25,6 +25,7 @@ from numeria_forge.appearance import (
     ResolvedAppearance,
     approve_appearance,
     create_revision,
+    existing_default_conflict,
     find_appearance_for_character,
     resolve_character_appearance,
     revision_history,
@@ -51,6 +52,7 @@ from app.models.character_appearance import (
     CharacterOption,
     CreateCharacterAppearanceRequest,
     DiversityAttributesFields,
+    ExistingDefaultModel,
     IdentityLockModel,
     ResolvedAppearanceModel,
     ResolvedDiversityAttributesModel,
@@ -317,6 +319,19 @@ class CharacterAppearanceService:
             else None
         )
 
+        existing_default: ExistingDefaultModel | None = None
+        if str(data.get("status") or "") == "DRAFT":
+            # v1.8.1 -- "Approve & Publish / Replace Default" (AC-12).
+            # Only relevant while this record is still a Draft -- once
+            # it's CANON, its own default-ness is fixed, and approving
+            # it again is no longer possible anyway.
+            conflict = existing_default_conflict(entity_id, canon=canon)
+            if conflict is not None:
+                existing_default = ExistingDefaultModel(
+                    id=conflict.existing_default_id,
+                    name=conflict.existing_default_name,
+                )
+
         return CharacterAppearanceDetail(
             id=entity_id,
             status=str(data.get("status") or ""),
@@ -332,6 +347,7 @@ class CharacterAppearanceService:
             validation_warnings=_warnings_for(entity_id, canon),
             usage=_usage_for(entity_id, canon),
             identity_lock=_identity_lock_from_data(data),
+            existing_default=existing_default,
         )
 
     def create_character_appearance(
@@ -468,20 +484,29 @@ class CharacterAppearanceService:
         ]
 
     def approve_character_appearance(
-        self, appearance_id: str, *, approved_by: str, change_summary: str | None = None
+        self,
+        appearance_id: str,
+        *,
+        approved_by: str,
+        change_summary: str | None = None,
+        make_default: bool | None = None,
     ) -> CharacterAppearanceDetail:
         """The only way a Draft Appearance Bible becomes CANON
         (AC-2/AC-5): validates first, writes the `approval` audit
-        block, and resolves default-appearance designation (AC-7).
-        `AppearanceWorkflowError` (wrong starting status, failed
-        validation) is left for the router to translate into an HTTP
-        error -- this method never swallows it."""
+        block, and resolves default-appearance designation (AC-7,
+        AC-11, AC-12 -- see `numeria_forge.appearance.
+        approve_appearance()`'s own docstring for the exact
+        `make_default` rule). `AppearanceWorkflowError` (wrong
+        starting status, failed validation) is left for the router to
+        translate into an HTTP error -- this method never swallows
+        it."""
 
         approve_appearance(
             knowledge_root=_knowledge_root(),
             appearance_id=appearance_id,
             approved_by=approved_by,
             change_summary=change_summary,
+            make_default=make_default,
         )
         graph_service.refresh()
         return self.get_character_appearance(appearance_id)

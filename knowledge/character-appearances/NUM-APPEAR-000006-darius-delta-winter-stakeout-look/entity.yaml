@@ -1,0 +1,32 @@
+id: NUM-APPEAR-000006
+name: Darius Delta - Winter Stakeout Look
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: darius-delta-winter-stakeout-look
+character:
+  id: NUM-CHR-000002
+hair: Dark Brown
+eyes: Emerald Green
+face_shape: Round
+build: Slim
+height: child
+skin_tone: Medium
+smile: Confident
+expression_range:
+- Curious
+- Determined
+accessories:
+- Silver Delta Necklace
+- Detective Hat
+- Wool Trench Coat
+forbidden: []
+description: Darius Delta bundled up for a cold-weather stakeout scene -- an alternate look,
+  not his everyday default.
+is_default: false
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T12:13:52+00:00'
+  revision: 1
+  change_summary: Winter stakeout alternate look -- approved as CANON, kept as a non-default
+    alternate (AC-12 'No' path).

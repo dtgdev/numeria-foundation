@@ -143,6 +143,17 @@ export interface CharacterAppearanceRevisionSummary {
   approval: Approval | null;
 }
 
+//  v1.8.1 -- "Approve & Publish / Replace Default" (AC-12). The
+//  Character's *other* current CANON default, surfaced on a DRAFT's
+//  detail response only when approving it would need a replace-
+//  default decision. `null` means no decision is needed -- either
+//  there's no existing default yet (AC-11 applies automatically), or
+//  the prompt simply isn't relevant to this record.
+export interface ExistingDefault {
+  id: string;
+  name: string;
+}
+
 export interface CharacterAppearanceDetail {
   id: string;
   status: string;
@@ -156,6 +167,7 @@ export interface CharacterAppearanceDetail {
   validation_warnings: string[];
   usage: CharacterAppearanceUsageItem[];
   identity_lock: IdentityLock | null;
+  existing_default: ExistingDefault | null;
 }
 
 export function listCharacters(): Promise<CharacterOption[]> {
@@ -220,10 +232,15 @@ export function approveCharacterAppearance(
   appearanceId: string,
   approvedBy: string,
   changeSummary?: string,
+  makeDefault?: boolean,
 ): Promise<CharacterAppearanceDetail> {
   return postJson<CharacterAppearanceDetail>(
     `/api/character-appearance/appearances/${appearanceId}/approve`,
-    { approved_by: approvedBy, change_summary: changeSummary || null },
+    {
+      approved_by: approvedBy,
+      change_summary: changeSummary || null,
+      make_default: makeDefault === undefined ? null : makeDefault,
+    },
   );
 }
 

@@ -29,8 +29,10 @@ from numeria_forge.appearance.identity_lock import (
 from numeria_forge.appearance.workflow import (
     ApprovalDiagnostic,
     AppearanceWorkflowError,
+    DefaultConflict,
     approve_appearance,
     create_revision,
+    existing_default_conflict,
     revision_history,
     validate_for_approval,
 )
@@ -47,8 +49,10 @@ __all__ = [
     "identity_snapshot",
     "ApprovalDiagnostic",
     "AppearanceWorkflowError",
+    "DefaultConflict",
     "approve_appearance",
     "create_revision",
+    "existing_default_conflict",
     "revision_history",
     "validate_for_approval",
 ]

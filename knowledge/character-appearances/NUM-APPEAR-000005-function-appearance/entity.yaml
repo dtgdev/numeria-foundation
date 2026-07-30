@@ -1,0 +1,29 @@
+id: NUM-APPEAR-000005
+name: Function Appearance
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: function-appearance
+character:
+  id: NUM-CHR-000003
+hair: Sandy Blond
+eyes: Sky Blue
+face_shape: Oval
+build: Lean and steady
+height: adult
+skin_tone: Fair
+smile: Reassuring
+expression_range:
+- Focused
+- Encouraging
+accessories:
+- Bridge-shaped pendant
+forbidden: []
+description: Function appears as a calm, dependable builder -- always connecting one clear
+  input to one clear output.
+is_default: true
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T12:13:41+00:00'
+  revision: 1
+  change_summary: Initial approval -- Function's first Appearance Bible (AC-11 proof).

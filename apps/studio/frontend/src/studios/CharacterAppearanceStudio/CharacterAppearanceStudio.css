@@ -182,3 +182,29 @@
   color: var(--numeria-warning, #b45309);
   font-size: var(--numeria-font-size-xs);
 }
+
+/* ------------------------------------ v1.8.1 replace-default prompt */
+
+.character-appearance-default-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-canvas);
+}
+
+.character-appearance-default-prompt-question {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.character-appearance-default-prompt-option {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}

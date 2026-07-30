@@ -125,6 +125,7 @@ def approve_character_appearance(
             appearance_id,
             approved_by=request.approved_by,
             change_summary=request.change_summary,
+            make_default=request.make_default,
         )
     except CharacterAppearanceNotFoundError as exc:
         raise HTTPException(

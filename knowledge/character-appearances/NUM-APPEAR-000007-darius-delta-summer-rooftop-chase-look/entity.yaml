@@ -1,0 +1,32 @@
+id: NUM-APPEAR-000007
+name: Darius Delta - Summer Rooftop Chase Look
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: darius-delta-summer-rooftop-chase-look
+character:
+  id: NUM-CHR-000002
+hair: Dark Brown
+eyes: Emerald Green
+face_shape: Round
+build: Slim
+height: child
+skin_tone: Medium
+smile: Confident
+expression_range:
+- Curious
+- Determined
+- Alert
+accessories:
+- Silver Delta Necklace
+- Lightweight Utility Vest
+forbidden: []
+description: Darius Delta's refreshed default look for the rooftop chase sequences -- becomes
+  his new everyday default appearance.
+is_default: true
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T12:14:02+00:00'
+  revision: 1
+  change_summary: Refreshed default look -- approved as CANON and set as the new default (AC-12
+    'Yes' path).

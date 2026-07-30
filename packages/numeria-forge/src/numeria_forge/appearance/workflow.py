@@ -129,6 +129,23 @@ class ApprovalDiagnostic:
     message: str
 
 
+@dataclass(frozen=True)
+class DefaultConflict:
+    """Returned by `existing_default_conflict()` when a Character
+    already has a CANON default Appearance Bible other than the one
+    being approved (v1.8.1 -- AC-12: "the user shall be prompted
+    whether to make the newly approved Appearance the new default").
+    Deliberately *not* an `ApprovalDiagnostic` -- approving without
+    overriding the default is a perfectly valid outcome (the approved
+    record simply becomes a second, non-default CANON Appearance
+    Bible for its Character); this is purely the information a caller
+    (the Studio's own Approve panel) needs to decide whether to show
+    a replace-default prompt at all."""
+
+    existing_default_id: str
+    existing_default_name: str
+
+
 def _load_canon(knowledge_root: Path) -> Canon:
     return CanonLoader().load(knowledge_root)
 
@@ -148,6 +165,36 @@ def _canon_appearances_for_character(canon: Canon, character_id: str) -> tuple[C
         for entity in canon.by_type("CharacterAppearance")
         if entity.get("status") == "CANON" and _character_id_of(entity.data) == character_id
     )
+
+
+def existing_default_conflict(
+    appearance_id: str, *, canon: Canon
+) -> DefaultConflict | None:
+    """`None` iff approving `appearance_id` needs no default decision
+    at all -- either its Character has no existing CANON default, or
+    the existing default *is* this record's own `previous_revision_id`
+    (AC-7's "revising the default supersedes it" rule already applies
+    automatically, no prompt needed). Otherwise, the Character's
+    current default -- for a caller to render AC-12's replace-default
+    prompt against ("Make this the default appearance for
+    {character}?")."""
+
+    entity = canon.entities.get(appearance_id)
+    if entity is None or entity.type != "CharacterAppearance":
+        return None
+
+    character_id = _character_id_of(entity.data)
+    if not character_id:
+        return None
+
+    previous_revision_id = str(entity.data.get("previous_revision_id") or "").strip()
+    for sibling in _canon_appearances_for_character(canon, character_id):
+        if sibling.get("is_default") is True and sibling.id != previous_revision_id:
+            return DefaultConflict(
+                existing_default_id=sibling.id,
+                existing_default_name=str(sibling.get("name") or sibling.id),
+            )
+    return None
 
 
 def validate_for_approval(
@@ -211,27 +258,19 @@ def validate_for_approval(
             )
         )
 
-    if character_id:
-        previous_revision_id = str(data.get("previous_revision_id") or "").strip()
-        default_siblings = tuple(
-            sibling
-            for sibling in _canon_appearances_for_character(canon, character_id)
-            if sibling.get("is_default") is True and sibling.id != previous_revision_id
-        )
-        if default_siblings:
-            other_ids = ", ".join(sorted(sibling.id for sibling in default_siblings))
-            diagnostics.append(
-                ApprovalDiagnostic(
-                    code="appearance.duplicate-default",
-                    message=(
-                        "Another CANON Appearance Bible is already this "
-                        f"Character's default ({other_ids}), and this "
-                        "record isn't a revision of it -- resolve which "
-                        "one should be default before approving this one "
-                        "as a second default."
-                    ),
-                )
-            )
+    #  v1.8.1 -- "Approve & Publish / Replace Default" (AC-12). A
+    #  Character already having a different CANON default used to be
+    #  an unconditional approval-blocking diagnostic here -- which
+    #  meant a Character could never actually gain a second,
+    #  alternate CANON Appearance Bible through this workflow at all,
+    #  contradicting the spec's own "a Character may have multiple
+    #  Appearance Bibles but exactly one Default." That's no longer a
+    #  blocking concern: it's surfaced instead as non-blocking
+    #  information via `existing_default_conflict()`, for the Studio
+    #  to render its replace-default prompt against. Approving here
+    #  with `make_default` left `False` (explicitly, or by declining
+    #  the prompt) simply leaves this record CANON and non-default,
+    #  which is a perfectly valid, intentional outcome.
 
     return tuple(diagnostics)
 
@@ -242,13 +281,35 @@ def approve_appearance(
     appearance_id: str,
     approved_by: str,
     change_summary: str | None = None,
+    make_default: bool | None = None,
 ) -> CanonEntity:
     """Approve a DRAFT `CharacterAppearance`: validates first
     (`validate_for_approval()`), then transitions `status` DRAFT ->
     CANON, writes the `approval` audit block, and resolves default-
-    appearance designation (AC-7) -- see the module docstring for the
-    exact rule. Raises `AppearanceWorkflowError` if the record isn't a
-    DRAFT `CharacterAppearance` or validation fails."""
+    appearance designation. Raises `AppearanceWorkflowError` if the
+    record isn't a DRAFT `CharacterAppearance` or validation fails.
+
+    `make_default` (v1.8.1 -- "Approve & Publish / Replace Default"):
+
+    - `None` (default, backward compatible with v1.8.0) -- decide
+      automatically: `True` if this revision was already its
+      Character's default before being revised, or if the Character
+      has no existing CANON appearance at all (AC-11: "approving the
+      first Appearance Bible shall automatically designate it as the
+      Character's default. No additional user action is required.");
+      `False` otherwise, leaving this record a second, non-default
+      CANON Appearance Bible for its Character.
+    - `True`/`False` explicitly -- the caller's own decision (AC-12:
+      "the user shall be prompted whether to make the newly approved
+      Appearance the new default"), typically after
+      `existing_default_conflict()` told it a decision was needed.
+      `True` supersedes *any* current CANON default for the
+      Character, not only one this record happens to revise --
+      clearing every other default in the same call, so the "exactly
+      one CANON Appearance Bible per Character may be default"
+      invariant never breaks even when the caller overrides the
+      automatic choice.
+    """
 
     canon = _load_canon(knowledge_root)
     entity = canon.entities.get(appearance_id)
@@ -280,10 +341,11 @@ def approve_appearance(
     previous_entity = canon.entities.get(previous_revision_id) if previous_revision_id else None
 
     existing_canon = _canon_appearances_for_character(canon, character_id)
-    make_default = bool(
-        (previous_entity is not None and previous_entity.get("is_default") is True)
-        or not existing_canon
-    )
+    if make_default is None:
+        make_default = bool(
+            (previous_entity is not None and previous_entity.get("is_default") is True)
+            or not existing_canon
+        )
 
     data = dict(entity.data)
     data["status"] = "CANON"
@@ -296,10 +358,19 @@ def approve_appearance(
     }
     entity.source_path.write_text(_dump(data), encoding="utf-8")
 
-    if make_default and previous_entity is not None and previous_entity.get("is_default") is True:
-        previous_data = dict(previous_entity.data)
-        previous_data["is_default"] = False
-        previous_entity.source_path.write_text(_dump(previous_data), encoding="utf-8")
+    if make_default:
+        #  Clear `is_default` on every OTHER CANON sibling for this
+        #  Character -- not just `previous_entity` -- so an explicit
+        #  `make_default=True` override (AC-12) can supersede any
+        #  current default, not only one this record happens to
+        #  revise. At most one sibling should ever have `is_default:
+        #  true` at a time, but loop rather than assume that to stay
+        #  correct even against hand-edited Canon.
+        for sibling in existing_canon:
+            if sibling.id != appearance_id and sibling.get("is_default") is True:
+                sibling_data = dict(sibling.data)
+                sibling_data["is_default"] = False
+                sibling.source_path.write_text(_dump(sibling_data), encoding="utf-8")
 
     refreshed_canon = _load_canon(knowledge_root)
     refreshed = refreshed_canon.entities.get(appearance_id)
