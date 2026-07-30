@@ -42,6 +42,7 @@ import { resolveSceneWorkspace } from "../../shared/navigator/navigatorProfile";
 import type { SceneWorkspaceView } from "../../shared/navigator/navigatorProfile";
 import type { StageState } from "../DashboardStudio/dashboardProfile";
 import type { StudioSection } from "../../app/StudioRegistry";
+import DependencyPanel from "../../components/workspace/DependencyPanel";
 
 //  This Foundation's own governed vocabularies for `required_outputs`
 //  and `transition` (`REQUIRED_OUTPUT_KINDS`/`TRANSITION_KINDS` in
@@ -841,20 +842,16 @@ export function ScenePlanningStudio() {
                       )}
                     </div>
 
+                    {/* v1.14.0 -- "Unified Creative Workspace". Now the
+                       shared `DependencyPanel` (spec's named
+                       component) instead of a bespoke inline chip
+                       list -- same "Used By" data, same click-to-open
+                       behavior, just consistent with every other
+                       Studio that adopts this component. "Depends On"
+                       is intentionally left empty here (see
+                       DependencyPanel.tsx's own header comment). */}
                     {sceneWorkspace.usedBy.length > 0 && (
-                      <div className="scene-planning-workspace-usedby">
-                        <span className="scene-planning-workspace-usedby-label">Used by</span>
-                        {sceneWorkspace.usedBy.map((dep, index) => (
-                          <button
-                            key={`${dep.section ?? "x"}-${dep.entityId ?? index}`}
-                            type="button"
-                            className="scene-planning-workspace-usedby-chip"
-                            onClick={() => openWorkspaceSection(dep.section, dep.entityId)}
-                          >
-                            {dep.label}
-                          </button>
-                        ))}
-                      </div>
+                      <DependencyPanel usedBy={sceneWorkspace.usedBy} />
                     )}
                   </Card>
                 )}

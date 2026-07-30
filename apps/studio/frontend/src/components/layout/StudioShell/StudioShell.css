@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns:
     var(--numeria-sidebar-width)
+    auto
     minmax(0, 1fr)
     var(--numeria-inspector-width);
   min-height: 100vh;
@@ -94,6 +95,10 @@
   }
 
   .studio-inspector {
+    display: none;
+  }
+
+  .navigator-rail {
     display: none;
   }
 }

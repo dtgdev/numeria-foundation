@@ -11,6 +11,7 @@ import { resolveBooks } from "../BookStudio/bookProfile";
 import { buildBookTimeline, resolveSmartContinue } from "../../shared/navigator/navigatorProfile";
 import type { SceneTimelineNode, TimelineNode } from "../../shared/navigator/navigatorProfile";
 import NavigatorPanel from "../../shared/navigator/NavigatorPanel";
+import ContinueCard from "../../components/workspace/ContinueCard";
 import { mediaUrl } from "../../api/media";
 import {
   buildCharacterCarousel,
@@ -429,36 +430,26 @@ export default function DashboardStudio() {
              Studio's landing view, and is removed (not just left
              looking inert) when there's nowhere meaningful to go
              (feedback item 3). */}
-          {smartContinue ? (
-            <button
-              type="button"
-              className="dashboard-primary-action"
-              onClick={() => {
-                if (activeBook) setActiveBookId(activeBook.id);
-                const targetEntity = smartContinue.entityId
-                  ? entities.find((e) => e.id === smartContinue.entityId)
-                  : null;
-                if (targetEntity?.type === "Scene") setActiveSceneId(targetEntity.id);
-                openSection(smartContinue.section, smartContinue.entityId);
-              }}
-            >
-              Continue &rarr; {smartContinue.target}
-              <span className="dashboard-primary-action-detail">{smartContinue.action}</span>
-            </button>
-          ) : (
-            activeBook && (
-              <button
-                type="button"
-                className="dashboard-primary-action"
-                onClick={() => {
-                  setActiveBookId(activeBook.id);
-                  openSection("production");
-                }}
-              >
-                Continue Production
-              </button>
-            )
-          )}
+          {/* v1.14.0 -- "Unified Creative Workspace". Extracted into
+             the shared, reusable `ContinueCard` (spec's named
+             component) -- same routing logic as before, just no
+             longer a bespoke inline button only Dashboard can use. */}
+          <ContinueCard
+            smartContinue={smartContinue}
+            fallbackAvailable={Boolean(activeBook)}
+            onContinue={() => {
+              if (activeBook) setActiveBookId(activeBook.id);
+              const targetEntity = smartContinue?.entityId
+                ? entities.find((e) => e.id === smartContinue.entityId)
+                : null;
+              if (targetEntity?.type === "Scene") setActiveSceneId(targetEntity.id);
+              if (smartContinue) openSection(smartContinue.section, smartContinue.entityId);
+            }}
+            onFallback={() => {
+              if (activeBook) setActiveBookId(activeBook.id);
+              openSection("production");
+            }}
+          />
           {activeBook && (
             <button
               type="button"

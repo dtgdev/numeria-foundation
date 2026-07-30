@@ -542,7 +542,7 @@ export function rankNextActions(plan: ProductionPlan | null): ProductionAction[]
  * "Published Scene Illustration Take 000031" example instead of a
  * generic "Generated" for every take regardless of where it ended
  * up. */
-export function buildRecentActivity(entities: CanonEntity[]): ActivityEntry[] {
+export function buildRecentActivity(entities: CanonEntity[], limit = 8): ActivityEntry[] {
   const ACTIVITY_TYPES: Record<string, { verb: string; section: StudioSection | null }> = {
     Character: { verb: "Created Character", section: "characters" },
     Scene: { verb: "Wrote Scene", section: "stories" },
@@ -607,7 +607,7 @@ export function buildRecentActivity(entities: CanonEntity[]): ActivityEntry[] {
     });
   }
 
-  return entries.sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, 8);
+  return entries.sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, limit);
 }
 
 export function relativeDay(iso: string): string {

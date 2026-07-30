@@ -1,0 +1,59 @@
+.navigator-rail {
+  width: var(--numeria-navigator-width, 280px);
+  min-width: var(--numeria-navigator-width, 280px);
+  border-right: 1px solid var(--numeria-border);
+  background: var(--numeria-surface, #ffffff);
+  overflow-y: auto;
+  padding: var(--numeria-space-3);
+}
+
+.navigator-rail-collapsed {
+  width: 40px;
+  min-width: 40px;
+  padding: var(--numeria-space-2) 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.navigator-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  margin-bottom: var(--numeria-space-2);
+}
+
+.navigator-rail-book-select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-sm, 6px);
+  background: var(--numeria-surface, #ffffff);
+  padding: 4px 6px;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-primary);
+}
+
+.navigator-rail-toggle {
+  flex-shrink: 0;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-sm, 6px);
+  background: var(--numeria-surface, #ffffff);
+  color: var(--numeria-text-muted);
+  width: 24px;
+  height: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.navigator-rail-toggle:hover {
+  border-color: var(--numeria-border-strong);
+  color: var(--numeria-text-primary);
+}
+
+@media (max-width: 1120px) {
+  .navigator-rail {
+    display: none;
+  }
+}

@@ -221,6 +221,7 @@
    * fixes that in both directions).
    * ------------------------------------------------------------- */
   --numeria-sidebar-width: 264px;
+  --numeria-navigator-width: 280px;
   --numeria-inspector-width: 320px;
   --numeria-header-height: 76px;
   --numeria-content-max-width: 1440px;

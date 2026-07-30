@@ -1,0 +1,27 @@
+.continue-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  background: var(--numeria-canon-blue, #5367f8);
+  color: #ffffff;
+  text-align: left;
+}
+
+.continue-card-label {
+  font-size: var(--numeria-font-size-md, 15px);
+}
+
+.continue-card-detail {
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+  opacity: 0.85;
+}

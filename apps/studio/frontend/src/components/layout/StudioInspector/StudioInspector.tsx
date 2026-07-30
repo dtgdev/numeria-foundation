@@ -3,6 +3,9 @@ import type {
   ReactNode,
 } from "react";
 
+import ProductionSidebar from "../../workspace/ProductionSidebar";
+import ActivityTimeline from "../../workspace/ActivityTimeline";
+
 import "./StudioInspector.css";
 
 export interface InspectorSectionProps {
@@ -83,6 +86,17 @@ export default function StudioInspector({
       </header>
 
       <div className="studio-inspector-content">
+        {/* v1.14.0 -- "Unified Creative Workspace". The spec's
+           Production Sidebar + Activity Timeline: "Always visible"
+           on every Studio, not just Dashboard/Scene Planning. Both
+           are self-contained (call `useStudio()` directly) and
+           render nothing when there's no active Book/Scene context,
+           so they add zero chrome until a creator has actually
+           navigated into a Book. Mounted once here rather than
+           threaded into ~22 Studios individually -- same "one
+           global mount" pattern as `ContextBanner` (v1.13.0). */}
+        <ProductionSidebar />
+        <ActivityTimeline />
         {children}
       </div>
 

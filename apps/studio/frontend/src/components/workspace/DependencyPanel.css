@@ -1,0 +1,42 @@
+.dependency-panel {
+  display: grid;
+  gap: var(--numeria-space-3);
+}
+
+.dependency-panel-group {
+  display: grid;
+  gap: var(--numeria-space-1);
+}
+
+.dependency-panel-label {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+.dependency-panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.dependency-panel-chip {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill, 999px);
+  background: var(--numeria-surface-soft, var(--numeria-background));
+  padding: 2px var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+}
+
+.dependency-panel-chip:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.dependency-panel-empty {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}

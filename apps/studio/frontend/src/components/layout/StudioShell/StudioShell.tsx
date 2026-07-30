@@ -16,6 +16,7 @@ import type {
 import { getStudio } from "../../../app/StudioRegistry";
 
 import ContextBanner from "../ContextBanner/ContextBanner";
+import NavigatorRail from "../../workspace/NavigatorRail";
 
 import "./StudioShell.css";
 
@@ -105,6 +106,13 @@ export default function StudioShell({
         activeSection={activeSection}
         onSelect={onSectionChange}
       />
+
+      {/* v1.14.0 -- "Unified Creative Workspace". The spec's core
+         requirement: "The Project Navigator becomes persistent
+         across ALL Studios," not just the Dashboard it was mounted
+         on in v1.13.0. Self-contained (reads `useStudio()` itself),
+         collapsible so it doesn't dominate every Studio's canvas. */}
+      <NavigatorRail />
 
       <section className="genesis-workspace">
         <header className="genesis-toolbar">
