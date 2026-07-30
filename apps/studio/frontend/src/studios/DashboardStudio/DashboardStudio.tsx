@@ -8,12 +8,17 @@ import type { DashboardHealth } from "../../api/dashboard";
 import { getProductionPlan, getProductionStatus } from "../../api/productionStudio";
 import type { ProductionPlan, ProductionStatus } from "../../api/productionStudio";
 import { resolveBooks } from "../BookStudio/bookProfile";
+import { mediaUrl } from "../../api/media";
 import {
   buildCurrentProductions,
   buildProductionJourney,
   buildRecentActivity,
+  computeJourneyCompletion,
   rankNextActions,
   relativeDay,
+  resolveActionSection,
+  resolveBookCompletion,
+  resolveHeroArtwork,
 } from "./dashboardProfile";
 import type { JourneyStage, StageState } from "./dashboardProfile";
 import type { StudioSection } from "../../app/StudioRegistry";
@@ -53,6 +58,7 @@ function stageTone(state: StageState): BadgeTone {
     case "published":
       return "success";
     case "in_progress":
+      return "brand"; // v1.10.1 -- distinct blue, not the same amber as needs_review
     case "needs_review":
       return "warning";
     case "blocked":
@@ -67,23 +73,38 @@ function stageGlyph(state: StageState): string {
   switch (state) {
     case "ready":
     case "published":
-      return "✓"; // check
+      return "✓"; // check -- green
     case "in_progress":
+      return "→"; // in progress -- blue
     case "needs_review":
-      return "⚠"; // warning triangle-ish
+      return "⚠"; // warning -- amber
     case "blocked":
-      return "✕"; // cross
+      return "✕"; // blocker -- red
     case "not_started":
     default:
-      return "○"; // open circle
+      return "○"; // not started -- gray
   }
 }
 
-function healthLabel(score: number): string {
+/** v1.10.1 -- the v1.10.0 version labeled purely off `score`, so a
+ * Canon with zero critical findings could still land under 50 (the
+ * old deduction formula's own bug) and get badged "Critical" right
+ * next to a health-count row correctly reading "0 Critical" --
+ * exactly the contradiction reported (feedback item 4). "Critical" is
+ * now only ever shown when a real critical finding exists; everything
+ * else is labeled purely by score. */
+function healthLabel(score: number, criticalCount: number): string {
+  if (criticalCount > 0) return "Critical";
   if (score >= 90) return "Excellent";
   if (score >= 75) return "Healthy";
-  if (score >= 50) return "Needs Attention";
-  return "Critical";
+  return "Needs Attention";
+}
+
+function healthTone(score: number, criticalCount: number): BadgeTone {
+  if (criticalCount > 0) return "danger";
+  if (score >= 90) return "success";
+  if (score >= 75) return "success";
+  return "warning";
 }
 
 export default function DashboardStudio() {
@@ -165,13 +186,29 @@ export default function DashboardStudio() {
   }, []);
 
   const journey = useMemo(
-    () => buildProductionJourney(entities, status),
-    [entities, status],
+    () => buildProductionJourney(entities, status, plan),
+    [entities, status, plan],
   );
 
   const currentProductions = useMemo(() => buildCurrentProductions(entities), [entities]);
   const nextActions = useMemo(() => rankNextActions(plan), [plan]);
   const recentActivity = useMemo(() => buildRecentActivity(entities), [entities]);
+
+  // v1.10.1 -- Book completion (is *this* book finished) vs Full
+  // Production completion (is the *whole* pipeline -- World through
+  // Short Video -- finished) are now tracked separately (feedback
+  // item 2) instead of one ambiguous "% Complete".
+  const activeBookEntity = activeBook?.entity ?? null;
+  const bookPercent = useMemo(
+    () => resolveBookCompletion(activeBookEntity, entities),
+    [activeBookEntity, entities],
+  );
+  const fullProductionPercent = useMemo(() => computeJourneyCompletion(journey), [journey]);
+  const heroArtwork = useMemo(
+    () => resolveHeroArtwork(activeBookEntity, entities),
+    [activeBookEntity, entities],
+  );
+  const topAction = nextActions[0] ?? null;
 
   const openSection = useCallback(
     (section: StudioSection | null, entityId?: string | null) => {
@@ -182,8 +219,6 @@ export default function DashboardStudio() {
     },
     [activeProduction, selectEntity, setActiveProductionId, setActiveSection],
   );
-
-  const overallPercent = status?.overall_percent ?? plan?.completion_percent ?? 0;
 
   const hasAnyContent =
     entities.some((e) => e.type === "World") ||
@@ -239,6 +274,17 @@ export default function DashboardStudio() {
     <main className="dashboard-studio">
       {/* 1. Hero Section */}
       <header className="dashboard-hero">
+        {heroArtwork && (
+          <div className="dashboard-hero-art">
+            <img
+              key={heroArtwork.takeId}
+              src={mediaUrl("artwork-take", heroArtwork.takeId)}
+              alt={heroArtwork.sceneName}
+            />
+            <span className="dashboard-hero-art-caption">Latest Published Illustration</span>
+          </div>
+        )}
+
         <div className="dashboard-hero-copy">
           <span className="dashboard-eyebrow">
             Welcome back{user?.display_name ? `, ${user.display_name}` : ""}
@@ -248,32 +294,73 @@ export default function DashboardStudio() {
 
           {activeBook?.series && <p className="dashboard-hero-series">{activeBook.series}</p>}
 
-          <div className="dashboard-hero-progress">
-            <div
-              className="dashboard-progress-bar"
-              role="progressbar"
-              aria-valuenow={overallPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Production progress"
-            >
+          {/* v1.10.1 -- Book Production vs. Full Production, split
+             (feedback item 2): a 100%-composed Book can still sit
+             inside an unfinished pipeline (Animation/Short Video not
+             started), and collapsing both into one number is what
+             made "100% Complete" read as misleading. */}
+          <div className="dashboard-hero-progress-group">
+            <div className="dashboard-hero-progress">
+              <span className="dashboard-hero-progress-label">Book Production</span>
               <div
-                className="dashboard-progress-fill"
-                style={{ width: `${overallPercent}%` }}
-              />
+                className="dashboard-progress-bar"
+                role="progressbar"
+                aria-valuenow={bookPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Book production progress"
+              >
+                <div className="dashboard-progress-fill" style={{ width: `${bookPercent}%` }} />
+              </div>
+              <strong>{bookPercent}%</strong>
             </div>
-            <strong>{overallPercent}% Complete</strong>
+
+            <div className="dashboard-hero-progress">
+              <span className="dashboard-hero-progress-label">Full Production</span>
+              <div
+                className="dashboard-progress-bar"
+                role="progressbar"
+                aria-valuenow={fullProductionPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Full production progress"
+              >
+                <div
+                  className="dashboard-progress-fill dashboard-progress-fill-secondary"
+                  style={{ width: `${fullProductionPercent}%` }}
+                />
+              </div>
+              <strong>{fullProductionPercent}%</strong>
+            </div>
           </div>
         </div>
 
         <div className="dashboard-hero-actions">
-          <button
-            type="button"
-            className="dashboard-primary-action"
-            onClick={() => openSection("production")}
-          >
-            Continue Production
-          </button>
+          {/* v1.10.1 -- routes at the highest-priority Recommended
+             Action's own Studio instead of always opening Production
+             Studio's landing view, and is removed (not just left
+             looking inert) when there's nowhere meaningful to go
+             (feedback item 3). */}
+          {topAction ? (
+            <button
+              type="button"
+              className="dashboard-primary-action"
+              onClick={() => openSection(resolveActionSection(topAction))}
+            >
+              Continue Production
+              <span className="dashboard-primary-action-detail">{topAction.label}</span>
+            </button>
+          ) : (
+            activeBook && (
+              <button
+                type="button"
+                className="dashboard-primary-action"
+                onClick={() => openSection("production")}
+              >
+                Continue Production
+              </button>
+            )
+          )}
           {activeBook && (
             <button
               type="button"
@@ -302,9 +389,14 @@ export default function DashboardStudio() {
           </div>
         </div>
 
-        <ol className="dashboard-journey">
-          {journey.map((stage: JourneyStage) => (
-            <li key={stage.key}>
+        {/* v1.10.1 -- connected flow instead of a flat card grid
+           (feedback item 6): `dashboard-journey-connected` draws a
+           through-line on desktop via CSS, each `<li>` becomes a node
+           on it; collapses back to the original grid under the same
+           breakpoint the rest of the page already uses. */}
+        <ol className="dashboard-journey dashboard-journey-connected">
+          {journey.map((stage: JourneyStage, index) => (
+            <li key={stage.key} className={index < journey.length - 1 ? "has-connector" : ""}>
               <button
                 type="button"
                 className="dashboard-journey-stage"
@@ -341,21 +433,31 @@ export default function DashboardStudio() {
             ) : (
               <div className="dashboard-production-list">
                 {currentProductions.map((card) => (
-                  <button
-                    key={card.bookId}
-                    type="button"
-                    className="dashboard-production-card"
-                    onClick={() => openSection("books", card.bookId)}
-                  >
-                    <span className="dashboard-production-kind">Book</span>
-                    <strong>{card.bookTitle}</strong>
-                    <span className="dashboard-production-meta">
-                      {card.pageCount > 0
-                        ? `${card.pageCount} Page${card.pageCount === 1 ? "" : "s"}`
-                        : "Not composed yet"}
-                    </span>
-                    <Badge tone={stageTone(card.state)}>{card.stateLabel}</Badge>
-                  </button>
+                  <div key={card.bookId} className="dashboard-production-card">
+                    <button
+                      type="button"
+                      className="dashboard-production-card-main"
+                      onClick={() => openSection("books", card.bookId)}
+                    >
+                      <span className="dashboard-production-kind">Book</span>
+                      <strong>{card.bookTitle}</strong>
+                      <span className="dashboard-production-meta">
+                        {card.pageCount > 0
+                          ? `${card.readyPageCount} of ${card.pageCount} page${card.pageCount === 1 ? "" : "s"}`
+                          : "Not composed yet"}
+                      </span>
+                      <Badge tone={stageTone(card.state)}>{card.stateLabel}</Badge>
+                    </button>
+                    {/* v1.10.1 -- every row gets a primary action, not
+                       just a status label (feedback item 8). */}
+                    <button
+                      type="button"
+                      className="dashboard-production-card-action"
+                      onClick={() => openSection(card.primaryAction.section, card.bookId)}
+                    >
+                      {card.primaryAction.label}
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -414,16 +516,8 @@ export default function DashboardStudio() {
               <>
                 <div className="dashboard-health-summary">
                   <strong>{health.score} / 100</strong>
-                  <Badge
-                    tone={
-                      health.score >= 90
-                        ? "success"
-                        : health.score >= 50
-                          ? "warning"
-                          : "danger"
-                    }
-                  >
-                    {healthLabel(health.score)}
+                  <Badge tone={healthTone(health.score, health.critical_count)}>
+                    {healthLabel(health.score, health.critical_count)}
                   </Badge>
                 </div>
 

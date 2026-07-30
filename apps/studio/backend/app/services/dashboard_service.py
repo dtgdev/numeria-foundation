@@ -40,14 +40,33 @@ from app.models.dashboard import (
     DashboardHealthResponse,
 )
 
-# Deduction weights mirror the legacy client-side scorer
-# (`NumeriaEngine.ts`'s `directorService.validateUniverse()`) so the
-# new score reads the same way to anyone used to the old number, even
-# though it now reflects every real validator instead of two field
-# checks.
+# v1.10.1 -- "Dashboard Accuracy and Visual Polish". The original
+# v1.10.0 formula (`max(0, 100 - (critical*8 + warning*3 + info*1))`)
+# mirrored the legacy client-side scorer's *per-finding* weights, but
+# never capped their *total* contribution -- so a Canon with zero
+# critical findings and 80 real (but non-blocking) warnings collapsed
+# straight to a 0/100 score, which the dashboard's own health-count
+# row (still correctly reading "0 Critical") then visibly
+# contradicted. A single finding-heavy validator (e.g. `Concept`
+# naming warnings) could zero out the score for a universe that has
+# no actual blocking problems.
+#
+# The fix: cap how much each *severity band* can deduct in total,
+# independent of how many findings land in it. Critical findings are
+# still the most damaging (a single one matters), but warnings and
+# suggestions now have diminishing headroom -- more of them signals
+# "needs attention", never "critical", and never zeroes the score on
+# their own. Critical still weighs 8/finding (unchanged) since a
+# handful of real errors should visibly hurt; its cap (60) still
+# leaves room for warnings/suggestions to matter independently rather
+# than being swallowed once critical findings exist.
 _CRITICAL_WEIGHT = 8
-_WARNING_WEIGHT = 3
-_INFO_WEIGHT = 1
+_WARNING_WEIGHT = 0.35
+_INFO_WEIGHT = 0.2
+
+_CRITICAL_DEDUCTION_CAP = 60
+_WARNING_DEDUCTION_CAP = 30
+_INFO_DEDUCTION_CAP = 10
 
 # Which dimension (spec section 4's "Breakdown") each validator module
 # belongs to. Purely a presentation grouping -- the validators
@@ -224,10 +243,10 @@ def get_universe_health() -> DashboardHealthResponse:
             )
         )
 
-    deductions = (
-        critical_count * _CRITICAL_WEIGHT + warning_count * _WARNING_WEIGHT + info_count * _INFO_WEIGHT
-    )
-    score = max(0, 100 - deductions)
+    critical_deduction = min(_CRITICAL_DEDUCTION_CAP, critical_count * _CRITICAL_WEIGHT)
+    warning_deduction = min(_WARNING_DEDUCTION_CAP, warning_count * _WARNING_WEIGHT)
+    info_deduction = min(_INFO_DEDUCTION_CAP, info_count * _INFO_WEIGHT)
+    score = max(0, round(100 - critical_deduction - warning_deduction - info_deduction))
 
     dimension_scores = [
         DashboardDimensionScore(

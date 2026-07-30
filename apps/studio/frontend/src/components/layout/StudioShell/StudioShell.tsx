@@ -13,7 +13,41 @@ import type {
   StudioSection,
 } from "../StudioNavigation/StudioNavigation";
 
+import { getStudio } from "../../../app/StudioRegistry";
+
 import "./StudioShell.css";
+
+/** v1.10.1 -- "Dashboard Accuracy and Visual Polish". The shell
+ * header used to be a hand-maintained ternary chain covering only 5
+ * of ~20 `StudioSection`s; every other section (including
+ * "dashboard") silently fell through to the "canon" section's own
+ * "Canon Explorer" label -- an identity conflict flagged directly
+ * against the Universe Dashboard ("the page content is the Universe
+ * Dashboard, but the main shell heading still reads Canon
+ * Explorer"). A handful of sections keep bespoke shell copy that
+ * intentionally differs from their `StudioRegistry` nav `title`
+ * (e.g. "canon" itself is deliberately still "Canon Explorer" here,
+ * matching the "Open in Canon Explorer" action elsewhere); everything
+ * else now falls back to the single source of truth,
+ * `getStudio(id).title`, so a newly registered Studio can never again
+ * silently inherit an unrelated section's heading. */
+const SHELL_HEADING_OVERRIDES: Partial<Record<StudioSection, string>> = {
+  workspace: "Workspace Studio",
+  world: "World Studio",
+  characters: "Character Studio",
+  relationships: "Relationship Studio",
+  artwork: "Artwork Studio",
+  canon: "Canon Explorer",
+  dashboard: "Universe Dashboard",
+};
+
+function shellHeading(activeSection: StudioSection): string {
+  return (
+    SHELL_HEADING_OVERRIDES[activeSection] ??
+    getStudio(activeSection)?.title ??
+    "Canon Explorer"
+  );
+}
 
 interface StudioShellProps {
   activeSection: StudioSection;
@@ -74,19 +108,7 @@ export default function StudioShell({
         <header className="genesis-toolbar">
           <div>
             <p>NUMERIA STUDIO</p>
-            <h1>
-              {activeSection === "workspace"
-                ? "Workspace Studio"
-                : activeSection === "world"
-                  ? "World Studio"
-                  : activeSection === "characters"
-                    ? "Character Studio"
-                    : activeSection === "relationships"
-                      ? "Relationship Studio"
-                      : activeSection === "artwork"
-                        ? "Artwork Studio"
-                        : "Canon Explorer"}
-            </h1>
+            <h1>{shellHeading(activeSection)}</h1>
           </div>
 
           <div className="genesis-toolbar-actions">
