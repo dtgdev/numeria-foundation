@@ -1,0 +1,14 @@
+id: NUM-REL-000725
+type: USES_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCNART-000002
+  type: SceneArtwork
+  name: The Silver Delta -- Scene Illustration
+target:
+  id: NUM-ARTTAKE-000030
+  type: ArtworkTake
+  name: The Silver Delta -- Scene Illustration Take 000030 (attempt 3)
+description: A generated scene-illustration image take for The Silver Delta -- Scene
+  Illustration.

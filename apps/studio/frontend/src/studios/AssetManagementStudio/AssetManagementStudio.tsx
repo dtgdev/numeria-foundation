@@ -73,7 +73,7 @@ export function AssetManagementStudio() {
   // existing `production_id` filter with it instead of opening on an
   // unfiltered "everything" view. Purely an initial value: the user
   // can still clear/change the filter afterward like any other.
-  const { activeProductionId } = useStudio();
+  const { activeProductionId, refreshStudio } = useStudio();
   const [filters, setFilters] = useState<Filters>(() => ({
     ...EMPTY_FILTERS,
     production_id: activeProductionId ?? "",
@@ -163,6 +163,15 @@ export function AssetManagementStudio() {
         .then(setSelectedDetail)
         .catch((error: Error) => setDetailError(error.message));
     }
+    // v1.9.1 -- "Published Scene Artwork Propagation Fix". This
+    // Studio's own `refreshList()` above only refetches its local
+    // asset list, not the shared `StudioContext` entity set Book
+    // Studio's own page-dependency view is derived from -- publishing
+    // a Scene Illustration take from here (instead of Artwork
+    // Studio's Generate panel) must refresh Canon exactly the same
+    // way, or Book Studio would keep showing a stale take until some
+    // unrelated action happened to trigger a refresh.
+    void refreshStudio();
   }
 
   function openDashboard(productionId: string) {

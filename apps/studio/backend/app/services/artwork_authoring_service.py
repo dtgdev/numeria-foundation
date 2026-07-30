@@ -570,12 +570,13 @@ class ArtworkAuthoringService:
 
     def publish_take(self, take_id: str) -> TakeActionResponse:
         try:
-            take = artwork_pipeline.publish_take(
+            publish_result = artwork_pipeline.publish_take_with_result(
                 knowledge_root=self._knowledge_root(), take_id=take_id
             )
         except artwork_pipeline.ArtworkPipelineError as exc:
             raise ValueError(str(exc)) from exc
 
+        take = publish_result.take
         graph_service.refresh()
 
         # v1.6.6 -- "Scene Illustration Generation". A published take
@@ -590,14 +591,40 @@ class ArtworkAuthoringService:
         # requiring a producer to separately remember to run Book
         # Studio's own Compile action afterwards. A recompile failure
         # here is never allowed to undo the publish that already
-        # succeeded -- it's surfaced as an empty `recompiled_book_ids`
-        # (the message below stays silent about it; the Book Studio's
-        # own Compile action remains available to retry by hand).
-        recompiled_book_ids = self._recompile_books_for_published_take(take)
+        # succeeded -- it's surfaced as a `books_refreshed=False` (the
+        # message below stays silent about it; the Book Studio's own
+        # Compile action remains available to retry by hand).
+        #
+        # v1.9.1 -- "Published Scene Artwork Propagation Fix". Every
+        # Book depending on this take's Scene is now reported back as
+        # `affected_books`, whether or not its recompile actually
+        # succeeded, plus a `books_refreshed` flag that's only ever
+        # true when every one of them did -- this is what lets Studio
+        # show "Book updated -- <title> now uses Take <n>" directly off
+        # this one response instead of guessing.
+        affected_book_ids, recompiled_book_ids = (
+            self._affected_and_recompiled_books(take)
+        )
+        books_refreshed = bool(affected_book_ids) and set(
+            recompiled_book_ids
+        ) == set(affected_book_ids)
 
         message = f"Take {take.id} published."
         if recompiled_book_ids:
-            message += f" Recompiled book(s): {', '.join(recompiled_book_ids)}."
+            book_titles = self._book_titles(recompiled_book_ids)
+            # Matches the user's own example wording exactly: "Take
+            # 000027" is the take's own numeric id suffix (`NUM-
+            # ARTTAKE-000027` -> `000027`), not its per-slot attempt
+            # number -- the id is what a producer sees everywhere else
+            # in Studio (take history, media URLs), so it's the least
+            # ambiguous thing to put in a success toast.
+            take_label = take.id.rsplit("-", 1)[-1]
+            updates = ", ".join(
+                f"{book_titles.get(book_id, book_id)} now uses Take "
+                f"{take_label}"
+                for book_id in recompiled_book_ids
+            )
+            message = f"Book updated -- {updates}."
 
         return TakeActionResponse(
             id=take.id,
@@ -605,33 +632,41 @@ class ArtworkAuthoringService:
             published=bool(take.get("published")),
             message=message,
             recompiled_book_ids=recompiled_book_ids,
+            parent_kind=publish_result.parent_kind,
+            parent_id=publish_result.parent_id,
+            affected_books=affected_book_ids,
+            books_refreshed=books_refreshed,
         )
 
-    def _recompile_books_for_published_take(self, take) -> list[str]:
-        """v1.6.6. `[]` for every ordinary Character Artwork publish
-        (the overwhelmingly common case) -- only does real work when
-        `take` fulfills a `SceneArtwork` slot that's actually composed
-        into at least one Book's own page_ids. Reuses Book Studio's own
-        `compile_book()` (the exact same entry point `CompileBooksStage`
-        and `forge book compile` call) rather than reimplementing
-        compilation here, so a Studio-triggered recompile can never
-        disagree with a manual one."""
+    def _affected_and_recompiled_books(self, take) -> tuple[list[str], list[str]]:
+        """v1.6.6, extended v1.9.1. `([], [])` for every ordinary
+        Character Artwork publish (the overwhelmingly common case) --
+        only does real work when `take` fulfills a `SceneArtwork` slot
+        that's actually composed into at least one Book's own
+        page_ids. Reuses Book Studio's own `compile_book()` (the exact
+        same entry point `CompileBooksStage` and `forge book compile`
+        call) rather than reimplementing compilation here, so a
+        Studio-triggered recompile can never disagree with a manual
+        one. Returns `(affected_book_ids, recompiled_book_ids)` --
+        the first is every Book that depends on this take's Scene
+        regardless of recompile outcome, the second is the subset that
+        actually recompiled successfully."""
 
         slot_id = (take.get("artwork") or {}).get("id")
         if not slot_id:
-            return []
+            return [], []
 
         canon = CanonLoader().load(self._knowledge_root())
         slot = canon.entities.get(slot_id)
         if slot is None or slot.type != "SceneArtwork":
-            return []
+            return [], []
 
         scene_id = (slot.get("scene") or {}).get("id")
         if not scene_id:
-            return []
+            return [], []
 
         model = CanonicalKnowledgeModel.build_from_root(self._knowledge_root())
-        book_ids = find_book_ids_for_scene(scene_id, model.query)
+        book_ids = list(find_book_ids_for_scene(scene_id, model.query))
 
         recompiled: list[str] = []
         for book_id in book_ids:
@@ -647,7 +682,23 @@ class ArtworkAuthoringService:
             if result.success:
                 recompiled.append(book_id)
 
-        return recompiled
+        return book_ids, recompiled
+
+    def _book_titles(self, book_ids: list[str]) -> dict[str, str]:
+        """v1.9.1. Best-effort `book_id -> title` lookup for the
+        Publish success message -- falls back to the bare id for any
+        Book record missing a `title` (or missing entirely, which
+        should never happen for an id `find_book_ids_for_scene()`
+        itself just returned, but this stays defensive rather than
+        crashing a publish response over display text)."""
+
+        canon = CanonLoader().load(self._knowledge_root())
+        titles: dict[str, str] = {}
+        for book_id in book_ids:
+            book = canon.entities.get(book_id)
+            if book is not None:
+                titles[book_id] = book.get("title") or book.name or book_id
+        return titles
 
     def evaluate_take_quality(
         self, take_id: str, quality_profile_id: str | None = None

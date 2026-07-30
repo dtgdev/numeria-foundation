@@ -197,6 +197,26 @@ def resolve_book(book_id: str, query: KnowledgeQuery) -> ResolvedBook:
                     )
                 )
             else:
+                # v1.9.1 -- "Published Scene Artwork Propagation
+                # Fix". `SceneArtwork.published_take` (an `{id: ...}`
+                # pointer `artwork.pipeline.publish_take()` now writes
+                # atomically alongside the take's own `published: true`
+                # flip -- see that function's own v1.9.1 docstring) is
+                # the live parent entity's own authoritative answer to
+                # "which take is published right now": always prefer
+                # it over any positional/graph-search fallback when it
+                # names a take that actually resolves. This is what
+                # "resolve_book() must always resolve the published
+                # take from the live parent entity" means in practice
+                # -- no amount of stale graph data can override a
+                # valid published pointer.
+                published_take_id = (
+                    scene_artwork.get("published_take") or {}
+                ).get("id")
+                pointed_take = (
+                    query.get(published_take_id) if published_take_id else None
+                )
+
                 # v1.6.6 -- "Scene Illustration Generation". A
                 # SceneArtwork can accumulate more than one
                 # `USES_ARTWORK_TAKE` edge over its lifetime -- every
@@ -209,18 +229,25 @@ def resolve_book(book_id: str, query: KnowledgeQuery) -> ResolvedBook:
                 # return first -- not necessarily the one actually
                 # approved and published -- so a Book could fail to
                 # compile (or compile with a stale image) even right
-                # after a real publish. Prefer the one take that is
-                # actually published, matching `artwork.pipeline.
-                # publish_take()`'s own single-published-take-per-slot
-                # exclusivity; fall back to the first related take
-                # only when none is published yet, preserving this
-                # function's existing "books.artwork-not-published"
-                # diagnostic for that case.
-                takes = query.related(scene_artwork.id, "USES_ARTWORK_TAKE")
-                published_take = next(
-                    (take for take in takes if take.get("published")), None
-                )
-                artwork_take = published_take or (takes[0] if takes else None)
+                # after a real publish. This graph-search only ever
+                # runs now as a fallback for a SceneArtwork whose
+                # `published_take` pointer is missing or dangling (an
+                # older record predating v1.9.1, or one that has never
+                # had any take published at all) -- prefer the one
+                # take that is actually published, matching `artwork.
+                # pipeline.publish_take()`'s own single-published-take-
+                # per-slot exclusivity; fall back to the first related
+                # take only when none is published yet, preserving
+                # this function's existing "books.artwork-not-
+                # published" diagnostic for that case.
+                if pointed_take is not None:
+                    artwork_take = pointed_take
+                else:
+                    takes = query.related(scene_artwork.id, "USES_ARTWORK_TAKE")
+                    published_take = next(
+                        (take for take in takes if take.get("published")), None
+                    )
+                    artwork_take = published_take or (takes[0] if takes else None)
 
                 if artwork_take is None:
                     diagnostics.append(

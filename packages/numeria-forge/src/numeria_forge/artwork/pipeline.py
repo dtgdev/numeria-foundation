@@ -1228,6 +1228,25 @@ def reject_take(*, knowledge_root: Path, take_id: str, reason: str = "") -> Cano
     return _rewrite_take(knowledge_root, take_id, mutate)
 
 
+@dataclass(frozen=True, slots=True)
+class PublishResult:
+    """v1.9.1 -- "Published Scene Artwork Propagation Fix". Everything
+    a caller (CLI, Studio backend) needs to know about what publishing
+    a take actually touched, without re-deriving it: the take itself,
+    plus which real Canon entity (and what kind of slot) it fulfills.
+    `parent_kind` is `"scene"` for a `SceneArtwork` slot, `"character"`
+    for an `Artwork` slot, or `None` if the take's own `artwork`
+    pointer doesn't resolve to a real entity at all (an orphaned take
+    -- `publish_take()` itself doesn't hard-gate on this, since a
+    dangling parent pointer has never blocked publish; only whether
+    the parent write for a `SceneArtwork` slot happens depends on
+    successfully resolving it)."""
+
+    take: CanonEntity
+    parent_kind: str | None
+    parent_id: str | None
+
+
 def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
     """Publish a take as its Artwork slot's live image -- hard-gated
     on `approval_status == approved` first, and unpublishes every
@@ -1238,7 +1257,45 @@ def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
     unaffected by -- Artwork's own `portrait_slot` exclusivity
     (`ArtworkAuthoringService._unset_sibling_portrait_slots`), which
     operates one level up, across Artwork records for the same
-    Character, not across takes of the same Artwork."""
+    Character, not across takes of the same Artwork.
+
+    Thin wrapper around `publish_take_with_result()` for every
+    existing caller (CLI, tests) that only ever wanted the take back.
+    """
+
+    return publish_take_with_result(
+        knowledge_root=knowledge_root, take_id=take_id
+    ).take
+
+
+def publish_take_with_result(
+    *, knowledge_root: Path, take_id: str
+) -> "PublishResult":
+    """v1.9.1 -- "Published Scene Artwork Propagation Fix". Does
+    everything `publish_take()` always did, plus the one thing it
+    never did: when the take fulfills a `SceneArtwork` slot (as
+    opposed to a Character `Artwork` slot -- dispatched by the real
+    parent entity's own `type`, never assumed), atomically writes that
+    `SceneArtwork`'s own `published_take: {id: ...}` pointer field
+    alongside the take's `published: true` flip, in the same publish
+    call -- "persist the parent and take in one governed workflow."
+
+    Before this release, `publish_take()` only ever toggled the take's
+    own `published` boolean (and unpublished its siblings) -- Book
+    compilation itself was never actually broken by this (`resolve_
+    book()` has always walked the `USES_ARTWORK_TAKE` relationship
+    graph and already preferred whichever take carries `published:
+    true`), but `SceneArtwork.published_take` is a real, pre-existing
+    field two other consumers already trust as authoritative --
+    `BookMediaValidator` (`domain.canon.validation.book_composition`)
+    and Book Studio's own frontend page-dependency view
+    (`BookStudio/bookProfile.ts`) -- and neither of those walks the
+    graph, so both kept showing whatever take was published_take at
+    content-authoring time, forever, no matter how many times a
+    producer published a new take afterwards. This is what actually
+    produced the user-visible "Book continues showing the old take"
+    symptom even though the compiled artifact itself was already
+    correct."""
 
     canon = _load_canon(knowledge_root)
     take = _read_take(canon, take_id)
@@ -1251,6 +1308,20 @@ def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
 
     artwork_pointer = take.get("artwork") or {}
     artwork_id = artwork_pointer.get("id")
+
+    parent_entity = canon.entities.get(artwork_id) if artwork_id else None
+    parent_kind: str | None
+    if parent_entity is None:
+        parent_kind = None
+    elif parent_entity.type == "SceneArtwork":
+        parent_kind = "scene"
+    elif parent_entity.type == "Artwork":
+        parent_kind = "character"
+    else:
+        # Neither registered slot kind -- treat like "no resolvable
+        # parent" rather than guessing; nothing else in this function
+        # branches on it besides the SceneArtwork write below.
+        parent_kind = None
 
     for sibling in _existing_takes_for_artwork(canon, artwork_id):
         if sibling.id != take_id and sibling.get("published"):
@@ -1312,7 +1383,29 @@ def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
     def mutate(data: dict) -> None:
         data["published"] = True
 
-    return _rewrite_take(knowledge_root, take_id, mutate)
+    published_take = _rewrite_take(knowledge_root, take_id, mutate)
+
+    # v1.9.1 -- "Published Scene Artwork Propagation Fix". The parent
+    # write: a `SceneArtwork` slot's own `published_take: {id: ...}`
+    # pointer must always name whichever take this call just
+    # published -- written here, atomically with (immediately after)
+    # the take's own flip above, so a producer publishing a new take
+    # can never observe a state where the take says `published: true`
+    # but its parent's own `published_take` still names the old one.
+    # Never done for a `character` (`Artwork`) parent -- that slot's
+    # own live image has always been "whichever take under it has
+    # `published: true`" with nothing else deriving from a parent-side
+    # pointer, so introducing one there would be a schema change
+    # nothing reads, not a bug fix.
+    if parent_kind == "scene" and artwork_id:
+        def set_published_take(data: dict, *, _take_id: str = take_id) -> None:
+            data["published_take"] = {"id": _take_id}
+
+        _rewrite_entity(knowledge_root, artwork_id, set_published_take)
+
+    return PublishResult(
+        take=published_take, parent_kind=parent_kind, parent_id=artwork_id
+    )
 
 
 def list_takes(*, knowledge_root: Path, artwork_id: str) -> tuple[CanonEntity, ...]:

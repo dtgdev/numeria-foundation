@@ -184,7 +184,7 @@ export default function ArtworkGenerationPanel() {
   // action: selects the Draft CharacterAppearance entity and jumps the
   // Studio over to the Character Appearance section, mirroring the same
   // Context-driven navigation StudioApplication.tsx uses elsewhere.
-  const { selectEntity, setActiveSection } = useStudio();
+  const { selectEntity, setActiveSection, refreshStudio } = useStudio();
   const handleOpenAppearanceBible = (draftId: string) => {
     selectEntity(draftId);
     setActiveSection("character-appearance");
@@ -697,8 +697,28 @@ export default function ArtworkGenerationPanel() {
         // triggered for a Scene Illustration publish) directly on
         // this same click -- see `ArtworkTakeActionResponse.
         // recompiled_book_ids`'s own doc comment in the api client.
+        //
+        // v1.9.1 -- "Published Scene Artwork Propagation Fix". The
+        // backend's own `message` is now already the fully-formed
+        // "Book updated -- <title> now uses Take <n>." string (built
+        // from real Book titles, not ids) whenever
+        // `books_refreshed` is true, so this just surfaces it
+        // verbatim rather than re-deriving a lesser version of the
+        // same sentence from `recompiled_book_ids`.
         const result = await publishArtworkTake(takeId);
-        if (result.recompiled_book_ids.length > 0) {
+        if (result.books_refreshed) {
+          setPublishNotice(result.message);
+          // v1.9.1 -- "Published Scene Artwork Propagation Fix". The
+          // shared `StudioContext` entity list is what Book Studio's
+          // own `bookProfile.ts` derives its page-dependency view
+          // from (including which ArtworkTake it thinks is live for
+          // each Scene) -- refreshing it here is "refresh Canon;
+          // invalidate the Book query" from this same Publish click,
+          // so Book Studio shows the newly published take immediately
+          // the next time it's opened, without a producer needing to
+          // separately reload the page.
+          void refreshStudio();
+        } else if (result.recompiled_book_ids.length > 0) {
           setPublishNotice(
             `Book updated: ${result.recompiled_book_ids.join(", ")}.`,
           );

@@ -146,6 +146,25 @@ class TakeActionResponse(BaseModel):
     #: -> Book immediately shows the new image.
     recompiled_book_ids: list[str] = Field(default_factory=list)
 
+    #: v1.9.1 -- "Published Scene Artwork Propagation Fix". `"scene"`
+    #: when this take fulfills a `SceneArtwork` slot, `"character"`
+    #: for a Character `Artwork` slot, `None` if the take's own
+    #: `artwork` pointer doesn't resolve to a real entity at all.
+    parent_kind: str | None = None
+    #: The real parent entity id (`SceneArtwork` or `Artwork`) this
+    #: take's own `artwork: {id: ...}` pointer names -- `None` under
+    #: the same conditions as `parent_kind` above.
+    parent_id: str | None = None
+    #: Every Book id that depends on this take's Scene, regardless of
+    #: whether its recompile actually succeeded -- `[]` for a
+    #: Character Artwork publish, or a Scene take not yet composed
+    #: into any Book's page_ids. A superset of `recompiled_book_ids`.
+    affected_books: list[str] = Field(default_factory=list)
+    #: `True` only when `affected_books` is non-empty and every one of
+    #: them recompiled successfully -- lets Studio show a definitive
+    #: "Book updated" state rather than inferring it from list lengths.
+    books_refreshed: bool = False
+
 
 class RejectArtworkRequest(BaseModel):
     reason: str = ""

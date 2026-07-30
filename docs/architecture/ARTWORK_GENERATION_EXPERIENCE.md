@@ -964,3 +964,124 @@ that don't.
   `success=True`, 0 errors, 77 warnings both times -- unchanged from
   the v1.6.6 baseline; this release touches no Canon content, only
   Studio-layer read/display code.
+
+
+## v1.9.1 -- "Published Scene Artwork Propagation Fix"
+
+A bug report, quoted here for fidelity: after publishing a new Scene
+Illustration take, "the Book continues showing the old take" --
+suspected root cause, `SceneArtwork.published_take_id` not being kept
+in sync on publish, with `resolve_book()` possibly falling back to a
+positional or stale take instead. Explicitly *not* the same question
+v1.6.7 above already answered ("does Generate dispatch to the right
+slot kind") -- this is one level deeper: once a take already fulfills
+the correct `SceneArtwork` slot, does *publishing* it correctly update
+what that slot's own Canon record says is live?
+
+### Root cause: confirmed, but not where first suspected
+
+`numeria_forge.books.resolver.resolve_book()` was never actually
+broken: it walks the `USES_ARTWORK_TAKE` relationship graph and has
+always preferred whichever take carries `published: true` over
+`takes[0]` (see the pre-existing v1.6.6 comment in `resolver.py`).
+Real proof: `NUM-BOOK-000001`'s own compiled `manifest.json` already
+recorded `NUM-ARTTAKE-000023` for page 1 (the latest published take at
+the time) before any of this release's code changed -- the compiler
+pipeline itself was correct end to end.
+
+The actual bug: `SceneArtwork` has always carried a real,
+pre-existing `published_take: {id: ...}` pointer field -- read by two
+real consumers, `BookMediaValidator` (`domain.canon.validation.
+book_composition`, an opt-in validator) and Book Studio's own frontend
+page-dependency view (`BookStudio/bookProfile.ts`, which derives
+"which take is live for this page" from this exact field for its
+read-only client-side rendering, without a network round trip) -- but
+`artwork_pipeline.publish_take()` never wrote to it. It only ever
+toggled the take's own `published` boolean and unpublished siblings.
+The field was set once, whenever a `SceneArtwork`'s proof-of-concept
+content was first authored, and then frozen forever regardless of how
+many times a producer published a new take afterwards.
+
+Confirmed against this Foundation's own real data before any fix:
+`NUM-SCNART-000001.published_take.id` still read `NUM-ARTTAKE-000005`
+even though `NUM-ARTTAKE-000023` had been published later and was
+already the one the real compiled Book used. `BookMediaValidator` was
+silently emitting a false "references ArtworkTake ..., which is not
+published" warning for this exact SceneArtwork the entire time -- the
+validator was correct given the data it was fed; the data itself was
+stale. Book Studio's frontend view would have shown the same stale
+take indefinitely, which is the literal "Book continues showing the
+old take" symptom reported, even though the actual compiled artifact
+on disk was already right.
+
+### Fix
+
+- `numeria_forge.artwork.pipeline`: `publish_take()` (still the public
+  entry point every existing caller uses) is now a thin wrapper around
+  new `publish_take_with_result()`, which looks up the take's real
+  parent entity and its actual type (`SceneArtwork` -> `"scene"`,
+  `Artwork` -> `"character"`, dispatched by the live entity, never
+  assumed) and, only for a `"scene"` parent, atomically rewrites that
+  `SceneArtwork`'s own `published_take: {id: <take_id>}` immediately
+  after flipping the take's own `published: true` -- via the same
+  `_rewrite_entity()` helper v1.6.8's Identity Lock Rule already
+  established for writing a non-take Canon entity. Returns a
+  `PublishResult(take, parent_kind, parent_id)`.
+- `numeria_forge.books.resolver.resolve_book()`: now reads
+  `scene_artwork.get("published_take")` first and, when it resolves to
+  a real `ArtworkTake` via `query.get(...)`, uses it definitively --
+  "no positional or approved-status fallback should override a valid
+  published pointer." The pre-existing graph-search-for-a-published-
+  take logic still runs, unchanged, as the fallback for a `SceneArtwork`
+  whose pointer is missing or dangling (an older record predating this
+  release, or a slot that has genuinely never had anything published).
+- Studio backend (`ArtworkAuthoringService.publish_take()`,
+  `TakeActionResponse`): gained `parent_kind`, `parent_id`,
+  `affected_books` (every Book depending on the take's Scene, whether
+  or not its recompile succeeded -- a superset of the pre-existing
+  `recompiled_book_ids`), and `books_refreshed` (true only when
+  `affected_books` is non-empty and every one of them recompiled). The
+  success message becomes "Book updated -- `<title>` now uses Take
+  `<numeric id suffix>`." for every recompiled Book, using each Book's
+  real `title` field, not its id.
+- Studio frontend: `ArtworkGenerationPanel` (the Generate view's own
+  Publish action) and `AssetManagementStudio` (Production Assets'
+  Publish action) both now call the shared `StudioContext`'s
+  `refreshStudio()` after a `books_refreshed` scene publish -- "refresh
+  Canon; invalidate the Book query" -- so Book Studio's own
+  `bookProfile.ts` (which now reads the correctly-maintained
+  `published_take` field) reflects the newly published take without a
+  producer needing to separately reload the page.
+- Existing stale data self-healed as a side effect of simply
+  re-publishing each `SceneArtwork`'s already-live take through the
+  fixed pipeline once (`NUM-SCNART-000001` through `NUM-SCNART-000006`)
+  -- no direct YAML edits, no special-cased migration script; the same
+  code path a producer's next ordinary publish click already goes
+  through.
+
+### Regression test
+
+Reproduced the user's own essential scenario against real
+`NUM-SCNART-000002` / `NUM-BOOK-000001` data, not synthetic fixtures:
+Take A (`NUM-ARTTAKE-000006`) published, Book resolves Take A;
+generated, approved, and published a real new Take B
+(`NUM-ARTTAKE-000030`); then -- critically -- reloaded the Canon fresh
+(`CanonLoader().load()` again, a new `Canon`/`CanonicalKnowledgeModel`
+instance, not the ones the mutations above already held in memory,
+simulating a backend restart) before every final assertion:
+`SceneArtwork.published_take.id == Take B`, `resolve_book()` resolves
+Take B, the recompiled `manifest.json` records Take B for that page,
+and Take A's own `published` flag reads `False`. All passed.
+
+### Verification
+
+- `ast.parse` on every edited Python file; `tsc -b --force` across the
+  whole frontend: clean, zero errors.
+- Full default validator sweep (`build_default_registry().active_
+  pipeline()`) against the real Canon: 0 errors, 80 warnings, none
+  referencing any `SceneArtwork`/`ArtworkTake` id this release touched
+  -- the previously-silent false "not published" warning on
+  `NUM-SCNART-000001` is gone now that its `published_take` field is
+  correct.
+- `FoundationCompiler(discover_extensions=False).compile()`:
+  `success=True`.

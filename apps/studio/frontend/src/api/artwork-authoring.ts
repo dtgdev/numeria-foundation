@@ -174,6 +174,18 @@ export interface ArtworkTakeActionResponse {
   //: Book's own page composes. Always `[]` for a Character Artwork
   //: publish.
   recompiled_book_ids: string[];
+  //: v1.9.1 -- "Published Scene Artwork Propagation Fix". `"scene"`
+  //: for a SceneArtwork slot, `"character"` for a Character Artwork
+  //: slot, `null` if the take's own `artwork` pointer didn't resolve.
+  parent_kind: "scene" | "character" | null;
+  parent_id: string | null;
+  //: Every Book id that depends on this take's Scene, whether or not
+  //: its recompile actually succeeded -- a superset of
+  //: `recompiled_book_ids`. `[]` for a Character Artwork publish.
+  affected_books: string[];
+  //: `true` only when `affected_books` is non-empty and every one of
+  //: them recompiled successfully.
+  books_refreshed: boolean;
 }
 
 export interface ArtworkActionResponse {
