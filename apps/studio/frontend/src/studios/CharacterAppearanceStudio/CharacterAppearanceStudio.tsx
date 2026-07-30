@@ -3,15 +3,20 @@ import { useEffect, useState } from "react";
 import "./CharacterAppearanceStudio.css";
 
 import {
+  approveCharacterAppearance,
+  createAppearanceRevision,
   createCharacterAppearance,
+  getAppearanceHistory,
   getCharacterAppearance,
   getCharacterAppearanceVocabulary,
   listCharacterAppearances,
   listCharacters,
-  publishCharacterAppearance,
   updateCharacterAppearance,
+  validateAppearanceApproval,
+  type ApprovalDiagnostic,
   type CharacterAppearanceDetail,
   type CharacterAppearanceGovernedFields,
+  type CharacterAppearanceRevisionSummary,
   type CharacterAppearanceSummary,
   type CharacterAppearanceVocabulary,
   type CharacterOption,
@@ -30,6 +35,7 @@ import {
   type BibleUsageItem,
 } from "../../components/bible";
 import { CharacterReferenceSetSection } from "./CharacterReferenceSetSection";
+import { useStudio } from "../../hooks";
 
 //  Mirrors `numeria_forge.appearance.vocabulary`'s closed vocabulary
 //  exactly -- single source of truth lives there. Only `height` has a
@@ -112,6 +118,16 @@ function usageStatusTone(item: { approval_status: string; published: boolean }):
  * release, per the product feedback that every governed-Canon "Bible"
  * Studio should "eventually look identical." */
 export function CharacterAppearanceStudio() {
+  //  v1.8.0 -- "Character Appearance Approval & Publishing Workflow"
+  //  (Diagnostics section). Artwork Studio's "Open Appearance Bible"
+  //  action calls the shared `selectEntity()` + `setActiveSection()`
+  //  the same way every other cross-Studio "open this record" jump in
+  //  this codebase already does (see `StudioApplication`'s own
+  //  `onOpenEntity`) -- this Studio just has to notice when the
+  //  shared selection is a CharacterAppearance and adopt it, exactly
+  //  like `CharacterStudio` already does for `selectedEntity`.
+  const { selectedEntity } = useStudio();
+
   const [appearances, setAppearances] = useState<CharacterAppearanceSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -126,9 +142,16 @@ export function CharacterAppearanceStudio() {
   const [draft, setDraft] = useState<CharacterAppearanceGovernedFields | null>(null);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [revising, setRevising] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
+
+  //  v1.8.0 -- "Character Appearance Approval & Publishing Workflow".
+  const [approverName, setApproverName] = useState("");
+  const [changeSummary, setChangeSummary] = useState("");
+  const [approvalDiagnostics, setApprovalDiagnostics] = useState<ApprovalDiagnostic[]>([]);
+  const [history, setHistory] = useState<CharacterAppearanceRevisionSummary[]>([]);
 
   function refreshList(selectAfter?: string) {
     setLoading(true);
@@ -147,6 +170,16 @@ export function CharacterAppearanceStudio() {
   }
 
   useEffect(refreshList, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  //  v1.8.0 -- adopt the shared Studio selection whenever it names a
+  //  CharacterAppearance -- the other half of the "Open Appearance
+  //  Bible" jump described above.
+  useEffect(() => {
+    if (selectedEntity?.type === "CharacterAppearance") {
+      setCreating(false);
+      setSelectedId(selectedEntity.id);
+    }
+  }, [selectedEntity]);
 
   useEffect(() => {
     listCharacters()
@@ -168,11 +201,34 @@ export function CharacterAppearanceStudio() {
     setDetailError(null);
     setActionError(null);
     setActionNote(null);
+    setApprovalDiagnostics([]);
+    setHistory([]);
+    setChangeSummary("");
     getCharacterAppearance(selectedId)
       .then((response) => {
         if (cancelled) return;
         setDetail(response);
         setDraft(fieldsFromDetail(response));
+
+        //  v1.8.0 -- fetch approval-blocking diagnostics for a Draft
+        //  (AC-3/AC-9: show them before the user even attempts to
+        //  approve) and this record's revision history (AC-8).
+        if (response.status === "DRAFT") {
+          validateAppearanceApproval(response.id)
+            .then((diagnostics) => {
+              if (!cancelled) setApprovalDiagnostics(diagnostics);
+            })
+            .catch(() => {
+              if (!cancelled) setApprovalDiagnostics([]);
+            });
+        }
+        getAppearanceHistory(response.id)
+          .then((entries) => {
+            if (!cancelled) setHistory(entries);
+          })
+          .catch(() => {
+            if (!cancelled) setHistory([]);
+          });
       })
       .catch((error: Error) => {
         if (!cancelled) setDetailError(error.message);
@@ -241,21 +297,53 @@ export function CharacterAppearanceStudio() {
     }
   }
 
-  async function handlePublish() {
+  //  v1.8.0 -- "Character Appearance Approval & Publishing Workflow"
+  //  (AC-2/AC-5). The only way a Draft becomes CANON -- validates
+  //  server-side first, so a stale client-side `approvalDiagnostics`
+  //  snapshot can never let an invalid approval through.
+  async function handleApprove() {
     if (!selectedId) return;
-    setPublishing(true);
+    setApproving(true);
     setActionError(null);
     setActionNote(null);
     try {
-      const updated = await publishCharacterAppearance(selectedId);
+      const updated = await approveCharacterAppearance(
+        selectedId,
+        approverName.trim() || "Studio User",
+        changeSummary.trim() || undefined,
+      );
       setDetail(updated);
       setDraft(fieldsFromDetail(updated));
+      setApprovalDiagnostics([]);
       refreshList(selectedId);
-      setActionNote("Published -- status is now CANON.");
+      getAppearanceHistory(selectedId)
+        .then(setHistory)
+        .catch(() => undefined);
+      setActionNote("Approved -- status is now CANON.");
     } catch (error) {
       setActionError((error as Error).message);
     } finally {
-      setPublishing(false);
+      setApproving(false);
+    }
+  }
+
+  //  v1.8.0 (AC-6). The only way to edit an already-CANON Appearance
+  //  Bible -- creates a new DRAFT revision and switches to it.
+  async function handleCreateRevision() {
+    if (!selectedId) return;
+    setRevising(true);
+    setActionError(null);
+    setActionNote(null);
+    try {
+      const revision = await createAppearanceRevision(selectedId);
+      refreshList(revision.id);
+      setActionNote(
+        `Created revision ${revision.id} as a new Draft -- edit and Approve it to supersede the current Canon.`,
+      );
+    } catch (error) {
+      setActionError((error as Error).message);
+    } finally {
+      setRevising(false);
     }
   }
 
@@ -351,28 +439,97 @@ export function CharacterAppearanceStudio() {
                     Cancel
                   </Button>
                 )}
-                <Button
-                  onClick={handleSave}
-                  disabled={saving || !draft.name || !draft.character_id}
-                >
-                  {saving ? "Saving..." : creating ? "Create Draft" : "Save"}
-                </Button>
-                {!creating && detail && detail.status !== "CANON" && (
+                {/*  v1.8.0 -- "Character Appearance Approval & Publishing
+                 *  Workflow" (AC-9). Draft state: Save + Approve
+                 *  available, Publish shown disabled (Approve already
+                 *  publishes in this single-stage workflow -- kept
+                 *  visible, not removed, for forward compatibility with
+                 *  a future multi-stage review). Canon state: "Save
+                 *  Changes" shown disabled (a published record is never
+                 *  edited in place) + "Create Revision" available. */}
+                {(creating || detail?.status !== "CANON") && (
                   <Button
-                    variant="secondary"
-                    onClick={handlePublish}
-                    disabled={publishing || !detail.resolved}
-                    title={
-                      detail.resolved
-                        ? undefined
-                        : "Every governed field must resolve before publishing"
-                    }
+                    onClick={handleSave}
+                    disabled={saving || !draft.name || !draft.character_id}
                   >
-                    {publishing ? "Publishing..." : "Publish"}
+                    {saving ? "Saving..." : creating ? "Create Draft" : "Save"}
+                  </Button>
+                )}
+                {!creating && detail?.status === "CANON" && (
+                  <Button
+                    disabled
+                    title="This Appearance Bible is published Canon -- editing it directly isn't allowed. Use Create Revision instead."
+                  >
+                    Save Changes
+                  </Button>
+                )}
+                {!creating && detail?.status === "DRAFT" && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      disabled
+                      title="Approve already transitions this Appearance Bible straight to CANON -- there's no separate Publish step yet."
+                    >
+                      Publish
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={handleApprove}
+                      disabled={approving || approvalDiagnostics.length > 0}
+                      title={
+                        approvalDiagnostics.length > 0
+                          ? "Resolve the diagnostics below before this Appearance Bible can be approved."
+                          : undefined
+                      }
+                    >
+                      {approving ? "Approving..." : "Approve"}
+                    </Button>
+                  </>
+                )}
+                {!creating && detail?.status === "CANON" && (
+                  <Button variant="secondary" onClick={handleCreateRevision} disabled={revising}>
+                    {revising ? "Creating Revision..." : "Create Revision"}
                   </Button>
                 )}
               </div>
             </header>
+
+            {!creating && detail?.status === "DRAFT" && (
+              <div className="character-appearance-approval-panel">
+                <div className="character-appearance-form-grid">
+                  <FormField label="Approved By" htmlFor="appearance-approver">
+                    <TextInput
+                      id="appearance-approver"
+                      value={approverName}
+                      onChange={(event) => setApproverName(event.target.value)}
+                      placeholder="Studio User"
+                    />
+                  </FormField>
+                  <FormField
+                    label="Change Summary"
+                    htmlFor="appearance-change-summary"
+                    description="Optional -- shown in this Appearance Bible's version history."
+                  >
+                    <TextInput
+                      id="appearance-change-summary"
+                      value={changeSummary}
+                      onChange={(event) => setChangeSummary(event.target.value)}
+                    />
+                  </FormField>
+                </div>
+                {approvalDiagnostics.length > 0 && (
+                  <StatusMessage tone="danger">
+                    <strong>Character Appearance is Draft.</strong> Approve is blocked until
+                    these are resolved:
+                    <ul className="bible-diagnostics-list">
+                      {approvalDiagnostics.map((diagnostic, index) => (
+                        <li key={index}>{diagnostic.message}</li>
+                      ))}
+                    </ul>
+                  </StatusMessage>
+                )}
+              </div>
+            )}
 
             {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
             {actionNote && <StatusMessage tone="success">{actionNote}</StatusMessage>}
@@ -389,6 +546,18 @@ export function CharacterAppearanceStudio() {
                       characters.find((c) => c.id === draft.character_id)?.name ??
                       draft.character_id,
                   },
+                  { label: "Revision", value: `${detail.revision}` },
+                  ...(detail.previous_revision_id
+                    ? [{ label: "Revises", value: detail.previous_revision_id }]
+                    : []),
+                  ...(detail.approval
+                    ? [
+                        {
+                          label: "Approved",
+                          value: `${detail.approval.approved_by} on ${detail.approval.approved_at}${detail.approval.change_summary ? ` -- ${detail.approval.change_summary}` : ""}`,
+                        },
+                      ]
+                    : []),
                   ...(detail.identity_lock
                     ? [
                         {
@@ -638,6 +807,27 @@ export function CharacterAppearanceStudio() {
                   items={usageItems}
                   emptyMessage="No Artwork Takes have been generated with this Appearance Bible yet."
                 />
+                {history.length > 1 && (
+                  <BibleUsagePanel
+                    items={history.map((entry) => ({
+                      id: entry.id,
+                      label: `Revision ${entry.revision}${entry.id === detail.id ? " (viewing)" : ""}`,
+                      status: entry.is_default
+                        ? `${entry.status} -- Default`
+                        : entry.status === "CANON"
+                          ? `${entry.status} -- Archived`
+                          : entry.status,
+                      statusTone:
+                        entry.status === "CANON"
+                          ? entry.is_default
+                            ? "success"
+                            : "neutral"
+                          : "warning",
+                    }))}
+                    emptyMessage="No revision history."
+                    title="Version History"
+                  />
+                )}
                 <CharacterReferenceSetSection
                   characterId={detail.fields.character_id}
                   characterName={

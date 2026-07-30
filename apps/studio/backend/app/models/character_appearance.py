@@ -109,6 +109,46 @@ class ResolvedAppearanceModel(BaseModel):
     diversity: ResolvedDiversityAttributesModel | None = None
 
 
+class ApprovalModel(BaseModel):
+    """v1.8.0 -- "Character Appearance Approval & Publishing
+    Workflow". Read-only surface of a `CharacterAppearance`'s
+    `approval` audit block -- written by `numeria_forge.appearance.
+    approve_appearance()` the moment this revision transitions DRAFT
+    -> CANON, never edited by hand. Absent (the whole model, not just
+    its fields) on a Draft that has never been approved."""
+
+    approved_by: str
+    approved_at: str
+    revision: int
+    change_summary: str
+
+
+class ApprovalDiagnosticModel(BaseModel):
+    """One reason Approve would currently refuse this Appearance
+    Bible -- mirrors `numeria_forge.appearance.ApprovalDiagnostic`
+    field-for-field."""
+
+    code: str
+    message: str
+
+
+class CharacterAppearanceRevisionSummary(BaseModel):
+    """One entry in an Appearance Bible's revision history -- AC-8's
+    "previous revisions remain accessible via version history"
+    surfaced as a single ordered list."""
+
+    id: str
+    status: str
+    revision: int
+    is_default: bool
+    approval: ApprovalModel | None = None
+
+
+class ApproveCharacterAppearanceRequest(BaseModel):
+    approved_by: str
+    change_summary: str | None = None
+
+
 class IdentityLockModel(BaseModel):
     """v1.6.8 -- "Character Diversity Attributes". Read-only surface
     of a `CharacterAppearance`'s `identity_lock` block -- auto-written
@@ -151,6 +191,15 @@ class CharacterAppearanceDetail(BaseModel):
     id: str
     status: str
     is_default: bool
+    #: v1.8.0 -- "Character Appearance Approval & Publishing
+    #: Workflow". `1` for a brand-new Appearance Bible, incremented by
+    #: `create_revision()` each time an already-CANON one is revised.
+    revision: int = 1
+    #: `None` for revision 1 of a fresh Appearance Bible; otherwise
+    #: the id of the CANON record this one revises.
+    previous_revision_id: str | None = None
+    #: `None` until this revision has been approved at least once.
+    approval: ApprovalModel | None = None
     fields: CharacterAppearanceGovernedFields
     #: Present iff every governed field resolves cleanly -- absent
     #: (not an error response) while an Appearance Bible is still

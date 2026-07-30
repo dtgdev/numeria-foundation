@@ -397,3 +397,8 @@ shared Bible layout; and a real, second Appearance Bible
 (`NUM-APPEAR-000002`, for a new Character) proves the whole path
 end-to-end with zero regression to the pre-existing
 `NUM-APPEAR-000001` record or any other Canon content.
+
+v1.8.0 ("Character Appearance Approval & Publishing Workflow") builds
+the `Draft -> Approve -> CANON` lifecycle this doc's records had never
+needed until more than one Appearance Bible per Character was
+possible: see `docs/architecture/CHARACTER_APPEARANCE_APPROVAL_WORKFLOW.md`.

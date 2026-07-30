@@ -7,8 +7,13 @@ stays on `/api/artwork-authoring`, unchanged.
 
 from fastapi import APIRouter, HTTPException, status
 
+from numeria_forge.appearance import AppearanceWorkflowError
+
 from app.models.character_appearance import (
+    ApprovalDiagnosticModel,
+    ApproveCharacterAppearanceRequest,
     CharacterAppearanceDetail,
+    CharacterAppearanceRevisionSummary,
     CharacterAppearanceSummary,
     CharacterAppearanceVocabulary,
     CharacterOption,
@@ -16,6 +21,7 @@ from app.models.character_appearance import (
     UpdateCharacterAppearanceRequest,
 )
 from app.services.character_appearance_service import (
+    CharacterAppearanceCanonImmutableError,
     CharacterAppearanceNotFoundError,
     CharacterNotFoundError,
     character_appearance_service,
@@ -86,15 +92,73 @@ def update_character_appearance(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    except CharacterAppearanceCanonImmutableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+# ------------------------------------------------- v1.8.0 Workflow
+# "Character Appearance Approval & Publishing Workflow". Four new
+# endpoints replacing the old, unvalidated `/publish` shortcut:
+# `/validate-approval` (read-only diagnostics), `/approve` (the only
+# DRAFT -> CANON transition), `/create-revision` (the only way to
+# edit an already-CANON record), `/history` (AC-8's version history).
+
+
+@router.get(
+    "/appearances/{appearance_id}/validate-approval",
+    response_model=list[ApprovalDiagnosticModel],
+)
+def validate_appearance_approval(appearance_id: str) -> list[ApprovalDiagnosticModel]:
+    return character_appearance_service.validate_appearance_approval(appearance_id)
 
 
 @router.post(
-    "/appearances/{appearance_id}/publish", response_model=CharacterAppearanceDetail
+    "/appearances/{appearance_id}/approve", response_model=CharacterAppearanceDetail
 )
-def publish_character_appearance(appearance_id: str) -> CharacterAppearanceDetail:
+def approve_character_appearance(
+    appearance_id: str, request: ApproveCharacterAppearanceRequest
+) -> CharacterAppearanceDetail:
     try:
-        return character_appearance_service.publish_character_appearance(appearance_id)
+        return character_appearance_service.approve_character_appearance(
+            appearance_id,
+            approved_by=request.approved_by,
+            change_summary=request.change_summary,
+        )
     except CharacterAppearanceNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    except AppearanceWorkflowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+
+@router.post(
+    "/appearances/{appearance_id}/create-revision",
+    response_model=CharacterAppearanceDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_appearance_revision(appearance_id: str) -> CharacterAppearanceDetail:
+    try:
+        return character_appearance_service.create_appearance_revision(appearance_id)
+    except CharacterAppearanceNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except AppearanceWorkflowError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+
+
+@router.get(
+    "/appearances/{appearance_id}/history",
+    response_model=list[CharacterAppearanceRevisionSummary],
+)
+def get_appearance_history(appearance_id: str) -> list[CharacterAppearanceRevisionSummary]:
+    return character_appearance_service.get_appearance_history(appearance_id)

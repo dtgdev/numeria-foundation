@@ -333,6 +333,12 @@ export interface ResolvedBibleStatus {
   id: string | null;
   name: string | null;
   version: string | null;
+  //  v1.8.0 -- "Character Appearance Approval & Publishing Workflow"
+  //  (Diagnostics section). Populated only on the Appearance row,
+  //  only when unresolved because a Draft exists but hasn't been
+  //  approved yet.
+  draft_id?: string | null;
+  draft_name?: string | null;
 }
 
 // v1.6.3 -- "Real Provider Readiness". `ready` is no longer always

@@ -217,6 +217,17 @@ class ResolvedBibleStatus(BaseModel):
     id: str | None = None
     name: str | None = None
     version: str | None = None
+    #: v1.8.0 -- "Character Appearance Approval & Publishing
+    #: Workflow" (Diagnostics section). Populated *only* on the
+    #: Appearance row, and only when `resolved` is `False` *because* a
+    #: Draft Appearance Bible exists for this Character but hasn't
+    #: been approved yet -- lets the Studio show "Character Appearance
+    #: is Draft. Approve the Appearance Bible before it can govern
+    #: portrait generation." with a one-click "Open Appearance Bible"
+    #: action, instead of the generic "Not authored yet" every other
+    #: unresolved row shows.
+    draft_id: str | None = None
+    draft_name: str | None = None
 
 
 class GenerationDiagnosticOption(BaseModel):

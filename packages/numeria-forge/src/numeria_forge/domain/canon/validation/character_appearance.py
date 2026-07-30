@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from numeria_forge.appearance.vocabulary import (
     DIVERSITY_ATTRIBUTE_VOCABULARY,
+    REQUIRED_GOVERNED_FIELDS,
     SUPPORTED_HEIGHT_CATEGORIES,
 )
 from numeria_forge.diagnostics import Diagnostic, Severity
@@ -36,18 +37,21 @@ DUPLICATE_ENTRY_CODE = "canon.character-appearance.duplicate-list-entry"
 #: level down for whichever `diversity_attributes` sub-field the
 #: unrecognized value came from.
 UNRECOGNIZED_DIVERSITY_VALUE_CODE = "canon.character-appearance.unrecognized-diversity-value"
-
-_REQUIRED_GOVERNED_FIELDS: tuple[str, ...] = (
-    "character",
-    "hair",
-    "eyes",
-    "face_shape",
-    "build",
-    "height",
-    "skin_tone",
-    "smile",
-    "expression_range",
-)
+#: v1.8.0 -- "Character Appearance Approval & Publishing Workflow".
+#: Three more governance checks, mirroring
+#: `CharacterReferenceSetValidator`'s own `is_active` triad
+#: (`INVALID_ACTIVE_CODE`/`MULTIPLE_ACTIVE_CODE`) field-for-field,
+#: applied to `CharacterAppearance`'s own per-Character `is_default`
+#: flag instead: `INVALID_DEFAULT_CODE` flags a non-bool value or an
+#: `is_default: true` on a non-CANON record; `MULTIPLE_DEFAULTS_CODE`
+#: flags more than one CANON+`is_default: true` record for the same
+#: Character (scoped per-Character, never Foundation-wide -- see that
+#: validator's own docstring for why); `ORPHANED_REVISION_CODE` flags
+#: a `previous_revision_id` that doesn't resolve to a real
+#: `CharacterAppearance` for the same Character.
+INVALID_DEFAULT_CODE = "canon.character-appearance.invalid-default"
+MULTIPLE_DEFAULTS_CODE = "canon.character-appearance.multiple-defaults"
+ORPHANED_REVISION_CODE = "canon.character-appearance.orphaned-revision"
 
 #: `(field name on the entity, human label)` pairs for the two
 #: freeform list fields worth a "did you list the same thing twice"
@@ -73,8 +77,126 @@ class CharacterAppearanceValidator(CanonValidator):
         canon = context.canon
         diagnostics: list[Diagnostic] = []
 
-        for appearance in canon.by_type("CharacterAppearance"):
-            for field_name in _REQUIRED_GOVERNED_FIELDS:
+        appearances = canon.by_type("CharacterAppearance")
+
+        # v1.8.0 -- "Character Appearance Approval & Publishing
+        # Workflow". Group CANON+`is_default: true` candidates per
+        # Character first, exactly the same two-pass shape
+        # `CharacterReferenceSetValidator` already established for its
+        # own `is_active` flag -- ambiguity is only ever flagged among
+        # Appearance Bibles that actually belong to the same
+        # Character, never Foundation-wide.
+        defaults_by_character: dict[str, list] = {}
+        for appearance in appearances:
+            character = appearance.data.get("character")
+            character_id = (
+                str(character.get("id") or "").strip()
+                if isinstance(character, dict)
+                else ""
+            )
+            if (
+                character_id
+                and appearance.data.get("status") == "CANON"
+                and appearance.data.get("is_default") is True
+            ):
+                defaults_by_character.setdefault(character_id, []).append(appearance)
+
+        for appearance in appearances:
+            character = appearance.data.get("character")
+            character_id = (
+                str(character.get("id") or "").strip()
+                if isinstance(character, dict)
+                else ""
+            )
+
+            is_default = appearance.data.get("is_default")
+            if is_default is not None and not isinstance(is_default, bool):
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=INVALID_DEFAULT_CODE,
+                        message=(
+                            f"CharacterAppearance '{appearance.id}' has "
+                            f"`is_default: {is_default!r}`, which must be "
+                            "`true` or `false`."
+                        ),
+                        location=appearance.source_path,
+                    )
+                )
+            elif is_default and appearance.data.get("status") != "CANON":
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=INVALID_DEFAULT_CODE,
+                        message=(
+                            f"CharacterAppearance '{appearance.id}' has "
+                            "`is_default: true` but status "
+                            f"{appearance.data.get('status')!r}, not "
+                            "'CANON' -- only an approved Appearance Bible "
+                            "can be a Character's default."
+                        ),
+                        location=appearance.source_path,
+                    )
+                )
+
+            default_siblings = defaults_by_character.get(character_id, [])
+            if len(default_siblings) > 1 and appearance in default_siblings:
+                other_ids = ", ".join(
+                    sorted(
+                        other.id
+                        for other in default_siblings
+                        if other.id != appearance.id
+                    )
+                )
+                diagnostics.append(
+                    Diagnostic(
+                        severity=Severity.WARNING,
+                        code=MULTIPLE_DEFAULTS_CODE,
+                        message=(
+                            f"CharacterAppearance '{appearance.id}' is "
+                            "marked `is_default: true` for Character "
+                            f"'{character_id}', but so is/are: {other_ids} "
+                            "-- at most one CANON Appearance Bible should "
+                            "be default per Character at a time; the "
+                            "Approval workflow will refuse to approve a "
+                            "new default while this conflict exists."
+                        ),
+                        location=appearance.source_path,
+                    )
+                )
+
+            previous_revision_id = str(
+                appearance.data.get("previous_revision_id") or ""
+            ).strip()
+            if previous_revision_id:
+                previous = canon.entities.get(previous_revision_id)
+                previous_character = (
+                    str((previous.data.get("character") or {}).get("id") or "").strip()
+                    if previous is not None and isinstance(previous.data.get("character"), dict)
+                    else None
+                )
+                if (
+                    previous is None
+                    or previous.type != "CharacterAppearance"
+                    or (character_id and previous_character != character_id)
+                ):
+                    diagnostics.append(
+                        Diagnostic(
+                            severity=Severity.WARNING,
+                            code=ORPHANED_REVISION_CODE,
+                            message=(
+                                f"CharacterAppearance '{appearance.id}' has "
+                                f"`previous_revision_id: {previous_revision_id!r}`, "
+                                "which doesn't resolve to a real "
+                                "CharacterAppearance for the same "
+                                "Character -- its revision history is "
+                                "broken."
+                            ),
+                            location=appearance.source_path,
+                        )
+                    )
+
+            for field_name in REQUIRED_GOVERNED_FIELDS:
                 value = appearance.data.get(field_name)
                 if not value:
                     diagnostics.append(

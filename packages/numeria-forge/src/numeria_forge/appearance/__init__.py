@@ -26,6 +26,14 @@ from numeria_forge.appearance.identity_lock import (
     compute_identity_checksum,
     identity_snapshot,
 )
+from numeria_forge.appearance.workflow import (
+    ApprovalDiagnostic,
+    AppearanceWorkflowError,
+    approve_appearance,
+    create_revision,
+    revision_history,
+    validate_for_approval,
+)
 
 __all__ = [
     "ResolvedAppearance",
@@ -37,4 +45,10 @@ __all__ = [
     "IDENTITY_DEFINING_DIVERSITY_FIELDS",
     "compute_identity_checksum",
     "identity_snapshot",
+    "ApprovalDiagnostic",
+    "AppearanceWorkflowError",
+    "approve_appearance",
+    "create_revision",
+    "revision_history",
+    "validate_for_approval",
 ]

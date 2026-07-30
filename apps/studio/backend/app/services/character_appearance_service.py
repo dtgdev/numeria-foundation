@@ -21,9 +21,14 @@ import yaml
 
 from numeria_forge.appearance import (
     AppearanceResolutionError,
+    AppearanceWorkflowError,
     ResolvedAppearance,
+    approve_appearance,
+    create_revision,
     find_appearance_for_character,
     resolve_character_appearance,
+    revision_history,
+    validate_for_approval,
 )
 from numeria_forge.appearance.vocabulary import DIVERSITY_ATTRIBUTE_VOCABULARY
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
@@ -35,8 +40,11 @@ from numeria_forge.domain.canon.validation.context import ValidationContext
 
 from app.core import repository_root
 from app.models.character_appearance import (
+    ApprovalDiagnosticModel,
+    ApprovalModel,
     CharacterAppearanceDetail,
     CharacterAppearanceGovernedFields,
+    CharacterAppearanceRevisionSummary,
     CharacterAppearanceSummary,
     CharacterAppearanceUsageItem,
     CharacterAppearanceVocabulary,
@@ -59,6 +67,14 @@ class CharacterAppearanceNotFoundError(LookupError):
 
 class CharacterNotFoundError(LookupError):
     """No `Character` exists with the requested id."""
+
+
+class CharacterAppearanceCanonImmutableError(ValueError):
+    """v1.8.0 -- "Character Appearance Approval & Publishing
+    Workflow" (AC-6). Raised when a caller tries to `PATCH` a
+    `CharacterAppearance` whose `status` is already `CANON` -- a
+    published Appearance Bible is never edited in place; call
+    `create_appearance_revision()` instead."""
 
 
 def _knowledge_root() -> Path:
@@ -289,10 +305,27 @@ class CharacterAppearanceService:
             else None
         )
 
+        approval_block = data.get("approval")
+        approval = (
+            ApprovalModel(
+                approved_by=str(approval_block.get("approved_by") or ""),
+                approved_at=str(approval_block.get("approved_at") or ""),
+                revision=int(approval_block.get("revision") or 1),
+                change_summary=str(approval_block.get("change_summary") or ""),
+            )
+            if isinstance(approval_block, dict)
+            else None
+        )
+
         return CharacterAppearanceDetail(
             id=entity_id,
             status=str(data.get("status") or ""),
             is_default=entity_id == default_id,
+            revision=int(data.get("revision") or 1),
+            previous_revision_id=(str(data.get("previous_revision_id")) or None)
+            if data.get("previous_revision_id")
+            else None,
+            approval=approval,
             fields=_fields_from_data(data),
             resolved=resolved,
             resolution_error=resolution_error,
@@ -364,6 +397,16 @@ class CharacterAppearanceService:
                 f"No CharacterAppearance found with id '{appearance_id}'."
             )
 
+        # v1.8.0 -- "Character Appearance Approval & Publishing
+        # Workflow" (AC-6). A published Appearance Bible is never
+        # edited in place -- `create_appearance_revision()` is the
+        # only path from here.
+        if entity.data.get("status") == "CANON":
+            raise CharacterAppearanceCanonImmutableError(
+                f"CharacterAppearance '{appearance_id}' is CANON and can't "
+                "be edited directly -- create a revision first."
+            )
+
         data = dict(entity.data)
         fields = request.fields
 
@@ -412,25 +455,82 @@ class CharacterAppearanceService:
             fields={field: list(values) for field, values in DIVERSITY_ATTRIBUTE_VOCABULARY.items()}
         )
 
-    def publish_character_appearance(self, appearance_id: str) -> CharacterAppearanceDetail:
-        """Flip `status` to `CANON`, the gate
-        `resolve_character_appearance()` itself enforces before an
-        Appearance Bible can drive real portrait generation."""
+    def validate_appearance_approval(self, appearance_id: str) -> list[ApprovalDiagnosticModel]:
+        """Every reason Approve would currently refuse this Appearance
+        Bible -- read-only, exposed separately from `approve_
+        character_appearance()` so the Studio can show these *before*
+        the user even attempts to approve (AC-3, AC-9)."""
 
         canon = CanonLoader().load(_knowledge_root())
-        entity = canon.entities.get(appearance_id)
+        diagnostics = validate_for_approval(appearance_id, canon=canon)
+        return [
+            ApprovalDiagnosticModel(code=d.code, message=d.message) for d in diagnostics
+        ]
 
-        if entity is None or entity.type != "CharacterAppearance":
-            raise CharacterAppearanceNotFoundError(
-                f"No CharacterAppearance found with id '{appearance_id}'."
-            )
+    def approve_character_appearance(
+        self, appearance_id: str, *, approved_by: str, change_summary: str | None = None
+    ) -> CharacterAppearanceDetail:
+        """The only way a Draft Appearance Bible becomes CANON
+        (AC-2/AC-5): validates first, writes the `approval` audit
+        block, and resolves default-appearance designation (AC-7).
+        `AppearanceWorkflowError` (wrong starting status, failed
+        validation) is left for the router to translate into an HTTP
+        error -- this method never swallows it."""
 
-        data = dict(entity.data)
-        data["status"] = "CANON"
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        approve_appearance(
+            knowledge_root=_knowledge_root(),
+            appearance_id=appearance_id,
+            approved_by=approved_by,
+            change_summary=change_summary,
+        )
         graph_service.refresh()
-
         return self.get_character_appearance(appearance_id)
+
+    def create_appearance_revision(self, appearance_id: str) -> CharacterAppearanceDetail:
+        """The only way an already-CANON Appearance Bible is ever
+        edited (AC-6): writes a brand-new DRAFT `CharacterAppearance`
+        seeded from the CANON original's governed fields, leaving the
+        original completely untouched."""
+
+        new_entity = create_revision(
+            knowledge_root=_knowledge_root(), appearance_id=appearance_id
+        )
+        graph_service.refresh()
+        return self.get_character_appearance(new_entity.id)
+
+    def get_appearance_history(
+        self, appearance_id: str
+    ) -> list[CharacterAppearanceRevisionSummary]:
+        """Every revision in this Appearance Bible's chain, oldest
+        first (AC-8: "previous revisions remain accessible via
+        version history")."""
+
+        canon = CanonLoader().load(_knowledge_root())
+        chain = revision_history(appearance_id, canon=canon)
+
+        summaries: list[CharacterAppearanceRevisionSummary] = []
+        for entity in chain:
+            approval_block = entity.data.get("approval")
+            approval = (
+                ApprovalModel(
+                    approved_by=str(approval_block.get("approved_by") or ""),
+                    approved_at=str(approval_block.get("approved_at") or ""),
+                    revision=int(approval_block.get("revision") or 1),
+                    change_summary=str(approval_block.get("change_summary") or ""),
+                )
+                if isinstance(approval_block, dict)
+                else None
+            )
+            summaries.append(
+                CharacterAppearanceRevisionSummary(
+                    id=entity.id,
+                    status=str(entity.data.get("status") or ""),
+                    revision=int(entity.data.get("revision") or 1),
+                    is_default=bool(entity.data.get("is_default") or False),
+                    approval=approval,
+                )
+            )
+        return summaries
 
 
 character_appearance_service = CharacterAppearanceService()

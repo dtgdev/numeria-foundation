@@ -29,6 +29,7 @@ import { mediaUrl } from "../../../api/media";
 
 import { Badge, Button, Card, FormField } from "../../ui";
 import type { BadgeTone } from "../../ui";
+import { useStudio } from "../../../hooks";
 
 import "./ArtworkGenerationPanel.css";
 
@@ -60,10 +61,44 @@ function statusLabel(status: string): string {
 function CanonRow({
   label,
   status,
+  onOpenAppearanceBible,
 }: {
   label: string;
   status: ResolvedBibleStatus;
+  //  v1.8.0 -- "Character Appearance Approval & Publishing Workflow"
+  //  (Diagnostics section). Only ever passed for the "Appearance"
+  //  row; every other row's `status.draft_id` is always absent so
+  //  this branch never fires for them.
+  onOpenAppearanceBible?: (draftId: string) => void;
 }) {
+  if (!status.resolved && status.draft_id) {
+    return (
+      <div className="artwork-generation-canon-row is-unresolved artwork-generation-canon-row-draft">
+        <span
+          className="artwork-generation-canon-check artwork-generation-canon-check-no"
+          aria-hidden="true"
+        >
+          {"–"}
+        </span>
+        <div className="artwork-generation-canon-text">
+          <span className="artwork-generation-canon-label">{label}</span>
+          <span className="artwork-generation-canon-value">
+            Character Appearance is Draft. Approve the Appearance Bible before
+            it can govern portrait generation.
+          </span>
+        </div>
+        {onOpenAppearanceBible && (
+          <Button
+            variant="ghost"
+            onClick={() => onOpenAppearanceBible(status.draft_id as string)}
+          >
+            Open Appearance Bible
+          </Button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className={
@@ -144,6 +179,17 @@ function readinessIcon(tone: ReadinessTone): string {
 type GenerationMode = "character" | "scene";
 
 export default function ArtworkGenerationPanel() {
+  // v1.8.0 -- "Character Appearance Approval & Publishing Workflow"
+  // (Diagnostics section). Powers the "Open Appearance Bible" one-click
+  // action: selects the Draft CharacterAppearance entity and jumps the
+  // Studio over to the Character Appearance section, mirroring the same
+  // Context-driven navigation StudioApplication.tsx uses elsewhere.
+  const { selectEntity, setActiveSection } = useStudio();
+  const handleOpenAppearanceBible = (draftId: string) => {
+    selectEntity(draftId);
+    setActiveSection("character-appearance");
+  };
+
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
   const [scenePlans, setScenePlans] = useState<ScenePlanSummary[]>([]);
   // v1.7.0 -- "Canon-Governed Character-Scene Selection". Distinguishes
@@ -917,7 +963,11 @@ export default function ArtworkGenerationPanel() {
 
             {brief && !briefLoading && (
               <div className="artwork-generation-canon-list">
-                <CanonRow label="Appearance" status={brief.appearance} />
+                <CanonRow
+                  label="Appearance"
+                  status={brief.appearance}
+                  onOpenAppearanceBible={handleOpenAppearanceBible}
+                />
                 <CanonRow label="Style" status={brief.style} />
                 <CanonRow label="Composition" status={brief.composition} />
                 <CanonRow label="Reference Set" status={brief.reference_set} />

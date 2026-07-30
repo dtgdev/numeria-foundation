@@ -701,6 +701,42 @@ class ArtworkAuthoringService:
             version=str(entity.get("version") or ""),
         )
 
+    def _appearance_status(self, canon: Canon, character_id: str) -> ResolvedBibleStatus:
+        """v1.8.0 -- "Character Appearance Approval & Publishing
+        Workflow" (Diagnostics section). Same as `_bible_status_from_id()`
+        for the happy path, but when this Character has *no* CANON
+        Appearance Bible, checks for a DRAFT one before giving up --
+        surfaces it as `draft_id`/`draft_name` so the Studio can render
+        "Character Appearance is Draft. Approve the Appearance Bible
+        before it can govern portrait generation." with a one-click
+        "Open Appearance Bible" action, instead of the generic "Not
+        authored yet" every other unresolved row shows."""
+
+        resolved_id = find_appearance_for_character(character_id, canon=canon)
+        status = self._bible_status_from_id(canon, resolved_id)
+        if status.resolved:
+            return status
+
+        draft = next(
+            (
+                entity
+                for entity in canon.by_type("CharacterAppearance")
+                if entity.get("status") == "DRAFT"
+                and isinstance(entity.get("character"), dict)
+                and str(entity.get("character", {}).get("id") or "").strip()
+                == character_id
+            ),
+            None,
+        )
+        if draft is None:
+            return status
+
+        return ResolvedBibleStatus(
+            resolved=False,
+            draft_id=draft.id,
+            draft_name=str(draft.get("name") or draft.id),
+        )
+
     def _require_ready(self, provider, generation_config) -> None:
         """v1.6.3 -- "Real Provider Readiness". Server-side pre-flight
         gate: refuses to attempt generation with a provider that isn't
@@ -874,9 +910,7 @@ class ArtworkAuthoringService:
             )
 
         style_status = self._bible_status_from_id(canon, default_style_bible_id(canon))
-        appearance_status = self._bible_status_from_id(
-            canon, find_appearance_for_character(character_id, canon=canon)
-        )
+        appearance_status = self._appearance_status(canon, character_id)
         composition_status = self._bible_status_from_id(
             canon,
             default_composition_bible_id_for_target_use(canon, "portrait"),

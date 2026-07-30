@@ -1,0 +1,35 @@
+id: NUM-APPEAR-000003
+name: Darius Delta
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: darius-delta
+character:
+  id: NUM-CHR-000002
+hair: Dark Brown
+eyes: Emerald Green
+face_shape: Round
+build: Slim
+height: child
+skin_tone: Medium
+smile: Confident
+expression_range:
+- Curious
+- Determined
+accessories:
+- Silver Delta Necklace
+- Detective Hat
+forbidden: []
+description: null
+diversity_attributes:
+  hair_texture: straight
+  body_type: slim
+  disability_traits: []
+  cultural_signifiers:
+  - Arab
+is_default: false
+approval:
+  approved_by: Dawit
+  approved_at: '2026-07-30T04:14:24+00:00'
+  revision: 1
+  change_summary: Initial approval of Darius Delta's governed Appearance Bible.

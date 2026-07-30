@@ -32,6 +32,29 @@ SUPPORTED_HEIGHT_CATEGORIES: frozenset[str] = frozenset(
     {"child", "teen", "young-adult", "adult", "elder"}
 )
 
+#: v1.8.0 -- "Character Appearance Approval & Publishing Workflow".
+#: The governed-field floor an Appearance Bible must clear before it
+#: can be approved into CANON. Lives here (not in
+#: `CharacterAppearanceValidator` or `appearance.workflow`) so both can
+#: import it from a single, dependency-free source: the validator's own
+#: WARNING-level "missing governed field" check and the workflow's
+#: ERROR-level approval gate must never drift out of sync about which
+#: fields count as "governed," and neither of those two modules may
+#: import from the other without creating a circular import (the
+#: validator already depends on this vocabulary module; the workflow
+#: needs this exact list too).
+REQUIRED_GOVERNED_FIELDS: tuple[str, ...] = (
+    "character",
+    "hair",
+    "eyes",
+    "face_shape",
+    "build",
+    "height",
+    "skin_tone",
+    "smile",
+    "expression_range",
+)
+
 #: v1.6.8 -- "Character Diversity Attributes". Two more small, genuinely
 #: closed sets living under the optional `diversity_attributes` block
 #: (see `appearance.resolver.ResolvedDiversityAttributes`) -- chosen

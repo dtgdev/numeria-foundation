@@ -215,14 +215,35 @@ def resolve_character_appearance(
 def find_appearance_for_character(
     character_id: str, *, canon: Canon
 ) -> str | None:
-    """The one unambiguous CANON `CharacterAppearance` id whose
-    `character.id` points at `character_id`, or `None` if zero or more
-    than one exists. Mirrors
-    `style.resolver.default_style_bible_id()`'s own conservative
-    reasoning (never guessing among several candidates), scoped
-    per-Character instead of Foundation-wide: `artwork.pipeline.
-    generate_take()` calls this when generating a portrait for a given
-    Character and no explicit `appearance_id` was supplied."""
+    """The Character's one current CANON `CharacterAppearance` id, or
+    `None` if that's ambiguous. v1.8.0 -- "Character Appearance
+    Approval & Publishing Workflow" extended this from "the one
+    unambiguous CANON record" (its entire v1.2.0-v1.7.0 behavior) to a
+    two-tier lookup, because a Character may now legitimately have
+    *several* CANON Appearance Bibles at once -- an approved revision
+    chain's Archived Canon predecessors, kept around for history
+    (`previous_revision_id`), stay `status: CANON` rather than being
+    demoted, exactly as `CharacterReferenceSet`'s own superseded-but-
+    still-CANON records do for `is_active`:
+
+    1. If exactly one CANON candidate for this Character carries the
+       explicit `is_default: true` flag (mirrors
+       `reference.resolver.find_active_reference_set_for_character()`'s
+       own `is_active` gate), that one wins -- this is the only path a
+       Character with more than one CANON Appearance Bible can ever
+       resolve through.
+    2. Otherwise, fall back to the pre-v1.8.0 rule -- if there is
+       exactly one CANON candidate at all (regardless of `is_default`,
+       which won't even be present on a record authored before this
+       release), that one is still this Character's appearance. This
+       is what keeps every pre-v1.8.0 Foundation resolving identically
+       without a migration (AC-10): a Character with a single,
+       untouched CANON Appearance Bible needs no `is_default` flag to
+       keep working.
+
+    Two or more CANON candidates with no single one marked default is
+    treated as ambiguous (`None`), same as before -- `resolve_
+    character_appearance()` never guesses."""
 
     candidates = tuple(
         entity
@@ -232,6 +253,15 @@ def find_appearance_for_character(
         and str(entity.get("character", {}).get("id") or "").strip()
         == character_id
     )
+
+    defaults = tuple(
+        entity for entity in candidates if entity.get("is_default") is True
+    )
+    if len(defaults) == 1:
+        return defaults[0].id
+    if len(defaults) > 1:
+        return None
+
     if len(candidates) == 1:
         return candidates[0].id
     return None

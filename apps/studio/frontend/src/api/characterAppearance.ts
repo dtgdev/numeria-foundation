@@ -122,10 +122,34 @@ export interface CharacterAppearanceUsageItem {
   published: boolean;
 }
 
+//  v1.8.0 -- "Character Appearance Approval & Publishing Workflow".
+export interface Approval {
+  approved_by: string;
+  approved_at: string;
+  revision: number;
+  change_summary: string;
+}
+
+export interface ApprovalDiagnostic {
+  code: string;
+  message: string;
+}
+
+export interface CharacterAppearanceRevisionSummary {
+  id: string;
+  status: string;
+  revision: number;
+  is_default: boolean;
+  approval: Approval | null;
+}
+
 export interface CharacterAppearanceDetail {
   id: string;
   status: string;
   is_default: boolean;
+  revision: number;
+  previous_revision_id: string | null;
+  approval: Approval | null;
   fields: CharacterAppearanceGovernedFields;
   resolved: ResolvedAppearance | null;
   resolution_error: string | null;
@@ -177,10 +201,44 @@ export function updateCharacterAppearance(
   );
 }
 
-export function publishCharacterAppearance(
+//  v1.8.0 -- "Character Appearance Approval & Publishing Workflow".
+//  Replaces the old, unvalidated `publishCharacterAppearance()`
+//  shortcut with the real Draft -> Approve -> CANON lifecycle: an
+//  Approve action that validates first and writes an audit trail, a
+//  Create Revision action that's the only way to edit an already-
+//  CANON record, and a read-only version history.
+
+export function validateAppearanceApproval(
+  appearanceId: string,
+): Promise<ApprovalDiagnostic[]> {
+  return request<ApprovalDiagnostic[]>(
+    `/api/character-appearance/appearances/${appearanceId}/validate-approval`,
+  );
+}
+
+export function approveCharacterAppearance(
+  appearanceId: string,
+  approvedBy: string,
+  changeSummary?: string,
+): Promise<CharacterAppearanceDetail> {
+  return postJson<CharacterAppearanceDetail>(
+    `/api/character-appearance/appearances/${appearanceId}/approve`,
+    { approved_by: approvedBy, change_summary: changeSummary || null },
+  );
+}
+
+export function createAppearanceRevision(
   appearanceId: string,
 ): Promise<CharacterAppearanceDetail> {
   return postJson<CharacterAppearanceDetail>(
-    `/api/character-appearance/appearances/${appearanceId}/publish`,
+    `/api/character-appearance/appearances/${appearanceId}/create-revision`,
+  );
+}
+
+export function getAppearanceHistory(
+  appearanceId: string,
+): Promise<CharacterAppearanceRevisionSummary[]> {
+  return request<CharacterAppearanceRevisionSummary[]>(
+    `/api/character-appearance/appearances/${appearanceId}/history`,
   );
 }
