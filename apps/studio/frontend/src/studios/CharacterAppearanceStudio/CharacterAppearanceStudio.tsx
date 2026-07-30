@@ -5,6 +5,7 @@ import "./CharacterAppearanceStudio.css";
 import {
   createCharacterAppearance,
   getCharacterAppearance,
+  getCharacterAppearanceVocabulary,
   listCharacterAppearances,
   listCharacters,
   publishCharacterAppearance,
@@ -12,7 +13,9 @@ import {
   type CharacterAppearanceDetail,
   type CharacterAppearanceGovernedFields,
   type CharacterAppearanceSummary,
+  type CharacterAppearanceVocabulary,
   type CharacterOption,
+  type DiversityAttributesFields,
 } from "../../api/characterAppearance";
 import { Button, FormField, StatusMessage, TextInput } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
@@ -34,6 +37,15 @@ import { CharacterReferenceSetSection } from "./CharacterReferenceSetSection";
 //  why the other fields stay open freeform text).
 const HEIGHT_CATEGORIES = ["child", "teen", "young-adult", "adult", "elder"];
 
+function emptyDiversityFields(): DiversityAttributesFields {
+  return {
+    hair_texture: "",
+    body_type: "",
+    disability_traits: [],
+    cultural_signifiers: [],
+  };
+}
+
 function emptyFields(defaultCharacterId = ""): CharacterAppearanceGovernedFields {
   return {
     name: "",
@@ -49,6 +61,7 @@ function emptyFields(defaultCharacterId = ""): CharacterAppearanceGovernedFields
     accessories: [],
     forbidden: [],
     description: null,
+    diversity_attributes: emptyDiversityFields(),
   };
 }
 
@@ -58,6 +71,11 @@ function fieldsFromDetail(detail: CharacterAppearanceDetail): CharacterAppearanc
     expression_range: [...detail.fields.expression_range],
     accessories: [...detail.fields.accessories],
     forbidden: [...detail.fields.forbidden],
+    diversity_attributes: {
+      ...detail.fields.diversity_attributes,
+      disability_traits: [...detail.fields.diversity_attributes.disability_traits],
+      cultural_signifiers: [...detail.fields.diversity_attributes.cultural_signifiers],
+    },
   };
 }
 
@@ -99,6 +117,7 @@ export function CharacterAppearanceStudio() {
   const [loading, setLoading] = useState(true);
 
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
+  const [vocabulary, setVocabulary] = useState<CharacterAppearanceVocabulary | null>(null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<CharacterAppearanceDetail | null>(null);
@@ -133,6 +152,12 @@ export function CharacterAppearanceStudio() {
     listCharacters()
       .then(setCharacters)
       .catch(() => setCharacters([]));
+  }, []);
+
+  useEffect(() => {
+    getCharacterAppearanceVocabulary()
+      .then(setVocabulary)
+      .catch(() => setVocabulary(null));
   }, []);
 
   useEffect(() => {
@@ -175,6 +200,20 @@ export function CharacterAppearanceStudio() {
     value: CharacterAppearanceGovernedFields[K],
   ) {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
+  }
+
+  function updateDiversityDraft<K extends keyof DiversityAttributesFields>(
+    key: K,
+    value: DiversityAttributesFields[K],
+  ) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            diversity_attributes: { ...current.diversity_attributes, [key]: value },
+          }
+        : current,
+    );
   }
 
   async function handleSave() {
@@ -243,6 +282,28 @@ export function CharacterAppearanceStudio() {
           : []),
         ...(detail.resolved.forbidden.length > 0
           ? [{ label: "Forbidden", value: detail.resolved.forbidden.join(", ") }]
+          : []),
+        ...(detail.resolved.diversity?.hair_texture
+          ? [{ label: "Hair Texture", value: detail.resolved.diversity.hair_texture }]
+          : []),
+        ...(detail.resolved.diversity?.body_type
+          ? [{ label: "Body Type", value: detail.resolved.diversity.body_type }]
+          : []),
+        ...(detail.resolved.diversity?.disability_traits.length
+          ? [
+              {
+                label: "Disability Representation",
+                value: detail.resolved.diversity.disability_traits.join(", "),
+              },
+            ]
+          : []),
+        ...(detail.resolved.diversity?.cultural_signifiers.length
+          ? [
+              {
+                label: "Cultural Signifiers",
+                value: detail.resolved.diversity.cultural_signifiers.join(", "),
+              },
+            ]
           : []),
       ]
     : null;
@@ -328,6 +389,14 @@ export function CharacterAppearanceStudio() {
                       characters.find((c) => c.id === draft.character_id)?.name ??
                       draft.character_id,
                   },
+                  ...(detail.identity_lock
+                    ? [
+                        {
+                          label: "Identity Lock",
+                          value: `Locked -- reproduced by take ${detail.identity_lock.locked_by_take_id}`,
+                        },
+                      ]
+                    : []),
                 ]}
               />
             )}
@@ -470,6 +539,87 @@ export function CharacterAppearanceStudio() {
                   value={draft.description ?? ""}
                   onChange={(event) =>
                     updateDraft("description", event.target.value || null)
+                  }
+                />
+              </FormField>
+
+              <h3 className="character-appearance-section-heading">
+                Diversity Attributes
+              </h3>
+              <p className="character-appearance-section-description">
+                Optional -- what makes this Character's cast presence distinct
+                and inclusive. Entirely separate from IP-protected identity:
+                see the Character Identity Lock note below once this
+                Appearance is published.
+              </p>
+
+              <div className="character-appearance-form-grid">
+                <FormField label="Hair Texture" htmlFor="appearance-hair-texture">
+                  <select
+                    id="appearance-hair-texture"
+                    className="numeria-text-input"
+                    value={draft.diversity_attributes.hair_texture}
+                    onChange={(event) =>
+                      updateDiversityDraft("hair_texture", event.target.value)
+                    }
+                  >
+                    <option value="">-- unspecified --</option>
+                    {(vocabulary?.fields.hair_texture ?? []).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label="Body Type" htmlFor="appearance-body-type">
+                  <select
+                    id="appearance-body-type"
+                    className="numeria-text-input"
+                    value={draft.diversity_attributes.body_type}
+                    onChange={(event) =>
+                      updateDiversityDraft("body_type", event.target.value)
+                    }
+                  >
+                    <option value="">-- unspecified --</option>
+                    {(vocabulary?.fields.body_type ?? []).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              </div>
+
+              <FormField
+                label="Disability Representation"
+                htmlFor="appearance-disability-traits"
+                description="Optional, comma-separated (e.g. 'wheelchair user, hearing aid')."
+              >
+                <TextInput
+                  id="appearance-disability-traits"
+                  value={listToText(draft.diversity_attributes.disability_traits)}
+                  onChange={(event) =>
+                    updateDiversityDraft(
+                      "disability_traits",
+                      textToList(event.target.value),
+                    )
+                  }
+                />
+              </FormField>
+
+              <FormField
+                label="Cultural Signifiers"
+                htmlFor="appearance-cultural-signifiers"
+                description="Optional, comma-separated (e.g. 'hijab, locs adorned with beads')."
+              >
+                <TextInput
+                  id="appearance-cultural-signifiers"
+                  value={listToText(draft.diversity_attributes.cultural_signifiers)}
+                  onChange={(event) =>
+                    updateDiversityDraft(
+                      "cultural_signifiers",
+                      textToList(event.target.value),
+                    )
                   }
                 />
               </FormField>

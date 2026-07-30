@@ -31,3 +31,36 @@ from __future__ import annotations
 SUPPORTED_HEIGHT_CATEGORIES: frozenset[str] = frozenset(
     {"child", "teen", "young-adult", "adult", "elder"}
 )
+
+#: v1.6.8 -- "Character Diversity Attributes". Two more small, genuinely
+#: closed sets living under the optional `diversity_attributes` block
+#: (see `appearance.resolver.ResolvedDiversityAttributes`) -- chosen
+#: for the same reason `height` earned a closed vocabulary above and
+#: `hair`/`skin_tone` did not: hair *texture* and overall body *type*
+#: read as a small number of recognizable categories a portrait
+#: prompt can act on consistently, where the color/style captured by
+#: the existing freeform `hair` field and the prose captured by
+#: `build` have far more real variety than a short enum could honestly
+#: hold. `disability_traits`/`cultural_signifiers` (the block's other
+#: two sub-fields) stay open freeform lists, the same "accessories/
+#: forbidden" reasoning -- lived human experience of disability and
+#: cultural dress is far too varied, and far too personal, to force
+#: into a fixed enum without flattening it into something reductive.
+DIVERSITY_ATTRIBUTE_VOCABULARY: dict[str, tuple[str, ...]] = {
+    "hair_texture": (
+        "straight",
+        "wavy",
+        "curly",
+        "coily",
+        "locs",
+        "bald",
+    ),
+    "body_type": (
+        "slim",
+        "athletic",
+        "average",
+        "curvy",
+        "stocky",
+        "plus-size",
+    ),
+}

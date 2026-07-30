@@ -1,0 +1,43 @@
+id: NUM-APPEAR-000002
+name: Professor Probability -- Appearance Bible
+type: CharacterAppearance
+status: CANON
+version: 1.0.0
+slug: professor-probability-appearance
+character:
+  id: NUM-CHR-000015
+hair: Black
+eyes: Dark Brown
+face_shape: Oval
+build: Average
+height: adult
+skin_tone: Deep Brown
+smile: Composed
+expression_range:
+  - Thoughtful
+  - Calculating
+  - Satisfied
+accessories:
+  - Deep Indigo Coat
+  - Spinning Dial Lining
+  - Self-Updating Notebook
+forbidden:
+  - No Beard
+  - No Hat
+diversity_attributes:
+  hair_texture: locs
+  body_type: average
+  disability_traits:
+    - hearing aid
+  cultural_signifiers:
+    - gele headwrap
+description: >
+  Professor Probability's governed visual identity -- what this Character
+  actually looks like, Canon, not a prompt fragment. First CharacterAppearance
+  to carry a `diversity_attributes` block (v1.6.8): her locs, hearing aid, and
+  gele headwrap are part of her permanent visual identity, not incidental
+  detail -- once this Appearance Bible is published, the Character Identity
+  Lock Rule protects them exactly like her hair color or skin tone. Feeds
+  build_portrait_prompt() alongside (not instead of) the Foundation's Style
+  Bible: this record governs what Professor Probability looks like; the Style
+  Bible governs how every illustration, of any character, is rendered.

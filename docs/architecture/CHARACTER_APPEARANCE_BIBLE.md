@@ -209,3 +209,191 @@ Appearance Studio governs authoring through the same Metadata /
 Governed Fields / Resolved Specification / Diagnostics / Usage layout
 the Artwork Style Studio uses -- one shared Bible-authoring experience
 across both governed entity types.
+## v1.6.8 -- Character Diversity Attributes + the Character Identity Lock Rule
+
+Numeria's design principle is that **Character identity is immutable
+and diversity happens through new Characters** -- this release makes
+that inclusive by construction rather than by afterthought, by
+extending the existing `CharacterAppearance` entity (a minor release,
+not a new Canon type) with two purely additive, optional blocks.
+
+### `diversity_attributes`
+
+An optional nested block on `CharacterAppearance`:
+
+```yaml
+diversity_attributes:
+  hair_texture: "coily"        # closed vocabulary
+  body_type: "athletic"        # closed vocabulary
+  disability_traits: ["wheelchair user"]     # freeform list
+  cultural_signifiers: ["hijab"]             # freeform list
+```
+
+`hair_texture` and `body_type` are governed by a new
+`DIVERSITY_ATTRIBUTE_VOCABULARY` table in
+`numeria_forge.appearance.vocabulary` -- `hair_texture` accepts
+`straight`/`wavy`/`curly`/`coily`/`locs`/`bald`; `body_type` accepts
+`slim`/`athletic`/`average`/`curvy`/`stocky`/`plus-size`. These stay
+closed because both are small, recognizable categories, the same
+reasoning `SUPPORTED_HEIGHT_CATEGORIES` already applies to `height`.
+`disability_traits` and `cultural_signifiers` are deliberately
+**freeform** lists, not enums -- lived experience of disability and
+cultural dress is too varied and too personal to reduce to a fixed,
+potentially stereotyping vocabulary, so authors describe them in their
+own words, the same way `accessories`/`forbidden` already work.
+
+`ResolvedAppearance` gained a new optional `diversity:
+ResolvedDiversityAttributes | None` field (`None` when the block is
+absent or every sub-field is empty, keeping every pre-v1.6.8
+Appearance Bible byte-for-byte backward compatible).
+`APPEARANCE_RESOLVER_VERSION` moved `"1.0"` -> `"1.1"` to reflect the
+resolver's own new normalization shape. `_appearance_clause()` in
+`numeria_forge.artwork.prompt` folds a populated `diversity` block
+into one additional trailing sentence in the portrait prompt (e.g.
+*"Coily hair texture; athletic body type; represents wheelchair user;
+wears hijab."*) -- when `diversity` is `None`, the generated prompt
+text is byte-identical to what it would have been before this
+release. `CharacterAppearanceValidator` gained matching WARNING checks:
+an unrecognized `hair_texture`/`body_type`
+(`canon.character-appearance.unrecognized-diversity-value`) and
+duplicate entries within `disability_traits`/`cultural_signifiers`
+(reusing the existing `canon.character-appearance.duplicate-list-entry`
+code).
+
+### The Character Identity Lock Rule
+
+> Once a Character is published, any change to identity-defining
+> appearance attributes (skin tone, facial structure, hair texture,
+> signature hairstyle, or other core visual traits) requires creating
+> a new Character or a formal Canon revision. Routine regeneration
+> must reproduce the published identity exactly.
+
+Enforced with a single checksum function so the two enforcement points
+below can never quietly diverge:
+`numeria_forge.appearance.identity_lock.compute_identity_checksum(data)`
+hashes (sha256, over a `sort_keys=True` canonical JSON snapshot) a
+fixed set of **identity-defining** fields --
+`hair`/`eyes`/`face_shape`/`skin_tone`/`height` from the original
+governed fields, plus `diversity_attributes.hair_texture`/
+`diversity_attributes.body_type` from this release. Deliberately
+narrower than every governed field: `build`/`smile`/`expression_range`/
+`accessories`/`forbidden`/`description` describe how a Character is
+posed or dressed in one take, not who they structurally are, so they
+stay outside the lock.
+
+- **Hard enforcement** -- `numeria_forge.artwork.pipeline.publish_take()`.
+  The first time a take built from a `CharacterAppearance` (i.e.
+  `generation.appearance_id` is present) publishes, the Appearance Bible
+  is auto-locked: a new `identity_lock` block (`locked: true`,
+  `checksum`, `locked_at`, `locked_by_take_id`) is written by a new
+  `_rewrite_entity()` helper (a generalization of the existing
+  `_rewrite_take()` to any Canon entity). Every later publish of a take
+  built from an already-locked Appearance Bible recomputes the checksum
+  and compares it; on a mismatch, `publish_take()` raises
+  `ArtworkPipelineError` and the publish is blocked, naming the
+  violating take and field categories in the error message. Studio
+  never writes `identity_lock` -- it is machine-written only, by this
+  one pipeline function.
+- **Advisory enforcement** -- a new opt-in (`default_enabled=False`)
+  `CharacterIdentityLockValidator`
+  (`domain/canon/validation/character_identity_lock.py`,
+  `canon.character-appearance.identity-lock-violation`) flags any
+  *locked* `CharacterAppearance` whose current checksum no longer
+  matches its recorded one, surfacing drift on every `forge validate`
+  run even without a new take being published. It is the one
+  **ERROR**-severity validator in this entity's family (every other
+  `CharacterAppearance`/diversity check stays WARNING) -- matching how
+  seriously the Character Identity Lock Rule treats Numeria's IP.
+
+No migration is required -- both blocks are purely additive Canon
+fields, and every pre-v1.6.8 `CharacterAppearance` (including
+`NUM-APPEAR-000001`) continues to resolve, validate, and prompt exactly
+as before.
+
+### Character Appearance Studio
+
+`CharacterAppearanceStudio.tsx` gained a new "Diversity Attributes"
+form section (closed `<select>`s for `hair_texture`/`body_type`,
+sourced from a new `GET /api/character-appearance/vocabulary`
+endpoint mirroring `CompositionBibleStudio`'s own `/vocabulary` route;
+comma-separated free-text inputs for `disability_traits`/
+`cultural_signifiers`) directly below the existing governed-fields
+form, and the Metadata panel now surfaces a read-only "Identity Lock"
+row (*"Locked -- reproduced by take NUM-ARTTAKE-######"*) once an
+Appearance Bible has been locked. Studio can freely edit an unlocked
+Appearance Bible's diversity attributes; once `identity_lock.locked`
+is `true`, further identity-defining edits are still accepted by
+Studio's own governed-field form (Studio never enforces the lock
+itself) but will be caught the next time a take is published, per the
+hard-enforcement path above.
+
+### Proof-of-concept content
+
+A second real `CharacterAppearance` record,
+`NUM-APPEAR-000002` ("Professor Probability -- Appearance Bible",
+`knowledge/character-appearances/
+NUM-APPEAR-000002-professor-probability-appearance/`), is the first
+Appearance Bible in the Foundation to carry a `diversity_attributes`
+block: `hair_texture: locs`, `body_type: average`,
+`disability_traits: ["hearing aid"]`,
+`cultural_signifiers: ["gele headwrap"]`. Chosen deliberately as a
+*new* Character (Professor Probability, `NUM-CHR-000015`) that
+previously had no Appearance Bible at all, rather than modifying the
+existing, already-canonical `NUM-APPEAR-000001` -- exactly the
+"diversity happens through new Characters" principle this release
+exists to serve.
+
+### Verification
+
+- `resolve_character_appearance("NUM-APPEAR-000002", canon=canon)`
+  against the real Canon resolves cleanly, with `resolved.diversity ==
+  ResolvedDiversityAttributes(hair_texture='locs', body_type='average',
+  disability_traits=('hearing aid',), cultural_signifiers=('gele
+  headwrap',))`.
+- `_appearance_clause()` against that resolved appearance produces the
+  expected trailing sentence, folded in after the existing governed-
+  field sentences: `"...Locs hair texture; average body type;
+  represents hearing aid; wears gele headwrap."`
+- `CharacterAppearanceValidator` and `CharacterIdentityLockValidator`
+  both produce zero diagnostics against the real Canon, including the
+  new record.
+- A real `FoundationCompiler().compile()` run against this repository
+  -- 0 errors, warning count moves from the documented 77-warning
+  baseline to 78, entirely accounted for by one new
+  `canon.semantics.orphaned-entity` warning on `NUM-APPEAR-000002`
+  itself -- the same pre-existing warning `NUM-APPEAR-000001` has
+  always carried (a `CharacterAppearance` is referenced by its
+  `character` id-only pointer, not by a `Relationship` entity, so the
+  orphan detector flags every Appearance Bible the same way; not a
+  regression).
+- `tsc -b --noEmit` across `apps/studio/frontend` -- clean, including
+  the new Diversity Attributes form section and Identity Lock metadata
+  row.
+- The Identity Lock Rule's hard-enforcement mechanism itself
+  (`publish_take()`'s auto-lock-then-verify checksum logic,
+  independent of which fields feed the checksum) was already proven
+  end-to-end on a `/tmp` scratch copy of the real Canon in this same
+  release cycle: first publish of a take built from
+  `NUM-APPEAR-000001` auto-locked it; a second publish of a different,
+  unmodified take left the lock untouched; directly mutating the
+  locked Appearance's `hair` field on disk and re-publishing correctly
+  raised `ArtworkPipelineError` naming the violated identity fields.
+  `compute_identity_checksum()` was additionally confirmed to fold in
+  `diversity_attributes.hair_texture`/`body_type` for the new
+  `NUM-APPEAR-000002` record specifically.
+
+### Definition of done
+
+v1.6.8 is complete: `CharacterAppearance` supports optional,
+inclusive `diversity_attributes` with a governed vocabulary for
+`hair_texture`/`body_type` and freeform lists for
+`disability_traits`/`cultural_signifiers`; diversity attributes fold
+into portrait prompts exactly like every other governed field; the
+Character Identity Lock Rule is enforced both hard (blocking a
+publish on identity drift) and advisory (flagging drift on any
+`forge validate` run) from the exact same checksum function; the
+Character Appearance Studio authors both new blocks through the same
+shared Bible layout; and a real, second Appearance Bible
+(`NUM-APPEAR-000002`, for a new Character) proves the whole path
+end-to-end with zero regression to the pre-existing
+`NUM-APPEAR-000001` record or any other Canon content.

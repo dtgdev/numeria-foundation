@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, status
 from app.models.character_appearance import (
     CharacterAppearanceDetail,
     CharacterAppearanceSummary,
+    CharacterAppearanceVocabulary,
     CharacterOption,
     CreateCharacterAppearanceRequest,
     UpdateCharacterAppearanceRequest,
@@ -31,6 +32,11 @@ def list_characters() -> list[CharacterOption]:
 @router.get("/appearances", response_model=list[CharacterAppearanceSummary])
 def list_character_appearances() -> list[CharacterAppearanceSummary]:
     return character_appearance_service.list_character_appearances()
+
+
+@router.get("/vocabulary", response_model=CharacterAppearanceVocabulary)
+def get_vocabulary() -> CharacterAppearanceVocabulary:
+    return character_appearance_service.get_vocabulary()
 
 
 @router.get("/appearances/{appearance_id}", response_model=CharacterAppearanceDetail)

@@ -227,6 +227,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.character_appearance import (
         CharacterAppearanceValidator,
     )
+    from numeria_forge.domain.canon.validation.character_identity_lock import (
+        CharacterIdentityLockValidator,
+    )
     from numeria_forge.domain.canon.validation.composition_bible import (
         CompositionBibleValidator,
     )
@@ -514,6 +517,26 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Character Appearance",
             category="creative",
             factory=CharacterAppearanceValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.6.8 -- "Character Diversity Attributes". Enforces the
+    # Character Identity Lock Rule: once a `publish_take()` call has
+    # locked a `CharacterAppearance`'s identity-defining fields (see
+    # `numeria_forge.appearance.identity_lock`), any later edit to
+    # those fields that changes their checksum is an ERROR, not a
+    # WARNING -- the one deliberate severity difference from every
+    # other CharacterAppearance/Bible validator in this registry.
+    # Still opt-in for the same reason every brand-new validator
+    # starts opt-in: today only one proof-of-concept identity has ever
+    # been locked.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.character-appearance.identity-lock-violation",
+            name="Character Identity Lock",
+            category="creative",
+            factory=CharacterIdentityLockValidator,
             default_enabled=False,
         )
     )

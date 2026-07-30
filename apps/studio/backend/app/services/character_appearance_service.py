@@ -25,6 +25,7 @@ from numeria_forge.appearance import (
     find_appearance_for_character,
     resolve_character_appearance,
 )
+from numeria_forge.appearance.vocabulary import DIVERSITY_ATTRIBUTE_VOCABULARY
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.domain.canon.validation.character_appearance import (
@@ -38,9 +39,13 @@ from app.models.character_appearance import (
     CharacterAppearanceGovernedFields,
     CharacterAppearanceSummary,
     CharacterAppearanceUsageItem,
+    CharacterAppearanceVocabulary,
     CharacterOption,
     CreateCharacterAppearanceRequest,
+    DiversityAttributesFields,
+    IdentityLockModel,
     ResolvedAppearanceModel,
+    ResolvedDiversityAttributesModel,
     UpdateCharacterAppearanceRequest,
 )
 from app.services import graph_service
@@ -71,6 +76,54 @@ def _character_name(canon, character_id: str) -> str:  # noqa: ANN001
     return str(character.data.get("name") or character_id)
 
 
+def _diversity_fields_from_data(data: dict[str, Any]) -> DiversityAttributesFields:
+    block = data.get("diversity_attributes")
+    block = block if isinstance(block, dict) else {}
+    disability_traits = block.get("disability_traits")
+    cultural_signifiers = block.get("cultural_signifiers")
+    return DiversityAttributesFields(
+        hair_texture=str(block.get("hair_texture") or ""),
+        body_type=str(block.get("body_type") or ""),
+        disability_traits=list(disability_traits) if isinstance(disability_traits, list) else [],
+        cultural_signifiers=list(cultural_signifiers) if isinstance(cultural_signifiers, list) else [],
+    )
+
+
+def _diversity_block_for_write(fields: DiversityAttributesFields) -> dict[str, Any] | None:
+    """`None` iff every sub-field is empty -- the service only ever
+    writes a `diversity_attributes` key to disk when there's something
+    real to say, keeping every pre-v1.6.8 CharacterAppearance (and any
+    new one an author doesn't fill this section in for) byte-for-byte
+    free of an empty placeholder block."""
+
+    has_content = bool(
+        fields.hair_texture.strip()
+        or fields.body_type.strip()
+        or fields.disability_traits
+        or fields.cultural_signifiers
+    )
+    if not has_content:
+        return None
+    return {
+        "hair_texture": fields.hair_texture.strip(),
+        "body_type": fields.body_type.strip(),
+        "disability_traits": list(fields.disability_traits),
+        "cultural_signifiers": list(fields.cultural_signifiers),
+    }
+
+
+def _identity_lock_from_data(data: dict[str, Any]) -> IdentityLockModel | None:
+    lock = data.get("identity_lock")
+    if not isinstance(lock, dict) or not lock.get("locked"):
+        return None
+    return IdentityLockModel(
+        locked=True,
+        checksum=str(lock.get("checksum") or ""),
+        locked_at=str(lock.get("locked_at") or ""),
+        locked_by_take_id=str(lock.get("locked_by_take_id") or ""),
+    )
+
+
 def _fields_from_data(data: dict[str, Any]) -> CharacterAppearanceGovernedFields:
     character = data.get("character")
     character_id = (
@@ -94,10 +147,21 @@ def _fields_from_data(data: dict[str, Any]) -> CharacterAppearanceGovernedFields
         accessories=list(accessories) if isinstance(accessories, list) else [],
         forbidden=list(forbidden) if isinstance(forbidden, list) else [],
         description=data.get("description"),
+        diversity_attributes=_diversity_fields_from_data(data),
     )
 
 
 def _resolved_to_model(resolved: ResolvedAppearance) -> ResolvedAppearanceModel:
+    diversity = (
+        ResolvedDiversityAttributesModel(
+            hair_texture=resolved.diversity.hair_texture,
+            body_type=resolved.diversity.body_type,
+            disability_traits=list(resolved.diversity.disability_traits),
+            cultural_signifiers=list(resolved.diversity.cultural_signifiers),
+        )
+        if resolved.diversity is not None
+        else None
+    )
     return ResolvedAppearanceModel(
         appearance_id=resolved.appearance_id,
         character_id=resolved.character_id,
@@ -114,6 +178,7 @@ def _resolved_to_model(resolved: ResolvedAppearance) -> ResolvedAppearanceModel:
         forbidden=list(resolved.forbidden),
         description=resolved.description,
         version=resolved.version,
+        diversity=diversity,
     )
 
 
@@ -233,6 +298,7 @@ class CharacterAppearanceService:
             resolution_error=resolution_error,
             validation_warnings=_warnings_for(entity_id, canon),
             usage=_usage_for(entity_id, canon),
+            identity_lock=_identity_lock_from_data(data),
         )
 
     def create_character_appearance(
@@ -271,6 +337,10 @@ class CharacterAppearanceService:
             "forbidden": list(fields.forbidden),
             "description": fields.description,
         }
+
+        diversity_block = _diversity_block_for_write(fields.diversity_attributes)
+        if diversity_block is not None:
+            entity["diversity_attributes"] = diversity_block
 
         write_entity(
             knowledge_root,
@@ -312,10 +382,35 @@ class CharacterAppearanceService:
         data["forbidden"] = list(fields.forbidden)
         data["description"] = fields.description
 
+        # v1.6.8 -- "Character Diversity Attributes". `identity_lock`
+        # (if present) is deliberately never touched here -- this
+        # method only ever mutates the governed-fields keys above,
+        # never `identity_lock`, which only `artwork.pipeline.
+        # publish_take()` is allowed to write. If this edit changes an
+        # identity-defining field on an already-locked Appearance, the
+        # mismatch surfaces the next time `forge validate` runs with
+        # `CharacterIdentityLockValidator` enabled, or the next time a
+        # take from this Appearance is published.
+        diversity_block = _diversity_block_for_write(fields.diversity_attributes)
+        if diversity_block is not None:
+            data["diversity_attributes"] = diversity_block
+        else:
+            data.pop("diversity_attributes", None)
+
         entity.source_path.write_text(_dump(data), encoding="utf-8")
         graph_service.refresh()
 
         return self.get_character_appearance(appearance_id)
+
+    def get_vocabulary(self) -> CharacterAppearanceVocabulary:
+        """The single authoritative controlled vocabulary for the
+        `diversity_attributes` block's `hair_texture`/`body_type`
+        sub-fields -- see `CharacterAppearanceVocabulary`'s own
+        docstring."""
+
+        return CharacterAppearanceVocabulary(
+            fields={field: list(values) for field, values in DIVERSITY_ATTRIBUTE_VOCABULARY.items()}
+        )
 
     def publish_character_appearance(self, appearance_id: str) -> CharacterAppearanceDetail:
         """Flip `status` to `CANON`, the gate

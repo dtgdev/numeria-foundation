@@ -46,6 +46,7 @@ from numeria_forge.quality.resolver import (
 )
 from numeria_forge.appearance import (
     AppearanceResolutionError,
+    compute_identity_checksum,
     find_appearance_for_character,
     resolve_character_appearance,
 )
@@ -1057,6 +1058,36 @@ def _rewrite_take(knowledge_root: Path, take_id: str, mutate) -> CanonEntity:
     return _read_take(refreshed_canon, take_id)
 
 
+def _rewrite_entity(knowledge_root: Path, entity_id: str, mutate) -> CanonEntity:
+    """The same read -> mutate -> write -> reload -> return-fresh
+    shape `_rewrite_take()` above already established, generalized to
+    any Canon entity, not only an `ArtworkTake` -- `_render_take_entity_yaml()`
+    was already just a plain `yaml.safe_dump()` with no take-specific
+    behavior, so no new renderer was needed. Introduced for v1.6.8 --
+    "Character Diversity Attributes": `publish_take()` uses this to
+    write a `CharacterAppearance`'s `identity_lock` block, the first
+    time this pipeline module has ever needed to rewrite an entity
+    that isn't an `ArtworkTake`."""
+
+    canon = _load_canon(knowledge_root)
+    entity = canon.entities.get(entity_id)
+    if entity is None:
+        raise ArtworkPipelineError(f"no entity found with id '{entity_id}'")
+
+    data = dict(entity.data)
+    mutate(data)
+
+    entity.source_path.write_text(_render_take_entity_yaml(data), encoding="utf-8")
+
+    refreshed_canon = _load_canon(knowledge_root)
+    refreshed = refreshed_canon.entities.get(entity_id)
+    if refreshed is None:
+        raise ArtworkPipelineError(
+            f"entity '{entity_id}' vanished after being rewritten"
+        )
+    return refreshed
+
+
 def approve_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
     """Approve a take -- hard-gated on its own validation having
     passed, so a take that failed dimension/format/integrity
@@ -1144,6 +1175,55 @@ def publish_take(*, knowledge_root: Path, take_id: str) -> CanonEntity:
                 data["published"] = False
 
             _rewrite_take(knowledge_root, sibling.id, unpublish)
+
+    # v1.6.8 -- "Character Diversity Attributes". The Character
+    # Identity Lock Rule: the moment a take generated from a given
+    # `CharacterAppearance` first goes live is the moment that
+    # Appearance's identity-defining fields (hair, eyes, face shape,
+    # skin tone, height, diversity_attributes.hair_texture,
+    # diversity_attributes.body_type -- see
+    # `numeria_forge.appearance.identity_lock`) get locked. A later
+    # publish of a *different* take built from the *same, already-
+    # locked* Appearance re-checks the checksum first and refuses to
+    # publish if the Appearance's identity-defining fields no longer
+    # match what was locked -- "routine regeneration must reproduce
+    # the published identity exactly." Silently skipped when this take
+    # carries no `generation.appearance_id` at all (a Scene take, or a
+    # portrait take generated before v1.2.0's Appearance Bible
+    # existed) -- this rule has nothing to lock without a Character
+    # Appearance to lock.
+    appearance_id = (take.get("generation") or {}).get("appearance_id")
+    if appearance_id:
+        appearance = canon.entities.get(appearance_id)
+        if appearance is not None and appearance.type == "CharacterAppearance":
+            current_checksum = compute_identity_checksum(appearance.data)
+            lock = appearance.get("identity_lock") or {}
+
+            if lock.get("locked"):
+                if lock.get("checksum") != current_checksum:
+                    raise ArtworkPipelineError(
+                        f"cannot publish take '{take_id}': its Appearance "
+                        f"Bible '{appearance_id}' has changed one or more "
+                        "identity-defining fields (hair, eyes, face shape, "
+                        "skin tone, height, hair texture, body type) since "
+                        f"its identity was locked by take "
+                        f"'{lock.get('locked_by_take_id') or 'unknown'}'. "
+                        "The Character Identity Lock Rule requires creating "
+                        "a new Character or a formal Canon revision for an "
+                        "identity-defining change -- routine regeneration "
+                        "must reproduce the published identity exactly."
+                    )
+            else:
+
+                def lock_identity(data: dict, *, _checksum: str = current_checksum) -> None:
+                    data["identity_lock"] = {
+                        "locked": True,
+                        "checksum": _checksum,
+                        "locked_at": datetime.now(timezone.utc).isoformat(),
+                        "locked_by_take_id": take_id,
+                    }
+
+                _rewrite_entity(knowledge_root, appearance_id, lock_identity)
 
     def mutate(data: dict) -> None:
         data["published"] = True

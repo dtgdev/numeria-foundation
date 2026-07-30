@@ -195,6 +195,32 @@ def _appearance_clause(appearance: ResolvedAppearance) -> str:
         )
     if appearance.forbidden:
         sentence += f" Never depict: {', '.join(appearance.forbidden)}."
+
+    # v1.6.8 -- "Character Diversity Attributes". Folded in as a
+    # separate trailing sentence, not merged into the sentence above,
+    # so a Character with no `diversity_attributes` block at all (the
+    # overwhelming majority of pre-v1.6.8 Appearance Bibles) produces
+    # byte-identical prompt text to before this release -- this clause
+    # contributes nothing unless `appearance.diversity` is present.
+    if appearance.diversity is not None:
+        diversity_parts: list[str] = []
+        if appearance.diversity.hair_texture:
+            diversity_parts.append(f"{appearance.diversity.hair_texture} hair texture")
+        if appearance.diversity.body_type:
+            diversity_parts.append(f"{appearance.diversity.body_type} body type")
+        if appearance.diversity.disability_traits:
+            diversity_parts.append(
+                "represents "
+                + ", ".join(appearance.diversity.disability_traits)
+            )
+        if appearance.diversity.cultural_signifiers:
+            diversity_parts.append(
+                "wears "
+                + ", ".join(appearance.diversity.cultural_signifiers)
+            )
+        if diversity_parts:
+            sentence += f" {'; '.join(diversity_parts).capitalize()}."
+
     return f"Character appearance: {sentence}"
 
 

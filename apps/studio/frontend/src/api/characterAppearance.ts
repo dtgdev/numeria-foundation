@@ -40,6 +40,13 @@ function patchJson<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, { method: "PATCH", body: JSON.stringify(body) });
 }
 
+export interface DiversityAttributesFields {
+  hair_texture: string;
+  body_type: string;
+  disability_traits: string[];
+  cultural_signifiers: string[];
+}
+
 export interface CharacterAppearanceGovernedFields {
   name: string;
   character_id: string;
@@ -54,6 +61,7 @@ export interface CharacterAppearanceGovernedFields {
   accessories: string[];
   forbidden: string[];
   description: string | null;
+  diversity_attributes: DiversityAttributesFields;
 }
 
 export interface CharacterOption {
@@ -68,6 +76,13 @@ export interface CharacterAppearanceSummary {
   character_id: string;
   character_name: string;
   is_default: boolean;
+}
+
+export interface ResolvedDiversityAttributes {
+  hair_texture: string | null;
+  body_type: string | null;
+  disability_traits: string[];
+  cultural_signifiers: string[];
 }
 
 export interface ResolvedAppearance {
@@ -86,6 +101,18 @@ export interface ResolvedAppearance {
   forbidden: string[];
   description: string | null;
   version: string;
+  diversity: ResolvedDiversityAttributes | null;
+}
+
+export interface IdentityLock {
+  locked: boolean;
+  checksum: string;
+  locked_at: string;
+  locked_by_take_id: string;
+}
+
+export interface CharacterAppearanceVocabulary {
+  fields: Record<string, string[]>;
 }
 
 export interface CharacterAppearanceUsageItem {
@@ -104,6 +131,7 @@ export interface CharacterAppearanceDetail {
   resolution_error: string | null;
   validation_warnings: string[];
   usage: CharacterAppearanceUsageItem[];
+  identity_lock: IdentityLock | null;
 }
 
 export function listCharacters(): Promise<CharacterOption[]> {
@@ -113,6 +141,12 @@ export function listCharacters(): Promise<CharacterOption[]> {
 export function listCharacterAppearances(): Promise<CharacterAppearanceSummary[]> {
   return request<CharacterAppearanceSummary[]>(
     "/api/character-appearance/appearances",
+  );
+}
+
+export function getCharacterAppearanceVocabulary(): Promise<CharacterAppearanceVocabulary> {
+  return request<CharacterAppearanceVocabulary>(
+    "/api/character-appearance/vocabulary",
   );
 }
 

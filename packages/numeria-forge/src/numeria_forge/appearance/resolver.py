@@ -25,7 +25,7 @@ from numeria_forge.domain.canon.canon import Canon
 #: `style.resolver.STYLE_RESOLVER_VERSION`'s own reasoning, recorded
 #: alongside `appearance_id` wherever a resolved appearance flows into
 #: provenance (see `artwork.prompt.ArtworkPrompt.appearance_version`).
-APPEARANCE_RESOLVER_VERSION = "1.0"
+APPEARANCE_RESOLVER_VERSION = "1.1"
 
 
 class AppearanceResolutionError(Exception):
@@ -37,6 +37,27 @@ class AppearanceResolutionError(Exception):
     An Appearance Bible that's still being authored (missing a field)
     simply can't be resolved yet; that's not the same as it being
     wrong."""
+
+
+@dataclass(frozen=True)
+class ResolvedDiversityAttributes:
+    """v1.6.8 -- "Character Diversity Attributes". The optional
+    `diversity_attributes` block, normalized the same way every other
+    part of a `ResolvedAppearance` is: named fields only, strings
+    stripped, list fields flattened to tuples. `hair_texture`/
+    `body_type` are closed-vocabulary fields (see
+    `appearance.vocabulary.DIVERSITY_ATTRIBUTE_VOCABULARY`) but --
+    exactly like `height` elsewhere in this module -- resolution never
+    enforces that vocabulary itself; an unrecognized value still
+    resolves, it's `CharacterAppearanceValidator`'s job to flag it as
+    a WARNING. `disability_traits`/`cultural_signifiers` are open
+    freeform lists, the same "too varied and too personal for a fixed
+    enum" reasoning `accessories`/`forbidden` already follow."""
+
+    hair_texture: str | None = None
+    body_type: str | None = None
+    disability_traits: tuple[str, ...] = ()
+    cultural_signifiers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -64,6 +85,13 @@ class ResolvedAppearance:
     forbidden: tuple[str, ...] = ()
     description: str | None = None
     version: str = APPEARANCE_RESOLVER_VERSION
+    #: v1.6.8 -- "Character Diversity Attributes". `None` when the
+    #: `CharacterAppearance` entity has no `diversity_attributes` block at
+    #: all -- the same "quiet if absent" convention every optional Bible
+    #: extension in this codebase already follows, so every
+    #: `CharacterAppearance` authored before this release keeps resolving
+    #: exactly as it always did.
+    diversity: ResolvedDiversityAttributes | None = None
 
 
 #: Every governed field `resolve_character_appearance()` requires to
@@ -150,6 +178,21 @@ def resolve_character_appearance(
     description = str(description_raw).strip() if description_raw else None
     description = description or None
 
+    diversity_block = entity.get("diversity_attributes")
+    diversity: ResolvedDiversityAttributes | None = None
+    if isinstance(diversity_block, dict):
+        hair_texture = str(diversity_block.get("hair_texture") or "").strip() or None
+        body_type = str(diversity_block.get("body_type") or "").strip() or None
+        disability_traits = _string_list(diversity_block.get("disability_traits"))
+        cultural_signifiers = _string_list(diversity_block.get("cultural_signifiers"))
+        if hair_texture or body_type or disability_traits or cultural_signifiers:
+            diversity = ResolvedDiversityAttributes(
+                hair_texture=hair_texture,
+                body_type=body_type,
+                disability_traits=disability_traits,
+                cultural_signifiers=cultural_signifiers,
+            )
+
     return ResolvedAppearance(
         appearance_id=entity.id,
         character_id=character_id,
@@ -165,6 +208,7 @@ def resolve_character_appearance(
         accessories=_string_list(entity.get("accessories")),
         forbidden=_string_list(entity.get("forbidden")),
         description=description,
+        diversity=diversity,
     )
 
 

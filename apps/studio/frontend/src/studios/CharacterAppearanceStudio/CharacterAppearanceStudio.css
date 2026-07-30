@@ -56,6 +56,19 @@
   gap: var(--numeria-space-3);
 }
 
+.character-appearance-section-heading {
+  margin: var(--numeria-space-2) 0 0 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+}
+
+.character-appearance-section-description {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  max-width: 60ch;
+}
+
 /* --------------------------------------------------- reference set */
 
 .character-reference-set-section {

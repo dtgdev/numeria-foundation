@@ -19,7 +19,10 @@ proof-of-concept.
 
 from __future__ import annotations
 
-from numeria_forge.appearance.vocabulary import SUPPORTED_HEIGHT_CATEGORIES
+from numeria_forge.appearance.vocabulary import (
+    DIVERSITY_ATTRIBUTE_VOCABULARY,
+    SUPPORTED_HEIGHT_CATEGORIES,
+)
 from numeria_forge.diagnostics import Diagnostic, Severity
 from numeria_forge.domain.canon.validation.base import CanonValidator
 from numeria_forge.domain.canon.validation.context import ValidationContext
@@ -28,6 +31,11 @@ from numeria_forge.domain.canon.validation.result import ValidationResult
 DIAGNOSTIC_CODE = "canon.character-appearance.unrecognized-height"
 MISSING_FIELD_CODE = "canon.character-appearance.missing-governed-field"
 DUPLICATE_ENTRY_CODE = "canon.character-appearance.duplicate-list-entry"
+#: v1.6.8 -- "Character Diversity Attributes". Same "unrecognized
+#: value" shape `DIAGNOSTIC_CODE` already carries for `height`, one
+#: level down for whichever `diversity_attributes` sub-field the
+#: unrecognized value came from.
+UNRECOGNIZED_DIVERSITY_VALUE_CODE = "canon.character-appearance.unrecognized-diversity-value"
 
 _REQUIRED_GOVERNED_FIELDS: tuple[str, ...] = (
     "character",
@@ -128,5 +136,69 @@ class CharacterAppearanceValidator(CanonValidator):
                                 location=appearance.source_path,
                             )
                         )
+
+            # v1.6.8 -- "Character Diversity Attributes". Same split as
+            # every check above: the optional `diversity_attributes`
+            # block's two closed-vocabulary sub-fields
+            # (`hair_texture`/`body_type`) get an "unrecognized value"
+            # WARNING; its two open freeform list sub-fields
+            # (`disability_traits`/`cultural_signifiers`) get the same
+            # "did you list the same thing twice" duplicate check
+            # `_LIST_FIELDS` already runs for `accessories`/`forbidden`.
+            # Entirely silent when the block is absent -- most
+            # CharacterAppearance records authored before this release
+            # have no `diversity_attributes` key at all.
+            diversity_block = appearance.data.get("diversity_attributes")
+            if isinstance(diversity_block, dict):
+                for vocab_field, allowed_values in DIVERSITY_ATTRIBUTE_VOCABULARY.items():
+                    raw_value = str(diversity_block.get(vocab_field) or "").strip()
+                    if raw_value and raw_value not in allowed_values:
+                        diagnostics.append(
+                            Diagnostic(
+                                severity=Severity.WARNING,
+                                code=UNRECOGNIZED_DIVERSITY_VALUE_CODE,
+                                message=(
+                                    f"CharacterAppearance '{appearance.id}' has "
+                                    f"`diversity_attributes.{vocab_field}: "
+                                    f"{raw_value!r}`, which isn't one of the "
+                                    f"recognized categories "
+                                    f"({', '.join(sorted(allowed_values))}) -- "
+                                    "an unrecognized value can't be relied on "
+                                    "to read consistently across every "
+                                    "artwork provider."
+                                ),
+                                location=appearance.source_path,
+                            )
+                        )
+
+                for list_field, label in (
+                    ("disability_traits", "disability_traits"),
+                    ("cultural_signifiers", "cultural_signifiers"),
+                ):
+                    value = diversity_block.get(list_field)
+                    if not isinstance(value, list):
+                        continue
+                    seen_diversity: dict[str, int] = {}
+                    for entry in value:
+                        normalized = str(entry).strip().lower()
+                        if not normalized:
+                            continue
+                        seen_diversity[normalized] = seen_diversity.get(normalized, 0) + 1
+                    for normalized, count in seen_diversity.items():
+                        if count > 1:
+                            diagnostics.append(
+                                Diagnostic(
+                                    severity=Severity.WARNING,
+                                    code=DUPLICATE_ENTRY_CODE,
+                                    message=(
+                                        f"CharacterAppearance '{appearance.id}' "
+                                        f"has {normalized!r} repeated {count} "
+                                        f"times in `diversity_attributes."
+                                        f"{label}` -- a governed list should "
+                                        "list each entry once."
+                                    ),
+                                    location=appearance.source_path,
+                                )
+                            )
 
         return ValidationResult(validator=self.name, diagnostics=tuple(diagnostics))

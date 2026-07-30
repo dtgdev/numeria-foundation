@@ -15,14 +15,26 @@ from __future__ import annotations
 
 from numeria_forge.appearance.resolver import (
     ResolvedAppearance,
+    ResolvedDiversityAttributes,
     AppearanceResolutionError,
     find_appearance_for_character,
     resolve_character_appearance,
 )
+from numeria_forge.appearance.identity_lock import (
+    IDENTITY_DEFINING_FIELDS,
+    IDENTITY_DEFINING_DIVERSITY_FIELDS,
+    compute_identity_checksum,
+    identity_snapshot,
+)
 
 __all__ = [
     "ResolvedAppearance",
+    "ResolvedDiversityAttributes",
     "AppearanceResolutionError",
     "find_appearance_for_character",
     "resolve_character_appearance",
+    "IDENTITY_DEFINING_FIELDS",
+    "IDENTITY_DEFINING_DIVERSITY_FIELDS",
+    "compute_identity_checksum",
+    "identity_snapshot",
 ]

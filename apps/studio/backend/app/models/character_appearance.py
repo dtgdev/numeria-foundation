@@ -37,6 +37,24 @@ class CharacterAppearanceSummary(BaseModel):
     is_default: bool
 
 
+class DiversityAttributesFields(BaseModel):
+    """v1.6.8 -- "Character Diversity Attributes". The optional
+    `diversity_attributes` block: `hair_texture`/`body_type` are the
+    two closed-vocabulary sub-fields (see `CharacterAppearanceVocabulary`
+    below for the picker source); `disability_traits`/
+    `cultural_signifiers` are open freeform lists, the same
+    "accessories/forbidden" reasoning -- lived human experience of
+    disability and cultural dress is too varied, and too personal, for
+    a fixed enum. Every sub-field empty/absent is exactly equivalent
+    to no `diversity_attributes` block at all -- the service only
+    writes this block to disk when at least one sub-field is set."""
+
+    hair_texture: str = ""
+    body_type: str = ""
+    disability_traits: list[str] = []
+    cultural_signifiers: list[str] = []
+
+
 class CharacterAppearanceGovernedFields(BaseModel):
     """Every field `resolve_character_appearance()` reads, plus the
     optional enrichment fields (`accessories`/`forbidden`/
@@ -56,6 +74,16 @@ class CharacterAppearanceGovernedFields(BaseModel):
     accessories: list[str] = []
     forbidden: list[str] = []
     description: str | None = None
+    #: v1.6.8 -- "Character Diversity Attributes". See
+    #: `DiversityAttributesFields`'s own docstring.
+    diversity_attributes: DiversityAttributesFields = DiversityAttributesFields()
+
+
+class ResolvedDiversityAttributesModel(BaseModel):
+    hair_texture: str | None
+    body_type: str | None
+    disability_traits: list[str]
+    cultural_signifiers: list[str]
 
 
 class ResolvedAppearanceModel(BaseModel):
@@ -74,6 +102,36 @@ class ResolvedAppearanceModel(BaseModel):
     forbidden: list[str]
     description: str | None
     version: str
+    #: `None` iff the resolved Appearance carries no
+    #: `diversity_attributes` block at all -- see
+    #: `numeria_forge.appearance.ResolvedDiversityAttributes`'s own
+    #: docstring.
+    diversity: ResolvedDiversityAttributesModel | None = None
+
+
+class IdentityLockModel(BaseModel):
+    """v1.6.8 -- "Character Diversity Attributes". Read-only surface
+    of a `CharacterAppearance`'s `identity_lock` block -- auto-written
+    by `artwork.pipeline.publish_take()` the first time a take built
+    from this Appearance goes live, never edited by hand or through
+    this Studio. `None` (the whole model, not just its fields) when
+    the Appearance has never been locked."""
+
+    locked: bool
+    checksum: str
+    locked_at: str
+    locked_by_take_id: str
+
+
+class CharacterAppearanceVocabulary(BaseModel):
+    """The single authoritative controlled vocabulary for the
+    `diversity_attributes` block's two closed-vocabulary sub-fields
+    (`numeria_forge.appearance.vocabulary.DIVERSITY_ATTRIBUTE_VOCABULARY`),
+    exposed read-only so `CharacterAppearanceStudio.tsx` never
+    hand-maintains its own copy of allowed values -- mirrors
+    `CompositionVocabulary`'s own shape and reasoning exactly."""
+
+    fields: dict[str, list[str]]
 
 
 class CharacterAppearanceUsageItem(BaseModel):
@@ -111,6 +169,9 @@ class CharacterAppearanceDetail(BaseModel):
     #: Which ArtworkTakes actually used this Appearance Bible. See
     #: `CharacterAppearanceUsageItem`.
     usage: list[CharacterAppearanceUsageItem] = []
+    #: `None` iff this Appearance's identity has never been locked.
+    #: See `IdentityLockModel`'s own docstring.
+    identity_lock: IdentityLockModel | None = None
 
 
 class CreateCharacterAppearanceRequest(BaseModel):
