@@ -4,6 +4,7 @@ export type StudioSection =
   | "dashboard"
   | "workspace"
   | "production"
+  | "diagnostics"
   | "explorer"
   | "characters"
   | "stories"
@@ -98,6 +99,21 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Production",
     icon: "production",
     description: "Production Studio",
+    group: "universe",
+  },
+  {
+    id: "diagnostics",
+    // v1.10.0 -- "Universe Dashboard Experience Redesign". Sits right
+    // after Production, ahead of Explorer: the technical-findings
+    // home the redesigned Dashboard's "Review" links deep-link into
+    // (spec section 13, "Diagnostics Separation") -- validation,
+    // compiler, disconnected entities, relationship/educational
+    // issues -- everything the *old* Dashboard used to render inline
+    // as repeated warning cards now lives here instead, one level
+    // away from the creator's home screen, not gone.
+    title: "Diagnostics",
+    icon: "search",
+    description: "Universe Diagnostics",
     group: "universe",
   },
   {

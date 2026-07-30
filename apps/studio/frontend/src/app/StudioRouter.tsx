@@ -9,6 +9,7 @@ import { BookStudio } from "../studios/BookStudio";
 import { StoryReel } from "../studios/StoryReel";
 import { AnimationStudio } from "../studios/AnimationStudio";
 import UniverseExplorer from "../studios/UniverseExplorer";
+import { UniverseDiagnosticsStudio } from "../studios/UniverseDiagnosticsStudio";
 import type { NumeriaEntity } from "../engine";
 import { BuildStudio } from "../studios/BuildStudio";
 import { CanonStudio } from "../studios/CanonStudio";
@@ -57,6 +58,9 @@ export default function StudioRouter({
 
     case "production":
       return <ProductionStudio onFocusChange={onProductionFocusChange} />;
+
+    case "diagnostics":
+      return <UniverseDiagnosticsStudio />;
 
     case "explorer":
       return (

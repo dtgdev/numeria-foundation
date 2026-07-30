@@ -1,342 +1,529 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useAuth, useStudio } from "../../hooks";
+import { Badge, Icon } from "../../components/ui";
+import type { BadgeTone } from "../../components/ui";
+import { getUniverseHealth } from "../../api/dashboard";
+import type { DashboardHealth } from "../../api/dashboard";
+import { getProductionPlan, getProductionStatus } from "../../api/productionStudio";
+import type { ProductionPlan, ProductionStatus } from "../../api/productionStudio";
+import { resolveBooks } from "../BookStudio/bookProfile";
 import {
-  Numeria,
-} from "../../engine";
-
-import type {
-  CanonValidation,
-} from "../../engine";
+  buildCurrentProductions,
+  buildProductionJourney,
+  buildRecentActivity,
+  rankNextActions,
+  relativeDay,
+} from "./dashboardProfile";
+import type { JourneyStage, StageState } from "./dashboardProfile";
+import type { StudioSection } from "../../app/StudioRegistry";
 
 import "./DashboardStudio.css";
 
-type CanonEntities =
-  Awaited<
-    ReturnType<typeof Numeria.canon.list>
-  >;
+/** v1.10.0 -- "Universe Dashboard Experience Redesign". Replaces the
+ * old validator-centric dashboard (client-side `directorService.
+ * validateUniverse()`, a crude two-field heuristic completely
+ * disconnected from the real 22-validator registry) with a
+ * creator-facing production command center: what am I building, how
+ * far along, what's next, what blocks publication -- all within five
+ * seconds, without scrolling.
+ *
+ * Every number and status below is either already-loaded entity data
+ * (`useStudio().entities`), the real Production Studio/Producer
+ * Planning infrastructure (`api/productionStudio.ts`, v0.85.0/
+ * v0.86.0), or the one new endpoint this release adds
+ * (`api/dashboard.ts`'s `getUniverseHealth()`, fetched lazily *after*
+ * the rest of the page has already rendered -- spec section 17's
+ * "Project summary within 500ms, lazy load diagnostics"). Technical
+ * findings themselves live on the new Universe Diagnostics page
+ * (spec section 13) -- this page only ever shows grouped counts.
+ */
+
+function readPointerId(value: unknown): string | null {
+  if (value && typeof value === "object") {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === "string" && id ? id : null;
+  }
+  return null;
+}
+
+function stageTone(state: StageState): BadgeTone {
+  switch (state) {
+    case "ready":
+    case "published":
+      return "success";
+    case "in_progress":
+    case "needs_review":
+      return "warning";
+    case "blocked":
+      return "danger";
+    case "not_started":
+    default:
+      return "neutral";
+  }
+}
+
+function stageGlyph(state: StageState): string {
+  switch (state) {
+    case "ready":
+    case "published":
+      return "✓"; // check
+    case "in_progress":
+    case "needs_review":
+      return "⚠"; // warning triangle-ish
+    case "blocked":
+      return "✕"; // cross
+    case "not_started":
+    default:
+      return "○"; // open circle
+  }
+}
 
 function healthLabel(score: number): string {
-  if (score >= 90) {
-    return "Excellent";
-  }
-
-  if (score >= 75) {
-    return "Healthy";
-  }
-
-  if (score >= 50) {
-    return "Needs Attention";
-  }
-
+  if (score >= 90) return "Excellent";
+  if (score >= 75) return "Healthy";
+  if (score >= 50) return "Needs Attention";
   return "Critical";
 }
 
-function severityClass(
-  severity: "info" | "warning" | "critical",
-): string {
-  return `dashboard-issue-severity ${severity}`;
-}
-
 export default function DashboardStudio() {
-  const [entities, setEntities] =
-    useState<CanonEntities>([]);
+  const { entities, activeProductionId, setActiveProductionId, setActiveSection, selectEntity } =
+    useStudio();
+  const { user } = useAuth();
 
-  const [validation, setValidation] =
-    useState<CanonValidation | null>(null);
+  const [status, setStatus] = useState<ProductionStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [plan, setPlan] = useState<ProductionPlan | null>(null);
 
-  const [loading, setLoading] =
-    useState(true);
+  const [health, setHealth] = useState<DashboardHealth | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
 
-  const [validating, setValidating] =
-    useState(false);
+  const books = useMemo(() => resolveBooks(entities), [entities]);
 
-  const [error, setError] =
-    useState("");
+  const productions = useMemo(
+    () => entities.filter((entity) => entity.type === "Production"),
+    [entities],
+  );
 
-  const loadDashboard =
-    useCallback(async () => {
-      setLoading(true);
-      setError("");
+  const activeProduction = useMemo(() => {
+    if (productions.length === 0) return null;
+    const remembered = activeProductionId
+      ? productions.find((production) => production.id === activeProductionId)
+      : null;
+    return remembered ?? productions[0];
+  }, [productions, activeProductionId]);
 
-      try {
-        const [
-          canonEntities,
-          canonValidation,
-        ] = await Promise.all([
-          Numeria.canon.list(),
-          Numeria.director.validateUniverse(),
-        ]);
-
-        setEntities(canonEntities);
-        setValidation(canonValidation);
-      } catch (caughtError) {
-        setError(
-          caughtError instanceof Error
-            ? caughtError.message
-            : "The Numeria universe could not be loaded.",
-        );
-      } finally {
-        setLoading(false);
-      }
-    }, []);
+  const activeBookId = readPointerId(activeProduction?.data.book) ?? books[0]?.id ?? null;
+  const activeBook = books.find((book) => book.id === activeBookId) ?? books[0] ?? null;
 
   useEffect(() => {
-    void loadDashboard();
-  }, [loadDashboard]);
+    let cancelled = false;
 
-  const counts = useMemo(() => {
-    return entities.reduce<
-      Record<string, number>
-    >((result, entity) => {
-      result[entity.type] =
-        (result[entity.type] ?? 0) + 1;
-
-      return result;
-    }, {});
-  }, [entities]);
-
-  async function validateUniverse() {
-    setValidating(true);
-    setError("");
-
-    try {
-      const result =
-        await Numeria.director.validateUniverse();
-
-      setValidation(result);
-    } catch (caughtError) {
-      setError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : "Universe validation failed.",
-      );
-    } finally {
-      setValidating(false);
+    if (!activeProduction) {
+      setStatus(null);
+      setPlan(null);
+      setStatusLoading(false);
+      return;
     }
-  }
 
-  const score = validation?.score ?? 0;
+    setStatusLoading(true);
+
+    Promise.all([
+      getProductionStatus(activeProduction.id).catch(() => null),
+      getProductionPlan(activeProduction.id).catch(() => null),
+    ]).then(([statusResult, planResult]) => {
+      if (cancelled) return;
+      setStatus(statusResult);
+      setPlan(planResult);
+      setStatusLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProduction]);
+
+  // Lazy-loaded, independent of the primary render (spec section 17).
+  useEffect(() => {
+    let cancelled = false;
+    setHealthLoading(true);
+
+    getUniverseHealth()
+      .then((result) => {
+        if (!cancelled) setHealth(result);
+      })
+      .catch(() => {
+        if (!cancelled) setHealth(null);
+      })
+      .finally(() => {
+        if (!cancelled) setHealthLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const journey = useMemo(
+    () => buildProductionJourney(entities, status),
+    [entities, status],
+  );
+
+  const currentProductions = useMemo(() => buildCurrentProductions(entities), [entities]);
+  const nextActions = useMemo(() => rankNextActions(plan), [plan]);
+  const recentActivity = useMemo(() => buildRecentActivity(entities), [entities]);
+
+  const openSection = useCallback(
+    (section: StudioSection | null, entityId?: string | null) => {
+      if (!section) return;
+      if (entityId) selectEntity(entityId);
+      if (activeProduction) setActiveProductionId(activeProduction.id);
+      setActiveSection(section);
+    },
+    [activeProduction, selectEntity, setActiveProductionId, setActiveSection],
+  );
+
+  const overallPercent = status?.overall_percent ?? plan?.completion_percent ?? 0;
+
+  const hasAnyContent =
+    entities.some((e) => e.type === "World") ||
+    entities.some((e) => e.type === "Character") ||
+    entities.some((e) => e.type === "Book");
+
+  if (!statusLoading && !hasAnyContent) {
+    return (
+      <main className="dashboard-studio">
+        <section className="dashboard-empty">
+          <span className="dashboard-eyebrow">Welcome to Numeria</span>
+          <h1>Let&apos;s create your first educational universe.</h1>
+          <p>Start by creating, in order:</p>
+
+          <ol className="dashboard-empty-steps">
+            <li>
+              <button type="button" onClick={() => openSection("world")}>
+                <Icon name="world" size={18} /> World
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => openSection("characters")}>
+                <Icon name="characters" size={18} /> Character
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => openSection("stories")}>
+                <Icon name="stories" size={18} /> Story
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => openSection("scene-planning")}>
+                <Icon name="production" size={18} /> Scene
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => openSection("artwork")}>
+                <Icon name="artwork" size={18} /> Artwork
+              </button>
+            </li>
+            <li>
+              <button type="button" onClick={() => openSection("books")}>
+                <Icon name="books" size={18} /> Book
+              </button>
+            </li>
+          </ol>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="dashboard-studio">
+      {/* 1. Hero Section */}
       <header className="dashboard-hero">
-        <div>
+        <div className="dashboard-hero-copy">
           <span className="dashboard-eyebrow">
-            Numeria Mission Control
+            Welcome back{user?.display_name ? `, ${user.display_name}` : ""}
           </span>
 
-          <h1>
-            Universe Dashboard
-          </h1>
+          <h1>{activeBook?.title ?? "Your first universe"}</h1>
 
-          <p>
-            Monitor the health, structure,
-            and educational integrity of the
-            Numeria universe.
-          </p>
+          {activeBook?.series && <p className="dashboard-hero-series">{activeBook.series}</p>}
+
+          <div className="dashboard-hero-progress">
+            <div
+              className="dashboard-progress-bar"
+              role="progressbar"
+              aria-valuenow={overallPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Production progress"
+            >
+              <div
+                className="dashboard-progress-fill"
+                style={{ width: `${overallPercent}%` }}
+              />
+            </div>
+            <strong>{overallPercent}% Complete</strong>
+          </div>
         </div>
 
-        <button
-          type="button"
-          className="dashboard-primary-action"
-          onClick={() =>
-            void validateUniverse()
-          }
-          disabled={validating}
-        >
-          {validating
-            ? "Validating..."
-            : "Validate Universe"}
-        </button>
+        <div className="dashboard-hero-actions">
+          <button
+            type="button"
+            className="dashboard-primary-action"
+            onClick={() => openSection("production")}
+          >
+            Continue Production
+          </button>
+          {activeBook && (
+            <button
+              type="button"
+              className="dashboard-secondary-action"
+              onClick={() => openSection("books", activeBook.id)}
+            >
+              Open Book
+            </button>
+          )}
+          <button
+            type="button"
+            className="dashboard-secondary-action"
+            onClick={() => openSection("build")}
+          >
+            Compile Book
+          </button>
+        </div>
       </header>
 
-      {error && (
-        <div className="dashboard-error">
-          {error}
+      {/* 2. Production Journey */}
+      <section className="dashboard-section">
+        <div className="dashboard-section-heading">
+          <div>
+            <span className="dashboard-eyebrow">Pipeline</span>
+            <h2>Production Journey</h2>
+          </div>
         </div>
-      )}
 
-      {loading ? (
-        <div className="dashboard-loading">
-          Loading the Numeria universe...
-        </div>
-      ) : (
-        <>
-          <section className="dashboard-overview">
-            <article className="dashboard-health-card">
-              <div
-                className="dashboard-health-ring"
-                aria-label={`Universe health ${score} out of 100`}
+        <ol className="dashboard-journey">
+          {journey.map((stage: JourneyStage) => (
+            <li key={stage.key}>
+              <button
+                type="button"
+                className="dashboard-journey-stage"
+                disabled={!stage.section}
+                onClick={() => openSection(stage.section)}
               >
-                <strong>{score}</strong>
-                <span>/ 100</span>
-              </div>
-
-              <div>
-                <span className="dashboard-card-label">
-                  Universe Health
-                </span>
-
-                <h2>
-                  {healthLabel(score)}
-                </h2>
-
-                <p>
-                  {validation?.connectedEntities ?? 0}
-                  {" of "}
-                  {validation?.totalEntities ?? 0}
-                  {" canon entities are connected."}
-                </p>
-              </div>
-            </article>
-
-            <article className="dashboard-summary-card">
-              <span className="dashboard-card-label">
-                Canon Overview
-              </span>
-
-              <strong>
-                {entities.length}
-              </strong>
-
-              <p>
-                Total entities currently
-                registered in Numeria canon.
-              </p>
-            </article>
-
-            <article className="dashboard-summary-card">
-              <span className="dashboard-card-label">
-                Open Issues
-              </span>
-
-              <strong>
-                {validation?.issues.length ?? 0}
-              </strong>
-
-              <p>
-                Canon and educational findings
-                requiring creator review.
-              </p>
-            </article>
-          </section>
-
-          <section className="dashboard-section">
-            <div className="dashboard-section-heading">
-              <div>
-                <span className="dashboard-eyebrow">
-                  Canon Statistics
-                </span>
-
-                <h2>
-                  Universe Composition
-                </h2>
-              </div>
-            </div>
-
-            <div className="dashboard-stat-grid">
-              {[
-                ["character", "Heroes"],
-                ["story", "Stories"],
-                ["region", "Regions"],
-                ["concept", "Concepts"],
-                ["lesson", "Lessons"],
-                ["artifact", "Artifacts"],
-                ["relationship", "Relationships"],
-                ["book", "Books"],
-              ].map(([type, label]) => (
-                <article
-                  key={type}
-                  className="dashboard-stat-card"
+                <span
+                  className={`dashboard-journey-glyph tone-${stageTone(stage.state)}`}
+                  aria-hidden="true"
                 >
-                  <span>{label}</span>
+                  {stageGlyph(stage.state)}
+                </span>
+                <span className="dashboard-journey-label">{stage.label}</span>
+                <Badge tone={stageTone(stage.state)}>{stage.detail}</Badge>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-                  <strong>
-                    {counts[type] ?? 0}
-                  </strong>
-                </article>
-              ))}
-            </div>
-          </section>
-
+      <div className="dashboard-columns">
+        <div className="dashboard-column">
+          {/* 3. Current Productions */}
           <section className="dashboard-section">
             <div className="dashboard-section-heading">
               <div>
-                <span className="dashboard-eyebrow">
-                  Intelligence
-                </span>
-
-                <h2>
-                  Canon Findings
-                </h2>
+                <span className="dashboard-eyebrow">Books</span>
+                <h2>Current Productions</h2>
               </div>
-
-              <span className="dashboard-issue-count">
-                {validation?.issues.length ?? 0}
-                {" findings"}
-              </span>
             </div>
 
-            {!validation ||
-            validation.issues.length === 0 ? (
-              <div className="dashboard-success">
-                <span>✓</span>
-
-                <div>
-                  <strong>
-                    No foundational issues found
-                  </strong>
-
-                  <p>
-                    The current universe passes
-                    all available canon checks.
-                  </p>
-                </div>
-              </div>
+            {currentProductions.length === 0 ? (
+              <p className="dashboard-muted">No books started yet.</p>
             ) : (
-              <div className="dashboard-issue-list">
-                {validation.issues.map(
-                  (issue) => (
-                    <article
-                      key={issue.id}
-                      className="dashboard-issue-card"
-                    >
-                      <div className="dashboard-issue-heading">
-                        <span
-                          className={severityClass(
-                            issue.severity,
-                          )}
-                        >
-                          {issue.severity}
-                        </span>
-
-                        <span className="dashboard-issue-entity">
-                          {issue.entityType}
-                          {" · "}
-                          {issue.entityId}
-                        </span>
-                      </div>
-
-                      <strong>
-                        {issue.title}
-                      </strong>
-
-                      <p>
-                        {issue.message}
-                      </p>
-                    </article>
-                  ),
-                )}
+              <div className="dashboard-production-list">
+                {currentProductions.map((card) => (
+                  <button
+                    key={card.bookId}
+                    type="button"
+                    className="dashboard-production-card"
+                    onClick={() => openSection("books", card.bookId)}
+                  >
+                    <span className="dashboard-production-kind">Book</span>
+                    <strong>{card.bookTitle}</strong>
+                    <span className="dashboard-production-meta">
+                      {card.pageCount > 0
+                        ? `${card.pageCount} Page${card.pageCount === 1 ? "" : "s"}`
+                        : "Not composed yet"}
+                    </span>
+                    <Badge tone={stageTone(card.state)}>{card.stateLabel}</Badge>
+                  </button>
+                ))}
               </div>
             )}
           </section>
-        </>
-      )}
+
+          {/* 6. Recommended Next Actions */}
+          <section className="dashboard-section">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-eyebrow">Priority</span>
+                <h2>Recommended Next Actions</h2>
+              </div>
+            </div>
+
+            {nextActions.length === 0 ? (
+              <p className="dashboard-muted">Nothing blocking right now.</p>
+            ) : (
+              <div className="dashboard-action-list">
+                {nextActions.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    className="dashboard-action-card"
+                    onClick={() => openSection("production")}
+                  >
+                    <strong>{action.label}</strong>
+                    <span>{action.reason}</span>
+                    <Icon name="arrow-right" size={16} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="dashboard-column">
+          {/* 4. Universe Health */}
+          <section className="dashboard-section">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-eyebrow">Support</span>
+                <h2>Universe Health</h2>
+              </div>
+              <button
+                type="button"
+                className="dashboard-link-button"
+                onClick={() => openSection("diagnostics")}
+              >
+                View Diagnostics
+              </button>
+            </div>
+
+            {healthLoading ? (
+              <p className="dashboard-muted">Checking universe health...</p>
+            ) : health ? (
+              <>
+                <div className="dashboard-health-summary">
+                  <strong>{health.score} / 100</strong>
+                  <Badge
+                    tone={
+                      health.score >= 90
+                        ? "success"
+                        : health.score >= 50
+                          ? "warning"
+                          : "danger"
+                    }
+                  >
+                    {healthLabel(health.score)}
+                  </Badge>
+                </div>
+
+                <div className="dashboard-health-counts">
+                  <div>
+                    <strong>{health.critical_count}</strong>
+                    <span>Critical</span>
+                  </div>
+                  <div>
+                    <strong>{health.warning_count}</strong>
+                    <span>Warnings</span>
+                  </div>
+                  <div>
+                    <strong>{health.suggestion_count}</strong>
+                    <span>Suggestions</span>
+                  </div>
+                </div>
+
+                {health.groups.length > 0 && (
+                  <div className="dashboard-finding-groups">
+                    {health.groups.slice(0, 4).map((group) => (
+                      <button
+                        key={group.label}
+                        type="button"
+                        className="dashboard-finding-group"
+                        onClick={() => openSection("diagnostics")}
+                      >
+                        <span>{group.label}</span>
+                        <span className="dashboard-finding-count">{group.count} Issues</span>
+                        <span className="dashboard-finding-review">Review</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="dashboard-muted">Universe health is unavailable right now.</p>
+            )}
+          </section>
+
+          {/* 7. Recent Activity */}
+          <section className="dashboard-section">
+            <div className="dashboard-section-heading">
+              <div>
+                <span className="dashboard-eyebrow">Timeline</span>
+                <h2>Recent Activity</h2>
+              </div>
+            </div>
+
+            {recentActivity.length === 0 ? (
+              <p className="dashboard-muted">No recorded activity yet.</p>
+            ) : (
+              <ul className="dashboard-activity-list">
+                {recentActivity.map((entry) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      className="dashboard-activity-entry"
+                      disabled={!entry.section}
+                      onClick={() => openSection(entry.section, entry.entityId)}
+                    >
+                      <span className="dashboard-activity-day">{relativeDay(entry.when)}</span>
+                      <strong>{entry.title}</strong>
+                      <span>{entry.detail}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* 9. Quick Launch */}
+      <section className="dashboard-section dashboard-quick-launch">
+        <div className="dashboard-section-heading">
+          <div>
+            <span className="dashboard-eyebrow">Shortcuts</span>
+            <h2>Quick Launch</h2>
+          </div>
+        </div>
+
+        <div className="dashboard-quick-launch-grid">
+          <button type="button" onClick={() => openSection("characters")}>
+            <Icon name="characters" size={18} /> Create Character
+          </button>
+          <button type="button" onClick={() => openSection("stories")}>
+            <Icon name="stories" size={18} /> Create Story
+          </button>
+          <button type="button" onClick={() => openSection("artwork")}>
+            <Icon name="artwork" size={18} /> Generate Artwork
+          </button>
+          <button type="button" onClick={() => openSection("build")}>
+            <Icon name="build" size={18} /> Compile Book
+          </button>
+          <button type="button" onClick={() => openSection("animation")}>
+            <Icon name="play" size={18} /> Create Animation
+          </button>
+        </div>
+      </section>
     </main>
   );
 }
