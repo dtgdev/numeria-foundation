@@ -185,3 +185,325 @@
   color: var(--numeria-text-muted, #6b7280);
   font-size: var(--numeria-font-size-sm, 0.85rem);
 }
+
+/* v1.18.0 -- "Cinematic Animation Studio". Production pipeline
+   breadcrumb -- purely illustrative wayfinding, no click targets. */
+.numeria-animation-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-1, 4px);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-pipeline-stage-group {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-1, 4px);
+}
+
+.numeria-animation-pipeline-stage {
+  padding: 2px var(--numeria-space-2, 8px);
+  border-radius: var(--numeria-radius-md, 10px);
+  border: 1px solid transparent;
+}
+
+.numeria-animation-pipeline-stage.is-current {
+  color: var(--numeria-text-primary);
+  border-color: var(--numeria-canon-blue);
+  font-weight: 600;
+}
+
+.numeria-animation-pipeline-arrow {
+  color: var(--numeria-border);
+}
+
+/* Storyboard hero. */
+.numeria-animation-storyboard-strip {
+  display: flex;
+  gap: var(--numeria-space-3, 12px);
+  overflow-x: auto;
+  padding-bottom: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-storyboard-frame {
+  flex: 0 0 auto;
+  width: 168px;
+  display: grid;
+  gap: var(--numeria-space-1, 4px);
+  padding: var(--numeria-space-2, 8px);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.numeria-animation-storyboard-frame.is-active {
+  border-color: var(--numeria-canon-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--numeria-canon-blue) 25%, transparent);
+}
+
+.numeria-animation-storyboard-frame-number {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-storyboard-frame-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--numeria-radius-sm, 6px);
+  overflow: hidden;
+  background: var(--numeria-canvas, #f4f5f7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.numeria-animation-storyboard-frame-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.numeria-animation-storyboard-frame-placeholder {
+  font-size: 1.5rem;
+  opacity: 0.4;
+}
+
+.numeria-animation-storyboard-frame-title {
+  font-weight: 600;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.numeria-animation-storyboard-frame-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Character Identity Continuity cards. */
+.numeria-animation-continuity-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-continuity-card {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  padding: var(--numeria-space-3, 12px);
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-continuity-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-continuity-card-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.numeria-animation-continuity-card-thumbs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-continuity-card-thumbs figure {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.numeria-animation-continuity-card-thumbs img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--numeria-radius-sm, 6px);
+  border: 1px solid var(--numeria-border);
+}
+
+.numeria-animation-continuity-card-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--numeria-radius-sm, 6px);
+  border: 1px dashed var(--numeria-border);
+  font-size: 1.25rem;
+  opacity: 0.5;
+}
+
+.numeria-animation-continuity-card-thumbs figcaption {
+  font-size: 0.7rem;
+  color: var(--numeria-text-muted);
+  text-align: center;
+}
+
+.numeria-animation-continuity-card-clean {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-continuity-card-drift {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+/* Direction list metadata -- enhances the existing block button
+   (see line ~47 of this file) to lay its two spans out on one row
+   without changing its box model for anyone still relying on it. */
+.numeria-animation-direction-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-direction-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.numeria-animation-direction-item-meta {
+  font-size: 0.75rem;
+  color: var(--numeria-text-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* Production Readiness panel. */
+.numeria-animation-readiness-banner {
+  margin: 0 0 var(--numeria-space-2, 8px);
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  border-radius: var(--numeria-radius-md, 10px);
+  font-weight: 600;
+}
+
+.numeria-animation-readiness-banner.is-ready {
+  background: color-mix(in srgb, var(--numeria-success, #1e9e5a) 12%, transparent);
+  color: var(--numeria-success, #1e9e5a);
+}
+
+.numeria-animation-readiness-banner.is-not-ready {
+  background: color-mix(in srgb, var(--numeria-warning, #b8860b) 12%, transparent);
+  color: var(--numeria-warning, #b8860b);
+}
+
+.numeria-animation-readiness-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+/* Frame Preview panel. */
+.numeria-animation-frame-preview-image {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--numeria-radius-md, 10px);
+  overflow: hidden;
+  background: var(--numeria-canvas, #f4f5f7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-frame-preview-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.numeria-animation-frame-preview-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3, 12px);
+  flex-wrap: wrap;
+}
+
+.numeria-animation-frame-preview-label {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+/* Camera cards (Timeline & Camera). */
+.numeria-animation-camera-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--numeria-space-3, 12px);
+  margin-bottom: var(--numeria-space-4, 16px);
+}
+
+.numeria-animation-camera-card {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-camera-card.is-active {
+  border-color: var(--numeria-canon-blue);
+}
+
+.numeria-animation-camera-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.numeria-animation-camera-radio-group {
+  display: grid;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+
+.numeria-animation-camera-radio-group label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-transform: capitalize;
+}
+
+.numeria-animation-camera-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  font-size: 0.8rem;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-camera-zoom input[type="range"] {
+  flex: 1;
+}
+
+/* Export card quality fields reuse .numeria-animation-form-grid. */
+.numeria-animation-export-card .numeria-animation-actions-row {
+  margin-top: var(--numeria-space-3, 12px);
+}

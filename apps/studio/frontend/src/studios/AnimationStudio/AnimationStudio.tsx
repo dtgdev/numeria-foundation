@@ -4,6 +4,7 @@ import { Badge, Button, Card, FormField, StatusMessage } from "../../components/
 import type { BadgeTone } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
+import { mediaUrl } from "../../api/media";
 
 import {
   CAMERA_MODES,
@@ -26,8 +27,14 @@ import type {
   TransitionPlanEntry,
 } from "../../api/animationStudio";
 
-import { resolveAnimationDirections, resolveReels } from "./animationProfile";
-import type { AnimationDirectionView } from "./animationProfile";
+import {
+  buildCharacterContinuityCards,
+  resolveAnimationDirections,
+  resolveCharacterPortraitTakeId,
+  resolveReels,
+  resolveReelStoryboard,
+} from "./animationProfile";
+import type { AnimationDirectionView, CharacterContinuityCard, StoryboardFrame } from "./animationProfile";
 
 import "./AnimationStudio.css";
 
@@ -63,6 +70,23 @@ const EMPTY_DIRECTION_STATE = (): AnimationDirectionView => ({
   export_defaults: {},
 });
 
+/** v1.18.0 -- "Cinematic Animation Studio". The production pipeline
+ * this Reel's own frames already passed through before reaching
+ * Animation Studio -- purely illustrative wayfinding (no click
+ * targets, no fabricated per-stage status beyond what's already
+ * shown elsewhere in this same page), reinforcing that Direction is
+ * the second-to-last stop before Export, never a story/artwork/voice
+ * editing surface itself. */
+const PRODUCTION_PIPELINE_STAGES = [
+  "Story",
+  "Scene Planning",
+  "Artwork",
+  "Voice",
+  "Animation",
+  "Direction",
+  "Export",
+];
+
 /**
  * v0.84.0 -- "Animation Studio Foundation". A creator-facing
  * workspace over the already-governed Reel/export pipeline
@@ -73,14 +97,24 @@ const EMPTY_DIRECTION_STATE = (): AnimationDirectionView => ({
  * Reel is directed, then hands that direction to the existing export
  * pipeline."
  *
- * Read-only browsing (which Reels/Directions exist, and what a
- * direction's own authored fields currently are) is entirely
- * client-side, derived from `entities` (see `animationProfile.ts`).
- * The real backend actions are: compiling a Reel (if it hasn't been
- * yet), saving edits to a direction's blocks, resolving a preview
- * (readiness + resolved per-frame plan, no render), and exporting a
- * real MP4 -- the same "read-only browse first, real action second"
- * shape `BookStudio`/`ArtworkStudio` established.
+ * v1.18.0 -- "Cinematic Animation Studio". Restructures the same
+ * read-only-browse-then-real-action shape around a Storyboard hero
+ * (per-frame Artwork/Voice/Continuity chips, all derived from data
+ * this Foundation already computes -- see `animationProfile.ts`'s own
+ * `resolveReelStoryboard()`), visual per-Character continuity cards
+ * (real drift entries, not a flat pass/fail list), an
+ * always-current Production Readiness panel (the same
+ * `previewAnimationDirection()` readiness diagnostics this Studio
+ * already had, now fetched automatically rather than gated behind a
+ * button), a frame-based Preview panel (the real resolved frame
+ * image -- explicitly not full video playback, which this release
+ * does not add), and card-based Timeline/Camera editing. No new
+ * backend capability was fabricated to support any of this -- every
+ * visual element traces to a real, already-existing field or
+ * endpoint; see `docs/architecture/CINEMATIC_ANIMATION_STUDIO.md` for
+ * the full accounting of what was deliberately deferred (multi-format
+ * export, multi-provider export, true video playback, drag-and-drop
+ * timeline reordering) rather than faked.
  */
 export default function AnimationStudio() {
   // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
@@ -88,6 +122,7 @@ export default function AnimationStudio() {
 
   const reels = useMemo(() => resolveReels(entities), [entities]);
   const [selectedReelId, setSelectedReelId] = useState<string>(() => reels[0]?.id ?? "");
+  const selectedReel = reels.find((reel) => reel.id === selectedReelId) ?? null;
 
   const directions = useMemo(
     () => resolveAnimationDirections(entities, selectedReelId),
@@ -116,6 +151,13 @@ export default function AnimationStudio() {
   );
   const [continuityLoading, setContinuityLoading] = useState(false);
   const [continuityError, setContinuityError] = useState<string | null>(null);
+
+  // v1.18.0 -- "Cinematic Animation Studio". Which Storyboard frame
+  // is currently focused, driving both the highlighted storyboard
+  // card and the frame Preview panel. Reset to frame 1 whenever the
+  // Storyboard itself changes shape (a different Reel selected, or
+  // the same Reel's page count changed).
+  const [selectedFrameNumber, setSelectedFrameNumber] = useState<number>(1);
 
   useEffect(() => {
     if (selectedDirection) {
@@ -159,6 +201,51 @@ export default function AnimationStudio() {
       cancelled = true;
     };
   }, [selectedReelId]);
+
+  // v1.18.0 -- "Cinematic Animation Studio". Production Readiness
+  // needs to be visible the moment a Direction is selected, not only
+  // after a producer explicitly clicks "Preview (no export)" --
+  // reuses the exact same `previewAnimationDirection()` call the
+  // manual Preview button already made; this just also fires it
+  // automatically on selection, same as the continuity fetch above.
+  useEffect(() => {
+    if (!selectedDirection) return;
+    let cancelled = false;
+    previewAnimationDirection(selectedDirection.id)
+      .then((result) => {
+        if (!cancelled) setPreviewResult(result);
+      })
+      .catch(() => {
+        // Silent -- the manual "Preview (no export)" button already
+        // surfaces this same failure through `actionError` when a
+        // producer explicitly asks for it; an automatic background
+        // refresh failing (e.g. a Reel that hasn't compiled yet)
+        // shouldn't itself interrupt the page with an error banner.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDirection]);
+
+  const storyboard = useMemo<StoryboardFrame[]>(
+    () =>
+      selectedReel
+        ? resolveReelStoryboard(entities, selectedReel.bookId, continuityReport?.pages ?? [])
+        : [],
+    [entities, selectedReel, continuityReport],
+  );
+
+  useEffect(() => {
+    setSelectedFrameNumber(1);
+  }, [selectedReelId]);
+
+  const selectedFrame =
+    storyboard.find((frame) => frame.frameNumber === selectedFrameNumber) ?? storyboard[0] ?? null;
+
+  const characterCards = useMemo<CharacterContinuityCard[]>(
+    () => buildCharacterContinuityCards(continuityReport?.pages ?? [], storyboard),
+    [continuityReport, storyboard],
+  );
 
   if (reels.length === 0) {
     return (
@@ -284,8 +371,10 @@ export default function AnimationStudio() {
   }
 
   const frameNumbers =
-    previewResult?.frames.map((frame) => frame.frame_number) ??
-    draft.camera_plan.map((entry) => entry.frame);
+    storyboard.length > 0
+      ? storyboard.map((frame) => frame.frameNumber)
+      : (previewResult?.frames.map((frame) => frame.frame_number) ??
+        draft.camera_plan.map((entry) => entry.frame));
 
   return (
     <div className="numeria-animation-studio">
@@ -314,14 +403,97 @@ export default function AnimationStudio() {
         </FormField>
       </header>
 
+      {/* v1.18.0 -- "Cinematic Animation Studio". */}
+      <nav className="numeria-animation-pipeline" aria-label="Production pipeline">
+        {PRODUCTION_PIPELINE_STAGES.map((stage, index) => (
+          <div key={stage} className="numeria-animation-pipeline-stage-group">
+            <span
+              className={
+                stage === "Animation" || stage === "Direction"
+                  ? "numeria-animation-pipeline-stage is-current"
+                  : "numeria-animation-pipeline-stage"
+              }
+            >
+              {stage}
+            </span>
+            {index < PRODUCTION_PIPELINE_STAGES.length - 1 && (
+              <span className="numeria-animation-pipeline-arrow" aria-hidden="true">
+                &rarr;
+              </span>
+            )}
+          </div>
+        ))}
+      </nav>
+
       {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
 
-      {/* v1.16.0 -- "Character Identity Consistency for Production".
-          A Reel-wide rollup, read-only: which pages' published takes
-          drifted from the Character identity currently governing
-          them, worst-status-wins. Never edits anything here --
-          fixing a drifted page means going back to Artwork Studio's
-          own "Regenerate with Identity Lock" action on that take. */}
+      {/* v1.18.0 -- "Cinematic Animation Studio". The Reel itself,
+          front and center: every frame this direction ultimately
+          governs, with at-a-glance Artwork/Voice/Continuity chips --
+          replaces the old plain-text "frame numbers only" table
+          header with something a producer can actually scan. */}
+      <Card className="numeria-animation-storyboard">
+        <h2>Storyboard</h2>
+        {storyboard.length === 0 ? (
+          <StatusMessage tone="info">
+            This Reel's Book has no composed pages yet -- nothing to
+            storyboard until Book Studio has at least one ready page.
+          </StatusMessage>
+        ) : (
+          <div className="numeria-animation-storyboard-strip">
+            {storyboard.map((frame) => (
+              <button
+                key={frame.pageId}
+                type="button"
+                className={
+                  frame.frameNumber === selectedFrameNumber
+                    ? "numeria-animation-storyboard-frame is-active"
+                    : "numeria-animation-storyboard-frame"
+                }
+                onClick={() => setSelectedFrameNumber(frame.frameNumber)}
+              >
+                <span className="numeria-animation-storyboard-frame-number">
+                  {frame.frameNumber}
+                </span>
+                <span className="numeria-animation-storyboard-frame-thumb">
+                  {frame.artworkTakeId ? (
+                    <img src={mediaUrl("artwork-take", frame.artworkTakeId)} alt="" />
+                  ) : (
+                    <span className="numeria-animation-storyboard-frame-placeholder">
+                      {"\u{1F5BC}"}
+                    </span>
+                  )}
+                </span>
+                <span className="numeria-animation-storyboard-frame-title">{frame.sceneName}</span>
+                <span className="numeria-animation-storyboard-frame-chips">
+                  <Badge tone={frame.artworkReady ? "success" : "neutral"}>
+                    {frame.artworkReady ? "Artwork" : "Artwork pending"}
+                  </Badge>
+                  <Badge tone={frame.voicePresent ? "success" : "neutral"}>
+                    {frame.voicePresent ? "Voice" : "No voice"}
+                  </Badge>
+                  {frame.continuityStatus && frame.continuityStatus !== "skipped" && (
+                    <Badge tone={continuityTone(frame.continuityStatus)}>
+                      {frame.continuityStatus}
+                    </Badge>
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* v1.16.0 -- "Character Identity Consistency for Production",
+          redesigned in v1.18.0 into per-Character cards -- reference
+          artwork vs. this Reel's own scene frame, side by side, with
+          the real drift entries the evaluator recorded (never a
+          fabricated per-trait checklist -- only traits this take
+          actually drifted on are ever listed; see
+          `animationProfile.ts`'s own `buildCharacterContinuityCards()`
+          docstring). Never edits anything here -- fixing a drifted
+          page means going back to Artwork Studio's own "Regenerate
+          with Identity Lock" action on that take. */}
       <Card className="numeria-animation-continuity-panel">
         <h2>Character Identity Continuity</h2>
         {continuityLoading && <StatusMessage tone="info">Checking continuity...</StatusMessage>}
@@ -334,26 +506,65 @@ export default function AnimationStudio() {
                 {continuityReport.status}
               </Badge>
             </p>
-            {continuityReport.pages.length === 0 ? (
+            {characterCards.length === 0 ? (
               <p className="numeria-animation-continuity-empty">
-                This Reel has no resolvable pages yet.
+                Nothing evaluated yet for this Reel's pages.
               </p>
             ) : (
-              <ul className="numeria-animation-continuity-pages">
-                {continuityReport.pages
-                  .filter((page) => page.status !== "skipped")
-                  .map((page) => (
-                    <li key={page.page_id}>
-                      <Badge tone={continuityTone(page.status)}>{page.status}</Badge>
-                      {page.scene_name ?? page.scene_id ?? page.page_id}
-                    </li>
-                  ))}
-                {continuityReport.pages.every((page) => page.status === "skipped") && (
-                  <li className="numeria-animation-continuity-empty">
-                    Nothing evaluated yet for this Reel's pages.
-                  </li>
-                )}
-              </ul>
+              <div className="numeria-animation-continuity-cards">
+                {characterCards.map((card) => {
+                  const portraitTakeId = resolveCharacterPortraitTakeId(
+                    entities,
+                    card.characterId,
+                  );
+                  return (
+                    <div key={card.characterId} className="numeria-animation-continuity-card">
+                      <div className="numeria-animation-continuity-card-header">
+                        <h3>{card.characterName}</h3>
+                        <Badge tone={continuityTone(card.worstStatus)}>{card.worstStatus}</Badge>
+                      </div>
+                      <div className="numeria-animation-continuity-card-thumbs">
+                        <figure>
+                          {portraitTakeId ? (
+                            <img src={mediaUrl("artwork-take", portraitTakeId)} alt="" />
+                          ) : (
+                            <span className="numeria-animation-continuity-card-thumb-empty">
+                              {"\u{1F464}"}
+                            </span>
+                          )}
+                          <figcaption>Published Artwork</figcaption>
+                        </figure>
+                        <figure>
+                          {card.sampleFrame?.artworkTakeId ? (
+                            <img
+                              src={mediaUrl("artwork-take", card.sampleFrame.artworkTakeId)}
+                              alt=""
+                            />
+                          ) : (
+                            <span className="numeria-animation-continuity-card-thumb-empty">
+                              {"\u{1F3AC}"}
+                            </span>
+                          )}
+                          <figcaption>Scene Frame</figcaption>
+                        </figure>
+                      </div>
+                      {card.drift.length === 0 ? (
+                        <p className="numeria-animation-continuity-card-clean">
+                          {"✓"} No identity drift detected
+                        </p>
+                      ) : (
+                        <ul className="numeria-animation-continuity-card-drift">
+                          {card.drift.map((entry, index) => (
+                            <li key={index}>
+                              {"⚠"} {entry.message}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </>
         )}
@@ -381,7 +592,12 @@ export default function AnimationStudio() {
                   }
                   onClick={() => setSelectedDirectionId(direction.id)}
                 >
-                  {direction.name}
+                  <span className="numeria-animation-direction-item-name">{direction.name}</span>
+                  {storyboard.length > 0 && (
+                    <span className="numeria-animation-direction-item-meta">
+                      {storyboard.length} scene{storyboard.length === 1 ? "" : "s"}
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -415,6 +631,98 @@ export default function AnimationStudio() {
 
         {selectedDirection ? (
           <div className="numeria-animation-inspector">
+            {/* v1.18.0 -- "Cinematic Animation Studio". Production
+                Readiness, kept live: reuses the exact same
+                `previewAnimationDirection()` diagnostics the old
+                "Preview (no export)" result already produced, just
+                fetched automatically on selection (see the
+                `useEffect` above) so a producer sees where they stand
+                before ever clicking a button. */}
+            <Card className="numeria-animation-readiness-panel">
+              <h2>Production Readiness</h2>
+              {previewResult ? (
+                <>
+                  <p
+                    className={
+                      previewResult.ready
+                        ? "numeria-animation-readiness-banner is-ready"
+                        : "numeria-animation-readiness-banner is-not-ready"
+                    }
+                  >
+                    {previewResult.ready ? "Ready to Export" : "Not Ready to Export"}
+                  </p>
+                  {previewResult.readiness.length > 0 ? (
+                    <ul className="numeria-animation-readiness-list">
+                      {previewResult.readiness.map((diagnostic, index) => (
+                        <li key={index}>
+                          <Badge tone={diagnosticTone(diagnostic.severity)}>
+                            {diagnostic.severity}
+                          </Badge>{" "}
+                          {diagnostic.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="numeria-animation-continuity-empty">
+                      No readiness issues -- every governed check passed.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <StatusMessage tone="info">Checking readiness...</StatusMessage>
+              )}
+            </Card>
+
+            {/* v1.18.0 -- "Cinematic Animation Studio". A frame
+                preview -- the real resolved image for whichever
+                Storyboard frame is selected, plus that frame's own
+                camera direction. Deliberately not full video
+                playback (this release adds no video decode/compose
+                capability to the browser) -- see the module docstring
+                above for what's still MP4-export-only. */}
+            <Card className="numeria-animation-frame-preview">
+              <h2>Frame Preview</h2>
+              {selectedFrame ? (
+                <>
+                  <div className="numeria-animation-frame-preview-image">
+                    {selectedFrame.artworkTakeId ? (
+                      <img src={mediaUrl("artwork-take", selectedFrame.artworkTakeId)} alt="" />
+                    ) : (
+                      <span className="numeria-animation-storyboard-frame-placeholder">
+                        {"\u{1F5BC}"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="numeria-animation-frame-preview-controls">
+                    <Button
+                      variant="secondary"
+                      disabled={selectedFrameNumber <= 1}
+                      onClick={() => setSelectedFrameNumber((n) => Math.max(1, n - 1))}
+                    >
+                      {"⏮"} Prev
+                    </Button>
+                    <span className="numeria-animation-frame-preview-label">
+                      Frame {selectedFrame.frameNumber} of {storyboard.length} --{" "}
+                      {selectedFrame.sceneName}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      disabled={selectedFrameNumber >= storyboard.length}
+                      onClick={() =>
+                        setSelectedFrameNumber((n) => Math.min(storyboard.length, n + 1))
+                      }
+                    >
+                      Next {"⏭"}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <StatusMessage tone="info">
+                  Select a Storyboard frame above to preview it here.
+                </StatusMessage>
+              )}
+            </Card>
+
             <Card>
               <h2>Timeline &amp; Camera</h2>
               <p className="numeria-animation-hint">
@@ -422,79 +730,81 @@ export default function AnimationStudio() {
                 global default (static).
               </p>
 
-              <table className="numeria-animation-table">
-                <thead>
-                  <tr>
-                    <th>Frame</th>
-                    <th>Camera</th>
-                    <th>Zoom</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(frameNumbers.length > 0 ? frameNumbers : [1, 2, 3]).map((frameNumber) => {
-                    const entry = draft.camera_plan.find((e) => e.frame === frameNumber);
-                    return (
-                      <tr key={frameNumber}>
-                        <td>{frameNumber}</td>
-                        <td>
-                          <select
-                            value={entry?.mode ?? ""}
-                            onChange={(event) => {
-                              const mode = event.target.value;
-                              if (!mode) {
-                                removeCameraEntry(frameNumber);
-                              } else {
+              <div className="numeria-animation-camera-cards">
+                {(frameNumbers.length > 0 ? frameNumbers : [1, 2, 3]).map((frameNumber) => {
+                  const entry = draft.camera_plan.find((e) => e.frame === frameNumber);
+                  const mode = entry?.mode ?? "";
+                  return (
+                    <div
+                      key={frameNumber}
+                      className={
+                        frameNumber === selectedFrameNumber
+                          ? "numeria-animation-camera-card is-active"
+                          : "numeria-animation-camera-card"
+                      }
+                    >
+                      <div className="numeria-animation-camera-card-header">
+                        <span>Frame {frameNumber}</span>
+                        {entry && (
+                          <button
+                            type="button"
+                            className="numeria-animation-remove-row"
+                            onClick={() => removeCameraEntry(frameNumber)}
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="numeria-animation-camera-radio-group">
+                        <label>
+                          <input
+                            type="radio"
+                            name={`camera-${frameNumber}`}
+                            checked={mode === ""}
+                            onChange={() => removeCameraEntry(frameNumber)}
+                          />
+                          (global default)
+                        </label>
+                        {CAMERA_MODES.map((cameraMode) => (
+                          <label key={cameraMode}>
+                            <input
+                              type="radio"
+                              name={`camera-${frameNumber}`}
+                              checked={mode === cameraMode}
+                              onChange={() =>
                                 upsertCameraEntry({
                                   frame: frameNumber,
-                                  mode,
+                                  mode: cameraMode,
                                   zoom: entry?.zoom,
-                                });
+                                })
                               }
-                            }}
-                          >
-                            <option value="">(global default)</option>
-                            {CAMERA_MODES.map((mode) => (
-                              <option key={mode} value={mode}>
-                                {mode}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
+                            />
+                            {cameraMode.replace(/_/g, " ")}
+                          </label>
+                        ))}
+                      </div>
+
+                      {entry && entry.mode !== "static" && (
+                        <label className="numeria-animation-camera-zoom">
+                          Zoom
                           <input
-                            type="number"
-                            step="0.01"
-                            min={0}
-                            placeholder="default"
-                            value={entry?.zoom ?? ""}
-                            disabled={!entry || entry.mode === "static"}
-                            onChange={(event) => {
-                              if (!entry) return;
-                              const value = event.target.value;
-                              upsertCameraEntry({
-                                ...entry,
-                                zoom: value === "" ? undefined : Number(value),
-                              });
-                            }}
+                            type="range"
+                            min={1}
+                            max={3}
+                            step={0.05}
+                            value={entry.zoom ?? 1}
+                            onChange={(event) =>
+                              upsertCameraEntry({ ...entry, zoom: Number(event.target.value) })
+                            }
                           />
-                        </td>
-                        <td>
-                          {entry && (
-                            <button
-                              type="button"
-                              className="numeria-animation-remove-row"
-                              onClick={() => removeCameraEntry(frameNumber)}
-                            >
-                              Clear
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <span>{(entry.zoom ?? 1).toFixed(2)}x</span>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
               <h3>Transitions</h3>
               <p className="numeria-animation-hint">
@@ -703,13 +1013,96 @@ export default function AnimationStudio() {
               </div>
             </Card>
 
-            <Card className="numeria-animation-actions">
+            <Card className="numeria-animation-export-card">
+              <h2>Export</h2>
+
+              {/* v1.18.0 -- "Cinematic Animation Studio". These
+                  fields already existed on `AnimationDirection.export_
+                  defaults` (v0.84.0) but were never actually exposed
+                  in this Studio's own UI -- MP4 remains the only
+                  export target this release ships (no GIF/PDF/JSON/
+                  YouTube output, no alternate provider selection --
+                  see the module docstring's own "deliberately
+                  deferred" list), but the real resolution/frame-rate/
+                  encoder fields this pipeline has honored since
+                  v0.76.0-v0.77.0 are now something a producer can
+                  actually see and set. */}
+              <div className="numeria-animation-form-grid">
+                <FormField label="Width (px)">
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="1920"
+                    value={draft.export_defaults.width ?? ""}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        export_defaults: {
+                          ...prev.export_defaults,
+                          width: event.target.value === "" ? undefined : Number(event.target.value),
+                        },
+                      }))
+                    }
+                  />
+                </FormField>
+                <FormField label="Height (px)">
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="1080"
+                    value={draft.export_defaults.height ?? ""}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        export_defaults: {
+                          ...prev.export_defaults,
+                          height: event.target.value === "" ? undefined : Number(event.target.value),
+                        },
+                      }))
+                    }
+                  />
+                </FormField>
+                <FormField label="Frame rate (fps)">
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="30"
+                    value={draft.export_defaults.fps ?? ""}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        export_defaults: {
+                          ...prev.export_defaults,
+                          fps: event.target.value === "" ? undefined : Number(event.target.value),
+                        },
+                      }))
+                    }
+                  />
+                </FormField>
+                <FormField label="Encoder preset">
+                  <input
+                    type="text"
+                    placeholder="e.g. medium"
+                    value={draft.export_defaults.preset ?? ""}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        export_defaults: {
+                          ...prev.export_defaults,
+                          preset: event.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </FormField>
+              </div>
+
               <div className="numeria-animation-actions-row">
                 <Button onClick={handleSave} disabled={busy === "save"}>
                   {busy === "save" ? "Saving..." : "Save Direction"}
                 </Button>
                 <Button variant="secondary" onClick={handlePreview} disabled={busy === "preview"}>
-                  {busy === "preview" ? "Resolving..." : "Preview (no export)"}
+                  {busy === "preview" ? "Resolving..." : "Refresh Readiness"}
                 </Button>
                 <Button
                   onClick={handleExport}
@@ -718,22 +1111,6 @@ export default function AnimationStudio() {
                   {busy === "export" ? "Exporting..." : "Export MP4"}
                 </Button>
               </div>
-
-              {previewResult && (
-                <div className="numeria-animation-readiness">
-                  <h3>Readiness</h3>
-                  <ul>
-                    {previewResult.readiness.map((diagnostic, index) => (
-                      <li key={index}>
-                        <Badge tone={diagnosticTone(diagnostic.severity)}>
-                          {diagnostic.severity}
-                        </Badge>{" "}
-                        {diagnostic.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
 
               {exportResult && (
                 <div className="numeria-animation-export-result">

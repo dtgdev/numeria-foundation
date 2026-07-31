@@ -202,6 +202,14 @@ export function animationArtifactUrl(reelId: string, artifactPath: string): stri
 // this Reel's own published takes carry -- read-only, computed fresh
 // from Canon on every request (no separate persisted report).
 
+export interface DriftEntry {
+  trait: string;
+  severity: string;
+  message: string;
+  reference_value?: string;
+  candidate_value?: string;
+}
+
 export interface ScenePageContinuityStatus {
   page_id: string;
   scene_id: string | null;
