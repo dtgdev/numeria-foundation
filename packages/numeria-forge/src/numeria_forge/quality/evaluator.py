@@ -205,6 +205,7 @@ def evaluate(
     validation: dict,
     take_kind: str,
     image_path: Path,
+    appearance_governable: bool = True,
 ) -> QualityReport:
     """Run every governed check for one `ArtworkTake` against one
     resolved Quality Profile. `take_kind` is `"portrait"` (a
@@ -214,7 +215,25 @@ def evaluate(
     Bible check, since -- exactly like `build_portrait_prompt()`'s own
     appearance clause -- Appearance Bible governance is a per-Character
     concept that scene illustrations (which can involve several
-    characters at once) never carry."""
+    characters at once) never carry.
+
+    `appearance_governable` (v1.16.1 -- "Identity Evaluation Skip-State
+    and Rejection-Gate Fix") answers a narrower question than "does
+    this take carry an `appearance_id`": *could* one have been
+    recorded at all, i.e. does any Identity Reference Resolution tier
+    (`continuity.reference.resolve_identity_reference()`) currently
+    resolve for this take's Character. Defaults to `True` (today's
+    original, stricter behavior) so every caller that predates this
+    parameter -- and any caller that can't cheaply determine it --
+    keeps exactly the same blocking check it always had. When a caller
+    *does* know no reference resolves at all for this Character yet
+    (a brand-new Character with no Appearance Bible or Reference Set
+    authored -- a normal, ungoverned-so-far state, not a defect;
+    `continuity.model.SKIPPED` already reports this honestly on the
+    take's own `identity_evaluation:` block), it passes `False` here
+    so the Appearance Bible Provenance check below degrades to
+    advisory rather than rolling the whole take up to `FAIL` for
+    nothing this Foundation could have supplied yet."""
 
     checks: list[QualityCheck] = []
 
@@ -356,17 +375,33 @@ def evaluate(
     # `_resolve_optional_appearance()`'s own "not applicable here" case.
     if profile.require_appearance_bible and take_kind == "portrait":
         appearance_id = str(generation.get("appearance_id") or "")
+        # v1.16.1 -- see `appearance_governable`'s own docstring above.
+        # `blocking` is `True` exactly when either the Appearance Bible
+        # actually was recorded (the check passes, so `blocking`'s
+        # value is moot) or one *could* have been -- a resolvable
+        # reference existed but this take doesn't carry it, a real
+        # provenance defect. It is `False` only when nothing governs
+        # this Character's identity yet at all, which is not this
+        # take's fault to fix.
+        appearance_check_blocking = bool(appearance_id) or appearance_governable
         checks.append(
             QualityCheck(
                 code=MISSING_APPEARANCE_PROVENANCE_CODE,
                 label="Appearance Bible Provenance",
                 passed=bool(appearance_id),
-                blocking=True,
+                blocking=appearance_check_blocking,
                 message=(
                     f"generated with Appearance Bible '{appearance_id}'"
                     if appearance_id
-                    else "this profile requires a resolved Appearance Bible, but "
-                    "none was recorded on this take"
+                    else (
+                        "this profile requires a resolved Appearance Bible, but "
+                        "none was recorded on this take"
+                        if appearance_governable
+                        else "no Appearance Bible or Reference Set has been "
+                        "authored yet for this Character -- not a defect; author "
+                        "one (Character Appearance Studio) to enable full "
+                        "identity governance for future takes"
+                    )
                 ),
             )
         )

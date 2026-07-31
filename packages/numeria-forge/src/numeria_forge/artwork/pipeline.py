@@ -581,6 +581,28 @@ def generate_take(
     # this take's own automated identity evaluation.
     continuity_profile, continuity_profile_error = _resolve_optional_continuity_profile(canon)
 
+    # v1.16.1 -- "Identity Evaluation Skip-State and Rejection-Gate
+    # Fix". Best-effort, defensive-only lookup of whether ANY Identity
+    # Reference Resolution tier currently resolves for this Character
+    # at all -- computed once, here, purely to inform the Quality
+    # evaluator's own Appearance Bible Provenance check below (see
+    # `quality.evaluator.evaluate()`'s own `appearance_governable`
+    # docstring): a Character with no Appearance Bible or Reference
+    # Set authored yet is a normal, ungoverned-so-far state, not a
+    # generation defect, and must not roll Quality up to FAIL for it.
+    # Any exception here is treated conservatively as "governable"
+    # (`True`, today's original stricter behavior) rather than
+    # silently loosening a check because of an unexpected error; the
+    # identity evaluation block below still resolves (and reports)
+    # this independently for its own error handling, unaffected by
+    # this best-effort lookup.
+    try:
+        appearance_governable = (
+            resolve_identity_reference(character.id, canon=canon) is not None
+        )
+    except Exception:  # noqa: BLE001 -- see comment above
+        appearance_governable = True
+
     try:
         prompt = build_portrait_prompt(
             character=character,
@@ -848,6 +870,7 @@ def generate_take(
                 validation=validation.to_dict(),
                 take_kind="portrait",
                 image_path=image_path,
+                appearance_governable=appearance_governable,
             )
         except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
             quality_report = build_error_report(

@@ -787,7 +787,14 @@ export default function ArtworkGenerationPanel() {
       });
     }
 
-    if (mode === "character") {
+    // v1.16.1 -- "Identity Evaluation Skip-State and Rejection-Gate
+    // Fix". A Turnaround is a standing character-reference sheet, not
+    // tied to any one Scene -- it never needs, and should never be
+    // dinged for lacking, a Scene Plan link. Every other category can
+    // still reasonably be scene-specific, so this stays scoped to
+    // exactly the one category that structurally never applies,
+    // rather than loosening the check for all of Character Artwork.
+    if (mode === "character" && category !== "turnaround") {
       if (scenePlanId) {
         rows.push({ label: "Scene Linked", tone: "ok" });
       } else if (brief) {
@@ -815,7 +822,7 @@ export default function ArtworkGenerationPanel() {
       okCount,
       missingRows,
     };
-  }, [mode, characterId, sceneArtworkId, providerId, selectedProvider, brief, sceneBrief, scenePlanId]);
+  }, [mode, characterId, category, sceneArtworkId, providerId, selectedProvider, brief, sceneBrief, scenePlanId]);
 
   async function refreshArtwork(artworkId: string) {
     const loaded = await getArtwork(artworkId);

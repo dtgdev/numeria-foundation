@@ -26,6 +26,7 @@ from pathlib import Path
 import yaml
 from datetime import datetime, timezone
 
+from numeria_forge.continuity.reference import resolve_identity_reference
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -115,6 +116,27 @@ def evaluate_artwork_take(
     take_dir = take.source_path.parent
     image_path = take_dir / str(image.get("path") or "")
 
+    # v1.16.1 -- "Identity Evaluation Skip-State and Rejection-Gate
+    # Fix". Same best-effort lookup `artwork.pipeline.generate_take()`
+    # now does inline at generation time (see `evaluate()`'s own
+    # `appearance_governable` docstring), reproduced here for the
+    # standalone re-evaluation path so a producer clicking "Retry
+    # Evaluation" on an old take gets an identical verdict either way.
+    # Only meaningful for `take_kind == "portrait"` (the check itself
+    # is scoped there), but resolving unconditionally is harmless and
+    # keeps this one lookup line simple; defaults conservatively to
+    # `True` (today's original, stricter behavior) on any error.
+    character_id = str(
+        (generation.get("creative_brief") or {}).get("character_id") or ""
+    ).strip()
+    try:
+        appearance_governable = (
+            not character_id
+            or resolve_identity_reference(character_id, canon=canon) is not None
+        )
+    except Exception:  # noqa: BLE001 -- see comment above
+        appearance_governable = True
+
     # v1.14.3 -- "Artwork Quality Evaluation Transparency". `evaluate()`
     # is pure/defensive by construction and should never raise for a
     # well-formed profile, but "should never" is not "cannot" -- a
@@ -130,6 +152,7 @@ def evaluate_artwork_take(
             validation=validation,
             take_kind=take_kind,
             image_path=image_path,
+            appearance_governable=appearance_governable,
         )
     except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
         report = build_error_report(
