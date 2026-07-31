@@ -656,7 +656,25 @@ class OpenAIArtworkProvider(GenerationProvider):
             "requested_at": requested_at,
             "seed_requested": request.seed,
             "seed_supported": False,
-            "request_parameters": {k: v for k, v in request_kwargs.items() if k != "prompt"},
+            # v1.17.2 -- "prompt" was already excluded (recorded
+            # separately, verbatim, as `normalized_prompt_checksum`
+            # below); "image" must be excluded the same way whenever
+            # this was an `images.edit()` call (`use_reference_images`
+            # above), since `request_kwargs["image"]` holds the actual
+            # open `BufferedReader` handle(s) this method opened just
+            # above -- not a JSON/YAML-safe value. Recording *that*
+            # object here previously crashed every downstream
+            # `yaml.safe_dump()` of the resulting `ArtworkTake` (via
+            # `generation.provider_metadata`) with
+            # `RepresenterError: cannot represent an object`, the
+            # moment a real reference-guided generation actually
+            # succeeded. Reference provenance is already recorded
+            # properly below via `reference_asset_ids` (asset ids, not
+            # raw file objects), so nothing is lost by omitting the
+            # handle itself here.
+            "request_parameters": {
+                k: v for k, v in request_kwargs.items() if k not in ("prompt", "image")
+            },
             "revised_prompt": revised_prompt,
             "normalized_prompt_checksum": _sha256(request.prompt.encode("utf-8")),
             "output_checksum": _sha256(image_bytes),

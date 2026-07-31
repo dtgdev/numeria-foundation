@@ -264,6 +264,63 @@ def test_generate_calls_edit_endpoint_and_records_reference_images_supported_tru
     assert "image" in kwargs
 
 
+def test_generate_omits_open_file_handle_from_request_parameters_provenance(
+    provider: OpenAIArtworkProvider,
+    fake_module: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """v1.17.2 regression -- a live Studio user hit
+    `yaml.representer.RepresenterError: cannot represent an object`
+    the first time a reference-guided Scene Illustration generation
+    actually succeeded end to end. Root cause: `generate()` builds
+    `request_kwargs["image"]` from `open(asset.path, "rb")` (the
+    actual reference file handle(s) passed to `client.images.edit()`)
+    and then recorded *all* of `request_kwargs` (minus only `prompt`)
+    into `provenance["request_parameters"]` -- including that live,
+    unclosed-at-record-time `BufferedReader`. That provenance dict
+    flows verbatim into `ArtworkTake.generation.provider_metadata`
+    (`artwork/pipeline.py`), which `yaml.safe_dump()` cannot ever
+    serialize, so the crash landed several stages downstream of this
+    provider, on the very first write of the take's `entity.yaml`. The
+    fix excludes `"image"` from `request_parameters` the same way
+    `"prompt"` was already excluded (the real reference identity is
+    already recorded properly via `reference_asset_ids`, an id list,
+    not raw file objects). This test proves both that `"image"` is
+    absent from `request_parameters` and that the entire returned
+    `result.metadata` dict is actually `yaml.safe_dump()`-able --
+    the same call this bug crashed."""
+
+    import yaml
+
+    reference_path = tmp_path / "derivative-reference.png"
+    reference_path.write_bytes(_fake_png_bytes())
+
+    client = _succeeding_client(_fake_png_bytes())
+    monkeypatch.setattr(provider, "_client", lambda: (fake_module, client))
+
+    request = GenerationRequest(
+        domain=DOMAIN_ARTWORK,
+        prompt="a governed prompt",
+        reference_assets=(
+            ReferenceAsset(
+                role="front_portrait",
+                asset_id="NUM-ARTTAKE-000001",
+                checksum="sha256:deadbeef",
+                media_type="image/png",
+                path=str(reference_path),
+            ),
+        ),
+    )
+
+    result = provider.generate(request)
+
+    assert result.success is True
+    assert "image" not in result.metadata["request_parameters"]
+    # The real regression check: this must not raise `RepresenterError`.
+    yaml.safe_dump(result.metadata, sort_keys=False, allow_unicode=True)
+
+
 def test_generate_uses_generate_endpoint_when_model_lacks_reference_support(
     fake_module: SimpleNamespace,
     monkeypatch: pytest.MonkeyPatch,
