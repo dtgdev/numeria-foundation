@@ -1,0 +1,148 @@
+id: NUM-ARTTAKE-000025
+name: Delta -- Turnaround (Front) -- Take 000025 (attempt 3)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: delta-turnaround-front-take-3
+artwork:
+  id: NUM-ARTWORK-000009
+approval_status: draft
+published: false
+generation:
+  provider_id: openai-artwork
+  provider_version: '1.0'
+  requested_at: '2026-07-30T00:25:49Z'
+  attempt_number: 3
+  prompt: 'Delta. A calm, observant guide in muted slate-grey robes, a small glowing
+    silver triangle pendant at her collar, standing very still against a softly blurred
+    background so any change in the scene reads clearly against her stillness. Cool
+    grey-blue palette, quiet composition, calm patient expression. full front-facing
+    turnaround, neutral standing pose, plain background. Rendered in the Storybook
+    Illustration visual style: painterly rendering, bright lighting, medium line weight,
+    cinematic camera framing, palette #4F7DFF, #FFD84D, #41C784. Composition direction:
+    Use a medium shot at eye level. Place the primary subject using rule of thirds
+    left placement. Preserve balanced negative space, with the text-safe area at upper
+    right. Keep the background moderate with light foreground layering across depth
+    layers: foreground, subject, background. Emphasize character action and preserve
+    left to right reading flow, with the horizon at middle.'
+  prompt_version: '1.3'
+  prompt_source_fields:
+  - artwork_prompt
+  generation_params:
+    seed: 3
+  prompt_checksum: f3f30a1994a6bbf0fcac26e10f0c7039e9d59e409d9e32f723441f101474d2e3
+  provider_metadata:
+    provider_id: openai-artwork
+    provider_version: '1.0'
+    model: gpt-image-1
+    external_request_id: req_e3646b3f15ca41c0b62b8221fba90a8b
+    requested_at: '2026-07-30T00:25:15Z'
+    seed_requested: 3
+    seed_supported: false
+    request_parameters:
+      model: gpt-image-1
+      size: 1024x1024
+      n: 1
+    revised_prompt: null
+    normalized_prompt_checksum: sha256:f3f30a1994a6bbf0fcac26e10f0c7039e9d59e409d9e32f723441f101474d2e3
+    output_checksum: sha256:636b1d592e932dd558350d30abf7a04ea7e9866583f16ae1519897be30507d65
+    style_bible_id: NUM-STYLE-000001
+    style_version: '1.0'
+  style_bible_id: NUM-STYLE-000001
+  style_version: '1.0'
+  composition_bible_id: NUM-COMP-000001
+  composition_version: '1.0'
+  creative_brief:
+    character_id: NUM-CHR-000002
+    scene_plan_id: null
+    style_bible_id: NUM-STYLE-000001
+    appearance_id: null
+    composition_bible_id: NUM-COMP-000001
+    reference_set_id: null
+    quality_profile_id: NUM-ARTQ-000001
+  diagnostics:
+  - 'generation.quality-failed: automated quality evaluation failed against ''NUM-ARTQ-000001''
+    v1.0.'
+image:
+  path: image.png
+  format: png
+  width: 1024
+  height: 1024
+  file_size_bytes: 2216215
+  checksum: 636b1d592e932dd558350d30abf7a04ea7e9866583f16ae1519897be30507d65
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: ''
+quality:
+  take_id: NUM-ARTTAKE-000025
+  quality_profile_id: NUM-ARTQ-000001
+  quality_profile_version: '1.0'
+  evaluator_version: '1.0'
+  evaluated_at: '2026-07-30T00:25:49Z'
+  status: FAIL
+  checks:
+  - code: quality.format-not-allowed
+    label: Output Format
+    passed: true
+    blocking: true
+    message: format 'png' is allowed (png)
+  - code: quality.width-below-minimum
+    label: Minimum Width
+    passed: true
+    blocking: true
+    message: width 1024px meets the minimum (256px)
+  - code: quality.height-below-minimum
+    label: Minimum Height
+    passed: true
+    blocking: true
+    message: height 1024px meets the minimum (256px)
+  - code: quality.generation-validation-failed
+    label: Generation-Time Validation
+    passed: true
+    blocking: true
+    message: generation-time format/dimension/file-integrity validation passed
+  - code: quality.missing-prompt-checksum
+    label: Prompt Checksum
+    passed: true
+    blocking: true
+    message: prompt_checksum recorded (f3f30a1994a6...)
+  - code: quality.missing-output-checksum
+    label: Output Checksum
+    passed: true
+    blocking: true
+    message: output checksum recorded (636b1d592e93...)
+  - code: quality.missing-style-provenance
+    label: Style Bible Provenance
+    passed: true
+    blocking: true
+    message: generated with Style Bible 'NUM-STYLE-000001'
+  - code: quality.missing-appearance-provenance
+    label: Appearance Bible Provenance
+    passed: false
+    blocking: true
+    message: this profile requires a resolved Appearance Bible, but none was recorded
+      on this take
+  - code: quality.missing-composition-provenance
+    label: Composition Bible Provenance
+    passed: true
+    blocking: true
+    message: generated with Composition Bible 'NUM-COMP-000001'
+  - code: quality.missing-provider-metadata
+    label: Provider Metadata
+    passed: true
+    blocking: true
+    message: generated by openai-artwork 1.0
+  - code: quality.missing-media
+    label: Published Media Exists
+    passed: true
+    blocking: true
+    message: image file exists at image.png
+  - code: quality.no-external-provider-audit
+    label: External Provider Audit Trail
+    passed: true
+    blocking: false
+    message: provider returned external audit metadata

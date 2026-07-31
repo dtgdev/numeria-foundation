@@ -1,0 +1,38 @@
+id: NUM-ARTTAKE-000013
+name: Delta -- Turnaround (Front) -- Take 000013 (attempt 1)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: delta-turnaround-front-take-1
+artwork:
+  id: NUM-ARTWORK-000009
+approval_status: draft
+published: false
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-26T21:42:31Z'
+  attempt_number: 1
+  prompt: Delta. A calm, observant guide in muted slate-grey robes, a small glowing
+    silver triangle pendant at her collar, standing very still against a softly blurred
+    background so any change in the scene reads clearly against her stillness. Cool
+    grey-blue palette, quiet composition, calm patient expression. full front-facing
+    turnaround, neutral standing pose, plain background.
+  prompt_version: '1.0'
+  prompt_source_fields:
+  - artwork_prompt
+  generation_params:
+    seed: 1
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1074
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: ''

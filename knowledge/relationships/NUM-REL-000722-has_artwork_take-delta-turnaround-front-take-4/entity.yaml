@@ -1,0 +1,13 @@
+id: NUM-REL-000722
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000009
+  type: Artwork
+  name: Delta -- Turnaround (Front)
+target:
+  id: NUM-ARTTAKE-000027
+  type: ArtworkTake
+  name: Delta -- Turnaround (Front) -- Take 000027 (attempt 4)
+description: A generated image take for Delta -- Turnaround (Front).

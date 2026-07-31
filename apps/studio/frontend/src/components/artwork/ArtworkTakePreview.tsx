@@ -4,12 +4,14 @@ import { Badge, Button } from "../ui";
 import {
   canPublish,
   formatGeneratedAt,
+  identityTone,
   providerLabel,
   qualityTone,
   statusLabel,
   statusTone,
 } from "../../shared/artwork/artworkTakeProfile";
 import QualityStatusPanel from "./QualityStatusPanel";
+import IdentityStatusPanel from "./IdentityStatusPanel";
 
 import "./ArtworkTakePreview.css";
 
@@ -45,6 +47,12 @@ export interface ArtworkTakePreviewProps {
   qualityBusy: boolean;
   onReevaluateQuality: () => void;
   onRequestManualReview: (reason: string) => void;
+  // v1.16.0 -- "Character Identity Consistency for Production". The
+  // identity-evaluation sibling of the quality props just above.
+  identityBusy: boolean;
+  onReevaluateIdentity: () => void;
+  onRequestIdentityOverride: (characterId: string, reason: string) => void;
+  onRegenerateWithIdentityLock: () => void;
 }
 
 export default function ArtworkTakePreview({
@@ -60,6 +68,10 @@ export default function ArtworkTakePreview({
   qualityBusy,
   onReevaluateQuality,
   onRequestManualReview,
+  identityBusy,
+  onReevaluateIdentity,
+  onRequestIdentityOverride,
+  onRegenerateWithIdentityLock,
 }: ArtworkTakePreviewProps) {
   const publishable = canPublish(take);
 
@@ -87,6 +99,12 @@ export default function ArtworkTakePreview({
               Quality: {take.quality.status}
             </Badge>
           )}
+          {take.identity_evaluation?.status &&
+            take.identity_evaluation.status !== "skipped" && (
+              <Badge tone={identityTone(take.identity_evaluation.status)}>
+                Identity: {take.identity_evaluation.status}
+              </Badge>
+            )}
         </div>
 
         <dl className="artwork-take-preview-meta">
@@ -105,6 +123,13 @@ export default function ArtworkTakePreview({
           busy={qualityBusy}
           onReevaluate={onReevaluateQuality}
           onRequestManualReview={onRequestManualReview}
+        />
+
+        <IdentityStatusPanel
+          identity={take.identity_evaluation}
+          busy={identityBusy}
+          onReevaluate={onReevaluateIdentity}
+          onRequestOverride={onRequestIdentityOverride}
         />
 
         <div className="artwork-take-preview-actions">
@@ -141,6 +166,24 @@ export default function ArtworkTakePreview({
                 </Button>
               )}
             </>
+          )}
+
+          {/* v1.16.0 -- "Character Identity Consistency for
+              Production". A distinct action from the plain
+              Regenerate above -- re-resolves each participating
+              Character's *current* governing identity reference
+              rather than reusing this take's own stale one. Offered
+              any time a take exists to regenerate from, not gated to
+              "rejected" only, since a producer may want to lock
+              identity even on an otherwise-fine take. */}
+          {!take.published && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={onRegenerateWithIdentityLock}
+            >
+              Regenerate with Identity Lock
+            </Button>
           )}
 
           {hasPublished && !take.published && (

@@ -1,0 +1,13 @@
+id: NUM-REL-000720
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-CHR-000002
+  type: Character
+  name: Delta
+target:
+  id: NUM-ARTWORK-000026
+  type: Artwork
+  name: Delta -- Expression
+description: Delta's Delta -- Expression.

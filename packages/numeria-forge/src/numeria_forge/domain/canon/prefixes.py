@@ -314,6 +314,26 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # from day one, same convention as every prior brand-new type in
     # this table. See docs/architecture/SCENE_PLANNING.md.
     "ScenePlan": "NUM-SCPLAN",
+    # v1.16.0 -- "Character Identity Consistency for Production": the
+    # governed, versioned policy `numeria_forge.continuity.
+    # resolve_character_continuity_profile()` normalizes -- pass/review
+    # score thresholds, `require_reference_set`/
+    # `block_reel_publish_on_failure`/`allow_manual_override` policy
+    # flags, and the closed `locked_traits` vocabulary a Character
+    # Identity Continuity evaluation compares. Deliberately NOT a new
+    # Character-governance concept of its own: `locked_traits` may only
+    # draw from the existing Character Identity Lock Rule's own
+    # `IDENTITY_DEFINING_FIELDS`/`IDENTITY_DEFINING_DIVERSITY_FIELDS`
+    # vocabulary (v1.6.8/v1.9.0) -- this type governs *how strictly and
+    # under what policy* that pre-existing vocabulary is checked at
+    # evaluation time, never a second, competing definition of "what
+    # makes a Character look like themselves." Foundation-wide, like
+    # ArtworkQualityProfile (no per-Character/per-Book pointer), with
+    # at most one flagged `is_default: true` at a time. Brand-new type,
+    # requires `slug` from day one, same convention as every prior
+    # brand-new type in this table. See docs/architecture/
+    # CHARACTER_IDENTITY_CONSISTENCY.md.
+    "CharacterContinuityProfile": "NUM-CHARCONT",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -928,6 +948,36 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "book",
         "sequence",
         "purpose",
+    ),
+    # v1.16.0 -- "Character Identity Consistency for Production".
+    # Brand-new type, requires `slug` from day one, same convention as
+    # every prior brand-new type. `is_default` is required (not merely
+    # optional enrichment) since it's the field
+    # `default_continuity_profile_id()` reads. `thresholds` and
+    # `policy` are required nested governed blocks -- `thresholds.pass`/
+    # `thresholds.review` are the score cutoffs
+    # `evaluate_character_identity()` rolls a result up against;
+    # `policy.require_reference_set`/`policy.block_reel_publish_on_failure`/
+    # `policy.allow_manual_override` are the governed flags Reel/
+    # Production publication gating reads. `locked_traits` is the one
+    # governed list `resolve_character_continuity_profile()` validates
+    # against the existing Character Identity Lock Rule's own closed
+    # vocabulary (`IDENTITY_DEFINING_FIELDS`/
+    # `IDENTITY_DEFINING_DIVERSITY_FIELDS`) -- required from day one
+    # since a continuity profile with no locked traits can't actually
+    # evaluate anything yet, the same "all governed fields required
+    # since day one" convention `ArtworkQualityProfile` already set.
+    "CharacterContinuityProfile": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "is_default",
+        "thresholds",
+        "policy",
+        "locked_traits",
     ),
 }
 

@@ -1,0 +1,155 @@
+id: NUM-ARTTAKE-000047
+name: The Pattern Appears -- Scene Illustration Take 000047 (attempt 4)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000006-illustration-take-4
+artwork:
+  id: NUM-SCNART-000006
+approval_status: draft
+published: false
+generation:
+  provider_id: openai-artwork
+  provider_version: '1.0'
+  requested_at: '2026-07-31T01:03:33Z'
+  attempt_number: 4
+  prompt: 'The Pattern Appears. Derivative compares several days of sunflower measurements
+    and notices that the height is increasing according to a pattern. Delta helps
+    him see that understanding change requires more than one observation. Derivative
+    lays several days of measurement marks side by side along the same stake; stepping
+    back, the marks trace a rising staircase shape that he traces with his finger.
+    wide storybook illustration, full scene, plain composition, Late afternoon, Golden
+    light, Wondering, Amazed. Rendered in the Storybook Illustration visual style:
+    painterly rendering, bright lighting, medium line weight, cinematic camera framing,
+    palette #4F7DFF, #FFD84D, #41C784. Composition direction: Use a medium shot at
+    eye level. Place the primary subject using rule of thirds left placement. Preserve
+    balanced negative space, with the text-safe area at upper right. Keep the background
+    moderate with light foreground layering across depth layers: foreground, subject,
+    background. Emphasize character action and preserve left to right reading flow,
+    with the horizon at middle.'
+  prompt_version: '1.3'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 4
+  prompt_checksum: 35388ab808ac6db1ddeebcd4812b2464f91c27a5c0733bc6646ae5d505157203
+  provider_metadata:
+    provider_id: openai-artwork
+    provider_version: '1.0'
+    model: gpt-image-1
+    external_request_id: req_2984b3a952114718a8431f480066f72a
+    requested_at: '2026-07-31T01:02:55Z'
+    seed_requested: 4
+    seed_supported: false
+    request_parameters:
+      model: gpt-image-1
+      size: 1024x1024
+      n: 1
+    revised_prompt: null
+    normalized_prompt_checksum: sha256:35388ab808ac6db1ddeebcd4812b2464f91c27a5c0733bc6646ae5d505157203
+    output_checksum: sha256:3d512d827579080f8b626792cf175a08b0c5156266579f7b696d81594cabb2d4
+    style_bible_id: NUM-STYLE-000001
+    style_version: '1.0'
+  style_bible_id: NUM-STYLE-000001
+  style_version: '1.0'
+  composition_bible_id: NUM-COMP-000001
+  composition_version: '1.0'
+  creative_brief:
+    character_id: null
+    scene_plan_id: null
+    style_bible_id: NUM-STYLE-000001
+    appearance_id: null
+    composition_bible_id: NUM-COMP-000001
+    reference_set_id: null
+    quality_profile_id: NUM-ARTQ-000001
+image:
+  path: image.png
+  format: png
+  width: 1024
+  height: 1024
+  file_size_bytes: 2301259
+  checksum: 3d512d827579080f8b626792cf175a08b0c5156266579f7b696d81594cabb2d4
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000006' (Book Composition Pipeline,
+  v0.70.0).
+quality:
+  take_id: NUM-ARTTAKE-000047
+  quality_profile_id: NUM-ARTQ-000001
+  quality_profile_version: '1.0'
+  evaluator_version: '1.0'
+  evaluated_at: '2026-07-31T01:03:33Z'
+  status: PASS
+  checks:
+  - code: quality.format-not-allowed
+    label: Output Format
+    passed: true
+    blocking: true
+    severity: blocking
+    message: format 'png' is allowed (png)
+  - code: quality.width-below-minimum
+    label: Minimum Width
+    passed: true
+    blocking: true
+    severity: blocking
+    message: width 1024px meets the minimum (256px)
+  - code: quality.height-below-minimum
+    label: Minimum Height
+    passed: true
+    blocking: true
+    severity: blocking
+    message: height 1024px meets the minimum (256px)
+  - code: quality.generation-validation-failed
+    label: Generation-Time Validation
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generation-time format/dimension/file-integrity validation passed
+  - code: quality.missing-prompt-checksum
+    label: Prompt Checksum
+    passed: true
+    blocking: true
+    severity: blocking
+    message: prompt_checksum recorded (35388ab808ac...)
+  - code: quality.missing-output-checksum
+    label: Output Checksum
+    passed: true
+    blocking: true
+    severity: blocking
+    message: output checksum recorded (3d512d827579...)
+  - code: quality.missing-style-provenance
+    label: Style Bible Provenance
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generated with Style Bible 'NUM-STYLE-000001'
+  - code: quality.missing-composition-provenance
+    label: Composition Bible Provenance
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generated with Composition Bible 'NUM-COMP-000001'
+  - code: quality.missing-provider-metadata
+    label: Provider Metadata
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generated by openai-artwork 1.0
+  - code: quality.missing-media
+    label: Published Media Exists
+    passed: true
+    blocking: true
+    severity: blocking
+    message: image file exists at image.png
+  - code: quality.no-external-provider-audit
+    label: External Provider Audit Trail
+    passed: true
+    blocking: false
+    severity: advisory
+    message: provider returned external audit metadata
+  error: null

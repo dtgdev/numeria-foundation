@@ -3,6 +3,7 @@ import { mediaUrl } from "../../api/media";
 import { Badge } from "../ui";
 import {
   formatGeneratedAt,
+  identityTone,
   providerLabel,
   qualityTone,
   statusLabel,
@@ -60,6 +61,12 @@ export default function ArtworkTakeThumbnail({
           {take.quality?.status && (
             <Badge tone={qualityTone(take.quality.status)}>{take.quality.status}</Badge>
           )}
+          {take.identity_evaluation?.status &&
+            take.identity_evaluation.status !== "skipped" && (
+              <Badge tone={identityTone(take.identity_evaluation.status)}>
+                Identity: {take.identity_evaluation.status}
+              </Badge>
+            )}
         </span>
 
         <span className="artwork-take-thumbnail-detail">

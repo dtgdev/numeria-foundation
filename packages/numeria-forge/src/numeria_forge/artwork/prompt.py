@@ -91,6 +91,25 @@ PROMPT_BUILDER_VERSION_WITH_APPEARANCE = "1.2"
 #: `style`/`appearance` are also given.
 PROMPT_BUILDER_VERSION_WITH_COMPOSITION = "1.3"
 
+#: v1.16.0 -- "Character Identity Consistency for Production" adds a
+#: fourth optional, deterministic clause (see `_identity_lock_clause()`
+#: below) to `build_portrait_prompt()` only -- the same portrait-only
+#: scoping `_appearance_clause()` already has, since a
+#: `CharacterContinuityProfile`'s own `locked_traits` describe what one
+#: Character must keep stable, and (like Appearance) a Scene can
+#: involve several Characters at once. Only takes effect when BOTH
+#: `appearance` and `identity_lock_traits` are given -- the clause has
+#: nothing to say about "what must stay stable" without an actual
+#: Appearance Bible to read stable values from. Bumped, same reasoning
+#: as the three version constants above, because the builder's own
+#: *composition rules* changed shape; passing `identity_lock_traits=None`
+#: (every call site's default, and every call site that predates this
+#: release) produces byte-for-byte identical `.text` to whatever
+#: version style/appearance/composition alone would have produced.
+#: Takes priority over composition/appearance/style in the version
+#: ladder below.
+PROMPT_BUILDER_VERSION_WITH_IDENTITY_LOCK = "1.4"
+
 
 class ArtworkPromptError(Exception):
     """Raised when a governed prompt cannot be built: the Character
@@ -151,6 +170,16 @@ class ArtworkPrompt:
     reference_set_id: str | None = None
     reference_version: str | None = None
     references: tuple[ResolvedReferenceAsset, ...] = ()
+    #: v1.16.0 -- non-empty iff a Character Continuity Profile's own
+    #: `locked_traits` were folded into `text` (see
+    #: `_identity_lock_clause()`) -- always empty when `appearance` was
+    #: not also resolved, since the clause has nothing to describe
+    #: without one. Carried onto every take's own `generation:` block
+    #: by `artwork.pipeline.generate_take()`, purely for audit
+    #: provenance -- same "never read by a provider to reconstruct
+    #: prompt text" discipline `style_bible_id`/`appearance_id`/
+    #: `composition_bible_id` already established.
+    identity_lock_traits: tuple[str, ...] = ()
 
 
 def _style_clause(style: ResolvedStyle) -> str:
@@ -290,6 +319,95 @@ def _composition_clause(composition: ResolvedCompositionBible) -> str:
     )
 
 
+#: `ResolvedAppearance` value-getter for every trait a
+#: `CharacterContinuityProfile`'s own `locked_traits` can draw from
+#: (the existing Character Identity Lock Rule's own vocabulary -- see
+#: `numeria_forge.appearance.identity_lock`). Kept local to this
+#: module rather than imported from `numeria_forge.continuity`, so
+#: `artwork.prompt` never depends on the evaluation package -- the
+#: trait *keys* themselves are supplied by the caller's own
+#: `identity_lock_traits` tuple (ultimately sourced from a
+#: `CharacterContinuityProfile`, resolved by `artwork.pipeline` before
+#: calling this function), never guessed here.
+def _identity_lock_trait_value(appearance: ResolvedAppearance, trait: str) -> str:
+    if trait == "hair":
+        return appearance.hair
+    if trait == "eyes":
+        return appearance.eyes
+    if trait == "face_shape":
+        return appearance.face_shape
+    if trait == "skin_tone":
+        return appearance.skin_tone
+    if trait == "height":
+        return appearance.height
+    if trait.startswith("diversity_attributes.") and appearance.diversity is not None:
+        return str(getattr(appearance.diversity, trait.split(".", 1)[1], "") or "")
+    return ""
+
+
+_IDENTITY_LOCK_TRAIT_LABELS: dict[str, str] = {
+    "hair": "Hair",
+    "eyes": "Eyes",
+    "face_shape": "Face shape",
+    "skin_tone": "Skin tone",
+    "height": "Height",
+    "diversity_attributes.hair_texture": "Hair texture",
+    "diversity_attributes.body_type": "Body type",
+    "diversity_attributes.eye_shape": "Eye shape",
+    "diversity_attributes.age_range": "Age range",
+    "diversity_attributes.hair_style": "Hair style",
+    "diversity_attributes.nose_profile": "Nose profile",
+    "diversity_attributes.jaw_shape": "Jaw shape",
+    "diversity_attributes.facial_hair": "Facial hair",
+}
+
+#: The spec's own illustrative "may vary" list -- generic scene/shot
+#: concepts, never Canon fields, so this is the one hard-coded
+#: sentence fragment in this module that isn't built from named Canon
+#: data (deliberately: there is no governed "variable traits" vocabulary
+#: to draw from -- only the locked side is Canon-governed).
+_IDENTITY_LOCK_VARIABLE_TRAITS: tuple[str, ...] = (
+    "expression",
+    "pose",
+    "camera angle",
+    "lighting",
+    "background",
+    "scene composition",
+)
+
+
+def _identity_lock_clause(
+    appearance: ResolvedAppearance, locked_traits: tuple[str, ...]
+) -> str:
+    """The one deterministic "CHARACTER IDENTITY -- LOCKED" passage a
+    `CharacterContinuityProfile`'s own `locked_traits` ever contribute
+    to a governed portrait prompt's text -- built from named
+    `ResolvedAppearance` fields only, restricted to exactly the trait
+    keys `locked_traits` names (never more, never guessed), the same
+    "named Canon fields, never free text" discipline every other
+    clause in this module already follows. Distinguishes "must
+    preserve" (this Character's own current locked-trait values) from
+    "may vary" (the spec's own illustrative list of scene/shot
+    concepts that never affect identity) -- see v1.16.0's own
+    "Generation Prompt Integration" section."""
+
+    preserve_parts = [
+        f"{_IDENTITY_LOCK_TRAIT_LABELS.get(trait, trait)}: {value}"
+        for trait in locked_traits
+        if (value := _identity_lock_trait_value(appearance, trait))
+    ]
+
+    if not preserve_parts:
+        return ""
+
+    return (
+        "CHARACTER IDENTITY -- LOCKED. This character must remain "
+        "visually recognizable as the same individual. Must preserve: "
+        f"{'; '.join(preserve_parts)}. May vary freely: "
+        f"{', '.join(_IDENTITY_LOCK_VARIABLE_TRAITS)}."
+    )
+
+
 def build_portrait_prompt(
     *,
     character: CanonEntity,
@@ -298,6 +416,7 @@ def build_portrait_prompt(
     appearance: ResolvedAppearance | None = None,
     composition: ResolvedCompositionBible | None = None,
     reference_set: ResolvedCharacterReferenceSet | None = None,
+    identity_lock_traits: tuple[str, ...] | None = None,
 ) -> ArtworkPrompt:
     """Build a governed prompt for one Artwork slot's generation
     attempt, from `character`'s own Canon fields. `artwork.category`
@@ -365,7 +484,21 @@ def build_portrait_prompt(
     if composition is not None:
         text = f"{text} {_composition_clause(composition)}".strip()
 
-    if composition is not None:
+    # v1.16.0 -- "Character Identity Consistency for Production". Only
+    # contributes text when BOTH `appearance` and `identity_lock_traits`
+    # resolve to something real -- see `_identity_lock_clause()`'s own
+    # docstring for why (nothing to describe as "must preserve" without
+    # an Appearance Bible to read stable values from).
+    resolved_identity_lock_traits: tuple[str, ...] = ()
+    if appearance is not None and identity_lock_traits:
+        identity_lock_clause = _identity_lock_clause(appearance, tuple(identity_lock_traits))
+        if identity_lock_clause:
+            text = f"{text} {identity_lock_clause}".strip()
+            resolved_identity_lock_traits = tuple(identity_lock_traits)
+
+    if resolved_identity_lock_traits:
+        version = PROMPT_BUILDER_VERSION_WITH_IDENTITY_LOCK
+    elif composition is not None:
         version = PROMPT_BUILDER_VERSION_WITH_COMPOSITION
     elif appearance is not None:
         version = PROMPT_BUILDER_VERSION_WITH_APPEARANCE
@@ -393,6 +526,7 @@ def build_portrait_prompt(
         ),
         reference_version=reference_set.version if reference_set is not None else None,
         references=reference_set.references if reference_set is not None else (),
+        identity_lock_traits=resolved_identity_lock_traits,
     )
 
 

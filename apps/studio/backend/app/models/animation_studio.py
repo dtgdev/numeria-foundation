@@ -136,3 +136,36 @@ class AnimationExportResult(BaseModel):
     duration_seconds: float
     file_size_bytes: int
     diagnostics: list[DirectionDiagnostic] = Field(default_factory=list)
+
+
+class ScenePageContinuityStatus(BaseModel):
+    """v1.16.0 -- "Character Identity Consistency for Production". One
+    Reel page's own Character Identity Continuity standing -- the
+    published `ArtworkTake` that page actually uses, and whatever
+    `identity_evaluation:` block that take carries (empty `{}` if the
+    take predates v1.16.0 or no CharacterContinuityProfile evaluated
+    it). `status` mirrors the take's own rollup
+    `ContinuityReport.status` (`"skipped"` when no take is published
+    for this page at all -- not a failure, just nothing to report)."""
+
+    page_id: str
+    scene_id: str | None = None
+    scene_name: str | None = None
+    take_id: str | None = None
+    status: str = "skipped"
+    identity_evaluation: dict = Field(default_factory=dict)
+
+
+class ReelContinuityReportResponse(BaseModel):
+    """v1.16.0's own Reel-wide continuity report: one
+    `ScenePageContinuityStatus` per resolved page, plus an overall
+    rollup `status` -- the worst status among all pages, with
+    `"failed"`/`"evaluation_error"` outranking `"needs_review"`
+    outranking `"overridden"` outranking `"passed"` outranking
+    `"skipped"` (an empty Reel, or a Reel where every page has nothing
+    to evaluate, rolls up to `"skipped"`, never treated as a
+    failure)."""
+
+    reel_id: str
+    status: str = "skipped"
+    pages: list[ScenePageContinuityStatus] = Field(default_factory=list)

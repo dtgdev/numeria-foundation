@@ -1,0 +1,13 @@
+id: NUM-REL-000728
+type: HAS_ARTWORK
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-CHR-000009
+  type: Character
+  name: Captain Chain Rule
+target:
+  id: NUM-ARTWORK-000027
+  type: Artwork
+  name: Captain Chain Rule -- Turnaround
+description: Captain Chain Rule's Captain Chain Rule -- Turnaround.

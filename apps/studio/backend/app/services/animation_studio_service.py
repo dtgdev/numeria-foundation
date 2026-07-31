@@ -33,6 +33,7 @@ from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.knowledge import CanonicalKnowledgeModel
 from numeria_forge.reel import ReelCompositionError
 from numeria_forge.reel import compile_reel as _compile_reel
+from numeria_forge.reel import resolve_reel
 from numeria_forge.reel.export import ReelExportError, export_reel_mp4
 
 from app.core import repository_root
@@ -45,6 +46,8 @@ from app.models.animation_studio import (
     AnimationPreviewResult,
     DirectionDiagnostic,
     PreviewFrame,
+    ReelContinuityReportResponse,
+    ScenePageContinuityStatus,
 )
 
 REELS_BUCKET = "reels"
@@ -230,6 +233,55 @@ def compile_reel_for_animation(reel_id: str) -> AnimationCompileResult:
         ],
         artifact_paths=artifact_paths,
     )
+
+
+def get_reel_continuity_report(reel_id: str) -> ReelContinuityReportResponse:
+    """v1.16.0 -- "Character Identity Consistency for Production".
+    Reel-wide Character Identity Continuity: resolves the Reel via the
+    exact same `resolve_reel()` `forge reel compile`/`compile_reel_for_
+    animation()` above already use (never a second, competing Book->
+    Scene walk), reads each resolved page's own published
+    `ArtworkTake.identity_evaluation` block (already written by the
+    artwork pipeline's own automatic post-generation evaluation, or by
+    `evaluate_take_identity()` -- never recomputed here), and rolls
+    every page's status up into one Reel-wide status via
+    `_CONTINUITY_STATUS_RANK`'s worst-status-wins precedence."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+
+    try:
+        resolved = resolve_reel(reel_id, model.query)
+    except ReelCompositionError as error:
+        raise AnimationStudioReelNotFoundError(str(error)) from error
+
+    pages: list[ScenePageContinuityStatus] = []
+    for resolved_page in resolved.pages:
+        page = resolved_page.page
+        scene = page.scene
+        take = page.artwork_take
+
+        identity_evaluation = (take.get("identity_evaluation") or {}) if take is not None else {}
+        page_status = str(identity_evaluation.get("status") or "skipped")
+
+        pages.append(
+            ScenePageContinuityStatus(
+                page_id=page.book_page.id,
+                scene_id=scene.id if scene is not None else None,
+                scene_name=(scene.get("name") or scene.id) if scene is not None else None,
+                take_id=take.id if take is not None else None,
+                status=page_status,
+                identity_evaluation=identity_evaluation,
+            )
+        )
+
+    overall_status = "skipped"
+    for page_status_entry in pages:
+        if _CONTINUITY_STATUS_RANK.get(page_status_entry.status, 0) > _CONTINUITY_STATUS_RANK.get(
+            overall_status, 0
+        ):
+            overall_status = page_status_entry.status
+
+    return ReelContinuityReportResponse(reel_id=reel_id, status=overall_status, pages=pages)
 
 
 def _resolve(direction_id: str):

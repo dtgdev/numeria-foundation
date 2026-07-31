@@ -1,0 +1,45 @@
+# NUM-CHARCONT-000001 -- "Numeria Storybook Character Continuity"
+# (v1.16.0 -- "Character Identity Consistency for Production"). The
+# Foundation's one active default CharacterContinuityProfile: the
+# governed policy `evaluate_take_identity()` checks every generated
+# ArtworkTake against once a Character participates in it.
+#
+# locked_traits lists the full existing Character Identity Lock Rule
+# vocabulary (`IDENTITY_DEFINING_FIELDS` +
+# `IDENTITY_DEFINING_DIVERSITY_FIELDS`, dotted `diversity_attributes.*`
+# form) -- the same reconciliation this release's own resolver
+# enforces (see numeria_forge/continuity/resolver.py's own docstring):
+# accessories/costume/forbidden traits stay outside the lock ("how a
+# Character is depicted, not who they are").
+#
+# Thresholds: with 13 locked traits, one drifted trait still passes
+# (12/13 = 0.923 >= 0.9); two drifted traits lands in needs_review
+# (11/13 = 0.846); five or more drifted traits fails (8/13 = 0.615).
+id: NUM-CHARCONT-000001
+name: Numeria Storybook Character Continuity
+type: CharacterContinuityProfile
+status: CANON
+version: 1.0.0
+slug: numeria-storybook-character-continuity
+is_default: true
+thresholds:
+  pass: 0.9
+  review: 0.7
+policy:
+  require_reference_set: false
+  block_reel_publish_on_failure: true
+  allow_manual_override: true
+locked_traits:
+- hair
+- eyes
+- face_shape
+- skin_tone
+- height
+- diversity_attributes.hair_texture
+- diversity_attributes.body_type
+- diversity_attributes.eye_shape
+- diversity_attributes.age_range
+- diversity_attributes.hair_style
+- diversity_attributes.nose_profile
+- diversity_attributes.jaw_shape
+- diversity_attributes.facial_hair

@@ -196,6 +196,47 @@ export function animationArtifactUrl(reelId: string, artifactPath: string): stri
   return `${API_BASE_URL}/api/animation-studio/reels/${reelId}/artifacts/${artifactPath}`;
 }
 
+// --------------------------------------------------------------------
+// v1.16.0 -- "Character Identity Consistency for Production". A Reel-
+// wide rollup of the per-page Character Identity Continuity results
+// this Reel's own published takes carry -- read-only, computed fresh
+// from Canon on every request (no separate persisted report).
+
+export interface ScenePageContinuityStatus {
+  page_id: string;
+  scene_id: string | null;
+  scene_name: string | null;
+  take_id: string | null;
+  status:
+    | "passed"
+    | "needs_review"
+    | "failed"
+    | "evaluation_error"
+    | "skipped"
+    | "overridden"
+    | string;
+  identity_evaluation: Record<string, unknown>;
+}
+
+export interface ReelContinuityReportResponse {
+  reel_id: string;
+  status:
+    | "passed"
+    | "needs_review"
+    | "failed"
+    | "evaluation_error"
+    | "skipped"
+    | "overridden"
+    | string;
+  pages: ScenePageContinuityStatus[];
+}
+
+export function getReelContinuityReport(reelId: string): Promise<ReelContinuityReportResponse> {
+  return request<ReelContinuityReportResponse>(
+    `/api/animation-studio/reels/${reelId}/continuity`,
+  );
+}
+
 export const CAMERA_MODES = [
   "static",
   "zoom_in",

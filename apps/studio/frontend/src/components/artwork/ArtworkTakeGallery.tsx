@@ -40,6 +40,11 @@ export interface ArtworkTakeGalleryProps {
   qualityBusy: boolean;
   onReevaluateQuality: (takeId: string) => void;
   onRequestManualReview: (takeId: string, reason: string) => void;
+  // v1.16.0 -- "Character Identity Consistency for Production".
+  identityBusy: boolean;
+  onReevaluateIdentity: (takeId: string) => void;
+  onRequestIdentityOverride: (takeId: string, characterId: string, reason: string) => void;
+  onRegenerateWithIdentityLock: (takeId: string) => void;
 }
 
 type GalleryMode = { kind: "grid" } | { kind: "preview"; takeId: string } | { kind: "compare"; takeId: string };
@@ -57,6 +62,10 @@ export default function ArtworkTakeGallery({
   qualityBusy,
   onReevaluateQuality,
   onRequestManualReview,
+  identityBusy,
+  onReevaluateIdentity,
+  onRequestIdentityOverride,
+  onRegenerateWithIdentityLock,
 }: ArtworkTakeGalleryProps) {
   const [filter, setFilter] = useState<TakeFilterKey>("all");
   const [mode, setMode] = useState<GalleryMode>({ kind: "grid" });
@@ -126,6 +135,12 @@ export default function ArtworkTakeGallery({
           qualityBusy={qualityBusy}
           onReevaluateQuality={() => onReevaluateQuality(activeTake.id)}
           onRequestManualReview={(reason) => onRequestManualReview(activeTake.id, reason)}
+          identityBusy={identityBusy}
+          onReevaluateIdentity={() => onReevaluateIdentity(activeTake.id)}
+          onRequestIdentityOverride={(characterId, reason) =>
+            onRequestIdentityOverride(activeTake.id, characterId, reason)
+          }
+          onRegenerateWithIdentityLock={() => onRegenerateWithIdentityLock(activeTake.id)}
         />
       )}
 

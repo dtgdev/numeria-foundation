@@ -455,3 +455,268 @@ def quality_profiles_command(
     for row in rows:
         default_marker = " [bold green](default)[/bold green]" if row["is_default"] else ""
         console.print(f"  [bold]{row['id']}[/bold]  {row['name']} ({row['status']}){default_marker}")
+
+
+# --------------------------------------------------------------- identity
+#
+# v1.16.0 -- "Character Identity Consistency for Production". A nested
+# `forge artwork identity` group, mirroring `forge artwork quality`'s
+# own sub-`Typer` convention exactly -- the two evaluation systems are
+# deliberately parallel, never merged:
+#
+#     forge artwork identity evaluate <take_id>    -- re-run Character
+#         Identity Continuity evaluation for one take, writing a fresh
+#         `identity_evaluation:` block. Exits non-zero when the
+#         resulting report's rollup `status` is `failed` or
+#         `evaluation_error`, so CI pipelines can gate on it directly
+#         (mirrors `forge artwork quality evaluate`'s own FAIL exit
+#         convention).
+#     forge artwork identity report <take_id>      -- print whatever
+#         `identity_evaluation:` block a take already carries (no
+#         re-evaluation).
+#     forge artwork identity override <take_id> <character_id>
+#         --reviewed-by --reason                    -- record a
+#         governed manual override for one Character's result within
+#         a take (`continuity.take.record_manual_identity_override()`)
+#         -- never rewrites the automated score, only adds an
+#         `override:` sub-block, per the spec's own "the automated
+#         score must remain unchanged" rule.
+#     forge artwork identity regenerate <take_id>   -- the "Regenerate
+#         with Identity Lock" action: a *new* take, generated from the
+#         same creative brief and the Character's own current
+#         governing identity reference, linked back to the failed
+#         take as regeneration provenance
+#         (`artwork.pipeline.regenerate_with_identity_lock()`). Not an
+#         alias for `forge artwork regenerate` -- that command reruns
+#         generation with whatever the slot's next natural resolution
+#         happens to be; this one explicitly steers back toward the
+#         governing identity reference.
+
+identity_app = typer.Typer(
+    help=(
+        "Evaluate generated ArtworkTakes for Character Identity "
+        "Continuity against a governed CharacterContinuityProfile: "
+        "structural drift across the existing Character Identity Lock "
+        "Rule's own locked-trait vocabulary (v1.16.0, \"Character "
+        "Identity Consistency for Production\")."
+    ),
+    no_args_is_help=True,
+)
+artwork_app.add_typer(identity_app, name="identity")
+
+
+def _print_identity_report(report_dict: dict) -> None:
+    status = report_dict["status"]
+    tone = {
+        "passed": "green",
+        "needs_review": "yellow",
+        "failed": "red",
+        "evaluation_error": "red",
+        "skipped": "white",
+        "overridden": "cyan",
+    }.get(status, "white")
+    console.print(
+        f"  [bold]{report_dict['take_id']}[/bold]  "
+        f"identity: [bold {tone}]{status}[/bold {tone}]  "
+        f"(profile {report_dict.get('continuity_profile_id')}, "
+        f"evaluated {report_dict.get('evaluated_at')})"
+    )
+    for character in report_dict.get("characters") or []:
+        character_status = character.get("effective_status", character.get("status"))
+        character_tone = {
+            "passed": "green",
+            "needs_review": "yellow",
+            "failed": "red",
+            "evaluation_error": "red",
+            "skipped": "white",
+            "overridden": "cyan",
+        }.get(character_status, "white")
+        score = character.get("score")
+        console.print(
+            f"    [{character_tone}]{character_status}[/{character_tone}] "
+            f"{character.get('character_name')} "
+            f"(score={score if score is not None else 'n/a'})"
+        )
+        for drift in character.get("drift") or []:
+            console.print(f"      drift: {drift.get('message')}")
+        if character.get("reason"):
+            console.print(f"      {character['reason']}")
+
+
+@identity_app.command("evaluate")
+def identity_evaluate_command(
+    take_id: str = typer.Argument(..., help="The ArtworkTake id, e.g. NUM-ARTTAKE-000001."),
+    profile: str = typer.Option(
+        None,
+        "--profile",
+        help=(
+            "An explicit CharacterContinuityProfile id to evaluate "
+            "against. Defaults to the Foundation's one unambiguous "
+            "default profile."
+        ),
+    ),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """Re-evaluate one ArtworkTake's Character Identity Continuity,
+    writing a fresh `identity_evaluation:` block. Exits non-zero when
+    the resulting report's rollup `status` is `failed` or
+    `evaluation_error` -- CI pipelines can fail a build on this exit
+    code directly, without parsing output. A rollup of `skipped`
+    (no Continuity Profile, or no Characters with a resolvable
+    identity reference) exits zero -- per the spec, this must not be
+    reported as a failed identity score."""
+
+    from numeria_forge.continuity import ArtworkIdentityEvaluationError, evaluate_take_identity
+
+    knowledge_root = _knowledge_root(path)
+
+    try:
+        report = evaluate_take_identity(
+            knowledge_root=knowledge_root,
+            take_id=take_id,
+            continuity_profile_id=profile,
+        )
+    except ArtworkIdentityEvaluationError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    report_dict = report.to_dict()
+
+    if as_json:
+        console.print_json(data=report_dict)
+    else:
+        _print_identity_report(report_dict)
+
+    if report.status in ("failed", "evaluation_error"):
+        raise typer.Exit(code=1)
+
+
+@identity_app.command("report")
+def identity_report_command(
+    take_id: str = typer.Argument(..., help="The ArtworkTake id, e.g. NUM-ARTTAKE-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """Print whatever `identity_evaluation:` block a take already
+    carries -- never re-evaluates. Use `forge artwork identity
+    evaluate` first if a take has no `identity_evaluation:` block yet
+    (generated before any Continuity Profile existed, or before
+    v1.16.0) or you want a fresh evaluation."""
+
+    from numeria_forge.domain.canon.loader import CanonLoader
+
+    knowledge_root = _knowledge_root(path)
+    canon = CanonLoader().load(knowledge_root)
+    take = canon.entities.get(take_id)
+
+    if take is None or take.type != "ArtworkTake":
+        console.print(f"[bold red]Error:[/bold red] no ArtworkTake found with id '{take_id}'")
+        raise typer.Exit(code=1)
+
+    report_dict = take.get("identity_evaluation")
+
+    if not report_dict:
+        console.print(
+            f"(no identity evaluation recorded for {take_id} -- run "
+            "`forge artwork identity evaluate` to produce one)"
+        )
+        return
+
+    if as_json:
+        console.print_json(data=report_dict)
+    else:
+        _print_identity_report(report_dict)
+
+
+@identity_app.command("override")
+def identity_override_command(
+    take_id: str = typer.Argument(..., help="The ArtworkTake id, e.g. NUM-ARTTAKE-000001."),
+    character_id: str = typer.Argument(..., help="The Character id this override applies to."),
+    reviewed_by: str = typer.Option(..., "--reviewed-by", help="Who is recording this override."),
+    reason: str = typer.Option(..., "--reason", help="Why this Character's automated result is being overridden."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """Record a governed manual override for one Character's identity
+    continuity result within a take -- never rewrites the automated
+    `status`/`score`/`drift`, only adds an `override:` sub-block
+    alongside it. That Character's `effective_status` becomes
+    `overridden` immediately; its own automated `status` is untouched
+    and remains visible."""
+
+    from numeria_forge.continuity import ArtworkIdentityEvaluationError, record_manual_identity_override
+
+    knowledge_root = _knowledge_root(path)
+
+    try:
+        override = record_manual_identity_override(
+            knowledge_root=knowledge_root,
+            take_id=take_id,
+            character_id=character_id,
+            reviewed_by=reviewed_by,
+            reason=reason,
+        )
+    except ArtworkIdentityEvaluationError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(data=override)
+        return
+
+    console.print(
+        f"[bold cyan]Override recorded[/bold cyan] for {character_id} on {take_id} "
+        f"by {reviewed_by}: {reason}"
+    )
+
+
+@identity_app.command("regenerate")
+def identity_regenerate_command(
+    take_id: str = typer.Argument(
+        ..., help="The failed/needs-review ArtworkTake id to regenerate from, e.g. NUM-ARTTAKE-000001."
+    ),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit as JSON."),
+) -> None:
+    """"Regenerate with Identity Lock" -- a distinct action from
+    `forge artwork regenerate`. Creates a brand-new ArtworkTake for
+    the same Artwork/SceneArtwork slot the given take belongs to,
+    reusing its own creative brief but re-resolving each participating
+    Character's *current* governing identity reference (rather than
+    whatever Appearance the failed take happened to be generated
+    from), and links the new take back to `take_id` as regeneration
+    provenance (`generation.regenerated_from_take_id`). The prior take
+    is never modified or deleted -- it stays in history."""
+
+    from numeria_forge.artwork import pipeline
+
+    knowledge_root = _knowledge_root(path)
+
+    try:
+        result = pipeline.regenerate_with_identity_lock(
+            knowledge_root=knowledge_root,
+            failed_take_id=take_id,
+            provider=_provider(knowledge_root),
+        )
+    except pipeline.ArtworkPipelineError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "take_id": result.take_id,
+                "regenerated_from_take_id": take_id,
+                "image_path": str(result.image_path),
+                "width": result.width,
+                "height": result.height,
+                "validation_passed": result.validation.passed,
+            }
+        )
+        return
+
+    console.print(f"[bold green]Regenerated with Identity Lock[/bold green] {result.take_id}")
+    console.print(f"  regenerated_from: {take_id}")
+    console.print(f"  image: {result.image_path}")
+    console.print(f"  dimensions: {result.width}x{result.height}px")

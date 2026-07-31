@@ -1,0 +1,14 @@
+id: NUM-ANIMDIR-000002
+name: The Adventures of Detective Derivative -- Reel -- Direction
+type: AnimationDirection
+status: CANON
+version: 1.0.0
+slug: the-adventures-of-detective-derivative-reel-direction
+reel:
+  id: NUM-REEL-000001
+camera_plan: []
+transition_plan: []
+caption: {}
+music: {}
+title_cards: {}
+export_defaults: {}

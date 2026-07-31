@@ -245,6 +245,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.scene_plan import (
         ScenePlanValidator,
     )
+    from numeria_forge.domain.canon.validation.character_continuity_profile import (
+        CharacterContinuityProfileValidator,
+    )
     from numeria_forge.domain.canon.validation.book_composition import (
         BookCompositionValidator,
         BookLayoutValidator,
@@ -651,6 +654,30 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Scene Plan",
             category="creative",
             factory=ScenePlanValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v1.16.0 -- "Character Identity Consistency for Production". Checks
+    # the semantic governance quality of `CharacterContinuityProfile`
+    # records (missing name, invalid/ambiguous default configuration,
+    # a non-numeric/out-of-range/inverted score threshold, an
+    # implausibly narrow needs_review band, a locked_traits entry
+    # outside the existing Character Identity Lock Rule's own
+    # vocabulary, a non-boolean policy flag) plus one cross-entity
+    # `ArtworkTake` provenance check (dangling
+    # `identity_evaluation.continuity_profile_id` reference) --
+    # independent of `resolve_character_continuity_profile()`'s own,
+    # stricter structural gate (see that module's own docstring for
+    # the split). Opt-in, same reasoning as every other brand-new-type
+    # validator above: promote once more than the one proof-of-concept
+    # Continuity Profile exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.continuity-profile.governance",
+            name="Character Continuity Profile",
+            category="production",
+            factory=CharacterContinuityProfileValidator,
             default_enabled=False,
         )
     )

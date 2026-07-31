@@ -1,0 +1,14 @@
+id: NUM-REL-000731
+type: USES_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCNART-000004
+  type: SceneArtwork
+  name: The First Clue of Change -- Scene Illustration
+target:
+  id: NUM-ARTTAKE-000035
+  type: ArtworkTake
+  name: The First Clue of Change -- Scene Illustration Take 000035 (attempt 2)
+description: A generated scene-illustration image take for The First Clue of Change
+  -- Scene Illustration.

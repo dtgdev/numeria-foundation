@@ -1,0 +1,14 @@
+id: NUM-REL-000732
+type: USES_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCNART-000005
+  type: SceneArtwork
+  name: Measuring the Change -- Scene Illustration
+target:
+  id: NUM-ARTTAKE-000036
+  type: ArtworkTake
+  name: Measuring the Change -- Scene Illustration Take 000036 (attempt 3)
+description: A generated scene-illustration image take for Measuring the Change --
+  Scene Illustration.

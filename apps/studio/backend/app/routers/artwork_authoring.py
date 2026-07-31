@@ -8,7 +8,11 @@ from app.models.artwork_authoring import (
     AttachAssetResponse,
     CreateArtworkRequest,
     CreativeBriefResponse,
+    EvaluateIdentityRequest,
     EvaluateQualityRequest,
+    IdentityReportResponse,
+    ManualIdentityOverrideRequest,
+    ManualIdentityOverrideResponse,
     ManualQualityReviewRequest,
     ManualQualityReviewResponse,
     GenerateArtworkResponse,
@@ -19,6 +23,7 @@ from app.models.artwork_authoring import (
     PortraitSlotRequest,
     PublishedArtwork,
     QualityReportResponse,
+    RegenerateWithIdentityLockResponse,
     RejectArtworkRequest,
     RejectTakeRequest,
     SceneIllustrationBriefResponse,
@@ -395,6 +400,86 @@ def record_take_manual_quality_review(
             request.reason,
             current_user.id if current_user is not None else None,
         )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+# v1.16.0 -- "Character Identity Consistency for Production". Field-
+# for-field the identity-evaluation sibling of the quality endpoints
+# just above -- a separate, parallel evaluation system, never merged
+# into `quality:`.
+
+
+@router.post(
+    "/artwork-takes/{take_id}/evaluate-identity",
+    response_model=IdentityReportResponse,
+)
+def evaluate_artwork_take_identity(
+    take_id: str, request: EvaluateIdentityRequest = EvaluateIdentityRequest()
+) -> IdentityReportResponse:
+    """v1.16.0 -- "Character Identity Consistency for Production".
+    Re-run Character Identity Continuity evaluation for one take on
+    demand -- the Studio's own "re-evaluate" action, mirroring
+    `evaluate_artwork_take_quality()` above for the sibling evaluation
+    system."""
+
+    try:
+        return artwork_authoring_service.evaluate_take_identity(
+            take_id, request.continuity_profile_id
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/identity-manual-override",
+    response_model=ManualIdentityOverrideResponse,
+)
+def record_take_manual_identity_override(
+    take_id: str,
+    request: ManualIdentityOverrideRequest,
+    current_user: UserSummary | None = Depends(get_current_user_optional),
+) -> ManualIdentityOverrideResponse:
+    """v1.16.0's own governed manual-override fallback: a producer
+    submits an override with a reason for one Character's identity
+    continuity result within a take. Never rewrites that Character's
+    own automated status/score/drift -- only adds an `override:`
+    sub-block alongside them."""
+
+    try:
+        return artwork_authoring_service.record_manual_identity_override(
+            take_id,
+            request.character_id,
+            request.reason,
+            current_user.id if current_user is not None else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/regenerate-with-identity-lock",
+    response_model=RegenerateWithIdentityLockResponse,
+)
+def regenerate_artwork_take_with_identity_lock(
+    take_id: str,
+) -> RegenerateWithIdentityLockResponse:
+    """v1.16.0's own "Regenerate with Identity Lock" action -- a
+    distinct action from the plain Generate/Regenerate buttons: a new
+    ArtworkTake for the same slot `take_id` belongs to, reusing its
+    own creative brief but re-resolving each participating
+    Character's *current* governing identity reference, linked back
+    to `take_id` as regeneration provenance. The prior take is never
+    modified or deleted -- it stays in history."""
+
+    try:
+        return artwork_authoring_service.regenerate_with_identity_lock(take_id)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)

@@ -168,6 +168,13 @@ export interface ArtworkTakeSummary {
   //: when no Quality Profile has evaluated this take yet -- the
   //: Studio renders "Not evaluated" rather than fabricating a status.
   quality: Partial<QualityReport>;
+  //: The take's own `identity_evaluation:` block (v1.16.0 --
+  //: "Character Identity Consistency for Production"). `{}` (no
+  //: `status` key) when no Character Identity Continuity evaluation
+  //: has run for this take yet. Always its own, separate field --
+  //: never merged into `quality` -- per the release's own "One
+  //: result must never overwrite or hide the other" rule.
+  identity_evaluation: Partial<IdentityReport>;
   generation: Record<string, unknown>;
   notes: string;
 }
@@ -384,6 +391,168 @@ export function requestManualQualityReview(
   return postJson<ManualQualityReviewResponse>(
     `/api/artwork-authoring/artwork-takes/${takeId}/quality-manual-review`,
     { reason },
+  );
+}
+
+// --------------------------------------------------------------------
+// v1.16.0 -- "Character Identity Consistency for Production". The
+// identity-evaluation sibling of the quality types/functions just
+// above -- a separate, parallel evaluation system, never merged into
+// `quality`/`QualityReport`. Mirrors `numeria_forge.continuity.model.
+// CharacterIdentityResult.to_dict()` / `ContinuityReport.to_dict()`
+// field-for-field.
+
+/** One locked trait that differs between a candidate take's own
+ * CharacterAppearance and the identity reference currently governing
+ * that Character. Mirrors `continuity.model.DriftEntry.to_dict()`. */
+export interface IdentityDriftEntry {
+  trait: string;
+  severity: "warning" | "blocking" | string;
+  message: string;
+  reference_value: string;
+  candidate_value: string;
+}
+
+/** One Character's own identity-continuity result within a take's
+ * `IdentityReport`. `effective_status` is the field Studio display
+ * should read -- `"overridden"` once a producer has recorded a
+ * manual override for this Character on this take, otherwise the
+ * same as `status`. `status` itself never changes once an override
+ * is recorded -- "the automated score must remain unchanged." */
+export interface IdentityCharacterResult {
+  character_id: string;
+  character_name: string;
+  status:
+    | "passed"
+    | "needs_review"
+    | "failed"
+    | "evaluation_error"
+    | "skipped"
+    | string;
+  effective_status:
+    | "passed"
+    | "needs_review"
+    | "failed"
+    | "evaluation_error"
+    | "skipped"
+    | "overridden"
+    | string;
+  reference_source: string | null;
+  reference_set_id: string | null;
+  reference_appearance_id: string | null;
+  reference_version: string | null;
+  candidate_appearance_id: string | null;
+  score: number | null;
+  drift: IdentityDriftEntry[];
+  reason: string;
+  //: Present only once `requestManualIdentityOverride()` has been
+  //: called for this Character on this take.
+  override: {
+    review_type: string;
+    reviewed_by: string;
+    reason: string;
+    automated_score: number | null;
+    timestamp: string;
+    continuity_profile_version: string | null;
+  } | null;
+}
+
+/** A take's own recorded `identity_evaluation:` block -- an immutable
+ * snapshot of one Character Identity Continuity evaluation against
+ * one `CharacterContinuityProfile`. Mirrors `continuity.model.
+ * ContinuityReport.to_dict()` field-for-field. Empty object (`{}`)
+ * means the take has never been evaluated. */
+export interface IdentityReport {
+  continuity_profile_id: string | null;
+  continuity_profile_version: string | null;
+  evaluator_id: string;
+  evaluator_version: string;
+  evaluated_at: string;
+  status:
+    | "passed"
+    | "needs_review"
+    | "failed"
+    | "evaluation_error"
+    | "skipped"
+    | string;
+  characters: IdentityCharacterResult[];
+  error: { code: string; message: string } | null;
+}
+
+export interface IdentityReportResponse {
+  take_id: string;
+  report: IdentityReport;
+}
+
+/** Re-run Character Identity Continuity evaluation for one take,
+ * writing a fresh `identity_evaluation:` block (v1.16.0). Mirrors
+ * `evaluateArtworkTakeQuality()`'s own resolution rules -- a
+ * `continuityProfileId` of `null`/omitted resolves the Foundation's
+ * one unambiguous default Continuity Profile. */
+export function evaluateArtworkTakeIdentity(
+  takeId: string,
+  continuityProfileId?: string | null,
+): Promise<IdentityReportResponse> {
+  return postJson<IdentityReportResponse>(
+    `/api/artwork-authoring/artwork-takes/${takeId}/evaluate-identity`,
+    { continuity_profile_id: continuityProfileId ?? null },
+  );
+}
+
+/** v1.16.0's own governed manual-override fallback -- a producer
+ * submits an override with a reason for one Character's identity
+ * continuity result within a take. Never rewrites that Character's
+ * own automated `status`/`score`/`drift`; only adds an `override:`
+ * sub-block. Mirrors `requestManualQualityReview()`'s own shape,
+ * extended with `characterId` since one take can involve more than
+ * one Character. */
+export interface ManualIdentityOverrideResponse {
+  take_id: string;
+  character_id: string;
+  override: {
+    review_type: string;
+    reviewed_by: string;
+    reason: string;
+    automated_score: number | null;
+    timestamp: string;
+    continuity_profile_version: string | null;
+  };
+}
+
+export function requestManualIdentityOverride(
+  takeId: string,
+  characterId: string,
+  reason: string,
+): Promise<ManualIdentityOverrideResponse> {
+  return postJson<ManualIdentityOverrideResponse>(
+    `/api/artwork-authoring/artwork-takes/${takeId}/identity-manual-override`,
+    { character_id: characterId, reason },
+  );
+}
+
+/** v1.16.0's own "Regenerate with Identity Lock" action -- distinct
+ * from the plain Generate/Regenerate buttons: a new ArtworkTake for
+ * the same slot `takeId` belongs to, reusing its own creative brief
+ * but re-resolving each participating Character's *current* governing
+ * identity reference, linked back to `takeId` as regeneration
+ * provenance. The prior take is never modified or deleted -- it stays
+ * in history. Mirrors `GenerateArtworkResponse`'s own shape, extended
+ * with `regenerated_from_take_id`. */
+export interface RegenerateWithIdentityLockResponse {
+  take_id: string;
+  regenerated_from_take_id: string;
+  image_path: string;
+  width: number;
+  height: number;
+  validation_passed: boolean;
+  validation_reasons: string[];
+}
+
+export function regenerateWithIdentityLock(
+  takeId: string,
+): Promise<RegenerateWithIdentityLockResponse> {
+  return postJson<RegenerateWithIdentityLockResponse>(
+    `/api/artwork-authoring/artwork-takes/${takeId}/regenerate-with-identity-lock`,
   );
 }
 

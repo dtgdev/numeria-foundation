@@ -13,6 +13,7 @@ import {
   compileReelForAnimation,
   createAnimationDirection,
   exportAnimationDirection,
+  getReelContinuityReport,
   previewAnimationDirection,
   updateAnimationDirection,
 } from "../../api/animationStudio";
@@ -21,6 +22,7 @@ import type {
   AnimationExportResult,
   AnimationPreviewResult,
   CameraPlanEntry,
+  ReelContinuityReportResponse,
   TransitionPlanEntry,
 } from "../../api/animationStudio";
 
@@ -32,6 +34,20 @@ import "./AnimationStudio.css";
 function diagnosticTone(severity: string): BadgeTone {
   if (severity === "ERROR") return "danger";
   if (severity === "WARNING") return "warning";
+  return "neutral";
+}
+
+/** v1.16.0 -- "Character Identity Consistency for Production". Reads
+ * a `ReelContinuityReportResponse`/`ScenePageContinuityStatus`
+ * `status` value -- mirrors `identityTone()` in `shared/artwork/
+ * artworkTakeProfile.ts`, duplicated locally rather than imported
+ * since Animation Studio has no other dependency on the Artwork
+ * Studio's own shared module. */
+function continuityTone(status: string): BadgeTone {
+  if (status === "passed") return "success";
+  if (status === "needs_review") return "warning";
+  if (status === "overridden") return "warning";
+  if (status === "failed" || status === "evaluation_error") return "danger";
   return "neutral";
 }
 
@@ -90,6 +106,17 @@ export default function AnimationStudio() {
   const [previewResult, setPreviewResult] = useState<AnimationPreviewResult | null>(null);
   const [exportResult, setExportResult] = useState<AnimationExportResult | null>(null);
 
+  // v1.16.0 -- "Character Identity Consistency for Production". A
+  // Reel-wide rollup of the per-page Character Identity Continuity
+  // results this Reel's own published takes carry -- fetched fresh
+  // whenever the selected Reel changes, read-only (no mutation of
+  // any take's own `identity_evaluation:` block happens here).
+  const [continuityReport, setContinuityReport] = useState<ReelContinuityReportResponse | null>(
+    null,
+  );
+  const [continuityLoading, setContinuityLoading] = useState(false);
+  const [continuityError, setContinuityError] = useState<string | null>(null);
+
   useEffect(() => {
     if (selectedDirection) {
       setDraft(selectedDirection);
@@ -104,6 +131,33 @@ export default function AnimationStudio() {
   useEffect(() => {
     setSelectedDirectionId("");
     setCompileResult(null);
+  }, [selectedReelId]);
+
+  useEffect(() => {
+    if (!selectedReelId) {
+      setContinuityReport(null);
+      return;
+    }
+    let cancelled = false;
+    setContinuityLoading(true);
+    setContinuityError(null);
+    getReelContinuityReport(selectedReelId)
+      .then((report) => {
+        if (!cancelled) setContinuityReport(report);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setContinuityError(
+            error instanceof Error ? error.message : "Failed to load continuity report.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setContinuityLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedReelId]);
 
   if (reels.length === 0) {
@@ -261,6 +315,49 @@ export default function AnimationStudio() {
       </header>
 
       {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
+
+      {/* v1.16.0 -- "Character Identity Consistency for Production".
+          A Reel-wide rollup, read-only: which pages' published takes
+          drifted from the Character identity currently governing
+          them, worst-status-wins. Never edits anything here --
+          fixing a drifted page means going back to Artwork Studio's
+          own "Regenerate with Identity Lock" action on that take. */}
+      <Card className="numeria-animation-continuity-panel">
+        <h2>Character Identity Continuity</h2>
+        {continuityLoading && <StatusMessage tone="info">Checking continuity...</StatusMessage>}
+        {continuityError && <StatusMessage tone="danger">{continuityError}</StatusMessage>}
+        {continuityReport && !continuityLoading && (
+          <>
+            <p className="numeria-animation-continuity-summary">
+              Overall:{" "}
+              <Badge tone={continuityTone(continuityReport.status)}>
+                {continuityReport.status}
+              </Badge>
+            </p>
+            {continuityReport.pages.length === 0 ? (
+              <p className="numeria-animation-continuity-empty">
+                This Reel has no resolvable pages yet.
+              </p>
+            ) : (
+              <ul className="numeria-animation-continuity-pages">
+                {continuityReport.pages
+                  .filter((page) => page.status !== "skipped")
+                  .map((page) => (
+                    <li key={page.page_id}>
+                      <Badge tone={continuityTone(page.status)}>{page.status}</Badge>
+                      {page.scene_name ?? page.scene_id ?? page.page_id}
+                    </li>
+                  ))}
+                {continuityReport.pages.every((page) => page.status === "skipped") && (
+                  <li className="numeria-animation-continuity-empty">
+                    Nothing evaluated yet for this Reel's pages.
+                  </li>
+                )}
+              </ul>
+            )}
+          </>
+        )}
+      </Card>
 
       <div className="numeria-animation-studio-layout">
         <Card className="numeria-animation-directions-panel">

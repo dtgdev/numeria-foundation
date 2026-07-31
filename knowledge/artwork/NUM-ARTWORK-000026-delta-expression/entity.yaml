@@ -1,0 +1,16 @@
+id: NUM-ARTWORK-000026
+name: Delta -- Expression
+type: Artwork
+status: CANON
+version: 1.0.0
+slug: delta-expression
+character:
+  id: NUM-CHR-000002
+category: expression
+approval_status: draft
+portrait_slot: false
+source_prompt: ''
+generation_metadata: {}
+supersedes: null
+image_path: ''
+notes: ''

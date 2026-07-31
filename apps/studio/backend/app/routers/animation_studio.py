@@ -27,6 +27,12 @@
            build/reels/{reel_id}/ directory (e.g.
            animations/{direction_id}.mp4).
 
+    GET /api/animation-studio/reels/{reel_id}/continuity
+        -- v1.16.0 -- "Character Identity Consistency for Production".
+           Reel-wide Character Identity Continuity: one status per
+           resolved page (from that page's own published ArtworkTake's
+           `identity_evaluation:` block) plus an overall rollup status.
+
 Deliberately no GET for a direction's own authored fields -- already
 fully visible client-side through the entity graph `useStudio()`
 loads once for the whole app (see `app/models/animation_studio.py`'s
@@ -44,6 +50,7 @@ from app.models.animation_studio import (
     AnimationDirectionUpdateRequest,
     AnimationExportResult,
     AnimationPreviewResult,
+    ReelContinuityReportResponse,
 )
 from app.services.animation_studio_service import (
     AnimationStudioArtifactNotFoundError,
@@ -55,6 +62,7 @@ from app.services.animation_studio_service import (
     compile_reel_for_animation,
     create_direction,
     export_direction,
+    get_reel_continuity_report,
     preview_direction,
     resolve_artifact,
     update_direction,
@@ -114,6 +122,20 @@ def export_direction_endpoint(direction_id: str) -> AnimationExportResult:
                 "diagnostics": [d.model_dump() for d in error.diagnostics],
             },
         ) from error
+
+
+@router.get("/reels/{reel_id}/continuity", response_model=ReelContinuityReportResponse)
+def get_reel_continuity_endpoint(reel_id: str) -> ReelContinuityReportResponse:
+    """v1.16.0 -- "Character Identity Consistency for Production".
+    Reel-wide Character Identity Continuity report, resolved fresh
+    from each page's own published ArtworkTake -- never a separately
+    stored/cached rollup, so it always reflects the Reel's current
+    Canon state."""
+
+    try:
+        return get_reel_continuity_report(reel_id)
+    except AnimationStudioReelNotFoundError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
 @router.get("/reels/{reel_id}/artifacts/{artifact_path:path}")

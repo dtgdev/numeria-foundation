@@ -96,6 +96,15 @@ class ArtworkTakeSummary(BaseModel):
     #: recomputed here -- see `evaluate_artwork_take_quality()` for
     #: the one action endpoint that actually re-evaluates.
     quality: dict[str, Any] = Field(default_factory=dict)
+    #: v1.16.0 -- "Character Identity Consistency for Production".
+    #: Whatever `identity_evaluation:` block this take carries
+    #: (rollup `status` + per-Character `characters[]` detail,
+    #: passed through from `ContinuityReport.to_dict()` unmodified)
+    #: -- always its own field, never merged into `quality` above, so
+    #: a Studio surface can show both independently. Empty `{}` when
+    #: no CharacterContinuityProfile existed to evaluate this take
+    #: against, or the take predates v1.16.0.
+    identity_evaluation: dict[str, Any] = Field(default_factory=dict)
     notes: str = ""
 
 
@@ -538,3 +547,65 @@ class GenerateForSceneTargetResponse(BaseModel):
     provider_id: str
     provider_version: str
     brief: SceneIllustrationBriefResponse
+
+class EvaluateIdentityRequest(BaseModel):
+    """v1.16.0 -- "Character Identity Consistency for Production". An
+    explicit CharacterContinuityProfile id to evaluate against.
+    Omitted (`None`) auto-resolves the Foundation's one unambiguous
+    default profile -- mirrors `EvaluateQualityRequest`'s own shape
+    exactly, for the sibling evaluation system."""
+
+    continuity_profile_id: str | None = None
+
+
+class IdentityReportResponse(BaseModel):
+    """The freshly computed `ContinuityReport`, as a plain dict
+    (`status`, `characters[]`, `continuity_profile_id`,
+    `evaluated_at`, ...) -- passed through from
+    `numeria_forge.continuity.ContinuityReport.to_dict()` unmodified,
+    mirroring `QualityReportResponse`'s own "Studio visualizes Canon,
+    never reinvents it" discipline."""
+
+    take_id: str
+    report: dict[str, Any] = Field(default_factory=dict)
+
+
+class ManualIdentityOverrideRequest(BaseModel):
+    """v1.16.0's own governed manual-override fallback: a producer
+    submits an override with a reason for one Character's identity
+    continuity result within a take. Never rewrites that Character's
+    own automated `status`/`score`/`drift` -- only adds an
+    `override:` sub-block alongside them, per the spec's own "the
+    automated score must remain unchanged" rule."""
+
+    character_id: str
+    reason: str
+
+
+class ManualIdentityOverrideResponse(BaseModel):
+    """The `override:` sub-block just written onto this take's own
+    `identity_evaluation.characters[]` entry for `character_id` --
+    passed through from
+    `numeria_forge.continuity.record_manual_identity_override()`
+    unmodified."""
+
+    take_id: str
+    character_id: str
+    override: dict[str, Any] = Field(default_factory=dict)
+
+
+class RegenerateWithIdentityLockResponse(BaseModel):
+    """v1.16.0's own "Regenerate with Identity Lock" action response
+    -- field-for-field the same shape as `GenerateArtworkResponse`,
+    plus `regenerated_from_take_id` linking the new take back to the
+    failed/needs-review take it was regenerated from (the same
+    provenance `generation.regenerated_from_take_id` records on the
+    new take's own Canon record)."""
+
+    take_id: str
+    regenerated_from_take_id: str
+    image_path: str
+    width: int
+    height: int
+    validation_passed: bool
+    validation_reasons: list[str] = Field(default_factory=list)

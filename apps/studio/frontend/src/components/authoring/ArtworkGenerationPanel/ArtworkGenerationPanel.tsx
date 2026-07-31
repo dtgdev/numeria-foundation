@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ARTWORK_CATEGORIES,
   approveArtworkTake,
+  evaluateArtworkTakeIdentity,
   evaluateArtworkTakeQuality,
   generateForSceneTarget,
   generateForTarget,
@@ -11,7 +12,9 @@ import {
   getSceneIllustrationBrief,
   listSceneIllustrationTargets,
   publishArtworkTake,
+  regenerateWithIdentityLock,
   rejectArtworkTake,
+  requestManualIdentityOverride,
   requestManualQualityReview,
 } from "../../../api/artwork-authoring";
 import type {
@@ -39,7 +42,8 @@ import PublishedArtworkCard from "../../artwork/PublishedArtworkCard";
 import ArtworkTakeGallery from "../../artwork/ArtworkTakeGallery";
 import PublishTakeDialog from "../../artwork/PublishTakeDialog";
 import QualityStatusPanel from "../../artwork/QualityStatusPanel";
-import { findPublishedTake } from "../../../shared/artwork/artworkTakeProfile";
+import IdentityStatusPanel from "../../artwork/IdentityStatusPanel";
+import { findPublishedTake, identityTone } from "../../../shared/artwork/artworkTakeProfile";
 
 import { Badge, Button, Card, FormField } from "../../ui";
 import type { BadgeTone } from "../../ui";
@@ -292,6 +296,9 @@ export default function ArtworkGenerationPanel() {
 
   const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
   const [qualityBusyId, setQualityBusyId] = useState<string | null>(null);
+  // v1.16.0 -- "Character Identity Consistency for Production". The
+  // identity-evaluation sibling of `qualityBusyId` just above.
+  const [identityBusyId, setIdentityBusyId] = useState<string | null>(null);
   // v1.6.6 -- surfaces `TakeActionResponse.recompiled_book_ids` (only
   // ever non-empty for a Scene Illustration publish) directly on the
   // same Publish click a producer already made -- the spec's own
@@ -960,6 +967,75 @@ export default function ArtworkGenerationPanel() {
     }
   }
 
+  // v1.16.0 -- "Character Identity Consistency for Production". The
+  // identity-evaluation sibling of `handleEvaluateQuality()` above.
+  async function handleEvaluateIdentity(takeId: string) {
+    if (!artwork) return;
+
+    setIdentityBusyId(takeId);
+
+    try {
+      await evaluateArtworkTakeIdentity(takeId);
+      await refreshArtwork(artwork.id);
+    } catch (caught) {
+      setGenerateError(
+        caught instanceof Error ? caught.message : "Failed to evaluate identity continuity.",
+      );
+    } finally {
+      setIdentityBusyId(null);
+    }
+  }
+
+  // The identity-evaluation sibling of `handleRequestManualReview()` --
+  // never rewrites the automated per-Character status/score/drift,
+  // only records an `override:` sub-block alongside them.
+  async function handleRequestIdentityOverride(
+    takeId: string,
+    characterId: string,
+    reason: string,
+  ) {
+    if (!artwork) return;
+
+    setIdentityBusyId(takeId);
+
+    try {
+      await requestManualIdentityOverride(takeId, characterId, reason);
+      await refreshArtwork(artwork.id);
+    } catch (caught) {
+      setGenerateError(
+        caught instanceof Error ? caught.message : "Failed to record identity override.",
+      );
+    } finally {
+      setIdentityBusyId(null);
+    }
+  }
+
+  // v1.16.0's own "Regenerate with Identity Lock" action -- a distinct
+  // action from the plain Regenerate button: a new ArtworkTake for the
+  // same slot, re-resolving each participating Character's *current*
+  // governing identity reference rather than reusing the failed take's
+  // own stale one. The prior take stays in history untouched.
+  async function handleRegenerateWithIdentityLock(takeId: string) {
+    if (!artwork) return;
+
+    setTakeBusyId(takeId);
+
+    try {
+      const result = await regenerateWithIdentityLock(takeId);
+      setLastTakeId(result.take_id);
+      setJustGenerated(true);
+      await refreshArtwork(artwork.id);
+    } catch (caught) {
+      setGenerateError(
+        caught instanceof Error
+          ? caught.message
+          : "Failed to regenerate with identity lock.",
+      );
+    } finally {
+      setTakeBusyId(null);
+    }
+  }
+
   const lastTake = artwork?.takes.find((take) => take.id === lastTakeId) ?? null;
 
   return (
@@ -1619,6 +1695,12 @@ export default function ArtworkGenerationPanel() {
                   Quality: {lastTake.quality.status}
                 </Badge>
               )}
+              {lastTake.identity_evaluation?.status &&
+                lastTake.identity_evaluation.status !== "skipped" && (
+                  <Badge tone={identityTone(lastTake.identity_evaluation.status)}>
+                    Identity: {lastTake.identity_evaluation.status}
+                  </Badge>
+                )}
             </div>
 
             <dl className="artwork-generation-result-meta">
@@ -1680,6 +1762,19 @@ export default function ArtworkGenerationPanel() {
             onRequestManualReview={(reason) => handleRequestManualReview(lastTake.id, reason)}
           />
 
+          {/* v1.16.0 -- "Character Identity Consistency for
+              Production". The identity-evaluation sibling of the
+              Quality panel just above -- a separate, parallel result,
+              never merged into `quality:`. */}
+          <IdentityStatusPanel
+            identity={lastTake.identity_evaluation}
+            busy={identityBusyId === lastTake.id}
+            onReevaluate={() => handleEvaluateIdentity(lastTake.id)}
+            onRequestOverride={(characterId, reason) =>
+              handleRequestIdentityOverride(lastTake.id, characterId, reason)
+            }
+          />
+
           <div className="artwork-generation-result-actions">
             <Button
               variant="secondary"
@@ -1698,6 +1793,22 @@ export default function ArtworkGenerationPanel() {
             <Button variant="secondary" onClick={handleGenerate} disabled={generating}>
               Regenerate
             </Button>
+            {/* v1.16.0's own "Regenerate with Identity Lock" action --
+                distinct from the plain Regenerate above: re-resolves
+                each participating Character's *current* governing
+                identity reference instead of reusing this take's own
+                stale one. Never offered for an already-published take
+                (regenerating from published art has its own Compare/
+                Publish flow via the Gallery). */}
+            {!lastTake.published && (
+              <Button
+                variant="secondary"
+                disabled={takeBusyId === lastTake.id}
+                onClick={() => handleRegenerateWithIdentityLock(lastTake.id)}
+              >
+                Regenerate with Identity Lock
+              </Button>
+            )}
             <Button
               disabled={
                 takeBusyId === lastTake.id ||
@@ -1806,6 +1917,12 @@ export default function ArtworkGenerationPanel() {
           qualityBusy={qualityBusyId !== null}
           onReevaluateQuality={(takeId) => handleEvaluateQuality(takeId)}
           onRequestManualReview={(takeId, reason) => handleRequestManualReview(takeId, reason)}
+          identityBusy={identityBusyId !== null}
+          onReevaluateIdentity={(takeId) => handleEvaluateIdentity(takeId)}
+          onRequestIdentityOverride={(takeId, characterId, reason) =>
+            handleRequestIdentityOverride(takeId, characterId, reason)
+          }
+          onRegenerateWithIdentityLock={(takeId) => handleRegenerateWithIdentityLock(takeId)}
         />
       )}
 

@@ -46,6 +46,11 @@ from numeria_forge.appearance import find_appearance_for_character
 from numeria_forge.artwork import pipeline as artwork_pipeline
 from numeria_forge.books import find_book_ids_for_scene
 from numeria_forge.composition import default_composition_bible_id_for_target_use
+from numeria_forge.continuity import (
+    ArtworkIdentityEvaluationError,
+    evaluate_take_identity,
+    record_manual_identity_override,
+)
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.generation.config import load_generation_config
@@ -79,9 +84,12 @@ from app.models.artwork_authoring import (
     GenerateForTargetRequest,
     GenerateForTargetResponse,
     GenerationDiagnosticOption,
+    IdentityReportResponse,
+    ManualIdentityOverrideResponse,
     PublishedArtwork,
     ManualQualityReviewResponse,
     QualityReportResponse,
+    RegenerateWithIdentityLockResponse,
     ResolvedBibleStatus,
     SceneIllustrationBriefResponse,
     SceneIllustrationOption,
@@ -315,6 +323,7 @@ class ArtworkAuthoringService:
                 validation=take.get("validation") or {},
                 generation=take.get("generation") or {},
                 quality=take.get("quality") or {},
+                identity_evaluation=take.get("identity_evaluation") or {},
                 notes=take.get("notes") or "",
             )
             for take in takes
@@ -751,6 +760,106 @@ class ArtworkAuthoringService:
 
         return ManualQualityReviewResponse(take_id=take_id, manual_review=manual_review)
 
+    # --------------------------------- v1.16.0 Character Identity Lock
+
+    def evaluate_take_identity(
+        self, take_id: str, continuity_profile_id: str | None = None
+    ) -> IdentityReportResponse:
+        """v1.16.0 -- "Character Identity Consistency for Production".
+        Re-run Character Identity Continuity evaluation for one take,
+        writing a fresh `identity_evaluation:` block -- the Studio's
+        own "re-evaluate" action, backed by the exact same
+        `evaluate_take_identity()` `forge artwork identity evaluate`
+        itself calls. Field-for-field the identity sibling of
+        `evaluate_take_quality()` above; the two evaluation systems
+        never share state."""
+
+        try:
+            report = evaluate_take_identity(
+                knowledge_root=self._knowledge_root(),
+                take_id=take_id,
+                continuity_profile_id=continuity_profile_id,
+            )
+        except ArtworkIdentityEvaluationError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return IdentityReportResponse(take_id=take_id, report=report.to_dict())
+
+    def record_manual_identity_override(
+        self, take_id: str, character_id: str, reason: str, reviewed_by: str | None
+    ) -> ManualIdentityOverrideResponse:
+        """v1.16.0's own governed manual-override fallback -- a
+        producer submits an override with a reason for one
+        Character's identity continuity result within a take. Never
+        touches that Character's own automated `status`/`score`/
+        `drift` -- only adds an `override:` sub-block alongside them,
+        so the take's own `identity_evaluation.characters[]` entry
+        still honestly reports its automated result, now with a
+        recorded human judgment (and `effective_status: "overridden"`)
+        next to it."""
+
+        try:
+            override = record_manual_identity_override(
+                knowledge_root=self._knowledge_root(),
+                take_id=take_id,
+                character_id=character_id,
+                reviewed_by=reviewed_by or "unknown",
+                reason=reason,
+            )
+        except ArtworkIdentityEvaluationError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return ManualIdentityOverrideResponse(
+            take_id=take_id, character_id=character_id, override=override
+        )
+
+    def regenerate_with_identity_lock(
+        self, take_id: str
+    ) -> RegenerateWithIdentityLockResponse:
+        """v1.16.0's own "Regenerate with Identity Lock" action --
+        distinct from the plain `generate_artwork()`/`generate_for_
+        target()` "Generate" actions above: creates a brand-new
+        ArtworkTake for the same slot `take_id` belongs to, reusing
+        its own creative brief but re-resolving each participating
+        Character's *current* governing identity reference, and links
+        the new take back to `take_id` as regeneration provenance.
+        Resolved through the exact same Generation Provider Registry
+        every other generation path in this service already uses."""
+
+        generation_config = load_generation_config(repository_root())
+        registry = default_registry()
+
+        try:
+            provider = registry.get_default(DOMAIN_ARTWORK, config=generation_config)
+        except ProviderNotFoundError as exc:
+            raise ValueError(str(exc)) from exc
+
+        self._require_ready(provider, generation_config)
+
+        try:
+            result = artwork_pipeline.regenerate_with_identity_lock(
+                knowledge_root=self._knowledge_root(),
+                failed_take_id=take_id,
+                provider=provider.legacy_artwork_provider,
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return RegenerateWithIdentityLockResponse(
+            take_id=result.take_id,
+            regenerated_from_take_id=take_id,
+            image_path=str(result.image_path.relative_to(repository_root())),
+            width=result.width,
+            height=result.height,
+            validation_passed=result.validation.passed,
+            validation_reasons=list(result.validation.reasons),
+        )
 
     # ------------------------------------- v1.6.1 Generation Experience
 

@@ -1,0 +1,13 @@
+id: NUM-REL-000734
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000027
+  type: Artwork
+  name: Captain Chain Rule -- Turnaround
+target:
+  id: NUM-ARTTAKE-000038
+  type: ArtworkTake
+  name: Captain Chain Rule -- Turnaround -- Take 000038 (attempt 2)
+description: A generated image take for Captain Chain Rule -- Turnaround.

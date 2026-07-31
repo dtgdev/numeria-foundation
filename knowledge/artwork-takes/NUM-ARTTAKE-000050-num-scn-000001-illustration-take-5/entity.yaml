@@ -1,0 +1,154 @@
+id: NUM-ARTTAKE-000050
+name: Derivative Meets Delta -- Scene Illustration Take 000050 (attempt 5)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000001-illustration-take-5
+artwork:
+  id: NUM-SCNART-000001
+approval_status: draft
+published: false
+generation:
+  provider_id: openai-artwork
+  provider_version: '1.0'
+  requested_at: '2026-07-31T01:31:11Z'
+  attempt_number: 5
+  prompt: 'Derivative Meets Delta. Derivative first encounters Delta, who challenges
+    him to notice the smallest changes in the world around him. Derivative stands
+    at the edge of the Observatory of Change, scanning the garden with visible effort;
+    Delta steps out of shadow, unhurried, and gestures for him to look again, slower
+    this time. wide storybook illustration, full scene, plain composition, Morning,
+    Gentle breeze, Curious, Hopeful. Rendered in the Storybook Illustration visual
+    style: painterly rendering, bright lighting, medium line weight, cinematic camera
+    framing, palette #4F7DFF, #FFD84D, #41C784. Composition direction: Use a medium
+    shot at eye level. Place the primary subject using rule of thirds left placement.
+    Preserve balanced negative space, with the text-safe area at upper right. Keep
+    the background moderate with light foreground layering across depth layers: foreground,
+    subject, background. Emphasize character action and preserve left to right reading
+    flow, with the horizon at middle.'
+  prompt_version: '1.3'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 5
+  prompt_checksum: 986bf9c034ecd8b6d068c868fe0b6ad62c280ab2a32c6a9861420e3fbdc5db94
+  provider_metadata:
+    provider_id: openai-artwork
+    provider_version: '1.0'
+    model: gpt-image-1
+    external_request_id: req_1e9933e23e13496d9a8d05c61e5ab263
+    requested_at: '2026-07-31T01:30:34Z'
+    seed_requested: 5
+    seed_supported: false
+    request_parameters:
+      model: gpt-image-1
+      size: 1024x1024
+      n: 1
+    revised_prompt: null
+    normalized_prompt_checksum: sha256:986bf9c034ecd8b6d068c868fe0b6ad62c280ab2a32c6a9861420e3fbdc5db94
+    output_checksum: sha256:350059037b6310def323b4c2578973b61d4378bc1bf15d194c79bc794d1a87e6
+    style_bible_id: NUM-STYLE-000001
+    style_version: '1.0'
+  style_bible_id: NUM-STYLE-000001
+  style_version: '1.0'
+  composition_bible_id: NUM-COMP-000001
+  composition_version: '1.0'
+  creative_brief:
+    character_id: null
+    scene_plan_id: null
+    style_bible_id: NUM-STYLE-000001
+    appearance_id: null
+    composition_bible_id: NUM-COMP-000001
+    reference_set_id: null
+    quality_profile_id: NUM-ARTQ-000001
+image:
+  path: image.png
+  format: png
+  width: 1024
+  height: 1024
+  file_size_bytes: 2224965
+  checksum: 350059037b6310def323b4c2578973b61d4378bc1bf15d194c79bc794d1a87e6
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000001' (Book Composition Pipeline,
+  v0.70.0).
+quality:
+  take_id: NUM-ARTTAKE-000050
+  quality_profile_id: NUM-ARTQ-000001
+  quality_profile_version: '1.0'
+  evaluator_version: '1.0'
+  evaluated_at: '2026-07-31T01:31:11Z'
+  status: PASS
+  checks:
+  - code: quality.format-not-allowed
+    label: Output Format
+    passed: true
+    blocking: true
+    severity: blocking
+    message: format 'png' is allowed (png)
+  - code: quality.width-below-minimum
+    label: Minimum Width
+    passed: true
+    blocking: true
+    severity: blocking
+    message: width 1024px meets the minimum (256px)
+  - code: quality.height-below-minimum
+    label: Minimum Height
+    passed: true
+    blocking: true
+    severity: blocking
+    message: height 1024px meets the minimum (256px)
+  - code: quality.generation-validation-failed
+    label: Generation-Time Validation
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generation-time format/dimension/file-integrity validation passed
+  - code: quality.missing-prompt-checksum
+    label: Prompt Checksum
+    passed: true
+    blocking: true
+    severity: blocking
+    message: prompt_checksum recorded (986bf9c034ec...)
+  - code: quality.missing-output-checksum
+    label: Output Checksum
+    passed: true
+    blocking: true
+    severity: blocking
+    message: output checksum recorded (350059037b63...)
+  - code: quality.missing-style-provenance
+    label: Style Bible Provenance
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generated with Style Bible 'NUM-STYLE-000001'
+  - code: quality.missing-composition-provenance
+    label: Composition Bible Provenance
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generated with Composition Bible 'NUM-COMP-000001'
+  - code: quality.missing-provider-metadata
+    label: Provider Metadata
+    passed: true
+    blocking: true
+    severity: blocking
+    message: generated by openai-artwork 1.0
+  - code: quality.missing-media
+    label: Published Media Exists
+    passed: true
+    blocking: true
+    severity: blocking
+    message: image file exists at image.png
+  - code: quality.no-external-provider-audit
+    label: External Provider Audit Trail
+    passed: true
+    blocking: false
+    severity: advisory
+    message: provider returned external audit metadata
+  error: null

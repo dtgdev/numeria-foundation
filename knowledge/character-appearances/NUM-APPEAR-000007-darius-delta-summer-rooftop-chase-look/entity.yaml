@@ -21,12 +21,17 @@ accessories:
 - Silver Delta Necklace
 - Lightweight Utility Vest
 forbidden: []
-description: Darius Delta's refreshed default look for the rooftop chase sequences -- becomes
-  his new everyday default appearance.
+description: Darius Delta's refreshed default look for the rooftop chase sequences
+  -- becomes his new everyday default appearance.
 is_default: true
 approval:
   approved_by: Dawit
   approved_at: '2026-07-30T12:14:02+00:00'
   revision: 1
-  change_summary: Refreshed default look -- approved as CANON and set as the new default (AC-12
-    'Yes' path).
+  change_summary: Refreshed default look -- approved as CANON and set as the new default
+    (AC-12 'Yes' path).
+identity_lock:
+  locked: true
+  checksum: a842f7cc298ed165027e04a69a9eec526fb9640cb546eb2ee271705735770c81
+  locked_at: '2026-07-30T12:38:43.229332+00:00'
+  locked_by_take_id: NUM-ARTTAKE-000027

@@ -7,7 +7,7 @@ slug: num-scn-000006-illustration-take-1
 artwork:
   id: NUM-SCNART-000006
 approval_status: approved
-published: true
+published: false
 generation:
   provider_id: deterministic-render
   provider_version: '1.0'

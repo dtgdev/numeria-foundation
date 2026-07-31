@@ -1,0 +1,13 @@
+id: NUM-REL-000721
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000026
+  type: Artwork
+  name: Delta -- Expression
+target:
+  id: NUM-ARTTAKE-000026
+  type: ArtworkTake
+  name: Delta -- Expression -- Take 000026 (attempt 1)
+description: A generated image take for Delta -- Expression.

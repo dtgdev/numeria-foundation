@@ -46,6 +46,7 @@ from numeria_forge.quality.diagnostics import (
     build_profile_invalid_diagnostic,
 )
 from numeria_forge.quality.evaluator import build_error_report
+from numeria_forge.quality.take import take_kind_for
 from numeria_forge.quality.resolver import (
     QualityProfileResolutionError,
     resolve_artwork_quality_profile,
@@ -77,6 +78,20 @@ from numeria_forge.scene_plan import (
     ScenePlanResolutionError,
     resolve_scene_plan,
 )
+from numeria_forge.continuity.model import (
+    CONTINUITY_EVALUATOR_VERSION,
+    CharacterIdentityResult,
+    ContinuityReport,
+    rollup_take_status,
+)
+from numeria_forge.continuity.evaluator import evaluate_character_identity
+from numeria_forge.continuity.reference import resolve_identity_reference
+from numeria_forge.continuity.resolver import (
+    ContinuityProfileResolutionError,
+    default_continuity_profile_id,
+    resolve_character_continuity_profile,
+)
+from numeria_forge.continuity.diagnostics import build_take_diagnostics
 
 TAKE_ID_PREFIX = "NUM-ARTTAKE"
 TAKE_DIRECTORY_NAME = "artwork-takes"
@@ -406,6 +421,29 @@ def _resolve_optional_quality_profile(canon: Canon):
         return None, str(error)
 
 
+def _resolve_optional_continuity_profile(canon: Canon):
+    """v1.16.0 -- "Character Identity Consistency for Production".
+    Auto-resolve the Foundation's one unambiguous default
+    `CharacterContinuityProfile` (`default_continuity_profile_id()`),
+    returning `None` if zero or more than one CANON profile has
+    `is_default: true` -- the same "quiet, backward-compatible"
+    convention `_resolve_optional_quality_profile()` already
+    established: a Foundation that hasn't authored a Continuity
+    Profile yet generates exactly as it did before this release, and
+    simply gets no `identity_evaluation:` block recorded on the take
+    (and no "CHARACTER IDENTITY -- LOCKED" prompt clause) -- never an
+    error."""
+
+    resolved_id = default_continuity_profile_id(canon)
+    if resolved_id is None:
+        return None, None
+
+    try:
+        return resolve_character_continuity_profile(resolved_id, canon=canon), None
+    except ContinuityProfileResolutionError as error:
+        return None, str(error)
+
+
 def _existing_takes_for_artwork(canon: Canon, artwork_id: str) -> tuple[CanonEntity, ...]:
     takes = []
 
@@ -498,6 +536,7 @@ def generate_take(
     composition_bible_id: str | None = None,
     reference_set_id: str | None = None,
     scene_plan_id: str | None = None,
+    regenerated_from_take_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for `artwork_id`: build a
     governed prompt from the slot's Character, synthesize an image via
@@ -533,6 +572,15 @@ def generate_take(
     scene_plan = _resolve_optional_scene_plan(canon, scene_plan_id)
     _ensure_character_appears_in_scene(knowledge_root, canon, character.id, scene_plan)
 
+    # v1.16.0 -- "Character Identity Consistency for Production". Same
+    # auto-default-only resolution `_resolve_optional_quality_profile()`
+    # already established for Quality Profiles -- resolved here (before
+    # the prompt is built) so its own `locked_traits` can be folded
+    # into the governed prompt's "CHARACTER IDENTITY -- LOCKED" clause
+    # (see `_identity_lock_clause()`), then reused again below to run
+    # this take's own automated identity evaluation.
+    continuity_profile, continuity_profile_error = _resolve_optional_continuity_profile(canon)
+
     try:
         prompt = build_portrait_prompt(
             character=character,
@@ -541,6 +589,9 @@ def generate_take(
             appearance=appearance,
             composition=composition,
             reference_set=reference_set,
+            identity_lock_traits=(
+                continuity_profile.locked_traits if continuity_profile is not None else None
+            ),
         )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
@@ -821,6 +872,73 @@ def generate_take(
         if quality_report.status == "FAIL":
             diagnostics.extend(build_check_diagnostics(quality_report))
 
+    # v1.16.0 -- "Character Identity Consistency for Production". Runs
+    # automatically, right here, the same "right after generation
+    # succeeded, before this take's own entity.yaml is ever written"
+    # placement `quality:` above already established -- always its own
+    # `identity_evaluation:` block, never merged into or overwriting
+    # `quality:` ("One result must never overwrite or hide the
+    # other," per the release's own spec). Silently absent (no
+    # `identity_evaluation:` key at all) when no unambiguous default
+    # `CharacterContinuityProfile` exists yet -- the same
+    # backward-compatible convention `quality`/`style`/`appearance`/
+    # `composition` above already established.
+    if continuity_profile_error is not None:
+        diagnostics.append(
+            f"production.character-identity-profile-invalid: {continuity_profile_error}"
+        )
+        entity_data["identity_evaluation"] = ContinuityReport(
+            take_id=take_id,
+            continuity_profile_id=default_continuity_profile_id(canon) or "",
+            continuity_profile_version="",
+            evaluator_version=CONTINUITY_EVALUATOR_VERSION,
+            evaluated_at=_utc_now_iso(),
+            status="evaluation_error",
+            characters=(),
+            error={
+                "code": "production.character-identity-profile-invalid",
+                "message": continuity_profile_error,
+            },
+        ).to_dict()
+    elif continuity_profile is not None:
+        try:
+            identity_reference = resolve_identity_reference(character.id, canon=canon)
+            identity_result = evaluate_character_identity(
+                character_id=character.id,
+                character_name=character.get("name") or character.id,
+                candidate_appearance_id=(
+                    appearance.appearance_id if appearance is not None else None
+                ),
+                reference=identity_reference,
+                profile=continuity_profile,
+                canon=canon,
+            )
+        except Exception as error:  # noqa: BLE001 -- see evaluate_character_identity's own docstring for why this must never propagate
+            identity_result = CharacterIdentityResult(
+                character_id=character.id,
+                character_name=character.get("name") or character.id,
+                status="evaluation_error",
+                candidate_appearance_id=(
+                    appearance.appearance_id if appearance is not None else None
+                ),
+                reason=str(error),
+            )
+
+        identity_report = ContinuityReport(
+            take_id=take_id,
+            continuity_profile_id=continuity_profile.continuity_profile_id,
+            continuity_profile_version=continuity_profile.version,
+            evaluator_version=CONTINUITY_EVALUATOR_VERSION,
+            evaluated_at=_utc_now_iso(),
+            status=rollup_take_status((identity_result,)),
+            characters=(identity_result,),
+            error=None,
+        )
+        entity_data["identity_evaluation"] = identity_report.to_dict()
+
+        for identity_diagnostic in build_take_diagnostics(identity_report):
+            diagnostics.append(f"{identity_diagnostic['code']}: {identity_diagnostic['message']}")
+
     # v1.6.4 -- "First Real Image". A nested `generation.creative_brief`
     # block, additive alongside the flat `style_bible_id`/`appearance_id`/
     # `composition_bible_id`/`reference_set_id`/`scene_plan_id` keys
@@ -847,6 +965,17 @@ def generate_take(
         ),
     }
 
+
+    # v1.16.0 -- "Character Identity Consistency for Production". Only
+    # present when this take was created by
+    # `regenerate_with_identity_lock()` -- the regeneration-provenance
+    # link back to the take it's retrying, per the spec's own
+    # "regeneration provenance links new attempt -> failed take"
+    # requirement. Absent for every ordinary generate/regenerate call,
+    # keeping this take's own `generation:` block exactly the shape it
+    # always was.
+    if regenerated_from_take_id:
+        entity_data["generation"]["regenerated_from_take_id"] = regenerated_from_take_id
     if diagnostics:
         entity_data["generation"]["diagnostics"] = list(diagnostics)
 
@@ -917,6 +1046,7 @@ def generate_scene_take(
     generation_params: dict | None = None,
     style_bible_id: str | None = None,
     composition_bible_id: str | None = None,
+    regenerated_from_take_id: str | None = None,
 ) -> GenerateResult:
     """Generate one new `ArtworkTake` for a `SceneArtwork` illustration
     requirement (v0.70.0 -- "Book Composition Pipeline") -- the scene-
@@ -956,6 +1086,35 @@ def generate_scene_take(
     composition = _resolve_optional_composition(
         canon, "scene_illustration", composition_bible_id
     )
+
+    # v1.16.0 -- "Character Identity Consistency for Production". Scene
+    # illustration takes have historically recorded NO per-Character
+    # Appearance provenance at all (`generation.character_id`/
+    # `appearance_id` were always `None` -- Appearance Bible
+    # governance is a per-Character concept, and a scene can involve
+    # several Characters at once, the same reason `build_scene_prompt()`
+    # never folds an `_appearance_clause()` in). This real, additive
+    # extension resolves each participating Character's *current*
+    # default Appearance (via the Scene's own `participants` list,
+    # reusing `find_appearance_for_character()` -- no new resolution
+    # logic) and records it separately as `generation.
+    # participant_appearance_ids`, so scene-level identity evaluation
+    # below has something real to compare against -- otherwise every
+    # Scene Illustration would report `skipped` for every Character,
+    # even though Reels/Books are built from these takes far more than
+    # from single-Character portraits.
+    scene_participant_ids = tuple(
+        str(participant_id).strip()
+        for participant_id in (scene.get("participants") or [])
+        if str(participant_id or "").strip()
+    )
+    participant_appearance_ids = [
+        {
+            "character_id": participant_id,
+            "appearance_id": find_appearance_for_character(participant_id, canon=canon),
+        }
+        for participant_id in scene_participant_ids
+    ]
 
     try:
         prompt = build_scene_prompt(
@@ -1075,6 +1234,21 @@ def generate_scene_take(
         entity_data["generation"]["composition_bible_id"] = composition.composition_bible_id
         entity_data["generation"]["composition_version"] = composition.version
 
+    # v1.16.0 -- "Character Identity Consistency for Production". Only
+    # recorded when this Scene actually names at least one participant
+    # -- an empty list (rather than the key's absence) would be
+    # indistinguishable from "not yet supported" for a reader; a truly
+    # participant-less Scene simply carries no `participant_
+    # appearance_ids` key at all, the same "quiet if absent" meaning
+    # every `_resolve_optional_*()`-driven field above already
+    # carries.
+    if participant_appearance_ids:
+        entity_data["generation"]["participant_appearance_ids"] = participant_appearance_ids
+
+    # v1.16.0 -- see generate_take()'s own comment on this block above;
+    # identical reasoning applies to scene-illustration takes.
+    continuity_profile, continuity_profile_error = _resolve_optional_continuity_profile(canon)
+
     # v1.4.0 -- see generate_take()'s own comment on this block above;
     # identical reasoning applies to scene-illustration takes, except
     # `take_kind="scene_illustration"` -- so an Appearance Bible
@@ -1127,6 +1301,85 @@ def generate_scene_take(
         if quality_report.status == "FAIL":
             diagnostics.extend(build_check_diagnostics(quality_report))
 
+    # v1.16.0 -- "Character Identity Consistency for Production".
+    # Mirrors generate_take()'s own single-Character identity
+    # evaluation block above, except it runs once per participating
+    # Character (`participant_appearance_ids`, resolved above) and
+    # rolls every result up into one take-level `ContinuityReport` --
+    # "a single scene may include multiple characters. Each character
+    # receives its own result," per the spec's own wording. Silently
+    # absent when either no unambiguous default `CharacterContinuityProfile`
+    # exists, or this Scene names zero participants at all (the
+    # take-level rollup of zero results is `skipped`, "not applicable"
+    # rather than a fabricated pass -- see `rollup_take_status()`'s
+    # own docstring).
+    if continuity_profile_error is not None:
+        diagnostics.append(
+            f"production.character-identity-profile-invalid: {continuity_profile_error}"
+        )
+        entity_data["identity_evaluation"] = ContinuityReport(
+            take_id=take_id,
+            continuity_profile_id=default_continuity_profile_id(canon) or "",
+            continuity_profile_version="",
+            evaluator_version=CONTINUITY_EVALUATOR_VERSION,
+            evaluated_at=_utc_now_iso(),
+            status="evaluation_error",
+            characters=(),
+            error={
+                "code": "production.character-identity-profile-invalid",
+                "message": continuity_profile_error,
+            },
+        ).to_dict()
+    elif continuity_profile is not None:
+        scene_identity_results: list[CharacterIdentityResult] = []
+        for participant in participant_appearance_ids:
+            participant_character_id = participant["character_id"]
+            participant_character = canon.entities.get(participant_character_id)
+            participant_character_name = (
+                participant_character.get("name")
+                if participant_character is not None
+                else participant_character_id
+            ) or participant_character_id
+            try:
+                participant_reference = resolve_identity_reference(
+                    participant_character_id, canon=canon
+                )
+                scene_identity_results.append(
+                    evaluate_character_identity(
+                        character_id=participant_character_id,
+                        character_name=participant_character_name,
+                        candidate_appearance_id=participant["appearance_id"],
+                        reference=participant_reference,
+                        profile=continuity_profile,
+                        canon=canon,
+                    )
+                )
+            except Exception as error:  # noqa: BLE001 -- see evaluate_character_identity's own docstring for why this must never propagate
+                scene_identity_results.append(
+                    CharacterIdentityResult(
+                        character_id=participant_character_id,
+                        character_name=participant_character_name,
+                        status="evaluation_error",
+                        candidate_appearance_id=participant["appearance_id"],
+                        reason=str(error),
+                    )
+                )
+
+        scene_identity_report = ContinuityReport(
+            take_id=take_id,
+            continuity_profile_id=continuity_profile.continuity_profile_id,
+            continuity_profile_version=continuity_profile.version,
+            evaluator_version=CONTINUITY_EVALUATOR_VERSION,
+            evaluated_at=_utc_now_iso(),
+            status=rollup_take_status(tuple(scene_identity_results)),
+            characters=tuple(scene_identity_results),
+            error=None,
+        )
+        entity_data["identity_evaluation"] = scene_identity_report.to_dict()
+
+        for identity_diagnostic in build_take_diagnostics(scene_identity_report):
+            diagnostics.append(f"{identity_diagnostic['code']}: {identity_diagnostic['message']}")
+
     # v1.6.4 -- see generate_take()'s own comment on this block above;
     # a scene-illustration take has no single Character (`character_id`
     # is always `None` here) and never accepts a `reference_set_id`/
@@ -1147,6 +1400,17 @@ def generate_scene_take(
         ),
     }
 
+
+    # v1.16.0 -- "Character Identity Consistency for Production". Only
+    # present when this take was created by
+    # `regenerate_with_identity_lock()` -- the regeneration-provenance
+    # link back to the take it's retrying, per the spec's own
+    # "regeneration provenance links new attempt -> failed take"
+    # requirement. Absent for every ordinary generate/regenerate call,
+    # keeping this take's own `generation:` block exactly the shape it
+    # always was.
+    if regenerated_from_take_id:
+        entity_data["generation"]["regenerated_from_take_id"] = regenerated_from_take_id
     if diagnostics:
         entity_data["generation"]["diagnostics"] = list(diagnostics)
 
@@ -1179,6 +1443,98 @@ def generate_scene_take(
         width=generated.width,
         height=generated.height,
         diagnostics=tuple(diagnostics),
+    )
+
+
+def regenerate_with_identity_lock(
+    *,
+    knowledge_root: Path,
+    failed_take_id: str,
+    provider: ArtworkProvider,
+    generation_params: dict | None = None,
+) -> GenerateResult:
+    """v1.16.0 -- "Character Identity Consistency for Production"'s own
+    "Regenerate with Identity Lock" action -- a specific, named
+    operation distinct from `generate_take()`/`generate_scene_take()`'s
+    own generic "call again to retry" convention (what `forge artwork
+    regenerate` already does), reserved for the case a producer has
+    just seen a `FAILED`/`NEEDS_REVIEW` Character Identity Continuity
+    result and wants a new attempt that's actively steered back toward
+    the Character's own governing identity, not merely a fresh roll of
+    the same dice.
+
+    Reuses the same scene/creative brief the failed take itself
+    recorded (`generation.creative_brief`, or `scene`/`composition`
+    for a scene-illustration take, resolved via
+    `numeria_forge.quality.take_kind_for()` -- the same take-kind
+    classifier the Quality package already established, reused rather
+    than re-derived) -- never a different Artwork/SceneArtwork slot,
+    never a different Style/Composition Bible. "Strengthens" the
+    identity-lock instructions not through different prompt wording,
+    but by forcing the *current, governing* identity reference (via
+    `continuity.reference.resolve_identity_reference()`) rather than
+    whatever Appearance the failed take happened to be generated from
+    -- for a portrait take, this becomes an explicit `appearance_id`
+    override passed straight through to `generate_take()`, so the new
+    attempt is generated from, and its own prompt's own "CHARACTER
+    IDENTITY -- LOCKED" clause describes, the Character's own
+    currently-governing Appearance Bible, even if the failed take
+    drifted from it.
+
+    "Preserve the failed take in history" is automatic: neither
+    `generate_take()` nor `generate_scene_take()` ever overwrites or
+    deletes a prior take -- this call simply creates one more.
+    "Link the new attempt to the failed take as regeneration
+    provenance" is the `regenerated_from_take_id` parameter both
+    functions now accept, threaded straight through here."""
+
+    canon = _load_canon(knowledge_root)
+    failed_take = canon.entities.get(failed_take_id)
+
+    if failed_take is None or failed_take.type != "ArtworkTake":
+        raise ArtworkPipelineError(f"no ArtworkTake found with id '{failed_take_id}'")
+
+    slot_id = (failed_take.get("artwork") or {}).get("id")
+    if not slot_id:
+        raise ArtworkPipelineError(
+            f"ArtworkTake '{failed_take_id}' has no resolvable Artwork/"
+            "SceneArtwork slot to regenerate against"
+        )
+
+    take_kind = take_kind_for(canon, failed_take)
+    generation = failed_take.get("generation") or {}
+
+    if take_kind == "portrait":
+        creative_brief = generation.get("creative_brief") or {}
+        character_id = creative_brief.get("character_id")
+
+        governing_appearance_id = None
+        if character_id:
+            governing_reference = resolve_identity_reference(str(character_id), canon=canon)
+            if governing_reference is not None:
+                governing_appearance_id = governing_reference.appearance_id
+
+        return generate_take(
+            knowledge_root=knowledge_root,
+            artwork_id=slot_id,
+            provider=provider,
+            generation_params=generation_params,
+            style_bible_id=creative_brief.get("style_bible_id"),
+            appearance_id=governing_appearance_id or creative_brief.get("appearance_id"),
+            composition_bible_id=creative_brief.get("composition_bible_id"),
+            reference_set_id=creative_brief.get("reference_set_id"),
+            scene_plan_id=creative_brief.get("scene_plan_id"),
+            regenerated_from_take_id=failed_take_id,
+        )
+
+    return generate_scene_take(
+        knowledge_root=knowledge_root,
+        scene_artwork_id=slot_id,
+        provider=provider,
+        generation_params=generation_params,
+        style_bible_id=generation.get("style_bible_id"),
+        composition_bible_id=generation.get("composition_bible_id"),
+        regenerated_from_take_id=failed_take_id,
     )
 
 

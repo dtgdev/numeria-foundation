@@ -1,0 +1,15 @@
+id: NUM-REL-000715
+type: HAS_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-ARTWORK-000002
+  type: Artwork
+  name: Detective Derivative -- Expression (Determined, draft)
+target:
+  id: NUM-ARTTAKE-000021
+  type: ArtworkTake
+  name: Detective Derivative -- Expression (Determined, draft) -- Take 000021 (attempt
+    1)
+description: A generated image take for Detective Derivative -- Expression (Determined,
+  draft).

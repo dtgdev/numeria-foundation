@@ -137,3 +137,26 @@ quality:
     blocking: false
     message: provider did not return any external audit metadata (expected for a placeholder/deterministic
       provider)
+identity_evaluation:
+  continuity_profile_id: NUM-CHARCONT-000001
+  continuity_profile_version: '1.0'
+  evaluator_id: local-character-continuity
+  evaluator_version: '1.0'
+  evaluated_at: '2026-07-31T02:42:05Z'
+  status: passed
+  characters:
+  - character_id: NUM-CHR-000001
+    character_name: Detective Derivative
+    status: passed
+    effective_status: passed
+    reference_source: reference_set
+    reference_set_id: NUM-CHARREF-000001
+    reference_appearance_id: NUM-APPEAR-000001
+    reference_version: null
+    candidate_appearance_id: NUM-APPEAR-000001
+    score: 1.0
+    drift: []
+    reason: Generated from the same Appearance Bible that currently governs this Character's
+      identity.
+    override: null
+  error: null

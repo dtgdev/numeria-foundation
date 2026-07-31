@@ -39,6 +39,29 @@ export function qualityTone(status: string | undefined): BadgeTone {
   return "neutral";
 }
 
+/** v1.16.0 -- "Character Identity Consistency for Production". Reads
+ * a take-level (or per-Character) `IdentityReport`/`IdentityCharacterResult`
+ * `status`/`effective_status` value, never the sibling `quality.status`
+ * -- the two evaluation systems never share a badge vocabulary. */
+export function identityTone(status: string | undefined): BadgeTone {
+  if (status === "passed") return "success";
+  if (status === "needs_review") return "warning";
+  if (status === "failed") return "danger";
+  if (status === "evaluation_error") return "danger";
+  if (status === "overridden") return "warning";
+  return "neutral";
+}
+
+export function identityLabel(status: string | undefined): string {
+  if (status === "passed") return "Identity: Passed";
+  if (status === "needs_review") return "Identity: Needs Review";
+  if (status === "failed") return "Identity: Failed";
+  if (status === "evaluation_error") return "Identity: Evaluation Error";
+  if (status === "overridden") return "Identity: Overridden";
+  if (status === "skipped") return "Identity: Skipped";
+  return status ? `Identity: ${status}` : "Identity";
+}
+
 export type TakeFilterKey = "all" | "published" | "approved" | "draft" | "rejected";
 
 export const TAKE_FILTERS: { key: TakeFilterKey; label: string }[] = [
