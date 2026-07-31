@@ -29,6 +29,13 @@ from numeria_forge.commands._workspace_shared import (
     slugify,
     write_entity,
 )
+from numeria_forge.continuity.model import (
+    EVALUATION_ERROR,
+    FAILED,
+    NEEDS_REVIEW,
+    PASSED,
+    SKIPPED,
+)
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.knowledge import CanonicalKnowledgeModel
 from numeria_forge.reel import ReelCompositionError
@@ -51,6 +58,28 @@ from app.models.animation_studio import (
 )
 
 REELS_BUCKET = "reels"
+
+# v1.17.3 -- this rollup was documented (see `get_reel_continuity_
+# report()`'s own docstring, "rolls every page's status up into one
+# Reel-wide status via `_CONTINUITY_STATUS_RANK`'s worst-first-wins
+# precedence") but the dict it names was never actually defined --
+# every real call crashed with `NameError: name
+# '_CONTINUITY_STATUS_RANK' is not defined` the moment a Reel with any
+# resolved pages was evaluated. Mirrors `continuity.model._ROLLUP_
+# PRECEDENCE`'s own worst-first ordering at the next layer up (page ->
+# Reel, rather than Character -> take) -- higher value is more severe;
+# `SKIPPED` is the lowest/default rank so a Reel with only skipped
+# pages stays `skipped`, never fabricated into a pass. Built from the
+# same string constants `continuity.model` already owns, not
+# re-hardcoded, so the two rollups can never silently drift apart on
+# spelling.
+_CONTINUITY_STATUS_RANK: dict[str, int] = {
+    SKIPPED: 0,
+    PASSED: 1,
+    NEEDS_REVIEW: 2,
+    FAILED: 3,
+    EVALUATION_ERROR: 4,
+}
 
 
 class AnimationStudioReelNotFoundError(LookupError):
