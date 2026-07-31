@@ -61,7 +61,6 @@
   border-color: var(--numeria-canon-blue);
 }
 
-.numeria-animation-create-row,
 .numeria-animation-compile-row {
   display: flex;
   flex-wrap: wrap;
@@ -71,19 +70,30 @@
 }
 
 /* v1.18.1 -- this plain <input> had no explicit box styling of its
-   own, so it rendered at the browser's tiny native default size
-   (clipping its own placeholder text down to "New directio...") and
-   sat pressed up against the "+ New Direction" Button with no real
-   breathing room -- reported as the two controls "overlapping."
-   flex-basis:0 (rather than the previous bare flex:1, whose
-   flex-basis:auto let the native intrinsic width win before growth
-   kicked in) plus real border/padding/radius fixes both the sizing
-   and the missing visual affordance in one pass; flex-wrap above
-   lets the row drop to two lines rather than ever compress this far
-   again on a narrower card. */
+   own (no border, padding, or radius), so it rendered at the
+   browser's tiny native default size and sat pressed up against the
+   "+ New Direction" Button with no real breathing room -- reported
+   as the two controls "overlapping."
+   v1.18.2 -- the v1.18.1 fix (a wrapping flex row) was still wrong:
+   this Directions rail is a genuinely narrow column
+   (`.numeria-animation-studio-layout`'s own `minmax(220px, 0.8fr)`
+   first track), and the input's realistic minimum width plus the
+   Button's own natural width don't fit on one line at that column
+   width -- the flex-wrap fallback fired on effectively every real
+   render, producing an *unstyled-looking* line break rather than an
+   intentional one. Stacking the input above the Button outright --
+   a plain "full-width field, button below" shape -- reads as
+   designed at every column width instead of as an accidental wrap. */
+.numeria-animation-create-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-3);
+}
+
 .numeria-animation-create-row input {
-  flex: 1 1 0;
-  min-width: 160px;
+  width: 100%;
   box-sizing: border-box;
   padding: var(--numeria-space-2) var(--numeria-space-3);
   border: 1px solid var(--numeria-border);
@@ -93,7 +103,7 @@
 }
 
 .numeria-animation-create-row button {
-  flex: 0 0 auto;
+  align-self: flex-start;
 }
 
 .numeria-animation-inspector {
@@ -402,6 +412,8 @@
 }
 
 .numeria-animation-direction-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
