@@ -140,6 +140,17 @@ export default function AnimationStudio() {
   const [compileResult, setCompileResult] = useState<AnimationCompileResult | null>(null);
   const [previewResult, setPreviewResult] = useState<AnimationPreviewResult | null>(null);
   const [exportResult, setExportResult] = useState<AnimationExportResult | null>(null);
+  // v1.18.3 -- `exportResult.output_path` is deterministic
+  // ("animations/{directionId}.mp4"), so re-exporting the same
+  // Direction writes to the exact same URL every time. A bare
+  // `<video src={url}>` never notices that: React sees an unchanged
+  // `src` string and never re-fetches, so the element keeps showing
+  // whatever bytes it loaded from the *previous* export even though
+  // the file on disk has since been overwritten -- "stale image
+  // while it's playing." This counter changes on every successful
+  // export and is threaded into both a cache-busting query string and
+  // the video element's own `key`, forcing a real reload each time.
+  const [exportVersion, setExportVersion] = useState(0);
 
   // v1.16.0 -- "Character Identity Consistency for Production". A
   // Reel-wide rollup of the per-page Character Identity Continuity
@@ -327,6 +338,7 @@ export default function AnimationStudio() {
     try {
       const result = await exportAnimationDirection(selectedDirection.id);
       setExportResult(result);
+      setExportVersion((version) => version + 1);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Export failed.");
     } finally {
@@ -1120,8 +1132,9 @@ export default function AnimationStudio() {
                     {(exportResult.file_size_bytes / 1_000_000).toFixed(1)} MB
                   </StatusMessage>
                   <video
+                    key={`${exportResult.output_path}-${exportVersion}`}
                     controls
-                    src={animationArtifactUrl(exportResult.reel_id, exportResult.output_path)}
+                    src={`${animationArtifactUrl(exportResult.reel_id, exportResult.output_path)}?v=${exportVersion}`}
                   />
                 </div>
               )}
