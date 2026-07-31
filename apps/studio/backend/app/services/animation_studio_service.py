@@ -370,9 +370,45 @@ def preview_direction(direction_id: str) -> AnimationPreviewResult:
 
 
 def export_direction(direction_id: str) -> AnimationExportResult:
-    """Export -> Resolve Reel -> Resolve Direction -> Render MP4. The
-    same `export_reel_mp4()` the CLI's `forge animation export` calls
-    -- this service never builds an ffmpeg command itself."""
+    """Export -> Recompile Reel -> Resolve Direction -> Render MP4.
+    The same `export_reel_mp4()` the CLI's `forge animation export`
+    calls -- this service never builds an ffmpeg command itself.
+
+    v1.18.4 -- always recompiles the Reel immediately before
+    resolving/rendering. `_resolve()` -> `resolve_animation()` only
+    ever *reads* whatever `manifest.json`/`assets/` a Reel's *last*
+    "Compile Reel" click left on disk; `reel.pipeline.compile_reel()`
+    COPIES each frame's currently-published Artwork/Voice bytes into
+    `assets/` at compile time, so that snapshot silently goes stale
+    the moment a producer publishes new Artwork afterward without
+    remembering to recompile. Exporting against a stale snapshot
+    rendered a video whose frames didn't match what the Studio's own
+    live-resolved Storyboard/Frame Preview panels were already
+    showing -- "export MP4 does not show the updated images." A
+    recompile is a byte-copy plus a JSON write, not a video encode --
+    unconditionally paying that small, deterministic cost here
+    guarantees every export reflects current Canon, matching the
+    "Export -> Resolve Reel -> ..." step the module's own docstring
+    already promises (a resolve that only reads whatever happens to
+    be on disk was never actually resolving the Reel fresh)."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+    direction = model.query.get(direction_id)
+    if direction is None or direction.type != "AnimationDirection":
+        raise AnimationStudioDirectionNotFoundError(
+            f"no AnimationDirection found with id '{direction_id}'"
+        )
+    reel_pointer = direction.get("reel") or {}
+    reel_id = reel_pointer.get("id") if isinstance(reel_pointer, dict) else None
+    if not reel_id:
+        raise AnimationStudioDirectionNotFoundError(
+            f"AnimationDirection '{direction_id}' has no 'reel' pointer"
+        )
+
+    try:
+        _compile_reel(query=model.query, reel_id=reel_id, output_root=_reels_root())
+    except ReelCompositionError as error:
+        raise AnimationStudioReelNotFoundError(str(error)) from error
 
     _, resolved = _resolve(direction_id)
 
