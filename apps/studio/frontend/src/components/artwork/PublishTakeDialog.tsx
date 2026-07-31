@@ -14,6 +14,20 @@ import "./PublishTakeDialog.css";
  * for Character Artwork publishes, which have no Book/Reel/Animation
  * consumers in the same sense -- the dialog falls back to a simpler
  * one-line message naming the Target instead. */
+
+/** v1.15.0 -- "Creative Interaction & Gallery Experience". Review
+ * item 12, verbatim: "after clicking Publish, show visually 'This
+ * update affects: Book Page 1 / Animation Scene 1 / Reel Scene 1.'"
+ * The standing "Publishing Impact" card (v1.11.0) already shows this
+ * on the panel itself with a 📚/🎞️/🎬 icon scheme -- this reuses the
+ * exact same icons here, in the one place a producer is actually
+ * about to commit to the change. */
+function consumerIcon(label: string): string {
+  if (label === "Book") return "\u{1F4DA}";
+  if (label === "Story Reel") return "\u{1F39E}\uFE0F";
+  if (label === "Animation") return "\u{1F3AC}";
+  return "\u2022";
+}
 export interface PublishTakeDialogProps {
   open: boolean;
   onClose: () => void;
@@ -71,14 +85,22 @@ export default function PublishTakeDialog({
       )}
 
       {consumers.length > 0 && (
-        <ul className="publish-take-dialog-impact">
-          {consumers.map((consumer) => (
-            <li key={consumer.label}>
-              {consumer.label}
-              {consumer.name ? ` — ${consumer.name}` : ""}
-            </li>
-          ))}
-        </ul>
+        <div className="publish-take-dialog-impact-block">
+          <p className="publish-take-dialog-impact-heading">This update affects:</p>
+          <ul className="publish-take-dialog-impact">
+            {consumers.map((consumer) => (
+              <li key={consumer.label} className="publish-take-dialog-impact-row">
+                <span className="publish-take-dialog-impact-icon" aria-hidden="true">
+                  {consumerIcon(consumer.label)}
+                </span>
+                <span>
+                  <strong>{consumer.label}</strong>
+                  {consumer.name ? ` — ${consumer.name}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {!impact && replacingTakeShortId && (

@@ -1,7 +1,16 @@
+import { useState } from "react";
+
 import type { ArtworkDetail } from "../../api/artwork-authoring";
 import { mediaUrl } from "../../api/media";
 import { Badge, Button, Card } from "../ui";
-import { attemptNumber, findPublishedTake, statusLabel, statusTone } from "../../shared/artwork/artworkTakeProfile";
+import {
+  attemptNumber,
+  findPublishedTake,
+  heroStatusLabel,
+  heroStatusTone,
+} from "../../shared/artwork/artworkTakeProfile";
+import VersionHistoryDots from "./VersionHistoryDots";
+import Lightbox from "./Lightbox";
 
 import "./PublishedArtworkCard.css";
 
@@ -34,11 +43,27 @@ export default function PublishedArtworkCard({
   generating,
 }: PublishedArtworkCardProps) {
   const takes = artwork?.takes ?? [];
+  const [lightboxTakeId, setLightboxTakeId] = useState<string | null>(null);
 
   if (takes.length === 0) {
     return (
       <Card title="Current Published Illustration" className="published-artwork-card">
+        {/* v1.15.0 -- "Creative Interaction & Gallery Experience".
+            "Page 2 currently shows a very large blank box before the
+            artwork appears... use an illustration placeholder." A
+            small decorative frame-and-mountains glyph rather than
+            just silence, so the empty state reads as "nothing here
+            yet" instead of "something's broken." */}
         <div className="published-artwork-empty">
+          <svg
+            className="published-artwork-empty-illustration"
+            viewBox="0 0 120 90"
+            aria-hidden="true"
+          >
+            <rect x="4" y="4" width="112" height="82" rx="10" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray="6 6" />
+            <circle cx="38" cy="30" r="9" fill="currentColor" opacity="0.35" />
+            <path d="M10 74 L42 46 L64 64 L82 40 L110 74 Z" fill="currentColor" opacity="0.25" />
+          </svg>
           <p>No illustration generated yet.</p>
           <Button onClick={onGenerateNew} disabled={generating}>
             {generating ? "Generating..." : "Generate First Illustration"}
@@ -54,31 +79,54 @@ export default function PublishedArtworkCard({
 
   return (
     <Card title="Current Published Illustration" className="published-artwork-card">
-      <button
-        type="button"
-        className="published-artwork-image-button"
-        onClick={onViewTakes}
-        aria-label={`View all takes for ${targetName}`}
-      >
-        <img
-          className="published-artwork-image"
-          src={mediaUrl("artwork-take", current.id)}
-          alt={current.name}
-        />
-        <span className="published-artwork-hover">Click to view takes</span>
-      </button>
+      {/* v1.15.0 -- "Creative Interaction & Gallery Experience". The
+          review's own framing: "The image should dominate the page...
+          the page should feel like Lightroom, Figma, or Midjourney."
+          Click opens the take gallery (unchanged v1.14.2 behavior);
+          double-click jumps straight to the full-screen Lightbox --
+          the hover overlay now names both. A large, color-coded
+          status badge sits directly over the image's corner instead
+          of only below it, so the take's actual lifecycle state
+          (Published / Approved / Generated / Rejected) reads before a
+          producer's eye even reaches the caption. */}
+      <div className="published-artwork-image-frame">
+        <button
+          type="button"
+          className="published-artwork-image-button"
+          onClick={onViewTakes}
+          onDoubleClick={(event) => {
+            event.preventDefault();
+            setLightboxTakeId(current.id);
+          }}
+          aria-label={`View all takes for ${targetName}`}
+        >
+          <img
+            className="published-artwork-image"
+            src={mediaUrl("artwork-take", current.id)}
+            alt={current.name}
+          />
+          <span className="published-artwork-hover">
+            <span aria-hidden="true">🔍</span> View Gallery &middot; Double-click for full screen
+          </span>
+        </button>
+
+        <span className="published-artwork-corner-badge">
+          <Badge tone={heroStatusTone(current)}>{heroStatusLabel(current)}</Badge>
+        </span>
+      </div>
 
       <div className="published-artwork-summary">
         <p className="published-artwork-take-id">
           Take {current.id.split("-").pop()}
           {attempt !== null && ` · Attempt ${attempt}`}
         </p>
-        <div className="published-artwork-badges">
-          <Badge tone={statusTone(current.approval_status)}>
-            {statusLabel(current.approval_status)}
-          </Badge>
-          {current.published && <Badge tone="success">★ Published</Badge>}
-        </div>
+
+        <VersionHistoryDots
+          takes={takes}
+          activeTakeId={current.id}
+          onSelect={(takeId) => setLightboxTakeId(takeId)}
+        />
+
         <p className="published-artwork-target-name">{targetName}</p>
       </div>
 
@@ -96,6 +144,15 @@ export default function PublishedArtworkCard({
           {generating ? "Generating..." : "Generate New Version"}
         </Button>
       </div>
+
+      <Lightbox
+        open={lightboxTakeId !== null}
+        takes={takes}
+        activeTakeId={lightboxTakeId ?? current.id}
+        targetName={targetName}
+        onSelect={setLightboxTakeId}
+        onClose={() => setLightboxTakeId(null)}
+      />
     </Card>
   );
 }

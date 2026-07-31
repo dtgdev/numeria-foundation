@@ -141,6 +141,21 @@ function CanonRow({
   );
 }
 
+/** v1.15.0 -- "Creative Interaction & Gallery Experience". Review
+ * item 7, verbatim: "The Creative Brief should be richer -- a
+ * scannable descriptor sentence instead of a raw field table." The
+ * row-by-row `CanonRow` checklist (v1.6.2) still renders underneath,
+ * unchanged -- this is a summary *above* it, not a replacement, built
+ * from the exact same resolved names rather than a second resolution
+ * pass. Only ever includes governed inputs that actually resolved;
+ * an unresolved input is silently omitted here (its own `CanonRow`
+ * below already says so explicitly). */
+function briefDescriptor(statuses: Array<ResolvedBibleStatus | undefined>): string[] {
+  return statuses
+    .filter((status): status is ResolvedBibleStatus => Boolean(status?.resolved && status.name))
+    .map((status) => status.name as string);
+}
+
 type ReadinessTone = "ok" | "warn" | "block";
 
 interface ReadinessRow {
@@ -266,6 +281,14 @@ export default function ArtworkGenerationPanel() {
   // older Attempt via History's "View" -- the celebration belongs to
   // the click that produced it, not to every later look at the take.
   const [justGenerated, setJustGenerated] = useState(false);
+
+  // v1.15.0 -- "Creative Interaction & Gallery Experience". "The
+  // readiness section is informative... but creators don't think this
+  // way. Summarize: Ready / N of M requirements satisfied / Missing:
+  // .../ Open Missing Items." Collapsed by default; a producer who
+  // wants the raw checklist (still exactly what v1.6.2 built) opens
+  // it deliberately instead of reading past it every single time.
+  const [readinessExpanded, setReadinessExpanded] = useState(false);
 
   const [takeBusyId, setTakeBusyId] = useState<string | null>(null);
   const [qualityBusyId, setQualityBusyId] = useState<string | null>(null);
@@ -769,11 +792,21 @@ export default function ArtworkGenerationPanel() {
     const warned = rows.some((row) => row.tone === "warn");
     const overall: ReadinessTone = blocked ? "block" : warned ? "warn" : "ok";
 
+    // v1.15.0 -- "Creative Interaction & Gallery Experience". The
+    // review's own mockup: "Ready: 3 of 6 requirements satisfied /
+    // Missing: Appearance, Reference Set, Scene Link." `okCount`/
+    // `missingRows` are pure derivations of the same `rows` array
+    // above -- no new readiness logic, just a summarized read of it.
+    const okCount = rows.filter((row) => row.tone === "ok").length;
+    const missingRows = rows.filter((row) => row.tone !== "ok");
+
     return {
       rows,
       overall,
       resolvedCount,
       resolvedTotal: bibleFields.length,
+      okCount,
+      missingRows,
     };
   }, [mode, characterId, sceneArtworkId, providerId, selectedProvider, brief, sceneBrief, scenePlanId]);
 
@@ -1293,18 +1326,44 @@ export default function ArtworkGenerationPanel() {
             {briefError && <p className="artwork-generation-error">{briefError}</p>}
 
             {brief && !briefLoading && (
-              <div className="artwork-generation-canon-list">
-                <CanonRow
-                  label="Appearance"
-                  status={brief.appearance}
-                  onOpenAppearanceBible={handleOpenAppearanceBible}
-                />
-                <CanonRow label="Style" status={brief.style} />
-                <CanonRow label="Composition" status={brief.composition} />
-                <CanonRow label="Reference Set" status={brief.reference_set} />
-                <CanonRow label="Quality Profile" status={brief.quality_profile} />
-                {scenePlanId && <CanonRow label="Scene" status={brief.scene_plan} />}
-              </div>
+              <>
+                {briefDescriptor([
+                  brief.appearance,
+                  brief.style,
+                  brief.composition,
+                  brief.reference_set,
+                  scenePlanId ? brief.scene_plan : undefined,
+                ]).length > 0 && (
+                  <p className="artwork-generation-brief-descriptor">
+                    This will generate:{" "}
+                    {briefDescriptor([
+                      brief.appearance,
+                      brief.style,
+                      brief.composition,
+                      brief.reference_set,
+                      scenePlanId ? brief.scene_plan : undefined,
+                    ]).map((name, index, all) => (
+                      <span key={name} className="artwork-generation-brief-chip">
+                        {name}
+                        {index < all.length - 1 ? "," : ""}
+                      </span>
+                    ))}
+                  </p>
+                )}
+
+                <div className="artwork-generation-canon-list">
+                  <CanonRow
+                    label="Appearance"
+                    status={brief.appearance}
+                    onOpenAppearanceBible={handleOpenAppearanceBible}
+                  />
+                  <CanonRow label="Style" status={brief.style} />
+                  <CanonRow label="Composition" status={brief.composition} />
+                  <CanonRow label="Reference Set" status={brief.reference_set} />
+                  <CanonRow label="Quality Profile" status={brief.quality_profile} />
+                  {scenePlanId && <CanonRow label="Scene" status={brief.scene_plan} />}
+                </div>
+              </>
             )}
           </>
         ) : (
@@ -1313,11 +1372,27 @@ export default function ArtworkGenerationPanel() {
             {sceneBriefError && <p className="artwork-generation-error">{sceneBriefError}</p>}
 
             {sceneBrief && !sceneBriefLoading && (
-              <div className="artwork-generation-canon-list">
-                <CanonRow label="Style" status={sceneBrief.style} />
-                <CanonRow label="Composition" status={sceneBrief.composition} />
-                <CanonRow label="Quality Profile" status={sceneBrief.quality_profile} />
-              </div>
+              <>
+                {briefDescriptor([sceneBrief.style, sceneBrief.composition]).length > 0 && (
+                  <p className="artwork-generation-brief-descriptor">
+                    This will generate:{" "}
+                    {briefDescriptor([sceneBrief.style, sceneBrief.composition]).map(
+                      (name, index, all) => (
+                        <span key={name} className="artwork-generation-brief-chip">
+                          {name}
+                          {index < all.length - 1 ? "," : ""}
+                        </span>
+                      ),
+                    )}
+                  </p>
+                )}
+
+                <div className="artwork-generation-canon-list">
+                  <CanonRow label="Style" status={sceneBrief.style} />
+                  <CanonRow label="Composition" status={sceneBrief.composition} />
+                  <CanonRow label="Quality Profile" status={sceneBrief.quality_profile} />
+                </div>
+              </>
             )}
           </>
         )}
@@ -1385,17 +1460,59 @@ export default function ArtworkGenerationPanel() {
         title="Generation Readiness"
         className={`artwork-generation-readiness-card artwork-generation-readiness-${readiness.overall}`}
       >
-        <ul className="artwork-generation-readiness-list">
-          {readiness.rows.map((row) => (
-            <li
-              key={row.label}
-              className={`artwork-generation-readiness-row artwork-generation-readiness-row-${row.tone}`}
+        {/* v1.15.0 -- "Creative Interaction & Gallery Experience".
+            `readiness.overall === "ok"` means every row already
+            passed -- nothing to summarize past a single word. Once
+            anything warns or blocks, the summary line takes over and
+            the full row-by-row checklist (unchanged from v1.6.2)
+            moves behind "Open Missing Items," collapsed by default. */}
+        {readiness.overall === "ok" ? (
+          <p className="artwork-generation-readiness-summary-line is-ok">
+            <span aria-hidden="true">✓</span> Ready
+          </p>
+        ) : (
+          <>
+            <p
+              className={`artwork-generation-readiness-summary-line artwork-generation-readiness-summary-${readiness.overall}`}
             >
-              <span aria-hidden="true">{readinessIcon(row.tone)}</span>
-              {row.label}
-            </li>
-          ))}
-        </ul>
+              <span aria-hidden="true">{readinessIcon(readiness.overall)}</span>{" "}
+              {readiness.okCount} of {readiness.rows.length} requirements satisfied
+            </p>
+
+            {readiness.missingRows.length > 0 && (
+              <ul className="artwork-generation-readiness-missing">
+                {readiness.missingRows.slice(0, 4).map((row) => (
+                  <li key={row.label} className={`is-${row.tone}`}>
+                    {row.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <button
+              type="button"
+              className="artwork-generation-readiness-toggle"
+              onClick={() => setReadinessExpanded((expanded) => !expanded)}
+              aria-expanded={readinessExpanded}
+            >
+              {readinessExpanded ? "Hide details" : "Open Missing Items"} &rsaquo;
+            </button>
+          </>
+        )}
+
+        {readinessExpanded && readiness.overall !== "ok" && (
+          <ul className="artwork-generation-readiness-list">
+            {readiness.rows.map((row) => (
+              <li
+                key={row.label}
+                className={`artwork-generation-readiness-row artwork-generation-readiness-row-${row.tone}`}
+              >
+                <span aria-hidden="true">{readinessIcon(row.tone)}</span>
+                {row.label}
+              </li>
+            ))}
+          </ul>
+        )}
 
         {readiness.resolvedTotal > 0 && (
           <p className="artwork-generation-readiness-summary">
@@ -1412,19 +1529,39 @@ export default function ArtworkGenerationPanel() {
           {/* v1.9.2 -- "Scene Illustration Generation UX Fix". The
               spec's own requirement, verbatim: "Do not label it
               generically as `Generate Artwork` when Scene
-              Illustration mode is active." Character Artwork's label
-              is worded the same deliberate way for symmetry, even
-              though "Generate Artwork" would have remained accurate
-              for that mode alone -- a producer switching the
-              Generation Mode toggle should see the button itself
-              confirm what it's about to do, not just infer it from
-              the radio selection above. */}
+              Illustration mode is active." v1.15.0 layers a second
+              distinction on top -- "Replace 'Generate Character
+              Artwork.' The page should understand state": once this
+              Target already has at least one take, the button reads
+              "Generate New Version" instead of implying nothing has
+              been made yet. */}
           {generating
             ? "Generating..."
-            : mode === "scene"
-              ? "Generate Scene Illustration"
-              : "Generate Character Artwork"}
+            : (artwork?.takes.length ?? 0) > 0
+              ? "Generate New Version"
+              : mode === "scene"
+                ? "Generate Scene Illustration"
+                : "Generate Character Artwork"}
         </Button>
+
+        {/* v1.15.0 -- "Creative Interaction & Gallery Experience".
+            Review item 9, verbatim: "Generation success should
+            animate ... [progress bar] ... instead of an instant
+            celebration." There's no real backend progress stream to
+            drive this from (`generate_for_target()`/
+            `generate_for_scene_target()` are single request/response
+            calls) -- an indeterminate bar communicates "working" for
+            the several real seconds a generation call takes without
+            fabricating a percentage Numeria doesn't actually have. */}
+        {generating && (
+          <div
+            className="artwork-generation-progress-bar"
+            role="progressbar"
+            aria-label="Generating artwork"
+          >
+            <div className="artwork-generation-progress-bar-fill" />
+          </div>
+        )}
 
         {readiness.overall === "warn" && !generating && (
           <p className="artwork-generation-note">

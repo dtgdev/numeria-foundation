@@ -111,6 +111,28 @@
   gap: var(--numeria-space-3, 12px);
 }
 
+/* v1.15.0 -- "This will generate: ..." scannable descriptor sentence,
+   review item 7, sitting above the still-unchanged row checklist. */
+
+.artwork-generation-brief-descriptor {
+  margin: 0 0 var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-3, 12px);
+  border-radius: var(--numeria-radius-md, 12px);
+  background: var(--numeria-canon-blue-soft, #eaf0ff);
+  color: var(--numeria-text-primary, #171717);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.artwork-generation-brief-chip {
+  font-weight: 700;
+  color: var(--numeria-canon-blue-dark, #2f4fd6);
+}
+
+.artwork-generation-brief-chip:not(:last-child) {
+  margin-right: 4px;
+}
+
 .artwork-generation-canon-row {
   display: grid;
   grid-template-columns: 20px 1fr;
@@ -237,6 +259,81 @@
   letter-spacing: 0.03em;
 }
 
+/* v1.15.0 -- collapsed readiness summary + "Open Missing Items" detail
+   toggle. Review item 6: "creators don't think this way ... Ready /
+   3 of 6 requirements satisfied / Missing: ... / Open Missing Items ->
+   / Make the details expandable." */
+
+.artwork-generation-readiness-summary-line {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  margin: 0 0 var(--numeria-space-2, 8px);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.artwork-generation-readiness-summary-line.is-ok {
+  color: var(--numeria-success, #1a7f37);
+}
+
+.artwork-generation-readiness-summary-warn {
+  color: var(--numeria-warning, #b45309);
+}
+
+.artwork-generation-readiness-summary-block {
+  color: var(--numeria-danger, #c0392b);
+}
+
+.artwork-generation-readiness-missing {
+  list-style: none;
+  margin: 0 0 var(--numeria-space-3, 12px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.artwork-generation-readiness-missing li {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding-left: var(--numeria-space-4, 16px);
+  position: relative;
+}
+
+.artwork-generation-readiness-missing li::before {
+  content: "\2022";
+  position: absolute;
+  left: var(--numeria-space-1, 4px);
+  opacity: 0.6;
+}
+
+.artwork-generation-readiness-missing li.is-warn {
+  color: var(--numeria-warning, #b45309);
+}
+
+.artwork-generation-readiness-missing li.is-block {
+  color: var(--numeria-danger, #c0392b);
+}
+
+.artwork-generation-readiness-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0 0 var(--numeria-space-2, 8px);
+  color: var(--numeria-canon-blue, #4f7cff);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.artwork-generation-readiness-toggle:hover {
+  text-decoration: underline;
+}
+
 /* --------------------------------------------------------- Hero CTA
    "Generate Artwork" is the one button this whole page exists to
    lead a producer's eye to -- everything in the Target/Brief/
@@ -251,10 +348,65 @@
   margin-top: var(--numeria-space-2, 8px);
 }
 
+/* v1.15.0 -- indeterminate progress bar shown while a generation call
+   is in flight (review item 9: "Generating... [progress bar]"). No
+   real percentage exists to drive this, so the fill sweeps back and
+   forth rather than claiming a completion fraction it doesn't have. */
+
+.artwork-generation-progress-bar {
+  margin-top: var(--numeria-space-2, 8px);
+  height: 4px;
+  border-radius: var(--numeria-radius-pill, 999px);
+  background: var(--numeria-surface-soft, #f0f0f2);
+  overflow: hidden;
+}
+
+.artwork-generation-progress-bar-fill {
+  height: 100%;
+  width: 40%;
+  border-radius: var(--numeria-radius-pill, 999px);
+  background: var(--numeria-canon-blue, #4f7cff);
+  animation: artwork-generation-progress-sweep 1.1s ease-in-out infinite;
+}
+
+@keyframes artwork-generation-progress-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artwork-generation-progress-bar-fill {
+    animation: none;
+    width: 100%;
+  }
+}
+
 /* ------------------------------------------------------------ Result */
 
 .artwork-generation-result-celebrate {
   border-color: var(--numeria-success, #1a7f37);
+  animation: artwork-generation-celebrate-in 320ms ease;
+}
+
+@keyframes artwork-generation-celebrate-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artwork-generation-result-celebrate {
+    animation: none;
+  }
 }
 
 /* v1.6.5 -- "Image-First Result Card". The image is now the first

@@ -74,3 +74,29 @@
   display: flex;
   justify-content: center;
 }
+
+/* v1.15.0 -- "Creative Interaction & Gallery Experience". */
+.artwork-take-comparison-mode-toggle {
+  display: inline-flex;
+  align-self: center;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  padding: 2px;
+  gap: 2px;
+}
+
+.artwork-take-comparison-mode-toggle button {
+  border: none;
+  background: none;
+  padding: 6px 16px;
+  border-radius: var(--numeria-radius-pill);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+  cursor: pointer;
+}
+
+.artwork-take-comparison-mode-toggle button.is-active {
+  background: var(--numeria-canon-blue-soft, var(--numeria-surface-selected));
+  color: var(--numeria-canon-blue);
+}

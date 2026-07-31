@@ -122,3 +122,26 @@ export function providerLabel(take: ArtworkTakeSummary): string {
 export function canPublish(take: ArtworkTakeSummary): boolean {
   return take.approval_status === "approved" && !take.published;
 }
+
+/** v1.15.0 -- "Creative Interaction & Gallery Experience". A single
+ * badge that communicates a take's *actual* lifecycle state at a
+ * glance -- `statusLabel()`/`statusTone()` above answer "what is
+ * `approval_status`," which for a published take is still just
+ * "approved" (identical to an approved-but-unpublished take). This
+ * answers the sharper question a producer glancing at the hero image
+ * actually has: "is this the live one, or still awaiting a
+ * decision?" Prioritizes `published` over `approval_status` so a
+ * published take never reads as merely "Approved." */
+export function heroStatusLabel(take: ArtworkTakeSummary): string {
+  if (take.published) return "Published";
+  if (take.approval_status === "approved") return "Approved · Awaiting Publish";
+  if (take.approval_status === "rejected") return "Rejected";
+  return "Generated";
+}
+
+export function heroStatusTone(take: ArtworkTakeSummary): BadgeTone {
+  if (take.published) return "success";
+  if (take.approval_status === "approved") return "warning";
+  if (take.approval_status === "rejected") return "danger";
+  return "brand";
+}

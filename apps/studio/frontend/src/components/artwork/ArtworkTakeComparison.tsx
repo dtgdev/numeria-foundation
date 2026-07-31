@@ -1,7 +1,10 @@
+import { useState } from "react";
+
 import type { ArtworkTakeSummary } from "../../api/artwork-authoring";
 import { mediaUrl } from "../../api/media";
 import { Badge, Button } from "../ui";
 import { canPublish, statusLabel, statusTone } from "../../shared/artwork/artworkTakeProfile";
+import CompareSlider from "./CompareSlider";
 
 import "./ArtworkTakeComparison.css";
 
@@ -32,12 +35,51 @@ export default function ArtworkTakeComparison({
   onBack,
   onPublishCandidate,
 }: ArtworkTakeComparisonProps) {
+  // v1.15.0 -- "Creative Interaction & Gallery Experience". "Compare
+  // mode. Should be one click. Drag divider." -- the slider is the
+  // default view whenever there's something to slide between; side
+  // by side stays available as a toggle rather than being replaced
+  // outright, since seeing both images at full, un-clipped size still
+  // has its own value the slider can't offer.
+  const [sliderMode, setSliderMode] = useState(published !== null);
+
   return (
     <div className="artwork-take-comparison">
       <button type="button" className="artwork-take-comparison-back" onClick={onBack}>
         &lsaquo; Back to gallery
       </button>
 
+      {published && (
+        <div className="artwork-take-comparison-mode-toggle" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sliderMode}
+            className={sliderMode ? "is-active" : ""}
+            onClick={() => setSliderMode(true)}
+          >
+            Slider
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!sliderMode}
+            className={!sliderMode ? "is-active" : ""}
+            onClick={() => setSliderMode(false)}
+          >
+            Side by Side
+          </button>
+        </div>
+      )}
+
+      {published && sliderMode ? (
+        <CompareSlider
+          beforeId={published.id}
+          beforeAlt={published.name}
+          afterId={candidate.id}
+          afterAlt={candidate.name}
+        />
+      ) : (
       <div className="artwork-take-comparison-grid">
         <div className="artwork-take-comparison-column">
           <p className="artwork-take-comparison-label">Current Published</p>
@@ -73,6 +115,7 @@ export default function ArtworkTakeComparison({
           </div>
         </div>
       </div>
+      )}
 
       <div className="artwork-take-comparison-actions">
         <Button disabled={busy || !canPublish(candidate)} onClick={onPublishCandidate}>

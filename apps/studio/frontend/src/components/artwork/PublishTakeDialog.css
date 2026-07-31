@@ -4,13 +4,41 @@
   font-size: var(--numeria-font-size-sm);
 }
 
+.publish-take-dialog-impact-block {
+  margin: 0 0 var(--numeria-space-3);
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md, 12px);
+  background: var(--numeria-surface-soft, #f6f6f7);
+}
+
+.publish-take-dialog-impact-heading {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs, 0.75rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--numeria-text-muted);
+}
+
 .publish-take-dialog-impact {
   margin: 0;
-  padding-left: var(--numeria-space-5);
+  padding: 0;
+  list-style: none;
   display: grid;
-  gap: var(--numeria-space-1);
+  gap: var(--numeria-space-2);
   color: var(--numeria-text-primary);
   font-size: var(--numeria-font-size-sm);
+}
+
+.publish-take-dialog-impact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.publish-take-dialog-impact-icon {
+  font-size: 1.05rem;
+  flex-shrink: 0;
 }
 
 .publish-take-dialog-note {

@@ -1,0 +1,66 @@
+.version-history-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--numeria-space-2, 8px);
+  flex-wrap: wrap;
+}
+
+.version-history-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 4px;
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+.version-history-dot-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--numeria-border, #d8dce3);
+  transition: transform 150ms ease, background 150ms ease;
+}
+
+.version-history-dot.is-published .version-history-dot-mark {
+  background: var(--numeria-success, #1a9d6c);
+}
+
+.version-history-dot.is-active .version-history-dot-mark {
+  background: var(--numeria-canon-blue, #4f7cff);
+  transform: scale(1.5);
+}
+
+.version-history-dot-index {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.version-history-dot:hover .version-history-dot-index,
+.version-history-dot.is-active .version-history-dot-index {
+  opacity: 1;
+}
+
+.version-history-dot.is-active .version-history-dot-index {
+  color: var(--numeria-brand, #3b5bfd);
+  font-weight: 700;
+}
+
+.version-history-dots-fallback {
+  margin: 0;
+  text-align: center;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .version-history-dot-mark {
+    transition: none;
+  }
+}
