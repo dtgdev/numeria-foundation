@@ -190,6 +190,25 @@ class QualityReportResponse(BaseModel):
     report: dict[str, Any] = Field(default_factory=dict)
 
 
+class ManualQualityReviewRequest(BaseModel):
+    """v1.14.3 -- "Artwork Quality Evaluation Transparency". The
+    governed fallback for exactly the situation the release exists
+    for: the automated evaluator errored (or no Quality Profile could
+    be resolved), and a producer needs to record that they reviewed
+    the generated image by eye instead."""
+
+    reason: str
+
+
+class ManualQualityReviewResponse(BaseModel):
+    """The `manual_review:` sub-block just written onto this take's
+    own `quality:` block -- passed through from
+    `numeria_forge.quality.record_manual_quality_review()` unmodified."""
+
+    take_id: str
+    manual_review: dict[str, Any] = Field(default_factory=dict)
+
+
 class PortraitSlotRequest(BaseModel):
     enabled: bool
 

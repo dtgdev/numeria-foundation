@@ -58,6 +58,7 @@ from numeria_forge.quality import (
     ArtworkQualityEvaluationError,
     default_artwork_quality_profile_id,
     evaluate_artwork_take,
+    record_manual_quality_review,
 )
 from numeria_forge.reference import find_active_reference_set_for_character
 from numeria_forge.style import default_style_bible_id
@@ -79,6 +80,7 @@ from app.models.artwork_authoring import (
     GenerateForTargetResponse,
     GenerationDiagnosticOption,
     PublishedArtwork,
+    ManualQualityReviewResponse,
     QualityReportResponse,
     ResolvedBibleStatus,
     SceneIllustrationBriefResponse,
@@ -721,6 +723,33 @@ class ArtworkAuthoringService:
         graph_service.refresh()
 
         return QualityReportResponse(take_id=take_id, report=report.to_dict())
+
+    def record_manual_quality_review(
+        self, take_id: str, reason: str, reviewed_by: str | None
+    ) -> ManualQualityReviewResponse:
+        """v1.14.3 -- "Artwork Quality Evaluation Transparency". The
+        governed fallback the release's own spec calls for: a producer
+        records that they reviewed a take by eye, most usefully when the
+        automated evaluator errored (`quality.status == "ERROR"`) or no
+        Quality Profile could be resolved at all. Never touches the
+        take's own automated `status`/`checks`/`error` -- only adds a
+        `manual_review:` block alongside them, so a take reviewed this
+        way still honestly reports `ERROR` afterward, now with a
+        recorded human judgment next to it."""
+
+        try:
+            manual_review = record_manual_quality_review(
+                knowledge_root=self._knowledge_root(),
+                take_id=take_id,
+                reviewed_by=reviewed_by or "unknown",
+                reason=reason,
+            )
+        except ArtworkQualityEvaluationError as exc:
+            raise ValueError(str(exc)) from exc
+
+        graph_service.refresh()
+
+        return ManualQualityReviewResponse(take_id=take_id, manual_review=manual_review)
 
 
     # ------------------------------------- v1.6.1 Generation Experience

@@ -24,11 +24,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
+from datetime import datetime, timezone
 
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
-from numeria_forge.quality.evaluator import QualityReport, evaluate
+from numeria_forge.quality.evaluator import (
+    QualityReport,
+    build_error_report,
+    evaluate,
+)
 from numeria_forge.quality.resolver import (
     QualityProfileResolutionError,
     default_artwork_quality_profile_id,
@@ -110,15 +115,30 @@ def evaluate_artwork_take(
     take_dir = take.source_path.parent
     image_path = take_dir / str(image.get("path") or "")
 
-    report = evaluate(
-        take_id=take.id,
-        profile=profile,
-        generation=generation,
-        image=image,
-        validation=validation,
-        take_kind=take_kind,
-        image_path=image_path,
-    )
+    # v1.14.3 -- "Artwork Quality Evaluation Transparency". `evaluate()`
+    # is pure/defensive by construction and should never raise for a
+    # well-formed profile, but "should never" is not "cannot" -- a
+    # malformed resolved profile or an unreadable image path must
+    # produce a visible `ERROR`-status report, not an unhandled
+    # exception that turns a re-evaluation request into a raw 500.
+    try:
+        report = evaluate(
+            take_id=take.id,
+            profile=profile,
+            generation=generation,
+            image=image,
+            validation=validation,
+            take_kind=take_kind,
+            image_path=image_path,
+        )
+    except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
+        report = build_error_report(
+            take_id=take.id,
+            quality_profile_id=profile.quality_profile_id,
+            quality_profile_version=profile.version,
+            error_code="quality.evaluator-exception",
+            error_message=str(error),
+        )
 
     data = dict(take.data)
     data["quality"] = report.to_dict()
@@ -128,3 +148,52 @@ def evaluate_artwork_take(
     )
 
     return report
+
+
+def record_manual_quality_review(
+    *,
+    knowledge_root: Path,
+    take_id: str,
+    reviewed_by: str,
+    reason: str,
+) -> dict:
+    """v1.14.3 -- "Artwork Quality Evaluation Transparency". Records a
+    governed manual review on a take's own `quality:` block, for
+    exactly the situation the spec calls out: the automated evaluator
+    errored (or no Quality Profile could be resolved at all) and a
+    producer needs to approve or reject the image by eye instead.
+    Writes a `manual_review:` sub-block --
+
+        {"review_type": "manual", "reviewed_by": ..., "reason": ...,
+         "timestamp": ...}
+
+    -- alongside whatever the take's own automated `status`/`checks`/
+    `error` already say, and never touches those automated fields.
+    Manual review is a *recorded fact alongside* the automated
+    verdict, never a silent substitute for it -- a take that was
+    manually reviewed because evaluation errored still shows
+    `status: "ERROR"` afterward, now with a `manual_review` block next
+    to it, not `status: "PASSED"`."""
+
+    canon = CanonLoader().load(knowledge_root)
+    take = canon.entities.get(take_id)
+
+    if take is None or take.type != "ArtworkTake":
+        raise ArtworkQualityEvaluationError(f"no ArtworkTake found with id '{take_id}'")
+
+    data = dict(take.data)
+    quality_block = dict(data.get("quality") or {})
+    quality_block["manual_review"] = {
+        "review_type": "manual",
+        "reviewed_by": reviewed_by,
+        "reason": reason,
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    data["quality"] = quality_block
+
+    take.source_path.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+
+    return quality_block["manual_review"]

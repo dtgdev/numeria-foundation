@@ -94,6 +94,101 @@ function toggleListValue(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
 }
 
+// v1.14.3 -- "Artwork Quality Evaluation Transparency". The real,
+// fixed set of checks `numeria_forge.quality.evaluator.evaluate()`
+// runs against every take -- distinct from `REQUIRE_FLAG_FIELDS`
+// above, which only toggles whether the *_PROVENANCE checks run at
+// all. This is deliberately NOT a speculative aesthetic/AI-vision
+// checklist (character-consistency %, composition-compliance %, ...)
+// -- the evaluator only performs deterministic format/dimension/
+// provenance checks, and this panel says so honestly rather than
+// promising capability that doesn't exist yet.
+const EVALUATED_CHECKS: Array<{
+  code: string;
+  label: string;
+  severity: "Blocking" | "Advisory";
+  description: string;
+  requireFlag?: keyof QualityProfileGovernedFields;
+}> = [
+  {
+    code: "quality.format-not-allowed",
+    label: "Output Format",
+    severity: "Blocking",
+    description: "The generated image's format must be one of this profile's Allowed Formats.",
+  },
+  {
+    code: "quality.width-below-minimum",
+    label: "Minimum Width",
+    severity: "Blocking",
+    description: "The generated image's width must meet this profile's Minimum Width.",
+  },
+  {
+    code: "quality.height-below-minimum",
+    label: "Minimum Height",
+    severity: "Blocking",
+    description: "The generated image's height must meet this profile's Minimum Height.",
+  },
+  {
+    code: "quality.generation-validation-failed",
+    label: "Generation-Time Validation",
+    severity: "Blocking",
+    description: "The take's own generation-time validation (schema/provenance shape) must have passed.",
+  },
+  {
+    code: "quality.missing-prompt-checksum",
+    label: "Prompt Checksum",
+    severity: "Blocking",
+    description: "The take must record a SHA-256 checksum of the exact prompt sent to the provider.",
+    requireFlag: "require_prompt_checksum",
+  },
+  {
+    code: "quality.missing-output-checksum",
+    label: "Output Checksum",
+    severity: "Blocking",
+    description: "The take must record a SHA-256 checksum of the generated image bytes.",
+    requireFlag: "require_output_checksum",
+  },
+  {
+    code: "quality.missing-style-provenance",
+    label: "Style Bible Provenance",
+    severity: "Blocking",
+    description: "The take's generation must record a resolved Style Bible id.",
+    requireFlag: "require_style_bible",
+  },
+  {
+    code: "quality.missing-appearance-provenance",
+    label: "Appearance Bible Provenance",
+    severity: "Blocking",
+    description: "Portrait takes must record a resolved Character Appearance Bible id.",
+    requireFlag: "require_appearance_bible",
+  },
+  {
+    code: "quality.missing-composition-provenance",
+    label: "Composition Bible Provenance",
+    severity: "Blocking",
+    description: "The take's generation must record a resolved Composition Bible id.",
+    requireFlag: "require_composition_bible",
+  },
+  {
+    code: "quality.missing-provider-metadata",
+    label: "Provider Metadata",
+    severity: "Blocking",
+    description: "The take must record provider metadata (never fabricated -- absent for providers that don't return any).",
+  },
+  {
+    code: "quality.missing-media",
+    label: "Published Media Exists",
+    severity: "Blocking",
+    description: "The generated image file must actually exist on disk at its recorded path.",
+  },
+  {
+    code: "quality.no-external-provider-audit",
+    label: "External Provider Audit Trail",
+    severity: "Advisory",
+    description: "Whether the provider recorded an external request id -- never blocks generation or approval on its own.",
+  },
+];
+
 /** v1.4.0 -- "Artwork Quality Gate Foundation". Browse, author, and
  * preview `ArtworkQualityProfile` Canon records -- the governed
  * production contract every generated Artwork Take is checked
@@ -452,6 +547,45 @@ export function QualityProfileStudio() {
                   ))}
                 </div>
               </FormField>
+            </div>
+
+            {/* v1.14.3 -- "Artwork Quality Evaluation Transparency".
+                Read-only -- this is what the evaluator actually runs,
+                not another editable field set. A check with a
+                `requireFlag` only actually executes when that
+                governed flag above is on; shown grayed out otherwise
+                so this profile's real behavior stays honest. */}
+            <div className="quality-profile-evaluated-checks">
+              <h3>Evaluated Checks</h3>
+              <p className="quality-profile-evaluated-checks-intro">
+                Every check the automated evaluator actually runs against a generated take. A
+                Blocking check failing produces "Quality Review Required"; an Advisory check never
+                blocks generation or approval.
+              </p>
+              <ul className="quality-profile-checks-reference">
+                {EVALUATED_CHECKS.map((check) => {
+                  const active = !check.requireFlag || Boolean(draft[check.requireFlag]);
+                  return (
+                    <li
+                      key={check.code}
+                      className={active ? "" : "quality-profile-check-inactive"}
+                    >
+                      <span
+                        className={`quality-profile-severity-badge quality-profile-severity-${check.severity.toLowerCase()}`}
+                      >
+                        {check.severity}
+                      </span>
+                      <span className="quality-profile-check-label">{check.label}</span>
+                      <span className="quality-profile-check-description">{check.description}</span>
+                      {!active && (
+                        <span className="quality-profile-check-note">
+                          (off -- this profile does not require this)
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
 
             {!creating && detail && (

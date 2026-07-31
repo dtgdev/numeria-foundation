@@ -40,6 +40,12 @@ from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.quality import default_artwork_quality_profile_id
 from numeria_forge.quality import evaluate as evaluate_quality
+from numeria_forge.quality.diagnostics import (
+    build_check_diagnostics,
+    build_evaluator_error_diagnostic,
+    build_profile_invalid_diagnostic,
+)
+from numeria_forge.quality.evaluator import build_error_report
 from numeria_forge.quality.resolver import (
     QualityProfileResolutionError,
     resolve_artwork_quality_profile,
@@ -383,17 +389,21 @@ def _resolve_optional_quality_profile(canon: Canon):
 
     resolved_id = default_artwork_quality_profile_id(canon)
     if resolved_id is None:
-        return None
+        return None, None
 
     try:
-        return resolve_artwork_quality_profile(resolved_id, canon=canon)
-    except QualityProfileResolutionError:
-        # A default that fails to resolve (a governed field was
-        # cleared out from under it after being marked CANON, e.g.)
-        # is treated the same as "no default" -- generation must never
-        # fail because quality *evaluation* couldn't run; a missing
-        # `quality:` block is a legitimate, visible signal on its own.
-        return None
+        return resolve_artwork_quality_profile(resolved_id, canon=canon), None
+    except QualityProfileResolutionError as error:
+        # v1.14.3 -- "Artwork Quality Evaluation Transparency". A
+        # default that fails to resolve (a governed field was cleared
+        # out from under it after being marked CANON, e.g.) still must
+        # never fail generation itself -- but before this release it
+        # was *silently* treated the same as "no default configured,"
+        # which meant a broken profile and an unauthored one were
+        # indistinguishable to a producer. Now the caller gets the
+        # failure reason back and records it as a visible
+        # `generation.quality-profile-invalid` diagnostic instead.
+        return None, str(error)
 
 
 def _existing_takes_for_artwork(canon: Canon, artwork_id: str) -> tuple[CanonEntity, ...]:
@@ -757,32 +767,59 @@ def generate_take(
     # recorded normally: this never blocks the take from being written,
     # never deletes the generated image, and never raises -- only
     # `approve_take()` (see below) actually enforces it.
-    quality_profile = _resolve_optional_quality_profile(canon)
-    if quality_profile is not None:
-        quality_report = evaluate_quality(
+    quality_profile, quality_profile_error = _resolve_optional_quality_profile(canon)
+    if quality_profile_error is not None:
+        # v1.14.3 -- "Artwork Quality Evaluation Transparency". A
+        # default Quality Profile exists but failed to resolve --
+        # previously silent, now a visible `ERROR`-status `quality:`
+        # block plus a specific diagnostic, never a `FAIL`.
+        diagnostics.append(build_profile_invalid_diagnostic(quality_profile_error))
+        entity_data["quality"] = build_error_report(
             take_id=take_id,
-            profile=quality_profile,
-            generation=entity_data["generation"],
-            image=entity_data["image"],
-            validation=validation.to_dict(),
-            take_kind="portrait",
-            image_path=image_path,
-        )
+            quality_profile_id=default_artwork_quality_profile_id(canon) or "",
+            quality_profile_version="",
+            error_code="quality.profile-resolution-failed",
+            error_message=quality_profile_error,
+        ).to_dict()
+    elif quality_profile is not None:
+        # v1.14.3 -- the evaluator is pure/defensive by construction
+        # (see `evaluator.evaluate()`'s own docstring) and should never
+        # raise, but "should never" is not "cannot" -- an internal
+        # crash here must produce a visible `ERROR`-status `quality:`
+        # block, never a raw exception that aborts a generation whose
+        # image already exists and is otherwise perfectly fine.
+        try:
+            quality_report = evaluate_quality(
+                take_id=take_id,
+                profile=quality_profile,
+                generation=entity_data["generation"],
+                image=entity_data["image"],
+                validation=validation.to_dict(),
+                take_kind="portrait",
+                image_path=image_path,
+            )
+        except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
+            quality_report = build_error_report(
+                take_id=take_id,
+                quality_profile_id=quality_profile.quality_profile_id,
+                quality_profile_version=quality_profile.version,
+                error_code="quality.evaluator-exception",
+                error_message=str(error),
+            )
+            diagnostics.append(build_evaluator_error_diagnostic(str(error)))
+
         entity_data["quality"] = quality_report.to_dict()
 
-        # v1.6.4 -- "First Real Image". A fresh FAIL is recorded as a
-        # non-fatal diagnostic alongside the take's own `quality:`
+        # v1.6.4 -- "First Real Image", extended v1.14.3 -- "Artwork
+        # Quality Evaluation Transparency". A fresh FAIL is recorded as
+        # non-fatal diagnostics alongside the take's own `quality:`
         # block -- generation itself is never blocked or undone by a
         # failed evaluation (only `approve_take()` actually enforces
-        # this gate, unchanged since v1.4.0); this diagnostic exists
-        # purely so a producer sees it inline on the very take that
-        # produced it, without a second lookup.
+        # this gate, unchanged since v1.4.0). Since v1.14.3 this is one
+        # specific `generation.quality-*` line per failed check family
+        # plus the original summary line, not one generic line alone.
         if quality_report.status == "FAIL":
-            diagnostics.append(
-                "generation.quality-failed: automated quality evaluation "
-                f"failed against '{quality_report.quality_profile_id}' "
-                f"v{quality_report.quality_profile_version}."
-            )
+            diagnostics.extend(build_check_diagnostics(quality_report))
 
     # v1.6.4 -- "First Real Image". A nested `generation.creative_brief`
     # block, additive alongside the flat `style_bible_id`/`appearance_id`/
@@ -1044,28 +1081,51 @@ def generate_scene_take(
     # requirement on the resolved Quality Profile (if any) is never
     # checked here, the same portrait-only scope
     # `_resolve_optional_appearance()` itself already has.
-    quality_profile = _resolve_optional_quality_profile(canon)
-    if quality_profile is not None:
-        quality_report = evaluate_quality(
+    quality_profile, quality_profile_error = _resolve_optional_quality_profile(canon)
+    if quality_profile_error is not None:
+        # v1.14.3 -- "Artwork Quality Evaluation Transparency". A
+        # default Quality Profile exists but failed to resolve --
+        # previously silent, now a visible `ERROR`-status `quality:`
+        # block plus a specific diagnostic, never a `FAIL`.
+        diagnostics.append(build_profile_invalid_diagnostic(quality_profile_error))
+        entity_data["quality"] = build_error_report(
             take_id=take_id,
-            profile=quality_profile,
-            generation=entity_data["generation"],
-            image=entity_data["image"],
-            validation=validation.to_dict(),
-            take_kind="scene_illustration",
-            image_path=image_path,
-        )
+            quality_profile_id=default_artwork_quality_profile_id(canon) or "",
+            quality_profile_version="",
+            error_code="quality.profile-resolution-failed",
+            error_message=quality_profile_error,
+        ).to_dict()
+    elif quality_profile is not None:
+        # v1.14.3 -- see generate_take()'s own comment on this block
+        # above; identical reasoning applies to scene-illustration
+        # takes.
+        try:
+            quality_report = evaluate_quality(
+                take_id=take_id,
+                profile=quality_profile,
+                generation=entity_data["generation"],
+                image=entity_data["image"],
+                validation=validation.to_dict(),
+                take_kind="scene_illustration",
+                image_path=image_path,
+            )
+        except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
+            quality_report = build_error_report(
+                take_id=take_id,
+                quality_profile_id=quality_profile.quality_profile_id,
+                quality_profile_version=quality_profile.version,
+                error_code="quality.evaluator-exception",
+                error_message=str(error),
+            )
+            diagnostics.append(build_evaluator_error_diagnostic(str(error)))
+
         entity_data["quality"] = quality_report.to_dict()
 
         # v1.6.4 -- see generate_take()'s own comment on this block
         # above; identical reasoning applies to scene-illustration
         # takes.
         if quality_report.status == "FAIL":
-            diagnostics.append(
-                "generation.quality-failed: automated quality evaluation "
-                f"failed against '{quality_report.quality_profile_id}' "
-                f"v{quality_report.quality_profile_version}."
-            )
+            diagnostics.extend(build_check_diagnostics(quality_report))
 
     # v1.6.4 -- see generate_take()'s own comment on this block above;
     # a scene-illustration take has no single Character (`character_id`

@@ -80,3 +80,85 @@
   color: var(--numeria-text-muted);
   font-weight: normal;
 }
+
+/* v1.14.3 -- "Artwork Quality Evaluation Transparency". Read-only
+   reference panel listing every check the evaluator actually runs. */
+.quality-profile-evaluated-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+}
+
+.quality-profile-evaluated-checks h3 {
+  margin: 0;
+}
+
+.quality-profile-evaluated-checks-intro {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.quality-profile-checks-reference {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.quality-profile-checks-reference li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) 0;
+  border-bottom: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.quality-profile-checks-reference li:last-child {
+  border-bottom: none;
+}
+
+.quality-profile-check-inactive {
+  opacity: 0.5;
+}
+
+.quality-profile-severity-badge {
+  font-size: var(--numeria-font-size-xs, 0.7rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 2px 8px;
+  border-radius: var(--numeria-radius-sm, 4px);
+}
+
+.quality-profile-severity-blocking {
+  background: var(--numeria-danger-surface, #fdf0ef);
+  color: var(--numeria-danger-text, #b3261e);
+}
+
+.quality-profile-severity-advisory {
+  background: var(--numeria-neutral-surface, #f0f0f0);
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+.quality-profile-check-label {
+  font-weight: 600;
+  color: var(--numeria-text-primary);
+}
+
+.quality-profile-check-description {
+  color: var(--numeria-text-muted);
+}
+
+.quality-profile-check-note {
+  font-style: italic;
+  color: var(--numeria-text-muted);
+}

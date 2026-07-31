@@ -56,7 +56,9 @@ export interface AssetSummary {
   //: Foundation"), read straight from Canon. `{}` when no Quality
   //: Profile has evaluated this take yet.
   quality: {
-    status?: "PASS" | "WARNING" | "FAIL" | string;
+    //: v1.14.3 adds `"ERROR"` -- see `error` below. Distinct from
+    //: `"FAIL"`: `"ERROR"` means the evaluator couldn't run at all.
+    status?: "PASS" | "WARNING" | "FAIL" | "ERROR" | string;
     quality_profile_id?: string;
     evaluated_at?: string;
     checks?: {
@@ -64,8 +66,20 @@ export interface AssetSummary {
       label: string;
       passed: boolean;
       blocking: boolean;
+      //: v1.14.3 -- "blocking" or "advisory".
+      severity?: "blocking" | "advisory" | string;
       message: string;
     }[];
+    //: v1.14.3. Present only when `status === "ERROR"`.
+    error?: { code: string; message: string } | null;
+    //: v1.14.3. A producer's manual sign-off, recorded alongside
+    //: (never instead of) the automated status.
+    manual_review?: {
+      review_type: string;
+      reviewed_by: string;
+      reason: string;
+      timestamp: string;
+    };
   };
   //: v1.6.7 -- "Asset Kind Badge". `"character"` when this take
   //: fulfills an `Artwork` slot, `"scene"` when it fulfills a

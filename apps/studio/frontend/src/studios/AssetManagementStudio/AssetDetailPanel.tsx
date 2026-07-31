@@ -8,12 +8,14 @@ import {
   generateForSceneTarget,
   publishArtworkTake,
   rejectArtworkTake,
+  requestManualQualityReview,
 } from "../../api/artwork-authoring";
 import {
   fetchArtworkHistory,
   type AssetDetail,
   type ArtworkVersionHistory,
 } from "../../api/asset-management";
+import QualityStatusPanel from "../../components/artwork/QualityStatusPanel";
 
 const STATUS_LABELS: Record<string, string> = {
   published: "Published",
@@ -139,6 +141,23 @@ export function AssetDetailPanel({
     }
   }
 
+  // v1.14.3 -- "Artwork Quality Evaluation Transparency". Same
+  // governed fallback as ArtworkGenerationPanel.tsx's own handler --
+  // records a `manual_review` block, never overwrites the automated
+  // `status`/`checks`/`error`.
+  async function handleRequestManualReview(reason: string) {
+    setQualityBusy(true);
+    setActionError(null);
+    try {
+      await requestManualQualityReview(asset.id, reason);
+      onChanged();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setQualityBusy(false);
+    }
+  }
+
   const generationMetadata = asset.generation ?? {};
   const providerMetadata =
     (generationMetadata["provider_metadata"] as Record<string, unknown> | undefined) ?? null;
@@ -256,17 +275,17 @@ export function AssetDetailPanel({
           <span className="asset-quality-status">
             {asset.quality?.status ? `Quality: ${asset.quality.status}` : "Not evaluated"}
           </span>
-          {asset.quality?.checks && asset.quality.checks.length > 0 && (
-            <ul className="asset-quality-checks">
-              {asset.quality.checks
-                .filter((check) => !check.passed)
-                .map((check) => (
-                  <li key={check.code}>
-                    {check.label}: {check.message}
-                  </li>
-                ))}
-            </ul>
-          )}
+          {/* v1.14.3 -- "Artwork Quality Evaluation Transparency".
+              Replaces the old flat failed-checks `<ul>` with the
+              shared panel used everywhere else a take's `quality:`
+              block is shown -- same evaluator-error vs
+              checks-failed split, same manual-review fallback. */}
+          <QualityStatusPanel
+            quality={asset.quality}
+            busy={qualityBusy}
+            onReevaluate={handleEvaluateQuality}
+            onRequestManualReview={handleRequestManualReview}
+          />
           <button type="button" disabled={qualityBusy} onClick={handleEvaluateQuality}>
             {qualityBusy
               ? "Evaluating..."

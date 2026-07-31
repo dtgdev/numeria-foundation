@@ -36,6 +36,10 @@ export interface ArtworkTakeGalleryProps {
   onReject: (takeId: string) => void;
   onRegenerate: () => void;
   onPublishClick: (take: ArtworkTakeSummary) => void;
+  // v1.14.3 -- "Artwork Quality Evaluation Transparency".
+  qualityBusy: boolean;
+  onReevaluateQuality: (takeId: string) => void;
+  onRequestManualReview: (takeId: string, reason: string) => void;
 }
 
 type GalleryMode = { kind: "grid" } | { kind: "preview"; takeId: string } | { kind: "compare"; takeId: string };
@@ -50,6 +54,9 @@ export default function ArtworkTakeGallery({
   onReject,
   onRegenerate,
   onPublishClick,
+  qualityBusy,
+  onReevaluateQuality,
+  onRequestManualReview,
 }: ArtworkTakeGalleryProps) {
   const [filter, setFilter] = useState<TakeFilterKey>("all");
   const [mode, setMode] = useState<GalleryMode>({ kind: "grid" });
@@ -116,6 +123,9 @@ export default function ArtworkTakeGallery({
           onRegenerate={onRegenerate}
           onPublishClick={() => onPublishClick(activeTake)}
           onCompare={() => setMode({ kind: "compare", takeId: activeTake.id })}
+          qualityBusy={qualityBusy}
+          onReevaluateQuality={() => onReevaluateQuality(activeTake.id)}
+          onRequestManualReview={(reason) => onRequestManualReview(activeTake.id, reason)}
         />
       )}
 

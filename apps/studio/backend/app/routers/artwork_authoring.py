@@ -1,5 +1,7 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
+from app.dependencies import get_current_user_optional
+from app.models.auth import UserSummary
 from app.models.artwork_authoring import (
     ArtworkActionResponse,
     ArtworkDetail,
@@ -7,6 +9,8 @@ from app.models.artwork_authoring import (
     CreateArtworkRequest,
     CreativeBriefResponse,
     EvaluateQualityRequest,
+    ManualQualityReviewRequest,
+    ManualQualityReviewResponse,
     GenerateArtworkResponse,
     GenerateForSceneTargetRequest,
     GenerateForSceneTargetResponse,
@@ -362,6 +366,34 @@ def evaluate_artwork_take_quality(
     try:
         return artwork_authoring_service.evaluate_take_quality(
             take_id, request.quality_profile_id
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork-takes/{take_id}/quality-manual-review",
+    response_model=ManualQualityReviewResponse,
+)
+def record_take_manual_quality_review(
+    take_id: str,
+    request: ManualQualityReviewRequest,
+    current_user: UserSummary | None = Depends(get_current_user_optional),
+) -> ManualQualityReviewResponse:
+    """v1.14.3 -- "Artwork Quality Evaluation Transparency". Records a
+    governed manual review -- the spec's own fallback for when the
+    automated evaluator errored or no Quality Profile could be
+    resolved: a producer reviews the generated image by eye and
+    records that decision, without it ever being confused for a
+    passing automated evaluation."""
+
+    try:
+        return artwork_authoring_service.record_manual_quality_review(
+            take_id,
+            request.reason,
+            current_user.id if current_user is not None else None,
         )
     except ValueError as exc:
         raise HTTPException(

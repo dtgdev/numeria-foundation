@@ -12,6 +12,7 @@ import {
   listSceneIllustrationTargets,
   publishArtworkTake,
   rejectArtworkTake,
+  requestManualQualityReview,
 } from "../../../api/artwork-authoring";
 import type {
   ArtworkDetail,
@@ -37,6 +38,7 @@ import {
 import PublishedArtworkCard from "../../artwork/PublishedArtworkCard";
 import ArtworkTakeGallery from "../../artwork/ArtworkTakeGallery";
 import PublishTakeDialog from "../../artwork/PublishTakeDialog";
+import QualityStatusPanel from "../../artwork/QualityStatusPanel";
 import { findPublishedTake } from "../../../shared/artwork/artworkTakeProfile";
 
 import { Badge, Button, Card, FormField } from "../../ui";
@@ -901,6 +903,30 @@ export default function ArtworkGenerationPanel() {
     }
   }
 
+  // v1.14.3 -- "Artwork Quality Evaluation Transparency". A governed
+  // fallback for exactly the case the evaluator itself cannot help
+  // with: `quality.status === "ERROR"`. This never marks the
+  // automated evaluation as passed -- it records a separate
+  // `manual_review` block alongside whatever the (failed) automated
+  // result already says, per the spec's "Manual approval must never
+  // silently mark the automated evaluation as passed."
+  async function handleRequestManualReview(takeId: string, reason: string) {
+    if (!artwork) return;
+
+    setQualityBusyId(takeId);
+
+    try {
+      await requestManualQualityReview(takeId, reason);
+      await refreshArtwork(artwork.id);
+    } catch (caught) {
+      setGenerateError(
+        caught instanceof Error ? caught.message : "Failed to record manual review.",
+      );
+    } finally {
+      setQualityBusyId(null);
+    }
+  }
+
   const lastTake = artwork?.takes.find((take) => take.id === lastTakeId) ?? null;
 
   return (
@@ -1501,23 +1527,21 @@ export default function ArtworkGenerationPanel() {
               </ul>
             )}
 
-          {/* v1.6.4 -- "First Real Image". Failed/warned quality
-              checks, when this take has been evaluated -- mirrors
-              AssetDetailPanel.tsx's own "only show what needs
-              attention" convention rather than repeating every
-              passing check. */}
-          {Array.isArray(lastTake.quality?.checks) &&
-            (lastTake.quality!.checks ?? []).some((check) => !check.passed) && (
-              <ul className="artwork-generation-result-quality-checks">
-                {(lastTake.quality!.checks ?? [])
-                  .filter((check) => !check.passed)
-                  .map((check) => (
-                    <li key={check.code}>
-                      {check.label}: {check.message}
-                    </li>
-                  ))}
-              </ul>
-            )}
+          {/* v1.14.3 -- "Artwork Quality Evaluation Transparency".
+              Replaces the old flat failed-checks `<ul>` (which
+              rendered the exact same look whether the evaluator ran
+              and failed checks, or never ran at all). Now: an
+              evaluator crash renders "Quality evaluation could not be
+              completed" (never a verdict on the image), a real
+              checks-failed result renders "Quality Review Required"
+              with each blocking/advisory check named, and the image
+              itself is never hidden either way. */}
+          <QualityStatusPanel
+            quality={lastTake.quality}
+            busy={qualityBusyId === lastTake.id}
+            onReevaluate={() => handleEvaluateQuality(lastTake.id)}
+            onRequestManualReview={(reason) => handleRequestManualReview(lastTake.id, reason)}
+          />
 
           <div className="artwork-generation-result-actions">
             <Button
@@ -1642,6 +1666,9 @@ export default function ArtworkGenerationPanel() {
           onReject={(takeId) => handleTakeAction(takeId, "reject")}
           onRegenerate={handleGenerate}
           onPublishClick={(take) => setPublishCandidate(take)}
+          qualityBusy={qualityBusyId !== null}
+          onReevaluateQuality={(takeId) => handleEvaluateQuality(takeId)}
+          onRequestManualReview={(takeId, reason) => handleRequestManualReview(takeId, reason)}
         />
       )}
 

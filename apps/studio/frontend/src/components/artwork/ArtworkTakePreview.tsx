@@ -9,6 +9,7 @@ import {
   statusLabel,
   statusTone,
 } from "../../shared/artwork/artworkTakeProfile";
+import QualityStatusPanel from "./QualityStatusPanel";
 
 import "./ArtworkTakePreview.css";
 
@@ -37,6 +38,13 @@ export interface ArtworkTakePreviewProps {
   onRegenerate: () => void;
   onPublishClick: () => void;
   onCompare: () => void;
+  // v1.14.3 -- "Artwork Quality Evaluation Transparency". Gives the
+  // gallery preview the same evaluator-error / checks-failed detail
+  // the Result Card has, instead of just a bare "Quality: FAIL" badge
+  // with no way to tell which of the two it actually was.
+  qualityBusy: boolean;
+  onReevaluateQuality: () => void;
+  onRequestManualReview: (reason: string) => void;
 }
 
 export default function ArtworkTakePreview({
@@ -49,6 +57,9 @@ export default function ArtworkTakePreview({
   onRegenerate,
   onPublishClick,
   onCompare,
+  qualityBusy,
+  onReevaluateQuality,
+  onRequestManualReview,
 }: ArtworkTakePreviewProps) {
   const publishable = canPublish(take);
 
@@ -88,6 +99,13 @@ export default function ArtworkTakePreview({
             <dd>{providerLabel(take)}</dd>
           </div>
         </dl>
+
+        <QualityStatusPanel
+          quality={take.quality}
+          busy={qualityBusy}
+          onReevaluate={onReevaluateQuality}
+          onRequestManualReview={onRequestManualReview}
+        />
 
         <div className="artwork-take-preview-actions">
           {take.published ? (

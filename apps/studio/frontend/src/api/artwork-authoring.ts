@@ -81,14 +81,39 @@ export interface PublishedArtwork {
 }
 
 /** One check's outcome within a `QualityReport` (v1.4.0 -- "Artwork
- * Quality Gate Foundation"). Mirrors `numeria_forge.quality.evaluator.
- * QualityCheck.to_dict()` field-for-field. */
+ * Quality Gate Foundation", `severity` added v1.14.3 -- "Artwork
+ * Quality Evaluation Transparency"). Mirrors `numeria_forge.quality.
+ * evaluator.QualityCheck.to_dict()` field-for-field. */
 export interface QualityCheck {
   code: string;
   label: string;
   passed: boolean;
   blocking: boolean;
+  //: v1.14.3. `"blocking"` (fails the take) or `"advisory"` (never
+  //: does) -- a display-ready read of `blocking`, see `QualityCheck.
+  //: severity` in evaluator.py.
+  severity: "blocking" | "advisory" | string;
   message: string;
+}
+
+/** v1.14.3 -- "Artwork Quality Evaluation Transparency". Present only
+ * when `QualityReport.status === "ERROR"`: the evaluator itself could
+ * not produce a verdict (it crashed, or the Quality Profile it needed
+ * failed to resolve) -- distinct from `"FAIL"`, which means the
+ * evaluator ran fine and the image simply did not pass. */
+export interface QualityEvaluationError {
+  code: string;
+  message: string;
+}
+
+/** v1.14.3. A producer's manual sign-off on a take, recorded
+ * alongside (never instead of) whatever the automated `status` says.
+ * Mirrors `record_manual_quality_review()`'s own written shape. */
+export interface QualityManualReview {
+  review_type: "manual" | string;
+  reviewed_by: string;
+  reason: string;
+  timestamp: string;
 }
 
 /** A take's own recorded `quality:` block -- an immutable snapshot of
@@ -102,8 +127,17 @@ export interface QualityReport {
   quality_profile_version: string;
   evaluator_version: string;
   evaluated_at: string;
-  status: "PASS" | "WARNING" | "FAIL" | string;
+  //: v1.14.3 adds `"ERROR"` -- see `QualityEvaluationError` above.
+  //: Never confuse it with `"FAIL"`: `"ERROR"` means Numeria could not
+  //: judge the image, `"FAIL"` means it did and the image did not
+  //: pass.
+  status: "PASS" | "WARNING" | "FAIL" | "ERROR" | string;
   checks: QualityCheck[];
+  //: v1.14.3. `null` for every status except `"ERROR"`.
+  error: QualityEvaluationError | null;
+  //: v1.14.3. Present once a producer has recorded a manual review
+  //: (see `requestManualQualityReview()` below); absent otherwise.
+  manual_review?: QualityManualReview;
 }
 
 export interface ArtworkTakeSummary {
@@ -329,6 +363,27 @@ export function evaluateArtworkTakeQuality(
   return postJson<QualityReportResponse>(
     `/api/artwork-authoring/artwork-takes/${takeId}/evaluate-quality`,
     { quality_profile_id: qualityProfileId ?? null },
+  );
+}
+
+/** v1.14.3 -- "Artwork Quality Evaluation Transparency". Records a
+ * governed manual review -- most useful exactly when `quality.status
+ * === "ERROR"` (the automated evaluator couldn't run) or no Quality
+ * Profile ever resolved: a producer looked at the image and made a
+ * call, and that call is now on record next to (never instead of)
+ * whatever the automated report says. */
+export interface ManualQualityReviewResponse {
+  take_id: string;
+  manual_review: QualityManualReview;
+}
+
+export function requestManualQualityReview(
+  takeId: string,
+  reason: string,
+): Promise<ManualQualityReviewResponse> {
+  return postJson<ManualQualityReviewResponse>(
+    `/api/artwork-authoring/artwork-takes/${takeId}/quality-manual-review`,
+    { reason },
   );
 }
 

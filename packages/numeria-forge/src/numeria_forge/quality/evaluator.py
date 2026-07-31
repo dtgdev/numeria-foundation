@@ -40,6 +40,14 @@ QUALITY_EVALUATOR_VERSION = "1.0"
 PASS = "PASS"
 WARNING = "WARNING"
 FAIL = "FAIL"
+#: v1.14.3 -- "Artwork Quality Evaluation Transparency". Distinct from
+#: `FAIL` (the evaluator ran to completion and at least one governed
+#: check came back negative) -- `ERROR` means the evaluator itself
+#: could not produce a verdict at all (it crashed, or the Quality
+#: Profile it needed couldn't be resolved). Conflating the two was
+#: exactly the bug this release fixes: a producer seeing `FAIL` should
+#: read the image, a producer seeing `ERROR` should read the error.
+ERROR = "ERROR"
 
 # ---------------------------------------------------------- diagnostic codes
 
@@ -74,12 +82,29 @@ class QualityCheck:
     blocking: bool
     message: str
 
+    @property
+    def severity(self) -> str:
+        """v1.14.3 -- "Artwork Quality Evaluation Transparency". A
+        three-way read of `blocking` for display: `"blocking"` (fails
+        the take -- see `_rollup()`), or `"advisory"` (never fails the
+        take; today exactly `NO_EXTERNAL_PROVIDER_AUDIT_CODE`, see its
+        own comment in `evaluate()` below). There is no third,
+        `"warning"`-severity check yet in this evaluator -- `_rollup()`
+        still only ever produces `PASS`/`WARNING`/`FAIL` at the report
+        level from these two check severities, exactly as before this
+        release; `severity` exists purely so the Studio/Quality Profile
+        Studio can label a check without re-deriving this mapping
+        itself, and so a genuine `"warning"`-severity check has
+        somewhere to plug into later without a schema change."""
+        return "blocking" if self.blocking else "advisory"
+
     def to_dict(self) -> dict:
         return {
             "code": self.code,
             "label": self.label,
             "passed": self.passed,
             "blocking": self.blocking,
+            "severity": self.severity,
             "message": self.message,
         }
 
@@ -103,6 +128,14 @@ class QualityReport:
     evaluated_at: str
     status: str
     checks: tuple[QualityCheck, ...] = field(default_factory=tuple)
+    #: v1.14.3 -- "Artwork Quality Evaluation Transparency". `None` for
+    #: every status except `ERROR` -- a `dict` with `code`/`message` keys
+    #: describing exactly what stopped the evaluator from running (an
+    #: internal exception, or a Quality Profile that failed to resolve).
+    #: Never populated alongside a real `checks` list -- `ERROR` and
+    #: `FAIL` are mutually exclusive outcomes of the same evaluation
+    #: attempt, not a spectrum.
+    error: dict | None = None
 
     @property
     def passed(self) -> bool:
@@ -117,6 +150,7 @@ class QualityReport:
             "evaluated_at": self.evaluated_at,
             "status": self.status,
             "checks": [check.to_dict() for check in self.checks],
+            "error": self.error,
         }
 
 
@@ -130,6 +164,36 @@ def _rollup(checks: tuple[QualityCheck, ...]) -> str:
     if any(not check.passed and not check.blocking for check in checks):
         return WARNING
     return PASS
+
+
+def build_error_report(
+    *,
+    take_id: str,
+    quality_profile_id: str,
+    quality_profile_version: str,
+    error_code: str,
+    error_message: str,
+) -> QualityReport:
+    """v1.14.3 -- "Artwork Quality Evaluation Transparency". The one
+    place an `ERROR`-status `QualityReport` gets constructed --
+    `numeria_forge.artwork.pipeline` (an evaluator exception or a
+    broken default Quality Profile during generation) and
+    `numeria_forge.quality.take.evaluate_artwork_take()` (the same,
+    during a standalone re-evaluation) both call this instead of
+    hand-building a `QualityReport` with an empty `checks` tuple, so
+    every `ERROR` report this Foundation ever produces has the exact
+    same shape."""
+
+    return QualityReport(
+        take_id=take_id,
+        quality_profile_id=quality_profile_id,
+        quality_profile_version=quality_profile_version,
+        evaluator_version=QUALITY_EVALUATOR_VERSION,
+        evaluated_at=_utc_now_iso(),
+        status=ERROR,
+        checks=(),
+        error={"code": error_code, "message": error_message},
+    )
 
 
 def evaluate(
