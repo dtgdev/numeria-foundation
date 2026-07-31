@@ -353,6 +353,9 @@ def preview_direction(direction_id: str) -> AnimationPreviewResult:
             duration_ms=int(frame.get("duration_ms") or 0),
             duration_source=str(frame.get("duration_source") or "default"),
             caption_text=str(frame.get("caption_text") or ""),
+            # v1.21.0 -- straight off this same manifest frame dict,
+            # same as the three fields above.
+            voice_take_id=frame.get("voice_take_id") or None,
         )
         for frame in frames
     ]

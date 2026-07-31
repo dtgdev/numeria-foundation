@@ -618,6 +618,30 @@
   font-size: var(--numeria-font-size-sm, 0.85rem);
 }
 
+/* v1.21.0 -- "Narration Playback". Independent audio-layer controls
+   in the transport bar -- Narration/Captions are real toggles (see
+   AnimationStudio.tsx's own narrationEnabled/captionsEnabled state);
+   Music is a read-only status readout, not a toggle wired to nothing
+   (no music-file media type exists to actually play in-preview yet). */
+.numeria-animation-player-audio-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-primary);
+  cursor: pointer;
+}
+
+.numeria-animation-player-audio-toggle input {
+  cursor: pointer;
+}
+
+.numeria-animation-player-audio-status {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
 /* Advanced disclosures (Compile Reel, diagnostics, export resolution). */
 .numeria-animation-advanced {
   margin-top: var(--numeria-space-3, 12px);

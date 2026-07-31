@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge, Button, Card, FormField, StatusMessage } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
@@ -371,6 +371,71 @@ export default function AnimationStudio() {
     (frame) => frame.frame_number === selectedFrameNumber,
   );
 
+  // v1.21.0 -- "Narration Playback". The Animatic Player advances
+  // frames on a real per-frame `duration_ms` clock (v1.19.0) but never
+  // played the narration those durations are timed against -- a
+  // silent player when every frame chip says "Voice" reads as broken,
+  // not as a deliberate choice. `narrationAudioRef` holds one real
+  // `<audio>` element whose `src` is swapped to the current frame's
+  // own real `mediaUrl("voice-take", voice_take_id)` -- the same
+  // Canon-backed media endpoint the Take Gallery's own review player
+  // already uses, never a guessed path. `narrationEnabled` mutes by
+  // pausing the element (not by silencing bytes that are still
+  // "playing" invisibly), so its state always matches what's audible.
+  const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [narrationEnabled, setNarrationEnabled] = useState(true);
+  const [captionsEnabled, setCaptionsEnabled] = useState(true);
+  const [narrationLoading, setNarrationLoading] = useState(false);
+  const [narrationError, setNarrationError] = useState(false);
+
+  const currentFrameIndexForAudio = frameNumbers.indexOf(selectedFrameNumber);
+  const selectedFrameVoiceTakeId = selectedPreviewFrame?.voice_take_id ?? null;
+  const reelHasAnyVoice = (previewResult?.frames ?? []).some((frame) => !!frame.voice_take_id);
+
+  useEffect(() => {
+    const el = narrationAudioRef.current;
+    if (!el) return;
+
+    if (!narrationEnabled || !selectedFrameVoiceTakeId) {
+      el.pause();
+      return;
+    }
+
+    if (el.dataset.takeId !== selectedFrameVoiceTakeId) {
+      // New frame (or narration just re-enabled onto a new frame) --
+      // load this take's own audio fresh from the start.
+      el.dataset.takeId = selectedFrameVoiceTakeId;
+      el.src = mediaUrl("voice-take", selectedFrameVoiceTakeId);
+      el.currentTime = 0;
+      setNarrationError(false);
+    } else {
+      // Same take, but Play/Pause or the Narration toggle changed --
+      // resync to roughly where the visual clock already is (e.g.
+      // after narration was muted mid-frame and re-enabled) rather
+      // than leaving it at wherever it was paused. A >1.5s gap is
+      // treated as "needs resync"; smaller drift is left alone so the
+      // audio element's own clock isn't fought every render.
+      const frameStartMs = cumulativeStartMs[currentFrameIndexForAudio] ?? 0;
+      const offsetS = Math.max(0, (elapsedMs - frameStartMs) / 1000);
+      if (Math.abs(el.currentTime - offsetS) > 1.5) {
+        el.currentTime = offsetS;
+      }
+    }
+
+    if (isPlaying) {
+      el.play().catch(() => {
+        // Autoplay can still be blocked by the browser even after a
+        // user gesture on a different element -- fail silently. The
+        // visual player keeps advancing on its own real-duration
+        // clock either way; `narrationError` (set by the element's
+        // own `onError`) is the signal for genuine load failures.
+      });
+    } else {
+      el.pause();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFrameVoiceTakeId, isPlaying, narrationEnabled]);
+
   const characterCards = useMemo<CharacterContinuityCard[]>(
     () => buildCharacterContinuityCards(continuityReport?.pages ?? [], storyboard),
     [continuityReport, storyboard],
@@ -697,12 +762,50 @@ export default function AnimationStudio() {
                 <span className="numeria-animation-storyboard-frame-placeholder">{"\u{1F5BC}"}</span>
               )}
               <MotionPathOverlay mode={effectiveCameraMode} />
-              {selectedPreviewFrame?.caption_text && (
+              {captionsEnabled && selectedPreviewFrame?.caption_text && (
                 <span className="numeria-animation-player-caption">
                   {selectedPreviewFrame.caption_text}
                 </span>
               )}
+              {/* v1.21.0 -- real narration audio, not a video element:
+                  the Player still sequences real still images on a
+                  real duration_ms clock (v1.19.0's own "not decoded
+                  video" limitation stands), this just adds the real
+                  audio track that clock was always timed against. */}
+              <audio
+                ref={narrationAudioRef}
+                onWaiting={() => setNarrationLoading(true)}
+                onCanPlay={() => setNarrationLoading(false)}
+                onPlaying={() => setNarrationLoading(false)}
+                onError={() => {
+                  setNarrationLoading(false);
+                  setNarrationError(true);
+                }}
+                style={{ display: "none" }}
+              />
             </div>
+
+            {isPlaying && narrationEnabled && selectedFrameVoiceTakeId && narrationLoading && (
+              <StatusMessage tone="info">{"\u{1F507} Loading narration..."}</StatusMessage>
+            )}
+            {narrationError && (
+              <StatusMessage tone="warning">
+                {"\u{1F507} Narration failed to load for this frame's voice take."}
+              </StatusMessage>
+            )}
+            {previewResult && storyboard.length > 0 && !reelHasAnyVoice && (
+              <StatusMessage tone="warning">
+                {"\u{1F507} Narration unavailable -- this Reel has no published voice takes yet."}
+              </StatusMessage>
+            )}
+            {previewResult &&
+              reelHasAnyVoice &&
+              !selectedFrameVoiceTakeId &&
+              narrationEnabled && (
+                <StatusMessage tone="info">
+                  {"\u{1F507} No narration for this specific frame (using its default timing)."}
+                </StatusMessage>
+              )}
 
             <div className="numeria-animation-player-transport">
               <Button
@@ -725,6 +828,44 @@ export default function AnimationStudio() {
               <span className="numeria-animation-player-label">
                 Frame {selectedFrame?.frameNumber ?? "-"} of {storyboard.length}
                 {selectedFrame ? ` -- ${selectedFrame.sceneName}` : ""}
+              </span>
+              {/* v1.21.0 -- independent audio-layer controls. Music
+                  has no checkbox: this pass plays real narration
+                  audio through the existing `voice-take` media
+                  endpoint, but there is no equivalent servable media
+                  type for an arbitrary `music.path` file yet (see
+                  `media_service.py`'s own "never accepts a file path
+                  from the caller" design boundary) and no real music
+                  asset in this Foundation to prove playback against --
+                  so Music stays a real status readout (configured or
+                  not, from the same `music_path`/readiness data
+                  Director's Notes already uses), not a toggle wired to
+                  nothing. */}
+              <label className="numeria-animation-player-audio-toggle">
+                <input
+                  type="checkbox"
+                  checked={narrationEnabled}
+                  onChange={(event) => setNarrationEnabled(event.target.checked)}
+                />
+                {narrationEnabled ? "\u{1F50A}" : "\u{1F507}"} Narration
+              </label>
+              <label className="numeria-animation-player-audio-toggle">
+                <input
+                  type="checkbox"
+                  checked={captionsEnabled}
+                  onChange={(event) => setCaptionsEnabled(event.target.checked)}
+                />
+                {"\u{1F4AC}"} Captions
+              </label>
+              <span
+                className="numeria-animation-player-audio-status"
+                title={
+                  previewResult?.music_path
+                    ? "Music track configured -- mixed into the exported MP4, not played in this preview."
+                    : "No music track configured for this direction."
+                }
+              >
+                {previewResult?.music_path ? "♪" : "\u{1F507}"} Music
               </span>
             </div>
 

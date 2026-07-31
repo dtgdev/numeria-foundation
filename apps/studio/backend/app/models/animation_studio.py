@@ -126,6 +126,15 @@ class PreviewFrame(BaseModel):
     duration_ms: int = 0
     duration_source: str = "fallback"
     caption_text: str = ""
+    # v1.21.0 -- "Narration Playback". Same story as the three fields
+    # above: `voice_take_id` already exists on every compiled Reel's
+    # manifest frame dict (`reel.manifest.build_manifest()` -- see
+    # `voice_asset_path()`), straight off `TimelineFrame.voice_take_id`,
+    # but was never surfaced here. This is the one piece of data the
+    # Animatic Player needs to build a real `mediaUrl("voice-take", id)`
+    # audio source per frame -- `None` when this frame has no voice
+    # take (e.g. `duration_source == "fallback"`), never a guessed id.
+    voice_take_id: str | None = None
 
 
 class AnimationPreviewResult(BaseModel):

@@ -131,6 +131,11 @@ export interface PreviewFrame {
   duration_ms: number;
   duration_source: string;
   caption_text: string;
+  /** v1.21.0 -- real voice-take id off the same compiled manifest
+   * frame dict, `null` when this frame has no voice take. Powers the
+   * Animatic Player's narration audio (`mediaUrl("voice-take", id)`)
+   * -- never a guessed/derived id. */
+  voice_take_id: string | null;
 }
 
 export interface AnimationPreviewResult {
