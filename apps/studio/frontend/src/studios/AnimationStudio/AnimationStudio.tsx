@@ -28,13 +28,28 @@ import type {
 } from "../../api/animationStudio";
 
 import {
+  CAMERA_MODE_META,
+  DIRECTION_PRESETS,
+  EXPORT_PLATFORM_PRESETS,
+  TRANSITION_TYPE_META,
   buildCharacterContinuityCards,
+  formatTimecode,
+  readinessCategories,
+  readinessSummary,
   resolveAnimationDirections,
   resolveCharacterPortraitTakeId,
   resolveReels,
   resolveReelStoryboard,
 } from "./animationProfile";
-import type { AnimationDirectionView, CharacterContinuityCard, StoryboardFrame } from "./animationProfile";
+import type {
+  AnimationDirectionView,
+  CharacterContinuityCard,
+  DirectionPreset,
+  ExportPlatformPreset,
+  ReadinessCategory,
+  ReadinessCategoryStatus,
+  StoryboardFrame,
+} from "./animationProfile";
 
 import "./AnimationStudio.css";
 
@@ -56,6 +71,49 @@ function continuityTone(status: string): BadgeTone {
   if (status === "overridden") return "warning";
   if (status === "failed" || status === "evaluation_error") return "danger";
   return "neutral";
+}
+
+function readinessStatusIcon(status: ReadinessCategoryStatus): string {
+  if (status === "pass") return "✓";
+  if (status === "warn") return "⚠";
+  if (status === "fail") return "✕";
+  return "…";
+}
+
+/** v1.19.0 -- "Timeline-Centric Redesign". A lightweight, purely
+ * decorative overlay drawn over the Animatic Player's frame image --
+ * an arrow for a pan direction, a nested-rectangle glyph for a zoom
+ * direction -- reflecting whichever camera mode the resolver already
+ * assigned this frame (`PreviewFrame.camera_mode`, real, never
+ * recomputed here). Renders nothing for `"static"` or an unknown
+ * mode; this is signage, not a new camera capability. */
+function MotionPathOverlay({ mode }: { mode: string }) {
+  if (!mode || mode === "static") return null;
+
+  if (mode === "zoom_in" || mode === "zoom_out") {
+    const outer = mode === "zoom_in" ? { x: 12, y: 12, w: 76, h: 76 } : { x: 30, y: 30, w: 40, h: 40 };
+    const inner = mode === "zoom_in" ? { x: 30, y: 30, w: 40, h: 40 } : { x: 12, y: 12, w: 76, h: 76 };
+    return (
+      <svg className="numeria-animation-motion-overlay" viewBox="0 0 100 100" aria-hidden="true">
+        <rect x={outer.x} y={outer.y} width={outer.w} height={outer.h} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" opacity="0.6" />
+        <rect x={inner.x} y={inner.y} width={inner.w} height={inner.h} fill="none" stroke="currentColor" strokeWidth="2.5" />
+      </svg>
+    );
+  }
+
+  const arrowPaths: Record<string, string> = {
+    pan_left: "M 74 50 L 26 50 M 40 36 L 26 50 L 40 64",
+    pan_right: "M 26 50 L 74 50 M 60 36 L 74 50 L 60 64",
+    pan_up: "M 50 74 L 50 26 M 36 40 L 50 26 L 64 40",
+    pan_down: "M 50 26 L 50 74 M 36 60 L 50 74 L 64 60",
+  };
+  const path = arrowPaths[mode];
+  if (!path) return null;
+  return (
+    <svg className="numeria-animation-motion-overlay" viewBox="0 0 100 100" aria-hidden="true">
+      <path d={path} fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 const EMPTY_DIRECTION_STATE = (): AnimationDirectionView => ({
@@ -92,29 +150,31 @@ const PRODUCTION_PIPELINE_STAGES = [
  * workspace over the already-governed Reel/export pipeline
  * (v0.75.0-v0.77.0): direct an existing Reel's camera, transitions,
  * captions, music, and title cards without ever touching the story,
- * artwork, or voice content underneath it -- "Animation Studio never
- * edits the Canon directly. It configures how an already-governed
- * Reel is directed, then hands that direction to the existing export
- * pipeline."
+ * artwork, or voice content underneath it.
  *
  * v1.18.0 -- "Cinematic Animation Studio". Restructures the same
- * read-only-browse-then-real-action shape around a Storyboard hero
- * (per-frame Artwork/Voice/Continuity chips, all derived from data
- * this Foundation already computes -- see `animationProfile.ts`'s own
- * `resolveReelStoryboard()`), visual per-Character continuity cards
- * (real drift entries, not a flat pass/fail list), an
- * always-current Production Readiness panel (the same
- * `previewAnimationDirection()` readiness diagnostics this Studio
- * already had, now fetched automatically rather than gated behind a
- * button), a frame-based Preview panel (the real resolved frame
- * image -- explicitly not full video playback, which this release
- * does not add), and card-based Timeline/Camera editing. No new
- * backend capability was fabricated to support any of this -- every
- * visual element traces to a real, already-existing field or
- * endpoint; see `docs/architecture/CINEMATIC_ANIMATION_STUDIO.md` for
- * the full accounting of what was deliberately deferred (multi-format
- * export, multi-provider export, true video playback, drag-and-drop
- * timeline reordering) rather than faked.
+ * read-only-browse-then-real-action shape around a Storyboard hero,
+ * visual per-Character continuity cards, an always-current Production
+ * Readiness panel, a frame-based Preview panel, and card-based
+ * Timeline/Camera editing.
+ *
+ * v1.19.0 -- "Timeline-Centric Redesign". A second creative-director
+ * pass (8.8/10 -> target 9.7+): the Storyboard and frame-by-frame
+ * Preview merge into one Animatic Player (real per-frame images
+ * sequenced by each frame's own real `duration_ms` off the compiled
+ * manifest -- see `animationProfile.ts`'s own docstring for why this
+ * is still not video decode), camera editing becomes icon buttons for
+ * whichever frame is currently selected (not a long per-frame grid),
+ * transitions become a visual chain, Storyboard cards gain real
+ * status chips (Artwork/Voice/Camera/Caption/Transition/Duration),
+ * Direction Style and Export Platform become one-click presets over
+ * fields this Foundation already persists, Production Readiness
+ * becomes a percent dashboard over the real diagnostic categories the
+ * resolver already reports, and "Compile Reel" moves behind an
+ * Advanced disclosure now that Export always recompiles automatically
+ * (v1.18.4). No new backend capability was fabricated -- every visual
+ * element traces to a real, already-existing field or endpoint; see
+ * `docs/architecture/TIMELINE_CENTRIC_ANIMATION_STUDIO.md`.
  */
 export default function AnimationStudio() {
   // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
@@ -140,35 +200,25 @@ export default function AnimationStudio() {
   const [compileResult, setCompileResult] = useState<AnimationCompileResult | null>(null);
   const [previewResult, setPreviewResult] = useState<AnimationPreviewResult | null>(null);
   const [exportResult, setExportResult] = useState<AnimationExportResult | null>(null);
-  // v1.18.3 -- `exportResult.output_path` is deterministic
-  // ("animations/{directionId}.mp4"), so re-exporting the same
-  // Direction writes to the exact same URL every time. A bare
-  // `<video src={url}>` never notices that: React sees an unchanged
-  // `src` string and never re-fetches, so the element keeps showing
-  // whatever bytes it loaded from the *previous* export even though
-  // the file on disk has since been overwritten -- "stale image
-  // while it's playing." This counter changes on every successful
-  // export and is threaded into both a cache-busting query string and
-  // the video element's own `key`, forcing a real reload each time.
+  // v1.18.3 -- forces a real reload of the exported <video> on every
+  // export, since `output_path` is deterministic per Direction.
   const [exportVersion, setExportVersion] = useState(0);
 
-  // v1.16.0 -- "Character Identity Consistency for Production". A
-  // Reel-wide rollup of the per-page Character Identity Continuity
-  // results this Reel's own published takes carry -- fetched fresh
-  // whenever the selected Reel changes, read-only (no mutation of
-  // any take's own `identity_evaluation:` block happens here).
   const [continuityReport, setContinuityReport] = useState<ReelContinuityReportResponse | null>(
     null,
   );
   const [continuityLoading, setContinuityLoading] = useState(false);
   const [continuityError, setContinuityError] = useState<string | null>(null);
 
-  // v1.18.0 -- "Cinematic Animation Studio". Which Storyboard frame
-  // is currently focused, driving both the highlighted storyboard
-  // card and the frame Preview panel. Reset to frame 1 whenever the
-  // Storyboard itself changes shape (a different Reel selected, or
-  // the same Reel's page count changed).
   const [selectedFrameNumber, setSelectedFrameNumber] = useState<number>(1);
+
+  // v1.19.0 -- Animatic Player playback clock. `elapsedMs` is a
+  // client-side running clock (advanced by a fixed-tick timer while
+  // `isPlaying`); which frame is "current" is derived from it against
+  // each frame's own real `duration_ms` (`cumulativeStartMs` below) --
+  // never against a fabricated fixed-length-per-frame assumption.
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
     if (selectedDirection) {
@@ -179,6 +229,8 @@ export default function AnimationStudio() {
     setPreviewResult(null);
     setExportResult(null);
     setActionError(null);
+    setIsPlaying(false);
+    setElapsedMs(0);
   }, [selectedDirection]);
 
   useEffect(() => {
@@ -213,12 +265,6 @@ export default function AnimationStudio() {
     };
   }, [selectedReelId]);
 
-  // v1.18.0 -- "Cinematic Animation Studio". Production Readiness
-  // needs to be visible the moment a Direction is selected, not only
-  // after a producer explicitly clicks "Preview (no export)" --
-  // reuses the exact same `previewAnimationDirection()` call the
-  // manual Preview button already made; this just also fires it
-  // automatically on selection, same as the continuity fetch above.
   useEffect(() => {
     if (!selectedDirection) return;
     let cancelled = false;
@@ -227,11 +273,8 @@ export default function AnimationStudio() {
         if (!cancelled) setPreviewResult(result);
       })
       .catch(() => {
-        // Silent -- the manual "Preview (no export)" button already
-        // surfaces this same failure through `actionError` when a
-        // producer explicitly asks for it; an automatic background
-        // refresh failing (e.g. a Reel that hasn't compiled yet)
-        // shouldn't itself interrupt the page with an error banner.
+        // Silent -- the manual "Refresh Readiness" button already
+        // surfaces this same failure through `actionError`.
       });
     return () => {
       cancelled = true;
@@ -248,15 +291,94 @@ export default function AnimationStudio() {
 
   useEffect(() => {
     setSelectedFrameNumber(1);
+    setIsPlaying(false);
+    setElapsedMs(0);
   }, [selectedReelId]);
+
+  const frameNumbers = useMemo(
+    () =>
+      storyboard.length > 0
+        ? storyboard.map((frame) => frame.frameNumber)
+        : (previewResult?.frames.map((frame) => frame.frame_number) ??
+          draft.camera_plan.map((entry) => entry.frame)),
+    [storyboard, previewResult, draft.camera_plan],
+  );
+
+  // v1.19.0 -- real per-frame length off `PreviewFrame.duration_ms`
+  // (the compiled manifest's own timing); a frame this Reel hasn't
+  // resolved a preview for yet (e.g. before the first automatic
+  // readiness fetch completes) falls back to a fixed 3s so the Player
+  // still has *something* to advance by -- never claimed as the real
+  // export-time duration, purely a placeholder scrub speed.
+  const frameDurations = useMemo(
+    () =>
+      frameNumbers.map((frameNumber) => {
+        const previewFrame = previewResult?.frames.find((f) => f.frame_number === frameNumber);
+        return previewFrame && previewFrame.duration_ms > 0 ? previewFrame.duration_ms : 3000;
+      }),
+    [frameNumbers, previewResult],
+  );
+
+  const cumulativeStartMs = useMemo(() => {
+    let running = 0;
+    return frameDurations.map((duration) => {
+      const start = running;
+      running += duration;
+      return start;
+    });
+  }, [frameDurations]);
+
+  const totalDurationMs = useMemo(
+    () => frameDurations.reduce((sum, duration) => sum + duration, 0),
+    [frameDurations],
+  );
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const tickMs = 100;
+    const timer = window.setInterval(() => {
+      setElapsedMs((previous) => {
+        const next = previous + tickMs;
+        if (next >= totalDurationMs) {
+          setIsPlaying(false);
+          return totalDurationMs;
+        }
+        return next;
+      });
+    }, tickMs);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, totalDurationMs]);
+
+  useEffect(() => {
+    if (frameNumbers.length === 0) return;
+    let index = 0;
+    for (let i = 0; i < cumulativeStartMs.length; i += 1) {
+      if (elapsedMs >= cumulativeStartMs[i]) index = i;
+    }
+    const frameNumber = frameNumbers[index];
+    if (frameNumber !== undefined && frameNumber !== selectedFrameNumber) {
+      setSelectedFrameNumber(frameNumber);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsedMs, cumulativeStartMs, frameNumbers]);
 
   const selectedFrame =
     storyboard.find((frame) => frame.frameNumber === selectedFrameNumber) ?? storyboard[0] ?? null;
+
+  const selectedPreviewFrame = previewResult?.frames.find(
+    (frame) => frame.frame_number === selectedFrameNumber,
+  );
 
   const characterCards = useMemo<CharacterContinuityCard[]>(
     () => buildCharacterContinuityCards(continuityReport?.pages ?? [], storyboard),
     [continuityReport, storyboard],
   );
+
+  const readinessCats = useMemo(
+    () => readinessCategories(previewResult?.readiness, continuityReport?.status),
+    [previewResult, continuityReport],
+  );
+  const readiness = readinessSummary(readinessCats);
 
   if (reels.length === 0) {
     return (
@@ -382,11 +504,104 @@ export default function AnimationStudio() {
     }));
   }
 
-  const frameNumbers =
-    storyboard.length > 0
-      ? storyboard.map((frame) => frame.frameNumber)
-      : (previewResult?.frames.map((frame) => frame.frame_number) ??
-        draft.camera_plan.map((entry) => entry.frame));
+  function jumpToFrame(frameNumber: number | undefined) {
+    if (frameNumber === undefined) return;
+    setIsPlaying(false);
+    const index = frameNumbers.indexOf(frameNumber);
+    setElapsedMs(index >= 0 ? cumulativeStartMs[index] : 0);
+    setSelectedFrameNumber(frameNumber);
+  }
+
+  function togglePlay() {
+    if (frameNumbers.length === 0) return;
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (elapsedMs >= totalDurationMs) {
+      setElapsedMs(0);
+    }
+    setIsPlaying(true);
+  }
+
+  function applyPreset(preset: DirectionPreset) {
+    setDraft((prev) => ({
+      ...prev,
+      camera_plan: frameNumbers.map((frame) => ({
+        frame,
+        mode: preset.cameraMode,
+        zoom: preset.zoom,
+      })),
+      export_defaults: {
+        ...prev.export_defaults,
+        transition_type: preset.transitionType,
+        transition_s: preset.transitionS,
+      },
+      caption: {
+        ...prev.caption,
+        position: preset.captionPosition,
+        fade_s: preset.captionFadeS,
+      },
+    }));
+  }
+
+  function applyExportPreset(preset: ExportPlatformPreset) {
+    setDraft((prev) => ({
+      ...prev,
+      export_defaults: {
+        ...prev.export_defaults,
+        width: preset.width,
+        height: preset.height,
+        fps: preset.fps,
+      },
+    }));
+  }
+
+  function frameChips(frame: StoryboardFrame): Array<{ label: string; tone: BadgeTone }> {
+    const previewFrame = previewResult?.frames.find((f) => f.frame_number === frame.frameNumber);
+    const hasCustomCamera = draft.camera_plan.some((entry) => entry.frame === frame.frameNumber);
+    const isLastFrame = frame.frameNumber === frameNumbers[frameNumbers.length - 1];
+    const hasTransitionOverride = draft.transition_plan.some(
+      (entry) => entry.after_frame === frame.frameNumber,
+    );
+    const chips: Array<{ label: string; tone: BadgeTone }> = [
+      { label: frame.artworkReady ? "Artwork" : "Artwork pending", tone: frame.artworkReady ? "success" : "neutral" },
+      { label: frame.voicePresent ? "Voice" : "No voice", tone: frame.voicePresent ? "success" : "neutral" },
+      { label: hasCustomCamera ? "Custom camera" : "Default camera", tone: hasCustomCamera ? "success" : "neutral" },
+      { label: previewFrame?.caption_text ? "Caption" : "No caption", tone: previewFrame?.caption_text ? "success" : "neutral" },
+      { label: previewFrame?.duration_source === "voice" ? "Voice-timed" : "Default length", tone: previewFrame?.duration_source === "voice" ? "success" : "neutral" },
+    ];
+    if (!isLastFrame) {
+      chips.push({
+        label: hasTransitionOverride ? "Custom transition" : "Default transition",
+        tone: hasTransitionOverride ? "success" : "neutral",
+      });
+    }
+    return chips;
+  }
+
+  const selectedCameraEntry = draft.camera_plan.find((entry) => entry.frame === selectedFrameNumber);
+  const effectiveCameraMode =
+    selectedPreviewFrame?.camera_mode ?? selectedCameraEntry?.mode ?? "static";
+
+  const selectedFrameIndex = frameNumbers.indexOf(selectedFrameNumber);
+  const prevFrameNumber = selectedFrameIndex > 0 ? frameNumbers[selectedFrameIndex - 1] : undefined;
+  const nextFrameNumber =
+    selectedFrameIndex >= 0 && selectedFrameIndex < frameNumbers.length - 1
+      ? frameNumbers[selectedFrameIndex + 1]
+      : undefined;
+
+  const transitionJoins = frameNumbers.slice(0, -1).map((after, index) => {
+    const to = frameNumbers[index + 1];
+    const entry = draft.transition_plan.find((e) => e.after_frame === after);
+    return {
+      after,
+      to,
+      entry,
+      effectiveType: entry?.type ?? previewResult?.transition_type ?? "fade",
+      effectiveS: entry?.duration_s ?? previewResult?.transition_s ?? 0.5,
+    };
+  });
 
   return (
     <div className="numeria-animation-studio">
@@ -415,7 +630,6 @@ export default function AnimationStudio() {
         </FormField>
       </header>
 
-      {/* v1.18.0 -- "Cinematic Animation Studio". */}
       <nav className="numeria-animation-pipeline" aria-label="Production pipeline">
         {PRODUCTION_PIPELINE_STAGES.map((stage, index) => (
           <div key={stage} className="numeria-animation-pipeline-stage-group">
@@ -439,73 +653,109 @@ export default function AnimationStudio() {
 
       {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
 
-      {/* v1.18.0 -- "Cinematic Animation Studio". The Reel itself,
-          front and center: every frame this direction ultimately
-          governs, with at-a-glance Artwork/Voice/Continuity chips --
-          replaces the old plain-text "frame numbers only" table
-          header with something a producer can actually scan. */}
-      <Card className="numeria-animation-storyboard">
-        <h2>Storyboard</h2>
+      {/* v1.19.0 -- "Timeline-Centric Redesign". The Animatic Player:
+          Storyboard and frame-by-frame Preview merged into one
+          dominant surface, with real Play/Pause driven by each
+          frame's own real duration_ms. */}
+      <Card className="numeria-animation-player">
+        <div className="numeria-animation-player-header">
+          <h2>Animatic Player</h2>
+          {totalDurationMs > 0 && (
+            <span className="numeria-animation-player-timecode">
+              {formatTimecode(elapsedMs)} / {formatTimecode(totalDurationMs)}
+            </span>
+          )}
+        </div>
+
         {storyboard.length === 0 ? (
           <StatusMessage tone="info">
             This Reel's Book has no composed pages yet -- nothing to
-            storyboard until Book Studio has at least one ready page.
+            play until Book Studio has at least one ready page.
           </StatusMessage>
         ) : (
-          <div className="numeria-animation-storyboard-strip">
-            {storyboard.map((frame) => (
-              <button
-                key={frame.pageId}
-                type="button"
-                className={
-                  frame.frameNumber === selectedFrameNumber
-                    ? "numeria-animation-storyboard-frame is-active"
-                    : "numeria-animation-storyboard-frame"
-                }
-                onClick={() => setSelectedFrameNumber(frame.frameNumber)}
+          <>
+            <div className="numeria-animation-player-stage">
+              {selectedFrame?.artworkTakeId ? (
+                <img src={mediaUrl("artwork-take", selectedFrame.artworkTakeId)} alt="" />
+              ) : (
+                <span className="numeria-animation-storyboard-frame-placeholder">{"\u{1F5BC}"}</span>
+              )}
+              <MotionPathOverlay mode={effectiveCameraMode} />
+              {selectedPreviewFrame?.caption_text && (
+                <span className="numeria-animation-player-caption">
+                  {selectedPreviewFrame.caption_text}
+                </span>
+              )}
+            </div>
+
+            <div className="numeria-animation-player-transport">
+              <Button
+                variant="secondary"
+                disabled={prevFrameNumber === undefined}
+                onClick={() => jumpToFrame(prevFrameNumber)}
               >
-                <span className="numeria-animation-storyboard-frame-number">
-                  {frame.frameNumber}
-                </span>
-                <span className="numeria-animation-storyboard-frame-thumb">
-                  {frame.artworkTakeId ? (
-                    <img src={mediaUrl("artwork-take", frame.artworkTakeId)} alt="" />
-                  ) : (
-                    <span className="numeria-animation-storyboard-frame-placeholder">
-                      {"\u{1F5BC}"}
-                    </span>
-                  )}
-                </span>
-                <span className="numeria-animation-storyboard-frame-title">{frame.sceneName}</span>
-                <span className="numeria-animation-storyboard-frame-chips">
-                  <Badge tone={frame.artworkReady ? "success" : "neutral"}>
-                    {frame.artworkReady ? "Artwork" : "Artwork pending"}
-                  </Badge>
-                  <Badge tone={frame.voicePresent ? "success" : "neutral"}>
-                    {frame.voicePresent ? "Voice" : "No voice"}
-                  </Badge>
-                  {frame.continuityStatus && frame.continuityStatus !== "skipped" && (
-                    <Badge tone={continuityTone(frame.continuityStatus)}>
-                      {frame.continuityStatus}
-                    </Badge>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
+                {"⏮"}
+              </Button>
+              <Button onClick={togglePlay}>
+                {isPlaying ? "⏸ Pause" : "▶ Play"}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={nextFrameNumber === undefined}
+                onClick={() => jumpToFrame(nextFrameNumber)}
+              >
+                {"⏭"}
+              </Button>
+              <span className="numeria-animation-player-label">
+                Frame {selectedFrame?.frameNumber ?? "-"} of {storyboard.length}
+                {selectedFrame ? ` -- ${selectedFrame.sceneName}` : ""}
+              </span>
+            </div>
+
+            <div className="numeria-animation-storyboard-strip">
+              {storyboard.map((frame) => (
+                <button
+                  key={frame.pageId}
+                  type="button"
+                  className={
+                    frame.frameNumber === selectedFrameNumber
+                      ? "numeria-animation-storyboard-frame is-active"
+                      : "numeria-animation-storyboard-frame"
+                  }
+                  onClick={() => jumpToFrame(frame.frameNumber)}
+                >
+                  <span className="numeria-animation-storyboard-frame-number">
+                    {frame.frameNumber}
+                  </span>
+                  <span className="numeria-animation-storyboard-frame-thumb">
+                    {frame.artworkTakeId ? (
+                      <img src={mediaUrl("artwork-take", frame.artworkTakeId)} alt="" />
+                    ) : (
+                      <span className="numeria-animation-storyboard-frame-placeholder">
+                        {"\u{1F5BC}"}
+                      </span>
+                    )}
+                  </span>
+                  <span className="numeria-animation-storyboard-frame-title">{frame.sceneName}</span>
+                  <span className="numeria-animation-storyboard-frame-chips">
+                    {frameChips(frame).map((chip) => (
+                      <Badge key={chip.label} tone={chip.tone}>
+                        {chip.label}
+                      </Badge>
+                    ))}
+                    {frame.continuityStatus && frame.continuityStatus !== "skipped" && (
+                      <Badge tone={continuityTone(frame.continuityStatus)}>
+                        {frame.continuityStatus}
+                      </Badge>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </Card>
 
-      {/* v1.16.0 -- "Character Identity Consistency for Production",
-          redesigned in v1.18.0 into per-Character cards -- reference
-          artwork vs. this Reel's own scene frame, side by side, with
-          the real drift entries the evaluator recorded (never a
-          fabricated per-trait checklist -- only traits this take
-          actually drifted on are ever listed; see
-          `animationProfile.ts`'s own `buildCharacterContinuityCards()`
-          docstring). Never edits anything here -- fixing a drifted
-          page means going back to Artwork Studio's own "Regenerate
-          with Identity Lock" action on that take. */}
       <Card className="numeria-animation-continuity-panel">
         <h2>Character Identity Continuity</h2>
         {continuityLoading && <StatusMessage tone="info">Checking continuity...</StatusMessage>}
@@ -627,42 +877,66 @@ export default function AnimationStudio() {
             </Button>
           </div>
 
-          <div className="numeria-animation-compile-row">
-            <Button variant="secondary" onClick={handleCompile} disabled={busy === "compile"}>
-              {busy === "compile" ? "Compiling..." : "Compile Reel"}
-            </Button>
-            {compileResult && (
-              <Badge tone={compileResult.success ? "success" : "danger"}>
-                {compileResult.success
-                  ? `${compileResult.frame_count} frame(s) compiled`
-                  : "Compile failed"}
-              </Badge>
-            )}
-          </div>
+          {/* v1.19.0 -- Export always recompiles the Reel first
+              (v1.18.4), so a manual compile is no longer part of the
+              everyday flow -- kept here, collapsed, for producers who
+              want to inspect a compile result in isolation. */}
+          <details className="numeria-animation-advanced">
+            <summary>Advanced</summary>
+            <div className="numeria-animation-compile-row">
+              <Button variant="secondary" onClick={handleCompile} disabled={busy === "compile"}>
+                {busy === "compile" ? "Compiling..." : "Compile Reel"}
+              </Button>
+              {compileResult && (
+                <Badge tone={compileResult.success ? "success" : "danger"}>
+                  {compileResult.success
+                    ? `${compileResult.frame_count} frame(s) compiled`
+                    : "Compile failed"}
+                </Badge>
+              )}
+            </div>
+            <p className="numeria-animation-hint">
+              Exporting a Direction already recompiles this Reel
+              automatically -- this is only for inspecting a compile
+              result on its own.
+            </p>
+          </details>
         </Card>
 
         {selectedDirection ? (
           <div className="numeria-animation-inspector">
-            {/* v1.18.0 -- "Cinematic Animation Studio". Production
-                Readiness, kept live: reuses the exact same
-                `previewAnimationDirection()` diagnostics the old
-                "Preview (no export)" result already produced, just
-                fetched automatically on selection (see the
-                `useEffect` above) so a producer sees where they stand
-                before ever clicking a button. */}
             <Card className="numeria-animation-readiness-panel">
               <h2>Production Readiness</h2>
-              {previewResult ? (
-                <>
-                  <p
-                    className={
-                      previewResult.ready
-                        ? "numeria-animation-readiness-banner is-ready"
-                        : "numeria-animation-readiness-banner is-not-ready"
-                    }
-                  >
-                    {previewResult.ready ? "Ready to Export" : "Not Ready to Export"}
-                  </p>
+              {readiness ? (
+                <div className="numeria-animation-readiness-dashboard">
+                  <div className="numeria-animation-readiness-percent">
+                    <div className="numeria-animation-readiness-bar">
+                      <div
+                        className="numeria-animation-readiness-bar-fill"
+                        style={{ width: `${readiness.percent}%` }}
+                      />
+                    </div>
+                    <span className="numeria-animation-readiness-percent-label">
+                      {readiness.percent}% ({readiness.passing}/{readiness.total})
+                    </span>
+                  </div>
+                  <ul className="numeria-animation-readiness-categories">
+                    {readinessCats.map((category: ReadinessCategory) => (
+                      <li key={category.label} className={`is-${category.status}`} title={category.detail}>
+                        <span className="numeria-animation-readiness-category-icon">
+                          {readinessStatusIcon(category.status)}
+                        </span>
+                        {category.label}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <StatusMessage tone="info">Checking readiness...</StatusMessage>
+              )}
+              {previewResult && (
+                <details className="numeria-animation-advanced">
+                  <summary>View all diagnostics</summary>
                   {previewResult.readiness.length > 0 ? (
                     <ul className="numeria-animation-readiness-list">
                       {previewResult.readiness.map((diagnostic, index) => (
@@ -679,223 +953,162 @@ export default function AnimationStudio() {
                       No readiness issues -- every governed check passed.
                     </p>
                   )}
-                </>
-              ) : (
-                <StatusMessage tone="info">Checking readiness...</StatusMessage>
-              )}
-            </Card>
-
-            {/* v1.18.0 -- "Cinematic Animation Studio". A frame
-                preview -- the real resolved image for whichever
-                Storyboard frame is selected, plus that frame's own
-                camera direction. Deliberately not full video
-                playback (this release adds no video decode/compose
-                capability to the browser) -- see the module docstring
-                above for what's still MP4-export-only. */}
-            <Card className="numeria-animation-frame-preview">
-              <h2>Frame Preview</h2>
-              {selectedFrame ? (
-                <>
-                  <div className="numeria-animation-frame-preview-image">
-                    {selectedFrame.artworkTakeId ? (
-                      <img src={mediaUrl("artwork-take", selectedFrame.artworkTakeId)} alt="" />
-                    ) : (
-                      <span className="numeria-animation-storyboard-frame-placeholder">
-                        {"\u{1F5BC}"}
-                      </span>
-                    )}
-                  </div>
-                  <div className="numeria-animation-frame-preview-controls">
-                    <Button
-                      variant="secondary"
-                      disabled={selectedFrameNumber <= 1}
-                      onClick={() => setSelectedFrameNumber((n) => Math.max(1, n - 1))}
-                    >
-                      {"⏮"} Prev
-                    </Button>
-                    <span className="numeria-animation-frame-preview-label">
-                      Frame {selectedFrame.frameNumber} of {storyboard.length} --{" "}
-                      {selectedFrame.sceneName}
-                    </span>
-                    <Button
-                      variant="secondary"
-                      disabled={selectedFrameNumber >= storyboard.length}
-                      onClick={() =>
-                        setSelectedFrameNumber((n) => Math.min(storyboard.length, n + 1))
-                      }
-                    >
-                      Next {"⏭"}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <StatusMessage tone="info">
-                  Select a Storyboard frame above to preview it here.
-                </StatusMessage>
+                </details>
               )}
             </Card>
 
             <Card>
-              <h2>Timeline &amp; Camera</h2>
+              <h2>Direction Style</h2>
               <p className="numeria-animation-hint">
-                Per-scene camera direction. A frame with no entry uses the
-                global default (static).
+                One-click camera, transition, and caption defaults for
+                every frame -- fine-tune any individual frame below
+                afterward. Applies to the draft; click Save Direction
+                to keep it.
               </p>
+              <div className="numeria-animation-preset-row">
+                {DIRECTION_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="numeria-animation-preset-card"
+                    onClick={() => applyPreset(preset)}
+                  >
+                    <strong>{preset.name}</strong>
+                    <span>{preset.description}</span>
+                  </button>
+                ))}
+              </div>
+            </Card>
 
-              <div className="numeria-animation-camera-cards">
-                {(frameNumbers.length > 0 ? frameNumbers : [1, 2, 3]).map((frameNumber) => {
-                  const entry = draft.camera_plan.find((e) => e.frame === frameNumber);
-                  const mode = entry?.mode ?? "";
-                  return (
-                    <div
-                      key={frameNumber}
-                      className={
-                        frameNumber === selectedFrameNumber
-                          ? "numeria-animation-camera-card is-active"
-                          : "numeria-animation-camera-card"
-                      }
-                    >
-                      <div className="numeria-animation-camera-card-header">
-                        <span>Frame {frameNumber}</span>
-                        {entry && (
-                          <button
-                            type="button"
-                            className="numeria-animation-remove-row"
-                            onClick={() => removeCameraEntry(frameNumber)}
-                          >
-                            Clear
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="numeria-animation-camera-radio-group">
-                        <label>
-                          <input
-                            type="radio"
-                            name={`camera-${frameNumber}`}
-                            checked={mode === ""}
-                            onChange={() => removeCameraEntry(frameNumber)}
-                          />
-                          (global default)
-                        </label>
-                        {CAMERA_MODES.map((cameraMode) => (
-                          <label key={cameraMode}>
-                            <input
-                              type="radio"
-                              name={`camera-${frameNumber}`}
-                              checked={mode === cameraMode}
-                              onChange={() =>
-                                upsertCameraEntry({
-                                  frame: frameNumber,
-                                  mode: cameraMode,
-                                  zoom: entry?.zoom,
-                                })
-                              }
-                            />
-                            {cameraMode.replace(/_/g, " ")}
-                          </label>
-                        ))}
-                      </div>
-
-                      {entry && entry.mode !== "static" && (
-                        <label className="numeria-animation-camera-zoom">
-                          Zoom
-                          <input
-                            type="range"
-                            min={1}
-                            max={3}
-                            step={0.05}
-                            value={entry.zoom ?? 1}
-                            onChange={(event) =>
-                              upsertCameraEntry({ ...entry, zoom: Number(event.target.value) })
-                            }
-                          />
-                          <span>{(entry.zoom ?? 1).toFixed(2)}x</span>
-                        </label>
-                      )}
-                    </div>
-                  );
-                })}
+            <Card>
+              <h2>Camera -- Frame {selectedFrameNumber}</h2>
+              <p className="numeria-animation-hint">
+                Editing the camera for whichever frame is selected in
+                the Animatic Player above. A frame with no entry uses
+                the global default (static).
+              </p>
+              <div className="numeria-animation-camera-icon-row">
+                <button
+                  type="button"
+                  className={
+                    !selectedCameraEntry
+                      ? "numeria-animation-camera-icon-button is-active"
+                      : "numeria-animation-camera-icon-button"
+                  }
+                  onClick={() => removeCameraEntry(selectedFrameNumber)}
+                >
+                  <span className="numeria-animation-camera-icon-glyph">{"⭘"}</span>
+                  <span>Default</span>
+                </button>
+                {CAMERA_MODES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={
+                      selectedCameraEntry?.mode === mode
+                        ? "numeria-animation-camera-icon-button is-active"
+                        : "numeria-animation-camera-icon-button"
+                    }
+                    onClick={() =>
+                      upsertCameraEntry({
+                        frame: selectedFrameNumber,
+                        mode,
+                        zoom: selectedCameraEntry?.zoom,
+                      })
+                    }
+                  >
+                    <span className="numeria-animation-camera-icon-glyph">
+                      {CAMERA_MODE_META[mode]?.icon ?? mode}
+                    </span>
+                    <span>{CAMERA_MODE_META[mode]?.label ?? mode}</span>
+                  </button>
+                ))}
               </div>
 
-              <h3>Transitions</h3>
+              {selectedCameraEntry && selectedCameraEntry.mode !== "static" && (
+                <label className="numeria-animation-camera-zoom">
+                  Zoom
+                  <input
+                    type="range"
+                    min={1}
+                    max={3}
+                    step={0.05}
+                    value={selectedCameraEntry.zoom ?? 1}
+                    onChange={(event) =>
+                      upsertCameraEntry({ ...selectedCameraEntry, zoom: Number(event.target.value) })
+                    }
+                  />
+                  <span>{(selectedCameraEntry.zoom ?? 1).toFixed(2)}x</span>
+                </label>
+              )}
+            </Card>
+
+            <Card>
+              <h2>Transitions</h2>
               <p className="numeria-animation-hint">
                 Per-scene-join transition override -- applies to the join
-                right after that frame number. Intro/outro/credits joins
-                always use the global default below.
+                right after that frame number. A join with no override
+                uses the global default below.
               </p>
 
-              <table className="numeria-animation-table">
-                <thead>
-                  <tr>
-                    <th>After frame</th>
-                    <th>Type</th>
-                    <th>Duration (s)</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {draft.transition_plan.map((entry) => (
-                    <tr key={entry.after_frame}>
-                      <td>{entry.after_frame}</td>
-                      <td>
+              {transitionJoins.length === 0 ? (
+                <p className="numeria-animation-continuity-empty">
+                  Need at least two frames to have a join to configure.
+                </p>
+              ) : (
+                <div className="numeria-animation-transition-chain">
+                  {transitionJoins.map((join) => (
+                    <div key={join.after} className="numeria-animation-transition-join">
+                      <span className="numeria-animation-transition-frame">Frame {join.after}</span>
+                      <div className="numeria-animation-transition-link">
+                        <span className="numeria-animation-transition-icon" aria-hidden="true">
+                          {TRANSITION_TYPE_META[join.effectiveType]?.icon ?? "→"}
+                        </span>
                         <select
-                          value={entry.type}
+                          value={join.effectiveType}
                           onChange={(event) =>
-                            upsertTransitionEntry({ ...entry, type: event.target.value })
+                            upsertTransitionEntry({
+                              after_frame: join.after,
+                              type: event.target.value,
+                              duration_s: join.effectiveS,
+                            })
                           }
                         >
                           {TRANSITION_TYPES.map((type) => (
                             <option key={type} value={type}>
-                              {type}
+                              {TRANSITION_TYPE_META[type]?.label ?? type}
                             </option>
                           ))}
                         </select>
-                      </td>
-                      <td>
                         <input
                           type="number"
-                          step="0.25"
+                          step="0.1"
                           min={0}
-                          value={entry.duration_s ?? ""}
+                          value={join.effectiveS}
                           onChange={(event) =>
                             upsertTransitionEntry({
-                              ...entry,
-                              duration_s:
-                                event.target.value === "" ? undefined : Number(event.target.value),
+                              after_frame: join.after,
+                              type: join.effectiveType,
+                              duration_s: Number(event.target.value),
                             })
                           }
                         />
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="numeria-animation-remove-row"
-                          onClick={() => removeTransitionEntry(entry.after_frame)}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
+                        <span className="numeria-animation-transition-unit">s</span>
+                        {join.entry && (
+                          <button
+                            type="button"
+                            className="numeria-animation-remove-row"
+                            onClick={() => removeTransitionEntry(join.after)}
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                      <span className="numeria-animation-transition-frame">Frame {join.to}</span>
+                    </div>
                   ))}
-                  <tr>
-                    <td colSpan={4}>
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          upsertTransitionEntry({
-                            after_frame: (frameNumbers[0] ?? 1),
-                            type: "fade",
-                            duration_s: 0.5,
-                          })
-                        }
-                      >
-                        + Add transition override
-                      </Button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                </div>
+              )}
             </Card>
 
             <Card>
@@ -1027,87 +1240,115 @@ export default function AnimationStudio() {
 
             <Card className="numeria-animation-export-card">
               <h2>Export</h2>
+              <p className="numeria-animation-hint">
+                Pick a platform preset, or open Advanced for exact
+                resolution/frame-rate/encoder control.
+              </p>
 
-              {/* v1.18.0 -- "Cinematic Animation Studio". These
-                  fields already existed on `AnimationDirection.export_
-                  defaults` (v0.84.0) but were never actually exposed
-                  in this Studio's own UI -- MP4 remains the only
-                  export target this release ships (no GIF/PDF/JSON/
-                  YouTube output, no alternate provider selection --
-                  see the module docstring's own "deliberately
-                  deferred" list), but the real resolution/frame-rate/
-                  encoder fields this pipeline has honored since
-                  v0.76.0-v0.77.0 are now something a producer can
-                  actually see and set. */}
-              <div className="numeria-animation-form-grid">
-                <FormField label="Width (px)">
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="1920"
-                    value={draft.export_defaults.width ?? ""}
-                    onChange={(event) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        export_defaults: {
-                          ...prev.export_defaults,
-                          width: event.target.value === "" ? undefined : Number(event.target.value),
-                        },
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="Height (px)">
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="1080"
-                    value={draft.export_defaults.height ?? ""}
-                    onChange={(event) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        export_defaults: {
-                          ...prev.export_defaults,
-                          height: event.target.value === "" ? undefined : Number(event.target.value),
-                        },
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="Frame rate (fps)">
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="30"
-                    value={draft.export_defaults.fps ?? ""}
-                    onChange={(event) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        export_defaults: {
-                          ...prev.export_defaults,
-                          fps: event.target.value === "" ? undefined : Number(event.target.value),
-                        },
-                      }))
-                    }
-                  />
-                </FormField>
-                <FormField label="Encoder preset">
-                  <input
-                    type="text"
-                    placeholder="e.g. medium"
-                    value={draft.export_defaults.preset ?? ""}
-                    onChange={(event) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        export_defaults: {
-                          ...prev.export_defaults,
-                          preset: event.target.value,
-                        },
-                      }))
-                    }
-                  />
-                </FormField>
+              <div className="numeria-animation-preset-row">
+                {EXPORT_PLATFORM_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="numeria-animation-preset-card"
+                    onClick={() => applyExportPreset(preset)}
+                  >
+                    <strong>{preset.name}</strong>
+                    <span>{preset.description}</span>
+                  </button>
+                ))}
               </div>
+
+              <details className="numeria-animation-advanced">
+                <summary>Advanced (resolution, frame rate, encoder)</summary>
+                <div className="numeria-animation-form-grid">
+                  <FormField label="Width (px)">
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="1920"
+                      value={draft.export_defaults.width ?? ""}
+                      onChange={(event) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          export_defaults: {
+                            ...prev.export_defaults,
+                            width: event.target.value === "" ? undefined : Number(event.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </FormField>
+                  <FormField label="Height (px)">
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="1080"
+                      value={draft.export_defaults.height ?? ""}
+                      onChange={(event) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          export_defaults: {
+                            ...prev.export_defaults,
+                            height: event.target.value === "" ? undefined : Number(event.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </FormField>
+                  <FormField label="Frame rate (fps)">
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="30"
+                      value={draft.export_defaults.fps ?? ""}
+                      onChange={(event) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          export_defaults: {
+                            ...prev.export_defaults,
+                            fps: event.target.value === "" ? undefined : Number(event.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </FormField>
+                  <FormField label="Encoder preset">
+                    <input
+                      type="text"
+                      placeholder="e.g. medium"
+                      value={draft.export_defaults.preset ?? ""}
+                      onChange={(event) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          export_defaults: {
+                            ...prev.export_defaults,
+                            preset: event.target.value,
+                          },
+                        }))
+                      }
+                    />
+                  </FormField>
+                  <FormField label="Quality (CRF, lower = higher quality)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={51}
+                      placeholder="23"
+                      value={draft.export_defaults.crf ?? ""}
+                      onChange={(event) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          export_defaults: {
+                            ...prev.export_defaults,
+                            crf: event.target.value === "" ? undefined : Number(event.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </FormField>
+                </div>
+              </details>
 
               <div className="numeria-animation-actions-row">
                 <Button onClick={handleSave} disabled={busy === "save"}>
@@ -1120,7 +1361,7 @@ export default function AnimationStudio() {
                   onClick={handleExport}
                   disabled={busy === "export" || (previewResult ? !previewResult.ready : false)}
                 >
-                  {busy === "export" ? "Exporting..." : "Export MP4"}
+                  {busy === "export" ? "Exporting..." : "Export Movie"}
                 </Button>
               </div>
 

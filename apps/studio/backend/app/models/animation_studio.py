@@ -112,6 +112,20 @@ class PreviewFrame(BaseModel):
     frame_number: int
     title: str
     camera_mode: str
+    # v1.19.0 -- "Timeline-Centric Redesign". These three fields
+    # already existed on every compiled Reel's own `manifest.json`
+    # (`reel.manifest.build_manifest()`'s `duration_ms`/
+    # `duration_source`/`caption_text` -- see `TimelineFrame`) but were
+    # never threaded through `preview_direction()` into this response,
+    # so the Studio had no real per-frame timing to build an animatic
+    # (sequenced-image) player against. `duration_source` is exactly
+    # `TimelineFrame.duration_source`'s own value ("voice" when a
+    # frame's length comes from its own narration take's real runtime,
+    # "fallback" when no voice take -- a fixed default length -- see
+    # `reel.timing`) -- surfaced as-is, never recomputed here.
+    duration_ms: int = 0
+    duration_source: str = "fallback"
+    caption_text: str = ""
 
 
 class AnimationPreviewResult(BaseModel):

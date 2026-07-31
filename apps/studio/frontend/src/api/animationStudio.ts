@@ -122,6 +122,15 @@ export interface PreviewFrame {
   frame_number: number;
   title: string;
   camera_mode: string;
+  /** v1.19.0 -- real per-frame timing off the compiled Reel's own
+   * manifest.json (`duration_ms`/`duration_source`), not fabricated
+   * client-side -- powers the Animatic Player's Play/Pause and
+   * elapsed/total timecode. `duration_source` is `"voice"` when a
+   * frame's length comes from its own narration take's real runtime,
+   * `"fallback"` otherwise (a fixed default length). */
+  duration_ms: number;
+  duration_source: string;
+  caption_text: string;
 }
 
 export interface AnimationPreviewResult {

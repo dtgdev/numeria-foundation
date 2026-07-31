@@ -541,3 +541,276 @@
 .numeria-animation-export-card .numeria-animation-actions-row {
   margin-top: var(--numeria-space-3, 12px);
 }
+
+/* v1.19.0 -- "Timeline-Centric Redesign". Animatic Player. */
+.numeria-animation-player {
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-player-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-player-header h2 {
+  margin: 0;
+}
+
+.numeria-animation-player-timecode {
+  font-variant-numeric: tabular-nums;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.numeria-animation-player-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--numeria-radius-md, 10px);
+  overflow: hidden;
+  background: var(--numeria-canvas, #f4f5f7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.numeria-animation-player-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.numeria-animation-motion-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #fff;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+
+.numeria-animation-player-caption {
+  position: absolute;
+  left: var(--numeria-space-3, 12px);
+  right: var(--numeria-space-3, 12px);
+  bottom: var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  border-radius: var(--numeria-radius-sm, 6px);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  text-align: center;
+}
+
+.numeria-animation-player-transport {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3, 12px);
+  flex-wrap: wrap;
+}
+
+.numeria-animation-player-label {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+/* Advanced disclosures (Compile Reel, diagnostics, export resolution). */
+.numeria-animation-advanced {
+  margin-top: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-advanced summary {
+  cursor: pointer;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  font-weight: 600;
+}
+
+.numeria-animation-advanced > *:not(summary) {
+  margin-top: var(--numeria-space-2, 8px);
+}
+
+/* Direction Style / Export Platform presets. */
+.numeria-animation-preset-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-preset-card {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  cursor: pointer;
+  font: inherit;
+}
+
+.numeria-animation-preset-card:hover {
+  border-color: var(--numeria-canon-blue);
+}
+
+.numeria-animation-preset-card span {
+  font-size: 0.75rem;
+  color: var(--numeria-text-muted);
+}
+
+/* Contextual icon-based Camera editor. */
+.numeria-animation-camera-icon-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2, 8px);
+  margin-bottom: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-camera-icon-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  padding: var(--numeria-space-2, 8px);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.7rem;
+}
+
+.numeria-animation-camera-icon-button.is-active {
+  border-color: var(--numeria-canon-blue);
+  background: color-mix(in srgb, var(--numeria-canon-blue) 10%, transparent);
+}
+
+.numeria-animation-camera-icon-glyph {
+  font-size: 1.1rem;
+}
+
+/* Visual transition chain. */
+.numeria-animation-transition-chain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-transition-join {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  flex-wrap: wrap;
+  padding: var(--numeria-space-2, 8px);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+}
+
+.numeria-animation-transition-frame {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+  white-space: nowrap;
+}
+
+.numeria-animation-transition-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.numeria-animation-transition-icon {
+  font-size: 1rem;
+}
+
+.numeria-animation-transition-link input[type="number"] {
+  width: 64px;
+}
+
+.numeria-animation-transition-unit {
+  color: var(--numeria-text-muted);
+  font-size: 0.8rem;
+}
+
+/* Production Readiness dashboard. */
+.numeria-animation-readiness-dashboard {
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-readiness-percent {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-readiness-bar {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--numeria-canvas, #f4f5f7);
+  overflow: hidden;
+}
+
+.numeria-animation-readiness-bar-fill {
+  height: 100%;
+  background: var(--numeria-success, #1e9e5a);
+  border-radius: 999px;
+  transition: width var(--numeria-motion-medium, 0.3s) ease;
+}
+
+.numeria-animation-readiness-percent-label {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.numeria-animation-readiness-categories {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-readiness-categories li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--numeria-space-2, 8px);
+  border-radius: var(--numeria-radius-md, 10px);
+  border: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.numeria-animation-readiness-categories li.is-pass {
+  color: var(--numeria-success, #1e9e5a);
+  border-color: color-mix(in srgb, var(--numeria-success, #1e9e5a) 40%, transparent);
+}
+
+.numeria-animation-readiness-categories li.is-warn {
+  color: var(--numeria-warning, #b8860b);
+  border-color: color-mix(in srgb, var(--numeria-warning, #b8860b) 40%, transparent);
+}
+
+.numeria-animation-readiness-categories li.is-fail {
+  color: var(--numeria-danger, #c0392b);
+  border-color: color-mix(in srgb, var(--numeria-danger, #c0392b) 40%, transparent);
+}
+
+.numeria-animation-readiness-categories li.is-pending {
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-readiness-category-icon {
+  font-weight: 700;
+}

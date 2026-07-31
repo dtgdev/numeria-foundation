@@ -347,6 +347,12 @@ def preview_direction(direction_id: str) -> AnimationPreviewResult:
             camera_mode=cfg.frame_camera.get(
                 frame["frame_number"], "zoom_in" if cfg.ken_burns else "static"
             ),
+            # v1.19.0 -- straight off this same manifest frame dict
+            # (`reel.manifest.build_manifest()`'s own `duration_ms`/
+            # `duration_source`/`caption_text` keys), never recomputed.
+            duration_ms=int(frame.get("duration_ms") or 0),
+            duration_source=str(frame.get("duration_source") or "default"),
+            caption_text=str(frame.get("caption_text") or ""),
         )
         for frame in frames
     ]
