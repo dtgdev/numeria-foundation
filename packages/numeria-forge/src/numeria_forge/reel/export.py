@@ -389,8 +389,12 @@ def _resolve_caption_position(config: ExportConfig, frame_number: int) -> str:
       real per-frame composition data resolved one).
     - Otherwise, any non-"auto" global position is used as-is --
       "top"/"bottom"/"middle"/"hidden"/"bottom-safe" all pass through
-      unchanged, preserving exact pre-v1.22.0 behavior for content
-      that explicitly set one of them.
+      unchanged as far as *position* goes. (v1.22.1: this does NOT
+      mean unchanged *wrap* behavior -- see the caller in
+      `_render_frame_clip()`, which now applies the 2-line-cap safe
+      wrap to every value except the literal "bottom", after a real
+      Auto-resolved "top" caption on real narration text wrapped
+      unbounded into 9+ lines and covered nearly the whole frame.)
     - "auto" with no per-frame override for this frame (e.g. this
       frame's take has no `composition_bible_id`, or its
       CompositionBible has no usable `text_safe_area`) falls back to
@@ -429,24 +433,32 @@ def _render_frame_clip(
     # global setting isn't "auto").
     effective_caption_position = _resolve_caption_position(config, frame_number)
     if caption_text and effective_caption_position != "hidden":
-        if effective_caption_position == "bottom-safe":
-            # v1.22.0 -- "Caption Safe Zone": 2-line cap + narrower
-            # width, so a caption's top edge can't grow upward into a
-            # centered/lower subject the way an unbounded wrap could.
-            wrapped = effects.wrap_caption_safe(
-                caption_text,
-                frame_width=config.width,
-                fontsize=config.caption_fontsize,
-            )
-        else:
-            # "top"/"middle"/legacy "bottom" -- byte-identical to
-            # pre-v1.22.0 behavior for any Direction that explicitly
-            # set one of these.
+        # v1.22.1 -- real-content bug fix: a full narration-length
+        # caption resolved to "top" (via real Auto-mode content, not
+        # a hypothetical) wrapped with the old unbounded
+        # wrap_text_for_safe_area() into 9+ lines, covering nearly
+        # the entire frame -- exactly the "caption covers the whole
+        # screen" failure this release was supposed to fix, just at
+        # a different position. The safe-zone wrap (2-line cap,
+        # narrower width) now applies to every *resolved* position
+        # except the one literal legacy value ("bottom") that had
+        # real pre-v1.22.0 authored content depending on its exact
+        # unbounded wrap -- "top"/"middle"/"bottom-safe" (and
+        # anything "auto" resolves to) all get the real cap, since
+        # no real content ever authored "top"/"middle" before this
+        # release for byte-identity to matter.
+        if effective_caption_position == "bottom":
             wrapped = effects.wrap_text_for_safe_area(
                 caption_text,
                 frame_width=config.width,
                 fontsize=config.caption_fontsize,
                 safe_margin=config.safe_title_margin,
+            )
+        else:
+            wrapped = effects.wrap_caption_safe(
+                caption_text,
+                frame_width=config.width,
+                fontsize=config.caption_fontsize,
             )
         caption_txt_path = tmp_dir / f"caption-{index:03d}.txt"
         caption_txt_path.write_text(wrapped, encoding="utf-8")
