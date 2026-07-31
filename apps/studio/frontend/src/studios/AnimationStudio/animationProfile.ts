@@ -555,3 +555,95 @@ export function readinessSummary(
 }
 
 export type { AnimationPreviewResult, DirectionDiagnostic, PreviewFrame, ReelContinuityReportResponse };
+
+// --------------------------------------------------------------------
+// v1.20.0 -- "Director Timeline + Director's Notes". The critique's
+// remaining big ask was a horizontal, duration-proportional timeline
+// (shipped in AnimationStudio.tsx directly, using real per-frame
+// `duration_ms` for segment widths) and an "AI Director" suggestions
+// panel. The suggestions here are deliberately rule-based over real,
+// already-resolved data -- never a fabricated confidence score or an
+// LLM call this Foundation doesn't have wired up for this purpose.
+// Each suggestion traces to one concrete, inspectable condition; only
+// the one condition with a safe, unambiguous mechanical fix
+// (a long static hold) gets a real one-click Apply.
+
+export interface DirectorNote {
+  id: string;
+  message: string;
+  /** Only set when there's a safe, unambiguous, mechanical fix this
+   * Studio can make on the producer's behalf (currently: adding a
+   * gentle zoom to a long static hold). Every other note is
+   * informational -- pointing at something a human should look at,
+   * never auto-applied, since there's no honest way to fabricate a
+   * music path, a title string, or a continuity fix. */
+  applyFrame?: number;
+  applyMode?: string;
+  applyZoom?: number;
+}
+
+/** Every note traces to one real, already-resolved fact:
+ * `PreviewFrame.duration_ms`/`camera_mode`/`duration_source` (the
+ * compiled manifest's own values), `draft.music`/`title_cards` (the
+ * Direction's own authored fields), or
+ * `ScenePageContinuityStatus.status` (the real per-page identity
+ * evaluation). No trait is invented, no percentage is attached. */
+export function buildDirectorNotes(params: {
+  storyboard: StoryboardFrame[];
+  previewFrames: PreviewFrame[];
+  draft: AnimationDirectionView;
+  continuityPages: ScenePageContinuityStatus[];
+}): DirectorNote[] {
+  const { storyboard, previewFrames, draft, continuityPages } = params;
+  const notes: DirectorNote[] = [];
+  const LONG_HOLD_MS = 10000;
+
+  for (const frame of storyboard) {
+    const previewFrame = previewFrames.find((f) => f.frame_number === frame.frameNumber);
+    const cameraEntry = draft.camera_plan.find((e) => e.frame === frame.frameNumber);
+    const effectiveMode = cameraEntry?.mode ?? previewFrame?.camera_mode ?? "static";
+
+    if (effectiveMode === "static" && previewFrame && previewFrame.duration_ms >= LONG_HOLD_MS) {
+      notes.push({
+        id: `long-hold-${frame.frameNumber}`,
+        message: `Frame ${frame.frameNumber} (${frame.sceneName}) holds for ${Math.round(previewFrame.duration_ms / 1000)}s with no camera movement -- a slow zoom could add motion.`,
+        applyFrame: frame.frameNumber,
+        applyMode: "zoom_in",
+        applyZoom: 1.15,
+      });
+    }
+
+    if (previewFrame && previewFrame.duration_source === "fallback") {
+      notes.push({
+        id: `fallback-timing-${frame.frameNumber}`,
+        message: `Frame ${frame.frameNumber} (${frame.sceneName}) uses a default length -- no narration take to time it against. Worth a manual check.`,
+      });
+    }
+  }
+
+  for (const page of continuityPages) {
+    if (page.status === "needs_review" || page.status === "failed" || page.status === "evaluation_error") {
+      const frame = storyboard.find((f) => f.pageId === page.page_id);
+      notes.push({
+        id: `continuity-${page.page_id}`,
+        message: `Character identity ${page.status.replace(/_/g, " ")} on ${frame ? `Frame ${frame.frameNumber}` : page.scene_name ?? "a page"} -- check Character Identity Continuity above before exporting.`,
+      });
+    }
+  }
+
+  if (!draft.music.path) {
+    notes.push({
+      id: "no-music",
+      message: "No music track configured -- consider adding one for a fuller cinematic feel.",
+    });
+  }
+
+  if (!draft.title_cards.intro_title) {
+    notes.push({ id: "no-intro", message: "No intro title set." });
+  }
+  if (!draft.title_cards.outro_title) {
+    notes.push({ id: "no-outro", message: "No outro title set." });
+  }
+
+  return notes;
+}

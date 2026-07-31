@@ -33,6 +33,7 @@ import {
   EXPORT_PLATFORM_PRESETS,
   TRANSITION_TYPE_META,
   buildCharacterContinuityCards,
+  buildDirectorNotes,
   formatTimecode,
   readinessCategories,
   readinessSummary,
@@ -45,6 +46,7 @@ import type {
   AnimationDirectionView,
   CharacterContinuityCard,
   DirectionPreset,
+  DirectorNote,
   ExportPlatformPreset,
   ReadinessCategory,
   ReadinessCategoryStatus,
@@ -380,6 +382,20 @@ export default function AnimationStudio() {
   );
   const readiness = readinessSummary(readinessCats);
 
+  // v1.20.0 -- "Director's Notes". Rule-based, over real already-
+  // resolved data only -- see buildDirectorNotes()'s own docstring
+  // for why there is deliberately no confidence score here.
+  const directorNotes = useMemo(
+    () =>
+      buildDirectorNotes({
+        storyboard,
+        previewFrames: previewResult?.frames ?? [],
+        draft,
+        continuityPages: continuityReport?.pages ?? [],
+      }),
+    [storyboard, previewResult, draft, continuityReport],
+  );
+
   if (reels.length === 0) {
     return (
       <StatusMessage tone="info">
@@ -712,45 +728,128 @@ export default function AnimationStudio() {
               </span>
             </div>
 
-            <div className="numeria-animation-storyboard-strip">
-              {storyboard.map((frame) => (
-                <button
-                  key={frame.pageId}
-                  type="button"
-                  className={
-                    frame.frameNumber === selectedFrameNumber
-                      ? "numeria-animation-storyboard-frame is-active"
-                      : "numeria-animation-storyboard-frame"
-                  }
-                  onClick={() => jumpToFrame(frame.frameNumber)}
-                >
-                  <span className="numeria-animation-storyboard-frame-number">
-                    {frame.frameNumber}
+            {/* v1.20.0 -- "Director Timeline". Replaces the flat
+                thumbnail filmstrip with a horizontal track whose
+                segment widths are proportional to each frame's own
+                real `duration_ms` (the same value driving playback
+                above) -- edit a scene by clicking its segment
+                directly, rather than scrolling a long list of cards.
+                Intro/Outro get fixed-width markers (this Foundation
+                has no per-title-card duration surfaced to the client
+                to size them proportionally, so their width is
+                deliberately not claimed as duration-accurate). The
+                currently active segment is highlighted, with a subtle
+                pulse while playing -- no separate playhead line is
+                drawn, since a flex-grow layout with a min-width floor
+                can't guarantee pixel-accurate proportional placement
+                for very short frames; the active-segment highlight is
+                always exactly correct because it's driven by the same
+                `selectedFrameNumber` the playback clock already
+                derives. */}
+            <div className="numeria-animation-timeline">
+              <div className="numeria-animation-timeline-track">
+                {draft.title_cards.intro_title && (
+                  <div className="numeria-animation-timeline-fixed-segment" title="Intro title card">
+                    {"\u{1F3AC}"} Intro
+                  </div>
+                )}
+                {storyboard.map((frame, index) => {
+                  const previewFrame = previewResult?.frames.find(
+                    (f) => f.frame_number === frame.frameNumber,
+                  );
+                  const cameraEntry = draft.camera_plan.find((e) => e.frame === frame.frameNumber);
+                  const effectiveMode = cameraEntry?.mode ?? previewFrame?.camera_mode ?? "static";
+                  const join = transitionJoins.find((j) => j.after === frame.frameNumber);
+                  return (
+                    <div key={frame.pageId} className="numeria-animation-timeline-segment-group">
+                      <button
+                        type="button"
+                        className={
+                          frame.frameNumber === selectedFrameNumber
+                            ? "numeria-animation-timeline-segment is-active" +
+                              (isPlaying ? " is-playing" : "")
+                            : "numeria-animation-timeline-segment"
+                        }
+                        style={{ flexGrow: frameDurations[index] || 1 }}
+                        onClick={() => jumpToFrame(frame.frameNumber)}
+                        title={`${frame.sceneName} -- ${formatTimecode(frameDurations[index] || 0)}`}
+                      >
+                        <span className="numeria-animation-timeline-segment-thumb">
+                          {frame.artworkTakeId ? (
+                            <img src={mediaUrl("artwork-take", frame.artworkTakeId)} alt="" />
+                          ) : (
+                            <span className="numeria-animation-storyboard-frame-placeholder">
+                              {"\u{1F5BC}"}
+                            </span>
+                          )}
+                        </span>
+                        <span className="numeria-animation-timeline-segment-meta">
+                          <span className="numeria-animation-timeline-segment-number">
+                            {frame.frameNumber}
+                          </span>
+                          <span className="numeria-animation-timeline-segment-icon" aria-hidden="true">
+                            {CAMERA_MODE_META[effectiveMode]?.icon ?? ""}
+                          </span>
+                          {previewFrame?.caption_text && (
+                            <span
+                              className="numeria-animation-timeline-segment-caption-dot"
+                              aria-hidden="true"
+                              title="Has caption"
+                            />
+                          )}
+                          {frame.continuityStatus && frame.continuityStatus !== "skipped" && (
+                            <span
+                              className={`numeria-animation-timeline-segment-continuity-dot is-${continuityTone(frame.continuityStatus)}`}
+                              aria-hidden="true"
+                              title={`Continuity: ${frame.continuityStatus}`}
+                            />
+                          )}
+                        </span>
+                      </button>
+                      {index < storyboard.length - 1 && (
+                        <span
+                          className="numeria-animation-timeline-transition-dot"
+                          aria-hidden="true"
+                          title={
+                            join
+                              ? `${TRANSITION_TYPE_META[join.effectiveType]?.label ?? join.effectiveType} transition`
+                              : "Default transition"
+                          }
+                        >
+                          {TRANSITION_TYPE_META[join?.effectiveType ?? "fade"]?.icon ?? "\u2192"}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+                {draft.title_cards.outro_title && (
+                  <div className="numeria-animation-timeline-fixed-segment" title="Outro title card">
+                    {"\u{1F3AC}"} Outro
+                  </div>
+                )}
+              </div>
+              <p className="numeria-animation-timeline-caption">
+                Segment width reflects each scene's real length (voice-timed
+                where narration exists, a default length otherwise). Click a
+                segment to select it below.
+              </p>
+              {selectedFrame && (
+                <div className="numeria-animation-timeline-selected-chips">
+                  <span className="numeria-animation-timeline-selected-label">
+                    Frame {selectedFrame.frameNumber}:
                   </span>
-                  <span className="numeria-animation-storyboard-frame-thumb">
-                    {frame.artworkTakeId ? (
-                      <img src={mediaUrl("artwork-take", frame.artworkTakeId)} alt="" />
-                    ) : (
-                      <span className="numeria-animation-storyboard-frame-placeholder">
-                        {"\u{1F5BC}"}
-                      </span>
-                    )}
-                  </span>
-                  <span className="numeria-animation-storyboard-frame-title">{frame.sceneName}</span>
-                  <span className="numeria-animation-storyboard-frame-chips">
-                    {frameChips(frame).map((chip) => (
-                      <Badge key={chip.label} tone={chip.tone}>
-                        {chip.label}
-                      </Badge>
-                    ))}
-                    {frame.continuityStatus && frame.continuityStatus !== "skipped" && (
-                      <Badge tone={continuityTone(frame.continuityStatus)}>
-                        {frame.continuityStatus}
-                      </Badge>
-                    )}
-                  </span>
-                </button>
-              ))}
+                  {frameChips(selectedFrame).map((chip) => (
+                    <Badge key={chip.label} tone={chip.tone}>
+                      {chip.label}
+                    </Badge>
+                  ))}
+                  {selectedFrame.continuityStatus && selectedFrame.continuityStatus !== "skipped" && (
+                    <Badge tone={continuityTone(selectedFrame.continuityStatus)}>
+                      {selectedFrame.continuityStatus}
+                    </Badge>
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -954,6 +1053,42 @@ export default function AnimationStudio() {
                     </p>
                   )}
                 </details>
+              )}
+            </Card>
+
+            <Card>
+              <h2>Director's Notes</h2>
+              <p className="numeria-animation-hint">
+                Rule-based observations over this direction's real, already-
+                resolved data -- not an AI suggestion engine, so there is no
+                confidence score. Only the zoom-on-a-long-static-hold note
+                below has a one-click Apply; everything else is worth a
+                manual look.
+              </p>
+              {directorNotes.length === 0 ? (
+                <p className="numeria-animation-hint">No notes right now -- nothing stood out.</p>
+              ) : (
+                <ul className="numeria-animation-director-notes">
+                  {directorNotes.map((note: DirectorNote) => (
+                    <li key={note.id} className="numeria-animation-director-note">
+                      <span className="numeria-animation-director-note-message">{note.message}</span>
+                      {note.applyFrame !== undefined && note.applyMode && (
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            upsertCameraEntry({
+                              frame: note.applyFrame as number,
+                              mode: note.applyMode as string,
+                              zoom: note.applyZoom,
+                            })
+                          }
+                        >
+                          Apply
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </Card>
 

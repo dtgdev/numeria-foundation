@@ -814,3 +814,192 @@
 .numeria-animation-readiness-category-icon {
   font-weight: 700;
 }
+
+/* v1.20.0 -- "Director Timeline". Replaces the flat storyboard-strip
+   filmstrip with a horizontal, duration-proportional track (see
+   AnimationStudio.tsx's flexGrow: frameDurations[index] usage) plus
+   fixed-width Intro/Outro end caps. min-width on each segment is a
+   disclosed floor, not a claim of exact proportionality -- many short
+   frames in a row would otherwise become illegibly narrow. */
+.numeria-animation-timeline {
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-timeline-track {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  overflow-x: auto;
+  padding-bottom: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-timeline-fixed-segment {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--numeria-space-3, 12px);
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-canvas, #f4f5f7);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  white-space: nowrap;
+}
+
+.numeria-animation-timeline-segment-group {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.numeria-animation-timeline-segment {
+  flex: 0 0 auto;
+  min-width: 96px;
+  max-width: 260px;
+  display: grid;
+  gap: var(--numeria-space-1, 4px);
+  padding: var(--numeria-space-2, 8px);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.numeria-animation-timeline-segment.is-active {
+  border-color: var(--numeria-canon-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--numeria-canon-blue) 25%, transparent);
+}
+
+.numeria-animation-timeline-segment.is-playing {
+  animation: numeria-animation-timeline-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes numeria-animation-timeline-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--numeria-canon-blue) 25%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--numeria-canon-blue) 40%, transparent);
+  }
+}
+
+.numeria-animation-timeline-segment-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--numeria-radius-sm, 6px);
+  overflow: hidden;
+  background: var(--numeria-canvas, #f4f5f7);
+}
+
+.numeria-animation-timeline-segment-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.numeria-animation-timeline-segment-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-1, 4px);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.numeria-animation-timeline-segment-number {
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.numeria-animation-timeline-segment-icon {
+  margin-left: auto;
+}
+
+.numeria-animation-timeline-segment-caption-dot,
+.numeria-animation-timeline-segment-continuity-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.numeria-animation-timeline-segment-caption-dot {
+  background: var(--numeria-canon-blue);
+}
+
+.numeria-animation-timeline-segment-continuity-dot.is-success {
+  background: var(--numeria-success, #1e9e5a);
+}
+
+.numeria-animation-timeline-segment-continuity-dot.is-warning {
+  background: var(--numeria-warning, #b8860b);
+}
+
+.numeria-animation-timeline-segment-continuity-dot.is-danger {
+  background: var(--numeria-danger, #c0392b);
+}
+
+.numeria-animation-timeline-segment-continuity-dot.is-neutral {
+  background: var(--numeria-text-muted);
+}
+
+.numeria-animation-timeline-transition-dot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--numeria-text-muted);
+  font-size: 0.9rem;
+}
+
+.numeria-animation-timeline-caption {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.numeria-animation-timeline-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-timeline-selected-label {
+  font-weight: 600;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+/* v1.20.0 -- "Director's Notes". Rule-based observations list, not an
+   AI panel -- deliberately plain list styling with no score/badge
+   implying a computed confidence. */
+.numeria-animation-director-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.numeria-animation-director-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+}
+
+.numeria-animation-director-note-message {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-primary);
+}
