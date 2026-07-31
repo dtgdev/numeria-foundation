@@ -9,4 +9,4 @@ character:
 is_active: true
 references:
 - role: front_portrait
-  artwork_take_id: NUM-ARTTAKE-000016
+  artwork_take_id: NUM-ARTTAKE-000022

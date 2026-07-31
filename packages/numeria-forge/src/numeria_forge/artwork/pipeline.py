@@ -1144,12 +1144,34 @@ def generate_scene_take(
         for participant_id in scene_participant_ids
     ]
 
+    # v1.17.0 -- "Visual Reference-Driven Scene Generation". Resolves
+    # each participating Character's active `CharacterReferenceSet` --
+    # auto-discovery only (`reference_set_id=None`), reusing
+    # `_resolve_optional_reference_set()` unchanged, the exact same
+    # resolver `generate_take()` already calls for a single Character.
+    # A participant with no active reference set authored yet simply
+    # contributes no entry (`build_scene_prompt()` already treats a
+    # `None` resolution as "not resolved" and drops it from both the
+    # prompt text and the flattened `references` tuple), so a Scene
+    # whose Characters have no published artwork yet generates exactly
+    # as it did before this release, byte for byte.
+    character_references: list[tuple[CanonEntity, object]] = []
+    for participant_id in scene_participant_ids:
+        participant_character = canon.entities.get(participant_id)
+        if participant_character is None:
+            continue
+        resolved_reference_set = _resolve_optional_reference_set(
+            canon, participant_id, None
+        )
+        character_references.append((participant_character, resolved_reference_set))
+
     try:
         prompt = build_scene_prompt(
             scene=scene,
             scene_artwork=scene_artwork,
             style=style,
             composition=composition,
+            character_references=tuple(character_references),
         )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
@@ -1272,6 +1294,28 @@ def generate_scene_take(
     # carries.
     if participant_appearance_ids:
         entity_data["generation"]["participant_appearance_ids"] = participant_appearance_ids
+
+    # v1.17.0 -- "Visual Reference-Driven Scene Generation". Only
+    # recorded when at least one participant's `CharacterReferenceSet`
+    # actually resolved (`prompt.scene_reference_sets`, built by
+    # `build_scene_prompt()` above) -- same "quiet if absent" meaning
+    # `participant_appearance_ids` itself already carries. Each entry
+    # is a small, named-fields-only audit record of which published
+    # artwork backed that Character's visual anchor for this take; the
+    # resolved reference *image* assets themselves are never recorded
+    # here -- they live only in `prompt.references`, consumed directly
+    # by the provider bridge, never duplicated onto the take.
+    if prompt.scene_reference_sets:
+        entity_data["generation"]["character_references"] = [
+            {
+                "character_id": entry.character_id,
+                "character_name": entry.character_name,
+                "reference_set_id": entry.reference_set_id,
+                "reference_version": entry.version,
+                "asset_count": entry.asset_count,
+            }
+            for entry in prompt.scene_reference_sets
+        ]
 
     # v1.16.0 -- see generate_take()'s own comment on this block above;
     # identical reasoning applies to scene-illustration takes.
@@ -1423,6 +1467,21 @@ def generate_scene_take(
             composition.composition_bible_id if composition is not None else None
         ),
         "reference_set_id": None,
+        # v1.17.0 -- "Visual Reference-Driven Scene Generation". The
+        # single-Character `reference_set_id` field above stays `None`
+        # for scene mode (same reasoning as `character_id`/
+        # `appearance_id` -- there is no one Character); this list is
+        # the scene-mode equivalent, one entry per participant whose
+        # `CharacterReferenceSet` actually resolved, so a reader of the
+        # creative brief can see at a glance exactly which published
+        # artwork this take was visually anchored to.
+        "character_reference_set_ids": [
+            {
+                "character_id": entry.character_id,
+                "reference_set_id": entry.reference_set_id,
+            }
+            for entry in prompt.scene_reference_sets
+        ],
         "quality_profile_id": (
             quality_profile.quality_profile_id if quality_profile is not None else None
         ),

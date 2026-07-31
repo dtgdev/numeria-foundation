@@ -1,0 +1,14 @@
+id: NUM-REL-000761
+type: USES_ARTWORK_TAKE
+status: CANON
+version: 1.0.0
+source:
+  id: NUM-SCNART-000001
+  type: SceneArtwork
+  name: Derivative Meets Delta -- Scene Illustration
+target:
+  id: NUM-ARTTAKE-000065
+  type: ArtworkTake
+  name: Derivative Meets Delta -- Scene Illustration Take 000065 (attempt 10)
+description: A generated scene-illustration image take for Derivative Meets Delta
+  -- Scene Illustration.

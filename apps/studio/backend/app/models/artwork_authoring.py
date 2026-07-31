@@ -459,13 +459,37 @@ class GenerateForTargetResponse(BaseModel):
 
 class SceneParticipant(BaseModel):
     """One Character listed in a Scene's own `participants` field --
-    read-only display, never a generation input (a scene-illustration
-    prompt is built entirely from the Scene's own governed fields, see
-    `build_scene_prompt()` -- no Character selection is ever required
-    to generate one)."""
+    read-only display. As of v1.17.0 -- "Visual Reference-Driven Scene
+    Generation" -- this Character's active `CharacterReferenceSet`
+    genuinely does feed generation (see `build_scene_prompt()`'s new
+    `character_references` parameter), so the `reference_*` fields
+    below are no longer purely decorative -- they show a producer
+    exactly which published artwork this Character's face/appearance
+    will be visually anchored to before they click Generate. Still
+    never a generation *input* in the sense of "pick a Character" --
+    the Scene's own `participants` list still drives resolution
+    automatically, no picker required."""
 
     id: str
     name: str
+    #: v1.17.0. The active `CharacterReferenceSet` id this participant
+    #: resolved to, or `None` if this Character has no active
+    #: reference set authored yet -- `generate_scene_take()` will
+    #: simply omit this Character's visual anchor from the prompt in
+    #: that case, the same silent-if-absent behavior every other
+    #: optional Bible resolution already has.
+    reference_set_id: str | None = None
+    #: v1.17.0. One representative published `ArtworkTake` id from
+    #: that reference set (the first resolved reference asset, in
+    #: `CharacterReferenceSet.references[]` order) -- enough for the
+    #: Studio to render one thumbnail via `/api/media/artwork-take/
+    #: {id}` without a separate lookup. Not necessarily the Character's
+    #: `front_portrait` specifically -- whatever role sorts first.
+    reference_take_id: str | None = None
+    #: v1.17.0. The role label of `reference_take_id` above (e.g.
+    #: `"front_portrait"`) -- shown alongside the thumbnail so a
+    #: producer knows which reference angle they're looking at.
+    reference_role: str | None = None
 
 
 class ScenePageContext(BaseModel):

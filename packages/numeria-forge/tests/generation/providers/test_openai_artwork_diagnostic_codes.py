@@ -14,6 +14,8 @@ images-unsupported` check depends on."""
 from __future__ import annotations
 
 import base64
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -88,14 +90,25 @@ def _fake_openai_module() -> SimpleNamespace:
 
 
 def _raising_client(exc: Exception):
+    # v1.17.0 -- "Visual Reference-Driven Scene Generation" extended
+    # `generate()` to call `images.edit()` instead of `images.generate()`
+    # whenever a request offers reference images against a model that
+    # supports them (the default `gpt-image-1` now does) -- both
+    # methods raise through the exact same exception-mapping block, so
+    # every fake client here supports both, keeping every existing
+    # exception-mapping test in this file exercising that shared path
+    # regardless of which entry method ends up called.
     class _Images:
         def generate(self, **kwargs):
+            raise exc
+
+        def edit(self, **kwargs):
             raise exc
 
     return SimpleNamespace(images=_Images())
 
 
-def _succeeding_client(image_bytes: bytes):
+def _succeeding_client(image_bytes: bytes, *, track_calls: list | None = None):
     b64 = base64.b64encode(image_bytes).decode("ascii")
     response = SimpleNamespace(
         data=[SimpleNamespace(b64_json=b64, revised_prompt=None)],
@@ -103,6 +116,13 @@ def _succeeding_client(image_bytes: bytes):
 
     class _Images:
         def generate(self, **kwargs):
+            if track_calls is not None:
+                track_calls.append(("generate", kwargs))
+            return response
+
+        def edit(self, **kwargs):
+            if track_calls is not None:
+                track_calls.append(("edit", kwargs))
             return response
 
     return SimpleNamespace(images=_Images())
@@ -196,20 +216,113 @@ def test_generate_uses_invalid_output_code_for_unparseable_bytes(
     assert "generation.output-invalid" not in result.diagnostics[0]
 
 
-def test_generate_records_reference_images_supported_false_when_offered_references(
+def test_generate_calls_edit_endpoint_and_records_reference_images_supported_true(
+    provider: OpenAIArtworkProvider,
+    fake_module: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """v1.17.0 -- "Visual Reference-Driven Scene Generation".
+    `OpenAIArtworkProvider`'s default model (`gpt-image-1`) is now in
+    `MODELS_SUPPORTING_REFERENCE_IMAGES` -- when a request offers
+    reference assets, `generate()` must call `client.images.edit()`
+    (not `.generate()`), pass the reference file(s) through the
+    `image` kwarg, and record `reference_images_supported: True` in
+    provenance, the honest flip `capabilities`'s own updated docstring
+    describes."""
+
+    reference_path = tmp_path / "derivative-reference.png"
+    reference_path.write_bytes(_fake_png_bytes())
+
+    calls: list = []
+    client = _succeeding_client(_fake_png_bytes(), track_calls=calls)
+    monkeypatch.setattr(provider, "_client", lambda: (fake_module, client))
+
+    assert provider.capabilities.supports_reference_images is True
+
+    request = GenerationRequest(
+        domain=DOMAIN_ARTWORK,
+        prompt="a governed prompt",
+        reference_assets=(
+            ReferenceAsset(
+                role="front_portrait",
+                asset_id="NUM-ARTTAKE-000001",
+                checksum="sha256:deadbeef",
+                media_type="image/png",
+                path=str(reference_path),
+            ),
+        ),
+    )
+
+    result = provider.generate(request)
+
+    assert result.success is True
+    assert result.metadata["reference_images_supported"] is True
+    assert len(calls) == 1
+    method_name, kwargs = calls[0]
+    assert method_name == "edit"
+    assert "image" in kwargs
+
+
+def test_generate_uses_generate_endpoint_when_model_lacks_reference_support(
+    fake_module: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A model outside `MODELS_SUPPORTING_REFERENCE_IMAGES` (e.g.
+    `dall-e-3`, which has no edit endpoint) still calls
+    `images.generate()` even when the request offers reference assets
+    -- `capabilities.supports_reference_images` stays honestly `False`
+    for it, and `artwork.pipeline.generate_take()`'s own `generation.
+    reference-images-unsupported` diagnostic still fires for that
+    case, unchanged."""
+
+    provider = OpenAIArtworkProvider(model="dall-e-3", api_key="test-key-not-real")
+    assert provider.capabilities.supports_reference_images is False
+
+    reference_path = tmp_path / "derivative-reference.png"
+    reference_path.write_bytes(_fake_png_bytes())
+
+    calls: list = []
+    client = _succeeding_client(_fake_png_bytes(), track_calls=calls)
+    monkeypatch.setattr(provider, "_client", lambda: (fake_module, client))
+
+    request = GenerationRequest(
+        domain=DOMAIN_ARTWORK,
+        prompt="a governed prompt",
+        reference_assets=(
+            ReferenceAsset(
+                role="front_portrait",
+                asset_id="NUM-ARTTAKE-000001",
+                checksum="sha256:deadbeef",
+                media_type="image/png",
+                path=str(reference_path),
+            ),
+        ),
+    )
+
+    result = provider.generate(request)
+
+    assert result.success is True
+    assert result.metadata["reference_images_supported"] is False
+    assert len(calls) == 1
+    method_name, _kwargs = calls[0]
+    assert method_name == "generate"
+
+
+def test_generate_reports_stable_code_when_reference_image_file_missing(
     provider: OpenAIArtworkProvider,
     fake_module: SimpleNamespace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`OpenAIArtworkProvider.capabilities.supports_reference_images`
-    is still `False` as of this release -- when a request offers
-    reference assets anyway (an upstream Reference Set resolved), the
-    returned provenance must say so explicitly, since this is exactly
-    what `artwork.pipeline.generate_take()`'s new `generation.
-    reference-images-unsupported` check reads to decide whether to
-    warn."""
+    """A resolved reference asset whose file no longer exists on disk
+    (moved/deleted out from under the take) fails with a stable
+    `generation.reference-image-read-failed` diagnostic -- never an
+    uncaught `FileNotFoundError` -- and never even reaches the network
+    call, since no valid request can be built."""
 
-    client = _succeeding_client(_fake_png_bytes())
+    calls: list = []
+    client = _succeeding_client(_fake_png_bytes(), track_calls=calls)
     monkeypatch.setattr(provider, "_client", lambda: (fake_module, client))
 
     request = GenerationRequest(
@@ -228,8 +341,9 @@ def test_generate_records_reference_images_supported_false_when_offered_referenc
 
     result = provider.generate(request)
 
-    assert result.success is True
-    assert result.metadata["reference_images_supported"] is False
+    assert result.success is False
+    assert result.diagnostics[0].startswith("generation.reference-image-read-failed: ")
+    assert calls == []
 
 
 def test_readiness_display_name_is_producer_facing(

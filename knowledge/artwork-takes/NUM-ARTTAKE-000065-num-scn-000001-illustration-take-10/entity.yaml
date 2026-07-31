@@ -1,0 +1,210 @@
+id: NUM-ARTTAKE-000065
+name: Derivative Meets Delta -- Scene Illustration Take 000065 (attempt 10)
+type: ArtworkTake
+status: CANON
+version: 1.0.0
+slug: num-scn-000001-illustration-take-10
+artwork:
+  id: NUM-SCNART-000001
+approval_status: draft
+published: false
+generation:
+  provider_id: deterministic-render
+  provider_version: '1.0'
+  requested_at: '2026-07-31T05:11:12Z'
+  attempt_number: 10
+  prompt: 'Derivative Meets Delta. Derivative first encounters Delta, who challenges
+    him to notice the smallest changes in the world around him. Derivative stands
+    at the edge of the Observatory of Change, scanning the garden with visible effort;
+    Delta steps out of shadow, unhurried, and gestures for him to look again, slower
+    this time. wide storybook illustration, full scene, plain composition, Morning,
+    Gentle breeze, Curious, Hopeful. Rendered in the Storybook Illustration visual
+    style: painterly rendering, bright lighting, medium line weight, cinematic camera
+    framing, palette #4F7DFF, #FFD84D, #41C784. Composition direction: Use a medium
+    shot at eye level. Place the primary subject using rule of thirds left placement.
+    Preserve balanced negative space, with the text-safe area at upper right. Keep
+    the background moderate with light foreground layering across depth layers: foreground,
+    subject, background. Emphasize character action and preserve left to right reading
+    flow, with the horizon at middle. VISUAL REFERENCE -- ANCHORED. The published
+    Character Artwork referenced below is the visual baseline for every named character
+    in this scene. REFERENCE IMAGE SET for Detective Derivative: 1 published reference
+    image(s) (front_portrait). Must preserve per character: face, eyes, hair, skin
+    tone, age, body proportions, signature accessories, default clothing silhouette.
+    May vary freely: pose, expression, camera angle, lighting, background, object
+    interaction.'
+  prompt_version: '1.5'
+  prompt_source_fields:
+  - summary
+  - visual_action
+  generation_params:
+    seed: 10
+  prompt_checksum: 268b56c5e722a00ddb5a3ccb40682a1958104b1f1be7d0eb4df1c8fab5e1bb51
+  style_bible_id: NUM-STYLE-000001
+  style_version: '1.0'
+  composition_bible_id: NUM-COMP-000001
+  composition_version: '1.0'
+  participant_appearance_ids:
+  - character_id: NUM-CHR-000001
+    appearance_id: null
+  - character_id: NUM-CHR-000002
+    appearance_id: NUM-APPEAR-000007
+  character_references:
+  - character_id: NUM-CHR-000001
+    character_name: Detective Derivative
+    reference_set_id: NUM-CHARREF-000001
+    reference_version: '1.0'
+    asset_count: 1
+  creative_brief:
+    character_id: null
+    scene_plan_id: null
+    style_bible_id: NUM-STYLE-000001
+    appearance_id: null
+    composition_bible_id: NUM-COMP-000001
+    reference_set_id: null
+    character_reference_set_ids:
+    - character_id: NUM-CHR-000001
+      reference_set_id: NUM-CHARREF-000001
+    quality_profile_id: NUM-ARTQ-000001
+  diagnostics:
+  - 'production.character-reference-missing: Detective Derivative: This take carries
+    no recorded Appearance Bible for this Character to compare against its identity
+    reference.'
+image:
+  path: image.png
+  format: png
+  width: 256
+  height: 256
+  file_size_bytes: 1088
+  checksum: 1de7c35f4062fc62e18d85de905ec3e68b05a24652db8b9b94df912eb82999a2
+validation:
+  passed: true
+  format_ok: true
+  dimensions_ok: true
+  file_integrity_ok: true
+  reasons: []
+notes: Scene illustration for SceneArtwork 'NUM-SCNART-000001' (Book Composition Pipeline,
+  v0.70.0).
+quality:
+  take_id: NUM-ARTTAKE-000065
+  quality_profile_id: NUM-ARTQ-000001
+  quality_profile_version: '1.0'
+  evaluator_version: '1.0'
+  evaluated_at: '2026-07-31T05:11:12Z'
+  status: WARNING
+  checks:
+  - code: quality.format-not-allowed
+    label: Output Format
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: format 'png' is allowed (png)
+  - code: quality.width-below-minimum
+    label: Minimum Width
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: width 256px meets the minimum (256px)
+  - code: quality.height-below-minimum
+    label: Minimum Height
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: height 256px meets the minimum (256px)
+  - code: quality.generation-validation-failed
+    label: Generation-Time Validation
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: generation-time format/dimension/file-integrity validation passed
+  - code: quality.missing-prompt-checksum
+    label: Prompt Checksum
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: prompt_checksum recorded (268b56c5e722...)
+  - code: quality.missing-output-checksum
+    label: Output Checksum
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: output checksum recorded (1de7c35f4062...)
+  - code: quality.missing-style-provenance
+    label: Style Bible Provenance
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: generated with Style Bible 'NUM-STYLE-000001'
+  - code: quality.missing-composition-provenance
+    label: Composition Bible Provenance
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: generated with Composition Bible 'NUM-COMP-000001'
+  - code: quality.missing-provider-metadata
+    label: Provider Metadata
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: generated by deterministic-render 1.0
+  - code: quality.missing-media
+    label: Published Media Exists
+    passed: true
+    blocking: true
+    applicable: true
+    severity: blocking
+    message: image file exists at image.png
+  - code: quality.no-external-provider-audit
+    label: External Provider Audit Trail
+    passed: false
+    blocking: false
+    applicable: true
+    severity: advisory
+    message: provider did not return any external audit metadata (expected for a placeholder/deterministic
+      provider)
+  error: null
+identity_evaluation:
+  continuity_profile_id: NUM-CHARCONT-000001
+  continuity_profile_version: '1.0'
+  evaluator_id: local-character-continuity
+  evaluator_version: '1.0'
+  evaluated_at: '2026-07-31T05:11:12Z'
+  status: passed
+  characters:
+  - character_id: NUM-CHR-000001
+    character_name: Detective Derivative
+    status: skipped
+    effective_status: skipped
+    reference_source: identity_reference_artwork
+    reference_set_id: null
+    reference_appearance_id: NUM-APPEAR-000001
+    reference_version: null
+    candidate_appearance_id: null
+    score: null
+    drift: []
+    reason: This take carries no recorded Appearance Bible for this Character to compare
+      against its identity reference.
+    override: null
+  - character_id: NUM-CHR-000002
+    character_name: Delta
+    status: passed
+    effective_status: passed
+    reference_source: default_appearance
+    reference_set_id: null
+    reference_appearance_id: NUM-APPEAR-000007
+    reference_version: null
+    candidate_appearance_id: NUM-APPEAR-000007
+    score: 1.0
+    drift: []
+    reason: Generated from the same Appearance Bible that currently governs this Character's
+      identity.
+    override: null
+  error: null

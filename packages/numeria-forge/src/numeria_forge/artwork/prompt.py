@@ -110,11 +110,47 @@ PROMPT_BUILDER_VERSION_WITH_COMPOSITION = "1.3"
 #: ladder below.
 PROMPT_BUILDER_VERSION_WITH_IDENTITY_LOCK = "1.4"
 
+#: v1.17.0 -- "Visual Reference-Driven Scene Generation" adds a fifth
+#: optional, deterministic clause (see `_visual_reference_clause()`
+#: below) to `build_scene_prompt()` only -- the Scene-illustration
+#: counterpart to `reference_set` on `build_portrait_prompt()`
+#: (v1.5.0), extended here to *multiple* characters at once, since a
+#: Scene routinely stages more than one Character in the same
+#: illustration. Only takes effect when at least one participant's
+#: `character_references` entry actually resolves a
+#: `ResolvedCharacterReferenceSet` -- passing no `character_references`
+#: (every call site's default, and every call site that predates this
+#: release) produces byte-for-byte identical `.text` to whatever
+#: version composition/style alone would have produced. Takes priority
+#: over composition/style in the scene version ladder below, the same
+#: "most specific clause wins" ordering `PROMPT_BUILDER_VERSION_WITH_IDENTITY_LOCK`
+#: already established for the portrait ladder.
+PROMPT_BUILDER_VERSION_WITH_VISUAL_REFERENCE = "1.5"
+
 
 class ArtworkPromptError(Exception):
     """Raised when a governed prompt cannot be built: the Character
     isn't CANON status, or none of the governed source fields have
     any content to draw from."""
+
+
+@dataclass(frozen=True)
+class SceneCharacterReferenceProvenance:
+    """v1.17.0 -- one participant's contribution to a Scene
+    illustration's `ArtworkPrompt.scene_reference_sets`. Deliberately a
+    small, named-fields-only audit record (never the resolved image
+    bytes themselves, which stay on `ArtworkPrompt.references`) -- the
+    same "structured passthrough, never a prompt-text hack" split
+    `reference_set_id`/`references` already keep on the portrait side,
+    applied here per-character so a multi-character scene's `generation:`
+    block can say exactly which published artwork backed each
+    participant, not just an aggregate count."""
+
+    character_id: str
+    character_name: str
+    reference_set_id: str
+    version: str
+    asset_count: int
 
 
 @dataclass(frozen=True)
@@ -180,6 +216,22 @@ class ArtworkPrompt:
     #: prompt text" discipline `style_bible_id`/`appearance_id`/
     #: `composition_bible_id` already established.
     identity_lock_traits: tuple[str, ...] = ()
+    #: v1.17.0 -- non-empty iff `build_scene_prompt()` resolved at
+    #: least one participant's `CharacterReferenceSet` (see
+    #: `_visual_reference_clause()`). Always empty for a portrait
+    #: prompt -- a portrait's own single-Character reference set is
+    #: already carried on `reference_set_id`/`reference_version`
+    #: above; this field exists specifically because a Scene can name
+    #: several Characters at once, and each needs its own provenance
+    #: record, not one aggregate id. The underlying resolved image
+    #: assets for every participant listed here are folded into
+    #: `references` below (role-prefixed with the owning Character's
+    #: id, e.g. `"derivative:front_portrait"`, so a reference-capable
+    #: provider bridge can still tell them apart) -- reusing the exact
+    #: same field `build_portrait_prompt()` already populates means the
+    #: legacy provider bridge that converts `references` into a
+    #: `GenerationRequest` needed zero changes for Scene mode.
+    scene_reference_sets: tuple[SceneCharacterReferenceProvenance, ...] = ()
 
 
 def _style_clause(style: ResolvedStyle) -> str:
@@ -530,12 +582,53 @@ def build_portrait_prompt(
     )
 
 
+def _visual_reference_clause(
+    entries: tuple[tuple[CanonEntity, ResolvedCharacterReferenceSet], ...],
+) -> str:
+    """The one deterministic "VISUAL REFERENCE" passage a Scene's
+    resolved participant `CharacterReferenceSet`s ever contribute to a
+    governed scene prompt's text -- built from named
+    `ResolvedCharacterReferenceSet` fields only (character name, role
+    labels), the same "named Canon fields, never free text" discipline
+    `_identity_lock_clause()` already follows. Labels each participant
+    as its own "REFERENCE IMAGE SET" so a multi-character scene reads
+    unambiguously (mirrors the user-facing "REFERENCE IMAGE 1 --
+    Derivative" labeling scheme this release was proposed around),
+    then states the same KEEP/vary split `_identity_lock_clause()`
+    already established -- identity stays anchored to the published
+    artwork, staging is free to differ per scene."""
+
+    if not entries:
+        return ""
+
+    labeled_sets = [
+        f"REFERENCE IMAGE SET for {character.get('name') or character.id}: "
+        f"{len(reference_set.references)} published reference "
+        f"image(s) ({', '.join(asset.role for asset in reference_set.references)})"
+        for character, reference_set in entries
+    ]
+
+    return (
+        "VISUAL REFERENCE -- ANCHORED. The published Character Artwork "
+        "referenced below is the visual baseline for every named "
+        "character in this scene. "
+        f"{'; '.join(labeled_sets)}. Must preserve per character: face, "
+        "eyes, hair, skin tone, age, body proportions, signature "
+        "accessories, default clothing silhouette. May vary freely: "
+        "pose, expression, camera angle, lighting, background, object "
+        "interaction."
+    )
+
+
 def build_scene_prompt(
     *,
     scene: CanonEntity,
     scene_artwork: CanonEntity,
     style: ResolvedStyle | None = None,
     composition: ResolvedCompositionBible | None = None,
+    character_references: tuple[
+        tuple[CanonEntity, ResolvedCharacterReferenceSet | None], ...
+    ] = (),
 ) -> ArtworkPrompt:
     """Build a governed prompt for one SceneArtwork illustration
     requirement (v0.70.0 -- "Book Composition Pipeline"), from
@@ -604,7 +697,44 @@ def build_scene_prompt(
     if composition is not None:
         text = f"{text} {_composition_clause(composition)}".strip()
 
-    if composition is not None:
+    resolved_references = tuple(
+        (character, reference_set)
+        for character, reference_set in character_references
+        if reference_set is not None
+    )
+
+    references: tuple[ResolvedReferenceAsset, ...] = ()
+    scene_reference_sets: tuple[SceneCharacterReferenceProvenance, ...] = ()
+
+    if resolved_references:
+        visual_reference_text = _visual_reference_clause(resolved_references)
+        if visual_reference_text:
+            text = f"{text} {visual_reference_text}".strip()
+
+        references = tuple(
+            ResolvedReferenceAsset(
+                role=f"{character.id}:{asset.role}",
+                artwork_take_id=asset.artwork_take_id,
+                checksum=asset.checksum,
+                image_path=asset.image_path,
+            )
+            for character, reference_set in resolved_references
+            for asset in reference_set.references
+        )
+        scene_reference_sets = tuple(
+            SceneCharacterReferenceProvenance(
+                character_id=character.id,
+                character_name=str(character.get("name") or character.id),
+                reference_set_id=reference_set.reference_set_id,
+                version=reference_set.version,
+                asset_count=len(reference_set.references),
+            )
+            for character, reference_set in resolved_references
+        )
+
+    if resolved_references:
+        version = PROMPT_BUILDER_VERSION_WITH_VISUAL_REFERENCE
+    elif composition is not None:
         version = PROMPT_BUILDER_VERSION_WITH_COMPOSITION
     elif style is not None:
         version = PROMPT_BUILDER_VERSION_WITH_STYLE
@@ -623,4 +753,6 @@ def build_scene_prompt(
             composition.composition_bible_id if composition is not None else None
         ),
         composition_version=composition.version if composition is not None else None,
+        references=references,
+        scene_reference_sets=scene_reference_sets,
     )

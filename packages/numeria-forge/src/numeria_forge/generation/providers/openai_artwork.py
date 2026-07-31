@@ -138,6 +138,21 @@ DEFAULT_SIZE = "1024x1024"
 #: bytes-extraction code path regardless of which model is configured.
 MODELS_WITHOUT_RESPONSE_FORMAT_PARAM = {"gpt-image-1"}
 
+#: v1.17.0 -- "Visual Reference-Driven Scene Generation". Models known
+#: to accept reference images via OpenAI's Images-Edit endpoint
+#: (`client.images.edit(image=..., prompt=..., ...)`), verified
+#: against this repo's own installed `openai==2.48.0` SDK (`images.edit()`'s
+#: `image` parameter accepts `Union[FileTypes, SequenceNotStr[FileTypes]]`
+#: -- a single file or a list of up to 16, per that method's own
+#: docstring). Deliberately a small, explicit allowlist rather than
+#: "every model except a blocklist" -- OpenAI has historically shipped
+#: new image models without edit-endpoint support on day one (`dall-e-3`
+#: never gained one), so silently assuming a not-yet-verified model
+#: supports references would be exactly the kind of unverified claim
+#: this module's own docstring already warns against making about the
+#: live API from this sandbox.
+MODELS_SUPPORTING_REFERENCE_IMAGES = {"gpt-image-1", "gpt-image-1-mini", "dall-e-2"}
+
 PNG_SIGNATURE = bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
 
@@ -261,20 +276,24 @@ class OpenAIArtworkProvider(GenerationProvider):
             supports_negative_prompt=False,
             supports_transparency=False,
             max_resolution=(1536, 1536),
-            # v1.5.0 -- "Character Reference Set Foundation". Honestly
-            # `False`: this adapter's own `generate()` still calls
-            # `images.generate` (text-to-image only) -- it receives
-            # `request.reference_assets` structurally (see
-            # `_OpenAIArtworkLegacyBridge.generate()` below, which
-            # threads them through for real) but does not yet call
-            # OpenAI's separate image-edit/variation endpoint that
-            # would actually consume them. Flip this to `True` in a
-            # future release once `generate()` is extended to call
-            # that endpoint when references are present -- the same
-            # "structural readiness now, live behavior later" scope
-            # boundary this module's own docstring already draws
-            # around network calls in this sandbox.
-            supports_reference_images=False,
+            # v1.17.0 -- "Visual Reference-Driven Scene Generation".
+            # `True` iff the configured model is one `generate()`
+            # itself actually knows how to call the Images-Edit
+            # endpoint for (`MODELS_SUPPORTING_REFERENCE_IMAGES` above)
+            # -- computed from live adapter state, not hardcoded,
+            # exactly the "structural readiness now, live behavior
+            # later" flip this property's own v1.5.0 docstring already
+            # anticipated: `generate()` below now actually calls
+            # `client.images.edit(image=[...], ...)` whenever
+            # `request.reference_assets` is non-empty AND the model
+            # supports it, falling back to the unchanged
+            # `client.images.generate()` text-to-image call otherwise
+            # (including for a reference-capable request against a
+            # model that isn't in the allowlist -- that case is still
+            # honestly `False` here, so `artwork.pipeline.
+            # generate_take()`'s existing `generation.reference-images-
+            # unsupported` diagnostic still fires for it).
+            supports_reference_images=self._model in MODELS_SUPPORTING_REFERENCE_IMAGES,
         )
 
     def readiness(
@@ -502,6 +521,42 @@ class OpenAIArtworkProvider(GenerationProvider):
         openai, client = self._client()
         requested_at = _utc_now_iso()
 
+        # v1.17.0 -- "Visual Reference-Driven Scene Generation". When
+        # this request carries reference images AND the configured
+        # model actually supports the edit endpoint
+        # (`capabilities.supports_reference_images`, computed from the
+        # same `MODELS_SUPPORTING_REFERENCE_IMAGES` allowlist), this
+        # provider now genuinely calls `client.images.edit(image=...)`
+        # instead of `client.images.generate()` -- the one piece of
+        # this adapter that was, before this release, structurally
+        # wired but never actually live (see `capabilities`'s own
+        # updated docstring). Reference image files are opened here,
+        # immediately before the call, and always closed in the
+        # `finally` below regardless of success/failure -- never left
+        # open across a network round trip longer than necessary.
+        use_reference_images = bool(request.reference_assets) and (
+            self.capabilities.supports_reference_images
+        )
+        reference_files: list[Any] = []
+        if use_reference_images:
+            try:
+                reference_files = [
+                    open(asset.path, "rb") for asset in request.reference_assets
+                ]
+            except OSError as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(
+                        "generation.reference-image-read-failed: could not "
+                        f"read a reference image file for this request -- {error}",
+                    ),
+                )
+            request_kwargs["image"] = (
+                reference_files if len(reference_files) > 1 else reference_files[0]
+            )
+
+        api_call = client.images.edit if use_reference_images else client.images.generate
+
         # v1.6.4 -- "First Real Image". Exception mapping split to the
         # 10 stable `generation.*` diagnostic codes the spec's own
         # "Structured Failure Handling" section names verbatim --
@@ -513,52 +568,59 @@ class OpenAIArtworkProvider(GenerationProvider):
         # unavailable) applied. `openai`'s own exception hierarchy
         # already distinguishes exactly these cases -- this just
         # surfaces that distinction as a stable code rather than
-        # collapsing it.
+        # collapsing it. Unchanged by the v1.17.0 edit-endpoint branch
+        # above -- `api_call` is either `images.generate` or
+        # `images.edit`, but both raise from the same `openai`
+        # exception hierarchy, so one mapping still covers both.
         try:
-            response = client.images.generate(**request_kwargs)
-        except openai.AuthenticationError as error:
-            return GenerationResult(
-                success=False,
-                diagnostics=(f"generation.authentication-failed: {error}",),
-            )
-        except openai.RateLimitError as error:
-            return GenerationResult(
-                success=False,
-                diagnostics=(f"generation.rate-limited: {error}",),
-            )
-        except (
-            openai.BadRequestError,
-            openai.PermissionDeniedError,
-            openai.UnprocessableEntityError,
-        ) as error:
-            return GenerationResult(
-                success=False,
-                diagnostics=(f"generation.request-rejected: {error}",),
-            )
-        except openai.APITimeoutError as error:
-            return GenerationResult(
-                success=False,
-                diagnostics=(f"generation.provider-timeout: {error}",),
-            )
-        except openai.APIConnectionError as error:
-            return GenerationResult(
-                success=False,
-                diagnostics=(
-                    f"generation.provider-unavailable: connection error -- {error}",
-                ),
-            )
-        except openai.APIError as error:
-            return GenerationResult(
-                success=False,
-                diagnostics=(f"generation.provider-unavailable: {error}",),
-            )
-        except Exception as error:  # noqa: BLE001 -- ordinary generation failure, not a caller precondition; see GenerationProvider.generate()'s own docstring.
-            return GenerationResult(
-                success=False,
-                diagnostics=(
-                    f"generation.provider-unavailable: unexpected error -- {error}",
-                ),
-            )
+            try:
+                response = api_call(**request_kwargs)
+            except openai.AuthenticationError as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(f"generation.authentication-failed: {error}",),
+                )
+            except openai.RateLimitError as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(f"generation.rate-limited: {error}",),
+                )
+            except (
+                openai.BadRequestError,
+                openai.PermissionDeniedError,
+                openai.UnprocessableEntityError,
+            ) as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(f"generation.request-rejected: {error}",),
+                )
+            except openai.APITimeoutError as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(f"generation.provider-timeout: {error}",),
+                )
+            except openai.APIConnectionError as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(
+                        f"generation.provider-unavailable: connection error -- {error}",
+                    ),
+                )
+            except openai.APIError as error:
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(f"generation.provider-unavailable: {error}",),
+                )
+            except Exception as error:  # noqa: BLE001 -- ordinary generation failure, not a caller precondition; see GenerationProvider.generate()'s own docstring.
+                return GenerationResult(
+                    success=False,
+                    diagnostics=(
+                        f"generation.provider-unavailable: unexpected error -- {error}",
+                    ),
+                )
+        finally:
+            for handle in reference_files:
+                handle.close()
 
         image_bytes = _extract_image_bytes(response)
         if image_bytes is None:

@@ -65,7 +65,11 @@ from numeria_forge.quality import (
     evaluate_artwork_take,
     record_manual_quality_review,
 )
-from numeria_forge.reference import find_active_reference_set_for_character
+from numeria_forge.reference import (
+    ReferenceResolutionError,
+    find_active_reference_set_for_character,
+    resolve_character_reference_set,
+)
 from numeria_forge.style import default_style_bible_id
 
 from app.core import repository_root
@@ -1296,10 +1300,17 @@ class ArtworkAuthoringService:
         return ScenePageContext()
 
     def _scene_participants(self, scene, canon: Canon) -> list[SceneParticipant]:
-        """Read-only display list -- a scene-illustration prompt is
-        built entirely from the Scene's own governed fields (see
-        `build_scene_prompt()`), so this never feeds generation, only
-        the picker/brief's own "who's in this scene" context."""
+        """Display list for the Scene Illustration brief/picker. As of
+        v1.17.0 -- "Visual Reference-Driven Scene Generation" -- this
+        also resolves each participant's active `CharacterReferenceSet`
+        (auto-discovery only, mirroring `generate_scene_take()`'s own
+        resolution), purely so the Studio can show the same published
+        artwork the pipeline will actually anchor generation to, before
+        a producer clicks Generate. Resolution failures are swallowed
+        per-participant (`reference_set_id`/`reference_take_id` simply
+        stay `None`) -- this is a read-only preview list, so one
+        Character's malformed reference set should never break the
+        whole picker."""
 
         participants: list[SceneParticipant] = []
         for character_id in scene.get("participants") or []:
@@ -1309,7 +1320,35 @@ class ArtworkAuthoringService:
                 if character is not None
                 else str(character_id)
             )
-            participants.append(SceneParticipant(id=character_id, name=name))
+
+            reference_set_id: str | None = None
+            reference_take_id: str | None = None
+            reference_role: str | None = None
+            try:
+                resolved_id = find_active_reference_set_for_character(
+                    character_id, canon=canon
+                )
+                if resolved_id is not None:
+                    resolved_set = resolve_character_reference_set(
+                        resolved_id, canon=canon
+                    )
+                    reference_set_id = resolved_set.reference_set_id
+                    if resolved_set.references:
+                        first_asset = resolved_set.references[0]
+                        reference_take_id = first_asset.artwork_take_id
+                        reference_role = first_asset.role
+            except ReferenceResolutionError:
+                pass
+
+            participants.append(
+                SceneParticipant(
+                    id=character_id,
+                    name=name,
+                    reference_set_id=reference_set_id,
+                    reference_take_id=reference_take_id,
+                    reference_role=reference_role,
+                )
+            )
         return participants
 
     def list_scene_illustration_targets(self) -> list[SceneIllustrationOption]:

@@ -1291,9 +1291,34 @@ export default function ArtworkGenerationPanel() {
                 <div className="artwork-generation-scene-characters">
                   {selectedSceneOption && selectedSceneOption.participants.length > 0 ? (
                     selectedSceneOption.participants.map((participant) => (
-                      <span key={participant.id} className="artwork-generation-character-chip">
-                        <span aria-hidden="true">{"\u{1F464}"}</span>
+                      <span
+                        key={participant.id}
+                        className="artwork-generation-character-chip"
+                        title={
+                          participant.reference_set_id
+                            ? `Visual Reference: ${participant.reference_role ?? "reference image"} anchors this character's identity in generation`
+                            : "No Character Artwork reference set yet -- this character is in Character Bootstrap"
+                        }
+                      >
+                        {participant.reference_take_id ? (
+                          <img
+                            className="artwork-generation-character-chip-thumb"
+                            src={mediaUrl("artwork-take", participant.reference_take_id)}
+                            alt=""
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span aria-hidden="true">{"\u{1F464}"}</span>
+                        )}
                         {participant.name}
+                        {participant.reference_set_id && (
+                          <span
+                            className="artwork-generation-character-chip-reference-badge"
+                            aria-label="Visual reference anchored"
+                          >
+                            {"\u{1F517}"}
+                          </span>
+                        )}
                       </span>
                     ))
                   ) : (
@@ -1302,6 +1327,15 @@ export default function ArtworkGenerationPanel() {
                     </span>
                   )}
                 </div>
+                {selectedSceneOption &&
+                  selectedSceneOption.participants.length > 0 &&
+                  selectedSceneOption.participants.some((p) => p.reference_set_id) && (
+                    <p className="artwork-generation-scene-reference-note">
+                      {"\u{1F517}"} Visual Reference -- published Character Artwork will be sent
+                      to the provider as an Identity Lock anchor for the character(s) marked
+                      above.
+                    </p>
+                  )}
 
                 {sceneBrief?.current_artwork && (
                   <Button

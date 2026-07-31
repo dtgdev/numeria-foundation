@@ -684,6 +684,17 @@ export function generateForTarget(
 export interface SceneParticipant {
   id: string;
   name: string;
+  /** v1.17.0 -- "Visual Reference-Driven Scene Generation". When set,
+   * this participant has a published Character Artwork reference set
+   * that scene generation will send to the provider as an Identity
+   * Lock anchor. `reference_take_id` is one representative published
+   * take (for a thumbnail); `reference_role` is that asset's role
+   * label (e.g. "front_portrait"). All three are null when the
+   * Character has no reference set yet -- absence is expected during
+   * Character Bootstrap, not an error. */
+  reference_set_id: string | null;
+  reference_take_id: string | null;
+  reference_role: string | null;
 }
 
 export interface ScenePageContext {
