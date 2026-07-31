@@ -22,10 +22,23 @@ builds FFmpeg commands itself" -- this module is "Resolve Direction."
 Per-scene camera (`camera_plan`) and per-join transitions
 (`transition_plan`) translate directly into `ExportConfig.frame_camera`/
 `transition_overrides` (both keyed by concepts export.py already
-understands mechanically). Caption/music/title-cards stay *global*
-settings in v1 (see docs/architecture/ANIMATION_STUDIO.md's "Is/Isn't"
-section for why) -- they map onto `ExportConfig` fields that already
-existed before this release.
+understands mechanically). Music/title-cards stay *global* settings in
+v1 (see docs/architecture/ANIMATION_STUDIO.md's "Is/Isn't" section for
+why) -- they map onto `ExportConfig` fields that already existed before
+this release.
+
+Caption position (v1.22.0, "Caption Safe Zone") can be per-frame: an
+authored `caption.position` of `"auto"` is resolved here, once, into a
+real `ExportConfig.frame_caption_position` dict -- one entry per frame
+whose own `ArtworkTake` has a `composition_bible_id` with a usable
+`text_safe_area`, straight off the governed `CompositionBible`
+Canon vocabulary (`composition/vocabulary.py`'s `text_safe_area`
+field), never a guessed subject bounding box. This is the one place
+that computation happens; both `reel.export.export_reel_mp4()` and the
+Studio's `animation_studio_service.preview_direction()` consume the
+same resolved dict, so Studio preview and real export can never
+diverge on where a caption lands. See docs/architecture/
+CAPTION_SAFE_ZONE.md.
 """
 
 from __future__ import annotations
@@ -53,6 +66,25 @@ from numeria_forge.reel.export import (
     DEFAULT_WIDTH,
     ExportConfig,
 )
+
+
+# v1.22.0 -- "Caption Safe Zone" Auto mode. Maps a CompositionBible's
+# governed `text_safe_area` vocabulary value (`composition/
+# vocabulary.py`'s `SINGLE_SELECT_VOCABULARY["text_safe_area"]`, 7
+# real values) onto a concrete caption position. Only the values that
+# say something meaningful about *vertical* caption placement get an
+# entry -- "none" and left/right-only distinctions the vocabulary
+# doesn't currently make don't override anything, so the frame falls
+# back to "bottom-safe" (still the safe-zone treatment) rather than a
+# fabricated guess.
+_TEXT_SAFE_AREA_TO_CAPTION_POSITION: dict[str, str] = {
+    "top_band": "top",
+    "upper_left": "top",
+    "upper_right": "top",
+    "bottom_band": "bottom-safe",
+    "lower_left": "bottom-safe",
+    "lower_right": "bottom-safe",
+}
 
 
 def _err(code: str, message: str) -> Diagnostic:
@@ -267,6 +299,28 @@ def resolve_animation(
     else:
         readiness.append(_warn("animation.missing-credits", "Credits: none configured"))
 
+    # v1.22.0 -- "Caption Safe Zone" Auto mode. Only computed when the
+    # authored caption position really is "auto" -- for every other
+    # value (including the new "bottom-safe" default) this dict stays
+    # empty, so `_resolve_caption_position()` in export.py falls
+    # straight through to the global `caption_position` unchanged,
+    # exactly as before this feature existed.
+    frame_caption_position: dict[int, str] = {}
+    resolved_caption_position = str(caption.get("position", "bottom-safe"))
+    if resolved_caption_position == "auto":
+        for frame in frames:
+            frame_number = frame.get("frame_number")
+            composition_bible_id = frame.get("composition_bible_id")
+            if frame_number is None or not composition_bible_id:
+                continue
+            bible_entity = query.get(str(composition_bible_id))
+            if bible_entity is None or bible_entity.type != "CompositionBible":
+                continue
+            text_safe_area = bible_entity.get("text_safe_area")
+            mapped = _TEXT_SAFE_AREA_TO_CAPTION_POSITION.get(str(text_safe_area or ""))
+            if mapped:
+                frame_caption_position[int(frame_number)] = mapped
+
     export_config = ExportConfig(
         width=int(export_defaults.get("width", DEFAULT_WIDTH)),
         height=int(export_defaults.get("height", DEFAULT_HEIGHT)),
@@ -277,10 +331,11 @@ def resolve_animation(
         transition_type=global_transition_type,
         caption_fontsize=int(caption.get("fontsize", DEFAULT_CAPTION_FONTSIZE)),
         caption_fade_s=float(caption.get("fade_s", DEFAULT_CAPTION_FADE_S)),
-        caption_position=str(caption.get("position", "bottom")),
+        caption_position=resolved_caption_position,
         safe_title_margin=float(caption.get("safe_margin", DEFAULT_SAFE_TITLE_MARGIN)),
         frame_camera=frame_camera,
         frame_camera_zoom=frame_camera_zoom,
+        frame_caption_position=frame_caption_position,
         transition_overrides=transition_overrides,
         intro_title=intro_title,
         intro_duration_s=float(title_cards.get("intro_duration_s", DEFAULT_TITLE_CARD_S)),

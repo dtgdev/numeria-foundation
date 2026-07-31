@@ -91,6 +91,11 @@ def build_timeline(resolved: ResolvedReel) -> ReelTimeline:
                 ),
                 voice_take_id=voice_take.id if voice_take else None,
                 voice_audio_path=audio_path,
+                # v1.22.0 -- straight off this frame's own real
+                # ArtworkTake's own real provenance, never re-derived.
+                composition_bible_id=(
+                    (artwork_take.get("generation") or {}).get("composition_bible_id")
+                ),
             )
         )
 

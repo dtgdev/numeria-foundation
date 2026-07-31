@@ -62,6 +62,65 @@ def wrap_text_for_safe_area(text: str, *, frame_width: int, fontsize: int, safe_
     return textwrap.fill(text, max_chars)
 
 
+# ---------------------------------------------------------------- caption safe-zone wrapping (v1.22.0)
+
+# A creative-director review of the exported Reel flagged bottom
+# captions overlapping character artwork: `wrap_text_for_safe_area()`
+# above caps line *width* but never line *count* -- a long narration
+# caption could wrap to 4-5 lines and grow upward into the frame far
+# enough to cover a centered/lower subject. These two constants are
+# this fix's real, bounded "safe zone": at most 2 lines, and a
+# narrower ~78% of frame width (within the 75-80% asked for) rather
+# than `wrap_text_for_safe_area()`'s implicit ~84% (a per-side 8%
+# `safe_title_margin`, shared with title cards/credits, which this
+# function deliberately does NOT reuse -- tightening it here would
+# also tighten every title card, which was never reported as broken).
+CAPTION_SAFE_MAX_LINES = 2
+CAPTION_SAFE_WIDTH_FRACTION = 0.78
+_CAPTION_ELLIPSIS = "…"
+
+
+def wrap_caption_safe(
+    text: str,
+    *,
+    frame_width: int,
+    fontsize: int,
+    max_lines: int = CAPTION_SAFE_MAX_LINES,
+    width_fraction: float = CAPTION_SAFE_WIDTH_FRACTION,
+) -> str:
+    """Wrap `text` to `width_fraction` of `frame_width` (the same
+    empirical average-glyph-width heuristic `wrap_text_for_safe_area`
+    uses, just a narrower target width), then hard-cap the result to
+    `max_lines` lines -- appending an ellipsis to the last kept line
+    if real content had to be dropped, so a caption is never silently
+    truncated with no signal that more narration text existed. This
+    is the wrapper used only for the new "bottom-safe" (and any
+    "auto"-resolved) caption position -- `wrap_text_for_safe_area`
+    itself is untouched, so "top"/"bottom"/"middle" keep their exact
+    pre-v1.22.0 rendered output for any already-authored Direction
+    that set one of those positions explicitly."""
+
+    if not text:
+        return text
+
+    safe_width_px = max(frame_width * width_fraction, 1.0)
+    avg_glyph_px = max(fontsize * _AVG_GLYPH_WIDTH_FACTOR, 1.0)
+    max_chars = max(_MIN_CHARS_PER_LINE, int(safe_width_px / avg_glyph_px))
+    wrapped_lines = textwrap.wrap(text, max_chars)
+
+    if len(wrapped_lines) <= max_lines:
+        return "\n".join(wrapped_lines)
+
+    kept = wrapped_lines[:max_lines]
+    last = kept[-1].rstrip()
+    # Keep the ellipsis-bearing line inside the same char budget
+    # rather than letting it run over by appending blindly.
+    if len(last) + 1 > max_chars:
+        last = last[: max(max_chars - 1, 1)].rstrip()
+    kept[-1] = last + _CAPTION_ELLIPSIS
+    return "\n".join(kept)
+
+
 # ---------------------------------------------------------------- static (non-Ken-Burns) fit
 
 
@@ -236,6 +295,15 @@ def build_caption_filter(
     elif position == "middle":
         y_expr = "(h-text_h)/2"
     else:
+        # "bottom" and "bottom-safe" (v1.22.0) anchor identically --
+        # `margin_px` already insets the caption's bottom edge from
+        # the true frame edge by `safe_margin` (5-8% by default). What
+        # actually differs between them is which wrap function the
+        # caller used to produce `textfile_path`'s content before
+        # calling this function: `wrap_caption_safe()`'s 2-line cap is
+        # what keeps a "bottom-safe" caption's *top* edge down near
+        # this anchor instead of growing upward into the frame; this
+        # function only ever draws whatever text it's handed.
         y_expr = f"h-{margin_px}-text_h"
 
     base = (

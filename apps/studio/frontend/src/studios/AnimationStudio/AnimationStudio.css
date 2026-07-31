@@ -593,17 +593,81 @@
   pointer-events: none;
 }
 
+/* v1.22.0 -- "Caption Safe Zone". This base rule used to also carry
+   fixed bottom positioning, applied unconditionally regardless of
+   `draft.caption.position` -- a real bug: "top"/"middle" captions
+   were authored but always rendered at the bottom in this preview,
+   so the Studio could look fine while a real export (which DID
+   respect position) placed the caption somewhere else. Positioning
+   now lives in the `--top`/`--bottom`/`--middle`/`--bottom-safe`
+   modifier classes below, keyed off the backend's own resolved
+   `PreviewFrame.caption_position` -- never guessed here. */
 .numeria-animation-player-caption {
   position: absolute;
-  left: var(--numeria-space-3, 12px);
-  right: var(--numeria-space-3, 12px);
-  bottom: var(--numeria-space-3, 12px);
   padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
   border-radius: var(--numeria-radius-sm, 6px);
   font-size: var(--numeria-font-size-sm, 0.85rem);
   text-align: center;
+}
+
+/* Legacy "bottom" -- byte-identical to this rule's pre-v1.22.0
+   positioning, for any Direction that explicitly authored it. */
+.numeria-animation-player-caption--bottom {
+  left: var(--numeria-space-3, 12px);
+  right: var(--numeria-space-3, 12px);
+  bottom: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-player-caption--top {
+  left: var(--numeria-space-3, 12px);
+  right: var(--numeria-space-3, 12px);
+  /* 8% mirrors export.py's own DEFAULT_SAFE_TITLE_MARGIN (0.08) --
+     the real top-margin an export uses for a "top" caption, not an
+     arbitrary preview-only number. */
+  top: 8%;
+}
+
+.numeria-animation-player-caption--middle {
+  left: var(--numeria-space-3, 12px);
+  right: var(--numeria-space-3, 12px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* The new default (v1.22.0): a reserved lower band rather than text
+   sitting flush on the artwork -- ~78% width, centered, 8% bottom
+   padding, capped to 2 lines. These numbers mirror
+   `reel.effects.CAPTION_SAFE_WIDTH_FRACTION` (0.78) and
+   `export.DEFAULT_SAFE_TITLE_MARGIN` (0.08) exactly, so this preview
+   box matches what a real export actually renders, not just an
+   approximation of it. */
+.numeria-animation-player-caption--bottom-safe {
+  left: 50%;
+  bottom: 8%;
+  width: 78%;
+  transform: translateX(-50%);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* "auto" is resolved server-side into a concrete position before it
+   ever reaches this component (`PreviewFrame.caption_position` is
+   never literally "auto") -- this fallback exists only so an
+   unexpected value degrades to the safe-zone treatment instead of
+   rendering unpositioned. */
+.numeria-animation-player-caption--auto {
+  left: 50%;
+  bottom: 8%;
+  width: 78%;
+  transform: translateX(-50%);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .numeria-animation-player-transport {

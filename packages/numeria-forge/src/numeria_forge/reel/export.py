@@ -178,10 +178,27 @@ class ExportConfig:
     # for every join, unchanged.
     transition_overrides: dict[int, tuple[str, float]] = field(default_factory=dict)
 
-    # Caption position (v0.84.0): "bottom" (default, v0.76.0's exact
-    # original behavior), "top", "middle", or "hidden" (suppresses the
+    # Caption position (v0.84.0): "bottom" (v0.76.0's exact original
+    # behavior, kept byte-identical for back-compat), "top", "middle",
+    # "bottom-safe" (v1.22.0 -- same anchor as "bottom" but wrapped
+    # with `effects.wrap_caption_safe()`'s 2-line/narrower-width cap,
+    # the new code-level default for any Direction that never set an
+    # explicit position), "auto" (v1.22.0 -- resolved per-frame by
+    # `animation.resolver` from each frame's real CompositionBible
+    # `text_safe_area`, landing in `frame_caption_position` below;
+    # this literal string should never reach `effects.
+    # build_caption_filter()` itself), or "hidden" (suppresses the
     # caption for every frame regardless of `caption_text`).
-    caption_position: str = "bottom"
+    caption_position: str = "bottom-safe"
+
+    # Per-frame caption position override (v1.22.0), keyed by manifest
+    # `frame_number` -- mirrors `frame_camera`'s own shape and reason
+    # for existing: "auto" mode needs a different real answer per
+    # frame (each frame's own ArtworkTake may use a different
+    # CompositionBible), so a single global `caption_position` string
+    # can't carry it. Empty by default -- an export with no per-frame
+    # resolution uses `caption_position` for every frame, unchanged.
+    frame_caption_position: dict[int, str] = field(default_factory=dict)
 
     # Intro/outro title cards and end credits (v0.77.0). None/empty
     # disables each; no new Canon entities involved -- text is
@@ -359,6 +376,36 @@ def _encode_args(config: "ExportConfig") -> list[str]:
     ]
 
 
+def _resolve_caption_position(config: ExportConfig, frame_number: int) -> str:
+    """The one place that turns `config.caption_position` (which may
+    literally be the string `"auto"` -- a placeholder that must never
+    reach `effects.build_caption_filter()`) plus this frame's own
+    `frame_caption_position` override (v1.22.0, populated only by
+    `animation.resolver` when the Direction's caption position really
+    is `"auto"`, straight off this frame's real CompositionBible
+    `text_safe_area`) into one concrete position string.
+
+    - A real per-frame override always wins (it only exists because
+      real per-frame composition data resolved one).
+    - Otherwise, any non-"auto" global position is used as-is --
+      "top"/"bottom"/"middle"/"hidden"/"bottom-safe" all pass through
+      unchanged, preserving exact pre-v1.22.0 behavior for content
+      that explicitly set one of them.
+    - "auto" with no per-frame override for this frame (e.g. this
+      frame's take has no `composition_bible_id`, or its
+      CompositionBible has no usable `text_safe_area`) falls back to
+      "bottom-safe" -- still the safe-zone treatment, just without a
+      composition-driven repositioning for this one frame.
+    """
+
+    override = config.frame_caption_position.get(frame_number)
+    if override:
+        return override
+    if config.caption_position != "auto":
+        return config.caption_position
+    return "bottom-safe"
+
+
 def _render_frame_clip(
     frame: dict, *, index: int, assets_root: Path, tmp_dir: Path, config: ExportConfig
 ) -> tuple[Path, float]:
@@ -376,13 +423,31 @@ def _render_frame_clip(
 
     caption_filter = None
     caption_text = (frame.get("caption_text") or "").strip()
-    if caption_text and config.caption_position != "hidden":
-        wrapped = effects.wrap_text_for_safe_area(
-            caption_text,
-            frame_width=config.width,
-            fontsize=config.caption_fontsize,
-            safe_margin=config.safe_title_margin,
-        )
+    # v1.22.0: resolved once per frame -- may differ from
+    # `config.caption_position` itself ("auto" resolves to a concrete
+    # value here; a real per-frame override can win even when the
+    # global setting isn't "auto").
+    effective_caption_position = _resolve_caption_position(config, frame_number)
+    if caption_text and effective_caption_position != "hidden":
+        if effective_caption_position == "bottom-safe":
+            # v1.22.0 -- "Caption Safe Zone": 2-line cap + narrower
+            # width, so a caption's top edge can't grow upward into a
+            # centered/lower subject the way an unbounded wrap could.
+            wrapped = effects.wrap_caption_safe(
+                caption_text,
+                frame_width=config.width,
+                fontsize=config.caption_fontsize,
+            )
+        else:
+            # "top"/"middle"/legacy "bottom" -- byte-identical to
+            # pre-v1.22.0 behavior for any Direction that explicitly
+            # set one of these.
+            wrapped = effects.wrap_text_for_safe_area(
+                caption_text,
+                frame_width=config.width,
+                fontsize=config.caption_fontsize,
+                safe_margin=config.safe_title_margin,
+            )
         caption_txt_path = tmp_dir / f"caption-{index:03d}.txt"
         caption_txt_path.write_text(wrapped, encoding="utf-8")
         caption_filter = effects.build_caption_filter(
@@ -394,7 +459,7 @@ def _render_frame_clip(
             width=config.width,
             height=config.height,
             safe_margin=config.safe_title_margin,
-            position=config.caption_position,
+            position=effective_caption_position,
         )
 
     clip_path = tmp_dir / f"clip-{index:03d}.mp4"

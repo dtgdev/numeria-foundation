@@ -9,6 +9,7 @@ import { mediaUrl } from "../../api/media";
 import {
   CAMERA_MODES,
   CAPTION_POSITIONS,
+  CAPTION_POSITION_LABELS,
   TRANSITION_TYPES,
   animationArtifactUrl,
   compileReelForAnimation,
@@ -762,11 +763,24 @@ export default function AnimationStudio() {
                 <span className="numeria-animation-storyboard-frame-placeholder">{"\u{1F5BC}"}</span>
               )}
               <MotionPathOverlay mode={effectiveCameraMode} />
-              {captionsEnabled && selectedPreviewFrame?.caption_text && (
-                <span className="numeria-animation-player-caption">
-                  {selectedPreviewFrame.caption_text}
-                </span>
-              )}
+              {captionsEnabled &&
+                selectedPreviewFrame?.caption_text &&
+                selectedPreviewFrame.caption_position !== "hidden" && (
+                  // v1.22.0 -- "Caption Safe Zone". `caption_position`
+                  // here is the backend's already-resolved, per-frame
+                  // effective position (`_resolve_caption_position()`,
+                  // the exact same helper a real MP4 export calls) --
+                  // never recomputed client-side, so this preview box
+                  // can't show a placement a real export wouldn't
+                  // produce. See AnimationStudio.css for the
+                  // `--top`/`--bottom`/`--middle`/`--bottom-safe`
+                  // position variants.
+                  <span
+                    className={`numeria-animation-player-caption numeria-animation-player-caption--${selectedPreviewFrame.caption_position}`}
+                  >
+                    {selectedPreviewFrame.caption_text}
+                  </span>
+                )}
               {/* v1.21.0 -- real narration audio, not a video element:
                   the Player still sequences real still images on a
                   real duration_ms clock (v1.19.0's own "not decoded
@@ -1391,8 +1405,15 @@ export default function AnimationStudio() {
               <h2>Captions &amp; Music</h2>
               <div className="numeria-animation-form-grid">
                 <FormField label="Caption position">
+                  {/* v1.22.0 -- "Caption Safe Zone". Default fallback
+                      changed from "bottom" to "bottom-safe", matching
+                      `animation.resolver`'s own new code-level default
+                      for a Direction that omits `caption.position`
+                      entirely -- this <select> just reflects what the
+                      backend will actually resolve, never guesses
+                      differently from it. */}
                   <select
-                    value={draft.caption.position ?? "bottom"}
+                    value={draft.caption.position ?? "bottom-safe"}
                     onChange={(event) =>
                       setDraft((prev) => ({
                         ...prev,
@@ -1402,7 +1423,7 @@ export default function AnimationStudio() {
                   >
                     {CAPTION_POSITIONS.map((position) => (
                       <option key={position} value={position}>
-                        {position}
+                        {CAPTION_POSITION_LABELS[position]}
                       </option>
                     ))}
                   </select>

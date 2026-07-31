@@ -52,6 +52,8 @@ def build_manifest(timeline: ReelTimeline) -> dict:
                 "narration_voice_line_id": frame.narration_voice_line_id,
                 "voice_take_id": frame.voice_take_id,
                 "voice_asset": voice_asset_path(frame),
+                # v1.22.0 -- "Caption Safe Zone".
+                "composition_bible_id": frame.composition_bible_id,
             }
             for frame in timeline.frames
         ],

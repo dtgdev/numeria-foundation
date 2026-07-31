@@ -23,6 +23,7 @@ from pathlib import Path
 import yaml
 
 from numeria_forge.animation import AnimationResolutionError, resolve_animation
+from numeria_forge.reel.export import _resolve_caption_position
 from numeria_forge.commands._workspace_shared import (
     next_entity_id,
     next_relationship_id,
@@ -356,6 +357,13 @@ def preview_direction(direction_id: str) -> AnimationPreviewResult:
             # v1.21.0 -- straight off this same manifest frame dict,
             # same as the three fields above.
             voice_take_id=frame.get("voice_take_id") or None,
+            # v1.22.0 -- the exact same per-frame resolution
+            # `export_reel_mp4()` itself uses (`_resolve_caption_
+            # position()` -- real per-frame override if
+            # `animation.resolver`'s Auto mode set one, else the
+            # direction's own resolved global position), so Studio
+            # preview and a real export can never disagree.
+            caption_position=_resolve_caption_position(cfg, frame["frame_number"]),
         )
         for frame in frames
     ]

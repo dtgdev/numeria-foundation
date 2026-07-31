@@ -135,6 +135,16 @@ class PreviewFrame(BaseModel):
     # audio source per frame -- `None` when this frame has no voice
     # take (e.g. `duration_source == "fallback"`), never a guessed id.
     voice_take_id: str | None = None
+    # v1.22.0 -- "Caption Safe Zone". The *effective*, already-resolved
+    # caption position for this exact frame -- never the raw
+    # `ExportConfig.caption_position` (which can literally be the
+    # placeholder string `"auto"`) and never recomputed independently
+    # of export. This is `numeria_forge.reel.export.
+    # _resolve_caption_position()`'s own return value, the identical
+    # helper `export_reel_mp4()` itself calls per frame -- so the
+    # Animatic Player and a real MP4 export can never disagree on
+    # where a caption lands for this frame.
+    caption_position: str = "bottom-safe"
 
 
 class AnimationPreviewResult(BaseModel):

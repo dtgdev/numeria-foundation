@@ -78,6 +78,16 @@ class TimelineFrame:
     voice_take_id: str | None = None
     voice_audio_path: Path | None = None
 
+    # v1.22.0 -- "Caption Safe Zone". The real CompositionBible id (if
+    # any) recorded on this frame's own ArtworkTake at generation time
+    # (`ArtworkTake.generation.composition_bible_id`, v1.3.0) -- the
+    # one honest signal this Foundation has for "where in this frame
+    # is it safe to put text," since a CompositionBible already
+    # governs a real `text_safe_area` field. `None` for a frame whose
+    # take predates Composition Bible integration or was generated
+    # without one -- never guessed.
+    composition_bible_id: str | None = None
+
 
 @dataclass(frozen=True, slots=True)
 class ReelTimeline:

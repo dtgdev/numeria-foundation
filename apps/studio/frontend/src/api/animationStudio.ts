@@ -136,6 +136,14 @@ export interface PreviewFrame {
    * Animatic Player's narration audio (`mediaUrl("voice-take", id)`)
    * -- never a guessed/derived id. */
   voice_take_id: string | null;
+  /** v1.22.0 -- "Caption Safe Zone". The *effective*, already-resolved
+   * caption position for this exact frame -- straight off the backend's
+   * `_resolve_caption_position()`, the identical helper a real MP4
+   * export itself calls per frame. Never the raw authored
+   * `caption.position` (which can be the placeholder `"auto"`) and
+   * never recomputed client-side, so the Animatic Player can never
+   * show a caption position a real export wouldn't produce. */
+  caption_position: string;
 }
 
 export interface AnimationPreviewResult {
@@ -280,4 +288,29 @@ export const TRANSITION_TYPES = [
   "circleclose",
 ] as const;
 
-export const CAPTION_POSITIONS = ["bottom", "top", "middle", "hidden"] as const;
+// v1.22.0 -- "Caption Safe Zone" added "bottom-safe" (the new code-
+// level default when a Direction omits `caption.position` entirely --
+// see `animation.resolver`) and "auto" (per-frame, resolved from real
+// CompositionBible `text_safe_area` data -- see CAPTION_POSITION_LABELS
+// below). "bottom"/"top"/"middle"/"hidden" are untouched, byte-identical
+// legacy values.
+export const CAPTION_POSITIONS = [
+  "bottom-safe",
+  "auto",
+  "top",
+  "bottom",
+  "middle",
+  "hidden",
+] as const;
+
+/** Human-readable labels for `CAPTION_POSITIONS` -- the raw values
+ * stay the real Canon/`ExportConfig` strings (`bottom-safe`, not
+ * `bottomSafe` or similar), this is presentation-only. */
+export const CAPTION_POSITION_LABELS: Record<(typeof CAPTION_POSITIONS)[number], string> = {
+  "bottom-safe": "Bottom (safe zone)",
+  auto: "Auto (composition-driven)",
+  top: "Top",
+  bottom: "Bottom (legacy, no safe zone)",
+  middle: "Middle",
+  hidden: "Hidden",
+};

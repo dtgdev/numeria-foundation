@@ -8,17 +8,23 @@ reel:
   id: NUM-REEL-000001
 camera_plan:
 - frame: 1
-  mode: static
+  mode: zoom_in
+  zoom: 1.15
 - frame: 2
   mode: zoom_in
-  zoom: 0.15
+  zoom: 1.15
 - frame: 3
-  mode: zoom_out
-  zoom: 0.18
+  mode: zoom_in
+  zoom: 1.15
 - frame: 4
-  mode: pan_left
+  mode: zoom_in
+  zoom: 1.15
 - frame: 5
-  mode: pan_right
+  mode: zoom_in
+  zoom: 1.15
+- frame: 6
+  mode: zoom_in
+  zoom: 1.15
 transition_plan:
 - after_frame: 2
   type: dissolve
@@ -27,7 +33,7 @@ transition_plan:
   type: circleopen
   duration_s: 0.75
 caption:
-  position: top
+  position: auto
   fade_s: 0.4
 music: {}
 title_cards:
@@ -40,10 +46,10 @@ title_cards:
   - Illustrated by the Artwork Pipeline
   credits_duration_s: 3.0
 export_defaults:
-  transition_type: fade
-  transition_s: 0.5
   width: 480
   height: 480
   fps: 15
   crf: 30
   preset: ultrafast
+  transition_type: fade
+  transition_s: 0.6
