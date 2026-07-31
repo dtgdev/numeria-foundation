@@ -64,14 +64,36 @@
 .numeria-animation-create-row,
 .numeria-animation-compile-row {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--numeria-space-2);
   align-items: center;
   margin-top: var(--numeria-space-3);
 }
 
+/* v1.18.1 -- this plain <input> had no explicit box styling of its
+   own, so it rendered at the browser's tiny native default size
+   (clipping its own placeholder text down to "New directio...") and
+   sat pressed up against the "+ New Direction" Button with no real
+   breathing room -- reported as the two controls "overlapping."
+   flex-basis:0 (rather than the previous bare flex:1, whose
+   flex-basis:auto let the native intrinsic width win before growth
+   kicked in) plus real border/padding/radius fixes both the sizing
+   and the missing visual affordance in one pass; flex-wrap above
+   lets the row drop to two lines rather than ever compress this far
+   again on a narrower card. */
 .numeria-animation-create-row input {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 160px;
+  box-sizing: border-box;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md, 10px);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+}
+
+.numeria-animation-create-row button {
+  flex: 0 0 auto;
 }
 
 .numeria-animation-inspector {
