@@ -3,9 +3,6 @@ import type {
   ReactNode,
 } from "react";
 
-import StudioInspector from
-  "../StudioInspector/StudioInspector";
-
 import StudioNavigation from
   "../StudioNavigation/StudioNavigation";
 
@@ -55,10 +52,14 @@ function shellHeading(activeSection: StudioSection): string {
 interface StudioShellProps {
   activeSection: StudioSection;
   onSectionChange: (section: StudioSection) => void;
-  inspectorTitle: string;
-  inspectorDescription?: string;
-  inspectorContent?: ReactNode;
-  inspectorActions?: ReactNode;
+  /** v1.14.1 -- "Progressive Disclosure Context Panel". Replaces the
+   * old `inspectorTitle`/`inspectorDescription`/`inspectorContent`/
+   * `inspectorActions` props (the always-visible `StudioInspector`
+   * they fed no longer exists). `StudioApplication` builds a single
+   * `<ContextPanel .../>` element and passes it through here --
+   * `StudioShell` stays agnostic about what's inside it, same as
+   * `toolbar`/`contextSelector`/`accountControl` below. */
+  contextPanel: ReactNode;
   toolbar?: ReactNode;
   /** Always rendered in the header, regardless of `activeSection` --
    * unlike `toolbar` (which StudioApplication swaps per-section), this
@@ -90,10 +91,7 @@ interface StudioShellProps {
 export default function StudioShell({
   activeSection,
   onSectionChange,
-  inspectorTitle,
-  inspectorDescription,
-  inspectorContent,
-  inspectorActions,
+  contextPanel,
   toolbar,
   refreshAction,
   contextSelector,
@@ -136,13 +134,7 @@ export default function StudioShell({
         </main>
       </section>
 
-      <StudioInspector
-        title={inspectorTitle}
-        description={inspectorDescription}
-        actions={inspectorActions}
-      >
-        {inspectorContent}
-      </StudioInspector>
+      {contextPanel}
     </div>
   );
 }

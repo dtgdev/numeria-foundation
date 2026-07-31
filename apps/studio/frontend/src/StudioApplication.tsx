@@ -39,7 +39,6 @@ import {
 import {
   Badge,
   Button,
-  Card,
   Icon,
   StatusMessage,
 } from "./components/ui";
@@ -54,6 +53,7 @@ import {
 
 import StudioRouter from "./app/StudioRouter";
 import type { ProductionFocus } from "./studios/ProductionStudio";
+import ContextPanel from "./components/contextPanel/ContextPanel";
 
 export default function StudioApplication() {
   const {
@@ -62,7 +62,6 @@ export default function StudioApplication() {
     entities,
     selectedEntity,
     selectEntity,
-    neighborData,
     loading,
     error,
     loadStudio,
@@ -337,167 +336,16 @@ export default function StudioApplication() {
     );
   }
 
-  // v0.90.0 -- "Production Mission Control": while Production Studio
-  // is active and has a focused Production, the Inspector switches to
-  // a Production-specific view instead of the generic entity-JSON
-  // dump below -- "the Inspector should always follow the user's
-  // current focus," per the brief. Every other section's behavior is
-  // completely unchanged.
+  // v0.90.0 -- "Production Mission Control", superseded in shape by
+  // v1.14.1 -- "Progressive Disclosure Context Panel": while
+  // Production Studio is active and has a focused Production, the
+  // Context Panel switches to a Production-specific view instead of
+  // the generic entity view -- same "the panel should always follow
+  // the user's current focus" rule as before, just rendered by
+  // `ContextPanel`/`contextPanelProfile.ts` now instead of JSX inlined
+  // directly here.
   const isProductionFocused =
     activeSection === "production" && productionFocus !== null;
-
-  function productionJobTone(status: string): "brand" | "success" | "danger" | "warning" | "neutral" {
-    if (status === "succeeded") return "success";
-    if (status === "failed") return "danger";
-    if (status === "blocked" || status === "superseded") return "warning";
-    if (status === "running" || status === "claimed") return "brand";
-    return "neutral";
-  }
-
-  const inspectorTitle = isProductionFocused
-    ? productionFocus!.name
-    : selectedEntity?.name ?? "Nothing Selected";
-
-  const inspectorDescription = isProductionFocused
-    ? `Production · ${productionFocus!.productionId}`
-    : selectedEntity
-      ? `${selectedEntity.type} · ${selectedEntity.id}`
-      : "Select a canon object to inspect it.";
-
-  const inspectorContent = isProductionFocused ? (
-    <>
-      <Badge tone={productionFocus!.overallReady ? "success" : "warning"}>
-        {productionFocus!.overallReady ? "Ready" : "In Progress"}
-      </Badge>
-
-      <Card title="Status" padding="small">
-        <p>
-          {productionFocus!.overallPercent}% -- Book: {productionFocus!.bookTitle}
-        </p>
-      </Card>
-
-      <Card title="Current Stage" padding="small">
-        <p>
-          {productionFocus!.currentStage
-            ? productionFocus!.currentStage.charAt(0).toUpperCase() +
-              productionFocus!.currentStage.slice(1)
-            : "--"}
-        </p>
-      </Card>
-
-      {productionFocus!.warnings.length > 0 && (
-        <Card title="Warnings" padding="small">
-          <ul className="numeria-inspector-list">
-            {productionFocus!.warnings.map((warning, index) => (
-              <li key={index}>{warning.message}</li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      <Card title="Current Job" padding="small">
-        {productionFocus!.currentJob ? (
-          <p>
-            <Badge tone={productionJobTone(productionFocus!.currentJob.status)}>
-              {productionFocus!.currentJob.status}
-            </Badge>{" "}
-            {productionFocus!.currentJob.action_label}
-          </p>
-        ) : (
-          <p className="empty-message">
-            No jobs yet -- approve the recommended next step to queue one.
-          </p>
-        )}
-      </Card>
-
-      <Card title="Recent Activity" padding="small">
-        {productionFocus!.recentJobs.length > 0 ? (
-          <ul className="numeria-inspector-list">
-            {productionFocus!.recentJobs.map((job) => (
-              <li key={job.job_id}>
-                <Badge tone={productionJobTone(job.status)}>{job.status}</Badge>{" "}
-                {job.action_label}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="empty-message">No activity yet.</p>
-        )}
-      </Card>
-    </>
-  ) : selectedEntity ? (
-    <>
-      <Badge tone="brand">
-        {selectedEntity.type}
-      </Badge>
-
-      <Card
-        title="Source"
-        padding="small"
-      >
-        <code>
-          {selectedEntity.path}
-        </code>
-      </Card>
-
-      <Card
-        title="Relationships"
-        padding="small"
-      >
-        <p>
-          {neighborData
-            ?.relationships.length ??
-            0}
-          {" "}
-          connected edges
-        </p>
-      </Card>
-
-      <Card
-        title="Canonical Data"
-        padding="small"
-      >
-        <pre className="studio-inspector-json">
-          {JSON.stringify(
-            selectedEntity.data,
-            null,
-            2,
-          )}
-        </pre>
-      </Card>
-    </>
-  ) : (
-    <p className="empty-message">
-      Select an object from Canon Studio.
-    </p>
-  );
-
-  const inspectorActions = isProductionFocused
-    ? undefined
-    : selectedEntity ? (
-      <>
-        <Button
-          fullWidth
-          onClick={() =>
-            setRelationshipCreatorOpen(
-              true,
-            )
-          }
-        >
-          + Add Relationship
-        </Button>
-
-        <Button
-          fullWidth
-          variant="secondary"
-          onClick={() =>
-            setActiveSection("canon")
-          }
-        >
-          Open in Canon Explorer
-        </Button>
-      </>
-    ) : undefined;
 
   if (loading) {
     return (
@@ -534,17 +382,13 @@ export default function StudioApplication() {
         onSectionChange={
           setActiveSection
         }
-        inspectorTitle={
-          inspectorTitle
-        }
-        inspectorDescription={
-          inspectorDescription
-        }
-        inspectorContent={
-          inspectorContent
-        }
-        inspectorActions={
-          inspectorActions
+        contextPanel={
+          <ContextPanel
+            productionFocus={productionFocus}
+            isProductionFocused={isProductionFocused}
+            onAddRelationship={() => setRelationshipCreatorOpen(true)}
+            onOpenCanonExplorer={() => setActiveSection("canon")}
+          />
         }
         toolbar={renderToolbar()}
         contextSelector={<WorkspaceProjectSelector />}
