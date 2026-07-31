@@ -91,6 +91,7 @@ export function resolveAnimationDirections(
 
 import { resolveReels as resolveStoryReels } from "../StoryReel/storyReelProfile";
 import type { ReelBook } from "../StoryReel/storyReelProfile";
+import { NARRATIVE_BEATS } from "../StoryStudio/storyProfile";
 
 import type {
   AnimationPreviewResult,
@@ -126,6 +127,21 @@ export interface StoryboardFrame {
    * continuity report has resolved (matched by `sceneId`, since the
    * continuity report is keyed by page/scene, not frame number). */
   continuityStatus: string | null;
+  /** This frame's Scene's own authored `narrative_beat` (one of the 8
+   * Pixar-style beats `StoryStudio/storyProfile.ts`'s `NARRATIVE_BEATS`
+   * already governs) -- `""` when the Scene has none authored yet.
+   * v1.23.0 ("Story-Aware Director's Assistant"): the same real field
+   * Story Studio's own Timeline already reads, reused here rather than
+   * re-derived, so Animation Studio can never disagree with Story
+   * Studio about which beat a Scene occupies. */
+  narrativeBeat: string;
+  /** This frame's Scene's own authored `participants:` list (real
+   * Character ids, the same field `KnowledgeQuery.scenes_for_character()`
+   * reads server-side) -- `[]` when the Scene has none authored. */
+  participantIds: string[];
+  /** This frame's Scene's own authored `concepts:` list (real Concept
+   * ids) -- `[]` when the Scene has none authored. */
+  conceptIds: string[];
 }
 
 /** Every frame of `reelId`'s underlying Book, in exact frame-number
@@ -138,6 +154,27 @@ export interface StoryboardFrame {
  * pages yet, or that resolves to no matching Book at all (e.g. a
  * stale/renamed Book id) -- the caller's own empty state handles both
  * identically ("nothing to storyboard yet"). */
+/** Defensively reads a Scene's `participants:`/`concepts:` list as
+ * plain Canon ids -- real content authors these as a flat list of id
+ * strings (see any real Scene's knowledge/scenes/<slug>/entity.yaml), but this also
+ * tolerates the `- id: X` pointer-object shape other Canon fields use
+ * elsewhere, so a differently-authored Scene never silently drops its
+ * story-aware signal instead of erroring loudly some other way. */
+function readIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((entry) => {
+      if (typeof entry === "string") return entry;
+      if (entry && typeof entry === "object") {
+        const id = (entry as { id?: unknown }).id;
+        return typeof id === "string" ? id : null;
+      }
+      return null;
+    })
+    .filter((id): id is string => Boolean(id));
+}
+
 export function resolveReelStoryboard(
   entities: CanonEntity[],
   bookId: string,
@@ -153,7 +190,7 @@ export function resolveReelStoryboard(
   }
 
   return reelBook.scenes.map((reelScene, index) => {
-    const { page, scene, voiceTake } = reelScene;
+    const { page, scene, voiceTake, narrativeBeat } = reelScene;
     const artworkTake = page.dependencies.artworkTake;
     const continuityPage = scene ? continuityBySceneId.get(scene.id) : undefined;
 
@@ -166,6 +203,9 @@ export function resolveReelStoryboard(
       artworkReady: page.ready,
       voicePresent: voiceTake !== null,
       continuityStatus: continuityPage?.status ?? null,
+      narrativeBeat,
+      participantIds: readIdList(scene?.data.participants),
+      conceptIds: readIdList(scene?.data.concepts),
     };
   });
 }
@@ -580,6 +620,14 @@ export interface DirectorNote {
   applyFrame?: number;
   applyMode?: string;
   applyZoom?: number;
+  /** v1.23.0 ("Story-Aware Director's Assistant") -- the one concrete,
+   * inspectable fact this note traces to (e.g. "Character
+   * introduction", "Critical narrative beat", "Educational moment").
+   * Every note built by `buildDirectorNotes()` sets this now; kept
+   * optional on the type rather than widening every existing note
+   * literal, since a reason string is documentation for the producer,
+   * not a value anything branches on. */
+  reason?: string;
 }
 
 /** Every note traces to one real, already-resolved fact:
@@ -593,8 +641,14 @@ export function buildDirectorNotes(params: {
   previewFrames: PreviewFrame[];
   draft: AnimationDirectionView;
   continuityPages: ScenePageContinuityStatus[];
+  /** v1.23.0 -- real per-frame story signals (`buildStoryBeatContexts()`
+   * below), keyed by `frameNumber`. Optional so every existing caller
+   * keeps compiling; omitting it just means the three new story-aware
+   * note types below never fire (an honest "nothing to say" rather
+   * than a crash). */
+  storyBeatContexts?: Map<number, StoryBeatContext>;
 }): DirectorNote[] {
-  const { storyboard, previewFrames, draft, continuityPages } = params;
+  const { storyboard, previewFrames, draft, continuityPages, storyBeatContexts } = params;
   const notes: DirectorNote[] = [];
   const LONG_HOLD_MS = 10000;
 
@@ -602,6 +656,7 @@ export function buildDirectorNotes(params: {
     const previewFrame = previewFrames.find((f) => f.frame_number === frame.frameNumber);
     const cameraEntry = draft.camera_plan.find((e) => e.frame === frame.frameNumber);
     const effectiveMode = cameraEntry?.mode ?? previewFrame?.camera_mode ?? "static";
+    const context = storyBeatContexts?.get(frame.frameNumber);
 
     if (effectiveMode === "static" && previewFrame && previewFrame.duration_ms >= LONG_HOLD_MS) {
       notes.push({
@@ -610,6 +665,7 @@ export function buildDirectorNotes(params: {
         applyFrame: frame.frameNumber,
         applyMode: "zoom_in",
         applyZoom: 1.15,
+        reason: "Long static hold",
       });
     }
 
@@ -617,6 +673,41 @@ export function buildDirectorNotes(params: {
       notes.push({
         id: `fallback-timing-${frame.frameNumber}`,
         message: `Frame ${frame.frameNumber} (${frame.sceneName}) uses a default length -- no narration take to time it against. Worth a manual check.`,
+        reason: "No narration to time against",
+      });
+    }
+
+    // v1.23.0 -- "Story-Aware Direction". Every condition below traces
+    // to a real, already-authored Scene field (`narrative_beat`,
+    // `participants`, `concepts`) -- never a fabricated importance
+    // score or an inferred emotional read. See `buildStoryBeatContexts()`
+    // for how each signal is derived.
+    if (context && context.firstAppearanceNames.length > 0) {
+      const names = context.firstAppearanceNames.join(" and ");
+      notes.push({
+        id: `first-appearance-${frame.frameNumber}`,
+        message: `Frame ${frame.frameNumber} (${frame.sceneName}) is ${names}'s first appearance in this Reel -- holding a beat longer here lets the introduction land.`,
+        reason: "Character introduction",
+      });
+    }
+
+    if (context && context.importance === "critical" && effectiveMode === "static") {
+      notes.push({
+        id: `critical-beat-${frame.frameNumber}`,
+        message: `Frame ${frame.frameNumber} (${frame.sceneName}) is the story's "${context.narrativeBeatLabel}" beat -- a pivotal turning point with no camera movement yet. A slow push-in could give it more weight.`,
+        applyFrame: frame.frameNumber,
+        applyMode: "zoom_in",
+        applyZoom: 1.15,
+        reason: "Critical narrative beat",
+      });
+    }
+
+    if (context && context.introducedConceptNames.length > 0) {
+      const names = context.introducedConceptNames.join(", ");
+      notes.push({
+        id: `concept-introduced-${frame.frameNumber}`,
+        message: `Frame ${frame.frameNumber} (${frame.sceneName}) introduces ${names} -- worth keeping the caption visible a little longer here.`,
+        reason: "Educational moment",
       });
     }
   }
@@ -627,6 +718,7 @@ export function buildDirectorNotes(params: {
       notes.push({
         id: `continuity-${page.page_id}`,
         message: `Character identity ${page.status.replace(/_/g, " ")} on ${frame ? `Frame ${frame.frameNumber}` : page.scene_name ?? "a page"} -- check Character Identity Continuity above before exporting.`,
+        reason: "Identity continuity issue",
       });
     }
   }
@@ -635,15 +727,127 @@ export function buildDirectorNotes(params: {
     notes.push({
       id: "no-music",
       message: "No music track configured -- consider adding one for a fuller cinematic feel.",
+      reason: "Missing music track",
     });
   }
 
   if (!draft.title_cards.intro_title) {
-    notes.push({ id: "no-intro", message: "No intro title set." });
+    notes.push({ id: "no-intro", message: "No intro title set.", reason: "Missing title card" });
   }
   if (!draft.title_cards.outro_title) {
-    notes.push({ id: "no-outro", message: "No outro title set." });
+    notes.push({ id: "no-outro", message: "No outro title set.", reason: "Missing title card" });
   }
 
   return notes;
+}
+
+// --------------------------------------------------------------------
+// v1.23.0 -- "Story-Aware Director's Assistant". The creative-director
+// vision doc's Pillar 3 ("Story-Aware Direction") and Pillar 4
+// ("Director's Assistant") asked for recommendations no traditional
+// video editor could make -- because they require knowing the Book,
+// Characters, and Story, not just the pixels. This Foundation already
+// has that data, real and already-governed: a Scene's own authored
+// `narrative_beat` (the same 8-beat vocabulary Story Studio's Timeline
+// renders, v0.63.0), `participants` (Character ids, the same field
+// `KnowledgeQuery.scenes_for_character()` reads server-side, v1.7.0),
+// and `concepts` (Concept ids). Nothing here is computer-vision or an
+// LLM call -- every signal below is a real fact already sitting on the
+// Scene entity, read once and reused, the same discipline
+// `buildCharacterContinuityCards()` and `buildDirectorNotes()` above
+// already hold to.
+
+/** Which of the 8 Pixar-style beats (`StoryStudio/storyProfile.ts`'s
+ * own governed `NARRATIVE_BEATS` list) mark a real dramatic turning
+ * point versus a connective beat. `first_failure`/`discovery`/
+ * `victory` are where a story's stakes visibly change -- the beats a
+ * human director would naturally slow down for; `origin`/`call`/
+ * `mentor`/`lesson`/`next_adventure` carry the story forward without
+ * that same reversal. A real, documented editorial judgment call
+ * (not a fabricated per-scene score) applied uniformly over an
+ * already-governed vocabulary -- the same kind of call
+ * `DIRECTION_PRESETS`' style choices above already make in the open. */
+export const NARRATIVE_BEAT_IMPORTANCE: Record<string, "critical" | "standard"> = {
+  origin: "standard",
+  call: "standard",
+  first_failure: "critical",
+  mentor: "standard",
+  discovery: "critical",
+  victory: "critical",
+  lesson: "standard",
+  next_adventure: "standard",
+};
+
+const NARRATIVE_BEAT_LABELS: Record<string, string> = Object.fromEntries(
+  NARRATIVE_BEATS.map((beat) => [beat.key, beat.label]),
+);
+
+export interface StoryBeatContext {
+  frameNumber: number;
+  narrativeBeat: string;
+  narrativeBeatLabel: string;
+  importance: "critical" | "standard" | "unset";
+  /** Characters whose earliest appearance anywhere in this Reel's
+   * frame order is this frame -- computed purely from each frame's
+   * own real `participantIds`, never a second, competing definition
+   * of "first appearance" from `KnowledgeQuery.scenes_for_character()`
+   * (which answers a different question: every Scene in the whole
+   * Book, not just this Reel's frames). */
+  firstAppearanceNames: string[];
+  /** Concepts whose earliest appearance anywhere in this Reel's frame
+   * order is this frame, by the same first-occurrence rule. */
+  introducedConceptNames: string[];
+}
+
+/** One `StoryBeatContext` per Storyboard frame, keyed by `frameNumber`
+ * -- the single place Pillar 3's "Story Beat / Recommendation /
+ * Reason" signals are derived, so both the Director's Assistant notes
+ * (`buildDirectorNotes()` above) and the Frame Inspector's Story
+ * Context strip (`AnimationStudio.tsx`) read the identical computed
+ * result instead of two independently-drifting implementations. */
+export function buildStoryBeatContexts(
+  storyboard: StoryboardFrame[],
+  entities: CanonEntity[],
+): Map<number, StoryBeatContext> {
+  const nameById = new Map(entities.map((entity) => [entity.id, entity.name]));
+
+  const firstFrameForCharacter = new Map<string, number>();
+  const firstFrameForConcept = new Map<string, number>();
+
+  for (const frame of storyboard) {
+    for (const characterId of frame.participantIds) {
+      if (!firstFrameForCharacter.has(characterId)) {
+        firstFrameForCharacter.set(characterId, frame.frameNumber);
+      }
+    }
+    for (const conceptId of frame.conceptIds) {
+      if (!firstFrameForConcept.has(conceptId)) {
+        firstFrameForConcept.set(conceptId, frame.frameNumber);
+      }
+    }
+  }
+
+  const contexts = new Map<number, StoryBeatContext>();
+
+  for (const frame of storyboard) {
+    const firstAppearanceNames = frame.participantIds
+      .filter((id) => firstFrameForCharacter.get(id) === frame.frameNumber)
+      .map((id) => nameById.get(id) ?? id);
+
+    const introducedConceptNames = frame.conceptIds
+      .filter((id) => firstFrameForConcept.get(id) === frame.frameNumber)
+      .map((id) => nameById.get(id) ?? id);
+
+    const beat = frame.narrativeBeat;
+    contexts.set(frame.frameNumber, {
+      frameNumber: frame.frameNumber,
+      narrativeBeat: beat,
+      narrativeBeatLabel: beat ? (NARRATIVE_BEAT_LABELS[beat] ?? beat) : "",
+      importance: beat ? (NARRATIVE_BEAT_IMPORTANCE[beat] ?? "standard") : "unset",
+      firstAppearanceNames,
+      introducedConceptNames,
+    });
+  }
+
+  return contexts;
 }

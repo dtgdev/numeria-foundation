@@ -35,6 +35,7 @@ import {
   TRANSITION_TYPE_META,
   buildCharacterContinuityCards,
   buildDirectorNotes,
+  buildStoryBeatContexts,
   formatTimecode,
   readinessCategories,
   readinessSummary,
@@ -51,6 +52,7 @@ import type {
   ExportPlatformPreset,
   ReadinessCategory,
   ReadinessCategoryStatus,
+  StoryBeatContext,
   StoryboardFrame,
 } from "./animationProfile";
 
@@ -448,9 +450,20 @@ export default function AnimationStudio() {
   );
   const readiness = readinessSummary(readinessCats);
 
-  // v1.20.0 -- "Director's Notes". Rule-based, over real already-
-  // resolved data only -- see buildDirectorNotes()'s own docstring
-  // for why there is deliberately no confidence score here.
+  // v1.23.0 -- "Story-Aware Director's Assistant". Real per-frame
+  // narrative signals (narrative_beat/participants/concepts, already
+  // authored on each Scene) -- the single computation both the
+  // Director's Assistant notes below and the Camera editor's Story
+  // Context strip read, so they can never disagree.
+  const storyBeatContexts = useMemo(
+    () => buildStoryBeatContexts(storyboard, entities),
+    [storyboard, entities],
+  );
+
+  // v1.20.0 -- "Director's Notes" (renamed "Director's Assistant" in
+  // v1.23.0). Rule-based, over real already-resolved data only -- see
+  // buildDirectorNotes()'s own docstring for why there is deliberately
+  // no confidence score here.
   const directorNotes = useMemo(
     () =>
       buildDirectorNotes({
@@ -458,8 +471,9 @@ export default function AnimationStudio() {
         previewFrames: previewResult?.frames ?? [],
         draft,
         continuityPages: continuityReport?.pages ?? [],
+        storyBeatContexts,
       }),
-    [storyboard, previewResult, draft, continuityReport],
+    [storyboard, previewResult, draft, continuityReport, storyBeatContexts],
   );
 
   if (reels.length === 0) {
@@ -663,6 +677,8 @@ export default function AnimationStudio() {
   }
 
   const selectedCameraEntry = draft.camera_plan.find((entry) => entry.frame === selectedFrameNumber);
+  const selectedStoryBeatContext: StoryBeatContext | null =
+    storyBeatContexts.get(selectedFrameNumber) ?? null;
   const effectiveCameraMode =
     selectedPreviewFrame?.camera_mode ?? selectedCameraEntry?.mode ?? "static";
 
@@ -1212,13 +1228,15 @@ export default function AnimationStudio() {
             </Card>
 
             <Card>
-              <h2>Director's Notes</h2>
+              <h2>Director's Assistant</h2>
               <p className="numeria-animation-hint">
-                Rule-based observations over this direction's real, already-
-                resolved data -- not an AI suggestion engine, so there is no
-                confidence score. Only the zoom-on-a-long-static-hold note
-                below has a one-click Apply; everything else is worth a
-                manual look.
+                A production checklist over this direction's real, already-
+                resolved data -- Scene timing and continuity, plus (v1.23.0)
+                the Book/Character/Concept story graph this Foundation
+                already governs. Not an AI suggestion engine, so there is no
+                confidence score -- every note names the one real fact it
+                traces to. Only the zoom notes have a one-click Apply;
+                everything else is worth a manual look.
               </p>
               {directorNotes.length === 0 ? (
                 <p className="numeria-animation-hint">No notes right now -- nothing stood out.</p>
@@ -1226,7 +1244,12 @@ export default function AnimationStudio() {
                 <ul className="numeria-animation-director-notes">
                   {directorNotes.map((note: DirectorNote) => (
                     <li key={note.id} className="numeria-animation-director-note">
-                      <span className="numeria-animation-director-note-message">{note.message}</span>
+                      <div className="numeria-animation-director-note-body">
+                        <span className="numeria-animation-director-note-message">{note.message}</span>
+                        {note.reason && (
+                          <span className="numeria-animation-director-note-reason">Why: {note.reason}</span>
+                        )}
+                      </div>
                       {note.applyFrame !== undefined && note.applyMode && (
                         <Button
                           variant="secondary"
@@ -1277,6 +1300,31 @@ export default function AnimationStudio() {
                 the Animatic Player above. A frame with no entry uses
                 the global default (static).
               </p>
+              {selectedStoryBeatContext &&
+                (selectedStoryBeatContext.narrativeBeatLabel ||
+                  selectedStoryBeatContext.firstAppearanceNames.length > 0 ||
+                  selectedStoryBeatContext.introducedConceptNames.length > 0) && (
+                  <div className="numeria-animation-story-context">
+                    {selectedStoryBeatContext.narrativeBeatLabel && (
+                      <Badge
+                        tone={selectedStoryBeatContext.importance === "critical" ? "warning" : "neutral"}
+                      >
+                        {selectedStoryBeatContext.narrativeBeatLabel} beat
+                        {selectedStoryBeatContext.importance === "critical" ? " -- critical" : ""}
+                      </Badge>
+                    )}
+                    {selectedStoryBeatContext.firstAppearanceNames.length > 0 && (
+                      <span className="numeria-animation-story-context-line">
+                        First appearance: {selectedStoryBeatContext.firstAppearanceNames.join(", ")}
+                      </span>
+                    )}
+                    {selectedStoryBeatContext.introducedConceptNames.length > 0 && (
+                      <span className="numeria-animation-story-context-line">
+                        Introduces: {selectedStoryBeatContext.introducedConceptNames.join(", ")}
+                      </span>
+                    )}
+                  </div>
+                )}
               <div className="numeria-animation-camera-icon-row">
                 <button
                   type="button"

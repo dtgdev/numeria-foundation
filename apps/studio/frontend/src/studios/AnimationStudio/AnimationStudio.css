@@ -1112,3 +1112,36 @@
   font-size: var(--numeria-font-size-sm, 0.85rem);
   color: var(--numeria-text-primary);
 }
+
+/* v1.23.0 -- "Story-Aware Director's Assistant". Each note's body
+   stacks the message above its real "Why" trace instead of the
+   message alone, so the checklist reads as a production checklist
+   with reasons, not an unexplained list of hints. */
+.numeria-animation-director-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.numeria-animation-director-note-reason {
+  font-size: var(--numeria-font-size-xs, 0.75rem);
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}
+
+/* v1.23.0 -- Story Context strip inside the per-frame Camera editor:
+   the real narrative_beat/participants/concepts signals for whichever
+   frame is selected, read from the same `buildStoryBeatContexts()`
+   computation the Director's Assistant notes above use. */
+.numeria-animation-story-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+  margin-bottom: var(--numeria-space-3, 12px);
+}
+
+.numeria-animation-story-context-line {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
