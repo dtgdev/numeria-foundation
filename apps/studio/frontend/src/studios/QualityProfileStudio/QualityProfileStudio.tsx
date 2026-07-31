@@ -159,7 +159,11 @@ const EVALUATED_CHECKS: Array<{
     code: "quality.missing-appearance-provenance",
     label: "Appearance Bible Provenance",
     severity: "Blocking",
-    description: "Portrait takes must record a resolved Character Appearance Bible id.",
+    description:
+      "Portrait takes must record a resolved Character Appearance Bible id. Not " +
+      "Applicable (not Blocking) for a Character's very first, bootstrap-phase " +
+      "Turnaround -- no Appearance Bible can exist yet for artwork that will " +
+      "become one (v1.16.2 -- Character Bootstrap Workflow).",
     requireFlag: "require_appearance_bible",
   },
   {

@@ -74,28 +74,46 @@ class QualityCheck:
     is an advisory signal only (rolls the report up to `WARNING` at
     worst, never blocks approval) -- in this release, exactly one
     check is advisory: `NO_EXTERNAL_PROVIDER_AUDIT_CODE` (see its own
-    comment in `evaluate()` below)."""
+    comment in `evaluate()` below).
+
+    `applicable` (v1.16.2 -- "Character Bootstrap Workflow") defaults
+    to `True` for every check this evaluator has ever produced.
+    `applicable=False` means this check simply does not apply to this
+    take at all -- not a pass, not a failure, a category this evaluator
+    has nothing meaningful to say yet (today, exactly the Appearance
+    Bible Provenance check on a Character's very first, bootstrap-phase
+    portrait -- see `evaluate()`'s own `is_character_bootstrap`
+    docstring). `_rollup()` excludes `applicable=False` checks from its
+    FAIL/WARNING accounting entirely, and `passed` is set `True` on
+    them by convention (there is nothing to flag), so any older caller
+    that only ever filters on `passed`/`blocking` degrades gracefully;
+    callers that want to render the distinct "Not Applicable" state
+    read `severity`/`applicable` instead."""
 
     code: str
     label: str
     passed: bool
     blocking: bool
     message: str
+    applicable: bool = True
 
     @property
     def severity(self) -> str:
-        """v1.14.3 -- "Artwork Quality Evaluation Transparency". A
-        three-way read of `blocking` for display: `"blocking"` (fails
-        the take -- see `_rollup()`), or `"advisory"` (never fails the
-        take; today exactly `NO_EXTERNAL_PROVIDER_AUDIT_CODE`, see its
-        own comment in `evaluate()` below). There is no third,
+        """v1.14.3 -- "Artwork Quality Evaluation Transparency", v1.16.2
+        -- "Character Bootstrap Workflow". A display-oriented read of
+        this check's outcome: `"not_applicable"` (`applicable=False` --
+        takes precedence over `blocking`, this check was never in play
+        for this take at all), else `"blocking"` (fails the take -- see
+        `_rollup()`) or `"advisory"` (never fails the take; today
+        exactly `NO_EXTERNAL_PROVIDER_AUDIT_CODE`, see its own comment
+        in `evaluate()` below). There is no fourth, generic
         `"warning"`-severity check yet in this evaluator -- `_rollup()`
         still only ever produces `PASS`/`WARNING`/`FAIL` at the report
-        level from these two check severities, exactly as before this
-        release; `severity` exists purely so the Studio/Quality Profile
-        Studio can label a check without re-deriving this mapping
-        itself, and so a genuine `"warning"`-severity check has
-        somewhere to plug into later without a schema change."""
+        level from these severities, exactly as before this release;
+        `severity` exists purely so the Studio/Quality Profile Studio
+        can label a check without re-deriving this mapping itself."""
+        if not self.applicable:
+            return "not_applicable"
         return "blocking" if self.blocking else "advisory"
 
     def to_dict(self) -> dict:
@@ -104,6 +122,7 @@ class QualityCheck:
             "label": self.label,
             "passed": self.passed,
             "blocking": self.blocking,
+            "applicable": self.applicable,
             "severity": self.severity,
             "message": self.message,
         }
@@ -159,9 +178,20 @@ def _utc_now_iso() -> str:
 
 
 def _rollup(checks: tuple[QualityCheck, ...]) -> str:
-    if any(not check.passed and check.blocking for check in checks):
+    """v1.16.2 -- "Character Bootstrap Workflow". Only `applicable`
+    checks ever contribute to the rollup -- a check this evaluator
+    marked `applicable=False` (today, exactly a bootstrap-phase
+    Appearance Bible Provenance check) is excluded from both the FAIL
+    and WARNING accounting below, never merely defaulted to
+    `passed=True` and left to participate anyway. This is the one
+    place in the evaluator that actually enforces "not applicable
+    means not counted", so every caller gets it for free regardless
+    of how it reads `checks` itself."""
+
+    applicable_checks = tuple(check for check in checks if check.applicable)
+    if any(not check.passed and check.blocking for check in applicable_checks):
         return FAIL
-    if any(not check.passed and not check.blocking for check in checks):
+    if any(not check.passed and not check.blocking for check in applicable_checks):
         return WARNING
     return PASS
 
@@ -205,7 +235,7 @@ def evaluate(
     validation: dict,
     take_kind: str,
     image_path: Path,
-    appearance_governable: bool = True,
+    is_character_bootstrap: bool = False,
 ) -> QualityReport:
     """Run every governed check for one `ArtworkTake` against one
     resolved Quality Profile. `take_kind` is `"portrait"` (a
@@ -217,23 +247,51 @@ def evaluate(
     concept that scene illustrations (which can involve several
     characters at once) never carry.
 
-    `appearance_governable` (v1.16.1 -- "Identity Evaluation Skip-State
-    and Rejection-Gate Fix") answers a narrower question than "does
-    this take carry an `appearance_id`": *could* one have been
-    recorded at all, i.e. does any Identity Reference Resolution tier
-    (`continuity.reference.resolve_identity_reference()`) currently
-    resolve for this take's Character. Defaults to `True` (today's
-    original, stricter behavior) so every caller that predates this
-    parameter -- and any caller that can't cheaply determine it --
-    keeps exactly the same blocking check it always had. When a caller
-    *does* know no reference resolves at all for this Character yet
-    (a brand-new Character with no Appearance Bible or Reference Set
-    authored -- a normal, ungoverned-so-far state, not a defect;
-    `continuity.model.SKIPPED` already reports this honestly on the
-    take's own `identity_evaluation:` block), it passes `False` here
-    so the Appearance Bible Provenance check below degrades to
-    advisory rather than rolling the whole take up to `FAIL` for
-    nothing this Foundation could have supplied yet."""
+    `is_character_bootstrap` (v1.16.2 -- "Character Bootstrap
+    Workflow", replacing v1.16.1's `appearance_governable`) answers a
+    workflow-phase question, not a per-take one: has this Character
+    ever had a published (CANON) `CharacterAppearance` at all --
+    `numeria_forge.appearance.find_appearance_for_character()` returns
+    `None`? Two production phases exist in this Foundation, and the
+    Appearance Bible Provenance check means something different in
+    each:
+
+      - Character Bootstrap -- no Appearance Bible has been authored
+        for this Character yet. The very first Turnaround generated
+        for a brand-new Character *is* the artwork that will eventually
+        become that Appearance Bible, once reviewed and approved
+        (Character Appearance Studio). Requiring Appearance Bible
+        Provenance here is circular -- there is nothing this Foundation
+        could have supplied. So `is_character_bootstrap=True` makes the
+        check `applicable=False`: a real, distinct "Not Applicable"
+        state, not a quiet pass and not a blocking failure.
+      - Governed Production -- an Appearance Bible already exists for
+        this Character. Every take from here on is expected to carry
+        one; a take with no `appearance_id` recorded is a genuine
+        provenance defect (a resolvable Appearance existed and simply
+        wasn't threaded in), so the check stays `blocking=True`,
+        `applicable=True` exactly as it always has.
+
+    v1.16.1's own `appearance_governable` asked a broader question (did
+    *any* Identity Reference Resolution tier resolve -- Reference Set,
+    published Appearance, prior take, or override) and answered it with
+    a *conditional-blocking* pass/advisory outcome rather than a
+    distinct applicability state -- which produced the contradiction
+    this release fixes: a `WARNING`-status take whose one negative
+    check still read as "failed but we're letting it slide", not "this
+    check doesn't apply yet." `is_character_bootstrap` is deliberately
+    narrower (only "does a published Appearance Bible exist", not
+    Reference Sets or prior takes) because that is the one fact that
+    actually distinguishes the two production phases -- a Reference Set
+    cannot exist without an Appearance Bible behind it (see
+    `reference.resolver.find_active_reference_set_for_character()`'s
+    own resolution order), so checking for the Appearance Bible alone
+    is both necessary and sufficient.
+
+    Defaults to `False` (today's stricter, Governed Production
+    behavior) so every caller that predates this parameter -- and any
+    caller that can't cheaply determine it -- keeps exactly the same
+    blocking check it always had."""
 
     checks: list[QualityCheck] = []
 
@@ -375,36 +433,60 @@ def evaluate(
     # `_resolve_optional_appearance()`'s own "not applicable here" case.
     if profile.require_appearance_bible and take_kind == "portrait":
         appearance_id = str(generation.get("appearance_id") or "")
-        # v1.16.1 -- see `appearance_governable`'s own docstring above.
-        # `blocking` is `True` exactly when either the Appearance Bible
-        # actually was recorded (the check passes, so `blocking`'s
-        # value is moot) or one *could* have been -- a resolvable
-        # reference existed but this take doesn't carry it, a real
-        # provenance defect. It is `False` only when nothing governs
-        # this Character's identity yet at all, which is not this
-        # take's fault to fix.
-        appearance_check_blocking = bool(appearance_id) or appearance_governable
-        checks.append(
-            QualityCheck(
-                code=MISSING_APPEARANCE_PROVENANCE_CODE,
-                label="Appearance Bible Provenance",
-                passed=bool(appearance_id),
-                blocking=appearance_check_blocking,
-                message=(
-                    f"generated with Appearance Bible '{appearance_id}'"
-                    if appearance_id
-                    else (
-                        "this profile requires a resolved Appearance Bible, but "
-                        "none was recorded on this take"
-                        if appearance_governable
-                        else "no Appearance Bible or Reference Set has been "
-                        "authored yet for this Character -- not a defect; author "
-                        "one (Character Appearance Studio) to enable full "
-                        "identity governance for future takes"
-                    )
-                ),
+        # v1.16.2 -- see `is_character_bootstrap`'s own docstring
+        # above. Three real outcomes, not two: an Appearance Bible was
+        # recorded (passes, applicable); no Appearance Bible was
+        # recorded because this Character has never had one at all
+        # (Character Bootstrap -- not applicable, neither a pass nor a
+        # failure); no Appearance Bible was recorded even though one
+        # already exists for this Character (Governed Production -- a
+        # real provenance defect, blocking failure).
+        if appearance_id:
+            checks.append(
+                QualityCheck(
+                    code=MISSING_APPEARANCE_PROVENANCE_CODE,
+                    label="Appearance Bible Provenance",
+                    passed=True,
+                    blocking=True,
+                    applicable=True,
+                    message=f"generated with Appearance Bible '{appearance_id}'",
+                )
             )
-        )
+        elif is_character_bootstrap:
+            checks.append(
+                QualityCheck(
+                    code=MISSING_APPEARANCE_PROVENANCE_CODE,
+                    label="Appearance Bible Provenance",
+                    passed=True,
+                    blocking=False,
+                    applicable=False,
+                    message=(
+                        "not applicable -- this artwork establishes the baseline "
+                        "Appearance for this Character (Character Bootstrap); no "
+                        "Appearance Bible has been authored yet, so none could "
+                        "have been recorded here. Once this take is approved, "
+                        "publish it as this Character's Appearance Bible "
+                        "(Character Appearance Studio) to enter Governed "
+                        "Production for future takes"
+                    ),
+                )
+            )
+        else:
+            checks.append(
+                QualityCheck(
+                    code=MISSING_APPEARANCE_PROVENANCE_CODE,
+                    label="Appearance Bible Provenance",
+                    passed=False,
+                    blocking=True,
+                    applicable=True,
+                    message=(
+                        "this profile requires a resolved Appearance Bible, but "
+                        "none was recorded on this take -- an Appearance Bible "
+                        "already exists for this Character and should have been "
+                        "threaded into generation"
+                    ),
+                )
+            )
 
     # -- Composition Bible provenance present? (only enforced when required)
     if profile.require_composition_bible:

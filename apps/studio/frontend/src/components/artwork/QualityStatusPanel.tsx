@@ -16,6 +16,13 @@ export interface QualityStatusPanelCheck {
   label: string;
   passed: boolean;
   blocking: boolean;
+  /** v1.16.2 -- "Character Bootstrap Workflow". `false` for a check
+   * that simply doesn't apply to this take at all (today, only the
+   * Appearance Bible Provenance check on a Character's bootstrap-phase
+   * first Turnaround) -- a distinct third state, never folded into
+   * `passed`/`blocking`. Defaults to `true` for every check this
+   * Foundation produced before this release. */
+  applicable?: boolean;
   severity?: string;
   message: string;
 }
@@ -74,8 +81,10 @@ export default function QualityStatusPanel({
   }
 
   const checks = quality.checks ?? [];
-  const failedBlocking = checks.filter((check) => !check.passed && check.blocking);
-  const failedAdvisory = checks.filter((check) => !check.passed && !check.blocking);
+  const notApplicable = checks.filter((check) => check.applicable === false);
+  const applicableChecks = checks.filter((check) => check.applicable !== false);
+  const failedBlocking = applicableChecks.filter((check) => !check.passed && check.blocking);
+  const failedAdvisory = applicableChecks.filter((check) => !check.passed && !check.blocking);
 
   function submitManualReview() {
     if (!reason.trim()) return;
@@ -86,6 +95,23 @@ export default function QualityStatusPanel({
 
   return (
     <div className="quality-status-panel">
+      {/* v1.16.2 -- "Character Bootstrap Workflow". Rendered
+        * unconditionally (independent of overall status -- a Character
+        * Bootstrap take with nothing else wrong rolls up to PASS, and
+        * this note is exactly the kind of transparency that should
+        * still show even then), one line per not-applicable check.
+        * Never counted as a failure, never hidden as a silent pass. */}
+      {notApplicable.length > 0 && (
+        <ul className="quality-status-panel-not-applicable">
+          {notApplicable.map((check) => (
+            <li key={check.code}>
+              <Badge tone="neutral">Not Applicable</Badge>
+              {check.label}: {check.message}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {quality.status === "ERROR" && (
         <div className="quality-status-panel-error">
           <p className="quality-status-panel-error-title">

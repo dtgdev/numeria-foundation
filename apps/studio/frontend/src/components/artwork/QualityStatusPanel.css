@@ -61,6 +61,25 @@
   gap: var(--numeria-space-2, 8px);
 }
 
+/* v1.16.2 -- "Character Bootstrap Workflow". Neutral, informational --
+   never a failure state, styled distinctly from both the fail list
+   above and the advisory warning line below. */
+.quality-status-panel-not-applicable {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--numeria-space-1, 4px);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted, #6b7280);
+}
+
+.quality-status-panel-not-applicable li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--numeria-space-2, 8px);
+}
+
 .quality-status-panel-warning {
   margin: 0;
   padding: var(--numeria-space-2, 8px) var(--numeria-space-3, 12px);

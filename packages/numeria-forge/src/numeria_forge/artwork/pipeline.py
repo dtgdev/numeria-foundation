@@ -581,27 +581,32 @@ def generate_take(
     # this take's own automated identity evaluation.
     continuity_profile, continuity_profile_error = _resolve_optional_continuity_profile(canon)
 
-    # v1.16.1 -- "Identity Evaluation Skip-State and Rejection-Gate
-    # Fix". Best-effort, defensive-only lookup of whether ANY Identity
-    # Reference Resolution tier currently resolves for this Character
+    # v1.16.2 -- "Character Bootstrap Workflow" (replacing v1.16.1's
+    # `appearance_governable`). Best-effort, defensive-only lookup of
+    # whether this Character has ever had a published Appearance Bible
     # at all -- computed once, here, purely to inform the Quality
     # evaluator's own Appearance Bible Provenance check below (see
-    # `quality.evaluator.evaluate()`'s own `appearance_governable`
-    # docstring): a Character with no Appearance Bible or Reference
-    # Set authored yet is a normal, ungoverned-so-far state, not a
-    # generation defect, and must not roll Quality up to FAIL for it.
-    # Any exception here is treated conservatively as "governable"
-    # (`True`, today's original stricter behavior) rather than
-    # silently loosening a check because of an unexpected error; the
-    # identity evaluation block below still resolves (and reports)
-    # this independently for its own error handling, unaffected by
-    # this best-effort lookup.
+    # `quality.evaluator.evaluate()`'s own `is_character_bootstrap`
+    # docstring): a Character's very first Turnaround *is* the artwork
+    # that will eventually become its Appearance Bible, so requiring
+    # provenance from an Appearance Bible that cannot exist yet is
+    # circular, not a generation defect. Reuses the exact same
+    # resolver `_resolve_optional_appearance()` above already calls
+    # (`find_appearance_for_character()`) -- the one fact that actually
+    # distinguishes Character Bootstrap from Governed Production, see
+    # `evaluate()`'s own docstring for why a Reference Set can't exist
+    # without an Appearance Bible behind it. Any exception here is
+    # treated conservatively as "not bootstrap" (`False`, today's
+    # original stricter behavior) rather than silently loosening a
+    # check because of an unexpected error; the identity evaluation
+    # block below still resolves (and reports) its own continuity
+    # reference independently, unaffected by this lookup.
     try:
-        appearance_governable = (
-            resolve_identity_reference(character.id, canon=canon) is not None
+        is_character_bootstrap = (
+            find_appearance_for_character(character.id, canon=canon) is None
         )
     except Exception:  # noqa: BLE001 -- see comment above
-        appearance_governable = True
+        is_character_bootstrap = False
 
     try:
         prompt = build_portrait_prompt(
@@ -870,7 +875,7 @@ def generate_take(
                 validation=validation.to_dict(),
                 take_kind="portrait",
                 image_path=image_path,
-                appearance_governable=appearance_governable,
+                is_character_bootstrap=is_character_bootstrap,
             )
         except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
             quality_report = build_error_report(
