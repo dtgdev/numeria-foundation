@@ -225,7 +225,15 @@ export default function ArtworkGenerationPanel() {
   // before this panel ever mounts, so by the time it does, the
   // incoming SceneArtwork selection is already sitting in
   // `StudioContext`, waiting to be consumed below.
-  const { entities, selectEntity, setActiveSection, refreshStudio, selectedId, selectedEntity } = useStudio();
+  const {
+    entities,
+    selectEntity,
+    setActiveSection,
+    refreshStudio,
+    selectedId,
+    selectedEntity,
+    activeSceneId,
+  } = useStudio();
   const handleOpenAppearanceBible = (draftId: string) => {
     selectEntity(draftId);
     setActiveSection("character-appearance");
@@ -364,6 +372,39 @@ export default function ArtworkGenerationPanel() {
     setSceneArtworkId(selectedEntity.id);
     selectEntity(null);
   }, [selectedId, selectedEntity, selectEntity]);
+
+  // v1.16.3 -- "Navigator/Artwork Studio Scene Sync". The Navigator
+  // (v1.13.0) and the breadcrumb/ContextBanner both read
+  // `activeSceneId` directly out of `StudioContext` -- and
+  // `activeSceneId` is localStorage-persisted (refresh-safe), so it's
+  // often already set the instant this panel mounts, from a Scene
+  // click made in an earlier session or from `ProductionSidebar`'s
+  // "Illustration"/"Voice" row (which also just navigates here
+  // without touching `selectedId`). Until this release, none of that
+  // ever reached this panel's own Scene target picker: the mount
+  // effect above always defaulted `sceneArtworkId` to whichever Scene
+  // `listSceneIllustrationTargets()` happened to return first,
+  // regardless of what the Navigator/breadcrumb were already showing
+  // -- so a producer could see "The First Clue of Change" selected on
+  // the left and "Derivative Meets Delta" targeted on the right, with
+  // nothing to explain the mismatch. Deliberately a *separate* effect
+  // from the `selectedId`-consuming one above rather than folded into
+  // it: `activeSceneId` identifies a Scene, not a SceneArtwork, and
+  // -- unlike `selectedId` -- is never cleared after being read, so
+  // resolving it here (against `sceneTargets`, keyed by `scene_id`)
+  // only ever re-runs when `activeSceneId` itself changes (a genuine
+  // new Navigator selection) or when `sceneTargets` first finishes
+  // loading, never on a producer's own later, manual Scene/Mode
+  // choices inside this panel.
+  useEffect(() => {
+    if (!activeSceneId) return;
+
+    const match = sceneTargets.find((option) => option.scene_id === activeSceneId);
+    if (!match) return;
+
+    setMode("scene");
+    setSceneArtworkId(match.scene_artwork_id);
+  }, [activeSceneId, sceneTargets]);
 
   // v1.7.0 -- "Canon-Governed Character-Scene Selection". Resolve
   // the Scene dropdown's contents from the Canon graph, scoped to
