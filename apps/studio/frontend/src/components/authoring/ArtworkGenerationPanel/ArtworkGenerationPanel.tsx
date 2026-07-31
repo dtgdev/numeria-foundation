@@ -16,6 +16,7 @@ import {
 import type {
   ArtworkDetail,
   ArtworkProviderOption,
+  ArtworkTakeSummary,
   CreativeBriefResponse,
   ResolvedBibleStatus,
   SceneIllustrationBriefResponse,
@@ -32,6 +33,11 @@ import {
   resolveDownstreamImpact,
   resolveSceneCreativeContext,
 } from "./sceneStoryProfile";
+
+import PublishedArtworkCard from "../../artwork/PublishedArtworkCard";
+import ArtworkTakeGallery from "../../artwork/ArtworkTakeGallery";
+import PublishTakeDialog from "../../artwork/PublishTakeDialog";
+import { findPublishedTake } from "../../../shared/artwork/artworkTakeProfile";
 
 import { Badge, Button, Card, FormField } from "../../ui";
 import type { BadgeTone } from "../../ui";
@@ -270,6 +276,15 @@ export default function ArtworkGenerationPanel() {
 
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  // v1.14.2 -- "Artwork Take Gallery & Published Image Replacement".
+  // `galleryOpen` drives the take-browsing modal opened by clicking
+  // the published image or "View All Takes"; `publishCandidate` is
+  // the take a producer picked to publish from inside that gallery
+  // (grid selection or the comparison view) -- non-null only while
+  // the confirmation dialog showing downstream impact is open.
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [publishCandidate, setPublishCandidate] = useState<ArtworkTakeSummary | null>(null);
+
   useEffect(() => {
     listCharacters()
       .then((options) => {
@@ -469,6 +484,39 @@ export default function ArtworkGenerationPanel() {
     setPublishNotice("");
   }, [mode]);
 
+  // v1.14.2 -- "Artwork Take Gallery & Published Image Replacement".
+  // `artwork` (the full take list) used to stay `null` until a
+  // producer actually clicked Generate/Approve/Reject/Publish --
+  // fine when the only consumer was the post-generate Result Card,
+  // but `PublishedArtworkCard`/`ArtworkTakeGallery` need it the
+  // moment a Target with existing takes is selected, so the
+  // published image (or most recent take) is visible immediately,
+  // per the spec's "the published image is the center of the
+  // experience." `brief`/`sceneBrief.current_artwork.artwork_id` is
+  // exactly the same Artwork/SceneArtwork slot id `getArtwork()`
+  // already accepts (v1.6.2's own `ArtworkPreview.artwork_id`) --
+  // still no new backend endpoint, just calling the existing one
+  // earlier.
+  useEffect(() => {
+    const preview = mode === "character" ? brief?.current_artwork : sceneBrief?.current_artwork;
+    if (!preview) {
+      setArtwork(null);
+      return;
+    }
+    let cancelled = false;
+    getArtwork(preview.artwork_id)
+      .then((loaded) => {
+        if (!cancelled) setArtwork(loaded);
+      })
+      .catch(() => {
+        // Non-fatal -- PublishedArtworkCard/gallery simply show
+        // nothing new until the next successful load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, brief, sceneBrief]);
+
   const selectedCharacterName = useMemo(
     () => characters.find((c) => c.id === characterId)?.name ?? "",
     [characters, characterId],
@@ -486,6 +534,17 @@ export default function ArtworkGenerationPanel() {
   const selectedSceneOption = useMemo(
     () => sceneTargets.find((s) => s.scene_artwork_id === sceneArtworkId) ?? null,
     [sceneTargets, sceneArtworkId],
+  );
+
+  // v1.14.2 -- shared label for PublishedArtworkCard / the gallery /
+  // the publish confirmation dialog, so all three describe the same
+  // Target the same way regardless of Generation Mode.
+  const targetName = useMemo(
+    () =>
+      mode === "character"
+        ? selectedCharacterName || "This Character"
+        : selectedSceneOption?.scene_name || "This Scene",
+    [mode, selectedCharacterName, selectedSceneOption],
   );
 
   // v1.11.0 -- "Scene Illustration Storytelling Pass". Every field
@@ -926,44 +985,6 @@ export default function ArtworkGenerationPanel() {
       {/* ------------------------------------------------------ Target */}
       <Card title="Target" className="artwork-generation-target-card">
         <div className="artwork-generation-target-layout">
-          <div className="artwork-generation-target-thumb">
-            {mode === "character" ? (
-              brief?.current_artwork ? (
-                <>
-                  <img
-                    src={mediaUrl("artwork-take", brief.current_artwork.take_id)}
-                    alt={`Current artwork for ${selectedCharacterName || "this Target"}`}
-                  />
-                  <Badge tone={statusTone(brief.current_artwork.approval_status)}>
-                    {brief.current_artwork.published
-                      ? "★ Published"
-                      : statusLabel(brief.current_artwork.approval_status)}
-                  </Badge>
-                </>
-              ) : (
-                <div className="artwork-generation-target-thumb-empty">
-                  <span>No artwork yet</span>
-                </div>
-              )
-            ) : sceneBrief?.current_artwork ? (
-              <>
-                <img
-                  src={mediaUrl("artwork-take", sceneBrief.current_artwork.take_id)}
-                  alt={`Current illustration for ${selectedSceneOption?.scene_name || "this Scene"}`}
-                />
-                <Badge tone={statusTone(sceneBrief.current_artwork.approval_status)}>
-                  {sceneBrief.current_artwork.published
-                    ? "★ Published"
-                    : statusLabel(sceneBrief.current_artwork.approval_status)}
-                </Badge>
-              </>
-            ) : (
-              <div className="artwork-generation-target-thumb-empty">
-                <span>No artwork yet</span>
-              </div>
-            )}
-          </div>
-
           {mode === "character" ? (
             <div className="artwork-generation-target-fields">
               <FormField label="Character" required>
@@ -1116,6 +1137,19 @@ export default function ArtworkGenerationPanel() {
 
         {loadError && <p className="artwork-generation-error">{loadError}</p>}
       </Card>
+
+      {/* v1.14.2 -- "Artwork Take Gallery & Published Image
+          Replacement". The published image is now the visual anchor
+          of the page, immediately below the Target picker -- large,
+          clickable, opens the take gallery. Replaces the old small
+          `.artwork-generation-target-thumb`. */}
+      <PublishedArtworkCard
+        artwork={artwork}
+        targetName={targetName}
+        onViewTakes={() => setGalleryOpen(true)}
+        onGenerateNew={handleGenerate}
+        generating={generating}
+      />
 
       {/* ---------------------------------------------- Creative Goal */}
       {mode === "scene" && sceneCreativeContext && (
@@ -1590,58 +1624,44 @@ export default function ArtworkGenerationPanel() {
         </Card>
       )}
 
-      {/* ------------------------------------------------------- History */}
-      {artwork && artwork.takes.length > 0 && (
-        <Card title="History" className="artwork-generation-history-card">
-          {/* v1.6.5 -- "Image-First Result Card". Each attempt now
-              carries its own thumbnail -- a git-commit-with-a-preview
-              feel: scan the images to find the take you remember,
-              read the badge only to confirm its status, rather than
-              reading "Attempt 3" text and having to click through to
-              see what it actually looked like. */}
-          <ol className="artwork-generation-history-list">
-            {artwork.takes.map((take, index) => (
-              <li
-                key={take.id}
-                className={
-                  take.id === lastTake?.id
-                    ? "artwork-generation-history-item active"
-                    : "artwork-generation-history-item"
-                }
-              >
-                <img
-                  className="artwork-generation-history-thumb"
-                  src={mediaUrl("artwork-take", take.id)}
-                  alt={take.name}
-                  loading="lazy"
-                />
-                <div className="artwork-generation-history-info">
-                  <span className="artwork-generation-history-version">
-                    Attempt {index + 1}
-                  </span>
-                  <div className="artwork-generation-history-badges">
-                    <Badge tone={statusTone(take.approval_status)}>
-                      {statusLabel(take.approval_status)}
-                    </Badge>
-                    {take.published && <Badge tone="success">Published</Badge>}
-                  </div>
-                </div>
-                {take.id !== lastTake?.id && (
-                  <button
-                    type="button"
-                    className="artwork-generation-history-view"
-                    onClick={() => {
-                      setLastTakeId(take.id);
-                      setJustGenerated(false);
-                    }}
-                  >
-                    View
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
-        </Card>
+      {/* v1.14.2 -- "Artwork Take Gallery & Published Image
+          Replacement". Replaces the old inline History list --
+          browsing/comparing/publishing every take now lives in this
+          modal, reachable from PublishedArtworkCard's image click or
+          "View All Takes" button, instead of a second flat list
+          competing with the Result Card above for the same
+          information. */}
+      {artwork && (
+        <ArtworkTakeGallery
+          open={galleryOpen}
+          onClose={() => setGalleryOpen(false)}
+          targetName={targetName}
+          artwork={artwork}
+          busy={takeBusyId !== null}
+          onApprove={(takeId) => handleTakeAction(takeId, "approve")}
+          onReject={(takeId) => handleTakeAction(takeId, "reject")}
+          onRegenerate={handleGenerate}
+          onPublishClick={(take) => setPublishCandidate(take)}
+        />
+      )}
+
+      {publishCandidate && (
+        <PublishTakeDialog
+          open
+          onClose={() => setPublishCandidate(null)}
+          candidate={publishCandidate}
+          replacingTakeShortId={
+            findPublishedTake(artwork?.takes ?? [])?.id.split("-").pop() ?? null
+          }
+          targetLabel={targetName}
+          impact={downstreamImpact}
+          busy={takeBusyId === publishCandidate.id}
+          onConfirm={async () => {
+            await handleTakeAction(publishCandidate.id, "publish");
+            setPublishCandidate(null);
+            setGalleryOpen(false);
+          }}
+        />
       )}
     </div>
   );

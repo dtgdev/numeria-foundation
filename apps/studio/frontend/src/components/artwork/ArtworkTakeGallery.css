@@ -1,0 +1,29 @@
+.artwork-take-gallery-grid-view {
+  display: grid;
+  gap: var(--numeria-space-4);
+}
+
+.artwork-take-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.artwork-take-gallery-empty {
+  margin: 0;
+  padding: var(--numeria-space-6) 0;
+  text-align: center;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.artwork-take-gallery-back {
+  margin-top: var(--numeria-space-3);
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--numeria-canon-blue);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}

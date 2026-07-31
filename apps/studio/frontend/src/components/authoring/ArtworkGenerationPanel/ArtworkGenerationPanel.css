@@ -88,50 +88,9 @@
 
 .artwork-generation-target-layout {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 1fr;
   gap: var(--numeria-space-4, 16px);
   align-items: start;
-}
-
-.artwork-generation-target-thumb {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  border-radius: var(--numeria-radius-md, 8px);
-  overflow: hidden;
-  border: 1px solid var(--numeria-border, #d8dce3);
-  background: var(--numeria-surface-subtle, #f4f4f5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.artwork-generation-target-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.artwork-generation-target-thumb .numeria-badge {
-  position: absolute;
-  left: 4px;
-  bottom: 4px;
-  font-size: 0.62rem;
-  padding: 1px 6px;
-}
-
-.artwork-generation-target-thumb-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 8px;
-}
-
-.artwork-generation-target-thumb-empty span {
-  color: var(--numeria-text-muted, #9ca3af);
-  font-size: 0.7rem;
-  line-height: 1.2;
 }
 
 .artwork-generation-target-fields {
@@ -432,84 +391,6 @@
   border: 1px solid var(--numeria-border, #d8dce3);
   border-radius: 6px;
   padding: var(--numeria-space-2, 8px);
-}
-
-/* ------------------------------------------------------------ History
-   Git-like: Attempt 1 / Attempt 2 / ..., each with its own approval
-   status -- a plain list, not a graph, since a single Artwork slot's
-   take history is a straight line, never branching. */
-
-.artwork-generation-history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--numeria-space-2, 8px);
-}
-
-.artwork-generation-history-item {
-  display: flex;
-  align-items: center;
-  gap: var(--numeria-space-3, 12px);
-  padding: var(--numeria-space-2, 8px);
-  border-radius: 8px;
-}
-
-.artwork-generation-history-item.active {
-  background: var(--numeria-surface-subtle, #f4f4f5);
-}
-
-/* v1.6.5 -- "Image-First Result Card". Each attempt gets its own
-   thumbnail -- git-commit-with-a-preview: scan the images to
-   recognize the take you want, read the badge only to confirm its
-   status, rather than reading "Attempt 3" text and clicking through
-   blind. */
-.artwork-generation-history-thumb {
-  width: 56px;
-  height: 56px;
-  object-fit: cover;
-  border-radius: var(--numeria-radius-md, 8px);
-  border: 1px solid var(--numeria-border, #d8dce3);
-  background: var(--numeria-surface-subtle, #f4f4f5);
-  flex-shrink: 0;
-}
-
-.artwork-generation-history-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 90px;
-}
-
-.artwork-generation-history-badges {
-  display: flex;
-  gap: var(--numeria-space-2, 8px);
-}
-
-.artwork-generation-history-version {
-  font-weight: 600;
-}
-
-.artwork-generation-history-view {
-  margin-left: auto;
-  background: none;
-  border: 1px solid var(--numeria-border, #d8dce3);
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-@media (max-width: 520px) {
-  .artwork-generation-target-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .artwork-generation-target-thumb {
-    width: 100%;
-    height: 140px;
-  }
 }
 
 

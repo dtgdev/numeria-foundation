@@ -1,0 +1,42 @@
+.artwork-take-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.artwork-take-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--numeria-space-1);
+  padding: var(--numeria-space-1) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.artwork-take-filter-chip:hover {
+  border-color: var(--numeria-border-strong);
+  color: var(--numeria-text-primary);
+}
+
+.artwork-take-filter-chip.is-active {
+  border-color: var(--numeria-canon-blue);
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--numeria-canon-blue);
+}
+
+.artwork-take-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft, var(--numeria-background));
+  color: inherit;
+  font-size: var(--numeria-font-size-xs);
+}

@@ -1,0 +1,96 @@
+.published-artwork-card {
+  display: grid;
+  gap: var(--numeria-space-4);
+}
+
+.published-artwork-image-button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--numeria-surface-soft, var(--numeria-background));
+}
+
+.published-artwork-image {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  background: var(--numeria-surface-soft, var(--numeria-background));
+}
+
+.published-artwork-hover {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: var(--numeria-space-3);
+  text-align: center;
+  color: #fff;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.published-artwork-image-button:hover .published-artwork-hover,
+.published-artwork-image-button:focus-visible .published-artwork-hover {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .published-artwork-hover {
+    transition: none;
+  }
+}
+
+.published-artwork-summary {
+  display: grid;
+  gap: var(--numeria-space-2);
+  text-align: center;
+}
+
+.published-artwork-take-id {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+  font-weight: 700;
+}
+
+.published-artwork-badges {
+  display: flex;
+  justify-content: center;
+  gap: var(--numeria-space-2);
+}
+
+.published-artwork-target-name {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.published-artwork-note {
+  margin: 0;
+  text-align: center;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.published-artwork-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.published-artwork-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-6) var(--numeria-space-4);
+  text-align: center;
+  color: var(--numeria-text-muted);
+}
