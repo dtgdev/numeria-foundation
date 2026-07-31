@@ -482,6 +482,47 @@ def _take_directory(knowledge_root: Path, take_id: str, slug: str) -> Path:
     return knowledge_root / TAKE_DIRECTORY_NAME / f"{TAKE_ID_PREFIX}-{take_number}-{slug}"
 
 
+def _reserve_take_directory(
+    knowledge_root: Path, canon: Canon, slug: str
+) -> tuple[str, Path]:
+    """Reserve a take id + directory pair, safe against concurrent
+    generation requests.
+
+    `_next_take_id()` computes "highest id in the already-loaded Canon
+    snapshot, plus one." Two requests that each loaded their own Canon
+    snapshot at nearly the same moment (e.g. a double-click on
+    "Generate New Version," or two producers generating at once) can
+    compute the *same* next id and both attempt to create the same
+    take directory. `Path.mkdir(exist_ok=False)` is atomic at the OS
+    level, so exactly one of them wins -- the loser previously
+    crashed the request with an unhandled `FileExistsError` instead of
+    simply trying the next id. This retries with successive candidate
+    ids whenever the directory already exists (bounded, so a genuine
+    filesystem problem still surfaces as an error rather than looping
+    forever), which resolves the race correctly for any number of
+    concurrent callers without needing a lock file.
+    """
+    take_id = _next_take_id(canon)
+    take_number = int(take_id.rsplit("-", 1)[-1])
+
+    for _ in range(50):
+        candidate_id = f"{TAKE_ID_PREFIX}-{take_number:06d}"
+        take_dir = _take_directory(knowledge_root, candidate_id, slug)
+        try:
+            take_dir.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            take_number += 1
+            continue
+        return candidate_id, take_dir
+
+    raise ArtworkPipelineError(
+        "could not reserve a unique ArtworkTake directory after 50 attempts "
+        f"starting from '{take_id}' -- this should not happen under normal "
+        "use; check for a stuck or runaway generation process writing into "
+        f"'{knowledge_root / TAKE_DIRECTORY_NAME}'"
+    )
+
+
 def _read_take(canon: Canon, take_id: str) -> CanonEntity:
     take = canon.entities.get(take_id)
 
@@ -626,9 +667,7 @@ def generate_take(
     existing_takes = _existing_takes_for_artwork(canon, artwork_id)
     attempt_number = len(existing_takes) + 1
 
-    take_id = _next_take_id(canon)
     slug = _slugify(f"{artwork.get('slug') or artwork_id}-take-{attempt_number}")
-    take_name = _take_name(artwork, take_id, attempt_number)
 
     # v0.68.0 -- "Artwork Studio Redesign". Default `seed` to this
     # take's own `attempt_number` when the caller didn't supply one,
@@ -650,8 +689,14 @@ def generate_take(
         image_bytes=generated.image_bytes,
     )
 
-    take_dir = _take_directory(knowledge_root, take_id, slug)
-    take_dir.mkdir(parents=True, exist_ok=False)
+    # v1.17.1 -- id + directory reservation happens after generation
+    # (the generated image doesn't depend on which take id it lands
+    # in) and via the race-safe `_reserve_take_directory()` helper
+    # rather than a bare `_next_take_id()` + `mkdir(exist_ok=False)`
+    # -- see that helper's docstring for why the bare version could
+    # crash the request under concurrent generation.
+    take_id, take_dir = _reserve_take_directory(knowledge_root, canon, slug)
+    take_name = _take_name(artwork, take_id, attempt_number)
 
     image_path = take_dir / f"image.{generated.format}"
 
@@ -1179,13 +1224,7 @@ def generate_scene_take(
     existing_takes = _existing_takes_for_artwork(canon, scene_artwork_id)
     attempt_number = len(existing_takes) + 1
 
-    take_id = _next_take_id(canon)
     slug = _slugify(f"{scene_artwork.get('slug') or scene_artwork_id}-take-{attempt_number}")
-    take_number = take_id.rsplit("-", 1)[-1]
-    take_name = (
-        f"{scene.get('name') or scene.id} -- Scene Illustration Take "
-        f"{take_number} (attempt {attempt_number})"
-    )
 
     resolved_generation_params = dict(generation_params)
     resolved_generation_params.setdefault("seed", attempt_number)
@@ -1198,8 +1237,16 @@ def generate_scene_take(
         image_bytes=generated.image_bytes,
     )
 
-    take_dir = _take_directory(knowledge_root, take_id, slug)
-    take_dir.mkdir(parents=True, exist_ok=False)
+    # v1.17.1 -- see generate_take()'s own comment on this block above;
+    # identical race-safety reasoning applies to scene-illustration
+    # takes (this is exactly the path the real "Failed to fetch" /
+    # FileExistsError bug report against generate_scene_take() hit).
+    take_id, take_dir = _reserve_take_directory(knowledge_root, canon, slug)
+    take_number = take_id.rsplit("-", 1)[-1]
+    take_name = (
+        f"{scene.get('name') or scene.id} -- Scene Illustration Take "
+        f"{take_number} (attempt {attempt_number})"
+    )
 
     image_path = take_dir / f"image.{generated.format}"
 
