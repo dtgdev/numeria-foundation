@@ -61,6 +61,15 @@ const VIEW_CENTER = { x: VIEW_WIDTH / 2, y: VIEW_HEIGHT / 2 };
 const DEFAULT_ZOOM = 1;
 const FOCUS_ZOOM = 1.55;
 const GALAXY_FOCUS_ZOOM = 1.35;
+// v2.5.0 -- Task 3 "Celestial Composition": the cosmos-only selected-
+// hero inspector (FocusCosmosShell's .focus-cosmos-inspector) is
+// docked to the right edge of the viewport -- centering the camera
+// exactly on a selected star puts it directly behind that panel. This
+// is how far past the star's own position (view-space units, to the
+// right) the focus point is nudged, which shifts the star's
+// on-screen position left of center instead -- "off-center when
+// appropriate," leaving the panel's side of the screen clear.
+const SELECTED_HERO_OFFSET_X = 90;
 const MIN_MANUAL_ZOOM = 0.7;
 const MAX_MANUAL_ZOOM = 2.2;
 // v2.3.0 -- "Reveal Constellation": the fit-bounds zoom range for a
@@ -135,6 +144,71 @@ function hashSeed(key: string): number {
 function seededUnit(seed: number, salt: number): number {
   const value = (Math.imul(seed + salt, 2654435761) >>> 0) % 10000;
   return value / 10000;
+}
+
+// v2.5.0 -- "Celestial Universe Polish" Task 1: "Perfect circles must
+// no longer be visible." Builds a closed, smoothly-curved, irregular
+// blob outline centered on the origin -- a fixed number of points
+// scattered around a circle with seeded per-point radius jitter, then
+// connected as a closed quadratic spline (each source point is a
+// curve control point, the curve actually passes through the
+// midpoint between consecutive points) so the boundary reads as an
+// organic cloud edge rather than a jagged polygon. Deterministic --
+// same galaxy, same seed, same shape every render -- never
+// `Math.random()`, matching every other decorative shape in this
+// file.
+function buildNebulaBlobPath(seed: number, saltBase: number, radius: number, pointCount: number, jitter: number): string {
+  const points: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < pointCount; i += 1) {
+    const angle = (i / pointCount) * Math.PI * 2;
+    const wobble = 1 - jitter / 2 + seededUnit(seed, saltBase + i * 13) * jitter;
+    const r = radius * wobble;
+    points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+  }
+
+  const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  });
+
+  const start = mid(points[points.length - 1], points[0]);
+  let d = `M ${start.x.toFixed(1)},${start.y.toFixed(1)} `;
+  for (let i = 0; i < points.length; i += 1) {
+    const next = points[(i + 1) % points.length];
+    const m = mid(points[i], next);
+    d += `Q ${points[i].x.toFixed(1)},${points[i].y.toFixed(1)} ${m.x.toFixed(1)},${m.y.toFixed(1)} `;
+  }
+  return `${d}Z`;
+}
+
+// v2.5.0 -- Task 1: a soft, open, gently-curved stroke drifting near
+// a nebula's edge -- "atmospheric wisps." Built the same way as the
+// blob outline above (seeded points + quadratic-through-midpoints
+// smoothing) but left open (no closing `Z`) and confined to an arc
+// rather than a full loop, so it reads as a trailing streamer, not
+// another ring.
+function buildNebulaWispPath(seed: number, saltBase: number, radius: number): string {
+  const pointCount = 5;
+  const arcSpan = Math.PI * (0.7 + seededUnit(seed, saltBase) * 0.4);
+  const arcStart = seededUnit(seed, saltBase + 1) * Math.PI * 2;
+  const points: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < pointCount; i += 1) {
+    const t = i / (pointCount - 1);
+    const angle = arcStart + t * arcSpan;
+    const wobble = 0.78 + seededUnit(seed, saltBase + 2 + i * 9) * 0.34;
+    const r = radius * wobble;
+    points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+  }
+
+  let d = `M ${points[0].x.toFixed(1)},${points[0].y.toFixed(1)} `;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const mx = (points[i].x + points[i + 1].x) / 2;
+    const my = (points[i].y + points[i + 1].y) / 2;
+    d += `Q ${points[i].x.toFixed(1)},${points[i].y.toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)} `;
+  }
+  const last = points[points.length - 1];
+  d += `T ${last.x.toFixed(1)},${last.y.toFixed(1)}`;
+  return d;
 }
 
 /** Cosmos-only decorative marks layered over a galaxy's nebula cloud,
@@ -388,10 +462,6 @@ export interface CharacterUniverseProps {
    * 12; the two are collapsed into one control this pass, see the
    * architecture doc addendum for why). */
   resetViewSignal?: number;
-  /** cosmos-only. "Hear Voice" apparition action -- delegated up to
-   * `FocusCosmosShell` so this component never owns the ambient-
-   * ducking audio engine itself. */
-  onHearVoice?: (characterId: string, characterName: string, audioPath: string) => void;
   /** cosmos-only. "Escape or clicking empty space clears the
    * selection" -- wired to the background rect's `onClick` below, and
    * to the parent shell's "Reset View" control, so there are now two
@@ -404,8 +474,15 @@ export interface CharacterUniverseProps {
    * fit inside the camera -- "these aren't characters, they're an
    * idea." Owned by the parent shell so it survives independently of
    * hover/selection. */
+  // v2.5.0 -- "Holographic Character Manifestation" moved the
+  // apparition's own "Hear Voice"/"Reveal Constellation" buttons to
+  // the persistent selected-hero inspector (`FocusCosmosShell` wires
+  // those two actions there now, directly), so the corresponding
+  // `onHearVoice`/`onTraceConnections` callback props this component
+  // used to accept are gone -- `traceTargetId` stays, since it's
+  // still how an *already-running* Reveal Constellation trace gets
+  // rendered here, just no longer how one gets *started*.
   traceTargetId?: string | null;
-  onTraceConnections?: (characterId: string) => void;
   /** v2.4.0 -- "Living Cosmos Experience". Cosmos-only. True while the
    * browser tab is hidden (`document.visibilitychange`), owned by
    * `FocusCosmosShell` since it already listens for the audio side of
@@ -431,10 +508,8 @@ export default function CharacterUniverse({
   onGalaxyClick,
   showLabels = true,
   resetViewSignal = 0,
-  onHearVoice,
   onClearSelection,
   traceTargetId = null,
-  onTraceConnections,
   tabHidden = false,
 }: CharacterUniverseProps) {
   const isCosmos = variant === "cosmos";
@@ -660,8 +735,33 @@ export default function CharacterUniverse({
   // camera source (galaxy focus, star focus) -- once someone has
   // asked to see how an idea connects, the camera should show them
   // that and nothing else, even mid-galaxy-travel.
+  // v2.5.0 -- Task 3: only a genuine *selection* (the docked
+  // inspector is actually showing) gets the off-center nudge -- an
+  // in-flight click-travel or a search highlight passing through
+  // `focusStar` doesn't yet have that panel open, so centering stays
+  // exactly on the star until the selection itself settles.
+  const isSelectionFocus = isCosmos && Boolean(selectedStar) && focusStar === selectedStar;
+
+  // v2.5.0 -- Task 3: "very subtle idle floating motion... camera
+  // breathing." Only kicks in once nothing is actively directing the
+  // camera -- no hover drift, no live trace, no galaxy travel, no
+  // locked-in selection -- so it never fights the deliberate camera
+  // moves above; it's purely what the universe does with itself when
+  // no one's looking at anything in particular.
+  const isIdleCosmos =
+    isCosmos &&
+    !hoveredStar &&
+    !selectedStar &&
+    traceConnectedIds === null &&
+    focusedGalaxy === null;
   const basePoint =
-    traceBounds?.center ?? galaxyFocusPoint ?? (focusStar ? focusStar.position : VIEW_CENTER);
+    traceBounds?.center ??
+    galaxyFocusPoint ??
+    (focusStar
+      ? isSelectionFocus
+        ? { x: focusStar.position.x + SELECTED_HERO_OFFSET_X, y: focusStar.position.y }
+        : focusStar.position
+      : VIEW_CENTER);
 
   // v2.3.0 -- hover camera drift: "maybe only 20 pixels... enough
   // that your brain feels 'I'm looking at this.'" Only active when
@@ -1025,13 +1125,22 @@ export default function CharacterUniverse({
               const starCount = starsPerGalaxy.get(galaxy) ?? 0;
               const radius = Math.min(260, 130 + starCount * 14);
               const nebulaDelay = isCosmos ? `${0.7 + index * 0.1}s` : `${index * 0.18}s`;
+              const nebulaSeed = hashSeed(galaxy);
+              // v2.5.0 -- Task 1 "Living Nebula Galaxies": three
+              // layered blob outlines (outer haze / mid body / dense
+              // core) built from independent salts so they don't all
+              // share one silhouette, plus two open wisp strokes
+              // drifting past the edge -- "gradient layers, volumetric
+              // depth... atmospheric wisps." Positioned with the SVG
+              // `transform` *attribute* (not a CSS `style.transform`)
+              // on the outer, non-animated wrapper specifically so the
+              // CSS breathe/drift animations below -- which animate
+              // the CSS `transform` property on their own inner
+              // groups -- never clobber this translate.
               return (
-                <g key={`nebula-group-${galaxy}`}>
-                  <circle
-                    className="universe-galaxy-nebula"
-                    cx={centroid.x}
-                    cy={centroid.y}
-                    r={radius}
+                <g key={`nebula-group-${galaxy}`} transform={`translate(${centroid.x}, ${centroid.y})`}>
+                  <g
+                    className="universe-galaxy-nebula-cloud"
                     style={{
                       ["--nebula-color" as string]: GALAXY_ACCENTS[galaxy],
                       // v2.4.0 -- Task 1 staged entry: galaxies awaken
@@ -1044,7 +1153,28 @@ export default function CharacterUniverse({
                       // (cosmos-only CSS).
                       animationDelay: nebulaDelay,
                     }}
-                  />
+                  >
+                    <path
+                      className="universe-galaxy-nebula universe-galaxy-nebula-outer"
+                      d={buildNebulaBlobPath(nebulaSeed, 1, radius, 10, 0.4)}
+                    />
+                    <path
+                      className="universe-galaxy-nebula universe-galaxy-nebula-mid"
+                      d={buildNebulaBlobPath(nebulaSeed, 101, radius * 0.7, 9, 0.32)}
+                    />
+                    <path
+                      className="universe-galaxy-nebula universe-galaxy-nebula-core"
+                      d={buildNebulaBlobPath(nebulaSeed, 211, radius * 0.4, 8, 0.26)}
+                    />
+                    <path
+                      className="universe-galaxy-nebula-wisp"
+                      d={buildNebulaWispPath(nebulaSeed, 301, radius * 0.94)}
+                    />
+                    <path
+                      className="universe-galaxy-nebula-wisp universe-galaxy-nebula-wisp-2"
+                      d={buildNebulaWispPath(nebulaSeed, 347, radius * 1.1)}
+                    />
+                  </g>
                   {/* v2.4.0 -- Task 2: discipline-specific atmosphere,
                    * scoped to the 5 galaxies with real characters
                    * today (see `GalaxyAtmosphereDetail` above). Sits
@@ -1054,7 +1184,6 @@ export default function CharacterUniverse({
                     className="universe-galaxy-atmosphere-group"
                     style={{
                       color: GALAXY_ACCENTS[galaxy],
-                      transform: `translate(${centroid.x}px, ${centroid.y}px)`,
                       animationDelay: nebulaDelay,
                     }}
                     aria-hidden="true"
@@ -1097,7 +1226,12 @@ export default function CharacterUniverse({
          * full camera rate (`cameraTransform`), while the nebulae and
          * galaxy labels above (midground) move at a damped rate, so a
          * camera move reads as depth rather than one flat plane. */}
-        <g className="universe-camera" transform={cameraTransform}>
+        <g
+          className={["universe-camera", isIdleCosmos ? "universe-camera-breathing" : ""]
+            .filter(Boolean)
+            .join(" ")}
+          transform={cameraTransform}
+        >
           {constellationSourceStars.flatMap((source) =>
             source.constellation.map((edge) => {
               const target = starsById.get(edge.toCharacterId);
@@ -1106,6 +1240,57 @@ export default function CharacterUniverse({
               }
 
               const kind = classifyRelationshipDynamic(edge.dynamic);
+
+              // v2.5.0 -- Task 3 "Celestial Composition": relationship
+              // paths get the same brighten/soften/fade hierarchy the
+              // stars they connect already have, so a hero activation
+              // (trace, hover, or selection) reads as one coherent
+              // picture instead of stars dimming while their own
+              // connecting lines stay flatly lit. Priority mirrors the
+              // stars' own precedence -- a live trace is the most
+              // deliberate signal and overrides hover, which in turn
+              // overrides a passive selection.
+              const touchesHovered =
+                hoveredStar !== null &&
+                (source.character.id === hoveredStar.character.id ||
+                  target.character.id === hoveredStar.character.id);
+              const touchesSelected =
+                selectedStar !== null &&
+                (source.character.id === selectedStar.character.id ||
+                  target.character.id === selectedStar.character.id);
+              const bothInTrace =
+                traceConnectedIds !== null &&
+                traceConnectedIds.has(source.character.id) &&
+                traceConnectedIds.has(target.character.id);
+
+              const isTraceRelated = traceConnectedIds !== null && bothInTrace;
+              const isTraceUnrelated = traceConnectedIds !== null && !bothInTrace;
+              const isHoverRelated =
+                !isTraceRelated &&
+                !isTraceUnrelated &&
+                hoverConnectedIds !== null &&
+                touchesHovered;
+              const isHoverUnrelated =
+                !isTraceRelated &&
+                !isTraceUnrelated &&
+                hoverConnectedIds !== null &&
+                !touchesHovered;
+              const isSelectionRelated =
+                !isTraceRelated &&
+                !isTraceUnrelated &&
+                hoverConnectedIds === null &&
+                touchesSelected;
+              const isSelectionUnrelated =
+                !isTraceRelated &&
+                !isTraceUnrelated &&
+                hoverConnectedIds === null &&
+                selectedStar !== null &&
+                !touchesSelected;
+              const isGalaxyFaded =
+                isCosmos &&
+                focusedGalaxy !== null &&
+                source.galaxy !== focusedGalaxy &&
+                target.galaxy !== focusedGalaxy;
 
               return (
                 <line
@@ -1116,6 +1301,13 @@ export default function CharacterUniverse({
                     source.state.isFullyComplete
                       ? "universe-constellation-edge-permanent"
                       : "",
+                    isTraceRelated ? "universe-constellation-edge-trace-related" : "",
+                    isTraceUnrelated ? "universe-constellation-edge-trace-unrelated" : "",
+                    isHoverRelated ? "universe-constellation-edge-hover-related" : "",
+                    isHoverUnrelated ? "universe-constellation-edge-hover-unrelated" : "",
+                    isSelectionRelated ? "universe-constellation-edge-selection-related" : "",
+                    isSelectionUnrelated ? "universe-constellation-edge-selection-unrelated" : "",
+                    isGalaxyFaded ? "universe-constellation-edge-galaxy-faded" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
@@ -1393,9 +1585,17 @@ export default function CharacterUniverse({
 
       {apparitionStar && pointerScreen ? (
         // v2.2.0 -- "the signature interaction": a character
-        // apparition, not a conventional tooltip card. Positioned in
-        // real viewport pixels near the cursor (`pointerScreen`, set
-        // on the star's own mouse events -- see `handleStarEnter`
+        // apparition. v2.5.0 -- "Holographic Character Manifestation"
+        // rebuilds this as a translucent glass panel with the cosmos
+        // visible through it, trimmed to exactly five things: a
+        // portrait-or-hologram, the hero's name, their mathematical
+        // role, one canonical quote, and a single "Meet" action --
+        // down from the three-button layout v2.3.0 shipped ("Hear
+        // Voice" and "Reveal Constellation" move to the persistent
+        // selected-hero inspector below, see `UniverseHeroInspector`,
+        // rather than being cut outright). Positioned in real
+        // viewport pixels near the cursor (`pointerScreen`, set on
+        // the star's own mouse events -- see `handleStarEnter`
         // above), flipped away from whichever screen edge it's
         // closest to. `onMouseEnter` here cancels the star's leave-
         // grace-period timer so the pointer can travel from the star
@@ -1405,6 +1605,9 @@ export default function CharacterUniverse({
             "universe-apparition",
             apparitionFlipX ? "universe-apparition--flip-x" : "",
             apparitionFlipY ? "universe-apparition--flip-y" : "",
+            apparitionStar.character.id === selectedCharacterId
+              ? "universe-apparition--selected"
+              : "",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -1412,6 +1615,12 @@ export default function CharacterUniverse({
             left: pointerScreen.x,
             top: pointerScreen.y,
             ["--accent" as string]: apparitionStar.accent,
+            // "Galaxy-colored illumination" -- the manifestation's
+            // glass glow/border reads as belonging to its home
+            // galaxy's nebula (Task 1's own palette), not just the
+            // individual character's accent (still used for the
+            // quote's own tint, a subtler personal touch).
+            ["--galaxy-glow" as string]: GALAXY_ACCENTS[apparitionStar.galaxy],
           }}
           onMouseEnter={() => {
             if (apparitionHideTimer.current !== null) {
@@ -1429,19 +1638,22 @@ export default function CharacterUniverse({
               <img src={apparitionStar.portraitImageUrl} alt="" />
             </div>
           ) : (
-            <div className="universe-apparition-symbol" aria-hidden="true">
-              {apparitionStar.symbol}
+            // "An animated symbol + soft silhouette/holographic
+            // geometry preserving galaxy color, never a large empty
+            // image box" -- mirrors the same flicker + scanline
+            // language the starfield's own `.universe-star-hologram`
+            // fallback already uses (see `GalaxyAtmosphereDetail`'s
+            // sibling treatment above), rebuilt in HTML/CSS since this
+            // panel lives outside the SVG.
+            <div className="universe-apparition-hologram" aria-hidden="true">
+              <span className="universe-apparition-hologram-symbol">
+                {apparitionStar.symbol}
+              </span>
+              <span className="universe-apparition-hologram-scan" />
             </div>
           )}
 
-          {/* v2.3.0 -- "the character should talk to you... not a
-           * popup, a manifestation." First-person intro built from the
-           * hero's own real name and role (never fabricated dialogue),
-           * followed by their own authored catchphrase when one
-           * exists. */}
-          <p className="universe-apparition-intro">
-            I am {apparitionStar.character.name}.
-          </p>
+          <p className="universe-apparition-name">{apparitionStar.character.name}</p>
           <p className="universe-apparition-role">
             {apparitionStar.symbol} · {apparitionStar.role}
           </p>
@@ -1450,39 +1662,13 @@ export default function CharacterUniverse({
           ) : null}
 
           {!apparitionStar.portraitImageUrl ? (
-            <p className="universe-apparition-pending">Portrait awaiting creation</p>
+            <p className="universe-apparition-pending">Portrait awaiting publication.</p>
           ) : null}
 
           <div className="universe-apparition-actions">
             <button type="button" onClick={() => onSelectCharacter(apparitionStar.character.id)}>
-              Meet Me
+              Meet
             </button>
-            {apparitionStar.voiceAudioPath && onHearVoice ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onHearVoice(
-                    apparitionStar.character.id,
-                    apparitionStar.character.name,
-                    apparitionStar.voiceAudioPath as string,
-                  )
-                }
-              >
-                Hear My Voice
-              </button>
-            ) : (
-              <button type="button" disabled>
-                Voice not yet published
-              </button>
-            )}
-            {onTraceConnections ? (
-              <button
-                type="button"
-                onClick={() => onTraceConnections(apparitionStar.character.id)}
-              >
-                Reveal Constellation
-              </button>
-            ) : null}
           </div>
         </div>
       ) : null}

@@ -159,6 +159,34 @@
   border-color: var(--numeria-border-strong);
 }
 
+/* v2.5.0 -- "Holographic Character Manifestation" moved Hear Voice /
+ * Reveal Constellation here from the (now single-action) hover
+ * apparition. Styled as quiet text links rather than bordered
+ * buttons -- secondary to the primary "Meet" action above, and this
+ * inspector is meant to stay small ("~one screen height"). */
+.universe-hero-inspector-cosmos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-3);
+  justify-content: center;
+}
+
+.universe-hero-inspector-cosmos-actions button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color var(--numeria-transition-fast);
+}
+
+.universe-hero-inspector-cosmos-actions button:hover {
+  color: var(--numeria-text-secondary);
+}
+
 @media (max-width: 1099px) {
   .universe-hero-inspector {
     padding: var(--numeria-space-4);

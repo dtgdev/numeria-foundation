@@ -1037,3 +1037,212 @@ confirmed exactly four modified files for this release --
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.css`
+
+## v2.5.0 -- "Celestial Universe Polish"
+
+A three-task, pure art-direction PRD with hard constraints stated up
+front: no new Canon entities, no new authoring workflows, no schema
+changes, no new production pipeline. Its closing line -- "The
+interface should disappear. The universe should remain." -- is the
+lens every decision below was made through: this release only ever
+touches how the existing `CharacterUniverse`/`FocusCosmosShell`/
+`UniverseHeroInspector` trio *renders* the same real Canon data v2.4.0
+already surfaced, never what data it surfaces.
+
+### Task 1 -- Living Nebula Galaxies
+
+**New per-galaxy palette.** `GALAXY_ACCENTS` in `universeProfile.ts`
+is repalatted for the PRD's five explicitly-specified galaxies only --
+Calculus blue-violet (`#8b7cf6`), Algebra emerald/teal (`#3ddc97`),
+Number Theory golden (`#f5c451`), Linear Algebra directional-light
+blue (`#5b8def`), Probability soft cyan-white mist (`#bdeefc`) --
+`geometry`, `logic`, and `uncharted` are left untouched (see
+Declined).
+
+**Organic nebula shape.** The single `<circle>` nebula from v2.0.0-
+v2.4.0 is replaced with a seeded, multi-layered cloud: two new pure
+functions, `buildNebulaBlobPath` (closed, jittered blob outline via
+points-around-a-circle + quadratic-through-midpoints smoothing) and
+`buildNebulaWispPath` (the same smoothing technique, open and arc-
+confined), both driven by the existing `hashSeed`/`seededUnit`
+pattern -- never `Math.random()`, so a given galaxy's cloud shape is
+stable across renders. Each galaxy now renders three blob layers
+(outer/mid/core, shrinking radius and rising opacity) plus two wisp
+strokes, all tinted from that galaxy's own `GALAXY_ACCENTS` color via
+`mix-blend-mode: screen`.
+
+**Restrained motion.** Three new keyframes: `universe-nebula-breathe`
+(opacity 0.85-1 + scale 1-1.015, 12s), `universe-nebula-inner-light`
+(the mid/core layers only, offset timing), `universe-nebula-wisp-
+drift` (a few px of translate/rotate on the wisp strokes). All three
+collapse to static under `prefers-reduced-motion` and pause under the
+existing tab-hidden mechanism, alongside every other looping animation
+this component already manages that way.
+
+**Real overlap fix.** Computing each galaxy's actual rendered radius
+(`min(260, 130 + starCount*14)`) against the real character count per
+galaxy (Calculus 8 -> r242, Algebra/Number-Theory 4 -> r186 each,
+Linear Algebra 2 -> r158, Probability 1 -> r144) found exactly one
+genuine atmosphere overlap -- Calculus and Number Theory nebulae
+overlapped by ~28px. `GALAXY_CENTROIDS["number-theory"]` moves from
+`{x: 380, y: 700}` to `{x: 380, y: 760}`, the one minimal change that
+clears it; every other galaxy pair already had margin and was left
+alone rather than rebuilding the whole layout speculatively.
+
+**A latent bug fixed as a side effect.** The old single-nebula markup
+positioned itself via an inline `style.transform` on the same element
+a CSS `animation` also targeted `transform` on -- the animation was
+silently winning and the static position was never actually applied
+as authored. The new nebula group moves static positioning to the SVG
+`transform` *attribute* on a non-animated wrapper `<g>`, leaving the
+inner animated layers' `transform` purely for the breathing/drift
+keyframes. The sibling `GalaxyAtmosphereDetail` group (v2.4.0's per-
+discipline decoration) had the same latent issue and is fixed the same
+way, now inheriting position from the same wrapper.
+
+### Task 2 -- Holographic Character Manifestation
+
+**Glass, not a card.** `.universe-apparition`'s background/border/
+shadow are rewritten from a near-opaque radial gradient to a
+translucent linear gradient (`color-mix` against a new `--galaxy-
+glow` custom property, set inline from `GALAXY_ACCENTS[galaxy]` --
+distinct from the pre-existing per-character `--accent`), `backdrop-
+filter: blur(20px) saturate(150%)` (up from `blur(14px)`), a minimal
+1px border, and a soft outer glow -- "translucent glass... galaxy-
+colored illumination... cosmos visible through the panel." A new
+`.universe-apparition--selected` modifier strengthens border/shadow/
+background when the hovered star is also the locked-in selection,
+without changing the panel's floating position or size.
+
+**Content trimmed to exactly what the PRD specifies.** Portrait (or
+the new hologram fallback below) + hero name + mathematical role + one
+canonical quote + a single "Meet" button. The old "I am {name}." intro
+paragraph, the "Hear My Voice"/"Voice not yet published" button, and
+the "Reveal Constellation" button are all removed from the transient
+hover apparition.
+
+**Relocated, not deleted.** "Preserve all current interaction
+behavior... existing audio controls" meant Hear Voice and Reveal
+Constellation couldn't simply disappear. They move to the persistent
+selected-hero inspector instead: `FocusCosmosShell` now resolves the
+selected character's primary voice line once and passes `onHearVoice`/
+`onTraceConnections` callbacks into `UniverseHeroInspector`, which
+gains a new minimal cosmos-only actions row rendering them as small
+text-link buttons below its existing content. Functionally identical
+triggers (`handleHearVoice`, `setTraceTargetId` -- both pre-existing
+in `FocusCosmosShell`, just rewired to a new call site); nothing about
+what they *do* changed, only where they live.
+
+**Holographic missing-portrait state.** Replaces the plain symbol-only
+fallback with a dedicated `.universe-apparition-hologram`: a
+translucent `--galaxy-glow`-tinted circle holding the star's symbol
+plus a slow flicker and a scanline sweep (mirroring the existing
+`.universe-star-hologram-shape`/`-scan` SVG treatment used elsewhere
+in this component) -- "never a large empty box." Pending-copy changes
+from the old "Portrait pending" to the PRD's exact wording, "Portrait
+awaiting publication."
+
+**Selection still doesn't change what opens.** Hero Studio continues
+to open only on an explicit `onSelectCharacter` call from the "Meet"
+button (or the pre-existing star click-to-select path) -- this task
+touched only the apparition's visual treatment and content, never its
+selection semantics.
+
+### Task 3 -- Celestial Composition and Spatial Harmony
+
+**Off-center camera composition.** The docked `.focus-cosmos-
+inspector` panel sits over the right ~360px of the viewport; centering
+the camera exactly on a selected star put it directly behind that
+panel. A new `SELECTED_HERO_OFFSET_X = 90` (view-space units) nudges
+the camera's `basePoint` computation to the right -- shifting the
+star's on-screen position left, into the panel's clear side -- but
+only for `isSelectionFocus` (a genuine settled selection actually
+driving the docked inspector open, `isCosmos && selectedStar &&
+focusStar === selectedStar`), not an in-flight click-travel or a
+transient search highlight passing through the same `focusStar`
+variable.
+
+**Relationship-path brighten/soften/fade hierarchy.** Stars already
+had a rich hover/trace/galaxy-focus dim-and-brighten treatment from
+v2.2.0-v2.4.0; the constellation edges connecting them had none --
+they stayed at one flat per-kind opacity regardless of what was
+selected or hovered. Six new per-edge classes (`-trace-related/
+-unrelated`, `-hover-related/-unrelated`, `-selection-related/
+-unrelated`, `-galaxy-faded`) mirror the stars' own opacity values
+exactly, computed per-edge from the same `hoveredStar`/`selectedStar`/
+`traceConnectedIds`/`focusedGalaxy` state already driving the star
+classes, with the same priority order (a live trace > hover >
+selection) so exactly one tier ever applies to a given edge. A line
+and the stars it connects now always read as one lit-up idea instead
+of the stars dimming while their own connecting path stays flat.
+
+**Manifestation drift and camera breathing.** Two new, barely-
+perceptible idle-only animations, both built to avoid the exact
+`transform`-clobbering bug fixed in Task 1: `.universe-apparition`
+gains a `universe-apparition-float` keyframe animating the standalone
+CSS `translate` property (composes independently of the `transform`
+already used for anchor positioning and the entrance animation, so it
+never fights either); `.universe-camera` gains a
+`universe-camera-breathing` class (applied only when `isIdleCosmos` --
+no hover, no selection, no live trace, no galaxy focus, i.e. nothing
+else is directing the camera) animating the standalone `scale`
+property rather than the `transform` attribute `cameraTransform` sets
+directly every render. Both are ~0.3-0.6% movements, disabled under
+reduced motion, and paused when the tab is hidden.
+
+**Particle response and star twinkle -- already satisfied.** The
+PRD's remaining two "subtle idle motion" items were verified against
+existing code rather than re-implemented: every star's default
+`UniverseAnimationStyle` is `"twinkle"` (v2.0.0), and Task 1's own
+wisp-drift/inner-light nebula animations already are the "particle
+response" the PRD describes. Adding a second, competing particle
+system on top would be decoration for its own sake, not a real gap.
+
+**Five-level visual hierarchy -- already satisfied.** Selected hero >
+connected constellation > galaxy atmosphere > distant galaxies >
+background stars was checked against the existing structure rather
+than rebuilt: SVG paint order already stacks background starfield
+(painted first) -> nebula/atmosphere midground layer -> constellation
+edges + hero stars (foreground camera group, painted last), and each
+layer's own opacity treatment (background stars near-invisible by
+design, nebula fills at 10-28% color-mix, edges/stars at full
+brightness when related to the active hero) reinforces the same
+ordering. No restacking was needed.
+
+### Declined, with reasons
+
+- **`geometry`/`logic`/`uncharted` galaxy repalette.** The PRD's own
+  palette section names exactly five galaxies; per the same "nothing
+  real to characterize yet" reasoning v2.4.0 applied to these same two
+  empty galaxies' atmosphere art, their `GALAXY_ACCENTS` entries are
+  left as they were.
+- **Story Mode, narrated journeys, a mission system, cinematic fly-
+  throughs, procedural hero movement, Observatory mode, multiplayer
+  exploration, authored galaxy customization, and a composed
+  orchestral soundtrack** -- all explicitly out of scope per this
+  PRD's own list, unchanged.
+- **Live browser verification.** Still no browser available in this
+  sandbox; nebula shape/motion, apparition glass treatment, and the
+  edge hierarchy are judged from code review against the same
+  verified camera/animation machinery this whole series has extended
+  release over release, not observed directly.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0) after Task 1, Task 2, and Task 3
+independently. CSS brace balance confirmed: `CharacterUniverse.css`
+316/316 (up from 274/274 at v2.4.0), `UniverseHeroInspector.css` 25/25
+(up from a pre-existing 22/22). `git status` confirmed exactly six
+modified files for this release -- listed below -- with the pre-
+existing unrelated `knowledge/artwork-takes/`, `knowledge/scene-
+artwork/`, and `relationships/` proof-of-concept leftovers from
+earlier, unrelated pipeline work excluded from this commit.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`

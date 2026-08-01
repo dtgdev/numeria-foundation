@@ -48,6 +48,31 @@
   transition: transform 900ms cubic-bezier(0.16, 0.84, 0.32, 1);
 }
 
+/* v2.5.0 -- Task 3 "Celestial Composition": camera breathing -- "the
+ * universe should feel alive even when idle" (the same ethos as the
+ * nebula breathe and shooting-star ambience) applied to the camera
+ * itself. Animates the standalone CSS `scale` property rather than
+ * `transform` -- `.universe-camera`'s `transform` is the pan/zoom set
+ * directly as an SVG attribute from `cameraTransform` every render,
+ * so animating `transform` here would fight it exactly the way an
+ * inline `style.transform` used to fight a same-property CSS
+ * animation elsewhere in this file. `scale` composes independently
+ * and never touches that positioning. Idle-only (see `isIdleCosmos`
+ * in the component) and barely perceptible on purpose. */
+.universe-camera-breathing {
+  animation: universe-camera-breathe 9s ease-in-out infinite;
+}
+
+@keyframes universe-camera-breathe {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.006;
+  }
+}
+
 /* v2.4.0 -- Task 2 three-layer parallax midground (nebulae + galaxy
  * labels). Same easing/duration as the foreground `.universe-camera`
  * so both layers arrive together, just travelling a shorter distance
@@ -379,6 +404,48 @@
   opacity: 0.6;
 }
 
+/* v2.5.0 -- Task 3 "Celestial Composition": relationship-path
+ * brighten/soften/fade hierarchy on hero activation -- mirrors the
+ * stars' own hover-related/unrelated, trace-related/unrelated, and
+ * galaxy-faded treatment (same opacity values) so a line and the
+ * stars it connects always read as one lit-up idea rather than two
+ * independently-animated things. `!important` only where needed to
+ * win over the per-kind opacity/permanent rules above, matching the
+ * precedent set by the star classes. Priority (trace > hover >
+ * selection) is enforced in the component, which only ever assigns
+ * one tier's related/unrelated pair per edge. */
+.universe-constellation-edge-trace-related {
+  opacity: 1 !important;
+}
+
+.universe-constellation-edge-trace-unrelated {
+  opacity: 0.12 !important;
+  transition: opacity 280ms ease;
+}
+
+.universe-constellation-edge-hover-related {
+  opacity: 1 !important;
+}
+
+.universe-constellation-edge-hover-unrelated {
+  opacity: 0.2 !important;
+  transition: opacity 220ms ease;
+}
+
+.universe-constellation-edge-selection-related {
+  opacity: 0.9 !important;
+}
+
+.universe-constellation-edge-selection-unrelated {
+  opacity: 0.3 !important;
+  transition: opacity 320ms ease;
+}
+
+.universe-constellation-edge-galaxy-faded {
+  opacity: 0.16 !important;
+  transition: opacity 400ms ease;
+}
+
 /* -- Voice line pulse ("soft sound pulse") -- */
 
 .universe-star-voice-pulse {
@@ -704,6 +771,11 @@
  * Studio already ships (characterNavigation.ts's own
  * `prefersReducedMotion()`). -- */
 @media (prefers-reduced-motion: reduce) {
+  .universe-camera-breathing {
+    animation: none;
+    scale: 1;
+  }
+
   .universe-camera,
   .universe-bg-star,
   .universe-star-selection-ring,
@@ -873,33 +945,81 @@
   opacity: 0.55;
 }
 
-/* -- Hover apparition: "emerges from starlight, not inside a
- * conventional card." Positioned in real viewport pixels (`left`/
- * `top` set inline from `pointerScreen`), centered/anchored above the
- * cursor by default and flipped via the two modifier classes when
- * near a screen edge. -- */
+/* -- v2.5.0 -- "Holographic Character Manifestation" -- Hover
+ * apparition: "emerges from starlight, not inside a conventional
+ * card... translucent glass, soft edge glow, minimal border,
+ * floating typography... cosmos visible through the panel."
+ * Deliberately more transparent than v2.2.0-v2.4.0's glass card --
+ * a thin frosted layer, not a near-opaque dark panel -- so the
+ * nebula and stars behind it stay visible. Positioned in real
+ * viewport pixels (`left`/`top` set inline from `pointerScreen`),
+ * centered/anchored above the cursor by default and flipped via the
+ * two modifier classes when near a screen edge. `--galaxy-glow` (set
+ * inline from `GALAXY_ACCENTS[apparitionStar.galaxy]`) drives the
+ * panel's own illumination -- "galaxy-colored," not just the
+ * individual hero's own accent (`--accent`, still used for the
+ * quote's quieter personal tint). -- */
 .universe-apparition {
   position: fixed;
   z-index: 40;
   transform: translate(-50%, -115%);
-  width: 240px;
-  padding: var(--numeria-space-4, 16px);
+  width: 220px;
+  padding: 18px var(--numeria-space-4, 16px) 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   text-align: center;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--accent, #7dd3fc) 45%, transparent);
-  background: radial-gradient(
-    circle at 50% 0%,
-    color-mix(in srgb, var(--accent, #7dd3fc) 22%, rgba(8, 10, 22, 0.92)),
-    rgba(6, 7, 16, 0.96)
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 38%, rgba(255, 255, 255, 0.14));
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 16%, rgba(10, 12, 24, 0.32)),
+    rgba(8, 10, 20, 0.42)
   );
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
-  backdrop-filter: blur(14px);
-  animation: universe-apparition-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 30%, transparent),
+    0 18px 46px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  animation: universe-apparition-in 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    universe-apparition-float 5s ease-in-out 320ms infinite;
   pointer-events: auto;
+}
+
+/* v2.5.0 -- Task 3: "very subtle idle floating motion (manifestation
+ * drift...)." Animates the standalone CSS `translate` property, not
+ * `transform` -- `.universe-apparition` (and its `--flip-x`/`--flip-y`
+ * variants below) already use `transform` to anchor the panel above
+ * its hovered star, and `universe-apparition-in` above animates that
+ * same `transform` for the entrance. A second keyframe targeting
+ * `transform` would either fight those or have to duplicate every
+ * flip variant's base offset. `translate` composes independently of
+ * `transform` and applies after it, so the float rides on top of
+ * whichever anchor position is currently active without touching it. */
+@keyframes universe-apparition-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+/* "Selection strengthens the manifestation without breaking its
+ * floating appearance" -- when the hovered star is also the one
+ * already selected/locked, the same panel just glows brighter and
+ * sits on a slightly firmer glass base; no new elements, no layout
+ * change. */
+.universe-apparition--selected {
+  border-color: color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 60%, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 0 44px color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 45%, transparent),
+    0 18px 46px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 24%, rgba(10, 12, 24, 0.4)),
+    rgba(8, 10, 20, 0.52)
+  );
 }
 
 .universe-apparition--flip-x {
@@ -917,21 +1037,23 @@
 @keyframes universe-apparition-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -100%) scale(0.92);
+    filter: blur(6px);
+    transform: translate(-50%, -105%) scale(0.94);
   }
   to {
     opacity: 1;
+    filter: blur(0);
     transform: translate(-50%, -115%) scale(1);
   }
 }
 
 .universe-apparition-portrait {
-  width: 84px;
-  height: 84px;
+  width: 76px;
+  height: 76px;
   border-radius: 999px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #7dd3fc) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 45%, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 0 22px color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 50%, transparent);
 }
 
 .universe-apparition-portrait img {
@@ -941,82 +1063,144 @@
   display: block;
 }
 
-.universe-apparition-symbol {
-  width: 84px;
-  height: 84px;
+/* "An animated symbol + soft silhouette/holographic geometry
+ * preserving galaxy color, never a large empty image box" --
+ * translucent circle (the "silhouette"), the hero's own symbol
+ * flickering gently at its center, and a scanline sweeping through,
+ * echoing the starfield's own `.universe-star-hologram` treatment in
+ * plain HTML/CSS since this panel lives outside the SVG canvas. */
+.universe-apparition-hologram {
+  position: relative;
+  width: 76px;
+  height: 76px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
-  font-weight: 600;
-  color: var(--accent, #7dd3fc);
-  background: color-mix(in srgb, var(--accent, #7dd3fc) 16%, rgba(255, 255, 255, 0.04));
-  border: 1px solid color-mix(in srgb, var(--accent, #7dd3fc) 40%, transparent);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #7dd3fc) 45%, transparent);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 14%, rgba(255, 255, 255, 0.03));
+  border: 1px solid color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 42%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 40%, transparent);
 }
 
-.universe-apparition-name,
-.universe-apparition-intro {
-  margin: 4px 0 0;
+.universe-apparition-hologram-symbol {
+  font-size: 1.9rem;
+  font-weight: 600;
+  color: var(--galaxy-glow, #7dd3fc);
+  animation: universe-apparition-hologram-flicker 3.4s ease-in-out infinite;
+}
+
+.universe-apparition-hologram-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 85%, #ffffff),
+    transparent
+  );
+  opacity: 0.5;
+  animation: universe-apparition-hologram-scan 3s linear infinite;
+}
+
+@keyframes universe-apparition-hologram-flicker {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  48% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.55;
+  }
+  52% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes universe-apparition-hologram-scan {
+  0% {
+    top: -10%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.6;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    top: 105%;
+    opacity: 0;
+  }
+}
+
+/* "Floating typography" -- a soft glow rather than a hard card
+ * background sitting behind the text, so name/role/quote read as
+ * light hovering in the glass rather than print on a label. */
+.universe-apparition-name {
+  margin: 6px 0 0;
   font-size: 1rem;
   font-weight: 600;
   color: #ffffff;
+  text-shadow: 0 0 16px color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 55%, transparent);
 }
 
 .universe-apparition-role {
   margin: 0;
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.7);
 }
 
 /* v2.3.0 -- "the character should talk to you." The hero's own
- * authored catchphrase, quoted -- a real line, not scripted filler,
- * set apart from the role line in a quieter italic voice. */
+ * authored catchphrase, quoted -- a real line, not scripted filler.
+ * Tinted with the character's own personal accent (`--accent`), a
+ * quieter counterpoint to the panel's galaxy-wide illumination. */
 .universe-apparition-quote {
   margin: 2px 0 0;
   font-size: 0.72rem;
   font-style: italic;
-  color: color-mix(in srgb, var(--accent, #7dd3fc) 70%, rgba(255, 255, 255, 0.7));
+  color: color-mix(in srgb, var(--accent, #7dd3fc) 75%, rgba(255, 255, 255, 0.75));
   line-height: 1.4;
 }
 
 .universe-apparition-pending {
   margin: 0;
-  font-size: 0.65rem;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.4);
-  text-transform: uppercase;
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.45);
 }
 
+/* Trimmed to exactly one primary action -- "Meet" -- per the v2.5.0
+ * PRD; "Hear Voice" and "Reveal Constellation" moved to the
+ * persistent selected-hero inspector (`UniverseHeroInspector`). */
 .universe-apparition-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   justify-content: center;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .universe-apparition-actions button {
-  padding: 5px 10px;
+  padding: 6px 20px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 50%, rgba(255, 255, 255, 0.2));
+  background: color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 16%, rgba(255, 255, 255, 0.04));
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.universe-apparition-actions button:hover:not(:disabled),
-.universe-apparition-actions button:focus-visible:not(:disabled) {
-  background: color-mix(in srgb, var(--accent, #7dd3fc) 30%, rgba(255, 255, 255, 0.08));
-  border-color: color-mix(in srgb, var(--accent, #7dd3fc) 60%, transparent);
-}
-
-.universe-apparition-actions button:disabled {
-  opacity: 0.4;
-  cursor: default;
+.universe-apparition-actions button:hover,
+.universe-apparition-actions button:focus-visible {
+  background: color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 32%, rgba(255, 255, 255, 0.08));
+  border-color: color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 70%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--galaxy-glow, #7dd3fc) 40%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1026,6 +1210,15 @@
 
   .universe-apparition {
     animation: none;
+  }
+
+  .universe-apparition-hologram-symbol,
+  .universe-apparition-hologram-scan {
+    animation: none;
+  }
+
+  .universe-apparition-hologram-scan {
+    opacity: 0;
   }
 }
 
@@ -1053,18 +1246,60 @@
  * above -- the docked Universe View stays byte-identical. -- */
 
 /* "Galaxies should breathe... own cloud, own color, own atmosphere."
- * A soft, slowly-breathing radial gradient behind each galaxy's
- * stars, colored per-galaxy via the `--nebula-color` custom property
- * set inline from `GALAXY_ACCENTS`. `mix-blend-mode: screen` lets
- * overlapping galaxy clouds glow into each other rather than
- * muddying into gray. */
-.universe-galaxy-nebula {
-  fill: color-mix(in srgb, var(--nebula-color, #7dd3fc) 16%, transparent);
-  mix-blend-mode: screen;
-  pointer-events: none;
+ * v2.5.0 -- "Celestial Universe Polish" Task 1 replaces the single
+ * flat-filled circle with an irregular, multi-layered atmosphere:
+ * `.universe-galaxy-nebula-cloud` is the animated wrapper (emerge +
+ * restrained breathe), holding three organic blob `<path>`s of
+ * decreasing radius/increasing density (outer haze, mid body, dense
+ * core -- "gradient layers... volumetric depth") plus two open wisp
+ * strokes drifting past the edge. All colored per-galaxy via the
+ * `--nebula-color` custom property set inline from `GALAXY_ACCENTS`.
+ * `mix-blend-mode: screen` lets overlapping galaxy clouds glow into
+ * each other rather than muddying into gray. */
+.universe-galaxy-nebula-cloud {
   opacity: 0;
   animation: universe-nebula-emerge 1.6s ease-out forwards,
-    universe-nebula-breathe 9s ease-in-out 1.6s infinite;
+    universe-nebula-breathe 12s ease-in-out 1.6s infinite;
+}
+
+.universe-galaxy-nebula {
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.universe-galaxy-nebula-outer {
+  fill: color-mix(in srgb, var(--nebula-color, #7dd3fc) 10%, transparent);
+}
+
+.universe-galaxy-nebula-mid {
+  fill: color-mix(in srgb, var(--nebula-color, #7dd3fc) 17%, transparent);
+  animation: universe-nebula-inner-light 14s ease-in-out infinite;
+}
+
+.universe-galaxy-nebula-core {
+  fill: color-mix(in srgb, var(--nebula-color, #7dd3fc) 28%, transparent);
+  animation: universe-nebula-inner-light 10s ease-in-out 2s infinite reverse;
+}
+
+/* "Atmospheric wisps" -- thin, open, drifting streaks near a nebula's
+ * edge. Deliberately stroke-only (no fill) and very low opacity so
+ * they read as texture, not a second boundary. */
+.universe-galaxy-nebula-wisp {
+  fill: none;
+  stroke: color-mix(in srgb, var(--nebula-color, #7dd3fc) 55%, transparent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.3;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: universe-nebula-wisp-drift 22s ease-in-out infinite;
+}
+
+.universe-galaxy-nebula-wisp-2 {
+  stroke-width: 1;
+  opacity: 0.22;
+  animation-duration: 26s;
+  animation-direction: reverse;
 }
 
 @keyframes universe-nebula-emerge {
@@ -1078,13 +1313,42 @@
   }
 }
 
+/* Restrained on purpose -- the PRD calls for "slow breathing" that
+ * never distracts. A gentle scale, not just an opacity pulse, so the
+ * whole layered cloud reads as softly alive. */
 @keyframes universe-nebula-breathe {
   0%,
   100% {
     opacity: 0.85;
+    transform: scale(1);
   }
   50% {
     opacity: 1;
+    transform: scale(1.015);
+  }
+}
+
+/* "Internal light variation" -- the mid/core layers drift their own
+ * opacity slightly out of phase with the outer breathe cycle and with
+ * each other, so brightness seems to move through the cloud rather
+ * than the whole shape pulsing in lockstep. */
+@keyframes universe-nebula-inner-light {
+  0%,
+  100% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes universe-nebula-wisp-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(3px, -2px) rotate(1.5deg);
   }
 }
 
@@ -1470,7 +1734,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .universe-galaxy-nebula,
+  .universe-galaxy-nebula-cloud,
+  .universe-galaxy-nebula-mid,
+  .universe-galaxy-nebula-core,
+  .universe-galaxy-nebula-wisp,
+  .universe-galaxy-nebula-wisp-2,
   .universe-galaxy-label-emerge,
   .character-universe--cosmos .universe-constellation-edge,
   .character-universe--cosmos .universe-constellation-edge-permanent,
@@ -1486,8 +1754,18 @@
     animation: none !important;
   }
 
-  .universe-galaxy-nebula {
-    opacity: 0.85;
+  /* v2.5.0 -- Task 1: "reduced-motion disables atmospheric
+   * movement" -- the layered nebula loses its emerge/breathe/inner-
+   * light/wisp-drift animation above but stays fully visible (no
+   * flicker to opacity:0 mid-emerge) and static (no scale motion). */
+  .universe-galaxy-nebula-cloud {
+    opacity: 0.9;
+    transform: none;
+  }
+
+  .universe-galaxy-nebula-wisp,
+  .universe-galaxy-nebula-wisp-2 {
+    transform: none;
   }
 
   .universe-galaxy-label-emerge {
@@ -1567,7 +1845,11 @@
 .character-universe--tab-hidden .universe-bg-star,
 .character-universe--tab-hidden .universe-shooting-star,
 .character-universe--tab-hidden .universe-bg-stars,
-.character-universe--tab-hidden .universe-galaxy-nebula,
+.character-universe--tab-hidden .universe-galaxy-nebula-cloud,
+.character-universe--tab-hidden .universe-galaxy-nebula-mid,
+.character-universe--tab-hidden .universe-galaxy-nebula-core,
+.character-universe--tab-hidden .universe-galaxy-nebula-wisp,
+.character-universe--tab-hidden .universe-galaxy-nebula-wisp-2,
 .character-universe--tab-hidden .universe-constellation-edge,
 .character-universe--tab-hidden .universe-constellation-edge-permanent,
 .character-universe--tab-hidden .universe-star-selection-ring,
@@ -1581,7 +1863,11 @@
 .character-universe--tab-hidden .universe-galaxy-atmosphere-probability,
 .character-universe--tab-hidden .universe-star-hover-ripple,
 .character-universe--tab-hidden .universe-star-hologram-shape,
-.character-universe--tab-hidden .universe-star-hologram-scan {
+.character-universe--tab-hidden .universe-star-hologram-scan,
+.character-universe--tab-hidden .universe-apparition-hologram-symbol,
+.character-universe--tab-hidden .universe-apparition-hologram-scan,
+.character-universe--tab-hidden .universe-camera-breathing,
+.character-universe--tab-hidden .universe-apparition {
   animation-play-state: paused !important;
 }
 

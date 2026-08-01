@@ -23,6 +23,14 @@ interface UniverseHeroInspectorProps {
    * View inside CharacterStudio.tsx never passes this, so its
    * verified v2.1.1 layout is unaffected. */
   minimal?: boolean;
+  /** v2.5.0 -- "Holographic Character Manifestation" trims the hover
+   * apparition down to one action, so these two -- previously only
+   * reachable from that transient card -- surface here instead, on
+   * the persistent selected-hero inspector. Optional and additive:
+   * the docked (non-minimal) Universe View never passes them, so its
+   * existing Artwork/Relationships/More row is unaffected. */
+  onHearVoice?: () => void;
+  onTraceConnections?: () => void;
 }
 
 /**
@@ -52,6 +60,8 @@ export default function UniverseHeroInspector({
   onRelationships,
   onMore,
   minimal = false,
+  onHearVoice,
+  onTraceConnections,
 }: UniverseHeroInspectorProps) {
   if (!character || !profile) {
     // v2.1.1 -- "Default (no selection) state: quiet intro." In the
@@ -139,6 +149,21 @@ export default function UniverseHeroInspector({
           <button type="button" onClick={onMore}>
             More
           </button>
+        </div>
+      ) : null}
+
+      {minimal && (onHearVoice || onTraceConnections) ? (
+        <div className="universe-hero-inspector-cosmos-actions">
+          {onHearVoice ? (
+            <button type="button" onClick={onHearVoice}>
+              <span aria-hidden="true">&#128266;</span> Hear Voice
+            </button>
+          ) : null}
+          {onTraceConnections ? (
+            <button type="button" onClick={onTraceConnections}>
+              Reveal Constellation
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

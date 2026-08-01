@@ -344,6 +344,18 @@ export default function FocusCosmosShell({
     ? characters.find((character) => character.id === cosmosSelectedId) ?? null
     : null;
   const selectedProfile = cosmosSelectedId ? libraryProfiles.get(cosmosSelectedId) ?? null : null;
+  // v2.5.0 -- Task 2 "Holographic Character Manifestation": the hover
+  // apparition drops to a single primary action ("Meet"), so "Hear
+  // Voice" and "Reveal Constellation" -- previously only reachable
+  // from that transient hover card -- move here, to the *persistent*
+  // selected-hero inspector, rather than being cut outright. Same
+  // resolution `buildUniverseStars()` uses for a star's own
+  // `voiceAudioPath` (primary approved VoiceLine's audio path).
+  const selectedVoiceAudioPath = selectedCharacter
+    ? resolvePrimaryVoiceLine(
+        libraryIndex.voiceLinesByCharacterId.get(selectedCharacter.id) ?? [],
+      )?.audioPath ?? null
+    : null;
 
   return createPortal(
     <div
@@ -366,13 +378,11 @@ export default function FocusCosmosShell({
           onGalaxyClick={handleGalaxyClick}
           showLabels={labelsVisible}
           resetViewSignal={resetViewSignal}
-          onHearVoice={handleHearVoice}
           onClearSelection={() => {
             setCosmosSelectedId(null);
             setTraceTargetId(null);
           }}
           traceTargetId={traceTargetId}
-          onTraceConnections={setTraceTargetId}
           tabHidden={tabHidden}
         />
 
@@ -529,6 +539,17 @@ export default function FocusCosmosShell({
             onArtwork={() => onArtwork(selectedCharacter.id)}
             onRelationships={() => onRelationships(selectedCharacter.id)}
             onMore={() => onOpenHeroStudio(selectedCharacter.id)}
+            onHearVoice={
+              selectedVoiceAudioPath
+                ? () =>
+                    handleHearVoice(
+                      selectedCharacter.id,
+                      selectedCharacter.name,
+                      selectedVoiceAudioPath,
+                    )
+                : undefined
+            }
+            onTraceConnections={() => setTraceTargetId(selectedCharacter.id)}
             minimal
           />
         </div>

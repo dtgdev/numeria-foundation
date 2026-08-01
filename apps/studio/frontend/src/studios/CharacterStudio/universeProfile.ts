@@ -75,22 +75,43 @@ export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
 // rendered behind its stars in cosmos mode. Deliberately distinct
 // hues (not a single-hue ramp) so galaxies read as different *places*,
 // not different intensities of the same place.
+// v2.5.0 -- "Celestial Universe Polish". Repalette to the PRD's own
+// explicit per-galaxy direction: Calculus reads as blue-violet (not
+// gold), Algebra leans emerald over teal, Number Theory becomes
+// golden (its "dense clusters" now read as clusters of light, not
+// cold blue dots), Linear Algebra gets a cool "directional light"
+// blue matching its vector-ribbon/lattice atmosphere, Probability
+// becomes a soft cyan-white mist rather than orange. Geometry/Logic/
+// Uncharted are left as their existing neutral-leaning hues -- no
+// character maps to them yet (`activeGalaxies()` never renders an
+// unpopulated galaxy today), and the PRD only asks that *whenever*
+// one appears undesigned it gets "only a faint neutral atmosphere,"
+// which these three already read as.
 export const GALAXY_ACCENTS: Record<UniverseGalaxyKey, string> = {
-  calculus: "#f6c945",
-  algebra: "#5eead4",
+  calculus: "#8b7cf6",
+  algebra: "#3ddc97",
   geometry: "#c4b5fd",
-  "number-theory": "#7dd3fc",
-  "linear-algebra": "#fb7fb0",
-  probability: "#fb923c",
+  "number-theory": "#f5c451",
+  "linear-algebra": "#5b8def",
+  probability: "#bdeefc",
   logic: "#67e8f9",
   uncharted: "#94a3b8",
 };
 
+// v2.5.0 -- Task 3 "Celestial Composition": with the real roster's
+// per-galaxy nebula radius (`min(260, 130 + starCount * 14)`),
+// Calculus's 8 characters give it a 242px atmosphere and Number
+// Theory's 4 give it 186px -- directly below it at the old y=700,
+// only 400px away, their atmospheres overlapped by 28px. Nudged
+// Number Theory down to y=760 (the only pair close enough to
+// actually touch among the 5 galaxies with real characters today);
+// every other pairing already clears its combined radius with room
+// to spare, so no other centroid needed to move.
 export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number }> = {
   calculus: { x: 380, y: 300 },
   algebra: { x: 900, y: 300 },
   geometry: { x: 1420, y: 300 },
-  "number-theory": { x: 380, y: 700 },
+  "number-theory": { x: 380, y: 760 },
   uncharted: { x: 900, y: 700 },
   "linear-algebra": { x: 1420, y: 700 },
   logic: { x: 550, y: 980 },
