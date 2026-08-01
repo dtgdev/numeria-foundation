@@ -57,6 +57,62 @@ export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
   uncharted: "Uncharted Space",
 };
 
+/** v2.5.1 -- "Constellation Identity Emphasis". `GALAXY_LABELS` above
+ * (the full "Calculus Galaxy" designation) is retained as accessible/
+ * secondary text -- an `aria-label` and the non-cosmos tooltip still
+ * read it in full. This is the new *primary* visible title: the
+ * discipline name alone, so "CALCULUS" reads as a major destination
+ * rather than a small map annotation repeating the word "Galaxy" next
+ * to every single label. */
+export const GALAXY_TITLES: Record<UniverseGalaxyKey, string> = {
+  calculus: "Calculus",
+  algebra: "Algebra",
+  geometry: "Geometry",
+  "number-theory": "Number Theory",
+  "linear-algebra": "Linear Algebra",
+  probability: "Probability",
+  logic: "Logic",
+  uncharted: "Uncharted Space",
+};
+
+/** v2.5.1 -- optional subtitle shown only while a galaxy title is
+ * hovered, selected, or its constellation is revealed (see
+ * `GALAXY_TITLES`'s "CALCULUS" / "The Galaxy of Change" hierarchy in
+ * the PRD). Deliberately only covers the five galaxies with real
+ * characters today -- `geometry`, `logic`, and `uncharted` have no
+ * roster to characterize a subtitle from, the same restraint
+ * `GALAXY_ACCENTS`'s v2.5.0 repalette and `GALAXY_SUBTITLES`'s
+ * absence for those three galaxies already applies. */
+export const GALAXY_SUBTITLES: Partial<Record<UniverseGalaxyKey, string>> = {
+  calculus: "The Galaxy of Change",
+  algebra: "The Galaxy of Patterns",
+  "number-theory": "The Galaxy of Whole Numbers",
+  "linear-algebra": "The Galaxy of Structure",
+  probability: "The Galaxy of Chance",
+};
+
+/** v2.5.1 -- Task 3 "Trigonometry constellation identity". Researched
+ * against the real Canon rather than assumed: no Character's
+ * `mathematical_domain` contains a trigonometric term except Tangent's
+ * own entity (`[tangent, slope, direction, local_behavior]` -- framed
+ * as calculus, not a trig ratio), and the *only* Canon text anywhere
+ * using the word "trigonometry" is the concept
+ * `NUM-CON-000053-tangent-ratio` ("In trigonometry, tangent is a
+ * ratio that relates an angle in a right triangle to the proportion
+ * between its opposite and adjacent sides.") -- which has zero
+ * relationships to any Character, Galaxy, or other entity. That is
+ * the PRD's own second branch: "If Canon does not yet contain a
+ * formal Trigonometry galaxy: do not invent one... show TRIGONOMETRY
+ * CONSTELLATION only as a derived grouping." So this is a single
+ * derived tag surfaced only on Tangent's own star -- not a new
+ * galaxy, not a moved character (Tangent's `galaxy` stays
+ * `"calculus"` in `IDENTITY_BY_CHARACTER_ID` below, unchanged), and
+ * not a fabricated relationship. A future Canon-backed Trigonometry
+ * galaxy (linking `NUM-CON-000053` to real characters) is real future
+ * work, not this release's to invent. */
+export const TRIGONOMETRY_CHARACTER_ID = "NUM-CHR-000007"; // Tangent
+export const TRIGONOMETRY_LABEL = "Trigonometry";
+
 /** Fixed centroid per galaxy in a 1600x1200 layout space -- deliberately
  * static (never recomputed from roster size) so a character's galaxy
  * always occupies the same region of sky session to session, in an

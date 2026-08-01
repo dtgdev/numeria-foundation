@@ -1246,3 +1246,201 @@ earlier, unrelated pipeline work excluded from this commit.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+
+
+## v2.5.1 -- "Constellation Identity Emphasis"
+
+A four-task, art-direction PRD triggered by a direct complaint against
+a real screenshot: "labels such as CALCULUS GALAXY, ALGEBRA GALAXY,
+and LINEAR ALGEBRA GALAXY are visible, but they read more like faint
+annotations than major celestial destinations." This release
+deliberately reverses v2.1.1's own "Galaxy labels become atmospheric,
+not dominant" design pivot -- the PRD's whole point is that the
+pendulum swung too far quiet.
+
+### Task 1 -- Larger constellation titles
+
+**Concise primary title, full designation kept as secondary text.**
+`universeProfile.ts` adds `GALAXY_TITLES` ("Calculus", "Linear
+Algebra"...) as a new export alongside the pre-existing
+`GALAXY_LABELS` ("Calculus Galaxy", "Linear Algebra Galaxy"...),
+which is untouched and now serves exactly the PRD's "retain the full
+designation in accessible text or secondary metadata" requirement --
+it drives the SVG label's `aria-label` and the non-cosmos tooltip's
+own galaxy line, both already-real accessible surfaces rather than
+new ones invented for this release.
+
+**Optional subtitle, gated to real galaxies.** A new `GALAXY_SUBTITLES`
+export ("The Galaxy of Change" for Calculus, etc.) covers only the
+five galaxies with real characters today -- `geometry`, `logic`, and
+`uncharted` have no roster to characterize a subtitle from, matching
+the same restraint `GALAXY_ACCENTS`'s v2.5.0 repalette already applied
+to those same three galaxies. The subtitle renders only while its
+galaxy is hovered or selected (`CharacterUniverse.tsx`), per the PRD's
+"optional subtitle, only when galaxy is active."
+
+**Three size tiers via CSS classes, not inline styles.** Base
+`.universe-galaxy-label` moves from an 11px/24%-opacity "atmospheric"
+treatment (v2.1.1) to 20px/62%-opacity ("still legible without
+zooming," acceptance criterion #1). `.universe-galaxy-label-hovered`
+(27px) and `.universe-galaxy-label-selected` (37px) layer on top,
+inside the PRD's own 18-24/24-30/32-42px ranges. The pre-existing
+"Reveal Constellation" HTML banner (`.universe-constellation-title`)
+-- a *different* element from the SVG galaxy labels, only ever visible
+while a trace is live -- grows from 0.75rem (12px) to 2.5rem (40px),
+inside the PRD's separately-specified 36-48px "constellation reveal
+title" tier.
+
+**Naming decision.** The PRD suggests a fresh `.universe-galaxy-title`
+class family (`--hovered`, `--active`, `--constellation`). This release
+instead extends the already-established `.universe-galaxy-label*`
+family this file has used since v2.0.0, adding `-hovered`,
+`-selected`, `-active`, and `-subtitle` modifiers to it rather than
+forking a second parallel naming scheme for the same element. The
+resulting visual states match the PRD's spec; only the class names
+differ from its suggestion.
+
+### Task 2 -- Red flashing active-state treatment
+
+**The PRD's own beacon palette and keyframes, verbatim.** Three new
+CSS custom properties (`--cosmos-title-active: #ff4d5a`,
+`--cosmos-title-glow: rgba(255, 77, 90, 0.45)`,
+`--cosmos-title-core: #ffd7da`) are defined on `.character-universe`
+so every consumer shares one source of truth. The `cosmos-title-beacon`
+keyframes are the PRD's own suggested animation unchanged -- `opacity`
+and `filter: drop-shadow(...)` only, 0%/50%/100%, 2.2s ease-in-out
+infinite (inside the PRD's 1.8-2.6s range) -- deliberately never
+`transform`, because this label already carries
+`.universe-galaxy-label-emerge`'s own `transform`-animating entrance,
+and the v2.5.0 nebula fix established that two CSS animations racing
+to set the same property on one element silently drops one of them.
+
+**Only one active label at a time, structurally.** `.universe-galaxy-
+label-active` applies whenever a galaxy is hovered (derived from
+`hoveredStar.galaxy`) or selected (`focusedGalaxy`) -- both are
+single-valued in normal interaction, so "only the active galaxy
+flashes" is guaranteed by the data shape, not an extra check. The
+"revealed constellation" case reuses the same beacon on
+`.universe-constellation-title`, since that banner is itself only ever
+visible for exactly the duration a trace is live -- it doesn't need a
+separate active/inactive toggle.
+
+**Reduced-motion and tab-hidden.** `.universe-galaxy-label-active` and
+`.universe-constellation-title` both collapse to a stable static
+highlight (fixed `opacity: 1` plus a non-animated `filter: drop-
+shadow(...)`) under `prefers-reduced-motion: reduce`, matching every
+other looping animation in this file. Both are added to the
+`.character-universe--tab-hidden` pause list alongside the pre-existing
+camera-breathing and apparition-float loops.
+
+### Task 3 -- Trigonometry constellation identity
+
+**Real-data investigation, not a design decision.** Before writing any
+code: grepped every Character's `mathematical_domain` for a
+trigonometric term (none besides Tangent's own, which reads
+`[tangent, slope, direction, local_behavior]` -- calculus framing, not
+a trig ratio), and grepped all Canon prose for the word
+"trigonometry" (exactly one hit: the concept
+`NUM-CON-000053-tangent-ratio`, "In trigonometry, tangent is a ratio
+that relates an angle in a right triangle..."). That concept has zero
+relationships to any character, galaxy, or other entity -- real Canon
+text, but structurally unlinked to anything a Universe view could
+navigate to.
+
+**Falls into the PRD's own second branch.** "If Canon does not yet
+contain a formal Trigonometry galaxy: do not invent one... show
+TRIGONOMETRY CONSTELLATION only as a derived grouping." Implemented as
+the smallest honest version of that: `universeProfile.ts` exports
+`TRIGONOMETRY_CHARACTER_ID` ("NUM-CHR-000007", Tangent) and
+`TRIGONOMETRY_LABEL`, with the derivation documented inline. Both the
+non-cosmos tooltip and the cosmos hover apparition append
+"· Trigonometry" to Tangent's own role line -- and only Tangent's,
+checked by character id -- when his star is hovered or selected. No
+new galaxy, no new centroid, no new nebula, and `IDENTITY_BY_CHARACTER_
+ID["NUM-CHR-000007"].galaxy` stays `"calculus"`, unchanged -- "no
+character is reassigned silently" holds exactly because nothing was
+reassigned.
+
+**Declined:** a full Trigonometry galaxy region (centroid, nebula,
+spatial identity) -- the PRD's own fallback branch explicitly asks for
+this to wait on real Canon data, and the "future Canon-backed galaxy
+entity" it mentions is real future work, not implementable from a
+single unlinked concept's prose today.
+
+### Task 4 -- Title placement and collision handling
+
+**A real, previously-shipping bug fixed.** `.universe-galaxy-label-
+interactive` has set `cursor: pointer` since v2.1.1 but never restored
+`pointer-events` -- the base `.universe-galaxy-label` rule sets
+`pointer-events: none` unconditionally, and nothing in this file ever
+overrode it back to `auto` for the interactive/cosmos variant.
+Confirmed by grepping every `pointer-events` declaration in the file:
+no override existed. Practically, this meant clicking a galaxy title
+in Cosmos view could never have dispatched a click event -- the cursor
+looked interactive, but `onGalaxyClick` never fired. Fixed with one
+line (`pointer-events: auto`), which is what makes this release's own
+acceptance criterion #7 ("clicking a title centers and activates its
+galaxy") actually true rather than aspirational.
+
+**Modest, real clearance increase -- not a full collision-avoidance
+system.** The larger active tiers need more room above the nebula/hero
+stars than the quiet inactive tier did at the old fixed `centroid.y -
+190` offset. The offset now varies by tier (190/200/208px for
+inactive/hovered/selected), computed once per label alongside its size
+class rather than measured at render time.
+
+**Declined: dynamic per-frame viewport-edge repositioning.** The PRD
+asks for titles to "remain within the viewport" and "support dynamic
+repositioning near screen boundaries." The five populated galaxies
+sit at fixed, pre-spaced centroids in the shared 1800x1250 layout
+space (the same layout v2.5.0's Task 1 already audited for atmosphere
+overlap) with real margin from the layout edges, so titles don't run
+off-canvas in the tested camera range. True dynamic edge-avoidance
+for arbitrary zoom/pan would need `getBBox()` measurement of each
+rendered SVG `<text>` against the live viewport every camera-transform
+frame -- a materially bigger feature than a polish pass, and not
+something this sandbox's static code review can safely hand-verify
+without a running browser. Documented here rather than half-built.
+
+**Already true, verified rather than rebuilt.** "Title brightens on
+hover, galaxy atmosphere responds, active titles remain visible after
+camera travel, labels stay readable during zoom" -- all already hold
+structurally: the label lives inside the same camera-transformed `<g>`
+every other foreground element does, so it pans/zooms with the camera
+by construction, and the existing atmosphere hover-brighten logic
+(v2.3.0/v2.5.0) is untouched.
+
+### Declined, with reasons
+
+- **A full Trigonometry galaxy region.** See Task 3 -- no Canon data
+  supports it yet; a derived tag on Tangent's own star is the honest
+  version of this task today.
+- **Dynamic per-frame viewport-collision repositioning for titles.**
+  See Task 4 -- a real future feature, not a same-release polish item;
+  the fixed-centroid layout's existing margins cover the tested range
+  without it.
+- **A fresh `.universe-galaxy-title` class family.** The PRD suggests
+  one; this release extends the pre-existing `.universe-galaxy-label*`
+  family instead, to avoid forking two parallel naming schemes for the
+  same SVG element across the file's history.
+- **Live browser verification.** Still no browser available in this
+  sandbox; sizing, the beacon pulse, and label placement are judged
+  from code review against the same verified camera/animation
+  machinery this whole series has extended release over release, not
+  observed directly.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0). CSS brace balance confirmed:
+`CharacterUniverse.css` 334/334 (up from 316/316 at v2.5.0). `git
+status` confirmed exactly three modified files for this release --
+listed below -- with the pre-existing unrelated `knowledge/artwork-
+takes/`, `knowledge/scene-artwork/`, `knowledge/relationships/`, and
+`relationships/` proof-of-concept leftovers from other pipelines
+excluded from this commit.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`

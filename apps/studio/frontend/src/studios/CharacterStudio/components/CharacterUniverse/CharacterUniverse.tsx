@@ -11,6 +11,10 @@ import {
   GALAXY_ACCENTS,
   GALAXY_CENTROIDS,
   GALAXY_LABELS,
+  GALAXY_SUBTITLES,
+  GALAXY_TITLES,
+  TRIGONOMETRY_CHARACTER_ID,
+  TRIGONOMETRY_LABEL,
   activeGalaxies,
   buildUniverseStars,
   classifyRelationshipDynamic,
@@ -1197,25 +1201,57 @@ export default function CharacterUniverse({
           {showLabels &&
             galaxies.map((galaxy, index) => {
               const centroid = GALAXY_CENTROIDS[galaxy];
+              // v2.5.1 -- Task 1/2/4 "Constellation Identity Emphasis".
+              // Three size/color tiers instead of one flat label:
+              // inactive (quiet, still legible), hovered, and selected
+              // (`focusedGalaxy`, set via click/galaxy-travel) -- the
+              // PRD's own 18-24 / 24-30 / 32-42px hierarchy, all driven
+              // by CSS classes rather than inline styles so the sizing
+              // lives in one place (CharacterUniverse.css) alongside
+              // every other visual tier this component already has.
+              const isSelectedGalaxy = focusedGalaxy === galaxy;
+              const isHoveredGalaxy =
+                isCosmos && !isSelectedGalaxy && hoveredStar !== null && hoveredStar.galaxy === galaxy;
+              const isActiveGalaxy = isSelectedGalaxy || isHoveredGalaxy;
+              // Larger active text needs more clearance above the
+              // nebula/hero stars than the quiet inactive tier -- a
+              // real, modest offset increase (not a full dynamic
+              // viewport-collision system; see docs "Declined").
+              const labelY = centroid.y - (isSelectedGalaxy ? 208 : isHoveredGalaxy ? 200 : 190);
+              const subtitle = isActiveGalaxy ? GALAXY_SUBTITLES[galaxy] : undefined;
               return (
-                <text
-                  key={galaxy}
-                  className={[
-                    "universe-galaxy-label",
-                    isCosmos ? "universe-galaxy-label-interactive" : "",
-                    isCosmos ? "universe-galaxy-label-emerge" : "",
-                    focusedGalaxy === galaxy ? "universe-galaxy-label-focused" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  x={centroid.x}
-                  y={centroid.y - 190}
-                  textAnchor="middle"
-                  style={isCosmos ? { animationDelay: `${0.7 + index * 0.1 + 0.1}s` } : undefined}
-                  onClick={isCosmos && onGalaxyClick ? () => onGalaxyClick(galaxy) : undefined}
-                >
-                  {GALAXY_LABELS[galaxy]}
-                </text>
+                <g key={galaxy}>
+                  <text
+                    className={[
+                      "universe-galaxy-label",
+                      isCosmos ? "universe-galaxy-label-interactive" : "",
+                      isCosmos ? "universe-galaxy-label-emerge" : "",
+                      isSelectedGalaxy ? "universe-galaxy-label-selected" : "",
+                      isHoveredGalaxy ? "universe-galaxy-label-hovered" : "",
+                      isActiveGalaxy ? "universe-galaxy-label-active" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    x={centroid.x}
+                    y={labelY}
+                    textAnchor="middle"
+                    style={isCosmos ? { animationDelay: `${0.7 + index * 0.1 + 0.1}s` } : undefined}
+                    onClick={isCosmos && onGalaxyClick ? () => onGalaxyClick(galaxy) : undefined}
+                    aria-label={GALAXY_LABELS[galaxy]}
+                  >
+                    {GALAXY_TITLES[galaxy]}
+                  </text>
+                  {subtitle ? (
+                    <text
+                      className="universe-galaxy-label-subtitle"
+                      x={centroid.x}
+                      y={labelY + 24}
+                      textAnchor="middle"
+                    >
+                      {subtitle}
+                    </text>
+                  ) : null}
+                </g>
               );
             })}
 
@@ -1561,6 +1597,9 @@ export default function CharacterUniverse({
           <p className="universe-tooltip-name">{hoveredStar.character.name}</p>
           <p className="universe-tooltip-meta">
             {hoveredStar.symbol} · {GALAXY_LABELS[hoveredStar.galaxy]}
+            {hoveredStar.character.id === TRIGONOMETRY_CHARACTER_ID
+              ? ` · ${TRIGONOMETRY_LABEL}`
+              : ""}
           </p>
           <p className="universe-tooltip-meta">
             {hoveredStar.readinessRatio > 0
@@ -1656,6 +1695,9 @@ export default function CharacterUniverse({
           <p className="universe-apparition-name">{apparitionStar.character.name}</p>
           <p className="universe-apparition-role">
             {apparitionStar.symbol} · {apparitionStar.role}
+            {apparitionStar.character.id === TRIGONOMETRY_CHARACTER_ID ? (
+              <span className="universe-apparition-trig-tag"> · {TRIGONOMETRY_LABEL}</span>
+            ) : null}
           </p>
           {apparitionQuote ? (
             <p className="universe-apparition-quote">&ldquo;{apparitionQuote}&rdquo;</p>
