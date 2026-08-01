@@ -1,0 +1,152 @@
+/* v1.27.0 -- "Character Library Premium Experience". Replaces
+ * .character-casting-card's small square avatar + two-badge footer
+ * with an artwork-first card: a tall (4:5) portrait viewport that
+ * dominates the card, a readiness ring in its corner, and a richer
+ * footer (role, Book, real "N/M ready" badge). Hover is a soft
+ * 180ms lift + accent glow -- quicker and quieter than the old
+ * "breathing" animation, closer to what a premium creative tool's
+ * hover state actually feels like. */
+.character-library-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 180ms var(--numeria-ease-standard),
+    box-shadow 180ms var(--numeria-ease-standard),
+    border-color 180ms var(--numeria-ease-standard);
+}
+
+.character-library-card:hover {
+  border-color: var(--character-accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--character-accent) 35%, transparent),
+    var(--numeria-shadow-hero);
+  transform: translateY(-4px);
+}
+
+.character-library-card.selected {
+  border-color: var(--numeria-border-strong);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--character-accent) 45%, transparent),
+    var(--numeria-shadow-hero);
+  transform: translateY(-2px);
+}
+
+.character-library-card.selected::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--character-accent);
+  box-shadow: 0 0 0 2px var(--numeria-surface);
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-library-card,
+  .character-library-card:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Portrait viewport -- 4:5, taller than the old 1:1 square, so a
+ * real published image (or the gem placeholder) reads as the card's
+ * primary subject rather than an icon above a text block. */
+.character-library-card-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 35% 22%,
+      color-mix(in srgb, var(--character-accent) 78%, white),
+      color-mix(in srgb, var(--character-accent) 92%, black 10%) 78%
+    );
+  color: var(--numeria-text-inverse);
+}
+
+.character-library-card-portrait-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.character-library-card-ring {
+  position: absolute;
+  top: var(--numeria-space-2);
+  right: var(--numeria-space-2);
+  z-index: 2;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+
+.character-library-card-ring-label {
+  color: var(--numeria-text-inverse);
+  font-size: 9px;
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.character-library-card-pending {
+  position: absolute;
+  left: var(--numeria-space-2);
+  right: var(--numeria-space-2);
+  bottom: var(--numeria-space-2);
+  z-index: 2;
+  padding: var(--numeria-space-1) var(--numeria-space-2);
+  border-radius: var(--numeria-radius-sm);
+  background: color-mix(in srgb, black 45%, transparent);
+  color: var(--numeria-text-inverse);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  text-align: center;
+  backdrop-filter: blur(2px);
+}
+
+.character-library-card-body {
+  display: grid;
+  gap: var(--numeria-space-1);
+  padding:
+    var(--numeria-space-3)
+    var(--numeria-space-4)
+    var(--numeria-space-4);
+}
+
+.character-library-card-role {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.character-library-card-name {
+  overflow: hidden;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+  font-weight: var(--numeria-font-weight-heavy);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-library-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-1);
+}

@@ -40,6 +40,17 @@
   color: var(--numeria-text-muted);
 }
 
+/* v1.27.0 -- "Character Library Premium Experience": the real
+ * Heroes/Ready/In Progress/Draft summary line under the header
+ * subtitle -- counts come from `libraryCounts` (real readiness
+ * buckets across the whole roster), never fabricated or rounded. */
+.character-library-summary {
+  margin: var(--numeria-space-1) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
 .character-studio-eyebrow {
   color: var(--numeria-canon-blue) !important;
   font-size: var(--numeria-font-size-xs);
@@ -53,140 +64,6 @@
   gap: var(--numeria-space-4);
 }
 
-/* v0.58 -- "Imagine cards... hover animations... large portraits...
- * this page should be exciting." A vertical card, not a row: a
- * portrait panel on top (the accent-gradient treatment, at card
- * scale), name + role/progress badges below. Hover lifts with a
- * tiny scale and picks up the character's own accent as its border
- * -- consistent with the "character color" system elsewhere, not a
- * generic gray hover.
- *
- * v0.59 -- "enormous empty portrait areas": the panel was 4:5 (tall)
- * around a single 40px silhouette icon, mostly empty gradient. Now
- * 1:1 and holding the new GeometricAvatar (a faceted silver gem,
- * bigger and more detailed than a flat icon so it earns more of the
- * panel) -- still a placeholder, but a less empty-feeling one, and
- * still square enough that real portrait artwork will drop in later
- * without a relayout.
- */
-.character-casting-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--numeria-border);
-  border-radius: var(--numeria-radius-lg);
-  background: var(--numeria-surface);
-  box-shadow: var(--numeria-shadow-small);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    transform var(--numeria-transition-fast) var(--numeria-ease-standard),
-    box-shadow var(--numeria-transition-fast),
-    border-color var(--numeria-transition-fast);
-}
-
-.character-casting-card:hover {
-  border-color: var(--character-accent);
-  box-shadow: var(--numeria-shadow-hero);
-  animation: character-casting-breathe 2.4s ease-in-out infinite;
-}
-
-/* v0.60 -- "Character cards breathe slightly on hover": a lift plus
- * a slow, tiny scale oscillation, distinct from the flatter one-time
- * lift every other Card gets (Card.css). Small enough amplitude
- * (1.012 -> 1.02) that it reads as "alive," not distracting. */
-@keyframes character-casting-breathe {
-  0%,
-  100% {
-    transform: translateY(-3px) scale(1.012);
-  }
-
-  50% {
-    transform: translateY(-3px) scale(1.02);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .character-casting-card:hover {
-    animation: none;
-    transform: translateY(-3px) scale(1.012);
-  }
-}
-
-/* v0.60.1 -- "the selection outline remains visibly blue... that
- * border should use the selected character's accent or a neutral
- * silver border with a tiny accent marker." A full accent-colored
- * border + glow made the grid itself feel like it was picking a
- * color, not just marking a selection -- the opposite of "the
- * application stays neutral, the hero changes." Selected cards now
- * get the same neutral-but-firmer treatment as everything else
- * (`--numeria-border-strong`), plus one small accent-colored dot --
- * the same "whisper, not a block of color" move already used for
- * the nav's active indicator (v0.56). */
-/* v1.26.0 -- "Library card polish" (section 21.2): a real accent
- * glow ring plus a small elevation lift on the selected card, on top
- * of the existing neutral-but-firmer border and accent selection dot
- * (v0.60.1's "whisper, not a block of color" reasoning still holds --
- * this is a soft ring, not a filled accent background). */
-.character-casting-card.selected {
-  border-color: var(--numeria-border-strong);
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--character-accent) 45%, transparent),
-    var(--numeria-shadow-hero);
-  transform: translateY(-2px);
-}
-
-.character-casting-card.selected::after {
-  content: "";
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--character-accent);
-  box-shadow: 0 0 0 2px var(--numeria-surface);
-}
-
-.character-casting-portrait {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1 / 1;
-  background:
-    radial-gradient(
-      circle at 35% 25%,
-      color-mix(in srgb, var(--character-accent) 82%, white),
-      var(--character-accent) 70%
-    );
-  color: var(--numeria-text-inverse);
-}
-
-.character-casting-body {
-  display: grid;
-  gap: var(--numeria-space-2);
-  padding:
-    var(--numeria-space-3)
-    var(--numeria-space-4)
-    var(--numeria-space-4);
-}
-
-.character-casting-body strong {
-  overflow: hidden;
-  color: var(--numeria-text-primary);
-  font-size: var(--numeria-font-size-md);
-  font-weight: var(--numeria-font-weight-heavy);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.character-casting-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--numeria-space-2);
-}
 
 .character-studio-canvas {
   display: grid;

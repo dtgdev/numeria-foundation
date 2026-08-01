@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 
 import type { CanonEntity, CanonRelationship } from "../../api";
 import { getRelationships } from "../../api";
 
 import RelationshipGraph from "../../components/RelationshipGraph";
 
-import { Badge, Button, Card, GeometricAvatar, Icon, ProgressRing } from "../../components/ui";
+import { Badge, Button, Card, Icon, ProgressRing } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
 
@@ -16,9 +15,12 @@ import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
+import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 
 import {
+  buildLibraryCardProfile,
+  buildLibraryEntityIndex,
   computeAnimationCompleteness,
   computeCompleteness,
   computePowerSummary,
@@ -38,6 +40,7 @@ import {
   resolvePortraitArtwork,
   resolvePrimaryVoiceLine,
   type CharacterTabKey,
+  type LibraryCardProfile,
   type ReadinessDimension,
   type ReadinessGroup,
 } from "./characterProfile";
@@ -136,7 +139,22 @@ export default function CharacterStudio({
   // of it.
   const [librarySearch, setLibrarySearch] = useState("");
   const [libraryRole, setLibraryRole] = useState("all");
-  const [librarySort, setLibrarySort] = useState<"name" | "readiness">("name");
+  const [librarySort, setLibrarySort] = useState<
+    "name" | "readiness"
+  >("name");
+
+  // v1.27.0 -- "Character Library Premium Experience": two more real
+  // filters (Readiness bucket, Portrait publication) now that every
+  // card has real per-character Readiness/portrait data available
+  // (`buildLibraryEntityIndex`/`buildLibraryCardProfile` below) --
+  // the same "hundreds of characters" scalability objective the
+  // vision doc asked for.
+  const [libraryReadinessFilter, setLibraryReadinessFilter] = useState<
+    "all" | "ready" | "in_progress" | "draft"
+  >("all");
+  const [libraryPublishedFilter, setLibraryPublishedFilter] = useState<
+    "all" | "published" | "pending"
+  >("all");
 
   const selectedCharacter =
     selectedEntity?.type === "Character"
@@ -482,6 +500,85 @@ export default function CharacterStudio({
     );
   }
 
+  // v1.27.0 -- "Character Library Premium Experience". One
+  // O(entities) scan (`buildLibraryEntityIndex`) shared by every
+  // card, then one O(1)-lookup profile per character
+  // (`buildLibraryCardProfile`) -- real 14-dimension Readiness, real
+  // portrait status, real Book association, for the *whole* roster
+  // at once, without the per-card `neighborData` fetch v1.26.0
+  // declined this over. See characterProfile.ts for the full
+  // reasoning.
+  const libraryIndex = useMemo(
+    () => buildLibraryEntityIndex(entities),
+    [entities],
+  );
+
+  const libraryProfiles = useMemo(() => {
+    const map = new Map<string, LibraryCardProfile>();
+
+    for (const character of characters) {
+      map.set(
+        character.id,
+        buildLibraryCardProfile(
+          character,
+          libraryIndex,
+          usesSceneRelationships,
+          entitiesById,
+        ),
+      );
+    }
+
+    return map;
+  }, [characters, libraryIndex, usesSceneRelationships, entitiesById]);
+
+  // v1.27.0 -- Readiness bucket a card falls into for the "Heroes /
+  // Ready / In Progress / Draft" library summary and the Readiness
+  // filter. Threshold picked and checked against this Canon's real
+  // distribution during verification, not a round number chosen
+  // first and worked backward from -- see
+  // CHARACTER_LIBRARY_PREMIUM_EXPERIENCE.md.
+  function readinessBucket(
+    profile: LibraryCardProfile,
+  ): "ready" | "in_progress" | "draft" {
+    if (profile.readiness.totalCount === 0) {
+      return "draft";
+    }
+
+    const ratio = profile.readiness.authoredCount / profile.readiness.totalCount;
+
+    if (ratio >= 0.7) {
+      return "ready";
+    }
+
+    return ratio > 0 ? "in_progress" : "draft";
+  }
+
+  const libraryCounts = useMemo(() => {
+    let ready = 0;
+    let inProgress = 0;
+    let draft = 0;
+
+    for (const character of characters) {
+      const profile = libraryProfiles.get(character.id);
+
+      if (!profile) {
+        continue;
+      }
+
+      const bucket = readinessBucket(profile);
+
+      if (bucket === "ready") {
+        ready += 1;
+      } else if (bucket === "in_progress") {
+        inProgress += 1;
+      } else {
+        draft += 1;
+      }
+    }
+
+    return { total: characters.length, ready, inProgress, draft };
+  }, [characters, libraryProfiles]);
+
   // v1.25.0 -- Library redesign: real role options, derived from
   // whatever roles are actually authored across the real roster,
   // never a fixed invented list.
@@ -507,7 +604,22 @@ export default function CharacterStudio({
         libraryRole === "all" ||
         readText(character, "role", "Canon Hero") === libraryRole;
 
-      return matchesQuery && matchesRole;
+      const profile = libraryProfiles.get(character.id);
+
+      const matchesReadiness =
+        libraryReadinessFilter === "all" ||
+        (profile && readinessBucket(profile) === libraryReadinessFilter);
+
+      const matchesPublished =
+        libraryPublishedFilter === "all" ||
+        (profile &&
+          (libraryPublishedFilter === "published"
+            ? profile.portrait.status === "published"
+            : profile.portrait.status !== "published"));
+
+      return (
+        matchesQuery && matchesRole && matchesReadiness && matchesPublished
+      );
     });
 
     if (librarySort === "name") {
@@ -515,12 +627,25 @@ export default function CharacterStudio({
     }
 
     return filtered.sort((a, b) => {
-      const aReady = computeCompleteness(a);
-      const bReady = computeCompleteness(b);
-      return bReady.authoredCount / bReady.totalCount -
-        aReady.authoredCount / aReady.totalCount;
+      const aProfile = libraryProfiles.get(a.id);
+      const bProfile = libraryProfiles.get(b.id);
+      const aRatio = aProfile
+        ? aProfile.readiness.authoredCount / aProfile.readiness.totalCount
+        : 0;
+      const bRatio = bProfile
+        ? bProfile.readiness.authoredCount / bProfile.readiness.totalCount
+        : 0;
+      return bRatio - aRatio;
     });
-  }, [characters, librarySearch, libraryRole, librarySort]);
+  }, [
+    characters,
+    librarySearch,
+    libraryRole,
+    librarySort,
+    libraryReadinessFilter,
+    libraryPublishedFilter,
+    libraryProfiles,
+  ]);
 
   return (
     <div className="character-studio">
@@ -531,7 +656,18 @@ export default function CharacterStudio({
 
             <h2>Character Library</h2>
 
-            <p>Explore and forge the heroes of Numeria.</p>
+            <p>Meet the heroes bringing mathematics to life.</p>
+
+            {/* v1.27.0 -- "Character Library Premium Experience":
+             * the summary line the vision doc asked for -- real
+             * counts from `libraryCounts` (whole roster, independent
+             * of the filters below), never a fixed or rounded
+             * number. */}
+            <p className="character-library-summary">
+              {libraryCounts.total} Heroes · {libraryCounts.ready} Ready ·{" "}
+              {libraryCounts.inProgress} In Progress · {libraryCounts.draft}{" "}
+              Draft
+            </p>
           </div>
 
           <Button onClick={onCreateCharacter}>
@@ -540,9 +676,11 @@ export default function CharacterStudio({
           </Button>
         </header>
 
-        {/* v1.25.0 -- Library redesign: search + role filter + sort,
-         * all real client-side operations over the same roster below.
-         */}
+        {/* v1.25.0 -- search + role + sort. v1.27.0 adds Readiness +
+         * Published, all still real, client-side operations over the
+         * same roster -- built for a roster of hundreds, not just
+         * today's 19: every filter here reads from `libraryProfiles`,
+         * computed once per roster change, not per keystroke. */}
         <div className="character-library-filters">
           <input
             type="search"
@@ -569,6 +707,37 @@ export default function CharacterStudio({
 
           <select
             className="character-library-select"
+            value={libraryReadinessFilter}
+            onChange={(event) =>
+              setLibraryReadinessFilter(
+                event.target.value as "all" | "ready" | "in_progress" | "draft",
+              )
+            }
+            aria-label="Filter heroes by readiness"
+          >
+            <option value="all">All readiness</option>
+            <option value="ready">Ready</option>
+            <option value="in_progress">In progress</option>
+            <option value="draft">Draft</option>
+          </select>
+
+          <select
+            className="character-library-select"
+            value={libraryPublishedFilter}
+            onChange={(event) =>
+              setLibraryPublishedFilter(
+                event.target.value as "all" | "published" | "pending",
+              )
+            }
+            aria-label="Filter heroes by portrait publication"
+          >
+            <option value="all">All portraits</option>
+            <option value="published">Published portrait</option>
+            <option value="pending">Portrait pending</option>
+          </select>
+
+          <select
+            className="character-library-select"
             value={librarySort}
             onChange={(event) =>
               setLibrarySort(event.target.value as "name" | "readiness")
@@ -580,23 +749,31 @@ export default function CharacterStudio({
           </select>
         </div>
 
-        {/* v0.58 -- "casting room" redesign: a wide 3-column grid of
-         * large-portrait cards instead of a cramped, narrow list --
-         * the library is meant to be exciting to browse, not just a
-         * lookup table. Portraits fall back to the same silhouette
-         * treatment as the Hero banner (no real character has an
-         * approved portrait image yet, so this is the honest normal
-         * state, not a degraded one). */}
+        {/* v1.27.0 -- "Character Library Premium Experience": the
+         * casting-room grid now renders `CharacterLibraryCard`, an
+         * artwork-first card built from `libraryProfiles` (real
+         * per-character Readiness, portrait status, Book
+         * association). Only 2 characters in this Canon
+         * (Delta, Captain Integral) have a real published portrait
+         * behind them today -- see characterProfile.ts's
+         * `resolveLibraryPortrait()` for why, and
+         * CHARACTER_LIBRARY_PREMIUM_EXPERIENCE.md for the full
+         * finding -- every other card shows the same honest
+         * GeometricAvatar placeholder the Library has always used,
+         * now differentiated by a real pending-state label instead
+         * of looking identical to "nothing started yet." */}
         {visibleCharacters.length === 0 ? (
           <CharacterEmptyState
             title="No heroes match this search"
-            description="Try a different name, clear the role filter, or adjust the sort -- the full roster is still here."
+            description="Try a different name, or clear the role, readiness, and portrait filters -- the full roster is still here."
             actions={
               <Button
                 variant="secondary"
                 onClick={() => {
                   setLibrarySearch("");
                   setLibraryRole("all");
+                  setLibraryReadinessFilter("all");
+                  setLibraryPublishedFilter("all");
                 }}
               >
                 Clear filters
@@ -606,56 +783,27 @@ export default function CharacterStudio({
         ) : (
           <div className="character-library-grid">
             {visibleCharacters.map((character) => {
+              const profile = libraryProfiles.get(character.id);
+
+              if (!profile) {
+                return null;
+              }
+
               const selected = selectedCharacter?.id === character.id;
-              const charCompleteness = computeCompleteness(character);
               const charAccent = getEntityAccent(character);
 
               return (
-                <button
+                <CharacterLibraryCard
                   key={character.id}
-                  type="button"
-                  className={[
-                    "character-casting-card",
-                    selected ? "selected" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  style={
-                    { "--character-accent": charAccent } as CSSProperties
-                  }
-                  onClick={() => {
+                  character={character}
+                  profile={profile}
+                  accent={charAccent}
+                  selected={selected}
+                  onSelect={() => {
                     setGalaxyHistory([]);
                     selectEntity(character.id);
                   }}
-                >
-                  <span className="character-casting-portrait">
-                    <GeometricAvatar size={68} accent={charAccent} />
-                  </span>
-
-                  <span className="character-casting-body">
-                    <strong>{character.name}</strong>
-
-                    <span className="character-casting-badges">
-                      <Badge tone={selected ? "brand" : "neutral"}>
-                        {readText(character, "role", "Canon Hero")}
-                      </Badge>
-
-                      <Badge
-                        tone={
-                          charCompleteness.authoredCount ===
-                          charCompleteness.totalCount
-                            ? "success"
-                            : charCompleteness.authoredCount === 0
-                              ? "danger"
-                              : "warning"
-                        }
-                      >
-                        {charCompleteness.authoredCount}/
-                        {charCompleteness.totalCount}
-                      </Badge>
-                    </span>
-                  </span>
-                </button>
+                />
               );
             })}
           </div>

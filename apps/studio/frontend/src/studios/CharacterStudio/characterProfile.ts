@@ -1,6 +1,7 @@
 import type { CanonEntity, CanonRelationship } from "../../api";
 
 import { NARRATIVE_BEATS } from "../StoryStudio/storyProfile";
+import { mediaUrl } from "../../api/media";
 
 /** Pure, side-effect-free helpers computing a Character's "liveness"
  * signals -- completeness, power summary, story/lesson participation,
@@ -1150,4 +1151,274 @@ export function getCharacterIntelligence(
   }
 
   return insights;
+}
+
+
+/** v1.27.0 -- "Character Library Premium Experience". Reads a plain
+ * downward entity pointer (e.g. an Artwork or VoiceLine's own
+ * `character: {id: ...}` field) the same defensive way the rest of
+ * this file reads every other Canon field -- missing block, or a
+ * block missing `id`, both degrade to `null` rather than throwing. */
+function readPointerId(entity: CanonEntity, key: string): string | null {
+  const pointer = entity.data[key];
+  const id =
+    pointer && typeof pointer === "object"
+      ? (pointer as { id?: unknown }).id
+      : undefined;
+
+  return typeof id === "string" && id ? id : null;
+}
+
+export interface LibraryEntityIndex {
+  artworksByCharacterId: Map<string, CharacterArtworkSummary[]>;
+  voiceLinesByCharacterId: Map<string, CharacterVoiceLineSummary[]>;
+  scenesByCharacterId: Map<string, CanonEntity[]>;
+  publishedTakeArtworkIds: Set<string>;
+}
+
+/** v1.27.0 -- "Character Library Premium Experience". The Library
+ * grid needs real Readiness, Book association, and portrait status
+ * for every card at once, not just the selected character -- but
+ * `neighborData` (the per-character 1-hop relationship fetch every
+ * other per-character resolver above depends on) is only ever loaded
+ * for the *selected* character, and re-fetching it 19+ times to
+ * render a grid was exactly what v1.26.0 declined per-card status
+ * over (see CINEMATIC_HERO_EXPERIENCE.md).
+ *
+ * The way out: three of the four relationships the grid actually
+ * needs are never a formal graph edge in the first place -- they're
+ * a plain pointer already sitting on the target entity's own data,
+ * discoverable by scanning the full Canon `entities` list `useStudio()`
+ * already loads once for the whole app (the same "resolve by
+ * scanning, no denormalized pointer needed" convention
+ * `getCharacterVoiceTakeSummary()` above already established for
+ * VoiceTake -> VoiceLine):
+ *
+ * - Artwork carries `character: {id}` directly (confirmed against
+ *   every real Artwork record in this Canon).
+ * - VoiceLine carries `character: {id}` directly, same shape.
+ * - Scene carries a plain `participants: [characterId, ...]` array
+ *   (not a relationship edge at all) -- even simpler than the other
+ *   two, no pointer-object unwrap needed.
+ *
+ * This builds all three lookups in one O(entities) pass, so the
+ * whole Library grid (19 characters today; built to stay a single
+ * pass regardless of roster size, per the "scalability" objective)
+ * costs one scan, not one fetch per card. `bonds` and
+ * `animationCompleteness` need no index at all -- both already read
+ * straight off the character's own entity (`getCharacterBonds`,
+ * `computeAnimationCompleteness`), same as they do for the selected
+ * character today. */
+export function buildLibraryEntityIndex(
+  entities: CanonEntity[],
+): LibraryEntityIndex {
+  const artworksByCharacterId = new Map<string, CharacterArtworkSummary[]>();
+  const voiceLinesByCharacterId = new Map<
+    string,
+    CharacterVoiceLineSummary[]
+  >();
+  const scenesByCharacterId = new Map<string, CanonEntity[]>();
+  const publishedTakeArtworkIds = new Set<string>();
+
+  for (const entity of entities) {
+    if (entity.type === "Artwork") {
+      const characterId = readPointerId(entity, "character");
+
+      if (characterId) {
+        const list = artworksByCharacterId.get(characterId) ?? [];
+        list.push({
+          entity,
+          category: readText(entity, "category", ""),
+          approvalStatus: readText(entity, "approval_status", "draft"),
+          portraitSlot: Boolean(entity.data.portrait_slot),
+          sourcePrompt: readText(entity, "source_prompt", ""),
+          imagePath: readText(entity, "image_path", ""),
+        });
+        artworksByCharacterId.set(characterId, list);
+      }
+    } else if (entity.type === "VoiceLine") {
+      const characterId = readPointerId(entity, "character");
+
+      if (characterId) {
+        const list = voiceLinesByCharacterId.get(characterId) ?? [];
+        list.push({
+          entity,
+          approvalStatus: readText(entity, "approval_status", "draft"),
+          lineSlot: Boolean(entity.data.line_slot),
+          script: readText(entity, "script", ""),
+          fallbackText: readText(entity, "fallback_text", ""),
+          audioPath: readText(entity, "audio_path", ""),
+        });
+        voiceLinesByCharacterId.set(characterId, list);
+      }
+    } else if (entity.type === "Scene") {
+      const participants = Array.isArray(entity.data.participants)
+        ? entity.data.participants
+        : [];
+
+      for (const participantId of participants) {
+        if (typeof participantId !== "string" || !participantId) {
+          continue;
+        }
+
+        const list = scenesByCharacterId.get(participantId) ?? [];
+        list.push(entity);
+        scenesByCharacterId.set(participantId, list);
+      }
+    } else if (entity.type === "ArtworkTake" && entity.data.published) {
+      const artworkId = readPointerId(entity, "artwork");
+
+      if (artworkId) {
+        publishedTakeArtworkIds.add(artworkId);
+      }
+    }
+  }
+
+  for (const list of artworksByCharacterId.values()) {
+    list.sort((a, b) => a.entity.id.localeCompare(b.entity.id));
+  }
+
+  for (const list of voiceLinesByCharacterId.values()) {
+    list.sort((a, b) => a.entity.id.localeCompare(b.entity.id));
+  }
+
+  for (const list of scenesByCharacterId.values()) {
+    list.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  return {
+    artworksByCharacterId,
+    voiceLinesByCharacterId,
+    scenesByCharacterId,
+    publishedTakeArtworkIds,
+  };
+}
+
+export type LibraryPortraitStatus =
+  | "published"
+  | "approved_pending_render"
+  | "in_progress"
+  | "missing";
+
+export interface LibraryPortrait {
+  status: LibraryPortraitStatus;
+  imageUrl: string | null;
+  artworkId: string | null;
+}
+
+/** v1.27.0 -- "Character Library Premium Experience". Whether this
+ * character's Library card can show a real portrait image today --
+ * a distinct, stricter question than `resolvePortraitArtwork()`'s
+ * "which Artwork record is the designated portrait," because a real
+ * gap exists in this Canon between the two: 18 of 19 characters have
+ * an `approval_status: approved` + `portrait_slot: true` Artwork
+ * record, but the backend's `_resolve_artwork()` (media_service.py)
+ * only serves real pixels for a record with either a linked
+ * `published: true` ArtworkTake or a non-empty `image_path` -- and as
+ * of this release, only 2 of those 18 records (Delta, Captain
+ * Integral) have either. The other 16 are real, honest governance
+ * approvals with no rendered art behind them yet -- `mediaUrl()`
+ * would 404 for them today, so this never returns "published" unless
+ * a real, on-disk-backed take actually exists (`publishedTakeArtworkIds`,
+ * built from a real scan of ArtworkTake records, never fabricated).
+ * `approved_pending_render` is the honest distinct state for exactly
+ * this gap -- "the record says yes, the pixels don't exist yet" --
+ * so the card can say something true instead of quietly reusing the
+ * generic crystal placeholder for both "nothing started" and
+ * "approved, waiting on generation." */
+export function resolveLibraryPortrait(
+  artworks: CharacterArtworkSummary[],
+  publishedTakeArtworkIds: Set<string>,
+): LibraryPortrait {
+  const portraitArtwork = resolvePortraitArtwork(artworks);
+
+  if (portraitArtwork) {
+    if (publishedTakeArtworkIds.has(portraitArtwork.entity.id)) {
+      return {
+        status: "published",
+        imageUrl: mediaUrl("artwork", portraitArtwork.entity.id),
+        artworkId: portraitArtwork.entity.id,
+      };
+    }
+
+    return {
+      status: "approved_pending_render",
+      imageUrl: null,
+      artworkId: portraitArtwork.entity.id,
+    };
+  }
+
+  return {
+    status: artworks.length > 0 ? "in_progress" : "missing",
+    imageUrl: null,
+    artworkId: null,
+  };
+}
+
+export interface LibraryCardProfile {
+  readiness: ReadinessResult;
+  portrait: LibraryPortrait;
+  primaryBook: PrimaryBook | null;
+  storyCount: number;
+}
+
+/** v1.27.0 -- "Character Library Premium Experience". The single
+ * per-card assembly point: real 14-dimension Readiness, real
+ * portrait status, real Book association, and a real story count,
+ * for one character, using only `LibraryEntityIndex` lookups (O(1)
+ * each) plus the same pure entity-field reads the selected-character
+ * path already uses for `bonds`/`voiceProfile`/`animationCompleteness`
+ * -- no `neighborData`, no per-card fetch. Called once per visible
+ * roster row inside a `useMemo`, so re-renders don't re-scan. */
+export function buildLibraryCardProfile(
+  character: CanonEntity,
+  index: LibraryEntityIndex,
+  usesSceneRelationships: CanonRelationship[],
+  entitiesById: Map<string, CanonEntity>,
+): LibraryCardProfile {
+  const bonds = getCharacterBonds(character)
+    .map((bond) => ({
+      ...bond,
+      character: entitiesById.get(bond.characterId) ?? null,
+    }))
+    .filter(
+      (bond): bond is typeof bond & { character: CanonEntity } =>
+        bond.character !== null,
+    );
+
+  const storyAppearances = index.scenesByCharacterId.get(character.id) ?? [];
+  const lessonAppearances = getLessonAppearances(
+    storyAppearances,
+    usesSceneRelationships,
+    entitiesById,
+  );
+  const artworks = index.artworksByCharacterId.get(character.id) ?? [];
+  const voiceProfile = readVoiceProfile(character);
+  const voiceLines = index.voiceLinesByCharacterId.get(character.id) ?? [];
+  const primaryVoiceLine = resolvePrimaryVoiceLine(voiceLines);
+  const animationCompleteness = computeAnimationCompleteness(character);
+
+  const readiness = computeReadiness({
+    entity: character,
+    bonds,
+    storyAppearances,
+    lessonAppearances,
+    artworks,
+    voiceProfile,
+    voiceLines,
+    primaryVoiceLine,
+    animationCompleteness,
+  });
+
+  const portrait = resolveLibraryPortrait(
+    artworks,
+    index.publishedTakeArtworkIds,
+  );
+
+  return {
+    readiness,
+    portrait,
+    primaryBook: getPrimaryBook(storyAppearances),
+    storyCount: storyAppearances.length,
+  };
 }
