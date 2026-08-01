@@ -759,11 +759,19 @@ export type ReadinessStatus =
   | "resolved"
   | "published";
 
+/** v1.26.0 -- "Cinematic Hero Experience". Groups the same 14 real
+ * dimensions into the 4 clusters the visual-polish spec asks for
+ * (Identity/Visual/Narrative/Media) -- a presentation grouping only,
+ * computed here (not duplicated in JSX) so the grouped view and the
+ * flat view always agree on what each dimension is. */
+export type ReadinessGroup = "identity" | "visual" | "narrative" | "media";
+
 export interface ReadinessDimension {
   key: string;
   label: string;
   status: ReadinessStatus;
   detail: string;
+  group: ReadinessGroup;
 }
 
 export interface ReadinessNextAction {
@@ -812,12 +820,14 @@ export function computeReadiness(
     present: boolean,
     authoredDetail: string,
     missingDetail: string,
+    group: ReadinessGroup,
   ) => {
     dimensions.push({
       key,
       label,
       status: present ? "authored" : "missing",
       detail: present ? authoredDetail : missingDetail,
+      group,
     });
   };
 
@@ -827,6 +837,7 @@ export function computeReadiness(
     Boolean(readText(entity, "summary", "")),
     "Authored in the Canon.",
     "No summary authored yet.",
+    "identity",
   );
 
   authoredField(
@@ -835,6 +846,7 @@ export function computeReadiness(
     readTraitList(entity, "personality").length > 0,
     "Traits authored in the Canon.",
     "No personality traits authored yet.",
+    "identity",
   );
 
   authoredField(
@@ -843,6 +855,7 @@ export function computeReadiness(
     computePowerSummary(entity).hasContent,
     "Power or signature abilities authored.",
     "No mathematical power authored yet.",
+    "identity",
   );
 
   authoredField(
@@ -852,6 +865,7 @@ export function computeReadiness(
       Boolean(readTextMulti(entity, ["educational_mission", "educationalMission"], "")),
     "Educational mission authored.",
     "No educational mission authored yet.",
+    "identity",
   );
 
   authoredField(
@@ -860,6 +874,7 @@ export function computeReadiness(
     Boolean(readText(entity, "artwork_prompt", "")),
     "Artwork prompt authored.",
     "No artwork prompt authored yet.",
+    "visual",
   );
 
   authoredField(
@@ -868,6 +883,7 @@ export function computeReadiness(
     Boolean(readText(entity, "symbol", "")) || Boolean(readText(entity, "visual_design", "")),
     "Symbol or visual design authored.",
     "No symbol or visual design authored yet.",
+    "visual",
   );
 
   authoredField(
@@ -876,6 +892,7 @@ export function computeReadiness(
     readStringList(entity, "curriculum_mapping").length > 0,
     "Curriculum mapping authored.",
     "No curriculum mapping authored yet.",
+    "narrative",
   );
 
   authoredField(
@@ -884,6 +901,7 @@ export function computeReadiness(
     input.bonds.length > 0,
     `${input.bonds.length} bond${input.bonds.length === 1 ? "" : "s"} authored.`,
     "No character bonds authored yet.",
+    "narrative",
   );
 
   authoredField(
@@ -892,6 +910,7 @@ export function computeReadiness(
     input.voiceProfile !== null,
     "Voice block authored.",
     "No voice block authored yet.",
+    "media",
   );
 
   const approvedPortrait = input.artworks.find(
@@ -907,17 +926,37 @@ export function computeReadiness(
       : input.artworks.length > 0
         ? `${input.artworks.length} artwork record${input.artworks.length === 1 ? "" : "s"} drafted, none approved as the portrait yet.`
         : "No artwork authored yet.",
+    group: "visual"
   });
+
+  // v1.26.0 -- "published" now requires the primary line to actually
+  // carry audio (`audioPath`), not just `approved` + `line_slot`: a
+  // real character in this Canon (Detective Derivative's own
+  // NUM-VOICE-000001) is approved and line-slotted with an empty
+  // `audio_path`, which `resolvePrimaryVoiceLine()` still correctly
+  // resolves as the primary *line* (a real Canon fact) -- but calling
+  // that "published" here would tell the Hero Stage's own readiness
+  // chip a real audio sample exists when it doesn't. Mirrors the
+  // audioPath check `getCharacterIntelligence()`'s "voice-unpublished"
+  // insight already uses.
+  const hasPlayableVoiceLine = Boolean(input.primaryVoiceLine?.audioPath);
 
   dimensions.push({
     key: "voice_line",
     label: "Primary Voice Line",
-    status: input.primaryVoiceLine ? "published" : input.voiceLines.length > 0 ? "in_progress" : "missing",
-    detail: input.primaryVoiceLine
-      ? "An approved, line-slot VoiceLine is live."
+    status: hasPlayableVoiceLine
+      ? "published"
       : input.voiceLines.length > 0
-        ? `${input.voiceLines.length} VoiceLine${input.voiceLines.length === 1 ? "" : "s"} authored, none approved as the primary line yet.`
-        : "No VoiceLines authored yet.",
+        ? "in_progress"
+        : "missing",
+    detail: hasPlayableVoiceLine
+      ? "An approved, line-slot VoiceLine has playable audio."
+      : input.primaryVoiceLine
+        ? "An approved, line-slot VoiceLine exists, but it has no generated audio yet."
+        : input.voiceLines.length > 0
+          ? `${input.voiceLines.length} VoiceLine${input.voiceLines.length === 1 ? "" : "s"} authored, none approved as the primary line yet.`
+          : "No VoiceLines authored yet.",
+    group: "media"
   });
 
   dimensions.push({
@@ -928,6 +967,7 @@ export function computeReadiness(
       input.storyAppearances.length > 0
         ? `Appears in ${input.storyAppearances.length} Scene${input.storyAppearances.length === 1 ? "" : "s"}, resolved from FEATURES_CHARACTER.`
         : "Not yet featured in any Scene.",
+    group: "narrative"
   });
 
   dimensions.push({
@@ -938,6 +978,7 @@ export function computeReadiness(
       input.lessonAppearances.length > 0
         ? `Reached by ${input.lessonAppearances.length} Lesson${input.lessonAppearances.length === 1 ? "" : "s"}, resolved from USES_SCENE.`
         : "Not yet reached by any Lesson.",
+    group: "narrative"
   });
 
   const animation = input.animationCompleteness;
@@ -952,6 +993,7 @@ export function computeReadiness(
           ? "authored"
           : "in_progress",
     detail: `${animation.authoredCount}/${animation.totalCount} animation fields authored.`,
+    group: "media"
   });
 
   const authoredCount = dimensions.filter((dimension) =>
@@ -977,8 +1019,33 @@ export function computeReadiness(
   };
 }
 
+/** v1.26.0 -- "Cinematic Hero Experience". Section 13.2/13.3's
+ * category + severity vocabulary, layered onto the same insight
+ * shape v1.25.0 shipped -- purely presentational metadata computed
+ * here (once, alongside the insight itself) rather than inferred in
+ * JSX. Every insight this engine currently produces is a real,
+ * non-critical cross-reference gap, never a hard failure -- so all
+ * four use "recommendation", the level the PRD itself calls out for
+ * "underused relationship" by name; nothing here currently qualifies
+ * as "warning" (missing required identity data) or "blocker" (failed
+ * media resolution), and this function won't claim one artificially
+ * just to use the word. */
+export type CharacterInsightCategory =
+  | "Relationship Coverage"
+  | "Artwork"
+  | "Voice"
+  | "Learning Coverage";
+
+export type CharacterInsightSeverity =
+  | "information"
+  | "recommendation"
+  | "warning"
+  | "blocker";
+
 export interface CharacterIntelligenceInsight {
   id: string;
+  category: CharacterInsightCategory;
+  severity: CharacterInsightSeverity;
   observation: string;
   reason: string;
   actionLabel: string;
@@ -1028,6 +1095,8 @@ export function getCharacterIntelligence(
     if (!sharedScene) {
       insights.push({
         id: `bond-${bond.characterId}`,
+        category: "Relationship Coverage",
+        severity: "recommendation",
         observation: `${input.entity.name} and ${bond.character.name} have an authored bond, but no Scene currently features both characters.`,
         reason: `Character Bonds records a "${bond.dynamic || "narrative"}" dynamic between them; checked against every Scene's participants list, and no shared appearance was found.`,
         actionLabel: "Open Relationships",
@@ -1042,6 +1111,8 @@ export function getCharacterIntelligence(
   ) {
     insights.push({
       id: "artwork-unpublished",
+      category: "Artwork",
+      severity: "recommendation",
       observation: `${input.artworks.length} artwork record${input.artworks.length === 1 ? "" : "s"} exist for ${input.entity.name}, but none are approved yet.`,
       reason: "Every artwork record's own approval_status is still draft.",
       actionLabel: "Open Artwork",
@@ -1055,6 +1126,8 @@ export function getCharacterIntelligence(
   ) {
     insights.push({
       id: "voice-unpublished",
+      category: "Voice",
+      severity: "recommendation",
       observation: `${input.voiceLines.length} VoiceLine${input.voiceLines.length === 1 ? "" : "s"} authored for ${input.entity.name}, but none has generated audio yet.`,
       reason: "Every authored VoiceLine's own audio_path is still empty.",
       actionLabel: "Open Voice",
@@ -1067,6 +1140,8 @@ export function getCharacterIntelligence(
   if (curriculum.length > 0 && input.lessonAppearances.length === 0) {
     insights.push({
       id: "curriculum-unused",
+      category: "Learning Coverage",
+      severity: "recommendation",
       observation: `Curriculum mapping is authored for ${input.entity.name}, but no linked Lesson currently uses this character.`,
       reason: `${curriculum.length} curriculum reference${curriculum.length === 1 ? "" : "s"} authored, cross-checked against every Lesson reaching this character through USES_SCENE -- none found.`,
       actionLabel: "Open Learning",

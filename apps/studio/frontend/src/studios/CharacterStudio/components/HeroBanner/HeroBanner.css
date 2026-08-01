@@ -22,16 +22,40 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
   overflow: hidden;
-  padding: clamp(32px, 5vw, 64px);
+  padding: clamp(28px, 4vw, 56px);
   border: 1px solid rgba(23, 23, 23, 0.05);
   border-radius: var(--numeria-radius-2xl);
   background: var(--numeria-surface);
-  text-align: center;
   box-shadow:
     var(--numeria-shadow-hero),
     0 0 0 1px color-mix(in srgb, var(--character-accent) 8%, transparent);
+}
+
+/* v1.26.0 -- "Cinematic Hero Stage". The former single centered
+ * column becomes a real two-region stage: the dark portrait viewport
+ * on one side, the identity column (name/quote/readiness/actions) on
+ * the other -- section 6's page-architecture diagram. Falls back to a
+ * centered single column under 860px, the same breakpoint the rest of
+ * this file already used for its own stat-grid collapse. */
+.hero-forge-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(220px, 380px) 1fr;
+  align-items: center;
+  gap: var(--numeria-space-7);
+  width: 100%;
+  min-height: clamp(320px, 34vw, 400px);
+}
+
+@media (max-width: 860px) {
+  .hero-forge-stage {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    min-height: 0;
+  }
 }
 
 .hero-forge-glow {
@@ -54,24 +78,31 @@
   pointer-events: none;
 }
 
-.hero-forge-completeness {
-  position: absolute;
-  top: var(--numeria-space-4);
-  right: var(--numeria-space-4);
-  z-index: 2;
-}
-
+/* v1.26.0 -- moved from a whole-banner absolute badge into the dark
+ * portrait viewport's own corner (see `.hero-forge-readiness-ring`
+ * below) -- it's a fact about the portrait instrument now, not a
+ * floating overlay on the whole card. */
 .hero-forge-identity {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  max-width: 720px;
+  align-items: flex-start;
+  max-width: 640px;
+  text-align: left;
+}
+
+@media (max-width: 860px) {
+  .hero-forge-identity {
+    align-items: center;
+    text-align: center;
+  }
 }
 
 .hero-forge-eyebrow {
-  margin: 0 0 var(--numeria-space-2);
+  position: relative;
+  z-index: 1;
+  margin: 0 0 var(--numeria-space-4);
   color: var(--character-accent);
   font-size: var(--numeria-font-size-xs);
   font-weight: var(--numeria-font-weight-bold);
@@ -103,6 +134,59 @@
   font-size: clamp(1.05rem, 1.6vw, 1.35rem);
   font-style: italic;
   line-height: var(--numeria-line-height-snug);
+}
+
+/* v1.26.0 -- "Readiness strip" (section 7.2's "Core Profile: 10 of 14
+ * ready / Published portrait available / Voice identity incomplete"
+ * example): the real overall fraction plus the two dimensions the
+ * spec names by example, each a real status chip -- never a
+ * decorative bar. The full 14-dimension, grouped breakdown lives in
+ * the Overview tab's Readiness card (section 12.2); this is only the
+ * glanceable summary. */
+.hero-forge-readiness-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-4);
+}
+
+@media (max-width: 860px) {
+  .hero-forge-readiness-strip {
+    justify-content: center;
+  }
+}
+
+.hero-forge-readiness-strip-headline {
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.hero-forge-readiness-chip {
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.hero-forge-readiness-chip-missing {
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-muted);
+}
+
+.hero-forge-readiness-chip-in_progress {
+  background: color-mix(in srgb, var(--numeria-warning) 18%, transparent);
+  color: var(--numeria-warning);
+}
+
+.hero-forge-readiness-chip-authored,
+.hero-forge-readiness-chip-resolved,
+.hero-forge-readiness-chip-published {
+  background: color-mix(in srgb, var(--numeria-success) 18%, transparent);
+  color: var(--numeria-success);
 }
 
 /* v0.61.0 -- "Character Voice Canon". A small, quiet control -- a
@@ -222,8 +306,10 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  width: min(100%, 420px);
-  margin-top: var(--numeria-space-6);
+  width: 100%;
+  max-width: 380px;
+  height: 100%;
+  min-height: clamp(260px, 28vw, 340px);
   padding: var(--numeria-space-8) 0;
   border-radius: var(--numeria-radius-xl);
   background:
@@ -233,6 +319,21 @@
       #0a0b12 75%
     );
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--character-accent) 30%, transparent);
+}
+
+@media (max-width: 860px) {
+  .hero-forge-viewport {
+    margin: 0 auto;
+  }
+}
+
+/* v1.26.0 -- the Living Canon Ring now lives inside the dark
+ * viewport's own corner (previously a whole-banner absolute badge). */
+.hero-forge-readiness-ring {
+  position: absolute;
+  top: var(--numeria-space-3);
+  right: var(--numeria-space-3);
+  z-index: 3;
 }
 
 .hero-forge-atmosphere {
@@ -392,9 +493,15 @@
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--numeria-space-3);
   margin-top: var(--numeria-space-5);
+}
+
+@media (max-width: 860px) {
+  .hero-forge-actions {
+    justify-content: center;
+  }
 }
 
 .hero-forge-stats {
@@ -410,6 +517,12 @@
   border-top: 1px solid var(--numeria-border);
 }
 
+/* v1.26.0 -- these were `<a href="#character-...">` anchors pointing
+ * at section ids that no longer exist once v1.25.0 moved this content
+ * behind tabs -- real dead links. Now real `<button>`s that switch
+ * the active tab via `onNavigateTab`, restyled to read identically
+ * (the `font`/`text-align`/`cursor` resets below undo the browser's
+ * default button chrome; every other declaration is unchanged). */
 .hero-forge-stat {
   display: grid;
   gap: 4px;
@@ -418,7 +531,10 @@
   border-radius: var(--numeria-radius-lg);
   background: var(--numeria-surface-soft);
   color: var(--numeria-text-primary);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   transition:
     box-shadow var(--numeria-transition-normal) var(--numeria-ease-emphasized),
     border-color var(--numeria-transition-normal),

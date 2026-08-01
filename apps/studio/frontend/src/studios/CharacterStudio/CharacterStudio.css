@@ -126,9 +126,17 @@
  * (`--numeria-border-strong`), plus one small accent-colored dot --
  * the same "whisper, not a block of color" move already used for
  * the nav's active indicator (v0.56). */
+/* v1.26.0 -- "Library card polish" (section 21.2): a real accent
+ * glow ring plus a small elevation lift on the selected card, on top
+ * of the existing neutral-but-firmer border and accent selection dot
+ * (v0.60.1's "whisper, not a block of color" reasoning still holds --
+ * this is a soft ring, not a filled accent background). */
 .character-casting-card.selected {
   border-color: var(--numeria-border-strong);
-  box-shadow: var(--numeria-shadow-small);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--character-accent) 45%, transparent),
+    var(--numeria-shadow-hero);
+  transform: translateY(-2px);
 }
 
 .character-casting-card.selected::after {
@@ -603,11 +611,21 @@
  * long scroll. Active tab picks up the selected hero's own accent,
  * the same "whisper of character color" convention the casting grid's
  * selection dot already uses (v0.60.1), never a fixed brand color. */
+/* v1.26.0 -- "Living Canon Navigation" (section 10). Sticky so the
+ * tab bar (and the ability to jump straight to Voice/Artwork/etc.)
+ * stays reachable while scrolling a long tab's content, the same
+ * `position: sticky; top: var(--numeria-space-4)` pattern
+ * `ScenePlanningStudio`/`AssetManagementStudio` already use for their
+ * own rails. */
 .character-tab-nav {
+  position: sticky;
+  top: var(--numeria-space-4);
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: var(--numeria-space-2);
   padding-bottom: var(--numeria-space-3);
+  background: var(--numeria-surface);
   border-bottom: 1px solid var(--numeria-border);
 }
 
@@ -635,10 +653,28 @@
   color: var(--numeria-text-primary);
 }
 
+.character-tab-button {
+  position: relative;
+}
+
 .character-tab-button.active {
   border-color: var(--character-accent, var(--numeria-canon-blue));
   background: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 12%, transparent);
   color: var(--numeria-text-primary);
+}
+
+/* v1.26.0 -- a real accent underline (section 10.2) beneath the
+ * active tab, layered on top of the existing pill treatment rather
+ * than replacing it. */
+.character-tab-button.active::after {
+  content: "";
+  position: absolute;
+  bottom: -13px;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--character-accent, var(--numeria-canon-blue));
 }
 
 .character-tab-count {
@@ -652,6 +688,31 @@
 
 .character-tab-button.active .character-tab-count {
   color: var(--character-accent, var(--numeria-canon-blue));
+}
+
+/* v1.26.0 -- "Tab transitions" (section 10.4): a short fade + small
+ * shift applied via a `key={activeTab}`-driven remount, not a full-
+ * page flash. Respects reduced motion below. */
+@keyframes character-tab-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.character-tab-panel {
+  animation: character-tab-panel-enter 220ms var(--numeria-ease-emphasized, ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-tab-panel {
+    animation: none;
+  }
 }
 
 /* Character Readiness -- richer status vocabulary than the old plain
@@ -737,6 +798,85 @@
   color: var(--numeria-text-muted);
   font-size: var(--numeria-font-size-sm);
   line-height: 1.5;
+}
+
+/* v1.26.0 -- "Character Readiness Visualization" (section 12).
+ * Summary row: the real ring (denominator explicit, same
+ * `computeReadiness()` result the Hero Stage's own ring reads) plus a
+ * one-line headline/detail -- section 12.1's exact "10 of 14 ready /
+ * 4 areas need attention" shape. */
+.character-readiness-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-4);
+  margin-bottom: var(--numeria-space-4);
+}
+
+.character-readiness-summary-headline {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.character-readiness-summary-detail {
+  margin: 2px 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+/* v1.26.0 -- expanded view: the same 14 dimensions grouped into
+ * Identity/Visual/Narrative/Media (section 12.2), each group its own
+ * mini readiness list reusing `.character-readiness-item` exactly. */
+.character-readiness-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--numeria-space-5);
+}
+
+.character-readiness-group h4 {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+/* v1.26.0 -- "Character Intelligence Cards" severity + category
+ * (section 13.2/13.3): a semantic left border reading the insight's
+ * real severity, and a small category label above the observation.
+ * Every insight this engine currently produces is a "recommendation"
+ * (see characterProfile.ts) -- warning/blocker styling is defined for
+ * completeness/future insight types, not currently reachable. */
+.character-intelligence-category {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.character-intelligence-severity-information {
+  border-left: 3px solid var(--numeria-canon-blue);
+}
+
+.character-intelligence-severity-recommendation {
+  border-left: 3px solid var(--character-accent, var(--numeria-canon-blue));
+}
+
+.character-intelligence-severity-warning {
+  border-left: 3px solid var(--numeria-warning);
+}
+
+.character-intelligence-severity-blocker {
+  border-left: 3px solid var(--numeria-danger);
+}
+
+@media (max-width: 900px) {
+  .character-readiness-groups {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Character Intelligence -- deterministic insight cards, PRD section

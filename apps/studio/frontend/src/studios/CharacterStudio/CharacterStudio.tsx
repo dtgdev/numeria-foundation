@@ -6,7 +6,7 @@ import { getRelationships } from "../../api";
 
 import RelationshipGraph from "../../components/RelationshipGraph";
 
-import { Badge, Button, Card, GeometricAvatar, Icon } from "../../components/ui";
+import { Badge, Button, Card, GeometricAvatar, Icon, ProgressRing } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
 
@@ -15,6 +15,7 @@ import { getEntityAccent } from "../../theme/characterAccent";
 import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
+import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 
 import {
@@ -37,6 +38,8 @@ import {
   resolvePortraitArtwork,
   resolvePrimaryVoiceLine,
   type CharacterTabKey,
+  type ReadinessDimension,
+  type ReadinessGroup,
 } from "./characterProfile";
 
 import "./CharacterStudio.css";
@@ -76,6 +79,16 @@ const TAB_ORDER: { key: CharacterTabKey; label: string; icon: Parameters<typeof 
   { key: "animation", label: "Animation", icon: "walk" },
 ];
 
+// v1.26.0 -- "Cinematic Hero Experience". Section 12.2's four
+// readiness groups, in display order -- a presentation grouping over
+// the same 14 real dimensions computeReadiness() already returns.
+const READINESS_GROUP_ORDER: { key: ReadinessGroup; label: string }[] = [
+  { key: "identity", label: "Identity" },
+  { key: "visual", label: "Visual" },
+  { key: "narrative", label: "Narrative" },
+  { key: "media", label: "Media" },
+];
+
 export default function CharacterStudio({
   onCreateCharacter,
   onAddRelationship,
@@ -112,6 +125,11 @@ export default function CharacterStudio({
   // visitor on a tab the new hero has nothing in.
   const [activeTab, setActiveTab] = useState<CharacterTabKey>("overview");
 
+  // v1.26.0 -- "Character Readiness" default view is a summary (ready
+  // count + items needing attention + next action, section 12.4);
+  // this toggles the full 14-dimension grouped grid on demand.
+  const [readinessExpanded, setReadinessExpanded] = useState(false);
+
   // v1.25.0 -- Library search/filter/sort. All three are honest,
   // client-side operations over the same real `characters` list the
   // grid already renders -- no new data, just a smaller/reordered view
@@ -129,6 +147,7 @@ export default function CharacterStudio({
 
   useEffect(() => {
     setActiveTab("overview");
+    setReadinessExpanded(false);
   }, [selectedCharacter?.id]);
 
   // USES_SCENE (Lesson -> Scene) is fetched once, independent of which
@@ -336,7 +355,21 @@ export default function CharacterStudio({
     primaryVoiceLine,
   ]);
 
-  // v1.25.0 -- "Hero Intelligence Center". Character Intelligence
+  // v1.26.0 -- "Cinematic Hero Experience". The subset of readiness
+  // dimensions worth surfacing by default (section 12.4's "summary +
+  // missing or blocked items + next action") -- everything else only
+  // shows once "Show all 14" is toggled.
+  const readinessAttention = useMemo(() => {
+    if (!readiness) {
+      return [];
+    }
+
+    return readiness.dimensions.filter(
+      (dimension) => dimension.status === "missing" || dimension.status === "in_progress",
+    );
+  }, [readiness]);
+
+    // v1.25.0 -- "Hero Intelligence Center". Character Intelligence
   // (PRD section 15): a deterministic, rules-based insight list --
   // never a model call -- cross-referencing bonds/story/artwork/voice/
   // curriculum data already resolved above. See
@@ -426,6 +459,26 @@ export default function CharacterStudio({
       >
         {entity.name}
       </button>
+    );
+  }
+
+  // v1.26.0 -- one shared row renderer for both the default
+  // "needs attention" list and the expanded, grouped 14-dimension
+  // grid -- so the two views can never drift out of sync visually.
+  function ReadinessItem({ dimension }: { dimension: ReadinessDimension }) {
+    return (
+      <li className="character-readiness-item">
+        <div>
+          <p className="character-readiness-label">{dimension.label}</p>
+          <p className="character-readiness-detail">{dimension.detail}</p>
+        </div>
+
+        <span
+          className={`character-readiness-status character-readiness-status-${dimension.status}`}
+        >
+          {dimension.status.replace("_", " ")}
+        </span>
+      </li>
     );
   }
 
@@ -535,9 +588,21 @@ export default function CharacterStudio({
          * approved portrait image yet, so this is the honest normal
          * state, not a degraded one). */}
         {visibleCharacters.length === 0 ? (
-          <p className="character-library-empty">
-            No heroes match this search and filter combination.
-          </p>
+          <CharacterEmptyState
+            title="No heroes match this search"
+            description="Try a different name, clear the role filter, or adjust the sort -- the full roster is still here."
+            actions={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setLibrarySearch("");
+                  setLibraryRole("all");
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
         ) : (
           <div className="character-library-grid">
             {visibleCharacters.map((character) => {
@@ -607,7 +672,7 @@ export default function CharacterStudio({
             <HeroBanner
               key={selectedCharacter.id}
               character={selectedCharacter}
-              completeness={completeness}
+              readiness={readiness}
               powerSummary={powerSummary}
               canonRelationshipCount={
                 neighborData?.relationships.length ?? 0
@@ -615,13 +680,15 @@ export default function CharacterStudio({
               storyCount={storyAppearances.length}
               lessonCount={lessonAppearances.length}
               artworkCount={artworks.length}
-              animationCompleteness={animationCompleteness}
+              animationAuthoredCount={animationCompleteness.authoredCount}
+              animationTotalCount={animationCompleteness.totalCount}
               primaryBook={primaryBook}
               portraitArtwork={portraitArtwork}
               voiceProfile={voiceProfile}
               primaryVoiceLine={primaryVoiceLine}
               onAddRelationship={onAddRelationship}
               onForgeHero={onCreateCharacter}
+              onNavigateTab={setActiveTab}
               onVoiceLineTriggered={handleVoiceLineTriggered}
             />
 
@@ -670,32 +737,66 @@ export default function CharacterStudio({
               })}
             </nav>
 
+            <div className="character-tab-panel" key={activeTab}>
             {activeTab === "overview" && (
               <>
                 <Card
                   title="Character Readiness"
-                  description="14 real Canon dimensions -- authored fields, resolved graph participation, and published production assets -- each checked directly against the real data, plus one honest next step."
+                  description="14 real Canon dimensions, grouped -- authored fields, resolved graph participation, and published production assets, each checked directly against the real data."
+                  action={
+                    <Button
+                      variant="secondary"
+                      onClick={() => setReadinessExpanded((value) => !value)}
+                    >
+                      {readinessExpanded ? "Show summary" : "Show all 14"}
+                    </Button>
+                  }
                 >
-                  <ul className="character-readiness-list">
-                    {readiness.dimensions.map((dimension) => (
-                      <li key={dimension.key} className="character-readiness-item">
-                        <div>
-                          <p className="character-readiness-label">
-                            {dimension.label}
-                          </p>
-                          <p className="character-readiness-detail">
-                            {dimension.detail}
-                          </p>
-                        </div>
+                  <div className="character-readiness-summary">
+                    <ProgressRing
+                      value={readiness.totalCount === 0 ? 0 : readiness.authoredCount / readiness.totalCount}
+                      size={56}
+                      accent={getEntityAccent(selectedCharacter)}
+                    >
+                      {readiness.authoredCount}/{readiness.totalCount}
+                    </ProgressRing>
 
-                        <span
-                          className={`character-readiness-status character-readiness-status-${dimension.status}`}
-                        >
-                          {dimension.status.replace("_", " ")}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                    <div>
+                      <p className="character-readiness-summary-headline">
+                        {readiness.authoredCount} of {readiness.totalCount} ready
+                      </p>
+                      <p className="character-readiness-summary-detail">
+                        {readinessAttention.length === 0
+                          ? "Every dimension is authored, resolved, or published."
+                          : `${readinessAttention.length} area${readinessAttention.length === 1 ? "" : "s"} need attention`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {!readinessExpanded && readinessAttention.length > 0 && (
+                    <ul className="character-readiness-list">
+                      {readinessAttention.map((dimension) => (
+                        <ReadinessItem key={dimension.key} dimension={dimension} />
+                      ))}
+                    </ul>
+                  )}
+
+                  {readinessExpanded && (
+                    <div className="character-readiness-groups">
+                      {READINESS_GROUP_ORDER.map((group) => (
+                        <div key={group.key} className="character-readiness-group">
+                          <h4>{group.label}</h4>
+                          <ul className="character-readiness-list">
+                            {readiness.dimensions
+                              .filter((dimension) => dimension.group === group.key)
+                              .map((dimension) => (
+                                <ReadinessItem key={dimension.key} dimension={dimension} />
+                              ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {readiness.nextAction && (
                     <div className="character-readiness-next-action">
@@ -712,14 +813,21 @@ export default function CharacterStudio({
                   description="Deterministic, rules-based signals -- every one a real cross-reference over this hero's own data, never a fabricated claim about personality, quality, or popularity."
                 >
                   {intelligence.length === 0 ? (
-                    <p className="character-empty-state">
-                      No intelligence signals right now -- everything
-                      cross-checked against this hero's data is consistent.
-                    </p>
+                    <CharacterEmptyState
+                      title="No intelligence signals right now"
+                      description="Everything cross-checked against this hero's data is consistent."
+                    />
                   ) : (
                     <ul className="character-intelligence-list">
                       {intelligence.map((insight) => (
-                        <li key={insight.id} className="character-intelligence-item">
+                        <li
+                          key={insight.id}
+                          className={`character-intelligence-item character-intelligence-severity-${insight.severity}`}
+                        >
+                          <span className="character-intelligence-category">
+                            {insight.category}
+                          </span>
+
                           <p className="character-intelligence-observation">
                             {insight.observation}
                           </p>
@@ -831,9 +939,15 @@ export default function CharacterStudio({
                   }
                 >
                   {bonds.length === 0 ? (
-                    <p className="character-empty-state">
-                      No character bonds authored yet.
-                    </p>
+                    <CharacterEmptyState
+                      title="No Character Bonds authored"
+                      description="Connect this hero to the wider Canon -- an authored bond is a narrative dynamic, distinct from the formal Canon graph below."
+                      actions={
+                        <Button variant="secondary" onClick={onAddRelationship}>
+                          Forge Relationship
+                        </Button>
+                      }
+                    />
                   ) : (
                     // v0.57 -- timeline instead of a stacked list: a dot
                     // + connecting rail per bond so the row of names
@@ -902,11 +1016,10 @@ export default function CharacterStudio({
                 }
               >
                 {storyAppearances.length === 0 ? (
-                  <p className="character-empty-state">
-                    This hero hasn't appeared in an authored Scene yet.
-                    Once a Scene's participants list includes them, it
-                    will appear here automatically.
-                  </p>
+                  <CharacterEmptyState
+                    title="No resolved Scene participation"
+                    description="No FEATURES_CHARACTER relationship currently resolves this hero into a Scene. Once a Scene's participants list includes them, it will appear here automatically."
+                  />
                 ) : (
                   <>
                     <div className="character-chip-list">
@@ -958,12 +1071,10 @@ export default function CharacterStudio({
                 }
               >
                 {lessonAppearances.length === 0 ? (
-                  <p className="character-empty-state">
-                    Not yet reached by any Lesson. This resolves through
-                    a Scene this hero appears in -- once a Lesson uses
-                    one of those Scenes, it will appear here
-                    automatically.
-                  </p>
+                  <CharacterEmptyState
+                    title="Not yet reached by any Lesson"
+                    description="This resolves through USES_SCENE -> FEATURES_CHARACTER -- once a Lesson uses a Scene this hero appears in, it will appear here automatically."
+                  />
                 ) : (
                   <ul className="character-lesson-list">
                     {lessonAppearances.map(({ lesson, scene }) => (
@@ -1017,9 +1128,18 @@ export default function CharacterStudio({
                       )}
                     </dl>
                   ) : (
-                    <p className="character-empty-state">
-                      No voice block has been authored yet.
-                    </p>
+                    <CharacterEmptyState
+                      title="No voice block authored"
+                      description="This hero has no archetype, energy, pace, or warmth authored yet in the voice: block."
+                      actions={
+                        <Button
+                          variant="secondary"
+                          onClick={() => setShowVoiceAuthoring(true)}
+                        >
+                          Open Voice Authoring
+                        </Button>
+                      }
+                    />
                   )}
 
                   <div className="character-voice-take-counts">
@@ -1085,11 +1205,10 @@ export default function CharacterStudio({
                 }
               >
                 {artworks.length === 0 ? (
-                  <p className="character-empty-state">
-                    No approved or draft artwork recorded yet -- this
-                    hero's visual identity still falls back to initials
-                    above.
-                  </p>
+                  <CharacterEmptyState
+                    title="No Character artwork records"
+                    description="No canonical artwork currently resolves to this hero (HAS_ARTWORK) -- their visual identity still falls back to initials in the Hero Stage above."
+                  />
                 ) : (
                   <ul className="character-artwork-list">
                     {artworks.map((artwork) => (
@@ -1276,6 +1395,7 @@ export default function CharacterStudio({
                 </section>
               </>
             )}
+            </div>
           </>
         ) : (
           <Card

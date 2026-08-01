@@ -12,11 +12,12 @@ import { hashToIndex } from "../../../../theme/colorHash";
 
 import type {
   CharacterArtworkSummary,
+  CharacterTabKey,
   CharacterVoiceLineSummary,
   CharacterVoiceProfile,
-  CompletenessResult,
   PowerSummary,
   PrimaryBook,
+  ReadinessResult,
 } from "../../characterProfile";
 import { readText } from "../../characterProfile";
 
@@ -24,19 +25,28 @@ import "./HeroBanner.css";
 
 interface HeroBannerProps {
   character: CanonEntity;
-  completeness: CompletenessResult;
+  readiness: ReadinessResult;
   powerSummary: PowerSummary;
   canonRelationshipCount: number;
   storyCount: number;
   lessonCount: number;
   artworkCount: number;
-  animationCompleteness: CompletenessResult;
+  animationAuthoredCount: number;
+  animationTotalCount: number;
   primaryBook: PrimaryBook | null;
   portraitArtwork: CharacterArtworkSummary | null;
   voiceProfile: CharacterVoiceProfile | null;
   primaryVoiceLine: CharacterVoiceLineSummary | null;
   onAddRelationship: () => void;
   onForgeHero: () => void;
+  /** v1.26.0 -- "Cinematic Hero Experience". The six former `<a
+   * href="#character-...">` stat tiles pointed at section ids that no
+   * longer exist in the DOM once v1.25.0 moved their content behind
+   * tabs -- real dead links. They (and the new Relationships/Artwork
+   * quick actions) now call back into `CharacterStudio`'s own
+   * `activeTab` state instead, the same real navigation the tab bar
+   * itself uses. */
+  onNavigateTab: (tab: CharacterTabKey) => void;
   /** v0.62.0 -- "Living Galaxy". Called every time the "Hear {name}"
    * control is actually triggered (audio playback or a text-fallback
    * reveal alike), so the Relationship Galaxy can play its own
@@ -83,57 +93,37 @@ function buildAtmosphereParticles(seed: string, count: number): AtmospherePartic
 
 /**
  * v0.53.2 -- "the dream UI". A ground-up rebuild of the Hero on the
- * new Living White / Canon Blue / Delta Silver palette: a light,
- * soft-glow card instead of the v0.51-v0.53.0 dark gradient banner,
- * a centered name -> quote -> portrait -> tag-row column instead of
- * a two-column split, and a 2x3 stat grid (Power, Stories, Lessons,
- * Relationships, Artwork, Animation) replacing the old 5-stat row.
- * "Character Bonds" is no longer one of the six tiles (the dream UI
- * mockup only names six) -- that content hasn't disappeared, it's
- * still a full Card of its own further down the page
- * (`#character-bonds`), just no longer duplicated as a Hero stat.
+ * new Living White / Canon Blue / Delta Silver palette.
  *
- * v0.55 -- "Hero: Character color". The glow, the portrait-pending
- * gradient, and the stat-tile hover highlight all derive from this
- * character's own generated accent (theme/characterAccent.ts) via a
- * `--character-accent` custom property on the root section, instead
- * of the fixed Canon-Blue/Limit-Violet/Aurora-Cyan brand colors the
- * v0.53.2 build hardcoded.
+ * v1.24.0 -- "Hero Command Deck". Dark Cinematic Portrait Viewport,
+ * Living Canon Ring, cinematic voice control, atmosphere particles.
  *
- * v0.56 -- "Progress: never blue, completion is emotional." The
- * authored-count badge reverted off the character accent onto the
- * 5-tone Progress palette: fully authored -> success (Probability
- * Emerald), zero authored -> error (Soft Crimson), partial ->
- * warning (Integral Gold). Hero itself is still character-colored --
- * only the thing that's literally labeled "Progress" moved back to
- * emotional/semantic tones.
- *
- * v0.61.0 -- "Character Voice Canon". A small, quiet "Hear {name}"
- * control beneath the signature quote -- real `<audio>` playback if
- * an approved, line-slotted VoiceLine has an `audio_path`; otherwise
- * a click reveals the character's fallback text (the VoiceLine's own
- * `fallback_text`, or the `voice.signature_line` if no VoiceLine
- * record exists yet) in place, rather than silently doing nothing.
- * Unlike the Artwork Gallery stat (which always renders, even at
- * zero records), this control doesn't render at all for a character
- * with no voice content of any kind -- there's nothing honest to
- * show yet, not even a pending state.
+ * v1.26.0 -- "Cinematic Hero Experience". Restructured from one
+ * centered column into a real Cinematic Hero Stage: a two-region grid
+ * (portrait viewport | identity column) on wide screens, a slim real
+ * Readiness strip (the same v1.25.0 14-dimension `computeReadiness()`
+ * result, summarized -- not recomputed here), and the former dead
+ * `href="#character-..."` stat-tile anchors rewired into real tab
+ * navigation via `onNavigateTab`. Still Living White outside the
+ * portrait viewport -- no dark reskin of the identity column.
  */
 export default function HeroBanner({
   character,
-  completeness,
+  readiness,
   powerSummary,
   canonRelationshipCount,
   storyCount,
   lessonCount,
   artworkCount,
-  animationCompleteness,
+  animationAuthoredCount,
+  animationTotalCount,
   primaryBook,
   portraitArtwork,
   voiceProfile,
   primaryVoiceLine,
   onAddRelationship,
   onForgeHero,
+  onNavigateTab,
   onVoiceLineTriggered,
 }: HeroBannerProps) {
   // v0.60 -- "Statistics count up from zero." One useCountUp per
@@ -144,9 +134,7 @@ export default function HeroBanner({
   const lessonCountDisplay = useCountUp(lessonCount);
   const relationshipCountDisplay = useCountUp(canonRelationshipCount);
   const artworkCountDisplay = useCountUp(artworkCount);
-  const animationAuthoredDisplay = useCountUp(
-    animationCompleteness.authoredCount,
-  );
+  const animationAuthoredDisplay = useCountUp(animationAuthoredCount);
 
   const role = readText(character, "role", "Canon Hero");
 
@@ -211,7 +199,7 @@ export default function HeroBanner({
     setVoiceRevealed((previous) => !previous);
   }
 
-  const { authoredCount, totalCount } = completeness;
+  const { authoredCount, totalCount } = readiness;
 
   const accent = getEntityAccent(character);
   const accentStyle = {
@@ -227,243 +215,281 @@ export default function HeroBanner({
     [character.id],
   );
 
+  // v1.26.0 -- "Readiness strip". Two dimensions the PRD's own Hero
+  // Stage mockup names by example (portrait, voice) plus the overall
+  // "next recommended action" -- a slim, real summary, not the full
+  // 14-dimension breakdown (that lives in the Overview tab's
+  // Readiness card, grouped, per section 12.2).
+  const portraitDimension = readiness.dimensions.find((dimension) => dimension.key === "portrait");
+  const voiceLineDimension = readiness.dimensions.find((dimension) => dimension.key === "voice_line");
+  const missingCount = readiness.dimensions.filter(
+    (dimension) => dimension.status === "missing" || dimension.status === "in_progress",
+  ).length;
+
   return (
     <section className="hero-forge-banner numeria-fade-in" style={accentStyle}>
       <div className="hero-forge-glow" aria-hidden="true" />
 
-      <span
-        className="hero-forge-completeness"
-        title={
-          authoredCount === totalCount
-            ? "Every profile field is authored."
-            : `Missing: ${completeness.fields
-                .filter((field) => !field.present)
-                .map((field) => field.label)
-                .join(", ")}`
-        }
-      >
-        {/* v1.24.0 -- "Living Canon Ring". Replaces the plain "N/8
-         * authored" badge with an animated ring reading the same
-         * real fraction -- the vision doc's "instead of '6/8', show
-         * an animated progress ring." The exact text stays inside
-         * it, unchanged, just re-presented. */}
-        <ProgressRing
-          value={totalCount === 0 ? 0 : authoredCount / totalCount}
-          size={48}
-          accent={accent}
-        >
-          {authoredCount}/{totalCount}
-        </ProgressRing>
-      </span>
+      <p className="hero-forge-eyebrow">Hero Command Deck</p>
 
-      <div className="hero-forge-identity">
-        <p className="hero-forge-eyebrow">Hero Command Deck</p>
-
-        <h2>{character.name}</h2>
-
-        {nickname && (
-          <p className="hero-forge-nickname">“{nickname}”</p>
-        )}
-
-        <blockquote>“{signatureQuote}”</blockquote>
-
-        {hasVoiceContent && (
-          <div className="hero-forge-hear">
-            {/* v1.24.0 -- "Cinematic Voice Control". The pill itself
-             * now doubles as a small dark instrument (same treatment
-             * as the portrait viewport below) with animated waveform
-             * bars driven by `isSpeaking` -- the real `<audio>`
-             * element's own play/pause/ended state, not a fabricated
-             * timer or a fake amplitude reading. */}
-            <button
-              type="button"
-              className={[
-                "hero-forge-hear-control",
-                isSpeaking ? "hero-forge-hear-control-speaking" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              onClick={handleHear}
-              aria-expanded={hasAudio ? undefined : voiceRevealed}
-            >
-              <Icon name="play" size={10} />
-              Hear {character.name}
-
-              {hasAudio && (
-                <span className="hero-forge-hear-waveform" aria-hidden="true">
-                  {Array.from({ length: 5 }).map((_, index) => (
-                    <span
-                      key={index}
-                      className="hero-forge-hear-waveform-bar"
-                      style={{ "--bar-index": index } as CSSProperties}
-                    />
-                  ))}
-                </span>
-              )}
-            </button>
-
-            {((!hasAudio && voiceRevealed) || (hasAudio && isSpeaking)) &&
-              voiceFallbackText && (
-                <p className="hero-forge-hear-fallback">
-                  “{voiceFallbackText}”
-                </p>
-              )}
-
-            {hasAudio && (
-              <audio
-                ref={audioRef}
-                src={primaryVoiceLine?.audioPath}
-                preload="none"
-                onPlay={() => setIsSpeaking(true)}
-                onPause={() => setIsSpeaking(false)}
-                onEnded={() => setIsSpeaking(false)}
+      <div className="hero-forge-stage">
+        {/* v1.24.0 -- "Cinematic Portrait Viewport". A dark,
+         * atmosphere-tinted instrument around the portrait -- the
+         * same deliberate dark-surface language `RelationshipGraph`
+         * already established. v1.26.0 moves it into the left half
+         * of a two-region stage grid instead of stacking it under
+         * the identity block. */}
+        <div className="hero-forge-viewport">
+          <div className="hero-forge-atmosphere" aria-hidden="true">
+            {atmosphereParticles.map((particle, index) => (
+              <span
+                key={index}
+                className="hero-forge-atmosphere-dot"
+                style={{
+                  left: `${particle.left}%`,
+                  top: `${particle.top}%`,
+                  width: particle.size,
+                  height: particle.size,
+                  animationDelay: `${particle.delay}s`,
+                  animationDuration: `${particle.duration}s`,
+                }}
               />
+            ))}
+          </div>
+
+          <div className="hero-forge-portrait-frame">
+            <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
+            <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
+
+            {portraitPath ? (
+              <img
+                className="hero-forge-portrait-image hero-forge-portrait-breathing"
+                src={portraitPath}
+                alt={`${character.name} portrait`}
+              />
+            ) : (
+              // v0.52.1 -- a deliberate "Portrait Pending" card, not a
+              // silent initials fallback: no real character has an
+              // approved portrait image yet, so this is the *normal*
+              // state today, not a degraded one.
+              <div
+                className="hero-forge-portrait-pending"
+                aria-label={`${character.name} portrait pending`}
+              >
+                <GeometricAvatar
+                  size={56}
+                  accent={accent}
+                  className="hero-forge-portrait-pending-icon"
+                />
+
+                <p className="hero-forge-portrait-pending-label">
+                  Portrait
+                  <br />
+                  Coming Soon
+                </p>
+
+                {portraitArtwork && (
+                  <p className="hero-forge-portrait-pending-meta">
+                    Approved -- art pending
+                  </p>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
 
-      {/* v1.24.0 -- "Cinematic Portrait Viewport". The vision doc's
-       * "the portrait becomes the focal point, not a small
-       * placeholder" -- a dark, atmosphere-tinted instrument (the
-       * same deliberate dark-surface language `RelationshipGraph`
-       * already established as the app's one other cinematic
-       * viewport) surrounding a larger portrait, instead of a small
-       * circle floating loose on the light card. The orbit rings and
-       * the "Portrait Coming Soon" pending state are unchanged in
-       * substance, only restyled to read against the dark backdrop. */}
-      <div className="hero-forge-viewport">
-        <div className="hero-forge-atmosphere" aria-hidden="true">
-          {atmosphereParticles.map((particle, index) => (
-            <span
-              key={index}
-              className="hero-forge-atmosphere-dot"
-              style={{
-                left: `${particle.left}%`,
-                top: `${particle.top}%`,
-                width: particle.size,
-                height: particle.size,
-                animationDelay: `${particle.delay}s`,
-                animationDuration: `${particle.duration}s`,
-              }}
-            />
-          ))}
+          {/* v1.26.0 -- "Living Canon Ring" moves into the viewport
+           * itself (top-right corner of the dark instrument) instead
+           * of floating over the light card -- reads the real
+           * 14-dimension readiness fraction, the same source of
+           * truth the Overview tab's Readiness card uses. */}
+          <span
+            className="hero-forge-readiness-ring"
+            title={
+              missingCount === 0
+                ? "Every readiness dimension is authored, resolved, or published."
+                : `${missingCount} area${missingCount === 1 ? "" : "s"} need attention: ${readiness.dimensions
+                    .filter((dimension) => dimension.status === "missing" || dimension.status === "in_progress")
+                    .map((dimension) => dimension.label)
+                    .join(", ")}`
+            }
+          >
+            <ProgressRing value={totalCount === 0 ? 0 : authoredCount / totalCount} size={52} accent={accent}>
+              {authoredCount}/{totalCount}
+            </ProgressRing>
+          </span>
         </div>
 
-        <div className="hero-forge-portrait-frame">
-          <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
-          <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
+        <div className="hero-forge-identity">
+          <h2>{character.name}</h2>
 
-          {portraitPath ? (
-            <img
-              className="hero-forge-portrait-image hero-forge-portrait-breathing"
-              src={portraitPath}
-              alt={`${character.name} portrait`}
-            />
-          ) : (
-            // v0.52.1 -- a deliberate "Portrait Pending" card, not a
-            // silent initials fallback: no real character has an
-            // approved portrait image yet, so this is the *normal*
-            // state today, not a degraded one.
-            //
-            // v0.57 -- replaced the initials + status/records readout
-            // with a quieter, more premium placeholder per feedback
-            // that it was "the only part that feels unfinished": a
-            // silhouette icon on the soft character-accent gradient
-            // and one small caption, not a block of pipeline status
-            // text nobody asked to read.
-            <div
-              className="hero-forge-portrait-pending"
-              aria-label={`${character.name} portrait pending`}
-            >
-              <GeometricAvatar
-                size={56}
-                accent={accent}
-                className="hero-forge-portrait-pending-icon"
-              />
+          {nickname && (
+            <p className="hero-forge-nickname">“{nickname}”</p>
+          )}
 
-              <p className="hero-forge-portrait-pending-label">
-                Portrait
-                <br />
-                Coming Soon
-              </p>
+          <blockquote>“{signatureQuote}”</blockquote>
 
-              {portraitArtwork && (
-                <p className="hero-forge-portrait-pending-meta">
-                  Approved -- art pending
-                </p>
+          <div className="hero-forge-tags">
+            <span>{role}</span>
+            <span className="hero-forge-tag-dot" aria-hidden="true" />
+            <span>Living Canon</span>
+
+            {primaryBook && (
+              <>
+                <span className="hero-forge-tag-dot" aria-hidden="true" />
+                <span>Book {primaryBook.roman}</span>
+              </>
+            )}
+          </div>
+
+          {/* v1.26.0 -- "Readiness strip". Core Profile fraction plus
+           * the two dimensions the spec calls out by name (portrait,
+           * voice), each a real status + detail, not a decorative
+           * bar. */}
+          <div className="hero-forge-readiness-strip">
+            <span className="hero-forge-readiness-strip-headline">
+              Core Profile: {authoredCount} of {totalCount} ready
+            </span>
+
+            {portraitDimension && (
+              <span
+                className={`hero-forge-readiness-chip hero-forge-readiness-chip-${portraitDimension.status}`}
+              >
+                {portraitDimension.label}: {portraitDimension.status.replace("_", " ")}
+              </span>
+            )}
+
+            {voiceLineDimension && (
+              <span
+                className={`hero-forge-readiness-chip hero-forge-readiness-chip-${voiceLineDimension.status}`}
+              >
+                {voiceLineDimension.label}: {voiceLineDimension.status.replace("_", " ")}
+              </span>
+            )}
+          </div>
+
+          {hasVoiceContent && (
+            <div className="hero-forge-hear">
+              {/* v1.24.0 -- "Cinematic Voice Control". The pill itself
+               * now doubles as a small dark instrument (same treatment
+               * as the portrait viewport below) with animated waveform
+               * bars driven by `isSpeaking` -- the real `<audio>`
+               * element's own play/pause/ended state, not a fabricated
+               * timer or a fake amplitude reading. */}
+              <button
+                type="button"
+                className={[
+                  "hero-forge-hear-control",
+                  isSpeaking ? "hero-forge-hear-control-speaking" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                onClick={handleHear}
+                aria-expanded={hasAudio ? undefined : voiceRevealed}
+              >
+                <Icon name="play" size={10} />
+                Hear {character.name}
+
+                {hasAudio && (
+                  <span className="hero-forge-hear-waveform" aria-hidden="true">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <span
+                        key={index}
+                        className="hero-forge-hear-waveform-bar"
+                        style={{ "--bar-index": index } as CSSProperties}
+                      />
+                    ))}
+                  </span>
+                )}
+              </button>
+
+              {((!hasAudio && voiceRevealed) || (hasAudio && isSpeaking)) &&
+                voiceFallbackText && (
+                  <p className="hero-forge-hear-fallback">
+                    “{voiceFallbackText}”
+                  </p>
+                )}
+
+              {hasAudio && (
+                <audio
+                  ref={audioRef}
+                  src={primaryVoiceLine?.audioPath}
+                  preload="none"
+                  onPlay={() => setIsSpeaking(true)}
+                  onPause={() => setIsSpeaking(false)}
+                  onEnded={() => setIsSpeaking(false)}
+                />
               )}
             </div>
           )}
+
+          <p className="hero-forge-color-theme">{colorTheme}</p>
+
+          <p className="hero-forge-summary">{summary}</p>
+
+          {/* v1.26.0 -- primary action unchanged (a real, existing
+           * capability); secondary actions now include real tab
+           * navigation ("Open Artwork", "Relationships") instead of
+           * only the two forge actions -- section 7.2's "up to three
+           * secondary actions", built from real callbacks this
+           * component already had or now receives, never a
+           * fabricated "Open Character Editor" route this app
+           * doesn't have. */}
+          <div className="hero-forge-actions">
+            <Button onClick={onAddRelationship}>
+              + Forge Relationship
+            </Button>
+
+            <Button variant="secondary" onClick={() => onNavigateTab("artwork")}>
+              Open Artwork
+            </Button>
+
+            <Button variant="secondary" onClick={() => onNavigateTab("relationships")}>
+              Relationships
+            </Button>
+
+            <Button variant="secondary" onClick={onForgeHero}>
+              <Icon name="sparkle" size={15} />
+              Forge Another Hero
+            </Button>
+          </div>
         </div>
       </div>
 
-      <p className="hero-forge-color-theme">{colorTheme}</p>
-
-      <div className="hero-forge-tags">
-        <span>{role}</span>
-        <span className="hero-forge-tag-dot" aria-hidden="true" />
-        <span>Living Canon</span>
-
-        {primaryBook && (
-          <>
-            <span className="hero-forge-tag-dot" aria-hidden="true" />
-            <span>Book {primaryBook.roman}</span>
-          </>
-        )}
-      </div>
-
-      <p className="hero-forge-summary">{summary}</p>
-
-      <div className="hero-forge-actions">
-        <Button onClick={onAddRelationship}>
-          + Forge Relationship
-        </Button>
-
-        <Button variant="secondary" onClick={onForgeHero}>
-          <Icon name="sparkle" size={15} />
-          Forge Another Hero
-        </Button>
-      </div>
-
       <div className="hero-forge-stats">
-        <a className="hero-forge-stat" href="#character-power">
+        <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("overview")}>
           <span>Power</span>
           <strong className="hero-forge-stat-text">
             {powerSummary.headline}
           </strong>
-        </a>
+        </button>
 
-        <a className="hero-forge-stat" href="#character-story-participation">
+        <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("stories")}>
           <span>Stories</span>
           <strong>{storyCountDisplay}</strong>
-        </a>
+        </button>
 
-        <a className="hero-forge-stat" href="#character-lesson-participation">
+        <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("learning")}>
           <span>Lessons</span>
           <strong>{lessonCountDisplay}</strong>
-        </a>
+        </button>
 
-        <a
-          className="hero-forge-stat"
-          href="#character-relationship-galaxy"
-        >
+        <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("relationships")}>
           <span>Relationships</span>
           <strong>{relationshipCountDisplay}</strong>
-        </a>
+        </button>
 
-        <a className="hero-forge-stat" href="#character-artwork-gallery">
+        <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("artwork")}>
           <span>Artwork</span>
           <strong>{artworkCountDisplay}</strong>
-        </a>
+        </button>
 
-        <a className="hero-forge-stat" href="#character-animation">
+        <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("animation")}>
           <span>Animation</span>
           <strong>
             {animationAuthoredDisplay}/
-            {animationCompleteness.totalCount}
+            {animationTotalCount}
           </strong>
-        </a>
+        </button>
       </div>
     </section>
   );

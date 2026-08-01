@@ -1,0 +1,37 @@
+/* v1.26.0 -- "Cinematic Hero Experience". A shared, designed empty
+ * state -- section 3's "empty-state redesign" -- used everywhere a
+ * Character tab or panel has nothing to show. Deliberately quiet: a
+ * dashed border and soft surface instead of a full Card, so it reads
+ * as "nothing here yet" rather than competing visually with populated
+ * content elsewhere on the page. */
+.character-empty-state-panel {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-6);
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+  text-align: left;
+}
+
+.character-empty-state-title {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.character-empty-state-description {
+  max-width: 520px;
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  line-height: 1.6;
+}
+
+.character-empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-2);
+}
