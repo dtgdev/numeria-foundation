@@ -230,6 +230,7 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.character_dna import (
         CharacterDnaValidator,
     )
+    from numeria_forge.domain.canon.validation.galaxy import GalaxyValidator
     from numeria_forge.domain.canon.validation.character_identity_lock import (
         CharacterIdentityLockValidator,
     )
@@ -793,6 +794,24 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Character DNA",
             category="creative",
             factory=CharacterDnaValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v3.1.0 -- "Task 2: Galaxy Canon System". Checks the semantic
+    # governance quality of `Galaxy` records (duplicate slug,
+    # incomplete non-DRAFT record, unrecognized status value,
+    # dangling `previous_revision_id` pointer) -- independent of
+    # `resolve_galaxy()`'s own, stricter structural (published-only)
+    # gate. Opt-in, same reasoning as every brand-new Bible-pattern
+    # validator above: promote once more than the twelve
+    # proof-of-concept Galaxy records exist.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.galaxy.governance",
+            name="Galaxy",
+            category="creative",
+            factory=GalaxyValidator,
             default_enabled=False,
         )
     )

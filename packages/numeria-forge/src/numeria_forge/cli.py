@@ -10,6 +10,7 @@ from numeria_forge.commands.artwork import artwork_app
 from numeria_forge.commands.book import book_app
 from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.generation import generation_app
+from numeria_forge.commands.galaxy import galaxy_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
 from numeria_forge.commands.learn import learn_app
@@ -53,6 +54,11 @@ app.add_typer(
     curriculum_app,
     name="curriculum",
     help="Plan a sequenced, paced curriculum for one grade band (v0.22.0).",
+)
+app.add_typer(
+    galaxy_app,
+    name="galaxy",
+    help="Inspect and govern Galaxy Canon entities (Task 2 -- Galaxy Canon System).",
 )
 app.add_typer(
     voice_app,

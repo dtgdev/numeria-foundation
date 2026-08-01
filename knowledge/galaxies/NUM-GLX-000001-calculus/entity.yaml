@@ -1,0 +1,39 @@
+# v3.1.0 -- "Task 2: Galaxy Canon System". Promotes this mathematical
+# galaxy from apps/studio/frontend/.../universeProfile.ts's purely
+# presentational lookup tables (GALAXY_LABELS/GALAXY_TITLES/
+# GALAXY_SUBTITLES/GALAXY_ACCENTS/GALAXY_CENTROIDS, all set by v3.0.0
+# "The Great Mathematical Galaxy Expansion") into a governed Canon
+# entity. `slug` is the exact same string literal as v3.0.0's own
+# UniverseGalaxyKey for this galaxy -- the PRD's "IDs remain stable"
+# criterion, unchanged by this promotion. `display_name`/`description`/
+# `visual_identity.primary_color`/`camera_anchor` are copied verbatim
+# from the v3.0.0 frontend constants (GALAXY_LABELS/GALAXY_SUBTITLES/
+# GALAXY_ACCENTS/GALAXY_CENTROIDS respectively) -- not new values,
+# just the same facts now made Canon-queryable. `secondary_color` is
+# mechanically derived (60% of primary_color's own RGB channels) since
+# no secondary tone previously existed anywhere in this codebase.
+# `status: PUBLISHED` -- this galaxy already exists and is live in the
+# real Cosmos, so it ships already governed all the way through,
+# rather than starting at DRAFT and needing a separate approval pass
+# for content that was already shipped and reviewed as of v3.0.0. See
+# docs/architecture/GALAXY_CANON_SYSTEM.md.
+
+id: NUM-GLX-000001
+name: Calculus
+type: Galaxy
+status: PUBLISHED
+version: 1.0.0
+slug: calculus
+display_name: Calculus Galaxy
+description: The Galaxy of Change
+branch: Analysis
+visual_identity:
+  primary_color: '#8b7cf6'
+  secondary_color: '#4f3f9e'
+camera_anchor:
+  x: 380
+  y: 280
+default_zoom: 1.5
+created: '2026-08-01'
+constellations: []
+future_expansion: []

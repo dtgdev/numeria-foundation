@@ -4,6 +4,7 @@ import type { KeyboardEvent, MouseEvent, WheelEvent } from "react";
 import "./CharacterUniverse.css";
 
 import type { CanonEntity } from "../../../../api";
+import { listGalaxies, type GalaxyExplorationState } from "../../../../api/galaxies";
 
 import { prefersReducedMotion } from "../../characterNavigation";
 import { readStringList, type LibraryCardProfile, type LibraryEntityIndex } from "../../characterProfile";
@@ -751,6 +752,37 @@ export default function CharacterUniverse({
     setManualZoom(1);
   }, [resetViewSignal]);
 
+  // Task 2 -- "Galaxy Canon System". Fetched once on mount: which
+  // galaxies are Active (published heroes), Emerging (draft Canon
+  // only), or Unexplored (no heroes yet) -- computed server-side by
+  // `numeria_forge.galaxy.resolver.compute_exploration_state()` from
+  // the real Character roster, never guessed here. Missing/failed
+  // fetch just means every galaxy falls back to its existing
+  // hover-subtitle behavior (see `subtitle` below) -- this is a
+  // progressive enhancement, not a hard dependency for the Cosmos to
+  // render.
+  const [galaxyExplorationState, setGalaxyExplorationState] = useState<
+    Partial<Record<UniverseGalaxyKey, GalaxyExplorationState>>
+  >({});
+  useEffect(() => {
+    let cancelled = false;
+    listGalaxies()
+      .then((summaries) => {
+        if (cancelled) return;
+        const next: Partial<Record<UniverseGalaxyKey, GalaxyExplorationState>> = {};
+        for (const summary of summaries) {
+          next[summary.slug as UniverseGalaxyKey] = summary.exploration_state;
+        }
+        setGalaxyExplorationState(next);
+      })
+      .catch(() => {
+        // Progressive enhancement -- see comment above.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(
     () => () => {
       if (selectTimeoutRef.current !== null) {
@@ -1428,7 +1460,23 @@ export default function CharacterUniverse({
               const placementOffset = GALAXY_LABEL_OFFSETS[galaxy];
               const labelX = centroid.x + (placementOffset?.x ?? 0);
               const labelY = centroid.y - tierOffset + (placementOffset?.y ?? 0);
-              const subtitle = isActiveGalaxy ? GALAXY_SUBTITLES[galaxy] : undefined;
+              // Task 2 -- "Galaxy Canon System": "Unexplored should
+              // inspire curiosity rather than look unfinished." An
+              // Unexplored galaxy (no heroes yet, per
+              // `galaxyExplorationState`) swaps its normal hover
+              // subtitle for a two-line invitation instead of the
+              // galaxy's own descriptive subtitle -- the same active/
+              // hover trigger every other galaxy already uses.
+              const isUnexplored = galaxyExplorationState[galaxy] === "unexplored";
+              const subtitle = isActiveGalaxy
+                ? isUnexplored
+                  ? "Awaiting Discovery"
+                  : GALAXY_SUBTITLES[galaxy]
+                : undefined;
+              const unexploredDetail =
+                isActiveGalaxy && isUnexplored
+                  ? "Future mathematical adventures begin here."
+                  : undefined;
               const title = GALAXY_TITLES[galaxy];
               // v2.5.2 -- Task 1 "long names remain visually balanced":
               // two-word titles (Linear Algebra, Number Theory) get
@@ -1461,12 +1509,27 @@ export default function CharacterUniverse({
                   </text>
                   {subtitle ? (
                     <text
-                      className="universe-galaxy-label-subtitle"
+                      className={[
+                        "universe-galaxy-label-subtitle",
+                        isUnexplored ? "universe-galaxy-label-subtitle-unexplored" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                       x={labelX}
                       y={labelY + 24}
                       textAnchor="middle"
                     >
                       {subtitle}
+                    </text>
+                  ) : null}
+                  {unexploredDetail ? (
+                    <text
+                      className="universe-galaxy-label-unexplored-detail"
+                      x={labelX}
+                      y={labelY + 44}
+                      textAnchor="middle"
+                    >
+                      {unexploredDetail}
                     </text>
                   ) : null}
                 </g>

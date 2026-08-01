@@ -1,4 +1,12 @@
 id: NUM-CHR-000019
+# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
+# reassigns) this Character's existing frontend-only galaxy
+# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
+# now promoted into real, queryable Canon -- the field
+# numeria_forge.galaxy.resolver.compute_exploration_state() reads
+# to tell whether a galaxy is Active/Emerging/Unexplored. See
+# docs/architecture/GALAXY_CANON_SYSTEM.md.
+galaxy: calculus
 name: Gradient
 title: The Steepest Path
 type: Character

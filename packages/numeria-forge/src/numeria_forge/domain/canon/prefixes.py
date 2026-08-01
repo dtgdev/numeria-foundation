@@ -359,6 +359,19 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # convention as every prior brand-new type in this table. See
     # docs/architecture/CHARACTER_DNA.md.
     "CharacterDna": "NUM-DNA",
+    # v3.1.0 -- "Galaxy Canon System": promotes the mathematical
+    # galaxies of the Cosmos (Calculus, Algebra, Geometry, ...) from
+    # a purely presentational, frontend-only lookup table
+    # (`universeProfile.ts`) into governed Canon entities, the same
+    # Draft -> Approve -> Publish (-> Revision) lifecycle every other
+    # Bible-pattern type in this table already follows. `slug` is
+    # the *stable* identity every other system (frontend
+    # `UniverseGalaxyKey`, the `galaxy` field now on `Character`) keys
+    # off -- the real Canon `id` below is assigned once and never
+    # reused for a different galaxy, but `slug` is the one guaranteed
+    # never to change, exactly like every other brand-new type's own
+    # `slug`. See docs/architecture/GALAXY_CANON_SYSTEM.md.
+    "Galaxy": "NUM-GLX",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -1032,6 +1045,44 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "version",
         "slug",
         "character",
+    ),
+    # v3.1.0 -- "Galaxy Canon System". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type -- `slug` here is the galaxy's frontend-facing identity
+    # (`UniverseGalaxyKey`, e.g. "calculus"), guaranteed stable
+    # forever per the PRD's own "IDs remain stable" acceptance
+    # criterion. `display_name`/`description`/`branch` are the
+    # PRD's own governed identity fields; `visual_identity`/
+    # `camera_anchor`/`default_zoom` are nested blocks (only the
+    # flat top-level key is checked here -- nested completeness is
+    # `resolve_galaxy()`'s/`GalaxyValidator`'s job, the same split
+    # `CharacterDna` above already follows for its own nested
+    # blocks). `constellations`/`future_expansion` are lists,
+    # required-present (may be empty) so every Galaxy record has a
+    # place to grow into rather than needing a schema change later.
+    "Galaxy": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "display_name",
+        "description",
+        "branch",
+        "visual_identity",
+        "camera_anchor",
+        "default_zoom",
+        "created",
+        # NOTE: "constellations" and "future_expansion" are deliberately
+        # excluded here even though the PRD lists them as Canon Fields.
+        # EntitySchemaValidator (canon.schema) treats an empty list `[]`
+        # the same as a missing field -- but both of these are legitimately
+        # empty for most galaxies (no constellations discovered yet, no
+        # planned expansion for the 7 pre-existing galaxies). Both keys
+        # are still always present on every real Galaxy entity.yaml (see
+        # knowledge/galaxies/), just not enforced as "required" in the
+        # non-empty sense this validator applies to every other field.
     ),
 }
 
