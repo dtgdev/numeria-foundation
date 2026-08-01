@@ -188,6 +188,46 @@ def _character_name(canon, character_id: str) -> str:  # noqa: ANN001
     return str(character.data.get("name") or character_id)
 
 
+def _find_studio_dna_id(character_id: str, *, canon) -> str | None:  # noqa: ANN001
+    """v2.8.2 -- "Character DNA Studio Load Fix". The Studio tab's
+    own "does an editable DNA record already exist for this
+    Character" lookup -- distinct from `find_dna_for_character()`
+    (which only ever resolves a *CANON* record, for downstream
+    generation/consumption). A brand-new DRAFT has no CANON sibling
+    yet, so that resolver correctly returns `None` for it -- but the
+    Studio tab still needs to load and let the author keep editing
+    that exact DRAFT, not offer a "Create" button that
+    `create_character_dna()`'s own duplicate guard will then
+    correctly refuse with a 409. Mirrors that guard's own query
+    (every CharacterDna whose character.id matches) exactly, so
+    "the Studio can load it" and "creating a second one is blocked"
+    always agree with each other."""
+
+    candidates = tuple(
+        entity
+        for entity in canon.by_type("CharacterDna")
+        if isinstance(entity.data.get("character"), dict)
+        and str(entity.data["character"].get("id") or "") == character_id
+    )
+    if not candidates:
+        return None
+    if len(candidates) == 1:
+        return candidates[0].id
+
+    # More than one record for a single Character only happens
+    # mid-revision -- create_dna_revision() intentionally leaves the
+    # original CANON record untouched while a new DRAFT is authored
+    # (see workflow.create_revision()'s own docstring). Show whichever
+    # DRAFT is newest -- that's the one the author is actively working
+    # on -- and only fall back to the CANON resolver if none of the
+    # candidates is currently a DRAFT.
+    drafts = [entity for entity in candidates if entity.get("status") == "DRAFT"]
+    if drafts:
+        newest = max(drafts, key=lambda entity: int(entity.data.get("revision") or 1))
+        return newest.id
+    return find_dna_for_character(character_id, canon=canon)
+
+
 def _string_list(value: object) -> list[str]:
     return list(value) if isinstance(value, list) else []
 
@@ -395,13 +435,18 @@ class CharacterDnaService:
         )
 
     def get_dna_for_character(self, character_id: str) -> CharacterDnaDetail | None:
-        """`None` iff no `CharacterDna` currently resolves for this
-        Character -- the Studio tab's own "no DNA record exists yet"
-        empty-state trigger (AC: "Characters without DNA receive a
-        clear creation path")."""
+        """`None` iff no `CharacterDna` record -- DRAFT or CANON --
+        exists at all for this Character -- the Studio tab's own "no
+        DNA record exists yet" empty-state trigger (AC: "Characters
+        without DNA receive a clear creation path"). v2.8.2 fix: uses
+        `_find_studio_dna_id()`, not the CANON-only `find_dna_for_
+        character()` resolver -- a Character whose only DNA record is
+        still a DRAFT was previously invisible to this tab entirely,
+        which meant clicking "Create" hit `create_character_dna()`'s
+        own duplicate guard and failed with a 409."""
 
         canon = CanonLoader().load(_knowledge_root())
-        dna_id = find_dna_for_character(character_id, canon=canon)
+        dna_id = _find_studio_dna_id(character_id, canon=canon)
         if dna_id is None:
             return None
         return self._detail_for(dna_id, canon.entities[dna_id].data, canon)

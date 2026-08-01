@@ -489,3 +489,68 @@ would be.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/characterDnaProfile.ts` -- galaxy/constellation/mathematical_symbol/core_mission suggestions
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.tsx` -- wizard hint text updated
 - `docs/architecture/CHARACTER_DNA.md` -- this section
+
+## v2.8.2 -- "Character DNA Studio Load Fix"
+
+A live bug found by hand: opening the Character DNA tab for Captain
+Chain Rule (`NUM-CHR-000009`) showed the empty "no DNA yet" state and
+a "Create" button, even though the Character already had a DNA record
+(`NUM-DNA-000002`, status DRAFT). Clicking Create then failed with a
+409 Conflict -- `create_character_dna()`'s own duplicate guard
+correctly refused, since a record already existed. The result: a
+Character whose only DNA record happened to still be a DRAFT was
+completely locked out of its own Character DNA tab.
+
+### Root cause
+
+`CharacterDnaService.get_dna_for_character()` -- the query the Studio
+tab uses to decide "does a DNA record exist for this Character, and
+if so which one" -- was reusing `numeria_forge.character_dna.resolver.
+find_dna_for_character()`, which only ever considers `status ==
+"CANON"` entities by design (it's the *downstream generation*
+resolver: "what CANON DNA should artwork/prompt building read for
+this Character"). A brand-new DRAFT has no CANON sibling yet, so that
+resolver correctly returns `None` for it -- but the Studio reused the
+same `None` as its own "nothing exists, show Create" signal, which is
+a different question with a different correct answer.
+
+### Fix
+
+Added `_find_studio_dna_id()`, a Studio-only lookup that mirrors
+`create_character_dna()`'s own duplicate-detection query exactly
+(every `CharacterDna` whose `character.id` matches, regardless of
+status) rather than the CANON-only resolver:
+
+- Zero matches -> `None` (the empty state is still correct for a
+  Character that truly has no DNA record at all).
+- Exactly one match -> that record, whatever its status. This is the
+  fix for the reported bug.
+- More than one match only happens mid-revision --
+  `create_dna_revision()` intentionally leaves the original CANON
+  record untouched while authoring a new DRAFT (see its own
+  docstring). In that case the newest DRAFT (highest `revision`) is
+  shown, since that's the one the author is actively working on;
+  falls back to the CANON resolver only if none of the matches is
+  currently a DRAFT.
+
+This keeps "the Studio can load a record" and "creating a second one
+is blocked" always in agreement -- exactly the case that was broken.
+
+### Verification
+
+- `ast.parse` clean on the patched service file.
+- Functional check against real Canon data (`CanonLoader` +
+  `find_dna_for_character` run directly, no FastAPI needed):
+  `NUM-CHR-000001` (CANON DNA) still resolves `NUM-DNA-000001`
+  unchanged; `NUM-CHR-000009` (DRAFT-only DNA, the reported bug) now
+  correctly resolves `NUM-DNA-000002` instead of `None`;
+  `NUM-CHR-000002` (genuinely no DNA record) still correctly resolves
+  `None`.
+- No regression: `find_dna_for_character()` itself, and every other
+  caller of it (downstream generation resolution), is untouched.
+
+### Files
+
+**Modified:**
+- `apps/studio/backend/app/services/character_dna_service.py` -- `_find_studio_dna_id()` + `get_dna_for_character()` fix
+- `docs/architecture/CHARACTER_DNA.md` -- this section
