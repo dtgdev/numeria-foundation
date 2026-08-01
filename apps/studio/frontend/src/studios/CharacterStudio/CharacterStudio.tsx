@@ -2119,14 +2119,20 @@ export default function CharacterStudio({
         // v2.2.0 -- "Living Mathematical Cosmos": Focus Mode now opens
         // the true full-viewport portal overlay instead of the v2.1.1
         // scoped in-place grid change (see FocusCosmosShell.tsx for
-        // why a portal). Its own selection is seeded from -- but never
-        // writes back to -- `selectedCharacter`, so exiting always
-        // restores exactly the docked view's prior state.
+        // why a portal).
+        //
+        // v2.6.0 -- "Cosmos Landing Experience": no longer seeded from
+        // `selectedCharacter`. The PRD's own words are "Entry from
+        // Universe (Character Universe) -- Always: Reset View +
+        // Constellation Map ON" -- every entry now always lands on the
+        // complete universe, never pre-zoomed onto whatever was
+        // selected in the docked view a moment before. (Continuity
+        // from a specific hero is Task 3's explicitly future "Entry
+        // from Hero" behavior, out of scope this release.)
         <FocusCosmosShell
           characters={characters}
           libraryProfiles={libraryProfiles}
           libraryIndex={libraryIndex}
-          initialSelectedId={selectedCharacter?.id ?? null}
           onExit={() => setFocusMode(false)}
           onOpenHeroStudio={(characterId) => {
             setFocusMode(false);

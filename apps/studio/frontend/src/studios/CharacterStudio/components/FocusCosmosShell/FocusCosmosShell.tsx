@@ -38,16 +38,6 @@ interface FocusCosmosShellProps {
   characters: CanonEntity[];
   libraryProfiles: Map<string, LibraryCardProfile>;
   libraryIndex: LibraryEntityIndex;
-  /** The docked Universe View's currently-selected hero at the moment
-   * Focus Cosmos was entered -- seeds the cosmos's own independent
-   * selection so entering feels continuous, but every change made
-   * inside the cosmos stays local to this session. "Exiting reverses
-   * the transition and restores prior selected hero + viewport state"
-   * (PRD section 2) -- restoring means *not* carrying cosmos-local
-   * changes back out, which this component's isolated `cosmosSelectedId`
-   * state guarantees by construction (it's simply discarded on
-   * unmount). */
-  initialSelectedId: string | null;
   onExit: () => void;
   onOpenHeroStudio: (characterId: string) => void;
   onArtwork: (characterId: string) => void;
@@ -77,15 +67,14 @@ export default function FocusCosmosShell({
   characters,
   libraryProfiles,
   libraryIndex,
-  initialSelectedId,
   onExit,
   onOpenHeroStudio,
   onArtwork,
   onRelationships,
 }: FocusCosmosShellProps) {
   const [phase, setPhase] = useState<"entering" | "entered" | "exiting">("entering");
-  const [cosmosSelectedId, setCosmosSelectedId] = useState<string | null>(initialSelectedId);
-  const [constellationMode, setConstellationMode] = useState<"quiet" | "nearby" | "map">("nearby");
+  const [cosmosSelectedId, setCosmosSelectedId] = useState<string | null>(null);
+  const [constellationMode, setConstellationMode] = useState<"quiet" | "nearby" | "map">("map");
   const [focusedGalaxy, setFocusedGalaxy] = useState<UniverseGalaxyKey | null>(null);
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -141,6 +130,24 @@ export default function FocusCosmosShell({
   useEffect(() => {
     const raf = requestAnimationFrame(() => setPhase("entered"));
     return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // v2.6.0 -- Task 1 "Default Cosmos Landing State": every state this
+  // release's default entry needs (constellationMode="map",
+  // cosmosSelectedId=null, focusedGalaxy=null) already starts correct
+  // above, so the camera math in CharacterUniverse already computes
+  // the full-universe framing on first render without this. Bumping
+  // `resetViewSignal` once on mount anyway is what makes "automatically
+  // execute Reset View" (PRD Task 1, Release Acceptance #1) a real,
+  // literal fact about this code -- the same signal the "Reset Camera"
+  // button bumps by hand -- rather than something that merely happens
+  // to be true because every other default lines up. It also keeps
+  // this correct if a future entry path (e.g. Task 3's hero-launch or
+  // resumed-session state, both explicitly out of scope this release)
+  // ever seeds non-default state again.
+  useEffect(() => {
+    setResetViewSignal((current) => current + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -399,7 +406,7 @@ export default function FocusCosmosShell({
           <p className="universe-entrance-caption" aria-hidden="true">
             Welcome to Numeria&hellip;
             <span className="universe-entrance-caption-line">
-              Every star is a mathematical idea.
+              Explore the Mathematics Universe.
             </span>
           </p>
         ) : null}
@@ -450,18 +457,16 @@ export default function FocusCosmosShell({
             aria-label="Search heroes"
           />
 
-          <select
-            className="focus-cosmos-select"
-            value={constellationMode}
-            onChange={(event) =>
-              setConstellationMode(event.target.value as "quiet" | "nearby" | "map")
+          <button
+            type="button"
+            className="focus-cosmos-toggle"
+            aria-pressed={constellationMode === "map"}
+            onClick={() =>
+              setConstellationMode((current) => (current === "map" ? "quiet" : "map"))
             }
-            aria-label="Constellation mode"
           >
-            <option value="quiet">Quiet Sky</option>
-            <option value="nearby">Nearby Bonds</option>
-            <option value="map">Constellation Map</option>
-          </select>
+            Constellation Map: {constellationMode === "map" ? "ON" : "OFF"}
+          </button>
 
           <button
             type="button"
@@ -487,7 +492,7 @@ export default function FocusCosmosShell({
               setResetViewSignal((current) => current + 1);
             }}
           >
-            Reset View
+            Reset Camera
           </button>
 
           <button

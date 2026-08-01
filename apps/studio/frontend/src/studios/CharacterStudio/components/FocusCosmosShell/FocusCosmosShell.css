@@ -130,8 +130,7 @@
   color: rgba(255, 255, 255, 0.35);
 }
 
-.focus-cosmos-search,
-.focus-cosmos-select {
+.focus-cosmos-search {
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -261,7 +260,6 @@
   .focus-cosmos-toggle,
   .focus-cosmos-chip,
   .focus-cosmos-search,
-  .focus-cosmos-select,
   .focus-cosmos-help,
   .focus-cosmos-inspector,
   .focus-cosmos-caption {

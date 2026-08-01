@@ -1612,3 +1612,159 @@ excluded from this commit.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+
+
+## v2.6.0 -- "Cosmos Landing Experience"
+
+"When users enter the Universe, they should immediately see the
+complete mathematical cosmos, with every major discipline visible,
+constellations illuminated, and the camera centered on the full
+universe." Unlike v2.5.1/v2.5.2's visual-polish scope, this release
+changes *default behavior* -- what state Focus Cosmos actually opens
+into -- while touching zero CSS keyframes and zero camera math: the
+camera-fit-to-everything framing this PRD asks for already existed
+(see below), the gap was entirely in what state the shell started in.
+
+### Task 1 -- Default Cosmos Landing State
+
+**The camera math already did the right thing; the state feeding it
+didn't.** `CharacterUniverse`'s `focusPoint`/`baseZoom` computation
+already resolves to `VIEW_CENTER` / `DEFAULT_ZOOM` -- the full-universe
+framing -- whenever nothing is selected, no galaxy is focused, and no
+trace is active (see `basePoint`/`baseZoom` in `CharacterUniverse.tsx`).
+That was never the actual problem. The real gap was two pieces of
+`FocusCosmosShell` state that didn't default to "nothing":
+`constellationMode` defaulted to `"nearby"` (v2.2.0's own "recommended
+default," which only draws constellation lines on hover -- meaning
+"constellation lines softly illuminate" on entry, this PRD's own Task
+2 requirement, was never actually true before this release), and
+`cosmosSelectedId` was seeded from `initialSelectedId` -- the docked
+Universe View's currently-selected hero -- so entering Focus Cosmos
+from a hero already selected in the docked grid started zoomed in on
+that hero's star, not on the complete universe.
+
+**"Always: Reset View + Constellation Map ON" -- taken literally.**
+`constellationMode` now defaults to `"map"` (every constellation line
+visible at once, not just the hovered star's), and `cosmosSelectedId`
+now always starts `null` regardless of what was selected in the docked
+view a moment before. The `initialSelectedId` prop and its v2.2.0
+"seeds the cosmos's own independent selection so entering feels
+continuous" design are removed from `FocusCosmosShell` and its
+`CharacterStudio.tsx` call site entirely -- the PRD's own words are
+"Entry from Universe (Character Universe) -- Always: Reset View +
+Constellation Map ON," and today Character Universe is the *only*
+entry path this app has (hero-launch entry is explicitly Task 3's
+future work), so honoring "always" meant removing the seed rather than
+special-casing around it.
+
+**A real, literal "automatically execute Reset View."** A new mount
+effect bumps `resetViewSignal` once on entry -- the same signal the
+"Reset Camera" button bumps by hand. Every piece of state this needed
+already defaults correctly above, so the camera would render at the
+full-universe framing on first paint with or without this effect; it
+exists so "automatically execute Reset View" (Release Acceptance #1)
+is a literal, checkable fact about this code, and so a future entry
+path that seeds non-default state (Task 3's hero-launch, or a future
+resumed-session feature) can't silently break "no manual click
+required" without this safety net catching it.
+
+### Task 2 -- Planetarium Welcome Experience
+
+**Already built, mostly.** v2.3.0/v2.4.0 already shipped the staged
+cinematic entry this task describes: a near-black veil lifting after
+260ms, background stars fading in at 300-700ms, nebulae/galaxy labels
+emerging on their own staggered delays, and controls fading in last at
+1.9-2.4s (`focus-cosmos-controls-entrance`, `universe-bg-stars-emerge`,
+etc. -- all pre-existing, none touched this release). The one thing
+that was never true before this release: "constellation lines softly
+illuminate" on entry, because `constellationMode` defaulted to
+`"nearby"` (hover-only). Task 1's default-to-`"map"` change is what
+actually makes that PRD line true now -- Task 2 needed no cinematic
+-sequencing changes of its own, only Task 1's state fix underneath it.
+
+**Caption copy, matched to the PRD's own quoted words.** The intro
+caption already existed (`universe-entrance-caption`, a single
+fade-in-then-out composition covering both a headline and a quieter
+subline, unchanged since v2.4.0). Its second line changes from "Every
+star is a mathematical idea." to "Explore the Mathematics Universe." --
+the PRD quotes this exact phrase as the caption's second beat. The
+existing single-composition fade (headline + subline together, one
+3.2s timeline) stays as-is rather than being rebuilt into two
+sequential fades; see "Declined" below.
+
+### Task 4 -- Navigation Controls and Entry Modes
+
+**"Reset View" becomes "Reset Camera."** Label-only change -- the
+button's handler already clears selection, focused galaxy, and trace,
+then bumps `resetViewSignal`; it already performs a true reset, not a
+first-time setup step, so only the name (which described the old
+pre-v2.6.0 mental model where this button was the *only* way back to
+the full universe) needed to change.
+
+**The Constellation Mode `<select>` becomes an ON/OFF toggle.** The
+PRD's own words: "the button becomes a toggle: 'Constellation Map /
+ON', clicking 'OFF' returns to quiet-sky mode." The old three-option
+dropdown (Quiet Sky / Nearby Bonds / Constellation Map) is replaced
+with a single `.focus-cosmos-toggle` button reading "Constellation
+Map: ON" / "Constellation Map: OFF", toggling between `"map"` and
+`"quiet"` only -- matching the PRD's binary framing exactly rather
+than inventing a third toggle state it never asked for. Reuses the
+existing `.focus-cosmos-toggle` class (already has `[aria-pressed=
+"true"]` styling from v2.2.0), so this needed zero new CSS -- only the
+now-dead `.focus-cosmos-select` selector was removed from
+`FocusCosmosShell.css`.
+
+**Toolbar order was already correct.** The PRD's recommended order --
+"Exit Cosmos / Search / Constellation Map / Galaxy Labels / Reset
+Camera / Music" -- is the order this toolbar has shipped since v2.2.0.
+No reordering was needed; only the two controls above changed in
+place.
+
+### Declined, with reasons
+
+- **A true sequential two-caption fade** ("Welcome to Numeria" fully
+  fades out, *then* "Explore the Mathematics Universe" fades in).
+  Tuning that timing so the handoff between the two lines reads as
+  intentional rather than jarring needs a live browser this sandbox
+  doesn't have; the existing single-composition fade (both lines
+  together) already satisfies "displayed briefly... fade
+  automatically" with the PRD's own words as the copy, at much lower
+  risk of a bad handoff no one can see.
+- **Removing `"nearby"` from `constellationMode`'s type or from
+  `CharacterUniverse`'s hover-highlight logic.** The toolbar simply no
+  longer exposes it (see Task 4) -- the underlying tri-state machinery
+  in `CharacterUniverse.tsx` (hover-connected dimming, per-mode
+  constellation-source selection) is untouched and harmless left in
+  place, and removing it outright would be surface area this PRD never
+  asked for.
+- **Task 3's hero-launch and search fly-through entry paths.**
+  Explicitly future work in the PRD itself ("Never begin already
+  zoomed into the hero," "Like Google Earth. Not an instant jump.") --
+  no entry point for either exists in this app yet, so there's nothing
+  to wire up this release beyond making sure the one entry path that
+  *does* exist (Character Universe) now always lands correctly, which
+  Task 1 covers.
+- **Session persistence / resume-previous-camera.** The PRD's own
+  words: "explicitly out of scope for this release."
+- **Live browser verification.** Still no browser available in this
+  sandbox; the landing state change is verified by reading the camera
+  math directly (`basePoint`/`baseZoom` already resolve to the
+  full-universe framing whenever selection/focus/trace are all empty,
+  which they now always are on entry) rather than by observing a
+  render.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0). CSS brace balance confirmed:
+`FocusCosmosShell.css` 35/35 (down one open/close pair from the
+removed `<select>` styling -- no keyframes or layout rules changed).
+`git status` confirmed exactly three modified files for this release
+-- listed below -- with the pre-existing unrelated `knowledge/` and
+`relationships/` proof-of-concept leftovers from other pipelines
+excluded from this commit.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
