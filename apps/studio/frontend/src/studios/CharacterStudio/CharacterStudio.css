@@ -481,6 +481,44 @@
 
 /* -- Hero Intelligence Center (v1.25.0) ------------------------------ */
 
+/* -- Universe View / Studio View toggle (v2.0.0) ---------------------- */
+
+.character-library-view-toggle {
+  display: inline-flex;
+  gap: var(--numeria-space-1);
+  padding: 3px;
+  margin-bottom: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft);
+  border: 1px solid var(--numeria-border);
+  width: fit-content;
+}
+
+.character-library-view-toggle-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--numeria-space-1);
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--numeria-radius-pill);
+  background: transparent;
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-medium);
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.character-library-view-toggle-button:hover {
+  color: var(--numeria-text-primary);
+}
+
+.character-library-view-toggle-button-active {
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  box-shadow: var(--numeria-shadow-small);
+}
+
 /* Library search/filter/sort -- sits between the casting header and
  * the grid, real client-side operations over the same roster. */
 .character-library-filters {

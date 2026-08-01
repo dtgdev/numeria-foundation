@@ -16,6 +16,7 @@ import type { NumeriaEntity } from "../../engine";
 import { HeroBanner } from "./components/HeroBanner";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
+import CharacterUniverse from "./components/CharacterUniverse/CharacterUniverse";
 import { scrollAndFocus } from "./characterNavigation";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 import ArtworkTakeStudioPanel from "./components/ArtworkTakeStudio/ArtworkTakeStudioPanel";
@@ -165,6 +166,18 @@ export default function CharacterStudio({
   const [libraryPublishedFilter, setLibraryPublishedFilter] = useState<
     "all" | "published" | "pending"
   >("all");
+
+  // v2.0.0 -- "The Living Mathematical Universe". "Don't browse
+  // heroes. Discover a universe." Universe View (a living starfield --
+  // see components/CharacterUniverse) is the new default entry point;
+  // Studio View is the exact v1.27.0 casting-room grid this file
+  // already had, kept unmodified below and one click away for anyone
+  // who needs fast bulk scanning/filtering rather than discovery --
+  // the PRD's own "instant switch, production-friendly interface"
+  // acceptance criterion.
+  const [libraryView, setLibraryView] = useState<"universe" | "studio">(
+    "universe",
+  );
 
   const selectedCharacter =
     selectedEntity?.type === "Character"
@@ -789,6 +802,22 @@ export default function CharacterStudio({
     libraryProfiles,
   ]);
 
+  // v2.0.0 -- "Search darkens the universe... only the match remains
+  // illuminated." Reuses the exact filter result Studio View's own
+  // grid already computes (`visibleCharacters`) rather than a second,
+  // parallel filter implementation for Universe View -- one set of
+  // filters drives both views' "what's highlighted" logic.
+  const highlightedIds = useMemo(
+    () => new Set(visibleCharacters.map((character) => character.id)),
+    [visibleCharacters],
+  );
+
+  const libraryFiltersActive =
+    librarySearch.trim().length > 0 ||
+    libraryRole !== "all" ||
+    libraryReadinessFilter !== "all" ||
+    libraryPublishedFilter !== "all";
+
   return (
     <div className="character-studio">
       <section className="character-library-casting">
@@ -827,11 +856,54 @@ export default function CharacterStudio({
           </Button>
         </header>
 
+        {/* v2.0.0 -- "Users can switch between Universe View and
+         * Studio View at any time." A plain two-button toggle, not a
+         * settings menu -- this is a one-click, always-visible switch
+         * per the PRD's own acceptance criterion, not a preference
+         * buried anywhere. */}
+        <div
+          className="character-library-view-toggle"
+          role="group"
+          aria-label="Character Library view"
+        >
+          <button
+            type="button"
+            className={
+              libraryView === "universe"
+                ? "character-library-view-toggle-button character-library-view-toggle-button-active"
+                : "character-library-view-toggle-button"
+            }
+            aria-pressed={libraryView === "universe"}
+            onClick={() => setLibraryView("universe")}
+          >
+            <Icon name="canon" size={14} />
+            Universe View
+          </button>
+
+          <button
+            type="button"
+            className={
+              libraryView === "studio"
+                ? "character-library-view-toggle-button character-library-view-toggle-button-active"
+                : "character-library-view-toggle-button"
+            }
+            aria-pressed={libraryView === "studio"}
+            onClick={() => setLibraryView("studio")}
+          >
+            <Icon name="relationships" size={14} />
+            Studio View
+          </button>
+        </div>
+
         {/* v1.25.0 -- search + role + sort. v1.27.0 adds Readiness +
          * Published, all still real, client-side operations over the
          * same roster -- built for a roster of hundreds, not just
          * today's 19: every filter here reads from `libraryProfiles`,
-         * computed once per roster change, not per keystroke. */}
+         * computed once per roster change, not per keystroke. v2.0.0 --
+         * these same filters now also drive Universe View's
+         * "search darkens the universe" highlighting (`highlightedIds`
+         * below), so there is exactly one filter implementation for
+         * both views, not two that could drift apart. */}
         <div className="character-library-filters">
           <input
             type="search"
@@ -900,64 +972,84 @@ export default function CharacterStudio({
           </select>
         </div>
 
-        {/* v1.27.0 -- "Character Library Premium Experience": the
-         * casting-room grid now renders `CharacterLibraryCard`, an
-         * artwork-first card built from `libraryProfiles` (real
-         * per-character Readiness, portrait status, Book
-         * association). Only 2 characters in this Canon
-         * (Delta, Captain Integral) have a real published portrait
-         * behind them today -- see characterProfile.ts's
-         * `resolveLibraryPortrait()` for why, and
-         * CHARACTER_LIBRARY_PREMIUM_EXPERIENCE.md for the full
-         * finding -- every other card shows the same honest
-         * GeometricAvatar placeholder the Library has always used,
-         * now differentiated by a real pending-state label instead
-         * of looking identical to "nothing started yet." */}
-        {visibleCharacters.length === 0 ? (
-          <CharacterEmptyState
-            title="No heroes match this search"
-            description="Try a different name, or clear the role, readiness, and portrait filters -- the full roster is still here."
-            actions={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setLibrarySearch("");
-                  setLibraryRole("all");
-                  setLibraryReadinessFilter("all");
-                  setLibraryPublishedFilter("all");
-                }}
-              >
-                Clear filters
-              </Button>
-            }
+        {libraryView === "universe" ? (
+          // v2.0.0 -- "The Living Mathematical Universe" -- the new
+          // default. `characters` (the full roster) always renders as
+          // stars; `highlightedIds`/`libraryFiltersActive` (the same
+          // filters Studio View's grid uses) drive dimming, not a
+          // second filtered list, so the two views can never disagree
+          // about what currently matches.
+          <CharacterUniverse
+            characters={characters}
+            libraryProfiles={libraryProfiles}
+            selectedCharacterId={selectedCharacter?.id ?? null}
+            highlightedIds={highlightedIds}
+            filtersActive={libraryFiltersActive}
+            onSelectCharacter={handleSelectCharacter}
           />
         ) : (
-          <div className="character-library-grid">
-            {visibleCharacters.map((character) => {
-              const profile = libraryProfiles.get(character.id);
+          /* v1.27.0 -- "Character Library Premium Experience": the
+           * casting-room grid renders `CharacterLibraryCard`, an
+           * artwork-first card built from `libraryProfiles` (real
+           * per-character Readiness, portrait status, Book
+           * association). Only 2 characters in this Canon
+           * (Delta, Captain Integral) have a real published portrait
+           * behind them today -- see characterProfile.ts's
+           * `resolveLibraryPortrait()` for why, and
+           * CHARACTER_LIBRARY_PREMIUM_EXPERIENCE.md for the full
+           * finding -- every other card shows the same honest
+           * GeometricAvatar placeholder the Library has always used,
+           * now differentiated by a real pending-state label instead
+           * of looking identical to "nothing started yet." v2.0.0 --
+           * unchanged, kept as Studio View. */
+          <>
+            {visibleCharacters.length === 0 ? (
+              <CharacterEmptyState
+                title="No heroes match this search"
+                description="Try a different name, or clear the role, readiness, and portrait filters -- the full roster is still here."
+                actions={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setLibrarySearch("");
+                      setLibraryRole("all");
+                      setLibraryReadinessFilter("all");
+                      setLibraryPublishedFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="character-library-grid">
+                {visibleCharacters.map((character) => {
+                  const profile = libraryProfiles.get(character.id);
 
-              if (!profile) {
-                return null;
-              }
-
-              const selected = selectedCharacter?.id === character.id;
-              const charAccent = getEntityAccent(character);
-
-              return (
-                <CharacterLibraryCard
-                  key={character.id}
-                  character={character}
-                  profile={profile}
-                  accent={charAccent}
-                  selected={selected}
-                  onSelect={() => handleSelectCharacter(character.id)}
-                  onQuickArtworkAction={() =>
-                    handleQuickArtwork(character.id)
+                  if (!profile) {
+                    return null;
                   }
-                />
-              );
-            })}
-          </div>
+
+                  const selected = selectedCharacter?.id === character.id;
+                  const charAccent = getEntityAccent(character);
+
+                  return (
+                    <CharacterLibraryCard
+                      key={character.id}
+                      character={character}
+                      profile={profile}
+                      accent={charAccent}
+                      selected={selected}
+                      onSelect={() => handleSelectCharacter(character.id)}
+                      onQuickArtworkAction={() =>
+                        handleQuickArtwork(character.id)
+                      }
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
 

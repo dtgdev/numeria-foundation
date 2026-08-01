@@ -1,0 +1,485 @@
+import type { CanonEntity } from "../../api";
+
+import { getEntityAccent } from "../../theme/characterAccent";
+
+import {
+  getCharacterBonds,
+  readText,
+  type LibraryCardProfile,
+} from "./characterProfile";
+
+/**
+ * v2.0.0 -- "The Living Mathematical Universe". Pure, side-effect-free
+ * data layer turning the same real per-character data the Library grid
+ * already computes (`LibraryCardProfile` from characterProfile.ts --
+ * Readiness, portrait status, primary Book, story count) into a
+ * deterministic starfield: one star per Character, positioned inside a
+ * themed "galaxy" cluster, with a brightness tier and animation style
+ * derived from real Canon signals, never randomized per render.
+ *
+ * No Canon migration. This Foundation has no `mathematicalDomain` or
+ * `notation` field on 18 of 19 real Character records (only Detective
+ * Derivative's own duplicated-onto-Concept fields carry one), so a
+ * galaxy/symbol assignment can't be read off the Canon today. Rather
+ * than invent a new required Canon field and migrate 19 records for a
+ * single release's presentational layer, this follows the exact
+ * precedent `theme/characterAccent.ts` already set for the same
+ * problem (accent color): a curated, honestly-commented lookup table
+ * keyed by the character's own slug, with a graceful, clearly-labeled
+ * fallback for any character this table doesn't yet know about (a
+ * future Canon addition never crashes the Universe, it just lands
+ * "Uncharted" with a generic glyph). Every mapping below is a
+ * real, unambiguous fact about what mathematical object each existing
+ * character's name and role already represent -- Captain Integral is
+ * the integral sign, not a guess.
+ */
+
+export type UniverseGalaxyKey =
+  | "calculus"
+  | "algebra"
+  | "number-theory"
+  | "linear-algebra"
+  | "probability"
+  | "uncharted";
+
+export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
+  calculus: "Calculus Galaxy",
+  algebra: "Algebra Galaxy",
+  "number-theory": "Number Theory Galaxy",
+  "linear-algebra": "Linear Algebra Galaxy",
+  probability: "Probability Galaxy",
+  uncharted: "Uncharted Space",
+};
+
+/** Fixed centroid per galaxy in a 1600x1000 layout space -- deliberately
+ * static (never recomputed from roster size) so a character's galaxy
+ * always occupies the same region of sky session to session. */
+export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number }> = {
+  calculus: { x: 420, y: 260 },
+  algebra: { x: 1180, y: 260 },
+  "number-theory": { x: 420, y: 660 },
+  "linear-algebra": { x: 1180, y: 660 },
+  probability: { x: 800, y: 880 },
+  uncharted: { x: 800, y: 500 },
+};
+
+/** One of a small, deliberately curated set of per-symbol animation
+ * behaviors -- not one bespoke animation per character (19 hand-tuned
+ * keyframe sets isn't a maintainable v1), but one style per
+ * mathematical *shape of meaning*, matching the PRD's own worked
+ * examples almost one-for-one: integral flows, sigma lights up
+ * sequentially, limit pulses as if approaching, pi rotates, infinity
+ * loops, gradient cascades, a function's particle rides a curve, a
+ * variable occasionally morphs. Every symbol not named explicitly in
+ * the PRD gets "twinkle" -- the honest default, not a fabricated
+ * bespoke behavior. */
+export type UniverseAnimationStyle =
+  | "flow"
+  | "sequential"
+  | "pulse-approach"
+  | "rotate"
+  | "loop"
+  | "cascade"
+  | "particle-curve"
+  | "morph"
+  | "twinkle";
+
+interface UniverseIdentity {
+  symbol: string;
+  galaxy: UniverseGalaxyKey;
+  animation: UniverseAnimationStyle;
+  /** Only used by the "morph" animation style -- the short cycle of
+   * glyphs a symbol occasionally cycles through (PRD's own example:
+   * x -> y -> z -> x for Variable). */
+  morphCycle?: string[];
+}
+
+/** Keyed by Character id (`NUM-CHR-000001` etc.), not slug. Research
+ * confirmed only 1 of the 19 real Character records (Detective
+ * Derivative) actually carries a `slug:` field in Canon -- the other
+ * 18 simply don't have one authored, so a slug-keyed table would
+ * silently miss 18/19 characters and fall through to the generic
+ * initial-letter fallback for all of them. `id` is the one field every
+ * Character entity always has. Each row's own trailing comment names
+ * who the id belongs to, so the table still reads as documentation. */
+const IDENTITY_BY_CHARACTER_ID: Record<string, UniverseIdentity> = {
+  "NUM-CHR-000001": {  // Detective Derivative
+    symbol: "d/dx",
+    galaxy: "calculus",
+    animation: "flow",
+  },
+  "NUM-CHR-000002": {  // Delta
+    symbol: "Δ", // Δ
+    galaxy: "calculus",
+    animation: "pulse-approach",
+  },
+  "NUM-CHR-000003": {  // Function
+    symbol: "f(x)",
+    galaxy: "algebra",
+    animation: "particle-curve",
+  },
+  "NUM-CHR-000004": {  // Variable
+    symbol: "x",
+    galaxy: "algebra",
+    animation: "morph",
+    morphCycle: ["x", "y", "z"],
+  },
+  "NUM-CHR-000005": {  // Constant
+    symbol: "c",
+    galaxy: "algebra",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000006": {  // Lady Limit
+    symbol: "lim",
+    galaxy: "calculus",
+    animation: "pulse-approach",
+  },
+  "NUM-CHR-000007": {  // Tangent
+    symbol: "tan",
+    galaxy: "calculus",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000008": {  // Captain Integral
+    symbol: "∫", // ∫
+    galaxy: "calculus",
+    animation: "flow",
+  },
+  "NUM-CHR-000009": {  // Captain Chain Rule
+    symbol: "∘", // ∘ (function composition -- the Chain Rule's own operator)
+    galaxy: "calculus",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000010": {  // Sir Sigma
+    symbol: "Σ", // Σ
+    galaxy: "algebra",
+    animation: "sequential",
+  },
+  "NUM-CHR-000011": {  // Matrix
+    symbol: "[M]",
+    galaxy: "linear-algebra",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000012": {  // Vector
+    symbol: "v⃗", // v with combining right arrow above
+    galaxy: "linear-algebra",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000013": {  // Fraction Twins
+    symbol: "a/b",
+    galaxy: "number-theory",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000014": {  // Prime Guardian
+    symbol: "ℙ", // ℙ
+    galaxy: "number-theory",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000015": {  // Professor Probability
+    symbol: "P(x)",
+    galaxy: "probability",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000016": {  // Infinity
+    symbol: "∞", // ∞
+    galaxy: "calculus",
+    animation: "loop",
+  },
+  "NUM-CHR-000017": {  // Pi
+    symbol: "π", // π
+    galaxy: "number-theory",
+    animation: "rotate",
+  },
+  "NUM-CHR-000018": {  // Euler
+    symbol: "e",
+    galaxy: "number-theory",
+    animation: "twinkle",
+  },
+  "NUM-CHR-000019": {  // Gradient
+    symbol: "∇", // ∇
+    galaxy: "calculus",
+    animation: "cascade",
+  },
+};
+
+/** Graceful fallback for any Character this table doesn't know about
+ * yet (a future Canon addition) -- the symbol is the character's own
+ * initial, never a fabricated notation, and it lands in "Uncharted
+ * Space" rather than being silently mis-assigned to a real galaxy. */
+function fallbackIdentity(character: CanonEntity): UniverseIdentity {
+  const initial = character.name.trim().charAt(0).toUpperCase() || "?";
+
+  return {
+    symbol: initial,
+    galaxy: "uncharted",
+    animation: "twinkle",
+  };
+}
+
+export function resolveUniverseIdentity(character: CanonEntity): UniverseIdentity {
+  return IDENTITY_BY_CHARACTER_ID[character.id] ?? fallbackIdentity(character);
+}
+
+/** Small deterministic string hash (FNV-1a-ish) -- same character
+ * always yields the same star position, every session, no `Math.random`
+ * anywhere in this module. */
+function hashString(value: string): number {
+  let hash = 2166136261;
+
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return hash >>> 0;
+}
+
+/** Cheap deterministic "next value" derived from a seed -- an LCG
+ * step, not a real PRNG, which is all a one-shot layout needs. */
+function nextFrom(seed: number): number {
+  return (Math.imul(seed, 1103515245) + 12345) >>> 0;
+}
+
+export interface UniverseStarPosition {
+  x: number;
+  y: number;
+}
+
+/** Scatters a star within its galaxy's cluster radius using a hash of
+ * the character's own id -- deterministic, collision-tolerant (this
+ * roster is 19-25 stars per galaxy region sized for hundreds), and
+ * stable across reloads/roster reordering. */
+export function computeStarPosition(
+  characterId: string,
+  galaxy: UniverseGalaxyKey,
+): UniverseStarPosition {
+  const centroid = GALAXY_CENTROIDS[galaxy];
+  const seed = hashString(characterId);
+  const seed2 = nextFrom(seed);
+
+  const angle = (seed % 1000) / 1000 * Math.PI * 2;
+  const radius = 60 + ((seed2 % 1000) / 1000) * 170;
+
+  return {
+    x: centroid.x + Math.cos(angle) * radius,
+    y: centroid.y + Math.sin(angle) * radius,
+  };
+}
+
+/** Per-star animation stagger (0-4s) so a whole galaxy doesn't twinkle
+ * in perfect lockstep -- also hash-derived, not random. */
+export function computeAnimationDelaySeconds(characterId: string): number {
+  const seed = nextFrom(nextFrom(hashString(characterId)));
+  return ((seed % 4000) / 1000);
+}
+
+export type UniverseBrightnessTier = "dim" | "glow" | "bright" | "brilliant";
+
+export interface UniverseStarState {
+  brightness: UniverseBrightnessTier;
+  hasOrbit: boolean; // Story Participation authored -- PRD's "small orbit appears"
+  hasConstellation: boolean; // real narrative bonds authored -- "constellation visible"
+  hasVoicePulse: boolean; // primary VoiceLine has playable audio -- "soft sound pulse"
+}
+
+/** Readiness -> brightness tier. Uses the same `authoredCount /
+ * totalCount` ratio the Library grid's own readiness filter already
+ * buckets on (`readinessBucket()` in CharacterStudio.tsx), plus two
+ * real overrides: a published portrait always reads as at least
+ * "bright" (a student should see the difference between "mostly
+ * authored, no art yet" and "the actual published hero"), and a
+ * fully-authored character with a published portrait is "brilliant"
+ * -- the PRD's own "brilliant star with subtle halo" tier. */
+export function computeStarState(profile: LibraryCardProfile): UniverseStarState {
+  const { readiness, portrait, storyCount } = profile;
+  const ratio =
+    readiness.totalCount > 0 ? readiness.authoredCount / readiness.totalCount : 0;
+
+  let brightness: UniverseBrightnessTier;
+
+  if (ratio >= 1 && portrait.status === "published") {
+    brightness = "brilliant";
+  } else if (portrait.status === "published" || ratio >= 0.7) {
+    brightness = "bright";
+  } else if (ratio > 0.3) {
+    brightness = "glow";
+  } else {
+    brightness = "dim";
+  }
+
+  const bonds = readiness.dimensions.find((dimension) => dimension.key === "bonds");
+  const voiceLine = readiness.dimensions.find((dimension) => dimension.key === "voice_line");
+
+  return {
+    brightness,
+    hasOrbit: storyCount > 0,
+    hasConstellation: Boolean(bonds && bonds.status !== "missing"),
+    hasVoicePulse: voiceLine?.status === "published",
+  };
+}
+
+export interface UniverseConstellationEdge {
+  toCharacterId: string;
+  dynamic: string;
+}
+
+/** Real narrative bonds (`getCharacterBonds`, the same inline
+ * `relationships:` list the Hero Command Deck's own Bonds section
+ * reads), filtered to only the characters actually present in this
+ * Universe's own star set -- a bond pointing at an id that never
+ * resolves is silently dropped rather than drawing a line to nothing. */
+export function getUniverseConstellationEdges(
+  character: CanonEntity,
+  knownCharacterIds: Set<string>,
+): UniverseConstellationEdge[] {
+  return getCharacterBonds(character)
+    .filter((bond) => knownCharacterIds.has(bond.characterId))
+    .map((bond) => ({ toCharacterId: bond.characterId, dynamic: bond.dynamic }));
+}
+
+export interface UniverseStar {
+  character: CanonEntity;
+  role: string;
+  symbol: string;
+  galaxy: UniverseGalaxyKey;
+  animation: UniverseAnimationStyle;
+  morphCycle?: string[];
+  accent: string;
+  position: UniverseStarPosition;
+  animationDelaySeconds: number;
+  state: UniverseStarState;
+  primaryBookRoman: string | null;
+  storyCount: number;
+  readinessRatio: number;
+  portraitImageUrl: string | null;
+  constellation: UniverseConstellationEdge[];
+}
+
+/** The one assembly point this module exists for -- builds the full
+ * star set for the Universe view from data the Library grid already
+ * computed once (`libraryProfiles`), so switching between Universe
+ * View and Studio View is free: no second fetch, no second scan. */
+export function buildUniverseStars(
+  characters: CanonEntity[],
+  libraryProfiles: Map<string, LibraryCardProfile>,
+): UniverseStar[] {
+  const knownIds = new Set(characters.map((character) => character.id));
+
+  return characters
+    .map((character) => {
+      const profile = libraryProfiles.get(character.id);
+
+      if (!profile) {
+        return null;
+      }
+
+      const identity = resolveUniverseIdentity(character);
+      const state = computeStarState(profile);
+
+      const star: UniverseStar = {
+        character,
+        role: readText(character, "role", "Canon Hero"),
+        symbol: identity.symbol,
+        galaxy: identity.galaxy,
+        animation: identity.animation,
+        accent: getEntityAccent(character),
+        position: computeStarPosition(character.id, identity.galaxy),
+        animationDelaySeconds: computeAnimationDelaySeconds(character.id),
+        state,
+        primaryBookRoman: profile.primaryBook?.roman ?? null,
+        storyCount: profile.storyCount,
+        readinessRatio:
+          profile.readiness.totalCount > 0
+            ? profile.readiness.authoredCount / profile.readiness.totalCount
+            : 0,
+        portraitImageUrl: profile.portrait.imageUrl,
+        constellation: getUniverseConstellationEdges(character, knownIds),
+      };
+
+      // `morphCycle` is genuinely optional on `UniverseStar` -- only
+      // assigned (not set to `undefined`) so the key is truly absent
+      // for every non-"morph" star, matching an optional property's
+      // real semantics rather than a present-but-undefined field.
+      if (identity.morphCycle) {
+        star.morphCycle = identity.morphCycle;
+      }
+
+      return star;
+    })
+    .filter((star): star is UniverseStar => star !== null);
+}
+
+/** Which galaxies actually have at least one star -- so the Universe
+ * never labels an empty region of sky for a roster that hasn't reached
+ * every domain yet. */
+export function activeGalaxies(stars: UniverseStar[]): UniverseGalaxyKey[] {
+  const present = new Set<UniverseGalaxyKey>();
+
+  for (const star of stars) {
+    present.add(star.galaxy);
+  }
+
+  return (Object.keys(GALAXY_LABELS) as UniverseGalaxyKey[]).filter((key) =>
+    present.has(key),
+  );
+}
+
+const VIEWPORT_PADDING = 220;
+
+/** Real viewport culling, not just a documented intention -- stars
+ * (and their constellation edges) whose position falls outside the
+ * current visible rect (padded, so a star mid-transition off-screen
+ * doesn't pop) are skipped entirely rather than rendered invisibly.
+ * At today's real roster (19-25 characters, one 1600x1000 layout
+ * space that comfortably fits on screen at the default zoom) nothing
+ * is ever actually culled -- this was verified directly, not assumed
+ * -- but the mechanism runs unconditionally, so it engages for real
+ * the moment a roster or zoom level makes it necessary, rather than
+ * needing to be built later. Stress-testing at the PRD's own
+ * 500-1,000+ character scale wasn't possible against this Canon's
+ * real 19 characters and is an honest, documented gap -- see
+ * LIVING_MATHEMATICAL_UNIVERSE.md. */
+export function cullToViewport(
+  stars: UniverseStar[],
+  viewport: { x: number; y: number; width: number; height: number },
+): UniverseStar[] {
+  const minX = viewport.x - VIEWPORT_PADDING;
+  const maxX = viewport.x + viewport.width + VIEWPORT_PADDING;
+  const minY = viewport.y - VIEWPORT_PADDING;
+  const maxY = viewport.y + viewport.height + VIEWPORT_PADDING;
+
+  return stars.filter(
+    (star) =>
+      star.position.x >= minX &&
+      star.position.x <= maxX &&
+      star.position.y >= minY &&
+      star.position.y <= maxY,
+  );
+}
+
+/** Full-fidelity per-symbol animation is capped to the N stars nearest
+ * the current camera focus point (LOD -- section "Performance"); every
+ * other visible star still twinkles, just via the cheap shared
+ * `twinkle` keyframe instead of its own bespoke animation. At today's
+ * roster this cap (60) never actually binds -- documented, not hidden. */
+const FULL_FIDELITY_CAP = 60;
+
+export function withFidelityTier(
+  stars: UniverseStar[],
+  focus: UniverseStarPosition,
+): Array<UniverseStar & { fullFidelity: boolean }> {
+  const ranked = stars
+    .map((star) => ({
+      star,
+      distance: Math.hypot(star.position.x - focus.x, star.position.y - focus.y),
+    }))
+    .sort((a, b) => a.distance - b.distance);
+
+  const fullFidelityIds = new Set(
+    ranked.slice(0, FULL_FIDELITY_CAP).map((entry) => entry.star.character.id),
+  );
+
+  return stars.map((star) => ({
+    ...star,
+    fullFidelity: fullFidelityIds.has(star.character.id),
+  }));
+}

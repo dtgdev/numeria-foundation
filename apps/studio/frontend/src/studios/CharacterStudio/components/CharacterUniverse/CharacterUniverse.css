@@ -1,0 +1,465 @@
+/* v2.0.0 -- "The Living Mathematical Universe". A dark, cinematic
+ * starfield panel -- the same #0a0b12/#0b0d16 palette
+ * RelationshipGraph.css already established for this app's one other
+ * "meant to be looked at, not just used" surface, reused here rather
+ * than inventing a second dark palette. This is a deliberate,
+ * documented exception to the app's otherwise fast 180-220ms motion
+ * language: the camera glide is 900ms and several symbol animations
+ * run for seconds at a time, because this screen IS the discovery
+ * experience, not a background transition on top of a task screen. */
+
+.character-universe {
+  position: relative;
+  width: 100%;
+  border-radius: var(--numeria-radius-xl);
+  overflow: hidden;
+  background: #05060c;
+  box-shadow: var(--numeria-shadow-hero);
+}
+
+.character-universe-sky {
+  display: block;
+  width: 100%;
+  height: min(72vh, 720px);
+  min-height: 480px;
+}
+
+/* -- Background starfield (decorative, aria-hidden) -- */
+
+.universe-bg-star {
+  fill: #ffffff;
+  opacity: 0.35;
+  animation: universe-bg-twinkle 4.5s ease-in-out infinite;
+}
+
+@keyframes universe-bg-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+/* -- Camera -- */
+
+.universe-camera {
+  transition: transform 900ms cubic-bezier(0.16, 0.84, 0.32, 1);
+}
+
+/* -- Galaxy labels -- */
+
+.universe-galaxy-label {
+  fill: rgba(255, 255, 255, 0.38);
+  font-family: var(--numeria-font-family);
+  font-size: 15px;
+  font-weight: var(--numeria-font-weight-semibold);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* -- Constellation edges (drawn only for the selected hero's real
+ * narrative bonds) -- */
+
+.universe-constellation-edge {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.4;
+  opacity: 0.55;
+  pointer-events: none;
+  animation: universe-constellation-in 600ms ease-out;
+}
+
+@keyframes universe-constellation-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* -- Stars -- */
+
+.universe-star {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 320ms ease;
+}
+
+.universe-star:focus-visible .universe-star-halo {
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.universe-star-dimmed {
+  opacity: 0.16;
+}
+
+.universe-star-symbol {
+  fill: #ffffff;
+  font-family: var(--numeria-font-family-serif);
+  font-size: 17px;
+  font-weight: var(--numeria-font-weight-bold);
+  pointer-events: none;
+  user-select: none;
+}
+
+.universe-star-selection-ring {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  animation: universe-selection-spin 14s linear infinite;
+}
+
+.universe-star-selected .universe-star-selection-ring {
+  opacity: 0.85;
+}
+
+@keyframes universe-selection-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.universe-star-halo {
+  fill: color-mix(in srgb, var(--star-accent) 30%, transparent);
+  filter: blur(4px);
+}
+
+.universe-star-core {
+  fill: color-mix(in srgb, var(--star-accent) 70%, #ffffff);
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 0.75;
+}
+
+/* -- Readiness -> brightness (PRD: "the star itself communicates
+ * progress") -- */
+
+.universe-star-brightness-dim .universe-star-halo {
+  opacity: 0.25;
+}
+.universe-star-brightness-dim .universe-star-core {
+  opacity: 0.45;
+}
+.universe-star-brightness-dim .universe-star-symbol {
+  opacity: 0.55;
+}
+
+.universe-star-brightness-glow .universe-star-halo {
+  opacity: 0.5;
+}
+.universe-star-brightness-glow .universe-star-core {
+  opacity: 0.75;
+}
+
+.universe-star-brightness-bright .universe-star-halo {
+  opacity: 0.75;
+  filter: blur(6px);
+}
+.universe-star-brightness-bright .universe-star-core {
+  opacity: 1;
+}
+
+.universe-star-brightness-brilliant .universe-star-halo {
+  opacity: 0.95;
+  filter: blur(9px);
+}
+.universe-star-brightness-brilliant .universe-star-core {
+  opacity: 1;
+  stroke-width: 1.25;
+}
+.universe-star-brightness-brilliant .universe-star-symbol {
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+}
+
+/* -- Story participation orbit ("small orbit appears") -- */
+
+.universe-star-orbit {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+  animation: universe-orbit-spin 22s linear infinite;
+}
+
+@keyframes universe-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* -- Voice line pulse ("soft sound pulse") -- */
+
+.universe-star-voice-pulse {
+  fill: none;
+  stroke: var(--star-accent);
+  stroke-width: 1.5;
+  opacity: 0;
+  animation: universe-voice-pulse 3.2s ease-out infinite;
+}
+
+@keyframes universe-voice-pulse {
+  0% {
+    r: 16px;
+    opacity: 0.55;
+  }
+  70% {
+    r: 30px;
+    opacity: 0;
+  }
+  100% {
+    r: 30px;
+    opacity: 0;
+  }
+}
+
+/* -- Portrait reveal (hover/selection only -- symbol stays the
+ * default identity everywhere else, per the PRD's own "symbol first"
+ * philosophy) -- */
+
+.universe-star-portrait {
+  opacity: 0;
+  animation: universe-portrait-in 420ms ease forwards;
+}
+
+@keyframes universe-portrait-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* -- Per-symbol animation styles -- one bespoke keyframe set per
+ * mathematical "shape of meaning" (see universeProfile.ts's own
+ * comment for why this is 9 curated styles, not 19 bespoke ones). Each
+ * targets the elements already rendered for every star, so no style
+ * needs its own extra markup beyond the two already-conditional
+ * particle/morph elements. -- */
+
+/* flow (∫, d/dx) -- light slowly traveling through the symbol. */
+.universe-star-anim-flow .universe-star-symbol {
+  animation: universe-anim-flow 3.6s ease-in-out infinite;
+}
+@keyframes universe-anim-flow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.2));
+  }
+  50% {
+    filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.85));
+  }
+}
+
+/* sequential (Σ) -- segments light up one after another. */
+.universe-star-anim-sequential .universe-star-core {
+  animation: universe-anim-sequential 2s steps(4, jump-none) infinite;
+}
+@keyframes universe-anim-sequential {
+  0% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* pulse-approach (lim, Δ) -- a ring perpetually approaching, never
+ * quite arriving. */
+.universe-star-anim-pulse-approach .universe-star-halo {
+  animation: universe-anim-pulse-approach 2.4s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+  transform-origin: center;
+}
+@keyframes universe-anim-pulse-approach {
+  0% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+}
+
+/* rotate (π) -- slowly rotating, as if carved from crystal. */
+.universe-star-anim-rotate .universe-star-symbol {
+  animation: universe-anim-rotate 9s linear infinite;
+  transform-origin: center;
+}
+@keyframes universe-anim-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* loop (∞) -- light endlessly circulating around the loop. */
+.universe-star-anim-loop .universe-star-halo {
+  animation: universe-anim-loop 3s linear infinite;
+  transform-origin: center;
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 2;
+  stroke-dasharray: 14 70;
+  fill: none;
+}
+@keyframes universe-anim-loop {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* cascade (∇) -- light cascading down the triangle. An honest CSS
+ * approximation (a vertical brightness sweep), not a literal
+ * per-pixel cascade -- that would need a shader/WebGL pass, a
+ * documented out-of-scope item for this release. */
+.universe-star-anim-cascade .universe-star-symbol {
+  animation: universe-anim-cascade 2.6s ease-in-out infinite;
+}
+@keyframes universe-anim-cascade {
+  0% {
+    transform: translateY(-2px);
+    filter: drop-shadow(0 -2px 3px rgba(255, 255, 255, 0.7));
+  }
+  100% {
+    transform: translateY(2px);
+    filter: drop-shadow(0 3px 2px rgba(255, 255, 255, 0.15));
+  }
+}
+
+/* particle-curve (f(x)) -- a small particle traveling along a curve. */
+.universe-star-particle {
+  fill: #ffffff;
+  offset-path: circle(18px at 0 0);
+  animation: universe-anim-particle 3.2s linear infinite;
+}
+@keyframes universe-anim-particle {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* morph (x) -- stacked glyphs cycling through a shared window, one
+ * visible at a time. */
+.universe-star-morph-glyph {
+  opacity: 0;
+  animation: universe-anim-morph 3s steps(1, jump-none) infinite;
+}
+@keyframes universe-anim-morph {
+  0%,
+  32% {
+    opacity: 1;
+  }
+  33%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* twinkle -- the honest default for every symbol not named explicitly
+ * in the PRD's own worked examples. */
+.universe-star-anim-twinkle .universe-star-core {
+  animation: universe-anim-twinkle 3.4s ease-in-out infinite;
+}
+@keyframes universe-anim-twinkle {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* -- Tooltip -- */
+
+.universe-tooltip {
+  position: absolute;
+  left: var(--numeria-space-4);
+  bottom: var(--numeria-space-4);
+  max-width: 260px;
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border-radius: var(--numeria-radius-md);
+  background: rgba(10, 11, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.universe-tooltip-name {
+  margin: 0;
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.universe-tooltip-role {
+  margin: var(--numeria-space-1) 0 0;
+  font-size: var(--numeria-font-size-sm);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.universe-tooltip-meta {
+  margin: var(--numeria-space-1) 0 0;
+  font-size: var(--numeria-font-size-xs);
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* -- Reduced motion: the universe stays visually complete (galaxies,
+ * brightness tiers, portraits on hover, constellations) but nothing
+ * animates on its own, matching every other reduced-motion rule this
+ * Studio already ships (characterNavigation.ts's own
+ * `prefersReducedMotion()`). -- */
+@media (prefers-reduced-motion: reduce) {
+  .universe-camera,
+  .universe-bg-star,
+  .universe-star-selection-ring,
+  .universe-star-orbit,
+  .universe-star-voice-pulse,
+  .universe-star-particle,
+  .universe-star-morph-glyph,
+  .universe-star-anim-flow .universe-star-symbol,
+  .universe-star-anim-sequential .universe-star-core,
+  .universe-star-anim-pulse-approach .universe-star-halo,
+  .universe-star-anim-rotate .universe-star-symbol,
+  .universe-star-anim-loop .universe-star-halo,
+  .universe-star-anim-cascade .universe-star-symbol,
+  .universe-star-anim-twinkle .universe-star-core {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Only the first glyph in the morph cycle stays visible -- without
+   * this, forcing `animation: none` on every stacked glyph would show
+   * all of them layered on top of each other at once. */
+  .universe-star-morph-glyph:first-of-type {
+    opacity: 1;
+  }
+  .universe-star-morph-glyph:not(:first-of-type) {
+    opacity: 0;
+  }
+}
