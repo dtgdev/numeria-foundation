@@ -148,6 +148,12 @@ export interface CharacterUniverseProps {
    * `FocusCosmosShell` so this component never owns the ambient-
    * ducking audio engine itself. */
   onHearVoice?: (characterId: string, characterName: string, audioPath: string) => void;
+  /** cosmos-only. "Escape or clicking empty space clears the
+   * selection" -- wired to the background rect's `onClick` below, and
+   * to the parent shell's "Reset View" control, so there are now two
+   * ways back to the unfocused full-sky framing, not just the
+   * document-level Escape handler. */
+  onClearSelection?: () => void;
 }
 
 export default function CharacterUniverse({
@@ -165,6 +171,7 @@ export default function CharacterUniverse({
   showLabels = true,
   resetViewSignal = 0,
   onHearVoice,
+  onClearSelection,
 }: CharacterUniverseProps) {
   const isCosmos = variant === "cosmos";
 
@@ -484,7 +491,14 @@ export default function CharacterUniverse({
           </radialGradient>
         </defs>
 
-        <rect x="0" y="0" width={VIEW_WIDTH} height={VIEW_HEIGHT} fill="url(#universe-vignette)" />
+        <rect
+          x="0"
+          y="0"
+          width={VIEW_WIDTH}
+          height={VIEW_HEIGHT}
+          fill="url(#universe-vignette)"
+          onClick={isCosmos && onClearSelection ? () => onClearSelection() : undefined}
+        />
 
         <g aria-hidden="true">
           {BACKGROUND_STARS.map((star, index) => (

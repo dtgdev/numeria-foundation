@@ -301,6 +301,7 @@ export default function FocusCosmosShell({
           showLabels={labelsVisible}
           resetViewSignal={resetViewSignal}
           onHearVoice={handleHearVoice}
+          onClearSelection={() => setCosmosSelectedId(null)}
         />
       </div>
 
@@ -364,7 +365,16 @@ export default function FocusCosmosShell({
           <button
             type="button"
             className="focus-cosmos-toggle"
-            onClick={() => setResetViewSignal((current) => current + 1)}
+            onClick={() => {
+              // "Reset View" should mean the whole sky, not just "zoom
+              // back to whatever star is still selected" -- clearing
+              // the selection and any focused galaxy alongside the
+              // zoom-multiplier reset is what actually returns the
+              // camera to the default, centered, full-cosmos framing.
+              setCosmosSelectedId(null);
+              setFocusedGalaxy(null);
+              setResetViewSignal((current) => current + 1);
+            }}
           >
             Reset View
           </button>
