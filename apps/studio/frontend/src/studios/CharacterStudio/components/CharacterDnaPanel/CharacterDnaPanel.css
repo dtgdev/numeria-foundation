@@ -177,3 +177,118 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* v2.8.0 -- "Character DNA Structured Authoring" additions. */
+
+.dna-summary-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dna-summary-empty {
+  color: var(--numeria-text-muted, #71717a);
+  font-style: italic;
+  margin: 0;
+}
+
+.dna-checklist-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 10px;
+}
+
+.dna-checklist-ring-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.dna-checklist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.dna-checklist-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.dna-checklist-state {
+  margin-left: auto;
+  color: var(--numeria-text-muted, #71717a);
+  font-size: 0.82rem;
+}
+
+.dna-checklist-detail {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--numeria-border, #eceef1);
+}
+
+.dna-wizard-dots {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.dna-wizard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--numeria-border-strong, #d4d4d8);
+}
+
+.dna-wizard-dot-active {
+  background: var(--numeria-canon-blue, #4f7cff);
+  transform: scale(1.3);
+}
+
+.dna-wizard-dot-done {
+  background: var(--numeria-success, #00c896);
+}
+
+.dna-wizard-heading {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.dna-wizard-suggest {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--numeria-border, #e4e4e7);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.dna-wizard-suggest-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--numeria-text-muted, #71717a);
+  max-width: 60ch;
+}
+
+.dna-wizard-review {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dna-wizard-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--numeria-border, #eceef1);
+}

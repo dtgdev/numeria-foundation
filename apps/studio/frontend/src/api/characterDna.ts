@@ -188,6 +188,16 @@ export interface CharacterDnaVocabulary {
   gender: string[];
   ethnicity: string[];
   age_category: string[];
+  // v2.8.0 -- "Character DNA Structured Authoring".
+  body_build: string[];
+  skin_tone: string[];
+  eye_color: string[];
+  hair_color: string[];
+  hair_style: string[];
+  clothing_archetype: string[];
+  leadership_style: string[];
+  speech_style: string[];
+  humor_level: string[];
 }
 
 export function listDnaCharacters(): Promise<CharacterOption[]> {

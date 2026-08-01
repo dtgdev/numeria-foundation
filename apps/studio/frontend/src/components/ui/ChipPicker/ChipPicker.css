@@ -1,0 +1,43 @@
+.chip-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chip-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-picker-chip {
+  padding: 6px 12px;
+  border-radius: var(--numeria-radius-pill, 999px);
+  border: 1px solid var(--numeria-border, #e4e4e7);
+  background: var(--numeria-surface, #fff);
+  color: var(--numeria-text-secondary, #52525b);
+  font-size: var(--numeria-font-size-sm, 0.875rem);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.chip-picker-chip:hover:not(:disabled) {
+  border-color: var(--numeria-canon-blue, #4f7cff);
+  color: var(--numeria-text-primary, #171717);
+}
+
+.chip-picker-chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chip-picker-chip-selected {
+  background: var(--numeria-canon-blue-soft, #eaf0ff);
+  border-color: var(--numeria-canon-blue, #4f7cff);
+  color: var(--numeria-canon-blue-dark, #3d63e5);
+  font-weight: 600;
+}
+
+.chip-picker-chip-custom {
+  border-style: dashed;
+}

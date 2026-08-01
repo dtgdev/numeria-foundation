@@ -228,3 +228,177 @@ from the backend rather than depending on any local filesystem path.
 - `apps/studio/backend/app/main.py` -- router registration
 - `apps/studio/frontend/src/studios/CharacterStudio/characterProfile.ts` -- `"dna"` added to `CharacterTabKey`
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx` -- tab entry + render block
+
+## v2.8.0 -- "Character DNA Structured Authoring"
+
+A UX response to real feedback on v2.7.1: the editor was "a long
+government form" -- most of Biological & Visual, Clothing, and
+Personality were free-text boxes, when the actual real-world variety
+of most of those fields is small enough to pick from. This release
+redesigns authoring around structured choices first, storytelling
+second, without touching the v2.7.0 Canon schema or `resolve_
+character_dna()`'s own resolution contract.
+
+### Structured pickers, not new required fields
+
+`numeria_forge.character_dna.vocabulary` gains nine more option
+tuples (`BODY_BUILD_OPTIONS`, `SKIN_TONE_OPTIONS` -- reusing
+`appearance.vocabulary`'s own seven-band scale rather than inventing
+a second one, `EYE_COLOR_OPTIONS`, `HAIR_COLOR_OPTIONS`,
+`HAIR_STYLE_OPTIONS`, `CLOTHING_ARCHETYPE_OPTIONS`,
+`LEADERSHIP_STYLE_OPTIONS`, `SPEECH_STYLE_OPTIONS`,
+`HUMOR_LEVEL_OPTIONS`), exposed through `GET /api/character-dna/
+vocabulary`'s now-13-field response. Every field these back stays a
+plain freeform string in the Canon YAML and in `ResolvedCharacterDna`
+-- picking a chip just writes that chip's own label into the same
+field `resolve_character_dna()` already reads. A new shared
+`ChipPicker` component (single-select chip row + a "Custom…" text
+fallback) is the new default control for Species/Gender/Ethnicity/
+Age Category (already governed since v2.7.0) plus Body Build/Skin
+Tone/Eye Color/Hair Color/Hair Style. If an existing value doesn't
+match any option -- true for essentially every pre-v2.8.0 record --
+the picker renders in Custom mode with that exact text preserved and
+still editable, never silently rewritten.
+
+Clothing's `signature_outfit` becomes a wardrobe archetype picker
+(Traditional/Explorer/Royal/Scientist/Captain/Detective/Scholar/
+Guide/Warrior/Inventor + Custom) using the same `ChipPicker` --
+selecting an archetype writes the archetype name itself into the
+existing `signature_outfit` string field, so a pre-existing value
+like "Ethiopian Traditional cloth" still round-trips as a Custom
+outfit. Personality's `leadership_style`/`speech_style` get the same
+treatment; `humor` becomes a new `LevelSlider` component -- an
+ordered range control snapped to `HUMOR_LEVEL_OPTIONS` ("None" through
+"Chaotic"), with its own Custom fallback for any value outside the
+scale.
+
+Every repeatable list field (Primary/Secondary Colors, Accessories,
+Symbols, Jewelry, Weapons, Distinctive Features, Strengths,
+Weaknesses) moves from a "one item per line" textarea to a new
+`TagChipList` component -- type-and-press-Enter tag editing, with a
+small color-swatch dot on Primary/Secondary Colors (a plain CSS
+`background-color` read from the tag's own text; an unrecognized
+color word just renders a transparent dot, never an error). Still
+stores exactly `string[]` -- no backend shape change.
+
+Free text stays free text only where the v2.8.0 feedback said it
+should: Core Mission, Core Personality, Motivation, Fear, Greatest
+Goal, Distinctive Features (list content), Emotional Tone, and every
+short single-line field with no natural closed set (Approximate Age,
+Height, Facial Hair, Footwear, Cape, Hat, Mathematical Artifact,
+Alias, Hero Title).
+
+### Cards instead of one long form
+
+Each of the four sections (Canon Identity, Biological & Visual,
+Clothing, Personality) now renders as a compact summary card --
+three to six plain-language lines built by `characterDnaProfile.ts`'s
+`summarize*()` helpers straight off the current draft fields -- with
+an "✏ Edit" button that swaps the card's body for the full field
+editor in place. No second field-editing surface: the summary and
+the editor read and write the exact same `fields` state the Save
+Draft button already saves.
+
+### Encouraging checklist, not an upfront wall of missing fields
+
+The old readiness card led with a list of everything not yet filled
+in, even on a record two seconds old. It's now a compact checklist
+(Canon Identity / Biology & Visual / Clothing / Personality /
+Governance, each ✓ Ready / ○ In progress / — Not started) plus a
+`ProgressRing` showing the real `generation_ready_pct` -- both derived
+entirely from the existing `DnaReadinessModel` the backend readiness
+engine already computes (`identity_pct`/`appearance_pct`/
+`clothing_pct`/`personality_pct`/`generation_ready_pct`), no second
+score. The detailed missing-field list, Next Recommended Action,
+Downstream Integration panel, and raw Canon Record JSON preview are
+all still present, just tucked behind a "Show details" toggle that
+starts collapsed.
+
+### Generate Suggested DNA (rule-based, not generative AI)
+
+A new "✨ Generate Suggested DNA" action fills every still-empty
+structured field (biology defaults, clothing archetype, leadership/
+speech style, humor, and the four Personality prose fields) from a
+small deterministic keyword→preset table in `characterDnaProfile.ts`,
+matched against whatever the author has already typed into Role /
+Archetype / Mathematical Domain / Core Mission. It never overwrites a
+field the author already filled in -- the author becomes an editor of
+a first draft, never has anything silently replaced. See "Declined,
+with reasons" below for why this is rule-based rather than a live
+generative call.
+
+### Guided Setup wizard
+
+A five-step wizard (Who are they? → What do they look like? → How do
+they dress? → How do they behave? → Review) walks a freshly-created,
+still-empty DRAFT record through the same four section editors one at
+a time, ending on a review screen with the same summary cards used
+everywhere else plus the Save Draft button. It opens automatically
+right after `Create Character DNA` (when every section is still
+empty) and is always reachable afterward via a "Guided Setup" header
+button; "Skip to full editor" exits it at any step without losing any
+already-typed field.
+
+### Declined, with reasons
+
+- **Live generative-AI-authored suggestions.** The feedback's "favorite
+  improvement" asked for an assistant that proposes a full draft from
+  Role/Galaxy/Symbol. This sandbox has no verifiable network path to a
+  live LLM provider (the same constraint every earlier release's
+  OpenAI-provider work hit), so shipping that honestly would mean an
+  unverified code path. v2.8.0 instead ships a deterministic,
+  transparent, keyword→preset generator -- the same rule-based spirit
+  as v1.20.0's Director's Notes -- behind the same "Generate Suggested
+  DNA" contract a future release could swap for a real
+  `numeria_forge.generation`-backed provider without changing the UI
+  at all.
+- **WARNING-level validator checks for the nine new vocab lists.**
+  `appearance.vocabulary.SUPPORTED_SKIN_TONE_CATEGORIES` is wired into
+  `CharacterAppearanceValidator` as an advisory check; the nine new
+  `character_dna.vocabulary` lists this release adds are not (yet)
+  wired into `CharacterDnaValidator`. The picker's own "Custom…"
+  escape hatch already keeps every one of these fields non-blocking,
+  and nine new advisory diagnostics is validator-hardening scope, not
+  authoring-UX scope -- a natural, small follow-up.
+- **A `signature_quote` field.** The feedback's free-text keep-list
+  named "Signature Quote" alongside Core Mission/Motivation/Fear --
+  but `ResolvedCharacterDna` has no such field today. Adding a new
+  Canon field is a schema-evolution decision, not something this
+  UI-focused authoring release should smuggle in unasked.
+- **Wardrobe outfit image preview.** The feedback's own "later, this
+  could even preview the outfit" -- correctly scoped as a future idea,
+  not this release; there is no art-generation trigger wired to the
+  Clothing Identity section.
+
+### Verification
+
+- Backend: `ast.parse` clean on `character_dna/vocabulary.py` and the
+  three patched Studio backend files. The nine new option tuples were
+  read directly off the real module (no fastapi/pydantic needed for
+  this check, matching every earlier release's sandbox constraint) and
+  cross-checked against `get_vocabulary()`'s field list.
+- Frontend: `tsc -b --force` passes cleanly with three new shared UI
+  components (`ChipPicker`, `TagChipList`, `LevelSlider`), the new
+  `characterDnaProfile.ts` helper module, and the rebuilt
+  `CharacterDnaPanel.tsx`.
+- No regression: the panel still reads/writes the exact same
+  `CharacterDnaGovernedFields` shape and the exact same `/api/
+  character-dna/*` endpoints as v2.7.1 -- Save Draft, Approve, Create
+  Revision, and locked-field enforcement are untouched.
+
+### Files
+
+**New:**
+- `apps/studio/frontend/src/components/ui/ChipPicker/{ChipPicker.tsx,.css}`
+- `apps/studio/frontend/src/components/ui/TagChipList/{TagChipList.tsx,.css}`
+- `apps/studio/frontend/src/components/ui/LevelSlider/{LevelSlider.tsx,.css}`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/characterDnaProfile.ts`
+
+**Modified:**
+- `packages/numeria-forge/src/numeria_forge/character_dna/vocabulary.py` -- nine new option tuples
+- `apps/studio/backend/app/models/character_dna.py` -- `CharacterDnaVocabulary` extended
+- `apps/studio/backend/app/services/character_dna_service.py` -- `get_vocabulary()` extended
+- `apps/studio/frontend/src/api/characterDna.ts` -- `CharacterDnaVocabulary` interface extended
+- `apps/studio/frontend/src/components/ui/index.ts` -- three new exports
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.tsx` -- rebuilt
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.css` -- extended

@@ -20,3 +20,8 @@ export type { IconName } from "./Icon/Icon";
 export { default as GeometricAvatar } from "./GeometricAvatar/GeometricAvatar";
 
 export { default as ProgressRing } from "./ProgressRing/ProgressRing";
+
+// v2.8.0 -- "Character DNA Structured Authoring".
+export { default as ChipPicker } from "./ChipPicker/ChipPicker";
+export { default as TagChipList } from "./TagChipList/TagChipList";
+export { default as LevelSlider } from "./LevelSlider/LevelSlider";

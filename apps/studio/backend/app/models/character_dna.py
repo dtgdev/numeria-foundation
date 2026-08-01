@@ -202,3 +202,16 @@ class CharacterDnaVocabulary(BaseModel):
     gender: list[str]
     ethnicity: list[str]
     age_category: list[str]
+    # v2.8.0 -- "Character DNA Structured Authoring". Nine more
+    # picker option sets -- see numeria_forge.character_dna.vocabulary's
+    # own v2.8.0 docstring for why these exist and why they are
+    # deliberately NOT enforced by the resolver or (yet) the validator.
+    body_build: list[str]
+    skin_tone: list[str]
+    eye_color: list[str]
+    hair_color: list[str]
+    hair_style: list[str]
+    clothing_archetype: list[str]
+    leadership_style: list[str]
+    speech_style: list[str]
+    humor_level: list[str]

@@ -44,9 +44,18 @@ from numeria_forge.character_dna import (
 from numeria_forge.character_dna.identity_lock import LOCKED_FIELDS
 from numeria_forge.character_dna.vocabulary import (
     AGE_CATEGORY_OPTIONS,
+    BODY_BUILD_OPTIONS,
+    CLOTHING_ARCHETYPE_OPTIONS,
     ETHNICITY_OPTIONS,
+    EYE_COLOR_OPTIONS,
     GENDER_OPTIONS,
+    HAIR_COLOR_OPTIONS,
+    HAIR_STYLE_OPTIONS,
+    HUMOR_LEVEL_OPTIONS,
+    LEADERSHIP_STYLE_OPTIONS,
+    SKIN_TONE_OPTIONS,
     SPECIES_OPTIONS,
+    SPEECH_STYLE_OPTIONS,
 )
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -374,6 +383,15 @@ class CharacterDnaService:
             gender=list(GENDER_OPTIONS),
             ethnicity=list(ETHNICITY_OPTIONS),
             age_category=list(AGE_CATEGORY_OPTIONS),
+            body_build=list(BODY_BUILD_OPTIONS),
+            skin_tone=list(SKIN_TONE_OPTIONS),
+            eye_color=list(EYE_COLOR_OPTIONS),
+            hair_color=list(HAIR_COLOR_OPTIONS),
+            hair_style=list(HAIR_STYLE_OPTIONS),
+            clothing_archetype=list(CLOTHING_ARCHETYPE_OPTIONS),
+            leadership_style=list(LEADERSHIP_STYLE_OPTIONS),
+            speech_style=list(SPEECH_STYLE_OPTIONS),
+            humor_level=list(HUMOR_LEVEL_OPTIONS),
         )
 
     def get_dna_for_character(self, character_id: str) -> CharacterDnaDetail | None:
