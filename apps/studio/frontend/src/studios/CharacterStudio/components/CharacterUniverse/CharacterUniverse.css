@@ -841,7 +841,8 @@
   box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #7dd3fc) 45%, transparent);
 }
 
-.universe-apparition-name {
+.universe-apparition-name,
+.universe-apparition-intro {
   margin: 4px 0 0;
   font-size: 1rem;
   font-weight: 600;
@@ -852,6 +853,17 @@
   margin: 0;
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.65);
+}
+
+/* v2.3.0 -- "the character should talk to you." The hero's own
+ * authored catchphrase, quoted -- a real line, not scripted filler,
+ * set apart from the role line in a quieter italic voice. */
+.universe-apparition-quote {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  font-style: italic;
+  color: color-mix(in srgb, var(--accent, #7dd3fc) 70%, rgba(255, 255, 255, 0.7));
+  line-height: 1.4;
 }
 
 .universe-apparition-pending {
@@ -914,5 +926,252 @@
 
   .universe-constellation-edge-bond {
     opacity: 0.8;
+  }
+}
+
+/* -- v2.3.0 -- "Numeria Awakens". Cosmos-only experience-design pass:
+ * galaxy nebula atmosphere, staggered galaxy-emergence entrance,
+ * flowing/pulsing constellation edges, Reveal Constellation trace
+ * states, and idle ambience (shooting stars, slow starfield drift).
+ * Every rule below is scoped to `.character-universe--cosmos` or a
+ * class only that variant renders, matching the v2.2.0 section
+ * above -- the docked Universe View stays byte-identical. -- */
+
+/* "Galaxies should breathe... own cloud, own color, own atmosphere."
+ * A soft, slowly-breathing radial gradient behind each galaxy's
+ * stars, colored per-galaxy via the `--nebula-color` custom property
+ * set inline from `GALAXY_ACCENTS`. `mix-blend-mode: screen` lets
+ * overlapping galaxy clouds glow into each other rather than
+ * muddying into gray. */
+.universe-galaxy-nebula {
+  fill: color-mix(in srgb, var(--nebula-color, #7dd3fc) 16%, transparent);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  opacity: 0;
+  animation: universe-nebula-emerge 1.6s ease-out forwards,
+    universe-nebula-breathe 9s ease-in-out 1.6s infinite;
+}
+
+@keyframes universe-nebula-emerge {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes universe-nebula-breathe {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* "Galaxies emerge one at a time" -- galaxy labels fade/rise in with
+ * a per-galaxy `animation-delay` set inline (see CharacterUniverse.tsx),
+ * rather than all appearing at once with the rest of the cosmos. */
+.universe-galaxy-label-emerge {
+  opacity: 0;
+  animation: universe-galaxy-label-in 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes universe-galaxy-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* "Relationships should flow... visibly moving light, not static gray
+ * lines." A traveling dash pattern over each already-colored
+ * relationship-kind stroke -- the kind's own color/dash form (set by
+ * the `.universe-constellation-edge-*` rules above) stays the primary
+ * signal; this just adds motion on top of it. */
+.character-universe--cosmos .universe-constellation-edge {
+  stroke-dasharray: 5 4;
+  animation: universe-constellation-in 600ms ease-out,
+    universe-edge-flow 2.4s linear infinite;
+}
+
+@keyframes universe-edge-flow {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* "Fully Complete" permanent edges get a slower, gentler pulse on top
+ * of the flow -- "the universe literally thinks" even when nothing is
+ * hovered or selected. */
+.character-universe--cosmos .universe-constellation-edge-permanent {
+  animation: universe-constellation-in 600ms ease-out,
+    universe-edge-flow 2.4s linear infinite, universe-edge-pulse 3.6s ease-in-out infinite;
+}
+
+@keyframes universe-edge-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* "Reveal Constellation": the traced cluster stays bright, everything
+ * else recedes -- "you suddenly realize these aren't characters,
+ * they're an idea." Takes priority (`!important`, matching the
+ * existing hover-related/unrelated pattern) since a trace is a more
+ * deliberate action than a passive hover. */
+.universe-star-trace-related {
+  opacity: 1 !important;
+}
+
+.universe-star-trace-unrelated {
+  opacity: 0.12 !important;
+  transition: opacity 280ms ease;
+}
+
+/* -- Idle ambience: "the universe should feel alive even when idle."
+ * A handful of deterministic (not random -- see buildBackgroundStars'
+ * hash approach) shooting stars and a barely-perceptible starfield
+ * drift. Purely decorative, aria-hidden, cosmos-only. -- */
+.universe-shooting-star {
+  fill: #ffffff;
+  opacity: 0;
+  animation: universe-shooting-star-streak 6s linear infinite;
+}
+
+@keyframes universe-shooting-star-streak {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  2% {
+    opacity: 1;
+  }
+  10% {
+    opacity: 0;
+    transform: translate(-140px, 90px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-140px, 90px);
+  }
+}
+
+.character-universe--cosmos .universe-bg-stars {
+  animation: universe-starfield-drift 240s linear infinite;
+}
+
+@keyframes universe-starfield-drift {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(-24px, 14px);
+  }
+}
+
+/* -- Cinematic entrance: "near-black screen, stars slowly appearing."
+ * A veil that starts fully opaque and fades away, plus a welcome
+ * caption -- both driven by className toggles from
+ * FocusCosmosShell's own entrance sequencing, matching the existing
+ * `.focus-cosmos--entered`/`--exiting` pattern in FocusCosmosShell.css
+ * rather than duplicating timing logic here. -- */
+.universe-entrance-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: #05060c;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.universe-entrance-veil--lifted {
+  opacity: 0;
+}
+
+.universe-entrance-caption {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  z-index: 31;
+  transform: translate(-50%, -50%);
+  color: rgba(255, 255, 255, 0.88);
+  font-family: var(--numeria-font-family);
+  font-size: 1.1rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  animation: universe-caption-fade 3.2s ease-in-out forwards;
+}
+
+@keyframes universe-caption-fade {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .universe-galaxy-nebula,
+  .universe-galaxy-label-emerge,
+  .character-universe--cosmos .universe-constellation-edge,
+  .character-universe--cosmos .universe-constellation-edge-permanent,
+  .universe-shooting-star,
+  .character-universe--cosmos .universe-bg-stars,
+  .universe-entrance-caption {
+    animation: none !important;
+  }
+
+  .universe-galaxy-nebula {
+    opacity: 0.85;
+  }
+
+  .universe-galaxy-label-emerge {
+    opacity: 1;
+    transform: none;
+  }
+
+  .universe-entrance-veil {
+    transition: opacity 200ms ease;
+  }
+
+  .universe-entrance-caption {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .universe-galaxy-nebula {
+    opacity: 0.4;
+  }
+
+  .universe-star-trace-unrelated {
+    opacity: 0.3 !important;
   }
 }

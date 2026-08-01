@@ -70,6 +70,22 @@ export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
  * Logic character needs zero navigation/layout changes to appear
  * correctly -- exactly the "future galaxies can be added without
  * changing navigation" requirement, made real rather than aspirational. */
+// v2.3.0 -- "Numeria Awakens". Each galaxy's own atmospheric color --
+// "own cloud, own color, own atmosphere" -- used for the nebula cloud
+// rendered behind its stars in cosmos mode. Deliberately distinct
+// hues (not a single-hue ramp) so galaxies read as different *places*,
+// not different intensities of the same place.
+export const GALAXY_ACCENTS: Record<UniverseGalaxyKey, string> = {
+  calculus: "#f6c945",
+  algebra: "#5eead4",
+  geometry: "#c4b5fd",
+  "number-theory": "#7dd3fc",
+  "linear-algebra": "#fb7fb0",
+  probability: "#fb923c",
+  logic: "#67e8f9",
+  uncharted: "#94a3b8",
+};
+
 export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number }> = {
   calculus: { x: 380, y: 300 },
   algebra: { x: 900, y: 300 },

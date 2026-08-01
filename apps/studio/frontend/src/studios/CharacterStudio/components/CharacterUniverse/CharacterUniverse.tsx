@@ -6,8 +6,9 @@ import "./CharacterUniverse.css";
 import type { CanonEntity } from "../../../../api";
 
 import { prefersReducedMotion } from "../../characterNavigation";
-import type { LibraryCardProfile, LibraryEntityIndex } from "../../characterProfile";
+import { readStringList, type LibraryCardProfile, type LibraryEntityIndex } from "../../characterProfile";
 import {
+  GALAXY_ACCENTS,
   GALAXY_CENTROIDS,
   GALAXY_LABELS,
   activeGalaxies,
@@ -62,6 +63,18 @@ const FOCUS_ZOOM = 1.55;
 const GALAXY_FOCUS_ZOOM = 1.35;
 const MIN_MANUAL_ZOOM = 0.7;
 const MAX_MANUAL_ZOOM = 2.2;
+// v2.3.0 -- "Reveal Constellation": the fit-bounds zoom range for a
+// traced connected subgraph -- wide enough to comfortably show a
+// small 2-3-hero cluster (near MIN) or a sprawling one spanning half
+// the sky (near MAX) without ever exceeding the single-star focus
+// zoom or falling below the default full-sky zoom.
+const MIN_TRACE_ZOOM = 0.65;
+const MAX_TRACE_ZOOM = 1.45;
+// Hover camera drift -- "maybe only 20 pixels... enough that your
+// brain feels 'I'm looking at this.'" 5% of the hovered star's offset
+// from center, in viewBox user-space units (not literal screen px,
+// but tuned to read as a comparably small nudge at default zoom).
+const HOVER_DRIFT_FACTOR = 0.05;
 
 /** A small, fixed set of decorative background stars -- purely
  * ambient, `aria-hidden`, never interactive -- generated once with the
@@ -89,6 +102,18 @@ function buildBackgroundStars(count: number): Array<{ x: number; y: number; size
 }
 
 const BACKGROUND_STARS = buildBackgroundStars(140);
+
+// v2.3.0 -- "shooting stars... nothing distracting, just enough to
+// make it feel alive." A small, fixed, deterministic set (never
+// `Math.random()` -- same determinism standard as
+// `buildBackgroundStars()` above) of streak start points, each on its
+// own long, staggered animation loop (see `universe-shooting-star` in
+// CharacterUniverse.css) so they read as occasional, not constant.
+const SHOOTING_STARS: Array<{ x: number; y: number; delay: number }> = [
+  { x: 620, y: 180, delay: 0 },
+  { x: 1180, y: 340, delay: 2.4 },
+  { x: 340, y: 560, delay: 4.7 },
+];
 
 // v2.1.0 -- human-readable labels for `UniverseHeroStage`, reused both
 // for each star's accessible name (screen readers) and, indirectly,
@@ -154,6 +179,14 @@ export interface CharacterUniverseProps {
    * ways back to the unfocused full-sky framing, not just the
    * document-level Escape handler. */
   onClearSelection?: () => void;
+  /** v2.3.0 -- cosmos-only. "Reveal Constellation": the character
+   * whose connected subgraph (their bonds, and everyone else's bonds
+   * back to them, two hops out) should be traced, highlighted, and
+   * fit inside the camera -- "these aren't characters, they're an
+   * idea." Owned by the parent shell so it survives independently of
+   * hover/selection. */
+  traceTargetId?: string | null;
+  onTraceConnections?: (characterId: string) => void;
 }
 
 export default function CharacterUniverse({
@@ -172,6 +205,8 @@ export default function CharacterUniverse({
   resetViewSignal = 0,
   onHearVoice,
   onClearSelection,
+  traceTargetId = null,
+  onTraceConnections,
 }: CharacterUniverseProps) {
   const isCosmos = variant === "cosmos";
 
@@ -237,6 +272,103 @@ export default function CharacterUniverse({
     return map;
   }, [stars]);
 
+  const hoveredStar = hoveredId ? starsById.get(hoveredId) ?? null : null;
+
+  // v2.3.0 -- how many stars live in each galaxy, used to size that
+  // galaxy's nebula cloud in cosmos mode ("own cloud... own
+  // atmosphere") -- a denser galaxy gets a visibly larger, richer
+  // cloud, entirely derived from real roster data, never a fixed
+  // decorative size.
+  const starsPerGalaxy = useMemo(() => {
+    const counts = new Map<UniverseGalaxyKey, number>();
+    for (const star of stars) {
+      counts.set(star.galaxy, (counts.get(star.galaxy) ?? 0) + 1);
+    }
+    return counts;
+  }, [stars]);
+
+  // v2.3.0 -- "Reveal Constellation": the traced star plus everyone
+  // reachable through real bonds within two hops (their own
+  // `constellation` edges, and anyone else's edges pointing back at
+  // them) -- "these aren't characters, they're an idea." Two hops
+  // keeps the revealed cluster legible (a mentor's mentor's rival
+  // would be a three-hop stretch that starts feeling arbitrary rather
+  // than like one coherent idea).
+  const traceStar = traceTargetId ? starsById.get(traceTargetId) ?? null : null;
+
+  const traceConnectedIds = useMemo(() => {
+    if (!traceStar) {
+      return null;
+    }
+
+    const visited = new Set<string>([traceStar.character.id]);
+    let frontier = [traceStar.character.id];
+
+    for (let depth = 0; depth < 2; depth += 1) {
+      const next: string[] = [];
+      for (const id of frontier) {
+        const source = starsById.get(id);
+        if (!source) {
+          continue;
+        }
+        for (const edge of source.constellation) {
+          if (!visited.has(edge.toCharacterId)) {
+            visited.add(edge.toCharacterId);
+            next.push(edge.toCharacterId);
+          }
+        }
+        for (const other of stars) {
+          if (
+            !visited.has(other.character.id) &&
+            other.constellation.some((edge) => edge.toCharacterId === id)
+          ) {
+            visited.add(other.character.id);
+            next.push(other.character.id);
+          }
+        }
+      }
+      frontier = next;
+    }
+
+    return visited;
+  }, [traceStar, starsById, stars]);
+
+  // The camera "slowly zooms out" to fit the whole revealed cluster --
+  // a real bounding box over the traced stars' actual positions, not
+  // a fixed zoom level, so a tight two-hero bond and a sprawling
+  // eight-hero web both end up comfortably framed.
+  const traceBounds = useMemo(() => {
+    if (!traceConnectedIds) {
+      return null;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const id of traceConnectedIds) {
+      const star = starsById.get(id);
+      if (!star) {
+        continue;
+      }
+      minX = Math.min(minX, star.position.x);
+      maxX = Math.max(maxX, star.position.x);
+      minY = Math.min(minY, star.position.y);
+      maxY = Math.max(maxY, star.position.y);
+    }
+
+    if (!Number.isFinite(minX)) {
+      return null;
+    }
+
+    return {
+      center: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+      width: Math.max(maxX - minX, 260),
+      height: Math.max(maxY - minY, 260),
+    };
+  }, [traceConnectedIds, starsById]);
+
   // "Search darkens the universe... the camera slowly flies toward
   // it." The first highlighted star (roster order, so it's stable
   // across re-renders) becomes the camera's focus target whenever
@@ -262,8 +394,42 @@ export default function CharacterUniverse({
   const galaxyFocusPoint =
     isCosmos && focusedGalaxy && !clickFocusStar ? GALAXY_CENTROIDS[focusedGalaxy] : null;
 
-  const focusPoint = galaxyFocusPoint ?? (focusStar ? focusStar.position : VIEW_CENTER);
-  const baseZoom = galaxyFocusPoint ? GALAXY_FOCUS_ZOOM : focusStar ? FOCUS_ZOOM : DEFAULT_ZOOM;
+  // v2.3.0 -- "Reveal Constellation": "the camera slowly zooms out to
+  // reveal the entire theorem." A live trace outranks every other
+  // camera source (galaxy focus, star focus) -- once someone has
+  // asked to see how an idea connects, the camera should show them
+  // that and nothing else, even mid-galaxy-travel.
+  const basePoint =
+    traceBounds?.center ?? galaxyFocusPoint ?? (focusStar ? focusStar.position : VIEW_CENTER);
+
+  // v2.3.0 -- hover camera drift: "maybe only 20 pixels... enough
+  // that your brain feels 'I'm looking at this.'" Only active when
+  // nothing more deliberate (a trace, a click-flight, a selection) is
+  // already driving the camera -- a passive hover should never fight
+  // an intentional camera move.
+  const hoverDriftActive =
+    isCosmos && hoveredStar && !traceBounds && !clickFocusStar && !selectedStar && !galaxyFocusPoint;
+
+  const focusPoint = hoverDriftActive
+    ? {
+        x: basePoint.x + (hoveredStar!.position.x - VIEW_CENTER.x) * HOVER_DRIFT_FACTOR,
+        y: basePoint.y + (hoveredStar!.position.y - VIEW_CENTER.y) * HOVER_DRIFT_FACTOR,
+      }
+    : basePoint;
+
+  const baseZoom = traceBounds
+    ? Math.min(
+        Math.max(
+          Math.min(VIEW_WIDTH / (traceBounds.width * 1.7), VIEW_HEIGHT / (traceBounds.height * 1.7)),
+          MIN_TRACE_ZOOM,
+        ),
+        MAX_TRACE_ZOOM,
+      )
+    : galaxyFocusPoint
+      ? GALAXY_FOCUS_ZOOM
+      : focusStar
+        ? FOCUS_ZOOM
+        : DEFAULT_ZOOM;
   const zoom = baseZoom * (isCosmos ? manualZoom : 1);
 
   // Camera transform as an SVG `transform` *attribute* (not a CSS
@@ -288,8 +454,6 @@ export default function CharacterUniverse({
     () => withFidelityTier(visibleStars, focusPoint),
     [visibleStars, focusPoint],
   );
-
-  const hoveredStar = hoveredId ? starsById.get(hoveredId) ?? null : null;
 
   // v2.2.0 -- "on symbol hover... directly connected heroes remain
   // bright; unrelated heroes dim slightly." Bidirectional: a bond only
@@ -359,11 +523,23 @@ export default function CharacterUniverse({
     if (isCosmos && constellationMode === "nearby" && hoveredStar && !sources.includes(hoveredStar)) {
       sources.push(hoveredStar);
     }
+    // v2.3.0 -- "Reveal Constellation" always draws every edge inside
+    // the traced cluster, regardless of the ambient constellationMode
+    // setting -- someone who explicitly asked to see a theorem's
+    // connections shouldn't also have to be in "Constellation Map"
+    // mode to actually see the lines.
+    if (isCosmos && traceConnectedIds) {
+      for (const star of stars) {
+        if (traceConnectedIds.has(star.character.id) && !sources.includes(star)) {
+          sources.push(star);
+        }
+      }
+    }
     if (isCosmos && constellationMode === "map") {
       return stars;
     }
     return sources;
-  }, [stars, selectedStar, isCosmos, constellationMode, hoveredStar]);
+  }, [stars, selectedStar, isCosmos, constellationMode, hoveredStar, traceConnectedIds]);
 
   function activateStar(characterId: string) {
     if (prefersReducedMotion()) {
@@ -448,6 +624,16 @@ export default function CharacterUniverse({
 
   const apparitionStar = isCosmos && apparitionVisible ? hoveredStar : null;
 
+  // v2.3.0 -- "the character should talk to you." A real authored
+  // line -- the hero's own first catchphrase, exactly as written in
+  // their Canon `entity.yaml` -- stands in for scripted first-person
+  // dialogue. Never fabricated: a hero with no catchphrases authored
+  // yet simply shows no quote line, same honesty standard as the
+  // "Portrait awaiting creation" fallback just below it.
+  const apparitionQuote = apparitionStar
+    ? readStringList(apparitionStar.character, "catchphrases")[0] ?? null
+    : null;
+
   // Clamp the apparition near the cursor without letting it run off
   // either edge -- "flip position when near screen edges" (PRD
   // section 7), approximated with viewport-relative checks rather
@@ -500,7 +686,7 @@ export default function CharacterUniverse({
           onClick={isCosmos && onClearSelection ? () => onClearSelection() : undefined}
         />
 
-        <g aria-hidden="true">
+        <g className="universe-bg-stars" aria-hidden="true">
           {BACKGROUND_STARS.map((star, index) => (
             <circle
               key={index}
@@ -513,9 +699,55 @@ export default function CharacterUniverse({
           ))}
         </g>
 
+        {isCosmos && (
+          <g aria-hidden="true">
+            {SHOOTING_STARS.map((star, index) => (
+              <circle
+                key={index}
+                className="universe-shooting-star"
+                cx={star.x}
+                cy={star.y}
+                r={1.6}
+                style={{ animationDelay: `${star.delay}s` }}
+              />
+            ))}
+          </g>
+        )}
+
         <g className="universe-camera" transform={cameraTransform}>
+          {/* v2.3.0 -- "galaxies should breathe... own cloud, own
+           * color, own atmosphere." A soft radial-gradient cloud
+           * behind each galaxy's stars, real-data-sized by
+           * `starsPerGalaxy` (a denser galaxy reads as a visibly
+           * larger, richer cloud -- never a fixed decorative size),
+           * colored from `GALAXY_ACCENTS` so each galaxy reads as a
+           * different *place*. Cosmos-only -- the docked view stays
+           * exactly as flat/quiet as v2.1.1 shipped it. Rendered
+           * first, so every star, edge, and label draws on top of it.
+           * Staggered `animation-delay` per galaxy index gives the
+           * "galaxies emerge one at a time" entrance its rhythm. */}
+          {isCosmos &&
+            galaxies.map((galaxy, index) => {
+              const centroid = GALAXY_CENTROIDS[galaxy];
+              const starCount = starsPerGalaxy.get(galaxy) ?? 0;
+              const radius = Math.min(260, 130 + starCount * 14);
+              return (
+                <circle
+                  key={`nebula-${galaxy}`}
+                  className="universe-galaxy-nebula"
+                  cx={centroid.x}
+                  cy={centroid.y}
+                  r={radius}
+                  style={{
+                    ["--nebula-color" as string]: GALAXY_ACCENTS[galaxy],
+                    animationDelay: `${index * 0.18}s`,
+                  }}
+                />
+              );
+            })}
+
           {showLabels &&
-            galaxies.map((galaxy) => {
+            galaxies.map((galaxy, index) => {
               const centroid = GALAXY_CENTROIDS[galaxy];
               return (
                 <text
@@ -523,6 +755,7 @@ export default function CharacterUniverse({
                   className={[
                     "universe-galaxy-label",
                     isCosmos ? "universe-galaxy-label-interactive" : "",
+                    isCosmos ? "universe-galaxy-label-emerge" : "",
                     focusedGalaxy === galaxy ? "universe-galaxy-label-focused" : "",
                   ]
                     .filter(Boolean)
@@ -530,6 +763,7 @@ export default function CharacterUniverse({
                   x={centroid.x}
                   y={centroid.y - 190}
                   textAnchor="middle"
+                  style={isCosmos ? { animationDelay: `${index * 0.18 + 0.1}s` } : undefined}
                   onClick={isCosmos && onGalaxyClick ? () => onGalaxyClick(galaxy) : undefined}
                 >
                   {GALAXY_LABELS[galaxy]}
@@ -597,6 +831,15 @@ export default function CharacterUniverse({
             const isGalaxyFaded =
               isCosmos && focusedGalaxy !== null && star.galaxy !== focusedGalaxy;
 
+            // v2.3.0 -- "Reveal Constellation": while a trace is live,
+            // it takes over the brighten/dim story from hover -- the
+            // traced cluster stays bright, everything else recedes,
+            // "you suddenly realize these aren't characters, they're
+            // an idea."
+            const isTraceRelated =
+              traceConnectedIds !== null && traceConnectedIds.has(star.character.id);
+            const isTraceUnrelated = traceConnectedIds !== null && !isTraceRelated;
+
             const revealed = isSelected || isHovered;
             const hasPortrait = revealed && Boolean(star.portraitImageUrl);
 
@@ -623,6 +866,8 @@ export default function CharacterUniverse({
                   isRelatedToHover ? "universe-star-hover-related" : "",
                   isUnrelatedToHover ? "universe-star-hover-unrelated" : "",
                   isGalaxyFaded ? "universe-star-galaxy-faded" : "",
+                  isTraceRelated ? "universe-star-trace-related" : "",
+                  isTraceUnrelated ? "universe-star-trace-unrelated" : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -815,10 +1060,20 @@ export default function CharacterUniverse({
             </div>
           )}
 
-          <p className="universe-apparition-name">{apparitionStar.character.name}</p>
+          {/* v2.3.0 -- "the character should talk to you... not a
+           * popup, a manifestation." First-person intro built from the
+           * hero's own real name and role (never fabricated dialogue),
+           * followed by their own authored catchphrase when one
+           * exists. */}
+          <p className="universe-apparition-intro">
+            I am {apparitionStar.character.name}.
+          </p>
           <p className="universe-apparition-role">
             {apparitionStar.symbol} · {apparitionStar.role}
           </p>
+          {apparitionQuote ? (
+            <p className="universe-apparition-quote">&ldquo;{apparitionQuote}&rdquo;</p>
+          ) : null}
 
           {!apparitionStar.portraitImageUrl ? (
             <p className="universe-apparition-pending">Portrait awaiting creation</p>
@@ -826,7 +1081,7 @@ export default function CharacterUniverse({
 
           <div className="universe-apparition-actions">
             <button type="button" onClick={() => onSelectCharacter(apparitionStar.character.id)}>
-              Meet Hero
+              Meet Me
             </button>
             {apparitionStar.voiceAudioPath && onHearVoice ? (
               <button
@@ -839,16 +1094,21 @@ export default function CharacterUniverse({
                   )
                 }
               >
-                Hear Voice
+                Hear My Voice
               </button>
             ) : (
               <button type="button" disabled>
                 Voice not yet published
               </button>
             )}
-            <button type="button" onClick={() => onSelectCharacter(apparitionStar.character.id)}>
-              Trace Connections
-            </button>
+            {onTraceConnections ? (
+              <button
+                type="button"
+                onClick={() => onTraceConnections(apparitionStar.character.id)}
+              >
+                Reveal Constellation
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

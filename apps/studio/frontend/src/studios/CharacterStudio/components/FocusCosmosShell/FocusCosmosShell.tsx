@@ -94,6 +94,21 @@ export default function FocusCosmosShell({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [voiceCaption, setVoiceCaption] = useState<{ name: string; text: string } | null>(null);
 
+  // v2.3.0 -- "Reveal Constellation": which hero's connected subgraph
+  // is currently traced, if any. Owned here (not inside
+  // CharacterUniverse) so it survives independently of hover/
+  // selection and can be cleared from every one of the same places
+  // selection already gets cleared from (Escape, Reset View,
+  // clicking empty space).
+  const [traceTargetId, setTraceTargetId] = useState<string | null>(null);
+
+  // v2.3.0 -- "near-black screen... stars slowly appearing." A veil
+  // that starts fully opaque over the already-rendering cosmos (whose
+  // own galaxies/nebulae stagger in via CSS `animation-delay`, see
+  // CharacterUniverse.tsx) and lifts shortly after mount. Reduced
+  // motion skips straight to the lifted state -- no near-black hold.
+  const [entranceLifted, setEntranceLifted] = useState(() => prefersReducedMotion());
+
   const [musicState, setMusicState] = useState<CosmosMusicState>(() => {
     if (typeof window === "undefined") {
       return "muted";
@@ -116,6 +131,14 @@ export default function FocusCosmosShell({
   useEffect(() => {
     const raf = requestAnimationFrame(() => setPhase("entered"));
     return () => cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      return;
+    }
+    const timer = window.setTimeout(() => setEntranceLifted(true), 260);
+    return () => window.clearTimeout(timer);
   }, []);
 
   // -- "Hide the entire StudioShell": mark #root inert + aria-hidden
@@ -180,6 +203,14 @@ export default function FocusCosmosShell({
       if (event.key !== "Escape") {
         return;
       }
+      // v2.3.0 -- a live "Reveal Constellation" trace is the deepest,
+      // most deliberate state -- clear it before backing out of
+      // selection/galaxy focus, same "clear the deepest open thing
+      // first" rule the rest of this handler already follows.
+      if (traceTargetId) {
+        setTraceTargetId(null);
+        return;
+      }
       if (cosmosSelectedId) {
         setCosmosSelectedId(null);
         return;
@@ -193,7 +224,7 @@ export default function FocusCosmosShell({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cosmosSelectedId, focusedGalaxy]);
+  }, [cosmosSelectedId, focusedGalaxy, traceTargetId]);
 
   function requestExit() {
     if (prefersReducedMotion()) {
@@ -301,8 +332,28 @@ export default function FocusCosmosShell({
           showLabels={labelsVisible}
           resetViewSignal={resetViewSignal}
           onHearVoice={handleHearVoice}
-          onClearSelection={() => setCosmosSelectedId(null)}
+          onClearSelection={() => {
+            setCosmosSelectedId(null);
+            setTraceTargetId(null);
+          }}
+          traceTargetId={traceTargetId}
+          onTraceConnections={setTraceTargetId}
         />
+
+        <div
+          className={[
+            "universe-entrance-veil",
+            entranceLifted ? "universe-entrance-veil--lifted" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          aria-hidden="true"
+        />
+        {!prefersReducedMotion() ? (
+          <p className="universe-entrance-caption" aria-hidden="true">
+            Welcome to Numeria&hellip;
+          </p>
+        ) : null}
       </div>
 
       <audio ref={voiceAudioRef} aria-hidden="true" onEnded={handleVoiceEnded} />
@@ -373,6 +424,7 @@ export default function FocusCosmosShell({
               // camera to the default, centered, full-cosmos framing.
               setCosmosSelectedId(null);
               setFocusedGalaxy(null);
+              setTraceTargetId(null);
               setResetViewSignal((current) => current + 1);
             }}
           >
@@ -428,6 +480,7 @@ export default function FocusCosmosShell({
             onArtwork={() => onArtwork(selectedCharacter.id)}
             onRelationships={() => onRelationships(selectedCharacter.id)}
             onMore={() => onOpenHeroStudio(selectedCharacter.id)}
+            minimal
           />
         </div>
       ) : null}

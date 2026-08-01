@@ -669,3 +669,146 @@ authored `dynamic` text, not fabricated relationship data.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.css` (new)
 - `apps/studio/frontend/src/studios/CharacterStudio/cosmosAudio.ts` (new)
 - `apps/studio/frontend/src/types/react-dom-shim.d.ts` (new)
+
+## v2.3.0 -- "Numeria Awakens"
+
+A user-authored vision doc (praising v2.2.0/v2.2.1 as "a huge leap
+forward" while arguing "the next leap is experience design") asked for
+a much larger redesign: a cinematic entrance with a narrator voice-
+over, breathing per-galaxy nebulae, symbols that "materialize...
+almost holographic," first-person hero dialogue, flowing light instead
+of static relationship lines, subtle hover camera drift, a "Reveal
+Constellation" feature to trace a theorem's full connected chain, a
+Story Mode documentary flythrough, Google-Earth-style search warp, an
+always-alive idle universe, and progressive Canon-completeness-gated
+growth. This addendum documents the Core Release cut from that vision
+and the same "declined, with reasons" honesty as every prior release.
+
+### Core Release
+
+**Cinematic entrance.** A near-black veil (`.universe-entrance-veil`,
+new in `CharacterUniverse.css`, rendered inside `FocusCosmosShell`'s
+stage) starts fully opaque and fades over 1.4s starting ~260ms after
+mount, revealing the cosmos underneath rather than snapping straight
+to the ready state. A "Welcome to Numeria..." caption fades in and
+back out over the same window. The galaxies themselves aren't waiting
+behind the veil doing nothing -- their nebula clouds and labels each
+carry a per-galaxy-index `animation-delay` (`index * 0.18s`), so they
+visibly stagger in one after another once the veil lifts, matching
+"galaxies emerging one at a time" without a second, separate
+choreography layer to keep in sync with the veil.
+
+**Galaxies breathe.** `universeProfile.ts` gains `GALAXY_ACCENTS`, a
+real per-galaxy color map (distinct hues, not a single-hue intensity
+ramp, so galaxies read as different *places*). `CharacterUniverse`
+renders one `<circle>` nebula per galaxy behind its stars, radius
+derived from `starsPerGalaxy` (a real per-galaxy star count, so a
+denser galaxy gets a visibly larger cloud -- never a fixed decorative
+size), with a slow "breathing" opacity keyframe.
+
+**Relationships flow.** Every constellation edge gets an added
+`stroke-dashoffset` animation on top of its existing per-relationship-
+kind color/dash treatment from v2.2.0 (color/form stays the primary,
+accessible signal; the flow is additive motion). "Fully Complete"
+permanent edges get a second, slower opacity pulse layered on top --
+"the universe literally thinks" even with nothing hovered.
+
+**Hover camera drift.** A new `HOVER_DRIFT_FACTOR = 0.05` nudges the
+camera's focus point 5% of the hovered star's offset from center,
+active only when nothing more deliberate (a trace, a click-flight, a
+selection, a galaxy focus) is already driving the camera -- "tiny,
+almost subconscious."
+
+**First-person apparition.** The hover apparition's copy is now "I am
+{name}." plus the hero's own authored first `catchphrase` (via
+`readStringList(character, "catchphrases")` -- a real Canon field,
+never fabricated dialogue; heroes with none simply show no quote
+line). Buttons are renamed Meet Me / Hear My Voice / Reveal
+Constellation.
+
+**Reveal Constellation.** A genuinely new, behaviorally distinct
+action (v2.2.0 had collapsed "Trace Connections" into plain
+`onSelectCharacter` -- see that release's Declines). Clicking it sets
+a `traceTargetId` owned by `FocusCosmosShell` (so it survives
+independently of hover/selection, and clears on Escape, Reset View,
+and clicking empty space, same as selection already does). A
+bidirectional depth-2 BFS (`traceConnectedIds`, mirroring the existing
+`hoverConnectedIds` pattern) finds every hero reachable through real
+`constellation` edges -- both outgoing and incoming, since bonds are
+authored from one side only -- and the camera fits its bounding box
+(`traceBounds`) at a zoom clamped to `[MIN_TRACE_ZOOM 0.65,
+MAX_TRACE_ZOOM 1.45]`, taking priority over every other camera source.
+Traced stars stay fully bright; everyone else recedes to opacity 0.12.
+
+**Idle ambience.** A small, fixed, deterministic set of three
+"shooting star" streak points (never `Math.random()`, matching
+`buildBackgroundStars()`'s existing seeded-hash approach) each loop on
+their own long, staggered timer. The background starfield gets an
+imperceptibly slow 240s linear drift. Both cosmos-only, both
+`aria-hidden`.
+
+**Lighter cosmos inspector.** `UniverseHeroInspector` gains an
+optional `minimal` prop: hides the readiness block and the Artwork/
+Relationships/More secondary row, leaving portrait/name/meta/quote and
+one primary action (relabeled "Meet" in minimal mode). The docked
+Universe View's existing usage in `CharacterStudio.tsx` never passes
+it, so v2.1.1's verified full layout there is untouched;
+`FocusCosmosShell` is the only caller that opts in.
+
+### Declined, with reasons
+
+- **Story Mode / documentary flythrough.** The PRD's example script
+  ("Before anyone understood change... there was only Limit...") is
+  new authored narrative Canon content that doesn't exist yet -- a
+  content-authoring task, not a rendering one. Building the camera-
+  flythrough *mechanism* without real narration to drive it would be
+  building toward a script this Foundation hasn't written.
+- **Real synthesized narrator voice-over.** The entrance's "Welcome to
+  Numeria..." ships as a text caption, not audio -- `cosmosAudio.ts`'s
+  existing honesty note about procedural synthesis's ceiling (no
+  speech synthesis, no licensed voice actor) applies here too.
+- **Progressive Canon-completeness-gated universe growth/unlocking.**
+  "The cosmos becomes a visual representation of the health and
+  completeness of Numeria" is a real, appealing idea, but a literal
+  implementation (hidden regions, locked galaxies, content-gated
+  reveal states) is a substantially larger architecture change than
+  this pass's scope -- and the existing brightness-tier/stage system
+  (draft -> crystal_cocoon -> rendering -> published, shipped since
+  v2.0.0) already expresses "how complete is this hero" per-star,
+  which is most of the same spirit without a new unlock system.
+- **True holographic/3D materialization.** The apparition's entrance
+  is a CSS blur/glow/scale transition (`universe-apparition-in`,
+  unchanged from v2.2.0) -- an honest 2D approximation, not a real
+  volumetric or WebGL effect this SVG/CSS architecture can produce.
+- **Google-Earth-style streaking-star search warp.** Search still uses
+  the existing fly-to-a-point camera transform. A literal starfield
+  streak/warp effect well-faked in SVG/CSS (rather than looking like a
+  glitch) is a meaningfully harder rendering problem than this pass's
+  budget covers.
+- **Live browser verification.** Still no browser in this sandbox --
+  entrance timing, nebula "breathing," and the hover-drift nudge's
+  felt scale are judged from code review and the existing verified
+  v2.2.0 camera-transform machinery they extend, not observed.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0) through the full multi-step
+refactor of `CharacterUniverse.tsx`, including catching and fixing a
+self-created transient state (a `hoveredStar` declaration briefly
+removed mid-refactor before its replacement was written) via the same
+compiler-driven verification this whole series relies on. CSS brace-
+balance confirmed: `CharacterUniverse.css` 207/207 (up from 158/158 at
+v2.2.0), `FocusCosmosShell.css` unchanged at 31/31 (no new
+FocusCosmosShell-scoped styles were needed -- the entrance veil/
+caption are cosmos-stage-scoped rules living in `CharacterUniverse
+.css` instead). `git status` confirmed exactly five modified files
+staged for this release, none of the pre-existing unrelated
+`knowledge/`/`relationships/` proof-of-concept leftovers included.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.tsx`

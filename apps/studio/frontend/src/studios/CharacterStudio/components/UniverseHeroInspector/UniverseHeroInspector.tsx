@@ -15,6 +15,14 @@ interface UniverseHeroInspectorProps {
   onArtwork: () => void;
   onRelationships: () => void;
   onMore: () => void;
+  /** v2.3.0 -- "the inspector still feels too much like a webpage...
+   * lighter, more minimal." Cosmos-only: hides the readiness block
+   * and the Artwork/Relationships/More secondary row, leaving just
+   * portrait, name, meta, quote, and one primary action --
+   * "everything else lives inside Hero Studio." The docked Universe
+   * View inside CharacterStudio.tsx never passes this, so its
+   * verified v2.1.1 layout is unaffected. */
+  minimal?: boolean;
 }
 
 /**
@@ -43,6 +51,7 @@ export default function UniverseHeroInspector({
   onArtwork,
   onRelationships,
   onMore,
+  minimal = false,
 }: UniverseHeroInspectorProps) {
   if (!character || !profile) {
     // v2.1.1 -- "Default (no selection) state: quiet intro." In the
@@ -100,34 +109,38 @@ export default function UniverseHeroInspector({
         </blockquote>
       </div>
 
-      <div className="universe-hero-inspector-readiness">
-        <span className="universe-hero-inspector-readiness-count">
-          {profile.readiness.authoredCount} of {profile.readiness.totalCount}{" "}
-          ready
-        </span>
-        {profile.readiness.nextAction && (
-          <span className="universe-hero-inspector-next-action">
-            {profile.readiness.nextAction.label}
+      {!minimal ? (
+        <div className="universe-hero-inspector-readiness">
+          <span className="universe-hero-inspector-readiness-count">
+            {profile.readiness.authoredCount} of {profile.readiness.totalCount}{" "}
+            ready
           </span>
-        )}
-      </div>
+          {profile.readiness.nextAction && (
+            <span className="universe-hero-inspector-next-action">
+              {profile.readiness.nextAction.label}
+            </span>
+          )}
+        </div>
+      ) : null}
 
       <Button onClick={onOpenStudio} className="universe-hero-inspector-primary">
         <Icon name="canon" size={15} />
-        Open Hero Studio
+        {minimal ? "Meet" : "Open Hero Studio"}
       </Button>
 
-      <div className="universe-hero-inspector-secondary">
-        <button type="button" onClick={onArtwork}>
-          Artwork
-        </button>
-        <button type="button" onClick={onRelationships}>
-          Relationships
-        </button>
-        <button type="button" onClick={onMore}>
-          More
-        </button>
-      </div>
+      {!minimal ? (
+        <div className="universe-hero-inspector-secondary">
+          <button type="button" onClick={onArtwork}>
+            Artwork
+          </button>
+          <button type="button" onClick={onRelationships}>
+            Relationships
+          </button>
+          <button type="button" onClick={onMore}>
+            More
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
