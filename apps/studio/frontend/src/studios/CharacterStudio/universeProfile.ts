@@ -174,6 +174,42 @@ export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number 
   probability: { x: 1250, y: 980 },
 };
 
+/** v2.5.2 -- Task 3 "Intelligent Title Placement". Per-galaxy title
+ * offset tuning layered on top of the tier-based clearance
+ * (`labelY = centroid.y - tierOffset`) CharacterUniverse.tsx already
+ * computes -- real, PDF-documented placement problems, not
+ * speculative ones: the reference screenshot for this release showed
+ * Calculus's title partially hidden behind the cosmos toolbar (both
+ * sit near the top of the same 1800x1250 layout space), and
+ * Probability's title crowding its own small one-star nebula.
+ * `x`/`y` are additive deltas in the same SVG layout-space units
+ * `GALAXY_CENTROIDS` already uses -- positive `y` moves a title DOWN
+ * (toward its nebula), negative `y` moves it UP (away, more sky
+ * clearance); positive `x` moves it right. Only galaxies that needed
+ * a real adjustment get an entry; everything else keeps the tier-
+ * based default untouched. */
+export const GALAXY_LABEL_OFFSETS: Partial<Record<UniverseGalaxyKey, { x: number; y: number }>> = {
+  // Calculus sits at y=300, the same band as the cosmos toolbar --
+  // nudged down (toward its own nebula) so the title clears the
+  // toolbar instead of running under it.
+  calculus: { x: 0, y: 26 },
+  // Algebra's title sat close enough to the help ("?") control in the
+  // toolbar's right cluster to feel cramped -- shifted right, off that
+  // seam.
+  algebra: { x: 18, y: 0 },
+  // Number Theory's title raised slightly further above its nebula
+  // core for more separation from the densest cluster of stars.
+  "number-theory": { x: 0, y: -14 },
+  // Linear Algebra's nebula carries visible internal relationship
+  // paths (the vector/lattice atmosphere detail) right up near the
+  // default label position -- raised for clearance.
+  "linear-algebra": { x: 0, y: -16 },
+  // Probability's is the smallest nebula (one star) -- its title sat
+  // close enough to read as part of the cluster rather than labeling
+  // it from outside. Moved further out.
+  probability: { x: 0, y: -22 },
+};
+
 /** One of a small, deliberately curated set of per-symbol animation
  * behaviors -- not one bespoke animation per character (19 hand-tuned
  * keyframe sets isn't a maintainable v1), but one style per

@@ -10,6 +10,7 @@ import { readStringList, type LibraryCardProfile, type LibraryEntityIndex } from
 import {
   GALAXY_ACCENTS,
   GALAXY_CENTROIDS,
+  GALAXY_LABEL_OFFSETS,
   GALAXY_LABELS,
   GALAXY_SUBTITLES,
   GALAXY_TITLES,
@@ -1217,8 +1218,24 @@ export default function CharacterUniverse({
               // nebula/hero stars than the quiet inactive tier -- a
               // real, modest offset increase (not a full dynamic
               // viewport-collision system; see docs "Declined").
-              const labelY = centroid.y - (isSelectedGalaxy ? 208 : isHoveredGalaxy ? 200 : 190);
+              const tierOffset = isSelectedGalaxy ? 208 : isHoveredGalaxy ? 200 : 190;
+              // v2.5.2 -- Task 3 "Intelligent Title Placement": a
+              // per-galaxy nudge on top of the tier offset, tuned
+              // against real documented placement problems (Calculus
+              // running under the cosmos toolbar, Probability crowding
+              // its one-star nebula, etc. -- see `GALAXY_LABEL_OFFSETS`
+              // in universeProfile.ts for the reasoning per galaxy).
+              const placementOffset = GALAXY_LABEL_OFFSETS[galaxy];
+              const labelX = centroid.x + (placementOffset?.x ?? 0);
+              const labelY = centroid.y - tierOffset + (placementOffset?.y ?? 0);
               const subtitle = isActiveGalaxy ? GALAXY_SUBTITLES[galaxy] : undefined;
+              const title = GALAXY_TITLES[galaxy];
+              // v2.5.2 -- Task 1 "long names remain visually balanced":
+              // two-word titles (Linear Algebra, Number Theory) get
+              // tighter letter-spacing so they occupy visual space
+              // closer to a single short word like Calculus, instead
+              // of reading stretched at the same tracking value.
+              const isLongTitle = title.includes(" ");
               return (
                 <g key={galaxy}>
                   <text
@@ -1229,22 +1246,23 @@ export default function CharacterUniverse({
                       isSelectedGalaxy ? "universe-galaxy-label-selected" : "",
                       isHoveredGalaxy ? "universe-galaxy-label-hovered" : "",
                       isActiveGalaxy ? "universe-galaxy-label-active" : "",
+                      isLongTitle ? "universe-galaxy-label-compact" : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
-                    x={centroid.x}
+                    x={labelX}
                     y={labelY}
                     textAnchor="middle"
                     style={isCosmos ? { animationDelay: `${0.7 + index * 0.1 + 0.1}s` } : undefined}
                     onClick={isCosmos && onGalaxyClick ? () => onGalaxyClick(galaxy) : undefined}
                     aria-label={GALAXY_LABELS[galaxy]}
                   >
-                    {GALAXY_TITLES[galaxy]}
+                    {title}
                   </text>
                   {subtitle ? (
                     <text
                       className="universe-galaxy-label-subtitle"
-                      x={centroid.x}
+                      x={labelX}
                       y={labelY + 24}
                       textAnchor="middle"
                     >

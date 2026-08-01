@@ -100,12 +100,19 @@
  * and `-active` (applied alongside either) adds the red beacon glow/
  * pulse from Task 2. */
 .universe-galaxy-label {
-  fill: rgba(255, 255, 255, 0.62);
+  /* v2.5.2 -- Task 1 "Improve Galaxy Title Readability": a soft
+   * white-silver (PRD's own suggested `rgba(245,245,250,0.82)`, up
+   * from v2.5.1's `rgba(255,255,255,0.62)`) plus a faint atmospheric
+   * glow so inactive titles hold their own against bright nebulae
+   * without borrowing the active tier's red -- typography and
+   * contrast doing the work, not brightness alone. */
+  fill: rgba(245, 245, 250, 0.82);
   font-family: var(--numeria-font-family);
   font-size: 20px;
   font-weight: var(--numeria-font-weight-bold);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.18));
   pointer-events: none;
   user-select: none;
   transition:
@@ -115,7 +122,18 @@
 
 .universe-galaxy-label:hover,
 .universe-galaxy-label:focus {
-  fill: rgba(255, 255, 255, 0.85);
+  fill: #ffffff;
+}
+
+/* v2.5.2 -- Task 1 "long names remain visually balanced": two-word
+ * titles (Linear Algebra, Number Theory) get tighter tracking than
+ * the default 0.08em so they read closer to the width a single short
+ * word like Calculus occupies, instead of stretching across more
+ * horizontal space at the same letter-spacing. Applied via
+ * `isLongTitle` in CharacterUniverse.tsx (any title containing a
+ * space). */
+.universe-galaxy-label-compact {
+  letter-spacing: 0.04em;
 }
 
 /* v2.5.1 -- Task 1 size tiers: 24-30px hovered, 32-42px selected (the
@@ -146,7 +164,39 @@
  * property on one element silently drops one of them. */
 .universe-galaxy-label-active {
   fill: var(--cosmos-title-active);
-  animation: cosmos-title-beacon 2.2s ease-in-out infinite;
+  animation: cosmos-title-beacon 2.6s ease-in-out infinite;
+}
+
+@keyframes cosmos-title-hover-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+/* v2.5.2 -- Task 2 "Hover State": a tiny upward float layered on top
+ * of the beacon pulse, only while hovered (not yet selected).
+ * `isHoveredGalaxy` always implies `isActiveGalaxy` in this component
+ * (see CharacterUniverse.tsx), so both classes are present together
+ * on a hovered label -- a *combined* selector is required here rather
+ * than two independent single-class rules: two rules that each set
+ * the `animation` shorthand on the same element don't merge, the one
+ * that wins the cascade simply replaces the other's animation
+ * entirely. Listing both animations in one rule is what actually
+ * keeps the beacon pulse and the float running at the same time.
+ * `translate` is a standalone CSS property (not `transform`), so it
+ * composes independently of anything else already animating
+ * `transform` on this element, same pattern as v2.5.0's apparition
+ * float. Selection deliberately skips this ("maintain beacon; no
+ * continuous size animation; remain calm") -- `-selected` never also
+ * carries `-hovered`. */
+.universe-galaxy-label-active.universe-galaxy-label-hovered {
+  animation:
+    cosmos-title-beacon 2.6s ease-in-out infinite,
+    cosmos-title-hover-float 1.8s ease-in-out infinite;
 }
 
 .universe-galaxy-label-subtitle {
@@ -162,17 +212,35 @@
   animation: universe-galaxy-label-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* v2.5.2 -- Task 2 "richer, slower beacon": four keyframe stops
+ * instead of two (0% soft glow -> 40% bright core -> 60% expanded
+ * halo -> 100% calm) and three layered `drop-shadow`s at the 40/60%
+ * peaks (inner core glow, soft halo, faint atmospheric bloom) instead
+ * of two -- "mission beacon, not warning light." Still `opacity`/
+ * `filter` only, never `transform`, for the same reason documented
+ * where `.universe-galaxy-label-active` uses this keyframe. */
 @keyframes cosmos-title-beacon {
-  0%,
-  100% {
+  0% {
     opacity: 0.82;
     filter: drop-shadow(0 0 6px var(--cosmos-title-glow));
   }
-  50% {
+  40% {
     opacity: 1;
     filter:
-      drop-shadow(0 0 10px var(--cosmos-title-glow))
-      drop-shadow(0 0 22px rgba(255, 77, 90, 0.3));
+      drop-shadow(0 0 10px var(--cosmos-title-core))
+      drop-shadow(0 0 20px var(--cosmos-title-glow))
+      drop-shadow(0 0 34px rgba(255, 77, 90, 0.22));
+  }
+  60% {
+    opacity: 1;
+    filter:
+      drop-shadow(0 0 8px var(--cosmos-title-glow))
+      drop-shadow(0 0 28px rgba(255, 77, 90, 0.3))
+      drop-shadow(0 0 46px rgba(255, 77, 90, 0.15));
+  }
+  100% {
+    opacity: 0.82;
+    filter: drop-shadow(0 0 6px var(--cosmos-title-glow));
   }
 }
 
@@ -773,7 +841,7 @@
   pointer-events: none;
   animation:
     universe-galaxy-label-in 500ms cubic-bezier(0.16, 1, 0.3, 1),
-    cosmos-title-beacon 2.2s ease-in-out 500ms infinite;
+    cosmos-title-beacon 2.6s ease-in-out 500ms infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

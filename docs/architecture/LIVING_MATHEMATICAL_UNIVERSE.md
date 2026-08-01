@@ -1444,3 +1444,171 @@ excluded from this commit.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+
+
+## v2.5.2 -- "Galaxy Title Readability & Navigation Polish"
+
+A three-task refinement PRD building directly on v2.5.1's own
+reference screenshot: it showed Calculus's title partially hidden
+behind the cosmos toolbar and a still-quiet inactive tier that could
+lose to a bright nebula. "No Canon changes. No new galaxies. No new
+relationships. No new gameplay. Pure visual refinement" -- every
+change below is CSS/positioning-only against the same three files
+v2.5.1 touched.
+
+### Task 1 -- Improve Galaxy Title Readability
+
+**Typography over brightness.** `.universe-galaxy-label`'s inactive
+fill moves from v2.5.1's `rgba(255, 255, 255, 0.62)` to the PRD's own
+suggested soft white-silver, `rgba(245, 245, 250, 0.82)`, and gains a
+new `filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.18))` --
+exactly the PRD's suggested atmospheric glow value, applied for the
+first time to the *inactive* tier (v2.5.1's glow only ever applied to
+the active/beacon state). Hover/focus fill moves to solid `#ffffff`.
+Font-weight (`var(--numeria-font-weight-bold)`, `700` in
+`tokens.css`) already sat inside the PRD's requested 600-700 range
+and needed no change.
+
+**Long names balanced against short ones.** A new
+`.universe-galaxy-label-compact` modifier (`letter-spacing: 0.04em`,
+half the base `0.08em`) is applied whenever a galaxy's title contains
+a space -- `isLongTitle = title.includes(" ")` in
+`CharacterUniverse.tsx`, which today means exactly "Linear Algebra"
+and "Number Theory" (the PRD's own two worked examples), tightened so
+they read closer to "Calculus"'s width instead of stretching across
+more horizontal space at the same tracking.
+
+**Declined: an actual SVG gradient fill.** The PRD's "subtle
+white-to-silver gradient" is satisfied with the single solid color it
+itself suggests (`rgba(245,245,250,0.82)`, which already reads as a
+cool near-white/silver against the cosmos's dark background) rather
+than adding an SVG `<linearGradient>` def and wiring `fill="url(#...)"`
+per label -- meaningfully more surface area (a new `<defs>` block, one
+gradient per galaxy or a shared one with per-galaxy stop tuning) for a
+nuance the PRD's own suggested value already covers.
+
+### Task 2 -- Active Galaxy Navigation Beacon
+
+**A richer four-stop pulse.** `cosmos-title-beacon`'s keyframes move
+from v2.5.1's two-stop 0%/50% pulse to the PRD's own four-stop shape
+-- 0% soft glow, 40% bright core, 60% expanded halo, 100% calm -- with
+three layered `drop-shadow`s at the 40/60% peaks (inner core glow
+using `--cosmos-title-core`, a soft halo using `--cosmos-title-glow`,
+and a very faint wide-radius atmospheric bloom) instead of two. "Think
+mission beacon, not warning light" stayed the design target from
+v2.5.1; this pass adds richness to the same restrained palette rather
+than intensifying it. Duration moves from 2.2s to 2.6s, the midpoint
+of the PRD's 2.2-3.0s range, applied consistently to both the galaxy
+labels and the pre-existing `.universe-constellation-title` reveal
+banner (which layers the same keyframe on top of its own entrance
+animation, as it already did in v2.5.1).
+
+**Hover gets a tiny float; selection stays calm.** A new
+`cosmos-title-hover-float` keyframe (a 3px `translate` bob, 1.8s) is
+layered onto the beacon pulse via a combined
+`.universe-galaxy-label-active.universe-galaxy-label-hovered`
+selector -- deliberately a combined selector rather than two
+independent single-class rules, because `isHoveredGalaxy` always
+implies `isActiveGalaxy` in this component, and two rules that each
+set the `animation` shorthand on the same element don't merge; the
+cascade winner replaces the other's animation entirely rather than
+running both. `translate` is a standalone CSS property (not
+`transform`), so it composes independently of the `filter`/`opacity`
+beacon animation and the pre-existing `transform`-animating
+`-emerge` entrance, the same pattern established for the v2.5.0
+apparition float. Selection intentionally never gains the float
+("maintain beacon; no continuous size animation; remain calm") --
+`-selected` never also carries `-hovered` in the component's class
+logic, so the combined selector simply never matches a selected-only
+label.
+
+**Reduced-motion, unchanged and still correct.** v2.5.1's existing
+`.universe-galaxy-label-active { animation: none !important; ... }`
+reduced-motion override already wins the cascade over the new combined
+hover+active selector regardless of specificity (`!important` beats
+any non-important declaration), so hover-float and the richer pulse
+both correctly collapse to v2.5.1's static red highlight under
+`prefers-reduced-motion: reduce` with no additional rule needed.
+
+### Task 3 -- Intelligent Title Placement
+
+**Per-galaxy offsets, tuned against real documented problems.** A new
+`GALAXY_LABEL_OFFSETS` export in `universeProfile.ts` adds a small
+`{x, y}` delta on top of the existing tier-based clearance
+(`labelY = centroid.y - tierOffset`) for five galaxies, each with a
+concrete, screenshot-confirmed reason: Calculus nudged down 26 units
+(its default position sat in the same top band as the cosmos toolbar,
+and the reference screenshot for this release showed its title
+partially clipped behind it); Algebra shifted right 18 units (crowded
+the toolbar's help control); Number Theory raised 14 units (more
+clearance from its dense star cluster); Linear Algebra raised 16
+units (separation from its nebula's internal relationship-path
+decoration); Probability raised 22 units (its one-star nebula is the
+smallest in the layout, and the default position read as inside the
+cluster rather than labeling it from outside). Only galaxies with a
+real, identified problem got an entry -- Algebra's own centroid,
+Geometry, Logic, and Uncharted are untouched.
+
+**The real bug fixed here isn't new -- it's this release's whole
+reason for existing.** Calculus's toolbar collision is the same class
+of problem v2.5.1's Task 4 pointer-events fix addressed: a real,
+observable defect (confirmed from the PRD's own attached screenshot,
+not inferred), fixed with the smallest change that actually clears
+it.
+
+**Declined: a discrete desktop/tablet/mobile offset tier system.**
+The PRD asks for "Desktop: preferred placement. Tablet: reduce
+offsets. Mobile: compact placement." `GALAXY_LABEL_OFFSETS`'s deltas
+are SVG-layout-space units inside the same 1800x1250 viewBox every
+other coordinate in this component already uses -- the browser scales
+that whole space (offsets included) proportionally to the actual
+container width automatically via the SVG's own viewBox scaling, the
+same mechanism that already makes every star position, nebula radius,
+and camera transform in this component responsive without a separate
+breakpoint system. Building a second, discrete three-tier override on
+top of a continuous scaling mechanism that already covers the stated
+goal (readable placement at any width) would be redundant complexity,
+not a real gap. The one place a genuine CSS-pixel-space adjustment
+still applies -- font sizes on very narrow viewports -- was already
+handled by v2.5.1's `@media (max-width: 900px)` block, unchanged here.
+
+**Declined, again: full dynamic per-frame collision avoidance.**
+Repeating v2.5.1's own "Declined" reasoning, still true: `getBBox()`-
+driven measurement of rendered SVG text against a live camera
+transform, every frame, is a materially bigger feature than tuning
+fixed per-galaxy offsets, and this sandbox still has no running
+browser to verify it against. The concrete collision this release
+was actually asked to fix (Calculus vs. toolbar) is fixed with a
+static, documented offset instead.
+
+### Declined, with reasons
+
+- **An SVG `<linearGradient>` fill for galaxy titles.** See Task 1 --
+  the PRD's own suggested solid color already delivers the intended
+  white-to-silver read.
+- **A discrete desktop/tablet/mobile placement-tier system.** See
+  Task 3 -- the existing SVG viewBox scaling already makes per-galaxy
+  offsets responsive continuously, not just at three breakpoints.
+- **Full dynamic per-frame viewport-collision repositioning.** See
+  Task 3 -- unchanged from v2.5.1's own decision; still real future
+  work, not a same-release polish item, and still unverifiable without
+  a browser.
+- **Live browser verification.** Still no browser available in this
+  sandbox; the richer beacon, hover float, readability typography, and
+  per-galaxy placement are judged from code review and the PRD's own
+  reference screenshot, not observed directly.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0). CSS brace balance confirmed:
+`CharacterUniverse.css` 341/341 (up from 334/334 at v2.5.1). `git
+status` confirmed exactly three modified files for this release --
+listed below -- with the pre-existing unrelated `knowledge/` and
+`relationships/` proof-of-concept leftovers from other pipelines
+excluded from this commit.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
