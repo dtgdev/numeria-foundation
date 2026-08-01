@@ -60,8 +60,15 @@ import {
 // universeProfile.ts's GALAXY_CENTROIDS layout space, which was
 // redesigned this release to fit the two new galaxies (Geometry,
 // Logic) without their stars scattering outside the visible canvas.
-const VIEW_WIDTH = 1800;
-const VIEW_HEIGHT = 1250;
+// v3.0.0 -- "The Great Mathematical Galaxy Expansion" widened the
+// layout space from 1800x1250 to fit a 4-column x 3-row grid of all
+// 12 governed discipline galaxies plus Uncharted Space on its own
+// row below (see GALAXY_CENTROIDS in universeProfile.ts for the
+// exact grid). Every bound in this module (background star scatter,
+// SVG viewBox, camera-fit math) is already derived from these two
+// constants, so widening them is the only change needed here.
+const VIEW_WIDTH = 2320;
+const VIEW_HEIGHT = 1700;
 const VIEW_CENTER = { x: VIEW_WIDTH / 2, y: VIEW_HEIGHT / 2 };
 const DEFAULT_ZOOM = 1;
 const FOCUS_ZOOM = 1.55;
@@ -391,6 +398,199 @@ function GalaxyAtmosphereDetail({ galaxy, radius }: { galaxy: UniverseGalaxyKey;
             cy={p.cy}
             r={p.r}
             style={{ animationDelay: `${p.delay}s` }}
+          />
+        ))}
+      </>
+    );
+  }
+
+  // v3.0.0 -- "The Great Mathematical Galaxy Expansion": one more
+  // visual family per new discipline, same construction style as
+  // the five above (deterministic off `seed`/`seededUnit`, never
+  // `Math.random()`).
+
+  if (galaxy === "trigonometry") {
+    // "Orbital rings, rotating circles, harmonic light waves." A
+    // few concentric rings (orbits) plus a sine wave threaded
+    // through them (the harmonic/periodic-motion signature).
+    const ringCount = 3;
+    const rings = Array.from({ length: ringCount }, (_, i) => {
+      const r = radius * (0.3 + (i / ringCount) * 0.55);
+      return (
+        <circle
+          key={i}
+          className="universe-galaxy-atmosphere universe-galaxy-atmosphere-trigonometry-ring"
+          cx={0}
+          cy={0}
+          r={r}
+          style={{ animationDelay: `${i * 1.3}s` }}
+        />
+      );
+    });
+    const wavePoints: string[] = [];
+    const waveSteps = 24;
+    for (let i = 0; i <= waveSteps; i += 1) {
+      const t = i / waveSteps;
+      const x = (t - 0.5) * radius * 1.5;
+      const y = Math.sin(t * Math.PI * 4 + seededUnit(seed, 3) * Math.PI * 2) * radius * 0.18;
+      wavePoints.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    return (
+      <>
+        {rings}
+        <polyline
+          className="universe-galaxy-atmosphere universe-galaxy-atmosphere-trigonometry-wave"
+          points={wavePoints.join(" ")}
+        />
+      </>
+    );
+  }
+
+  if (galaxy === "statistics") {
+    // "Flowing data streams, glowing histogram bars, shimmering
+    // distributions." A row of bars whose heights trace a rough
+    // bell curve (histogram-as-distribution), plus a smooth curve
+    // drawn over them.
+    const barCount = 9;
+    const bars = Array.from({ length: barCount }, (_, i) => {
+      const t = i / (barCount - 1);
+      const bell = Math.exp(-Math.pow((t - 0.5) * 2.6, 2));
+      const jitter = 0.85 + seededUnit(seed, i * 7 + 11) * 0.3;
+      const height = radius * 0.5 * bell * jitter;
+      const x = (t - 0.5) * radius * 1.4;
+      return (
+        <rect
+          key={i}
+          className="universe-galaxy-atmosphere universe-galaxy-atmosphere-statistics-bar"
+          x={x - radius * 0.05}
+          y={-height}
+          width={radius * 0.1}
+          height={height}
+          style={{ animationDelay: `${i * 0.25}s` }}
+        />
+      );
+    });
+    const curvePoints: string[] = [];
+    const curveSteps = 20;
+    for (let i = 0; i <= curveSteps; i += 1) {
+      const t = i / curveSteps;
+      const bell = Math.exp(-Math.pow((t - 0.5) * 2.6, 2));
+      const x = (t - 0.5) * radius * 1.4;
+      const y = -radius * 0.5 * bell - 4;
+      curvePoints.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    return (
+      <>
+        {bars}
+        <polyline
+          className="universe-galaxy-atmosphere universe-galaxy-atmosphere-statistics-curve"
+          points={curvePoints.join(" ")}
+        />
+      </>
+    );
+  }
+
+  if (galaxy === "topology") {
+    // "Flowing ribbons, Mobius surfaces, interconnected space." A
+    // figure-eight (lemniscate) traced as a continuous ribbon --
+    // the closest honest 2D echo of a Mobius strip's one-sided,
+    // self-connected loop.
+    const points: string[] = [];
+    const steps = 48;
+    const a = radius * 0.6;
+    for (let i = 0; i <= steps; i += 1) {
+      const t = (i / steps) * Math.PI * 2 + seededUnit(seed, 5) * Math.PI * 2;
+      const denom = 1 + Math.sin(t) * Math.sin(t);
+      const x = (a * Math.cos(t)) / denom;
+      const y = (a * Math.sin(t) * Math.cos(t)) / denom;
+      points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    return (
+      <polyline
+        className="universe-galaxy-atmosphere universe-galaxy-atmosphere-topology"
+        points={points.join(" ")}
+      />
+    );
+  }
+
+  if (galaxy === "discrete-mathematics") {
+    // "Graph lattices, crystalline networks, binary constellations."
+    // A small deterministic graph -- a handful of nodes connected
+    // by edges -- the literal visual grammar of graph theory itself.
+    const nodeCount = 7;
+    const nodes = Array.from({ length: nodeCount }, (_, i) => {
+      const angle = (i / nodeCount) * Math.PI * 2 + seededUnit(seed, i * 9 + 2) * 0.5;
+      const dist = radius * (0.3 + seededUnit(seed, i * 13 + 3) * 0.45);
+      return { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist };
+    });
+    const edges: Array<[number, number]> = [];
+    for (let i = 0; i < nodeCount; i += 1) {
+      const next = (i + 1) % nodeCount;
+      edges.push([i, next]);
+      if (seededUnit(seed, i * 17 + 4) > 0.55) {
+        edges.push([i, (i + 3) % nodeCount]);
+      }
+    }
+    return (
+      <>
+        {edges.map(([from, to], i) => (
+          <line
+            key={i}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-discrete-edge"
+            x1={nodes[from].x}
+            y1={nodes[from].y}
+            x2={nodes[to].x}
+            y2={nodes[to].y}
+          />
+        ))}
+        {nodes.map((n, i) => (
+          <circle
+            key={i}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-discrete-node"
+            cx={n.x}
+            cy={n.y}
+            r={3.2}
+            style={{ animationDelay: `${i * 0.3}s` }}
+          />
+        ))}
+      </>
+    );
+  }
+
+  if (galaxy === "computational-mathematics") {
+    // "Digital star grids, computational energy, algorithmic
+    // particles." A faint even pixel-grid of small squares (the
+    // "digital" signature) with a few brighter cells pulsing --
+    // computation happening somewhere in the grid.
+    const gridSize = 5;
+    const cellSpan = (radius * 1.1) / gridSize;
+    const cells: Array<{ x: number; y: number; active: boolean; delay: number }> = [];
+    for (let row = 0; row < gridSize; row += 1) {
+      for (let col = 0; col < gridSize; col += 1) {
+        const salt = row * gridSize + col;
+        cells.push({
+          x: (col - (gridSize - 1) / 2) * cellSpan,
+          y: (row - (gridSize - 1) / 2) * cellSpan,
+          active: seededUnit(seed, salt * 6 + 1) > 0.72,
+          delay: seededUnit(seed, salt * 6 + 2) * 5,
+        });
+      }
+    }
+    return (
+      <>
+        {cells.map((cell, i) => (
+          <rect
+            key={i}
+            className={
+              cell.active
+                ? "universe-galaxy-atmosphere universe-galaxy-atmosphere-computational-cell-active"
+                : "universe-galaxy-atmosphere universe-galaxy-atmosphere-computational-cell"
+            }
+            x={cell.x - cellSpan * 0.32}
+            y={cell.y - cellSpan * 0.32}
+            width={cellSpan * 0.64}
+            height={cellSpan * 0.64}
+            style={cell.active ? { animationDelay: `${cell.delay}s` } : undefined}
           />
         ))}
       </>

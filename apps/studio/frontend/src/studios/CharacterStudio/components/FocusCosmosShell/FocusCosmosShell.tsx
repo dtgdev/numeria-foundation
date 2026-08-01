@@ -11,7 +11,7 @@ import {
   type LibraryCardProfile,
   type LibraryEntityIndex,
 } from "../../characterProfile";
-import { GALAXY_LABELS, type UniverseGalaxyKey } from "../../universeProfile";
+import { GALAXY_LABELS, GALAXY_TITLES, type UniverseGalaxyKey } from "../../universeProfile";
 import { CosmosAmbientEngine } from "../../cosmosAudio";
 import CharacterUniverse from "../CharacterUniverse/CharacterUniverse";
 import UniverseHeroInspector from "../UniverseHeroInspector/UniverseHeroInspector";
@@ -369,6 +369,28 @@ export default function FocusCosmosShell({
         .map((character) => character.id),
     );
   }, [characters, searchQuery]);
+
+  // "Search recognizes every galaxy" (v3.0.0) -- a free-text match
+  // against each galaxy's short title (e.g. "Trigonometry") travels
+  // the camera there, the same destination `handleGalaxyClick`
+  // already drives. A short minimum length avoids false-positives
+  // on single-letter queries matching many titles at once.
+  const galaxyMatch = useMemo<UniverseGalaxyKey | null>(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (query.length < 2) {
+      return null;
+    }
+    const entries = Object.entries(GALAXY_TITLES) as Array<[UniverseGalaxyKey, string]>;
+    const match = entries.find(([, title]) => title.toLowerCase().includes(query));
+    return match ? match[0] : null;
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (galaxyMatch) {
+      setFocusedGalaxy(galaxyMatch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [galaxyMatch]);
 
   const filtersActive = searchQuery.trim().length > 0;
 

@@ -44,6 +44,16 @@ export type UniverseGalaxyKey =
   | "linear-algebra"
   | "probability"
   | "logic"
+  // v3.0.0 -- "The Great Mathematical Galaxy Expansion". Five new
+  // governed Canon galaxies, registered as real places on the map
+  // even though no existing Character is assigned to any of them
+  // yet (see `activeGalaxies()` below -- every registered galaxy
+  // now renders, not only the ones with a star already in them).
+  | "trigonometry"
+  | "statistics"
+  | "topology"
+  | "discrete-mathematics"
+  | "computational-mathematics"
   | "uncharted";
 
 export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
@@ -54,6 +64,11 @@ export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
   "linear-algebra": "Linear Algebra Galaxy",
   probability: "Probability Galaxy",
   logic: "Logic Galaxy",
+  trigonometry: "Trigonometry Galaxy",
+  statistics: "Statistics Galaxy",
+  topology: "Topology Galaxy",
+  "discrete-mathematics": "Discrete Mathematics Galaxy",
+  "computational-mathematics": "Computational Mathematics Galaxy",
   uncharted: "Uncharted Space",
 };
 
@@ -72,6 +87,11 @@ export const GALAXY_TITLES: Record<UniverseGalaxyKey, string> = {
   "linear-algebra": "Linear Algebra",
   probability: "Probability",
   logic: "Logic",
+  trigonometry: "Trigonometry",
+  statistics: "Statistics",
+  topology: "Topology",
+  "discrete-mathematics": "Discrete Mathematics",
+  "computational-mathematics": "Computational Mathematics",
   uncharted: "Uncharted Space",
 };
 
@@ -86,9 +106,22 @@ export const GALAXY_TITLES: Record<UniverseGalaxyKey, string> = {
 export const GALAXY_SUBTITLES: Partial<Record<UniverseGalaxyKey, string>> = {
   calculus: "The Galaxy of Change",
   algebra: "The Galaxy of Patterns",
+  geometry: "The Galaxy of Shape and Space",
   "number-theory": "The Galaxy of Whole Numbers",
   "linear-algebra": "The Galaxy of Structure",
   probability: "The Galaxy of Chance",
+  logic: "The Galaxy of Reasoning",
+  // v3.0.0 -- subtitles for the five new galaxies, each drawn
+  // directly from the PRD's own stated "Purpose" for that
+  // discipline (angles/circles/waves/oscillation/periodic motion;
+  // understanding data and inference; continuous space and
+  // connected structures; finite mathematical structures;
+  // numerical computation and simulation).
+  trigonometry: "The Galaxy of Angles and Waves",
+  statistics: "The Galaxy of Data and Inference",
+  topology: "The Galaxy of Continuous Space",
+  "discrete-mathematics": "The Galaxy of Finite Structures",
+  "computational-mathematics": "The Galaxy of Numerical Computation",
 };
 
 /** v2.5.1 -- Task 3 "Trigonometry constellation identity". Researched
@@ -113,19 +146,37 @@ export const GALAXY_SUBTITLES: Partial<Record<UniverseGalaxyKey, string>> = {
 export const TRIGONOMETRY_CHARACTER_ID = "NUM-CHR-000007"; // Tangent
 export const TRIGONOMETRY_LABEL = "Trigonometry";
 
-/** Fixed centroid per galaxy in a 1600x1200 layout space -- deliberately
- * static (never recomputed from roster size) so a character's galaxy
- * always occupies the same region of sky session to session, in an
- * 1800x1250 layout space (widened from v2.0.0's 1600x1000 to give the
- * two new galaxies real room). v2.1.0
- * registers Geometry and Logic alongside the 5 galaxies v2.0.0 shipped
- * -- neither has a real character mapped to it yet (this Canon's 19
- * characters cover Calculus/Algebra/Number Theory/Linear Algebra/
- * Probability only), so `activeGalaxies()` below simply never labels
- * them today. Registering the centroid now means a future Geometry or
- * Logic character needs zero navigation/layout changes to appear
- * correctly -- exactly the "future galaxies can be added without
- * changing navigation" requirement, made real rather than aspirational. */
+/** v3.0.0 -- "The Great Mathematical Galaxy Expansion" registers the
+ * five new galaxies themselves (label, title, subtitle, accent color,
+ * centroid, atmosphere) but deliberately does not invent their listed
+ * "Future constellations" (Sine/Cosine/Tangent/Unit Circle/
+ * Identities for Trigonometry, Descriptive/Inferential Statistics/
+ * Regression/Sampling/Experimental Design for Statistics, and so on)
+ * -- none of those exist as real Canon entities today, so adding them
+ * as sub-groupings here would be exactly the kind of fabricated
+ * structure `TRIGONOMETRY_CHARACTER_ID`'s own precedent above
+ * (v2.5.1) already declined once. A galaxy's constellations become
+ * real the same way Calculus's or Algebra's would: when a Character,
+ * Concept, or other Canon entity actually names one. */
+
+/** Fixed centroid per galaxy in a layout space -- deliberately static
+ * (never recomputed from roster size) so a character's galaxy always
+ * occupies the same region of sky session to session. History: 1600x1000
+ * (v2.0.0) -> 1800x1250 (v2.1.0, added Geometry/Logic) -> 2320x1700
+ * (v3.0.0, "The Great Mathematical Galaxy Expansion" -- added
+ * Trigonometry/Statistics/Topology/Discrete Mathematics/Computational
+ * Mathematics, a 4-column x 3-row grid for the 12 real disciplines
+ * plus Uncharted Space on its own row below). v3.0.0 also changed
+ * `activeGalaxies()` below to render every registered discipline
+ * unconditionally, not only ones with a star in them already --
+ * Geometry and Logic (0 characters since v2.1.0) and all five new
+ * galaxies (0 characters today) are now real, visible places on the
+ * map, exactly matching the PRD's own "All galaxies appear in the
+ * Cosmos" acceptance criterion. Registering a centroid the moment a
+ * galaxy exists (rather than waiting for its first character) is the
+ * same "future galaxies need zero navigation/layout changes to appear
+ * correctly" principle v2.1.0 already established -- this release
+ * just stops hiding the empty ones. */
 // v2.3.0 -- "Numeria Awakens". Each galaxy's own atmospheric color --
 // "own cloud, own color, own atmosphere" -- used for the nebula cloud
 // rendered behind its stars in cosmos mode. Deliberately distinct
@@ -151,27 +202,51 @@ export const GALAXY_ACCENTS: Record<UniverseGalaxyKey, string> = {
   "linear-algebra": "#5b8def",
   probability: "#bdeefc",
   logic: "#67e8f9",
+  trigonometry: "#fb923c",
+  statistics: "#f472b6",
+  topology: "#2dd4bf",
+  "discrete-mathematics": "#ef4444",
+  "computational-mathematics": "#a3e635",
   uncharted: "#94a3b8",
 };
 
 // v2.5.0 -- Task 3 "Celestial Composition": with the real roster's
 // per-galaxy nebula radius (`min(260, 130 + starCount * 14)`),
 // Calculus's 8 characters give it a 242px atmosphere and Number
-// Theory's 4 give it 186px -- directly below it at the old y=700,
-// only 400px away, their atmospheres overlapped by 28px. Nudged
-// Number Theory down to y=760 (the only pair close enough to
-// actually touch among the 5 galaxies with real characters today);
-// every other pairing already clears its combined radius with room
-// to spare, so no other centroid needed to move.
+// Theory's 4 give it 186px -- their atmospheres would overlap at
+// v2.1.0's original spacing, so Number Theory was nudged apart from
+// Calculus; every other pairing already cleared its combined radius
+// with room to spare at that layout.
+//
+// v3.0.0 -- "The Great Mathematical Galaxy Expansion": rebuilt as a
+// clean 4-column x 3-row grid (col spacing 520px, matching v2.1.0's
+// own column spacing exactly; row spacing 400px, wide enough that
+// even two adjacent max-radius (260px) nebulae never touch) so all
+// 12 real disciplines get an unambiguous, evenly-spaced home with no
+// per-pair nudging needed -- Number Theory's old v2.5.0 nudge is
+// folded into this grid rather than layered on top of it. Uncharted
+// Space (not a discipline -- the graceful-fallback bucket for any
+// character `IDENTITY_BY_CHARACTER_ID` doesn't know about yet) sits
+// alone on its own row below the grid, visually set apart from the
+// 12 governed galaxies.
 export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number }> = {
-  calculus: { x: 380, y: 300 },
-  algebra: { x: 900, y: 300 },
-  geometry: { x: 1420, y: 300 },
-  "number-theory": { x: 380, y: 760 },
-  uncharted: { x: 900, y: 700 },
-  "linear-algebra": { x: 1420, y: 700 },
-  logic: { x: 550, y: 980 },
-  probability: { x: 1250, y: 980 },
+  // Row 1, y=280.
+  calculus: { x: 380, y: 280 },
+  algebra: { x: 900, y: 280 },
+  geometry: { x: 1420, y: 280 },
+  trigonometry: { x: 1940, y: 280 },
+  // Row 2, y=680.
+  "number-theory": { x: 380, y: 680 },
+  "linear-algebra": { x: 900, y: 680 },
+  probability: { x: 1420, y: 680 },
+  statistics: { x: 1940, y: 680 },
+  // Row 3, y=1080.
+  logic: { x: 380, y: 1080 },
+  topology: { x: 900, y: 1080 },
+  "discrete-mathematics": { x: 1420, y: 1080 },
+  "computational-mathematics": { x: 1940, y: 1080 },
+  // Row 4 -- Uncharted Space alone, set apart from the governed grid.
+  uncharted: { x: 1160, y: 1480 },
 };
 
 /** v2.5.2 -- Task 3 "Intelligent Title Placement". Per-galaxy title
@@ -660,9 +735,19 @@ export function buildUniverseStars(
     .filter((star): star is UniverseStar => star !== null);
 }
 
-/** Which galaxies actually have at least one star -- so the Universe
- * never labels an empty region of sky for a roster that hasn't reached
- * every domain yet. */
+/** v3.0.0 -- "The Great Mathematical Galaxy Expansion" changed this
+ * from "only galaxies with a star" to "every registered discipline,
+ * always" -- the PRD's own "All galaxies appear in the Cosmos"
+ * acceptance criterion, taken literally. A galaxy with zero
+ * characters today (Geometry, Logic, and all five new v3.0.0
+ * galaxies) still renders as a real place on the map -- a nebula
+ * cloud, an atmosphere, a title -- just with no stars inside it yet.
+ * `uncharted` is the one exception and stays populated-only: it's
+ * not a discipline, it's `fallbackIdentity()`'s graceful catch-all
+ * for a future Character this module's lookup table doesn't know
+ * about, so labeling it unconditionally would put a permanent,
+ * meaningless "Uncharted Space" on the map even when every real
+ * character has a known home. */
 export function activeGalaxies(stars: UniverseStar[]): UniverseGalaxyKey[] {
   const present = new Set<UniverseGalaxyKey>();
 
@@ -670,8 +755,8 @@ export function activeGalaxies(stars: UniverseStar[]): UniverseGalaxyKey[] {
     present.add(star.galaxy);
   }
 
-  return (Object.keys(GALAXY_LABELS) as UniverseGalaxyKey[]).filter((key) =>
-    present.has(key),
+  return (Object.keys(GALAXY_LABELS) as UniverseGalaxyKey[]).filter(
+    (key) => key !== "uncharted" || present.has(key),
   );
 }
 

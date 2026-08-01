@@ -1598,6 +1598,111 @@
   }
 }
 
+/* v3.0.0 -- "The Great Mathematical Galaxy Expansion" -- one more
+ * atmosphere family per new discipline, same construction as the
+ * five above (currentColor, pointer-events: none, fades in with
+ * the shared `.universe-galaxy-atmosphere-group`). */
+
+/* Trigonometry -- "orbital rings, rotating circles, harmonic light
+ * waves." Concentric rings pulse; a sine wave drifts through them. */
+.universe-galaxy-atmosphere-trigonometry-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-opacity: 0.3;
+  animation: universe-facet-glint 6s ease-in-out infinite;
+}
+
+.universe-galaxy-atmosphere-trigonometry-wave {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.45;
+  animation: universe-wave-drift 5s ease-in-out infinite;
+}
+
+@keyframes universe-wave-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(-2px);
+    opacity: 0.55;
+  }
+}
+
+/* Statistics -- "flowing data streams, glowing histogram bars,
+ * shimmering distributions." Bars breathe; the distribution curve
+ * glows softly over them. */
+.universe-galaxy-atmosphere-statistics-bar {
+  fill: currentColor;
+  fill-opacity: 0.22;
+  animation: universe-bar-glow 4s ease-in-out infinite;
+}
+
+@keyframes universe-bar-glow {
+  0%,
+  100% {
+    fill-opacity: 0.12;
+  }
+  50% {
+    fill-opacity: 0.32;
+  }
+}
+
+.universe-galaxy-atmosphere-statistics-curve {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.5;
+  animation: universe-particle-drift 6.5s ease-in-out infinite;
+}
+
+/* Topology -- "flowing ribbons, Mobius surfaces, interconnected
+ * space." A single continuous lemniscate ribbon, slowly flowing. */
+.universe-galaxy-atmosphere-topology {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.4;
+  stroke-dasharray: 7 4;
+  animation: universe-edge-flow 7s linear infinite;
+}
+
+/* Discrete Mathematics -- "graph lattices, crystalline networks,
+ * binary constellations." A small node/edge graph, nodes twinkling
+ * like Number Theory's clusters but wired together. */
+.universe-galaxy-atmosphere-discrete-edge {
+  stroke: currentColor;
+  stroke-opacity: 0.25;
+  stroke-width: 0.8;
+}
+
+.universe-galaxy-atmosphere-discrete-node {
+  fill: currentColor;
+  opacity: 0.55;
+  animation: universe-bg-twinkle 3.2s ease-in-out infinite;
+}
+
+/* Computational Mathematics -- "digital star grids, computational
+ * energy, algorithmic particles." A faint pixel grid with a few
+ * cells pulsing brighter, like computation moving through it. */
+.universe-galaxy-atmosphere-computational-cell {
+  fill: currentColor;
+  fill-opacity: 0.08;
+}
+
+.universe-galaxy-atmosphere-computational-cell-active {
+  fill: currentColor;
+  fill-opacity: 0.5;
+  animation: universe-bar-glow 3s ease-in-out infinite;
+}
+
 /* "Galaxies emerge one at a time" -- galaxy labels fade/rise in with
  * a per-galaxy `animation-delay` set inline (see CharacterUniverse.tsx),
  * rather than all appearing at once with the rest of the cosmos. */
@@ -1892,7 +1997,16 @@
   .universe-galaxy-atmosphere-algebra,
   .universe-galaxy-atmosphere-number-theory,
   .universe-galaxy-atmosphere-linear-algebra-vector,
-  .universe-galaxy-atmosphere-probability {
+  .universe-galaxy-atmosphere-probability,
+  .universe-galaxy-atmosphere-trigonometry-ring,
+  .universe-galaxy-atmosphere-trigonometry-wave,
+  .universe-galaxy-atmosphere-statistics-bar,
+  .universe-galaxy-atmosphere-statistics-curve,
+  .universe-galaxy-atmosphere-topology,
+  .universe-galaxy-atmosphere-discrete-edge,
+  .universe-galaxy-atmosphere-discrete-node,
+  .universe-galaxy-atmosphere-computational-cell,
+  .universe-galaxy-atmosphere-computational-cell-active {
     animation: none !important;
   }
 
@@ -2013,6 +2127,15 @@
 .character-universe--tab-hidden .universe-galaxy-atmosphere-number-theory,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-linear-algebra-vector,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-probability,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-trigonometry-ring,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-trigonometry-wave,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-statistics-bar,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-statistics-curve,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-topology,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-discrete-edge,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-discrete-node,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-computational-cell,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-computational-cell-active,
 .character-universe--tab-hidden .universe-star-hover-ripple,
 .character-universe--tab-hidden .universe-star-hologram-shape,
 .character-universe--tab-hidden .universe-star-hologram-scan,

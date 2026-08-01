@@ -1965,3 +1965,131 @@ characters`, `/canon`, `/relationships`, and every other real
 - `apps/studio/frontend/src/state/StudioContext.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
+
+## v3.0.0 -- "The Great Mathematical Galaxy Expansion"
+
+### PRD
+
+"Task 1 -- Complete the Mathematical Galaxy Catalog": the Cosmos only
+ever rendered a galaxy for a discipline once at least one Character
+belonged to it. Number Theory, Algebra, Calculus, Probability, and
+Linear Algebra existed on screen; Geometry and Logic were registered
+in every lookup table but never actually appeared, since no character
+was assigned to either. The universe also had no representation at
+all for five foundational disciplines: Trigonometry, Statistics,
+Topology, Discrete Mathematics, and Computational Mathematics.
+Acceptance criteria: all galaxies appear in the Cosmos; every galaxy
+has a distinct identity; existing galaxies retain stable Canon IDs;
+no existing hero requires reassignment; search recognizes every
+galaxy.
+
+### What changed
+
+**`UniverseGalaxyKey` grows by five, nothing renamed.** The 7 existing
+literals (`calculus`, `algebra`, `geometry`, `number-theory`,
+`linear-algebra`, `probability`, `logic`) are untouched -- satisfying
+"existing galaxies retain stable Canon IDs." Five new literals join
+them: `trigonometry`, `statistics`, `topology`, `discrete-mathematics`,
+`computational-mathematics`. Every `Record<UniverseGalaxyKey, ...>`
+(`GALAXY_LABELS`, `GALAXY_TITLES`, `GALAXY_ACCENTS`, `GALAXY_CENTROIDS`)
+was extended with all five, which `tsc`'s exhaustiveness checking
+enforces automatically -- a missing key is a compile error, not a
+silent runtime gap. `GALAXY_SUBTITLES` (a `Partial` record) also
+picked up the two pre-existing gaps, Geometry and Logic, which had
+never had a subtitle authored.
+
+**`activeGalaxies()` no longer filters on population.** Previously it
+returned only galaxies with at least one assigned Character
+(`starCount > 0`), which is exactly why Geometry and Logic never
+rendered despite being fully registered elsewhere. It now returns
+every key in `GALAXY_LABELS` unconditionally, with a single carve-out:
+`uncharted` (the "no discipline yet" bucket for unassigned characters)
+still only appears when populated, since an empty Uncharted Space
+isn't a real discipline and shouldn't claim a permanent seat on the
+map. The existing nebula-sizing formula
+(`radius = Math.min(260, 130 + starCount * 14)`) already produces a
+sensible 130px nebula at zero stars, so no other rendering-side change
+was needed for empty galaxies to look intentional rather than broken.
+
+**No hero was reassigned.** `IDENTITY_BY_CHARACTER_ID` (the
+presentational, non-Canon table that assigns each real Character to a
+galaxy) was not touched. Tangent (`NUM-CHR-000007`) keeps its v2.5.1
+`galaxy: "calculus"` assignment; the v2.5.1 doc comment explaining why
+("If Canon does not yet contain a formal Trigonometry galaxy: do not
+invent one") is left in place as a historical note, now alongside a
+new comment explaining that a real Trigonometry galaxy exists as of
+this release but moving Tangent into it was out of scope -- the PRD
+asked for the galaxy to exist, not for existing character placements
+to change.
+
+**Distinct identity, five new visual families.** Each new galaxy gets
+a unique `GALAXY_ACCENTS` hue (none reused from the existing eight)
+plus a bespoke `GalaxyAtmosphereDetail` SVG decoration in
+`CharacterUniverse.tsx`, built with the same deterministic
+`hashSeed()`/`seededUnit()` machinery as the five pre-existing
+atmosphere families (never `Math.random()`, so a given galaxy always
+renders the same decoration):
+
+- Trigonometry -- concentric orbital rings plus a drifting sine wave.
+- Statistics -- a small histogram whose bar heights trace a bell
+  curve, with a smoothed distribution curve drawn over it.
+- Topology -- a single continuous lemniscate (figure-eight) ribbon,
+  the closest honest 2D echo of a Mobius strip's self-connected loop.
+- Discrete Mathematics -- a small deterministic node/edge graph.
+- Computational Mathematics -- a faint even pixel grid with a few
+  cells pulsing brighter, standing in for computation moving through
+  it.
+
+Each has matching CSS classes/keyframes in `CharacterUniverse.css`,
+and is included in both existing motion-pause selector lists (the
+`prefers-reduced-motion` block and the `.character-universe--tab-hidden`
+block), so the new atmospheres respect the same accessibility and
+backgrounded-tab rules as every earlier galaxy.
+
+**"Future constellations" declined as Canon structures, as before.**
+The PRD lists sub-groupings for each new galaxy (e.g. Trigonometry ->
+Sine, Cosine, Tangent, Unit Circle, Identities). Consistent with the
+v2.5.1 precedent for Tangent's "Trigonometry" label, none of these are
+implemented as real Canon-linked constellations this release -- no
+Concept or Character entities back them yet, and inventing a
+constellation with nothing in it would be decoration pretending to be
+structure. A doc comment records this explicitly so it reads as a
+deliberate scope line, not an oversight.
+
+**Canvas grows to fit a 4x3 grid.** `GALAXY_CENTROIDS` was rebuilt
+into 4 columns x 3 rows (520px column spacing, 400px row spacing) for
+the 12 governed discipline galaxies, with Uncharted Space set apart
+alone on a fourth row below the grid. `VIEW_WIDTH`/`VIEW_HEIGHT` grew
+from 1800x1250 to 2320x1700 to fit it -- the only spatial constants
+that needed to change, since background star scatter, the SVG
+viewBox, and the camera-fit-to-bounds math are all already derived
+proportionally from these two values.
+
+**Search recognizes every galaxy.** Two mechanisms, both essentially
+free given existing infrastructure: the docked Library/Universe
+toolbar's galaxy filter dropdown (`CharacterStudio.tsx`) is populated
+from `Object.keys(GALAXY_LABELS)`, so it picked up all five new
+galaxies automatically with no code change. In the standalone Cosmos
+(`FocusCosmosShell.tsx`), free-text search now also matches against
+`GALAXY_TITLES` (case-insensitive substring, minimum 2 characters to
+avoid single-letter false positives); a match calls the same
+`setFocusedGalaxy()` the existing galaxy-title-click handler uses, so
+typing "Statistics" travels the camera there exactly as clicking its
+label would.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0) after all four file changes --
+this alone confirms every `Record<UniverseGalaxyKey, ...>` has all 13
+keys, since TypeScript's exhaustiveness checking would otherwise
+error. Direct inspection of `GALAXY_CENTROIDS`, `GALAXY_LABELS`,
+`GALAXY_TITLES`, and `GALAXY_ACCENTS` confirmed all 13 keys present
+in each. Confirmed `IDENTITY_BY_CHARACTER_ID` untouched and Tangent
+(`NUM-CHR-000007`) still resolves `galaxy: "calculus"`.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
