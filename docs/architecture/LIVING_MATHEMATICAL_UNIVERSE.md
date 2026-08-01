@@ -1768,3 +1768,200 @@ excluded from this commit.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
+
+## v2.6.1 -- "Cosmos as the Default Numeria Entry Point"
+
+**Vision.** "Numeria should open with wonder. The tools used to build
+the universe come afterward." Every prior Cosmos release (v2.2.0
+through v2.6.0) polished the *experience* once a user was already
+inside Focus Cosmos, reached by an explicit "Universe View" click deep
+inside Character Studio. This release moves Cosmos itself to the front
+door: opening the app's root URL now enters the full-viewport Living
+Mathematical Cosmos directly, with the docked Studio shell (Canon
+Explorer and everything else) becoming a destination reached by one
+action, not a flash the user has to sit through first.
+
+### Task 1 -- Route the application root to Cosmos
+
+**The routing problem.** The PRD asks for real browser URL behavior
+("browser refresh keeps user in Cosmos... direct navigation to
+existing Studio routes still works") and explicitly says "Do not
+introduce a second routing framework." Research confirmed the literal
+premise -- "the routing approach already supported by the
+application" -- doesn't exist: every Studio in this app navigates via
+local React state (`StudioContext`'s `activeSection`), with a
+prior-session code comment in `CharacterStudio.tsx` already admitting
+"no React Router/URL query-param infrastructure exists anywhere in
+this app." Since zero routing frameworks currently exist, a new
+first-party one is the *first*, not a *second* -- so `src/app/
+router.ts` was written as a small, dependency-free wrapper over the
+browser's native History API (`pushState`/`replaceState` + `popstate`
++ `useSyncExternalStore`), matching this app's existing convention of
+hand-rolled state/navigation rather than pulling in react-router.
+
+`router.ts` exports `navigate(path, {replace?})`, `useRoutePath()`,
+and a pure `resolveRoute(pathname)` function: `/` and `/universe` both
+resolve to the Cosmos view; `/studio` and `/dashboard` both resolve to
+the "dashboard" Studio section (declared aliases -- landing on either
+replaces the URL with the canonical `/dashboard`); any other `/<id>`
+where `id` matches a real `StudioSection` from the existing `STUDIOS`
+registry resolves generically to that section, which is what makes
+"existing Studio deep links continue to work" true for all 22 Studio
+sections without hardcoding each one; anything unrecognized falls back
+to Cosmos -- the new front door -- rather than an arbitrary Studio
+section.
+
+`src/app/AppRouter.tsx` is the new top-level switch `App.tsx` renders
+instead of `StudioApplication` directly: it reads the current URL via
+`useRoutePath()`, and renders `CosmosLandingRoute` for the Cosmos view
+or the existing `StudioApplication` unchanged for the Studio view. Two
+effects keep the URL and `StudioContext`'s `activeSection` in sync in
+both directions (landing on a Studio URL sets the section; switching
+sections from inside Studio pushes the matching URL), with
+`navigate()`'s own same-path guard preventing the two effects from
+ping-ponging.
+
+`src/state/StudioContext.tsx`'s `activeSection` initial state is now
+lazily seeded from `resolveRoute(window.location.pathname)` on mount
+(falling back to the original `"canon"` default for `/`, `/universe`,
+or any unrecognized path) so a direct deep link like `/characters`
+renders correctly on the very first paint, with no one-frame flash of
+the old default before `AppRouter`'s own sync effect could correct it.
+
+Vite's default `appType: "spa"` (confirmed via `vite.config.ts` --
+no custom `appType` override) already serves `index.html` for unknown
+routes in both the dev server and `vite preview`, so refresh,
+Back/Forward, direct URL entry, and new-tab opens all continue to work
+with zero build-config changes.
+
+### Task 2 -- Add a persistent way to enter Studio
+
+`FocusCosmosShell.tsx`'s toolbar gained an "Enter Studio" button on
+the right side (after the Music toggle), visible only in the new
+`entryMode="standalone"` mode. It reuses the exact same `requestExit`
+function the pre-existing "Exit Cosmos" button already calls -- the
+cinematic exit transition and reduced-motion short-circuit both apply
+unchanged, only the destination differs: `CosmosLandingRoute.tsx`
+wires `onExit` to `navigate("/studio")`, landing on the Universe
+Mission Control dashboard (`/studio` is a declared alias for
+`/dashboard`, per Task 1), never Canon Explorer.
+
+### Task 3 -- Separate public exploration from authoring context
+
+`FocusCosmosShellProps` gained a required `entryMode: "standalone" |
+"studio-overlay"` field. `"studio-overlay"` is the unchanged v2.2.0
+flow: `CharacterStudio.tsx`'s existing Focus Mode call site now passes
+`entryMode="studio-overlay"` explicitly, and every behavior tied to
+that mode -- the `#root` inert/`aria-hidden` workaround that hides the
+docked Studio shell, and the left-side "Exit Cosmos" button -- is now
+gated on `entryMode === "studio-overlay"` rather than unconditional.
+
+`"standalone"` is the new root-route Cosmos, mounted by the new
+`src/app/CosmosLandingRoute.tsx` (rendered by `AppRouter` for `/` and
+`/universe`). In this mode the `#root` inert effect is skipped
+entirely -- there is no docked Studio shell mounted behind it to hide,
+since `CosmosLandingRoute` never mounts `CharacterStudio.tsx` or any
+other Studio -- and the left-side Exit Cosmos button doesn't render
+(replaced by the right-side "Enter Studio" button from Task 2). Body
+scroll is still locked in both modes, since that has nothing to do
+with hiding a Studio shell.
+
+`CosmosLandingRoute` sources its `characters`/`libraryProfiles`/
+`libraryIndex` data from the new `src/studios/CharacterStudio/
+useCharacterLibrary.ts` hook -- the same `buildLibraryEntityIndex`/
+`buildLibraryCardProfile` computation `CharacterStudio.tsx` already
+performs inline, lifted into a standalone hook so the root Cosmos
+route depends only on `useStudio()`'s own Canon data, never on
+Character Studio being mounted, a selected hero, an open project
+breadcrumb, or a previously mounted Canon Explorer. "No character is
+preselected" is true by construction, not by extra code here:
+`FocusCosmosShell`'s own `cosmosSelectedId` has started `null`
+regardless of caller since v2.6.0.
+
+`CosmosLandingRoute`'s three hero-action callbacks
+(`onOpenHeroStudio`/`onArtwork`/`onRelationships`) all resolve to the
+same `selectEntity(characterId); navigate("/characters")` -- landing
+on the right hero in Character Studio, not a specific sub-tab. Deep-
+linking straight into a sub-tab (Overview vs. Artwork vs.
+Relationships) would need the same URL query-param infrastructure this
+app has never had; see Declined below.
+
+### Task 4 -- Startup and fallback behavior
+
+`CosmosLandingRoute.tsx` reuses `useStudio()`'s own `loading`/`error`/
+`loadStudio()` -- the same real Canon load Studio itself already waits
+on, not a second fetch. While `loading` is true it renders a plain
+dark loading state (`Numeria` mark + "Mapping the mathematical
+universe…", the PRD's own example copy) rather than any placeholder
+starfield or fabricated galaxy/character content -- "do not fabricate
+galaxies or characters" is honored by having nothing to draw yet, not
+by inventing something to draw. On `error` it renders "The Numeria
+universe could not be loaded." with a Retry button (re-running the
+same `loadStudio()`) and an Enter Studio button (`navigate("/studio")`)
+-- never a silent fallback to Canon Explorer. Once data is ready, it
+renders the real `FocusCosmosShell` in standalone mode, which already
+carries the entire v2.2.0-through-v2.6.0 startup sequence (entrance
+veil, staggered galaxy emergence, Constellation Map default-on, Galaxy
+Labels default-on, an automatic Reset Camera bump on mount, remembered
+Cosmos Sound preference, and full reduced-motion support) unchanged --
+none of that machinery needed to move or be duplicated for the root
+route to inherit it.
+
+### Declined, with reasons
+
+- **Refactoring `CharacterStudio.tsx` to call the new
+  `useCharacterLibrary()` hook internally**, in favor of DRYing up its
+  own ~30-line inline `libraryIndex`/`libraryProfiles`/`entitiesById`
+  computation. `libraryIndex`, `libraryProfiles`, and `entitiesById`
+  are each read in a dozen-plus places throughout that ~2100-line
+  component (sorting, filtering, the Hero Inspector, artwork/voice
+  resolution). The hook exists and is exercised end-to-end by
+  `CosmosLandingRoute.tsx`; swapping `CharacterStudio.tsx`'s own
+  internals to it is a same-behavior refactor with real regression
+  surface and no user-facing benefit this release, so it's deferred
+  rather than risked alongside the routing change itself.
+- **Sub-tab deep-linking** (landing directly on a hero's Artwork or
+  Relationships tab from the Cosmos inspector, rather than just the
+  hero's Overview). Needs URL query-param infrastructure this app has
+  never had anywhere -- the same pre-existing gap `router.ts`'s own
+  docstring documents. `selectEntity(id); navigate("/characters")`
+  (landing on the right hero) is the honest subset actually wired end
+  to end.
+- **Session-resume camera state, automatic hero selection, new Canon
+  entities, authentication redesign, public anonymous access, user
+  onboarding, a marketing homepage, Story Mode, Mission Mode.** All
+  explicitly out of scope in the PRD's own words.
+- **Live browser verification.** No browser available in this sandbox;
+  verified instead by reading `resolveRoute()`'s branches directly
+  against every route in the PRD's navigation table, confirming
+  `AppRouter`'s two sync effects can't loop (traced through
+  `navigate()`'s same-path guard), and a clean `npx tsc -b --force`.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0) after all seven file changes.
+`CosmosLandingRoute.css` brace balance confirmed 12/12. `git status`
+confirmed exactly the intended file list for this release (below),
+with the pre-existing unrelated `knowledge/` and `relationships/`
+proof-of-concept leftovers from other pipelines excluded from the
+commit, matching every prior release's commit discipline.
+
+Route-resolution correctness was traced by hand against the PRD's own
+navigation table: `/` and `/universe` -> Cosmos; `/studio` and
+`/dashboard` -> the "dashboard" Studio section (with `/studio` itself
+replaced by the canonical `/dashboard` in the address bar); `/
+characters`, `/canon`, `/relationships`, and every other real
+`StudioSection` id -> that section directly; any unrecognized path
+(typo, stale bookmark) -> Cosmos, never an arbitrary Studio section.
+
+### Files
+
+- `apps/studio/frontend/src/app/router.ts` (new)
+- `apps/studio/frontend/src/app/AppRouter.tsx` (new)
+- `apps/studio/frontend/src/app/CosmosLandingRoute.tsx` (new)
+- `apps/studio/frontend/src/app/CosmosLandingRoute.css` (new)
+- `apps/studio/frontend/src/studios/CharacterStudio/useCharacterLibrary.ts` (new)
+- `apps/studio/frontend/src/App.tsx`
+- `apps/studio/frontend/src/state/StudioContext.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`

@@ -35,6 +35,17 @@ function nextMusicState(current: CosmosMusicState): CosmosMusicState {
 }
 
 interface FocusCosmosShellProps {
+  /** v2.6.1 -- "Cosmos as the Default Numeria Entry Point". "standalone"
+   * is the new root-route Cosmos (`/` and `/universe`, mounted by
+   * `CosmosLandingRoute.tsx`) -- no docked Studio shell exists behind
+   * it, so the `#root` inert/aria-hidden workaround below is skipped
+   * entirely (there's nothing to hide), and the left-side "Exit
+   * Cosmos" button is replaced by a right-side "Enter Studio" button
+   * (Task 2), both driven by the same `onExit` callback. "studio-overlay"
+   * is the original v2.2.0 flow, unchanged: `CharacterStudio.tsx`
+   * mounts this on top of its own docked shell, and Exit Cosmos /
+   * the inert workaround both still apply exactly as before. */
+  entryMode: "standalone" | "studio-overlay";
   characters: CanonEntity[];
   libraryProfiles: Map<string, LibraryCardProfile>;
   libraryIndex: LibraryEntityIndex;
@@ -64,6 +75,7 @@ interface FocusCosmosShellProps {
  * this component at all except when Focus Mode is entered.
  */
 export default function FocusCosmosShell({
+  entryMode,
   characters,
   libraryProfiles,
   libraryIndex,
@@ -162,8 +174,21 @@ export default function FocusCosmosShell({
   // for as long as this overlay is mounted, and lock body scroll --
   // the same two things `Dialog.tsx` already does for its own
   // (non-portaled, smaller-scope) overlay. --
+  //
+  // v2.6.1 -- Task 3: "must not depend on... hidden Studio DOM
+  // elements." In `entryMode="standalone"` there is no docked
+  // StudioShell mounted behind this overlay at all (see
+  // `CosmosLandingRoute.tsx`), so marking `#root` inert would either
+  // do nothing (if `#root` only wraps a Studio shell that isn't
+  // there) or, worse, risk making the Cosmos itself inert if a future
+  // layout ever nests this overlay's own portal target under `#root`.
+  // Body scroll is still locked either way -- that part has nothing
+  // to do with hiding a Studio shell.
   useEffect(() => {
-    const root = document.getElementById("root") as (HTMLElement & { inert?: boolean }) | null;
+    const root =
+      entryMode === "studio-overlay"
+        ? (document.getElementById("root") as (HTMLElement & { inert?: boolean }) | null)
+        : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     if (root) {
@@ -177,7 +202,7 @@ export default function FocusCosmosShell({
         root.inert = false;
       }
     };
-  }, []);
+  }, [entryMode]);
 
   // -- Ambient music: one shared engine for the whole session,
   // started only if the remembered preference isn't "muted" --
@@ -430,9 +455,11 @@ export default function FocusCosmosShell({
           .join(" ")}
       >
         <div className="focus-cosmos-controls-left">
-          <button type="button" className="focus-cosmos-exit" onClick={requestExit}>
-            <span aria-hidden="true">&larr;</span> Exit Cosmos
-          </button>
+          {entryMode === "studio-overlay" ? (
+            <button type="button" className="focus-cosmos-exit" onClick={requestExit}>
+              <span aria-hidden="true">&larr;</span> Exit Cosmos
+            </button>
+          ) : null}
           <span className="focus-cosmos-mark" aria-hidden="true">
             Numeria
           </span>
@@ -503,6 +530,21 @@ export default function FocusCosmosShell({
           >
             <span aria-hidden="true">&#9834;</span> {MUSIC_STATE_LABELS[musicState]}
           </button>
+
+          {entryMode === "standalone" ? (
+            // v2.6.1 -- Task 2: "add a visually restrained 'Enter
+            // Studio' action to the Cosmos toolbar... opens the
+            // primary Studio landing destination." Reuses `onExit`
+            // (via `requestExit`, so the cinematic exit transition and
+            // reduced-motion short-circuit both apply exactly as they
+            // already do for the studio-overlay flow's own Exit
+            // Cosmos button) rather than introducing a second exit
+            // pathway -- `CosmosLandingRoute.tsx` wires `onExit` to
+            // `navigate("/studio")` for this mode.
+            <button type="button" className="focus-cosmos-toggle" onClick={requestExit}>
+              Enter Studio
+            </button>
+          ) : null}
 
           <button
             type="button"

@@ -1,0 +1,82 @@
+/* v2.6.1 -- "Cosmos as the Default Numeria Entry Point". Loading/
+ * error states for the standalone Cosmos route only -- the "ready"
+ * state renders the real FocusCosmosShell (its own CSS, unchanged).
+ * Same dark backdrop color (`#05060c`) as `.focus-cosmos` itself so
+ * the transition into the real cosmos never reads as a color/theme
+ * jump, just content arriving. */
+
+.cosmos-landing-state {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, #0d1020 0%, #05060c 70%);
+  text-align: center;
+}
+
+.cosmos-landing-mark {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.cosmos-landing-message {
+  margin: 0;
+  max-width: 420px;
+  padding: 0 24px;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.78);
+  animation: cosmos-landing-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes cosmos-landing-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.cosmos-landing-state-error .cosmos-landing-message {
+  animation: none;
+  opacity: 0.92;
+}
+
+.cosmos-landing-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.cosmos-landing-actions button {
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.cosmos-landing-actions button:hover,
+.cosmos-landing-actions button:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmos-landing-message {
+    animation: none !important;
+    opacity: 0.9;
+  }
+}

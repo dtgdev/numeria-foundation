@@ -2130,6 +2130,7 @@ export default function CharacterStudio({
         // from a specific hero is Task 3's explicitly future "Entry
         // from Hero" behavior, out of scope this release.)
         <FocusCosmosShell
+          entryMode="studio-overlay"
           characters={characters}
           libraryProfiles={libraryProfiles}
           libraryIndex={libraryIndex}

@@ -16,6 +16,8 @@ import {
   getSummary,
 } from "../api";
 
+import { resolveRoute } from "../app/router";
+
 import type {
   CanonEntity,
   CanonSummary,
@@ -150,10 +152,24 @@ const StudioContext =
 export function StudioProvider({
   children,
 }: PropsWithChildren) {
+  // v2.6.1 -- "Cosmos as the Default Numeria Entry Point". Lazily
+  // seeded from the current URL (once, on mount) so a direct deep
+  // link like `/characters` lands on Character Studio immediately --
+  // no one-frame flash of the old "canon" default before AppRouter's
+  // own URL -> activeSection sync effect can correct it. Falls back
+  // to the original "canon" default for `/`, `/universe`, and any
+  // unrecognized path, since those render the standalone Cosmos route
+  // instead of a Studio section anyway (see app/router.ts).
   const [
     activeSection,
     setActiveSection,
-  ] = useState<StudioSection>("canon");
+  ] = useState<StudioSection>(() => {
+    if (typeof window === "undefined") {
+      return "canon";
+    }
+    const route = resolveRoute(window.location.pathname);
+    return route.view === "studio" ? route.section : "canon";
+  });
 
   const [summary, setSummary] =
     useState<CanonSummary | null>(null);
