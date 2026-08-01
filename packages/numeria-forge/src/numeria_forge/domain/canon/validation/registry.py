@@ -227,6 +227,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.character_appearance import (
         CharacterAppearanceValidator,
     )
+    from numeria_forge.domain.canon.validation.character_dna import (
+        CharacterDnaValidator,
+    )
     from numeria_forge.domain.canon.validation.character_identity_lock import (
         CharacterIdentityLockValidator,
     )
@@ -770,6 +773,26 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Production Assets",
             category="creative",
             factory=ProductionAssetValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v2.7.0 -- "Character DNA Studio". Checks the semantic
+    # governance quality of `CharacterDna` records (missing
+    # governed field, unrecognized species/gender/ethnicity/
+    # age-category value, multiple CANON defaults for the same
+    # Character, orphaned revision pointer, duplicated Clothing
+    # list entry) -- independent of `resolve_character_dna()`'s own,
+    # stricter structural gate (see that module's own docstring for
+    # the split). Opt-in, same reasoning as every brand-new Bible-
+    # pattern validator above: promote once more than the one
+    # proof-of-concept DNA record exists.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.character-dna.unrecognized-biology-value",
+            name="Character DNA",
+            category="creative",
+            factory=CharacterDnaValidator,
             default_enabled=False,
         )
     )

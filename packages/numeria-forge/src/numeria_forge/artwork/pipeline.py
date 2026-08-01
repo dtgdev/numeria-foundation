@@ -63,6 +63,11 @@ from numeria_forge.appearance import (
     find_appearance_for_character,
     resolve_character_appearance,
 )
+from numeria_forge.character_dna import (
+    DnaResolutionError,
+    find_dna_for_character,
+    resolve_character_dna,
+)
 from numeria_forge.reference import (
     ReferenceResolutionError,
     find_active_reference_set_for_character,
@@ -222,6 +227,27 @@ def _resolve_optional_appearance(
     try:
         return resolve_character_appearance(resolved_id, canon=canon)
     except AppearanceResolutionError as error:
+        raise ArtworkPipelineError(str(error)) from error
+
+def _resolve_optional_dna(canon: Canon, character_id: str, dna_id: str | None):
+    """v2.7.0 -- "Character DNA Studio". Mirrors
+    `_resolve_optional_appearance()`'s own reasoning exactly:
+    `dna_id` explicit -> resolve exactly that one (raising
+    `ArtworkPipelineError` if it doesn't resolve). `dna_id=None`
+    (every call site before this release) -> auto-resolve the one
+    unambiguous CANON `CharacterDna` whose `character.id` matches
+    `character_id`, if exactly one exists, else `None` -- so a
+    Character with no DNA record authored yet (or with more than
+    one, ambiguously) generates exactly as it did before this
+    release, byte for byte."""
+
+    resolved_id = dna_id or find_dna_for_character(character_id, canon=canon)
+    if resolved_id is None:
+        return None
+
+    try:
+        return resolve_character_dna(resolved_id, canon=canon)
+    except DnaResolutionError as error:
         raise ArtworkPipelineError(str(error)) from error
 
 
@@ -614,6 +640,7 @@ def generate_take(
 
     style = _resolve_optional_style(canon, style_bible_id)
     appearance = _resolve_optional_appearance(canon, character.id, appearance_id)
+    dna = _resolve_optional_dna(canon, character.id, None)
     composition = _resolve_optional_composition(canon, "portrait", composition_bible_id)
     reference_set = _resolve_optional_reference_set(canon, character.id, reference_set_id)
     scene_plan = _resolve_optional_scene_plan(canon, scene_plan_id)
@@ -666,6 +693,7 @@ def generate_take(
             identity_lock_traits=(
                 continuity_profile.locked_traits if continuity_profile is not None else None
             ),
+            dna=dna,
         )
     except ArtworkPromptError as error:
         raise ArtworkPipelineError(str(error)) from error
@@ -817,6 +845,18 @@ def generate_take(
     if appearance is not None:
         entity_data["generation"]["appearance_id"] = appearance.appearance_id
         entity_data["generation"]["appearance_version"] = appearance.version
+
+    # v2.7.0 -- "Character DNA Studio". Same conditional-recording
+    # rule as `style_*`/`appearance_*` above: only present when a
+    # CharacterDna record was actually resolved (auto-resolved
+    # default, since no Studio call site passes an explicit
+    # `dna_id` yet) -- a take generated before this release, or
+    # generated for a Character with no DNA record authored yet,
+    # has no `dna_*` keys at all, keeping its `generation:` block
+    # exactly the shape it always was.
+    if dna is not None:
+        entity_data["generation"]["dna_id"] = dna.dna_id
+        entity_data["generation"]["dna_version"] = dna.version
 
     # v1.3.0 -- "Composition Bible Foundation". Same conditional-
     # recording rule as `style_*`/`appearance_*` above: only present
@@ -1033,6 +1073,7 @@ def generate_take(
         "scene_plan_id": scene_plan.scene_plan_id if scene_plan is not None else None,
         "style_bible_id": style.style_bible_id if style is not None else None,
         "appearance_id": appearance.appearance_id if appearance is not None else None,
+        "dna_id": dna.dna_id if dna is not None else None,
         "composition_bible_id": (
             composition.composition_bible_id if composition is not None else None
         ),

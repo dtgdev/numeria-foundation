@@ -1,0 +1,84 @@
+id: NUM-DNA-000001
+name: Detective Derivative -- Character DNA
+type: CharacterDna
+status: CANON
+version: 1.0.0
+slug: detective-derivative-character-dna
+character:
+  id: NUM-CHR-000001
+is_default: true
+identity:
+  canonical_name: Detective Derivative
+  alias: Derivative
+  hero_title: The Instant Detective
+  role: Detective
+  mathematical_domain: Calculus
+  mathematical_symbol: d/dx
+  core_mission: Help learners observe, measure, and understand change.
+  galaxy: Calculus Galaxy
+  constellation: The Detective's Lens
+  archetype: The Detective
+biology:
+  species: Human
+  gender: Male
+  ethnicity: Mixed
+  age_category: Teenager
+  approximate_age: '13'
+  distinctive_features:
+  - Pocket watch always in hand
+  - Ever-present magnifying glass
+appearance:
+  height: Average for age
+  body_build: Slim
+  skin_tone: Medium Brown
+  hair_color: Dark Brown
+  hair_style: Short, neat, side part
+  eye_color: Brown
+  facial_hair: None
+clothing:
+  signature_outfit: Long detective coat the color of graph paper, sleeves rolled up
+  primary_colors:
+  - Graph-paper white
+  - Charcoal gray
+  secondary_colors:
+  - Silver
+  footwear: Detective boots
+  accessories:
+  - Pocket watch
+  symbols:
+  - Magnifying glass held over a slope
+  jewelry:
+  - Silver Delta Necklace
+  cape: null
+  hat: Detective Hat
+  weapons: []
+  mathematical_artifact: Magnifying glass that reveals a curve's slope
+personality:
+  core_personality: Curious, sharp-eyed, relentlessly observant
+  strengths:
+  - Curiosity
+  - Truth
+  - Patience
+  - Evidence
+  - Discovery
+  weaknesses:
+  - Can get so focused on the instant of change that he misses the bigger picture
+  - Struggles with anything that refuses to change smoothly
+  leadership_style: Leads by example, following the evidence
+  speech_style: Detective narration, dry wit, precise
+  humor: Deadpan, case-closed one-liners
+  emotional_tone: Steady, focused, quietly delighted by a good clue
+  motivation: Every change leaves a slope behind -- he wants to find it
+  fear: Missing the bigger picture while chasing the instant
+  greatest_goal: Help every learner see the truth hidden in a rate of change
+governance:
+  approved_by: Studio User (v2.7.0 proof-of-concept)
+  approved_at: '2026-08-01T21:31:53+00:00'
+  revision: 1
+  change_summary: Initial Character DNA record for Detective Derivative.
+revision_history:
+- revision: 1
+  event: DNA Approved
+  at: '2026-08-01T21:31:53+00:00'
+  by: Studio User (v2.7.0 proof-of-concept)
+  reason: Initial Character DNA record for Detective Derivative.

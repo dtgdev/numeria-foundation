@@ -334,6 +334,31 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # brand-new type in this table. See docs/architecture/
     # CHARACTER_IDENTITY_CONSISTENCY.md.
     "CharacterContinuityProfile": "NUM-CHARCONT",
+    # v2.7.0 -- "Character DNA Studio": the single authoritative
+    # per-Character identity record every downstream creative system
+    # (Artwork/Animation/Voice/Story/Cosmos) now reads from, ending
+    # per-system prompt duplication of the same identity facts.
+    # Deliberately NOT a replacement for CharacterAppearance (which
+    # stays exactly as it was, untouched) -- CharacterDna is a
+    # genuinely new, separate Canon entity, so CharacterAppearance's
+    # own eight governed visual fields and Identity Lock vocabulary
+    # are never forked or duplicated. Governed content lives under
+    # nested `identity`/`biology`/`appearance`/`clothing`/
+    # `personality`/`governance` blocks (Canon Identity, Biological
+    # Identity, Clothing Identity, Personality DNA per the PRD's own
+    # four sections) -- see this table's own REQUIRED_FIELDS_BY_TYPE
+    # entry for why only flat top-level keys are listed there.
+    # Per-Character, like CharacterAppearance (the `character` field
+    # is the pointer back to the one Character this DNA record
+    # describes) -- a Character may have several CharacterDna
+    # records over time (draft ones being assembled, superseded
+    # revisions kept for history per Task 2's Revision workflow),
+    # with at most one flagged `is_default: true` at a time (see
+    # `CharacterDnaValidator`'s own `character-dna.multiple-defaults`
+    # check). Brand-new type, requires `slug` from day one, same
+    # convention as every prior brand-new type in this table. See
+    # docs/architecture/CHARACTER_DNA.md.
+    "CharacterDna": "NUM-DNA",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -978,6 +1003,35 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "thresholds",
         "policy",
         "locked_traits",
+    ),
+    # v2.7.0 -- "Character DNA Studio". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type. `character` is the one required pointer (the same
+    # lightweight `{id: ...}` shape CharacterAppearance's own
+    # `character` field uses) -- a CharacterDna record always
+    # belongs to exactly one Character. Deliberately only flat
+    # top-level keys are listed here, not the nested `identity.*`/
+    # `biology.*`/`appearance.*`/`clothing.*`/`personality.*`
+    # governed fields the PRD's own four DNA sections define --
+    # `EntitySchemaValidator` (the consumer of this dict) only ever
+    # checks flat top-level keys at entity-load time, so completeness
+    # of the *nested* governed fields is deferred entirely to
+    # `resolve_character_dna()` (structural gate) and
+    # `character_dna.workflow.validate_for_approval()` /
+    # `CharacterDnaValidator` (semantic/governance diagnostics) --
+    # the same "governed floor required at load-time, everything
+    # else optional enrichment" split every Bible-pattern type in
+    # this table already follows, just drawn at a different layer
+    # because CharacterDna's own governed content is nested rather
+    # than flat.
+    "CharacterDna": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "character",
     ),
 }
 

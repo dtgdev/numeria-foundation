@@ -36,6 +36,7 @@ from numeria_forge.appearance import ResolvedAppearance
 from numeria_forge.composition import ResolvedCompositionBible
 from numeria_forge.reference import ResolvedCharacterReferenceSet, ResolvedReferenceAsset
 from numeria_forge.style import ResolvedStyle
+from numeria_forge.character_dna import ResolvedCharacterDna
 
 #: v0.68.0 -- "Artwork Studio Redesign". A version stamp for this
 #: module's own prompt-construction *logic*, not the prompt text
@@ -127,6 +128,26 @@ PROMPT_BUILDER_VERSION_WITH_IDENTITY_LOCK = "1.4"
 #: already established for the portrait ladder.
 PROMPT_BUILDER_VERSION_WITH_VISUAL_REFERENCE = "1.5"
 
+#: v2.7.0 -- "Character DNA Studio" adds a sixth optional,
+#: deterministic clause (see `_dna_clause()` below) to
+#: `build_portrait_prompt()` only -- the same portrait-only scoping
+#: `_appearance_clause()`/`_identity_lock_clause()` already have.
+#: Deliberately layered ALONGSIDE (never replacing) Appearance's
+#: own contribution: `ResolvedCharacterDna` governs species/
+#: gender/ethnicity/age-category/distinctive-features and the
+#: full Clothing Identity section (signature outfit, colors,
+#: accessories, symbols, weapons, ...) -- fields Appearance never
+#: had -- while Appearance keeps governing hair/eyes/face shape/
+#: build/height/skin tone/smile/expression range exactly as
+#: before. Passing `dna=None` (every call site's default, and
+#: every call site that predates this release) produces
+#: byte-for-byte identical `.text` to whatever version identity-
+#: lock/composition/appearance/style alone would have produced.
+#: Takes priority over identity-lock/composition/appearance/style
+#: in the version ladder below, the same "most specific clause
+#: wins" ordering already established.
+PROMPT_BUILDER_VERSION_WITH_DNA = "1.6"
+
 
 class ArtworkPromptError(Exception):
     """Raised when a governed prompt cannot be built: the Character
@@ -216,6 +237,15 @@ class ArtworkPrompt:
     #: prompt text" discipline `style_bible_id`/`appearance_id`/
     #: `composition_bible_id` already established.
     identity_lock_traits: tuple[str, ...] = ()
+    #: v2.7.0 -- non-`None` iff a `ResolvedCharacterDna` was
+    #: folded into `text` (see `_dna_clause()`). Carried onto
+    #: every take's own `generation:` block by
+    #: `artwork.pipeline.generate_take()`, purely for audit
+    #: provenance -- same "never read by a provider to
+    #: reconstruct prompt text" discipline `style_bible_id`/
+    #: `appearance_id`/`composition_bible_id` already established.
+    dna_id: str | None = None
+    dna_version: str | None = None
     #: v1.17.0 -- non-empty iff `build_scene_prompt()` resolved at
     #: least one participant's `CharacterReferenceSet` (see
     #: `_visual_reference_clause()`). Always empty for a portrait
@@ -334,6 +364,62 @@ def _appearance_clause(appearance: ResolvedAppearance) -> str:
             sentence += f" {'; '.join(diversity_parts).capitalize()}."
 
     return f"Character appearance: {sentence}"
+
+
+def _dna_clause(dna: ResolvedCharacterDna) -> str:
+    """The one deterministic passage a `ResolvedCharacterDna` ever
+    contributes to a governed portrait prompt's text -- built from
+    named `ResolvedCharacterDna` fields only, the same "named Canon
+    fields, never free text" discipline `_appearance_clause()` already
+    applies. Deliberately covers only the fields Appearance doesn't
+    already govern (species/gender/ethnicity/age category/distinctive
+    features, and the full Clothing Identity section) -- see this
+    module's own `PROMPT_BUILDER_VERSION_WITH_DNA` docstring for why
+    the two clauses are additive, not competing."""
+
+    identity_bits: list[str] = []
+    if dna.species:
+        identity_bits.append(dna.species)
+    if dna.ethnicity:
+        identity_bits.append(dna.ethnicity)
+    if dna.gender:
+        identity_bits.append(dna.gender)
+    if dna.age_category:
+        identity_bits.append(dna.age_category)
+    sentence_parts: list[str] = []
+    if identity_bits:
+        sentence_parts.append(", ".join(identity_bits))
+    if dna.distinctive_features:
+        sentence_parts.append(
+            f"distinctive features: {', '.join(dna.distinctive_features)}"
+        )
+
+    clothing_bits: list[str] = []
+    if dna.signature_outfit:
+        clothing_bits.append(dna.signature_outfit)
+    if dna.primary_colors:
+        clothing_bits.append(f"primary colors {', '.join(dna.primary_colors)}")
+    if dna.secondary_colors:
+        clothing_bits.append(f"secondary colors {', '.join(dna.secondary_colors)}")
+    if dna.footwear:
+        clothing_bits.append(dna.footwear)
+    accessory_bits = list(dna.accessories) + list(dna.symbols) + list(dna.jewelry)
+    if dna.cape:
+        accessory_bits.append(dna.cape)
+    if dna.hat:
+        accessory_bits.append(dna.hat)
+    accessory_bits += list(dna.weapons)
+    if accessory_bits:
+        clothing_bits.append(", ".join(accessory_bits))
+    if dna.mathematical_artifact:
+        clothing_bits.append(f"carrying {dna.mathematical_artifact}")
+    if clothing_bits:
+        sentence_parts.append(f"wearing {', '.join(clothing_bits)}")
+
+    if not sentence_parts:
+        return ""
+
+    return f"Character DNA: {'. '.join(sentence_parts)}."
 
 
 def _composition_clause(composition: ResolvedCompositionBible) -> str:
@@ -469,6 +555,7 @@ def build_portrait_prompt(
     composition: ResolvedCompositionBible | None = None,
     reference_set: ResolvedCharacterReferenceSet | None = None,
     identity_lock_traits: tuple[str, ...] | None = None,
+    dna: ResolvedCharacterDna | None = None,
 ) -> ArtworkPrompt:
     """Build a governed prompt for one Artwork slot's generation
     attempt, from `character`'s own Canon fields. `artwork.category`
@@ -533,6 +620,11 @@ def build_portrait_prompt(
     if appearance is not None:
         text = f"{text} {_appearance_clause(appearance)}".strip()
 
+    if dna is not None:
+        dna_clause = _dna_clause(dna)
+        if dna_clause:
+            text = f"{text} {dna_clause}".strip()
+
     if composition is not None:
         text = f"{text} {_composition_clause(composition)}".strip()
 
@@ -548,7 +640,9 @@ def build_portrait_prompt(
             text = f"{text} {identity_lock_clause}".strip()
             resolved_identity_lock_traits = tuple(identity_lock_traits)
 
-    if resolved_identity_lock_traits:
+    if dna is not None and _dna_clause(dna):
+        version = PROMPT_BUILDER_VERSION_WITH_DNA
+    elif resolved_identity_lock_traits:
         version = PROMPT_BUILDER_VERSION_WITH_IDENTITY_LOCK
     elif composition is not None:
         version = PROMPT_BUILDER_VERSION_WITH_COMPOSITION
@@ -579,6 +673,8 @@ def build_portrait_prompt(
         reference_version=reference_set.version if reference_set is not None else None,
         references=reference_set.references if reference_set is not None else (),
         identity_lock_traits=resolved_identity_lock_traits,
+        dna_id=dna.dna_id if dna is not None else None,
+        dna_version=dna.version if dna is not None else None,
     )
 
 

@@ -34,6 +34,8 @@ from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.voice.providers.base import VoiceProvider
 from numeria_forge.voice.validation import ValidationResult, validate_audio
+from numeria_forge.character_dna import find_dna_for_character, resolve_character_dna
+from numeria_forge.character_dna.defaults import resolve_voice_defaults_from_dna
 from numeria_forge.scene_plan import (
     ScenePlanResolutionError,
     resolve_scene_plan,
@@ -183,7 +185,7 @@ def generate_take(
     `scene_plan_*`/`book_id` keys at all -- byte-for-byte the same
     shape it always was."""
 
-    voice_params = voice_params or {}
+    voice_params = dict(voice_params or {})
     canon = _load_canon(knowledge_root)
 
     scene_plan = None
@@ -202,6 +204,32 @@ def generate_take(
         raise VoicePipelineError(
             f"VoiceLine '{voice_line_id}' has no script or fallback_text to synthesize"
         )
+
+    # v2.7.0 -- "Character DNA Studio", Task 3 -- "Voice Studio"
+    # default set. Best-effort, defensive-only: a VoiceLine with no
+    # `character` pointer, or a Character with no CANON DNA record
+    # authored yet, simply contributes no defaults -- byte-for-byte
+    # the same `voice_params` a caller passed before this release.
+    # Defaults are merged in UNDERNEATH whatever the caller already
+    # supplied -- an explicit `voice_params` key always wins, so a
+    # caller (CLI flag, Studio field) that already asks for a
+    # specific gender/energy/etc. is never silently overridden by
+    # the Character's own DNA record.
+    character_pointer = voice_line.get("character")
+    character_id = (
+        str(character_pointer.get("id") or "").strip()
+        if isinstance(character_pointer, dict)
+        else ""
+    )
+    if character_id:
+        try:
+            dna_id = find_dna_for_character(character_id, canon=canon)
+            if dna_id is not None:
+                dna = resolve_character_dna(dna_id, canon=canon)
+                for key, value in resolve_voice_defaults_from_dna(dna).items():
+                    voice_params.setdefault(key, value)
+        except Exception:  # noqa: BLE001 -- defensive, never blocks generation
+            pass
 
     existing_takes = _existing_takes_for_line(canon, voice_line_id)
     attempt_number = len(existing_takes) + 1
