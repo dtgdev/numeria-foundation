@@ -21,10 +21,13 @@ import {
   computeAnimationCompleteness,
   computeCompleteness,
   computePowerSummary,
+  computeReadiness,
   getCharacterArtworks,
   getCharacterBonds,
+  getCharacterIntelligence,
   getCharacterStoryBeats,
   getCharacterVoiceLines,
+  getCharacterVoiceTakeSummary,
   getLessonAppearances,
   getPrimaryBook,
   getStoryAppearances,
@@ -33,6 +36,7 @@ import {
   readVoiceProfile,
   resolvePortraitArtwork,
   resolvePrimaryVoiceLine,
+  type CharacterTabKey,
 } from "./characterProfile";
 
 import "./CharacterStudio.css";
@@ -52,6 +56,25 @@ function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
     data: {},
   };
 }
+
+// v1.25.0 -- "Hero Intelligence Center". The tabbed workspace's fixed
+// tab order -- one entry per Experience Area the PRD's Core Release
+// asks for (Overview / Relationships / Stories / Learning / Voice /
+// Artwork / Animation). "Production" and "Journey" tabs from the PRD's
+// own tab-list mockup are deliberately not included here: Production
+// would need real cross-studio job/render diagnostics this component
+// has no access to, and Journey has no authored Canon field to back it
+// -- both are the PRD's own "Follow-up"/"Later" scope, not silently
+// dropped but explicitly deferred (see docs/architecture).
+const TAB_ORDER: { key: CharacterTabKey; label: string; icon: Parameters<typeof Icon>[0]["name"] }[] = [
+  { key: "overview", label: "Overview", icon: "canon" },
+  { key: "relationships", label: "Relationships", icon: "relationships" },
+  { key: "stories", label: "Stories", icon: "stories" },
+  { key: "learning", label: "Learning", icon: "books" },
+  { key: "voice", label: "Voice", icon: "voice" },
+  { key: "artwork", label: "Artwork", icon: "artwork" },
+  { key: "animation", label: "Animation", icon: "walk" },
+];
 
 export default function CharacterStudio({
   onCreateCharacter,
@@ -78,12 +101,35 @@ export default function CharacterStudio({
   // everyone browsing read-only.
   const [showVoiceAuthoring, setShowVoiceAuthoring] = useState(false);
 
+  // v1.25.0 -- "Hero Intelligence Center". Persistent tab navigation,
+  // local component state (no React Router/URL query-param
+  // infrastructure exists anywhere in this app -- every other Studio
+  // navigates via local state backed by localStorage at the
+  // StudioContext level, not per-page URLs -- so the PRD's literal
+  // `?view=relationships` deep link is a real, deliberately deferred
+  // gap; see docs/architecture). Resets to "overview" whenever the
+  // selected hero changes, so switching heroes never strands a
+  // visitor on a tab the new hero has nothing in.
+  const [activeTab, setActiveTab] = useState<CharacterTabKey>("overview");
+
+  // v1.25.0 -- Library search/filter/sort. All three are honest,
+  // client-side operations over the same real `characters` list the
+  // grid already renders -- no new data, just a smaller/reordered view
+  // of it.
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [libraryRole, setLibraryRole] = useState("all");
+  const [librarySort, setLibrarySort] = useState<"name" | "readiness">("name");
+
   const selectedCharacter =
     selectedEntity?.type === "Character"
       ? selectedEntity
       : characters.find((character) => character.id === selectedId) ??
         characters[0] ??
         null;
+
+  useEffect(() => {
+    setActiveTab("overview");
+  }, [selectedCharacter?.id]);
 
   // USES_SCENE (Lesson -> Scene) is fetched once, independent of which
   // character is selected -- there are only a handful in the whole
@@ -249,6 +295,67 @@ export default function CharacterStudio({
     [voiceLines],
   );
 
+  // v1.25.0 -- "Hero Intelligence Center". Voice Identity tab's
+  // generated/approved/published take counts -- resolved from the
+  // full Canon `entities` list already loaded by `useStudio()`, not a
+  // new fetch. See `getCharacterVoiceTakeSummary()`.
+  const voiceTakeSummary = useMemo(
+    () => getCharacterVoiceTakeSummary(voiceLines, entities),
+    [voiceLines, entities],
+  );
+
+  // v1.25.0 -- "Hero Intelligence Center". Character Readiness engine
+  // (PRD section 7): 14 real dimensions, a richer status vocabulary
+  // than the plain N/8 badge this replaces on the Hero, plus one
+  // deterministic "next recommended action". See computeReadiness().
+  const readiness = useMemo(() => {
+    if (!selectedCharacter || !animationCompleteness) {
+      return null;
+    }
+
+    return computeReadiness({
+      entity: selectedCharacter,
+      bonds,
+      storyAppearances,
+      lessonAppearances,
+      artworks,
+      voiceProfile,
+      voiceLines,
+      primaryVoiceLine,
+      animationCompleteness,
+    });
+  }, [
+    selectedCharacter,
+    animationCompleteness,
+    bonds,
+    storyAppearances,
+    lessonAppearances,
+    artworks,
+    voiceProfile,
+    voiceLines,
+    primaryVoiceLine,
+  ]);
+
+  // v1.25.0 -- "Hero Intelligence Center". Character Intelligence
+  // (PRD section 15): a deterministic, rules-based insight list --
+  // never a model call -- cross-referencing bonds/story/artwork/voice/
+  // curriculum data already resolved above. See
+  // getCharacterIntelligence().
+  const intelligence = useMemo(() => {
+    if (!selectedCharacter) {
+      return [];
+    }
+
+    return getCharacterIntelligence({
+      entity: selectedCharacter,
+      bonds,
+      storyAppearances,
+      lessonAppearances,
+      artworks,
+      voiceLines,
+    });
+  }, [selectedCharacter, bonds, storyAppearances, lessonAppearances, artworks, voiceLines]);
+
   // v0.62.0 -- "Living Galaxy". A monotonically increasing counter,
   // bumped every time the Hero's "Hear {name}" control fires -- the
   // Relationship Galaxy watches it and plays a single ripple from
@@ -322,12 +429,52 @@ export default function CharacterStudio({
     );
   }
 
+  // v1.25.0 -- Library redesign: real role options, derived from
+  // whatever roles are actually authored across the real roster,
+  // never a fixed invented list.
+  const roleOptions = useMemo(() => {
+    const roles = new Set<string>();
+
+    for (const character of characters) {
+      roles.add(readText(character, "role", "Canon Hero"));
+    }
+
+    return Array.from(roles).sort((a, b) => a.localeCompare(b));
+  }, [characters]);
+
+  const visibleCharacters = useMemo(() => {
+    const query = librarySearch.trim().toLowerCase();
+
+    const filtered = characters.filter((character) => {
+      const matchesQuery =
+        query.length === 0 ||
+        character.name.toLowerCase().includes(query);
+
+      const matchesRole =
+        libraryRole === "all" ||
+        readText(character, "role", "Canon Hero") === libraryRole;
+
+      return matchesQuery && matchesRole;
+    });
+
+    if (librarySort === "name") {
+      return filtered.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return filtered.sort((a, b) => {
+      const aReady = computeCompleteness(a);
+      const bReady = computeCompleteness(b);
+      return bReady.authoredCount / bReady.totalCount -
+        aReady.authoredCount / aReady.totalCount;
+    });
+  }, [characters, librarySearch, libraryRole, librarySort]);
+
   return (
     <div className="character-studio">
       <section className="character-library-casting">
         <header className="character-library-casting-header">
           <div>
-            <p className="character-studio-eyebrow">HERO FORGE</p>
+            <p className="character-studio-eyebrow">HERO INTELLIGENCE CENTER</p>
 
             <h2>Character Library</h2>
 
@@ -340,6 +487,46 @@ export default function CharacterStudio({
           </Button>
         </header>
 
+        {/* v1.25.0 -- Library redesign: search + role filter + sort,
+         * all real client-side operations over the same roster below.
+         */}
+        <div className="character-library-filters">
+          <input
+            type="search"
+            className="character-library-search"
+            placeholder="Search heroes by name..."
+            value={librarySearch}
+            onChange={(event) => setLibrarySearch(event.target.value)}
+            aria-label="Search heroes by name"
+          />
+
+          <select
+            className="character-library-select"
+            value={libraryRole}
+            onChange={(event) => setLibraryRole(event.target.value)}
+            aria-label="Filter heroes by role"
+          >
+            <option value="all">All roles</option>
+            {roleOptions.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="character-library-select"
+            value={librarySort}
+            onChange={(event) =>
+              setLibrarySort(event.target.value as "name" | "readiness")
+            }
+            aria-label="Sort heroes"
+          >
+            <option value="name">Sort: Name</option>
+            <option value="readiness">Sort: Readiness</option>
+          </select>
+        </div>
+
         {/* v0.58 -- "casting room" redesign: a wide 3-column grid of
          * large-portrait cards instead of a cramped, narrow list --
          * the library is meant to be exciting to browse, not just a
@@ -347,68 +534,75 @@ export default function CharacterStudio({
          * treatment as the Hero banner (no real character has an
          * approved portrait image yet, so this is the honest normal
          * state, not a degraded one). */}
-        <div className="character-library-grid">
-          {characters.map((character) => {
-            const selected = selectedCharacter?.id === character.id;
-            const charCompleteness = computeCompleteness(character);
-            const charAccent = getEntityAccent(character);
+        {visibleCharacters.length === 0 ? (
+          <p className="character-library-empty">
+            No heroes match this search and filter combination.
+          </p>
+        ) : (
+          <div className="character-library-grid">
+            {visibleCharacters.map((character) => {
+              const selected = selectedCharacter?.id === character.id;
+              const charCompleteness = computeCompleteness(character);
+              const charAccent = getEntityAccent(character);
 
-            return (
-              <button
-                key={character.id}
-                type="button"
-                className={[
-                  "character-casting-card",
-                  selected ? "selected" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                style={
-                  { "--character-accent": charAccent } as CSSProperties
-                }
-                onClick={() => {
-                  setGalaxyHistory([]);
-                  selectEntity(character.id);
-                }}
-              >
-                <span className="character-casting-portrait">
-                  <GeometricAvatar size={68} accent={charAccent} />
-                </span>
-
-                <span className="character-casting-body">
-                  <strong>{character.name}</strong>
-
-                  <span className="character-casting-badges">
-                    <Badge tone={selected ? "brand" : "neutral"}>
-                      {readText(character, "role", "Canon Hero")}
-                    </Badge>
-
-                    <Badge
-                      tone={
-                        charCompleteness.authoredCount ===
-                        charCompleteness.totalCount
-                          ? "success"
-                          : charCompleteness.authoredCount === 0
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {charCompleteness.authoredCount}/
-                      {charCompleteness.totalCount}
-                    </Badge>
+              return (
+                <button
+                  key={character.id}
+                  type="button"
+                  className={[
+                    "character-casting-card",
+                    selected ? "selected" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  style={
+                    { "--character-accent": charAccent } as CSSProperties
+                  }
+                  onClick={() => {
+                    setGalaxyHistory([]);
+                    selectEntity(character.id);
+                  }}
+                >
+                  <span className="character-casting-portrait">
+                    <GeometricAvatar size={68} accent={charAccent} />
                   </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+
+                  <span className="character-casting-body">
+                    <strong>{character.name}</strong>
+
+                    <span className="character-casting-badges">
+                      <Badge tone={selected ? "brand" : "neutral"}>
+                        {readText(character, "role", "Canon Hero")}
+                      </Badge>
+
+                      <Badge
+                        tone={
+                          charCompleteness.authoredCount ===
+                          charCompleteness.totalCount
+                            ? "success"
+                            : charCompleteness.authoredCount === 0
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {charCompleteness.authoredCount}/
+                        {charCompleteness.totalCount}
+                      </Badge>
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <main className="character-studio-canvas">
         {selectedCharacter &&
         completeness &&
         powerSummary &&
-        animationCompleteness ? (
+        animationCompleteness &&
+        readiness ? (
           <>
             <HeroBanner
               key={selectedCharacter.id}
@@ -431,181 +625,272 @@ export default function CharacterStudio({
               onVoiceLineTriggered={handleVoiceLineTriggered}
             />
 
-            <Card
-              title="Profile Completeness"
-              description="Which of this hero's profile fields are authored in the Canon, checked directly against the real data (not assumed)."
-            >
-              <ul className="character-completeness-list">
-                {completeness.fields.map((field) => (
-                  <li
-                    key={field.key}
-                    className={
-                      field.present
-                        ? "character-completeness-present"
-                        : "character-completeness-missing"
-                    }
+            {/* v1.25.0 -- "Hero Intelligence Center" tab navigation.
+             * Local component state, reset per hero -- see the
+             * `activeTab` note above for why there's no URL deep
+             * link yet. */}
+            <nav className="character-tab-nav" aria-label="Hero sections">
+              {TAB_ORDER.map((tab) => {
+                let count: string | number | null = null;
+
+                if (tab.key === "relationships") {
+                  count = neighborData?.relationships.length ?? 0;
+                } else if (tab.key === "stories") {
+                  count = storyAppearances.length;
+                } else if (tab.key === "learning") {
+                  count = lessonAppearances.length;
+                } else if (tab.key === "voice") {
+                  count = voiceLines.length;
+                } else if (tab.key === "artwork") {
+                  count = artworks.length;
+                } else if (tab.key === "animation") {
+                  count = `${animationCompleteness.authoredCount}/${animationCompleteness.totalCount}`;
+                }
+
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    className={[
+                      "character-tab-button",
+                      activeTab === tab.key ? "active" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    aria-current={activeTab === tab.key ? "true" : undefined}
+                    onClick={() => setActiveTab(tab.key)}
                   >
-                    <span aria-hidden="true">
-                      {field.present ? "✓" : "○"}
-                    </span>
-                    {field.label}
-                  </li>
-                ))}
-              </ul>
-            </Card>
+                    <Icon name={tab.icon} size={15} />
+                    {tab.label}
+                    {count !== null && (
+                      <span className="character-tab-count">{count}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
 
-            <Card
-              title="Author Voice"
-              description="Edit this hero's voice identity, author VoiceLines, and generate/review/approve/publish audio takes -- v0.65.0's Canon Authoring Studio."
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => setShowVoiceAuthoring((value) => !value)}
+            {activeTab === "overview" && (
+              <>
+                <Card
+                  title="Character Readiness"
+                  description="14 real Canon dimensions -- authored fields, resolved graph participation, and published production assets -- each checked directly against the real data, plus one honest next step."
                 >
-                  {showVoiceAuthoring ? "Hide" : "Open"}
-                </Button>
-              }
-            >
-              {!showVoiceAuthoring && (
-                <p>
-                  {voiceLines.length} voice line
-                  {voiceLines.length === 1 ? "" : "s"} authored for{" "}
-                  {selectedCharacter.name}.
-                </p>
-              )}
-            </Card>
+                  <ul className="character-readiness-list">
+                    {readiness.dimensions.map((dimension) => (
+                      <li key={dimension.key} className="character-readiness-item">
+                        <div>
+                          <p className="character-readiness-label">
+                            {dimension.label}
+                          </p>
+                          <p className="character-readiness-detail">
+                            {dimension.detail}
+                          </p>
+                        </div>
 
-            {showVoiceAuthoring && (
-              <VoiceAuthoringPanel
-                key={selectedCharacter.id}
-                character={selectedCharacter}
-                voiceLines={voiceLines.map((line) => line.entity)}
-                onChanged={() => {
-                  void refreshStudio();
-                  void refreshNeighbors(selectedCharacter.id);
-                }}
-              />
-            )}
+                        <span
+                          className={`character-readiness-status character-readiness-status-${dimension.status}`}
+                        >
+                          {dimension.status.replace("_", " ")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
 
-            <section className="character-detail-grid">
-              <Card
-                id="character-power"
-                title="Mathematical Power"
-                description="The mathematical ability this hero embodies."
-                emphasis="featured"
-              >
-                {powerSummary.hasContent ? (
-                  <>
-                    <p>{powerSummary.headline}</p>
+                  {readiness.nextAction && (
+                    <div className="character-readiness-next-action">
+                      <strong>Next recommended action</strong>
+                      <p>
+                        {readiness.nextAction.label} -- {readiness.nextAction.detail}
+                      </p>
+                    </div>
+                  )}
+                </Card>
 
-                    {powerSummary.abilities.length > 0 && (
+                <Card
+                  title="Character Intelligence"
+                  description="Deterministic, rules-based signals -- every one a real cross-reference over this hero's own data, never a fabricated claim about personality, quality, or popularity."
+                >
+                  {intelligence.length === 0 ? (
+                    <p className="character-empty-state">
+                      No intelligence signals right now -- everything
+                      cross-checked against this hero's data is consistent.
+                    </p>
+                  ) : (
+                    <ul className="character-intelligence-list">
+                      {intelligence.map((insight) => (
+                        <li key={insight.id} className="character-intelligence-item">
+                          <p className="character-intelligence-observation">
+                            {insight.observation}
+                          </p>
+                          <p className="character-intelligence-reason">
+                            {insight.reason}
+                          </p>
+                          <Button
+                            variant="secondary"
+                            onClick={() => setActiveTab(insight.actionTab)}
+                          >
+                            {insight.actionLabel}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+
+                <section className="character-detail-grid">
+                  <Card
+                    id="character-power"
+                    title="Mathematical Power"
+                    description="The mathematical ability this hero embodies."
+                    emphasis="featured"
+                  >
+                    {powerSummary.hasContent ? (
+                      <>
+                        <p>{powerSummary.headline}</p>
+
+                        {powerSummary.abilities.length > 0 && (
+                          <ul className="character-ability-list">
+                            {powerSummary.abilities.map((ability) => (
+                              <li key={ability}>{ability}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </>
+                    ) : (
+                      <p>{powerSummary.headline}</p>
+                    )}
+                  </Card>
+
+                  <Card
+                    title="Educational Mission"
+                    description="What learners should understand after meeting this hero."
+                  >
+                    <p>
+                      {readText(
+                        selectedCharacter,
+                        "educational_mission",
+                        readText(
+                          selectedCharacter,
+                          "educationalMission",
+                          "No educational mission has been documented yet.",
+                        ),
+                      )}
+                    </p>
+
+                    {readStringList(selectedCharacter, "teaching_objectives")
+                      .length > 0 && (
                       <ul className="character-ability-list">
-                        {powerSummary.abilities.map((ability) => (
-                          <li key={ability}>{ability}</li>
+                        {readStringList(
+                          selectedCharacter,
+                          "teaching_objectives",
+                        ).map((objective) => (
+                          <li key={objective}>{objective}</li>
                         ))}
                       </ul>
                     )}
-                  </>
-                ) : (
-                  <p>{powerSummary.headline}</p>
-                )}
-              </Card>
+                  </Card>
 
-              <Card
-                title="Educational Mission"
-                description="What learners should understand after meeting this hero."
-              >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "educational_mission",
-                    readText(
-                      selectedCharacter,
-                      "educationalMission",
-                      "No educational mission has been documented yet.",
-                    ),
+                  <Card
+                    title="Personality"
+                    description="Traits that shape this hero's voice and behavior."
+                  >
+                    <div className="character-trait-list">
+                      {readStringList(selectedCharacter, "personality").map(
+                        (trait) => (
+                          <Badge key={trait}>{trait}</Badge>
+                        ),
+                      )}
+                    </div>
+                  </Card>
+
+                  <Card
+                    title="Visual Identity"
+                    description="The artistic direction for this hero."
+                  >
+                    <p>
+                      {readText(
+                        selectedCharacter,
+                        "artwork_prompt",
+                        "No artwork prompt has been documented yet.",
+                      )}
+                    </p>
+                  </Card>
+                </section>
+              </>
+            )}
+
+            {activeTab === "relationships" && (
+              <>
+                <Card
+                  id="character-bonds"
+                  title="Character Bonds"
+                  description="Narrative dynamics this hero shares with the rest of the Canon -- authored directly on the character, distinct from the formal Canon graph below."
+                  action={
+                    <Badge tone="brand">{bonds.length} bonds</Badge>
+                  }
+                >
+                  {bonds.length === 0 ? (
+                    <p className="character-empty-state">
+                      No character bonds authored yet.
+                    </p>
+                  ) : (
+                    // v0.57 -- timeline instead of a stacked list: a dot
+                    // + connecting rail per bond so the row of names
+                    // reads at a glance, the narrative dynamic underneath
+                    // each one rather than competing with it for
+                    // attention.
+                    <ul className="character-bond-timeline">
+                      {bonds.map((bond) => (
+                        <li
+                          key={bond.characterId}
+                          className="character-bond-timeline-item"
+                        >
+                          <span
+                            className="character-bond-timeline-marker"
+                            aria-hidden="true"
+                          />
+
+                          <RefChip entity={bond.character} />
+
+                          {bond.dynamic && <p>{bond.dynamic}</p>}
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </p>
+                </Card>
 
-                {readStringList(selectedCharacter, "teaching_objectives")
-                  .length > 0 && (
-                  <ul className="character-ability-list">
-                    {readStringList(
-                      selectedCharacter,
-                      "teaching_objectives",
-                    ).map((objective) => (
-                      <li key={objective}>{objective}</li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
-
-              <Card
-                title="Personality"
-                description="Traits that shape this hero's voice and behavior."
-              >
-                <div className="character-trait-list">
-                  {readStringList(selectedCharacter, "personality").map(
-                    (trait) => (
-                      <Badge key={trait}>{trait}</Badge>
-                    ),
+                <Card
+                  id="character-relationship-galaxy"
+                  title="Hero Relationship Galaxy"
+                  description="Explore this hero's place in the living Numeria canon -- the formal Canon graph, distinct from the authored bonds above."
+                  action={
+                    <Badge tone="brand">
+                      {neighborData?.relationships.length ?? 0}{" "}
+                      relationships
+                    </Badge>
+                  }
+                >
+                  {neighborsLoading ? (
+                    <p>Loading hero graph...</p>
+                  ) : neighborsError ? (
+                    <p className="inline-error">{neighborsError}</p>
+                  ) : (
+                    <RelationshipGraph
+                      selectedEntity={selectedCharacter}
+                      neighbors={neighborData?.neighbors ?? []}
+                      relationships={neighborData?.relationships ?? []}
+                      onSelectEntity={handleGalaxyNavigate}
+                      voicePulseSignal={voicePulseSignal}
+                      previousEntityName={previousCharacterName}
+                      onNavigateBack={handleGalaxyBack}
+                    />
                   )}
-                </div>
-              </Card>
+                </Card>
+              </>
+            )}
 
-              <Card
-                title="Visual Identity"
-                description="The artistic direction for this hero."
-              >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "artwork_prompt",
-                    "No artwork prompt has been documented yet.",
-                  )}
-                </p>
-              </Card>
-            </section>
-
-            <Card
-              id="character-bonds"
-              title="Character Bonds"
-              description="Narrative dynamics this hero shares with the rest of the Canon -- authored directly on the character, distinct from the formal Canon graph below."
-              action={
-                <Badge tone="brand">{bonds.length} bonds</Badge>
-              }
-            >
-              {bonds.length === 0 ? (
-                <p className="character-empty-state">
-                  No character bonds authored yet.
-                </p>
-              ) : (
-                // v0.57 -- timeline instead of a stacked list: a dot
-                // + connecting rail per bond so the row of names
-                // reads at a glance, the narrative dynamic underneath
-                // each one rather than competing with it for
-                // attention.
-                <ul className="character-bond-timeline">
-                  {bonds.map((bond) => (
-                    <li
-                      key={bond.characterId}
-                      className="character-bond-timeline-item"
-                    >
-                      <span
-                        className="character-bond-timeline-marker"
-                        aria-hidden="true"
-                      />
-
-                      <RefChip entity={bond.character} />
-
-                      {bond.dynamic && <p>{bond.dynamic}</p>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <div className="character-detail-grid character-participation-grid">
+            {activeTab === "stories" && (
               <Card
                 id="character-story-participation"
                 title="Story Participation"
@@ -618,7 +903,9 @@ export default function CharacterStudio({
               >
                 {storyAppearances.length === 0 ? (
                   <p className="character-empty-state">
-                    Not yet featured in any Scene.
+                    This hero hasn't appeared in an authored Scene yet.
+                    Once a Scene's participants list includes them, it
+                    will appear here automatically.
                   </p>
                 ) : (
                   <>
@@ -657,7 +944,9 @@ export default function CharacterStudio({
                   </>
                 )}
               </Card>
+            )}
 
+            {activeTab === "learning" && (
               <Card
                 id="character-lesson-participation"
                 title="Lesson Participation"
@@ -670,7 +959,10 @@ export default function CharacterStudio({
               >
                 {lessonAppearances.length === 0 ? (
                   <p className="character-empty-state">
-                    Not yet reached by any Lesson.
+                    Not yet reached by any Lesson. This resolves through
+                    a Scene this hero appears in -- once a Lesson uses
+                    one of those Scenes, it will appear here
+                    automatically.
                   </p>
                 ) : (
                   <ul className="character-lesson-list">
@@ -683,231 +975,307 @@ export default function CharacterStudio({
                   </ul>
                 )}
               </Card>
-            </div>
+            )}
 
-            <Card
-              id="character-artwork-gallery"
-              title="Artwork Gallery"
-              description="Canonical artwork records for this hero -- turnaround, expression, pose, palette, costume, and prop pieces, each draft or approved, resolved from the Canon graph (HAS_ARTWORK)."
-              action={
-                <Badge tone="brand">{artworks.length} records</Badge>
-              }
-            >
-              {artworks.length === 0 ? (
-                <p className="character-empty-state">
-                  No approved or draft artwork recorded yet -- this
-                  hero's visual identity still falls back to initials
-                  above.
-                </p>
-              ) : (
-                <ul className="character-artwork-list">
-                  {artworks.map((artwork) => (
-                    <li key={artwork.entity.id}>
-                      <div className="character-artwork-list-header">
-                        <strong>{artwork.entity.name}</strong>
-
-                        {artwork.portraitSlot && (
-                          <Badge tone="brand">Portrait</Badge>
-                        )}
-
-                        <Badge
-                          tone={
-                            artwork.approvalStatus === "approved"
-                              ? "success"
-                              : "warning"
-                          }
-                        >
-                          {artwork.approvalStatus}
-                        </Badge>
-
-                        <Badge tone="neutral">
-                          {artwork.category || "uncategorized"}
-                        </Badge>
-                      </div>
-
-                      {artwork.sourcePrompt && (
-                        <p className="character-artwork-prompt">
-                          {artwork.sourcePrompt}
-                        </p>
+            {activeTab === "voice" && (
+              <>
+                <Card
+                  title="Voice Identity"
+                  description="This hero's authored voice block, and how many VoiceLines/VoiceTakes exist behind it -- generated, approved, and published, resolved from the real Canon graph."
+                >
+                  {voiceProfile ? (
+                    <dl className="character-voice-identity-grid">
+                      {voiceProfile.archetype && (
+                        <div className="character-voice-identity-field">
+                          <dt>Archetype</dt>
+                          <dd>{voiceProfile.archetype}</dd>
+                        </div>
                       )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <div
-              id="character-animation"
-              className="character-studio-section-heading"
-            >
-              <h3>Animation Canon</h3>
-
-              <p>
-                The performance bible for this hero: walk cycle,
-                expressions, gestures, voice timing, entrance,
-                transformation, and effects -- the foundation for
-                shorts and longer-form animation.
-              </p>
-            </div>
-
-            <section className="character-detail-grid character-animation-grid">
-              <Card
-                icon={<Icon name="walk" size={16} />}
-                title="Walk Cycle"
-                description="How this hero moves through the world."
-              >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "walk_cycle",
-                    "Not yet authored in the Canon.",
-                  )}
-                </p>
-              </Card>
-
-              <Card
-                icon={<Icon name="entrance" size={16} />}
-                title="Signature Entrance"
-                description="How this hero arrives on screen."
-              >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "signature_entrance",
-                    "Not yet authored in the Canon.",
-                  )}
-                </p>
-              </Card>
-
-              <Card
-                icon={<Icon name="transformation" size={16} />}
-                title="Transformation"
-                description="How this hero changes when their power is invoked."
-              >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "transformation",
-                    "Not yet authored in the Canon.",
-                  )}
-                </p>
-              </Card>
-
-              <Card
-                icon={<Icon name="voice" size={16} />}
-                title="Voice Timing"
-                description="Pacing and delivery for this hero's dialogue."
-              >
-                <p>
-                  {readText(
-                    selectedCharacter,
-                    "voice_timing",
-                    "Not yet authored in the Canon.",
-                  )}
-                </p>
-              </Card>
-
-              <Card
-                icon={<Icon name="expressions" size={16} />}
-                title="Expressions"
-                description="Signature facial expressions and emotional beats."
-              >
-                <div className="character-trait-list">
-                  {readStringList(selectedCharacter, "expressions")
-                    .length > 0 ? (
-                    readStringList(
-                      selectedCharacter,
-                      "expressions",
-                    ).map((item) => <Badge key={item}>{item}</Badge>)
+                      {voiceProfile.ageImpression && (
+                        <div className="character-voice-identity-field">
+                          <dt>Age Impression</dt>
+                          <dd>{voiceProfile.ageImpression}</dd>
+                        </div>
+                      )}
+                      {voiceProfile.energy && (
+                        <div className="character-voice-identity-field">
+                          <dt>Energy</dt>
+                          <dd>{voiceProfile.energy}</dd>
+                        </div>
+                      )}
+                      {voiceProfile.pace && (
+                        <div className="character-voice-identity-field">
+                          <dt>Pace</dt>
+                          <dd>{voiceProfile.pace}</dd>
+                        </div>
+                      )}
+                      {voiceProfile.warmth && (
+                        <div className="character-voice-identity-field">
+                          <dt>Warmth</dt>
+                          <dd>{voiceProfile.warmth}</dd>
+                        </div>
+                      )}
+                    </dl>
                   ) : (
-                    <p>Not yet authored in the Canon.</p>
+                    <p className="character-empty-state">
+                      No voice block has been authored yet.
+                    </p>
                   )}
-                </div>
-              </Card>
 
-              <Card
-                icon={<Icon name="gestures" size={16} />}
-                title="Gestures"
-                description="Physical mannerisms that define this hero on screen."
-              >
-                <div className="character-trait-list">
-                  {readStringList(selectedCharacter, "gestures")
-                    .length > 0 ? (
-                    readStringList(selectedCharacter, "gestures").map(
-                      (item) => <Badge key={item}>{item}</Badge>,
-                    )
-                  ) : (
-                    <p>Not yet authored in the Canon.</p>
+                  <div className="character-voice-take-counts">
+                    <Badge tone="neutral">
+                      {voiceLines.length} line
+                      {voiceLines.length === 1 ? "" : "s"} authored
+                    </Badge>
+                    <Badge tone="neutral">
+                      {voiceTakeSummary.generatedCount} take
+                      {voiceTakeSummary.generatedCount === 1 ? "" : "s"} generated
+                    </Badge>
+                    <Badge tone="warning">
+                      {voiceTakeSummary.approvedCount} approved
+                    </Badge>
+                    <Badge tone="success">
+                      {voiceTakeSummary.publishedCount} published
+                    </Badge>
+                  </div>
+                </Card>
+
+                <Card
+                  title="Author Voice"
+                  description="Edit this hero's voice identity, author VoiceLines, and generate/review/approve/publish audio takes -- v0.65.0's Canon Authoring Studio."
+                  action={
+                    <Button
+                      variant="secondary"
+                      onClick={() => setShowVoiceAuthoring((value) => !value)}
+                    >
+                      {showVoiceAuthoring ? "Hide" : "Open"}
+                    </Button>
+                  }
+                >
+                  {!showVoiceAuthoring && (
+                    <p>
+                      {voiceLines.length} voice line
+                      {voiceLines.length === 1 ? "" : "s"} authored for{" "}
+                      {selectedCharacter.name}.
+                    </p>
                   )}
-                </div>
-              </Card>
+                </Card>
 
-              <Card
-                icon={<Icon name="effects" size={16} />}
-                title="Visual Effects"
-                description="Effects that accompany this hero's mathematical power."
-              >
-                <div className="character-trait-list">
-                  {readStringList(selectedCharacter, "visual_effects")
-                    .length > 0 ? (
-                    readStringList(
-                      selectedCharacter,
-                      "visual_effects",
-                    ).map((item) => <Badge key={item}>{item}</Badge>)
-                  ) : (
-                    <p>Not yet authored in the Canon.</p>
-                  )}
-                </div>
-              </Card>
+                {showVoiceAuthoring && (
+                  <VoiceAuthoringPanel
+                    key={selectedCharacter.id}
+                    character={selectedCharacter}
+                    voiceLines={voiceLines.map((line) => line.entity)}
+                    onChanged={() => {
+                      void refreshStudio();
+                      void refreshNeighbors(selectedCharacter.id);
+                    }}
+                  />
+                )}
+              </>
+            )}
 
+            {activeTab === "artwork" && (
               <Card
-                icon={<Icon name="catchphrases" size={16} />}
-                title="Catchphrases"
-                description="Lines this hero is known for."
+                id="character-artwork-gallery"
+                title="Artwork Gallery"
+                description="Canonical artwork records for this hero -- turnaround, expression, pose, palette, costume, and prop pieces, each draft or approved, resolved from the Canon graph (HAS_ARTWORK)."
+                action={
+                  <Badge tone="brand">{artworks.length} records</Badge>
+                }
               >
-                {readStringList(selectedCharacter, "catchphrases")
-                  .length > 0 ? (
-                  <ul className="character-catchphrase-list">
-                    {readStringList(
-                      selectedCharacter,
-                      "catchphrases",
-                    ).map((line) => (
-                      <li key={line}>&ldquo;{line}&rdquo;</li>
+                {artworks.length === 0 ? (
+                  <p className="character-empty-state">
+                    No approved or draft artwork recorded yet -- this
+                    hero's visual identity still falls back to initials
+                    above.
+                  </p>
+                ) : (
+                  <ul className="character-artwork-list">
+                    {artworks.map((artwork) => (
+                      <li key={artwork.entity.id}>
+                        <div className="character-artwork-list-header">
+                          <strong>{artwork.entity.name}</strong>
+
+                          {artwork.portraitSlot && (
+                            <Badge tone="brand">Portrait</Badge>
+                          )}
+
+                          <Badge
+                            tone={
+                              artwork.approvalStatus === "approved"
+                                ? "success"
+                                : "warning"
+                            }
+                          >
+                            {artwork.approvalStatus}
+                          </Badge>
+
+                          <Badge tone="neutral">
+                            {artwork.category || "uncategorized"}
+                          </Badge>
+                        </div>
+
+                        {artwork.sourcePrompt && (
+                          <p className="character-artwork-prompt">
+                            {artwork.sourcePrompt}
+                          </p>
+                        )}
+                      </li>
                     ))}
                   </ul>
-                ) : (
-                  <p>Not yet authored in the Canon.</p>
                 )}
               </Card>
-            </section>
+            )}
 
-            <Card
-              id="character-relationship-galaxy"
-              title="Hero Relationship Galaxy"
-              description="Explore this hero's place in the living Numeria canon."
-              action={
-                <Badge tone="brand">
-                  {neighborData?.relationships.length ?? 0}{" "}
-                  relationships
-                </Badge>
-              }
-            >
-              {neighborsLoading ? (
-                <p>Loading hero graph...</p>
-              ) : neighborsError ? (
-                <p className="inline-error">{neighborsError}</p>
-              ) : (
-                <RelationshipGraph
-                  selectedEntity={selectedCharacter}
-                  neighbors={neighborData?.neighbors ?? []}
-                  relationships={neighborData?.relationships ?? []}
-                  onSelectEntity={handleGalaxyNavigate}
-                  voicePulseSignal={voicePulseSignal}
-                  previousEntityName={previousCharacterName}
-                  onNavigateBack={handleGalaxyBack}
-                />
-              )}
-            </Card>
+            {activeTab === "animation" && (
+              <>
+                <div
+                  id="character-animation"
+                  className="character-studio-section-heading"
+                >
+                  <h3>Animation Canon</h3>
+
+                  <p>
+                    The performance bible for this hero: walk cycle,
+                    expressions, gestures, voice timing, entrance,
+                    transformation, and effects -- the foundation for
+                    shorts and longer-form animation.
+                  </p>
+                </div>
+
+                <section className="character-detail-grid character-animation-grid">
+                  <Card
+                    icon={<Icon name="walk" size={16} />}
+                    title="Walk Cycle"
+                    description="How this hero moves through the world."
+                  >
+                    <p>
+                      {readText(
+                        selectedCharacter,
+                        "walk_cycle",
+                        "Not yet authored in the Canon.",
+                      )}
+                    </p>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="entrance" size={16} />}
+                    title="Signature Entrance"
+                    description="How this hero arrives on screen."
+                  >
+                    <p>
+                      {readText(
+                        selectedCharacter,
+                        "signature_entrance",
+                        "Not yet authored in the Canon.",
+                      )}
+                    </p>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="transformation" size={16} />}
+                    title="Transformation"
+                    description="How this hero changes when their power is invoked."
+                  >
+                    <p>
+                      {readText(
+                        selectedCharacter,
+                        "transformation",
+                        "Not yet authored in the Canon.",
+                      )}
+                    </p>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="voice" size={16} />}
+                    title="Voice Timing"
+                    description="Pacing and delivery for this hero's dialogue."
+                  >
+                    <p>
+                      {readText(
+                        selectedCharacter,
+                        "voice_timing",
+                        "Not yet authored in the Canon.",
+                      )}
+                    </p>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="expressions" size={16} />}
+                    title="Expressions"
+                    description="Signature facial expressions and emotional beats."
+                  >
+                    <div className="character-trait-list">
+                      {readStringList(selectedCharacter, "expressions")
+                        .length > 0 ? (
+                        readStringList(
+                          selectedCharacter,
+                          "expressions",
+                        ).map((item) => <Badge key={item}>{item}</Badge>)
+                      ) : (
+                        <p>Not yet authored in the Canon.</p>
+                      )}
+                    </div>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="gestures" size={16} />}
+                    title="Gestures"
+                    description="Physical mannerisms that define this hero on screen."
+                  >
+                    <div className="character-trait-list">
+                      {readStringList(selectedCharacter, "gestures")
+                        .length > 0 ? (
+                        readStringList(selectedCharacter, "gestures").map(
+                          (item) => <Badge key={item}>{item}</Badge>,
+                        )
+                      ) : (
+                        <p>Not yet authored in the Canon.</p>
+                      )}
+                    </div>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="effects" size={16} />}
+                    title="Visual Effects"
+                    description="Effects that accompany this hero's mathematical power."
+                  >
+                    <div className="character-trait-list">
+                      {readStringList(selectedCharacter, "visual_effects")
+                        .length > 0 ? (
+                        readStringList(
+                          selectedCharacter,
+                          "visual_effects",
+                        ).map((item) => <Badge key={item}>{item}</Badge>)
+                      ) : (
+                        <p>Not yet authored in the Canon.</p>
+                      )}
+                    </div>
+                  </Card>
+
+                  <Card
+                    icon={<Icon name="catchphrases" size={16} />}
+                    title="Catchphrases"
+                    description="Lines this hero is known for."
+                  >
+                    {readStringList(selectedCharacter, "catchphrases")
+                      .length > 0 ? (
+                      <ul className="character-catchphrase-list">
+                        {readStringList(
+                          selectedCharacter,
+                          "catchphrases",
+                        ).map((line) => (
+                          <li key={line}>&ldquo;{line}&rdquo;</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Not yet authored in the Canon.</p>
+                    )}
+                  </Card>
+                </section>
+              </>
+            )}
           </>
         ) : (
           <Card

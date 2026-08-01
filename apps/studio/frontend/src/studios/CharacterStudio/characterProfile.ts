@@ -688,3 +688,391 @@ export function getPrimaryBook(
     roman: ROMAN_NUMERALS[number] ?? String(number),
   };
 }
+
+
+/** v1.25.0 -- "Hero Intelligence Center". This character's VoiceTake
+ * records, tallied from the full Canon entity list (`entities` from
+ * `useStudio()`, not the character's 1-hop `neighborData` -- VoiceTake
+ * points *up* at its VoiceLine via `voice_line: {id}`, the same
+ * "resolve by scanning, no denormalized pointer" convention
+ * `StoryReel/storyReelProfile.ts`'s `resolveReels()` already uses for
+ * narration takes). Answers the "generated takes / approved / published"
+ * counts a VoiceLine's own `approval_status` alone can't: a line can be
+ * approved with zero, one, or several takes recorded against it. */
+export interface CharacterVoiceTakeSummary {
+  generatedCount: number;
+  approvedCount: number;
+  publishedCount: number;
+}
+
+export function getCharacterVoiceTakeSummary(
+  voiceLines: CharacterVoiceLineSummary[],
+  allEntities: CanonEntity[],
+): CharacterVoiceTakeSummary {
+  const lineIds = new Set(voiceLines.map((line) => line.entity.id));
+
+  let generatedCount = 0;
+  let approvedCount = 0;
+  let publishedCount = 0;
+
+  for (const entity of allEntities) {
+    if (entity.type !== "VoiceTake") {
+      continue;
+    }
+
+    const pointer = entity.data.voice_line;
+    const lineId =
+      pointer && typeof pointer === "object"
+        ? (pointer as { id?: unknown }).id
+        : undefined;
+
+    if (typeof lineId !== "string" || !lineIds.has(lineId)) {
+      continue;
+    }
+
+    generatedCount += 1;
+
+    if (readText(entity, "approval_status", "") === "approved") {
+      approvedCount += 1;
+    }
+
+    if (entity.data.published) {
+      publishedCount += 1;
+    }
+  }
+
+  return { generatedCount, approvedCount, publishedCount };
+}
+
+/** v1.25.0 -- "Hero Intelligence Center". The PRD's Character Readiness
+ * status vocabulary (section 7.1): richer than the binary
+ * `present: boolean` `computeCompleteness()` uses, so a dimension can
+ * honestly say "a record exists but isn't the resolved/published one
+ * yet" (`in_progress`) instead of collapsing that into either
+ * "authored" or "missing". Every status here is derived directly from
+ * already-resolved data passed in by the caller -- nothing here fetches
+ * or invents anything new. */
+export type ReadinessStatus =
+  | "authored"
+  | "missing"
+  | "in_progress"
+  | "resolved"
+  | "published";
+
+export interface ReadinessDimension {
+  key: string;
+  label: string;
+  status: ReadinessStatus;
+  detail: string;
+}
+
+export interface ReadinessNextAction {
+  label: string;
+  detail: string;
+}
+
+export interface ReadinessResult {
+  dimensions: ReadinessDimension[];
+  authoredCount: number;
+  totalCount: number;
+  nextAction: ReadinessNextAction | null;
+}
+
+export interface ComputeReadinessInput {
+  entity: CanonEntity;
+  bonds: CharacterBond[];
+  storyAppearances: CanonEntity[];
+  lessonAppearances: LessonAppearance[];
+  artworks: CharacterArtworkSummary[];
+  voiceProfile: CharacterVoiceProfile | null;
+  voiceLines: CharacterVoiceLineSummary[];
+  primaryVoiceLine: CharacterVoiceLineSummary | null;
+  animationCompleteness: CompletenessResult;
+}
+
+const READY_STATUSES: ReadinessStatus[] = ["authored", "resolved", "published"];
+
+/** v1.25.0 -- "Hero Intelligence Center". 14 dimensions -- every one of
+ * them a real, already-resolvable signal this file (or its caller) can
+ * already compute; none invented to hit a round number. Combines the 8
+ * `computeCompleteness()` profile fields (re-derived here rather than
+ * imported as a sub-result, so every dimension shares one status
+ * vocabulary) with 6 richer, relationship-derived dimensions
+ * (`computeCompleteness`'s binary fields can't express "a portrait
+ * exists in draft" -- this can, via `in_progress`). */
+export function computeReadiness(
+  input: ComputeReadinessInput,
+): ReadinessResult {
+  const { entity } = input;
+  const dimensions: ReadinessDimension[] = [];
+
+  const authoredField = (
+    key: string,
+    label: string,
+    present: boolean,
+    authoredDetail: string,
+    missingDetail: string,
+  ) => {
+    dimensions.push({
+      key,
+      label,
+      status: present ? "authored" : "missing",
+      detail: present ? authoredDetail : missingDetail,
+    });
+  };
+
+  authoredField(
+    "summary",
+    "Summary",
+    Boolean(readText(entity, "summary", "")),
+    "Authored in the Canon.",
+    "No summary authored yet.",
+  );
+
+  authoredField(
+    "personality",
+    "Personality",
+    readTraitList(entity, "personality").length > 0,
+    "Traits authored in the Canon.",
+    "No personality traits authored yet.",
+  );
+
+  authoredField(
+    "power",
+    "Mathematical Power",
+    computePowerSummary(entity).hasContent,
+    "Power or signature abilities authored.",
+    "No mathematical power authored yet.",
+  );
+
+  authoredField(
+    "mission",
+    "Educational Mission",
+    readStringList(entity, "teaching_objectives").length > 0 ||
+      Boolean(readTextMulti(entity, ["educational_mission", "educationalMission"], "")),
+    "Educational mission authored.",
+    "No educational mission authored yet.",
+  );
+
+  authoredField(
+    "visual_identity",
+    "Visual Identity",
+    Boolean(readText(entity, "artwork_prompt", "")),
+    "Artwork prompt authored.",
+    "No artwork prompt authored yet.",
+  );
+
+  authoredField(
+    "symbol",
+    "Symbol / Visual Design",
+    Boolean(readText(entity, "symbol", "")) || Boolean(readText(entity, "visual_design", "")),
+    "Symbol or visual design authored.",
+    "No symbol or visual design authored yet.",
+  );
+
+  authoredField(
+    "curriculum",
+    "Curriculum Mapping",
+    readStringList(entity, "curriculum_mapping").length > 0,
+    "Curriculum mapping authored.",
+    "No curriculum mapping authored yet.",
+  );
+
+  authoredField(
+    "bonds",
+    "Character Bonds",
+    input.bonds.length > 0,
+    `${input.bonds.length} bond${input.bonds.length === 1 ? "" : "s"} authored.`,
+    "No character bonds authored yet.",
+  );
+
+  authoredField(
+    "voice_identity",
+    "Voice Identity",
+    input.voiceProfile !== null,
+    "Voice block authored.",
+    "No voice block authored yet.",
+  );
+
+  const approvedPortrait = input.artworks.find(
+    (artwork) => artwork.portraitSlot && artwork.approvalStatus === "approved",
+  );
+
+  dimensions.push({
+    key: "portrait",
+    label: "Portrait Artwork",
+    status: approvedPortrait ? "published" : input.artworks.length > 0 ? "in_progress" : "missing",
+    detail: approvedPortrait
+      ? "An approved portrait-slot artwork is live."
+      : input.artworks.length > 0
+        ? `${input.artworks.length} artwork record${input.artworks.length === 1 ? "" : "s"} drafted, none approved as the portrait yet.`
+        : "No artwork authored yet.",
+  });
+
+  dimensions.push({
+    key: "voice_line",
+    label: "Primary Voice Line",
+    status: input.primaryVoiceLine ? "published" : input.voiceLines.length > 0 ? "in_progress" : "missing",
+    detail: input.primaryVoiceLine
+      ? "An approved, line-slot VoiceLine is live."
+      : input.voiceLines.length > 0
+        ? `${input.voiceLines.length} VoiceLine${input.voiceLines.length === 1 ? "" : "s"} authored, none approved as the primary line yet.`
+        : "No VoiceLines authored yet.",
+  });
+
+  dimensions.push({
+    key: "story",
+    label: "Story Participation",
+    status: input.storyAppearances.length > 0 ? "resolved" : "missing",
+    detail:
+      input.storyAppearances.length > 0
+        ? `Appears in ${input.storyAppearances.length} Scene${input.storyAppearances.length === 1 ? "" : "s"}, resolved from FEATURES_CHARACTER.`
+        : "Not yet featured in any Scene.",
+  });
+
+  dimensions.push({
+    key: "lesson",
+    label: "Lesson Participation",
+    status: input.lessonAppearances.length > 0 ? "resolved" : "missing",
+    detail:
+      input.lessonAppearances.length > 0
+        ? `Reached by ${input.lessonAppearances.length} Lesson${input.lessonAppearances.length === 1 ? "" : "s"}, resolved from USES_SCENE.`
+        : "Not yet reached by any Lesson.",
+  });
+
+  const animation = input.animationCompleteness;
+
+  dimensions.push({
+    key: "animation",
+    label: "Animation Canon",
+    status:
+      animation.authoredCount === 0
+        ? "missing"
+        : animation.authoredCount === animation.totalCount
+          ? "authored"
+          : "in_progress",
+    detail: `${animation.authoredCount}/${animation.totalCount} animation fields authored.`,
+  });
+
+  const authoredCount = dimensions.filter((dimension) =>
+    READY_STATUSES.includes(dimension.status),
+  ).length;
+
+  // Next recommended action: the first `missing` dimension, in the
+  // order above (roughly "profile before production before
+  // performance") -- falling back to the first `in_progress` one, then
+  // `null` when every dimension is authored/resolved/published (a
+  // genuinely Canon-ready hero, not a fabricated "100% ready" claim).
+  const missing = dimensions.find((dimension) => dimension.status === "missing");
+  const inProgress = dimensions.find((dimension) => dimension.status === "in_progress");
+  const target = missing ?? inProgress ?? null;
+
+  return {
+    dimensions,
+    authoredCount,
+    totalCount: dimensions.length,
+    nextAction: target
+      ? { label: `Author ${target.label}`, detail: target.detail }
+      : null,
+  };
+}
+
+export interface CharacterIntelligenceInsight {
+  id: string;
+  observation: string;
+  reason: string;
+  actionLabel: string;
+  actionTab: CharacterTabKey;
+}
+
+export type CharacterTabKey =
+  | "overview"
+  | "relationships"
+  | "stories"
+  | "learning"
+  | "voice"
+  | "artwork"
+  | "animation";
+
+export interface ComputeIntelligenceInput {
+  entity: CanonEntity;
+  bonds: (CharacterBond & { character: CanonEntity })[];
+  storyAppearances: CanonEntity[];
+  lessonAppearances: LessonAppearance[];
+  artworks: CharacterArtworkSummary[];
+  voiceLines: CharacterVoiceLineSummary[];
+}
+
+/** v1.25.0 -- "Hero Intelligence Center". Section 15's "Character
+ * Intelligence" -- a deterministic, rules-based insight engine, never
+ * a model call: every insight below is a real cross-reference over
+ * data already resolved elsewhere on this page (bonds against Scene
+ * `participants`, artwork/voice approval status, curriculum mapping
+ * against Lesson participation), and every insight's `reason` names
+ * exactly which real fields were compared. Section 15.2's prohibition
+ * list (no claims about personality consistency, emotional balance,
+ * narrative quality, popularity, or teaching effectiveness) is
+ * satisfied by construction -- this function has no access to
+ * anything that would let it make those claims, and doesn't call a
+ * model. */
+export function getCharacterIntelligence(
+  input: ComputeIntelligenceInput,
+): CharacterIntelligenceInsight[] {
+  const insights: CharacterIntelligenceInsight[] = [];
+
+  for (const bond of input.bonds) {
+    const sharedScene = input.storyAppearances.some((scene) =>
+      readStringList(scene, "participants").includes(bond.characterId),
+    );
+
+    if (!sharedScene) {
+      insights.push({
+        id: `bond-${bond.characterId}`,
+        observation: `${input.entity.name} and ${bond.character.name} have an authored bond, but no Scene currently features both characters.`,
+        reason: `Character Bonds records a "${bond.dynamic || "narrative"}" dynamic between them; checked against every Scene's participants list, and no shared appearance was found.`,
+        actionLabel: "Open Relationships",
+        actionTab: "relationships",
+      });
+    }
+  }
+
+  if (
+    input.artworks.length > 0 &&
+    !input.artworks.some((artwork) => artwork.approvalStatus === "approved")
+  ) {
+    insights.push({
+      id: "artwork-unpublished",
+      observation: `${input.artworks.length} artwork record${input.artworks.length === 1 ? "" : "s"} exist for ${input.entity.name}, but none are approved yet.`,
+      reason: "Every artwork record's own approval_status is still draft.",
+      actionLabel: "Open Artwork",
+      actionTab: "artwork",
+    });
+  }
+
+  if (
+    input.voiceLines.length > 0 &&
+    !input.voiceLines.some((line) => Boolean(line.audioPath))
+  ) {
+    insights.push({
+      id: "voice-unpublished",
+      observation: `${input.voiceLines.length} VoiceLine${input.voiceLines.length === 1 ? "" : "s"} authored for ${input.entity.name}, but none has generated audio yet.`,
+      reason: "Every authored VoiceLine's own audio_path is still empty.",
+      actionLabel: "Open Voice",
+      actionTab: "voice",
+    });
+  }
+
+  const curriculum = readStringList(input.entity, "curriculum_mapping");
+
+  if (curriculum.length > 0 && input.lessonAppearances.length === 0) {
+    insights.push({
+      id: "curriculum-unused",
+      observation: `Curriculum mapping is authored for ${input.entity.name}, but no linked Lesson currently uses this character.`,
+      reason: `${curriculum.length} curriculum reference${curriculum.length === 1 ? "" : "s"} authored, cross-checked against every Lesson reaching this character through USES_SCENE -- none found.`,
+      actionLabel: "Open Learning",
+      actionTab: "learning",
+    });
+  }
+
+  return insights;
+}

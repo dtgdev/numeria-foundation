@@ -563,3 +563,245 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* -- Hero Intelligence Center (v1.25.0) ------------------------------ */
+
+/* Library search/filter/sort -- sits between the casting header and
+ * the grid, real client-side operations over the same roster. */
+.character-library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.character-library-search,
+.character-library-select {
+  padding: 8px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm);
+}
+
+.character-library-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.character-library-empty {
+  padding: var(--numeria-space-6) 0;
+  color: var(--numeria-text-muted);
+  font-style: italic;
+  text-align: center;
+}
+
+/* Tab navigation -- the tabbed workspace replacing the old single
+ * long scroll. Active tab picks up the selected hero's own accent,
+ * the same "whisper of character color" convention the casting grid's
+ * selection dot already uses (v0.60.1), never a fixed brand color. */
+.character-tab-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  padding-bottom: var(--numeria-space-3);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.character-tab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--numeria-text-muted);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background var(--numeria-transition-fast),
+    color var(--numeria-transition-fast),
+    border-color var(--numeria-transition-fast);
+}
+
+.character-tab-button:hover {
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-primary);
+}
+
+.character-tab-button.active {
+  border-color: var(--character-accent, var(--numeria-canon-blue));
+  background: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 12%, transparent);
+  color: var(--numeria-text-primary);
+}
+
+.character-tab-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  color: var(--numeria-text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.character-tab-button.active .character-tab-count {
+  color: var(--character-accent, var(--numeria-canon-blue));
+}
+
+/* Character Readiness -- richer status vocabulary than the old plain
+ * completeness list (Authored/Missing/In progress/Resolved/Published,
+ * PRD section 7.1), each with its own short honest detail line. */
+.character-readiness-list {
+  display: grid;
+  gap: var(--numeria-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.character-readiness-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding-bottom: var(--numeria-space-3);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.character-readiness-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.character-readiness-label {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+}
+
+.character-readiness-detail {
+  margin: 2px 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  line-height: 1.5;
+}
+
+.character-readiness-status {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 800;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.character-readiness-status-missing {
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-muted);
+}
+
+.character-readiness-status-in_progress {
+  background: color-mix(in srgb, var(--numeria-warning) 18%, transparent);
+  color: var(--numeria-warning);
+}
+
+.character-readiness-status-authored,
+.character-readiness-status-resolved,
+.character-readiness-status-published {
+  background: color-mix(in srgb, var(--numeria-success) 18%, transparent);
+  color: var(--numeria-success);
+}
+
+.character-readiness-next-action {
+  margin-top: var(--numeria-space-4);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.character-readiness-next-action strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--numeria-text-primary);
+}
+
+.character-readiness-next-action p {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  line-height: 1.5;
+}
+
+/* Character Intelligence -- deterministic insight cards, PRD section
+ * 15.1's observation/reason/action shape. */
+.character-intelligence-list {
+  display: grid;
+  gap: var(--numeria-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.character-intelligence-item {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+}
+
+.character-intelligence-observation {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.character-intelligence-reason {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  line-height: 1.55;
+}
+
+/* Voice Identity tab. */
+.character-voice-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--numeria-space-3);
+  margin: 0 0 var(--numeria-space-4);
+}
+
+.character-voice-identity-field dt {
+  margin: 0 0 2px;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.character-voice-identity-field dd {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-weight: 700;
+}
+
+.character-voice-take-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+@media (max-width: 900px) {
+  .character-readiness-item {
+    flex-direction: column;
+  }
+}
