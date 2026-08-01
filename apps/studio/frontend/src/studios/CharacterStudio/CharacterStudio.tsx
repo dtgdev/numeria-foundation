@@ -18,6 +18,7 @@ import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmpty
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import CharacterUniverse from "./components/CharacterUniverse/CharacterUniverse";
 import UniverseHeroInspector from "./components/UniverseHeroInspector/UniverseHeroInspector";
+import FocusCosmosShell from "./components/FocusCosmosShell/FocusCosmosShell";
 import { scrollAndFocus } from "./characterNavigation";
 import {
   GALAXY_LABELS,
@@ -2113,6 +2114,45 @@ export default function CharacterStudio({
           </Card>
         )}
       </main>
+
+      {focusMode && (
+        // v2.2.0 -- "Living Mathematical Cosmos": Focus Mode now opens
+        // the true full-viewport portal overlay instead of the v2.1.1
+        // scoped in-place grid change (see FocusCosmosShell.tsx for
+        // why a portal). Its own selection is seeded from -- but never
+        // writes back to -- `selectedCharacter`, so exiting always
+        // restores exactly the docked view's prior state.
+        <FocusCosmosShell
+          characters={characters}
+          libraryProfiles={libraryProfiles}
+          libraryIndex={libraryIndex}
+          initialSelectedId={selectedCharacter?.id ?? null}
+          onExit={() => setFocusMode(false)}
+          onOpenHeroStudio={(characterId) => {
+            setFocusMode(false);
+            pendingScrollTarget.current = "hero";
+            setGalaxyHistory([]);
+            selectEntity(characterId);
+            setLibraryView("studio");
+          }}
+          onArtwork={(characterId) => {
+            setFocusMode(false);
+            setGalaxyHistory([]);
+            selectEntity(characterId);
+            setActiveTab("artwork");
+            pendingScrollTarget.current = "tab";
+            setLibraryView("studio");
+          }}
+          onRelationships={(characterId) => {
+            setFocusMode(false);
+            setGalaxyHistory([]);
+            selectEntity(characterId);
+            setActiveTab("relationships");
+            pendingScrollTarget.current = "tab";
+            setLibraryView("studio");
+          }}
+        />
+      )}
     </div>
   );
 }

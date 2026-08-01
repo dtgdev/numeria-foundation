@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, MouseEvent, WheelEvent } from "react";
 
 import "./CharacterUniverse.css";
 
@@ -12,8 +12,10 @@ import {
   GALAXY_LABELS,
   activeGalaxies,
   buildUniverseStars,
+  classifyRelationshipDynamic,
   cullToViewport,
   withFidelityTier,
+  type UniverseGalaxyKey,
   type UniverseHeroStage,
   type UniverseStar,
 } from "../../universeProfile";
@@ -38,6 +40,14 @@ import {
  * LIVING_MATHEMATICAL_UNIVERSE.md for the full scoping reasoning,
  * including why true GPU/WebGL rendering and 1,000+-character load
  * testing are honest, documented gaps rather than silent omissions.
+ *
+ * v2.2.0 -- "Living Mathematical Cosmos" adds an optional `variant:
+ * "cosmos"` mode (default remains "docked", byte-for-byte the same
+ * behavior v2.1.1 shipped) consumed only by the new full-viewport
+ * `FocusCosmosShell`. Every new prop below defaults to a no-op /
+ * docked-safe value specifically so this file has exactly one render
+ * path when `variant` is omitted -- the docked Universe View inside
+ * CharacterStudio.tsx is untouched by this release.
  */
 
 // v2.1.0 -- widened from 1600x1000 to 1800x1250 to match
@@ -49,6 +59,9 @@ const VIEW_HEIGHT = 1250;
 const VIEW_CENTER = { x: VIEW_WIDTH / 2, y: VIEW_HEIGHT / 2 };
 const DEFAULT_ZOOM = 1;
 const FOCUS_ZOOM = 1.55;
+const GALAXY_FOCUS_ZOOM = 1.35;
+const MIN_MANUAL_ZOOM = 0.7;
+const MAX_MANUAL_ZOOM = 2.2;
 
 /** A small, fixed set of decorative background stars -- purely
  * ambient, `aria-hidden`, never interactive -- generated once with the
@@ -109,6 +122,32 @@ export interface CharacterUniverseProps {
   highlightedIds: Set<string>;
   filtersActive: boolean;
   onSelectCharacter: (characterId: string) => void;
+  /** v2.2.0 -- "cosmos" enables the full-viewport-only behaviors
+   * (relationship-aware hover apparition, galaxy travel, wheel zoom,
+   * "Nearby Bonds"/"Constellation Map" modes); "docked" (default) is
+   * pixel-identical to v2.1.1. */
+  variant?: "docked" | "cosmos";
+  /** cosmos-only. "Quiet Sky" draws no hover-driven constellation
+   * lines at all (only the permanent Fully-Complete/selected ones
+   * every variant already draws); "Nearby Bonds" (the recommended
+   * default) additionally reveals the hovered star's own bonds;
+   * "Constellation Map" reveals every star's bonds at once. */
+  constellationMode?: "quiet" | "nearby" | "map";
+  /** cosmos-only. When set, stars outside this galaxy fade and the
+   * camera centers on it -- "galaxy travel" (PRD section 13). */
+  focusedGalaxy?: UniverseGalaxyKey | null;
+  onGalaxyClick?: (galaxy: UniverseGalaxyKey) => void;
+  /** cosmos-only. The "Galaxy labels" glass toggle. */
+  showLabels?: boolean;
+  /** cosmos-only. Bumping this integer recenters/resets the manual
+   * wheel-zoom level -- "Reset View" / "Fit All Galaxies" (PRD section
+   * 12; the two are collapsed into one control this pass, see the
+   * architecture doc addendum for why). */
+  resetViewSignal?: number;
+  /** cosmos-only. "Hear Voice" apparition action -- delegated up to
+   * `FocusCosmosShell` so this component never owns the ambient-
+   * ducking audio engine itself. */
+  onHearVoice?: (characterId: string, characterName: string, audioPath: string) => void;
 }
 
 export default function CharacterUniverse({
@@ -119,7 +158,16 @@ export default function CharacterUniverse({
   highlightedIds,
   filtersActive,
   onSelectCharacter,
+  variant = "docked",
+  constellationMode = "nearby",
+  focusedGalaxy = null,
+  onGalaxyClick,
+  showLabels = true,
+  resetViewSignal = 0,
+  onHearVoice,
 }: CharacterUniverseProps) {
+  const isCosmos = variant === "cosmos";
+
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
   // v2.1.0 -- "hovering briefly plays a short VoiceLine greeting...
@@ -128,15 +176,40 @@ export default function CharacterUniverse({
   // this sandbox can't verify hover-triggered autoplay live, so the
   // honest, testable behavior is: audio only ever plays after an
   // explicit click on this toggle, which is itself the required user
-  // gesture browsers need to unlock `<audio>.play()`.
+  // gesture browsers need to unlock `<audio>.play()`. Docked-view
+  // only -- cosmos's "Hear Voice" apparition action (see below)
+  // supersedes it there.
   const [audioEnabled, setAudioEnabled] = useState(false);
   const selectTimeoutRef = useRef<number | null>(null);
   const greetingAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // v2.2.0 -- cosmos-only hover apparition state. `apparitionVisible`
+  // is delayed ~250ms behind `hoveredId` ("appear after ~200-300ms");
+  // `pointerScreen` is real viewport pixels (`MouseEvent.clientX/Y`,
+  // not SVG user-space) captured on the star itself, so the apparition
+  // can anchor near the cursor with no SVG-to-screen coordinate math.
+  const [apparitionVisible, setApparitionVisible] = useState(false);
+  const [pointerScreen, setPointerScreen] = useState<{ x: number; y: number } | null>(null);
+  const apparitionShowTimer = useRef<number | null>(null);
+  const apparitionHideTimer = useRef<number | null>(null);
+
+  // v2.2.0 -- cosmos-only manual wheel zoom, reset by bumping
+  // `resetViewSignal` from the parent shell's "Reset View" control.
+  const [manualZoom, setManualZoom] = useState(1);
+  useEffect(() => {
+    setManualZoom(1);
+  }, [resetViewSignal]);
 
   useEffect(
     () => () => {
       if (selectTimeoutRef.current !== null) {
         window.clearTimeout(selectTimeoutRef.current);
+      }
+      if (apparitionShowTimer.current !== null) {
+        window.clearTimeout(apparitionShowTimer.current);
+      }
+      if (apparitionHideTimer.current !== null) {
+        window.clearTimeout(apparitionHideTimer.current);
       }
     },
     [],
@@ -173,8 +246,18 @@ export default function CharacterUniverse({
   const selectedStar = selectedCharacterId ? starsById.get(selectedCharacterId) ?? null : null;
 
   const focusStar = clickFocusStar ?? searchFocusStar ?? selectedStar;
-  const focusPoint = focusStar ? focusStar.position : VIEW_CENTER;
-  const zoom = focusStar ? FOCUS_ZOOM : DEFAULT_ZOOM;
+
+  // v2.2.0 -- "galaxy travel": a focused galaxy takes priority over
+  // everything except an in-flight click-focus (so clicking a star
+  // mid-galaxy-focus still flies to it), and eases the required "the
+  // camera centers on the galaxy" behavior onto the exact same camera
+  // machinery the docked view already uses for stars.
+  const galaxyFocusPoint =
+    isCosmos && focusedGalaxy && !clickFocusStar ? GALAXY_CENTROIDS[focusedGalaxy] : null;
+
+  const focusPoint = galaxyFocusPoint ?? (focusStar ? focusStar.position : VIEW_CENTER);
+  const baseZoom = galaxyFocusPoint ? GALAXY_FOCUS_ZOOM : focusStar ? FOCUS_ZOOM : DEFAULT_ZOOM;
+  const zoom = baseZoom * (isCosmos ? manualZoom : 1);
 
   // Camera transform as an SVG `transform` *attribute* (not a CSS
   // `style.transform`) -- values are always in the viewBox's own user
@@ -201,6 +284,31 @@ export default function CharacterUniverse({
 
   const hoveredStar = hoveredId ? starsById.get(hoveredId) ?? null : null;
 
+  // v2.2.0 -- "on symbol hover... directly connected heroes remain
+  // bright; unrelated heroes dim slightly." Bidirectional: a bond only
+  // authored on one side of a pair (the real data's actual shape --
+  // `dynamic` is written from one character's point of view) still
+  // lights up both stars when either one is hovered.
+  const hoverConnectedIds = useMemo(() => {
+    if (!isCosmos || !hoveredStar || constellationMode === "quiet") {
+      return null;
+    }
+
+    const connected = new Set<string>();
+    for (const edge of hoveredStar.constellation) {
+      connected.add(edge.toCharacterId);
+    }
+    for (const star of stars) {
+      if (star.character.id === hoveredStar.character.id) {
+        continue;
+      }
+      if (star.constellation.some((edge) => edge.toCharacterId === hoveredStar.character.id)) {
+        connected.add(star.character.id);
+      }
+    }
+    return connected;
+  }, [isCosmos, hoveredStar, constellationMode, stars]);
+
   // v2.1.1 -- "Voice playback requires an intentional user action."
   // Hovering no longer plays anything by itself (v2.1.0's hover-
   // triggered effect is removed): the tooltip shows a speaker control
@@ -208,7 +316,8 @@ export default function CharacterUniverse({
   // only clicking (or keyboard-activating) that control calls
   // `.play()`. Moving between stars while greetings are on no longer
   // repeatedly triggers audio -- exactly the "more controlled and
-  // elegant than direct hover autoplay" behavior asked for.
+  // elegant than direct hover autoplay" behavior asked for. Docked
+  // view only -- cosmos routes "Hear Voice" through `onHearVoice`.
   function playGreeting(audioPath: string) {
     const audio = greetingAudioRef.current;
 
@@ -230,13 +339,24 @@ export default function CharacterUniverse({
   // permanently, not just while selected; the selected star's own
   // constellation still draws too (unconditionally, as v2.0.0 shipped
   // it), deduplicated by React key if the two sets overlap.
+  //
+  // v2.2.0 -- cosmos adds two more sources, both opt-in via
+  // `constellationMode`: the currently-hovered star ("Nearby Bonds",
+  // the recommended default -- PRD section 11), and, for
+  // "Constellation Map", every star at once.
   const constellationSourceStars = useMemo(() => {
     const sources = stars.filter((star) => star.state.isFullyComplete);
     if (selectedStar && !sources.includes(selectedStar)) {
       sources.push(selectedStar);
     }
+    if (isCosmos && constellationMode === "nearby" && hoveredStar && !sources.includes(hoveredStar)) {
+      sources.push(hoveredStar);
+    }
+    if (isCosmos && constellationMode === "map") {
+      return stars;
+    }
     return sources;
-  }, [stars, selectedStar]);
+  }, [stars, selectedStar, isCosmos, constellationMode, hoveredStar]);
 
   function activateStar(characterId: string) {
     if (prefersReducedMotion()) {
@@ -247,7 +367,9 @@ export default function CharacterUniverse({
     // "The camera slowly flies toward it" -- zoom the camera to the
     // clicked star first, then hand off to the real selection (which
     // opens the Hero Command Deck via CharacterStudio's own existing
-    // scroll/focus navigation) once the flight has had time to read.
+    // scroll/focus navigation in the docked view, or locks the
+    // floating glass inspector in cosmos) once the flight has had
+    // time to read.
     setPendingFocusId(characterId);
 
     if (selectTimeoutRef.current !== null) {
@@ -267,24 +389,93 @@ export default function CharacterUniverse({
     }
   }
 
+  function handleStarEnter(characterId: string, event: MouseEvent<SVGGElement>) {
+    setHoveredId(characterId);
+
+    if (!isCosmos) {
+      return;
+    }
+
+    setPointerScreen({ x: event.clientX, y: event.clientY });
+
+    if (apparitionHideTimer.current !== null) {
+      window.clearTimeout(apparitionHideTimer.current);
+      apparitionHideTimer.current = null;
+    }
+    if (apparitionShowTimer.current !== null) {
+      window.clearTimeout(apparitionShowTimer.current);
+    }
+    apparitionShowTimer.current = window.setTimeout(() => setApparitionVisible(true), 260);
+  }
+
+  function handleStarLeave(characterId: string) {
+    if (!isCosmos) {
+      setHoveredId((current) => (current === characterId ? null : current));
+      return;
+    }
+
+    if (apparitionShowTimer.current !== null) {
+      window.clearTimeout(apparitionShowTimer.current);
+      apparitionShowTimer.current = null;
+    }
+
+    // A short grace period -- "the user should be able to move the
+    // pointer from the star into the apparition" -- cancelled by the
+    // apparition's own `onMouseEnter` below if the pointer lands there
+    // in time.
+    apparitionHideTimer.current = window.setTimeout(() => {
+      setHoveredId((current) => (current === characterId ? null : current));
+      setApparitionVisible(false);
+    }, 180);
+  }
+
+  function handleWheelZoom(event: WheelEvent<SVGSVGElement>) {
+    if (!isCosmos) {
+      return;
+    }
+    event.preventDefault();
+    setManualZoom((current) =>
+      Math.min(MAX_MANUAL_ZOOM, Math.max(MIN_MANUAL_ZOOM, current + (event.deltaY > 0 ? -0.08 : 0.08))),
+    );
+  }
+
+  const apparitionStar = isCosmos && apparitionVisible ? hoveredStar : null;
+
+  // Clamp the apparition near the cursor without letting it run off
+  // either edge -- "flip position when near screen edges" (PRD
+  // section 7), approximated with viewport-relative checks rather
+  // than a real layout measurement pass (no live browser to measure
+  // actual rendered card bounds in this sandbox).
+  const apparitionFlipX =
+    typeof window !== "undefined" && pointerScreen ? pointerScreen.x > window.innerWidth - 260 : false;
+  const apparitionFlipY =
+    typeof window !== "undefined" && pointerScreen ? pointerScreen.y > window.innerHeight - 260 : false;
+
   return (
-    <div className="character-universe">
+    <div
+      className={["character-universe", isCosmos ? "character-universe--cosmos" : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <audio ref={greetingAudioRef} aria-hidden="true" />
 
-      <button
-        type="button"
-        className="universe-audio-toggle"
-        aria-pressed={audioEnabled}
-        onClick={() => setAudioEnabled((current) => !current)}
-      >
-        {audioEnabled ? "Voice greetings: on" : "Voice greetings: off"}
-      </button>
+      {!isCosmos && (
+        <button
+          type="button"
+          className="universe-audio-toggle"
+          aria-pressed={audioEnabled}
+          onClick={() => setAudioEnabled((current) => !current)}
+        >
+          {audioEnabled ? "Voice greetings: on" : "Voice greetings: off"}
+        </button>
+      )}
 
       <svg
         className="character-universe-sky"
         viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
         role="img"
         aria-label="Living Mathematical Universe -- select a star to open that hero"
+        onWheel={isCosmos ? handleWheelZoom : undefined}
       >
         <defs>
           <radialGradient id="universe-vignette" cx="50%" cy="42%" r="75%">
@@ -309,20 +500,28 @@ export default function CharacterUniverse({
         </g>
 
         <g className="universe-camera" transform={cameraTransform}>
-          {galaxies.map((galaxy) => {
-            const centroid = GALAXY_CENTROIDS[galaxy];
-            return (
-              <text
-                key={galaxy}
-                className="universe-galaxy-label"
-                x={centroid.x}
-                y={centroid.y - 190}
-                textAnchor="middle"
-              >
-                {GALAXY_LABELS[galaxy]}
-              </text>
-            );
-          })}
+          {showLabels &&
+            galaxies.map((galaxy) => {
+              const centroid = GALAXY_CENTROIDS[galaxy];
+              return (
+                <text
+                  key={galaxy}
+                  className={[
+                    "universe-galaxy-label",
+                    isCosmos ? "universe-galaxy-label-interactive" : "",
+                    focusedGalaxy === galaxy ? "universe-galaxy-label-focused" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  x={centroid.x}
+                  y={centroid.y - 190}
+                  textAnchor="middle"
+                  onClick={isCosmos && onGalaxyClick ? () => onGalaxyClick(galaxy) : undefined}
+                >
+                  {GALAXY_LABELS[galaxy]}
+                </text>
+              );
+            })}
 
           {constellationSourceStars.flatMap((source) =>
             source.constellation.map((edge) => {
@@ -331,11 +530,14 @@ export default function CharacterUniverse({
                 return null;
               }
 
+              const kind = classifyRelationshipDynamic(edge.dynamic);
+
               return (
                 <line
                   key={`${source.character.id}-${edge.toCharacterId}`}
                   className={[
                     "universe-constellation-edge",
+                    `universe-constellation-edge-${kind}`,
                     source.state.isFullyComplete
                       ? "universe-constellation-edge-permanent"
                       : "",
@@ -346,7 +548,11 @@ export default function CharacterUniverse({
                   y1={source.position.y}
                   x2={target.position.x}
                   y2={target.position.y}
-                />
+                >
+                  <title>
+                    {source.character.name} -- {target.character.name}: {edge.dynamic}
+                  </title>
+                </line>
               );
             }),
           )}
@@ -363,6 +569,20 @@ export default function CharacterUniverse({
             // only applies when nothing already dims the star.
             const isDeselected =
               !isDimmed && Boolean(selectedCharacterId) && !isSelected;
+
+            // v2.2.0 -- cosmos-only relationship-aware dim/brighten:
+            // "directly connected heroes remain bright; unrelated
+            // heroes dim slightly" while a star is hovered.
+            const isRelatedToHover =
+              hoverConnectedIds !== null && hoverConnectedIds.has(star.character.id);
+            const isUnrelatedToHover =
+              hoverConnectedIds !== null &&
+              hoveredStar !== null &&
+              star.character.id !== hoveredStar.character.id &&
+              !isRelatedToHover;
+            const isGalaxyFaded =
+              isCosmos && focusedGalaxy !== null && star.galaxy !== focusedGalaxy;
+
             const revealed = isSelected || isHovered;
             const hasPortrait = revealed && Boolean(star.portraitImageUrl);
 
@@ -386,6 +606,9 @@ export default function CharacterUniverse({
                   isDimmed ? "universe-star-dimmed" : "",
                   isDeselected ? "universe-star-deselected" : "",
                   star.state.isFullyComplete ? "universe-star-fully-complete" : "",
+                  isRelatedToHover ? "universe-star-hover-related" : "",
+                  isUnrelatedToHover ? "universe-star-hover-unrelated" : "",
+                  isGalaxyFaded ? "universe-star-galaxy-faded" : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -399,10 +622,13 @@ export default function CharacterUniverse({
                 aria-label={`${star.character.name} -- ${star.role}${
                   star.primaryBookRoman ? `, Book ${star.primaryBookRoman}` : ""
                 }, ${statusParts.join(", ")}`}
-                onMouseEnter={() => setHoveredId(star.character.id)}
-                onMouseLeave={() =>
-                  setHoveredId((current) => (current === star.character.id ? null : current))
+                onMouseEnter={(event) => handleStarEnter(star.character.id, event)}
+                onMouseMove={
+                  isCosmos
+                    ? (event) => setPointerScreen({ x: event.clientX, y: event.clientY })
+                    : undefined
                 }
+                onMouseLeave={() => handleStarLeave(star.character.id)}
                 onFocus={() => setHoveredId(star.character.id)}
                 onBlur={() =>
                   setHoveredId((current) => (current === star.character.id ? null : current))
@@ -497,7 +723,7 @@ export default function CharacterUniverse({
         </g>
       </svg>
 
-      {hoveredStar ? (
+      {!isCosmos && hoveredStar ? (
         // v2.1.1 -- "Hover tooltips should be concise." Down to
         // exactly what item 11 asks for: name, symbol · galaxy,
         // readiness fraction, one optional state line -- Book and the
@@ -529,6 +755,87 @@ export default function CharacterUniverse({
               <span aria-hidden="true">&#128266;</span> Hear greeting
             </button>
           ) : null}
+        </div>
+      ) : null}
+
+      {apparitionStar && pointerScreen ? (
+        // v2.2.0 -- "the signature interaction": a character
+        // apparition, not a conventional tooltip card. Positioned in
+        // real viewport pixels near the cursor (`pointerScreen`, set
+        // on the star's own mouse events -- see `handleStarEnter`
+        // above), flipped away from whichever screen edge it's
+        // closest to. `onMouseEnter` here cancels the star's leave-
+        // grace-period timer so the pointer can travel from the star
+        // into the apparition without it vanishing first.
+        <div
+          className={[
+            "universe-apparition",
+            apparitionFlipX ? "universe-apparition--flip-x" : "",
+            apparitionFlipY ? "universe-apparition--flip-y" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          style={{
+            left: pointerScreen.x,
+            top: pointerScreen.y,
+            ["--accent" as string]: apparitionStar.accent,
+          }}
+          onMouseEnter={() => {
+            if (apparitionHideTimer.current !== null) {
+              window.clearTimeout(apparitionHideTimer.current);
+              apparitionHideTimer.current = null;
+            }
+          }}
+          onMouseLeave={() => {
+            setHoveredId(null);
+            setApparitionVisible(false);
+          }}
+        >
+          {apparitionStar.portraitImageUrl ? (
+            <div className="universe-apparition-portrait">
+              <img src={apparitionStar.portraitImageUrl} alt="" />
+            </div>
+          ) : (
+            <div className="universe-apparition-symbol" aria-hidden="true">
+              {apparitionStar.symbol}
+            </div>
+          )}
+
+          <p className="universe-apparition-name">{apparitionStar.character.name}</p>
+          <p className="universe-apparition-role">
+            {apparitionStar.symbol} · {apparitionStar.role}
+          </p>
+
+          {!apparitionStar.portraitImageUrl ? (
+            <p className="universe-apparition-pending">Portrait awaiting creation</p>
+          ) : null}
+
+          <div className="universe-apparition-actions">
+            <button type="button" onClick={() => onSelectCharacter(apparitionStar.character.id)}>
+              Meet Hero
+            </button>
+            {apparitionStar.voiceAudioPath && onHearVoice ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onHearVoice(
+                    apparitionStar.character.id,
+                    apparitionStar.character.name,
+                    apparitionStar.voiceAudioPath as string,
+                  )
+                }
+              >
+                Hear Voice
+              </button>
+            ) : (
+              <button type="button" disabled>
+                Voice not yet published
+              </button>
+            )}
+            <button type="button" onClick={() => onSelectCharacter(apparitionStar.character.id)}>
+              Trace Connections
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

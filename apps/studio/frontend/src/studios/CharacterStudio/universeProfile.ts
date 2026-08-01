@@ -381,6 +381,55 @@ export function computeStarState(profile: LibraryCardProfile): UniverseStarState
   };
 }
 
+// v2.2.0 -- "Living Mathematical Cosmos". The PRD asks for a typed
+// relationship-visual table (Mentor/Counterpart/Partner/Rival/etc.),
+// but the real Canon data has no governed categorical field for this
+// -- only the free-form authored `dynamic` prose already surfaced by
+// `getCharacterBonds()`/`getUniverseConstellationEdges()` above (see
+// the v2.2.0 architecture doc addendum for the full audit of
+// `knowledge/characters/*/entity.yaml`). `classifyRelationshipDynamic`
+// is an honest, documented heuristic *presentation-layer* classifier
+// over that real text -- it never invents a connection, it only picks
+// which of a handful of line treatments best matches words the
+// Canon's own authors already wrote. Order matters: first match wins.
+export type RelationshipKind =
+  | "mentor"
+  | "counterpart"
+  | "partner"
+  | "rival"
+  | "family"
+  | "dependsOn"
+  | "bond";
+
+export const RELATIONSHIP_KIND_LABELS: Record<RelationshipKind, string> = {
+  mentor: "Mentor",
+  counterpart: "Counterpart",
+  partner: "Partner",
+  rival: "Rival",
+  family: "Family / Origin",
+  dependsOn: "Builds On",
+  bond: "Bond",
+};
+
+const RELATIONSHIP_KEYWORDS: Array<[RelationshipKind, string[]]> = [
+  ["mentor", ["mentor", "taught", "trained", "guided"]],
+  ["rival", ["rival"]],
+  ["counterpart", ["counterpart", "opposite number", "two halves", "mirror"]],
+  ["family", ["family", "origin", "born from", "parent", "sibling"]],
+  ["dependsOn", ["depends on", "foundation", "builds on", "built upon", "rests on"]],
+  ["partner", ["partner", "closest working", "collaborat"]],
+];
+
+export function classifyRelationshipDynamic(dynamic: string): RelationshipKind {
+  const text = dynamic.toLowerCase();
+  for (const [kind, keywords] of RELATIONSHIP_KEYWORDS) {
+    if (keywords.some((keyword) => text.includes(keyword))) {
+      return kind;
+    }
+  }
+  return "bond";
+}
+
 export interface UniverseConstellationEdge {
   toCharacterId: string;
   dynamic: string;

@@ -1,0 +1,252 @@
+/* v2.2.0 -- "Living Mathematical Cosmos". Full-viewport portal overlay
+ * -- see FocusCosmosShell.tsx for why this is a portal rather than an
+ * inline render. Mirrors Dialog.tsx's `position: fixed; inset: 0;`
+ * precedent, just at a much higher z-index than any existing overlay
+ * in this app (StudioShell's own chrome, dialogs, toasts) needs to
+ * sit above. */
+
+.focus-cosmos {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #05060c;
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.985);
+  transition: opacity 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.focus-cosmos--entered {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.focus-cosmos--exiting {
+  opacity: 0;
+  transform: scale(1.015);
+}
+
+.focus-cosmos-stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* -- Floating glass controls -- "translucent glass treatment,
+ * disappear after inactivity." -- */
+.focus-cosmos-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  pointer-events: none;
+  transition: opacity 420ms ease;
+}
+
+.focus-cosmos-controls > * {
+  pointer-events: auto;
+}
+
+.focus-cosmos-controls--idle {
+  opacity: 0;
+}
+
+.focus-cosmos-controls--idle:hover,
+.focus-cosmos-controls--idle:focus-within {
+  opacity: 1;
+}
+
+.focus-cosmos-controls-left,
+.focus-cosmos-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.focus-cosmos-exit,
+.focus-cosmos-toggle,
+.focus-cosmos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 14, 28, 0.55);
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+  white-space: nowrap;
+}
+
+.focus-cosmos-exit:hover,
+.focus-cosmos-toggle:hover,
+.focus-cosmos-chip:hover,
+.focus-cosmos-exit:focus-visible,
+.focus-cosmos-toggle:focus-visible,
+.focus-cosmos-chip:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.focus-cosmos-toggle[aria-pressed="true"] {
+  background: rgba(125, 211, 252, 0.18);
+  border-color: rgba(125, 211, 252, 0.45);
+  color: #ffffff;
+}
+
+.focus-cosmos-mark {
+  padding: 8px 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.focus-cosmos-search,
+.focus-cosmos-select {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 14, 28, 0.55);
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.8rem;
+}
+
+.focus-cosmos-search {
+  width: 180px;
+}
+
+.focus-cosmos-search::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.focus-cosmos-help {
+  position: absolute;
+  top: 74px;
+  left: 24px;
+  z-index: 5;
+  max-width: 320px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 12, 24, 0.9);
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.focus-cosmos-help p {
+  margin: 0 0 10px;
+}
+
+.focus-cosmos-help button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+
+/* -- Voice caption: "captions for every VoiceLine." -- */
+.focus-cosmos-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  max-width: min(640px, 80vw);
+  padding: 10px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(6, 7, 16, 0.82);
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.85rem;
+  text-align: center;
+  line-height: 1.4;
+  z-index: 6;
+}
+
+.focus-cosmos-caption strong {
+  color: #ffffff;
+}
+
+/* -- Compact glass inspector: "not a large white content block."
+ * 320-380px wide, right side, max ~70vh, collapsible via scroll only
+ * when needed -- reusing UniverseHeroInspector unchanged (it already
+ * satisfies "no more than one major primary button" from v2.1.1). -- */
+.focus-cosmos-inspector {
+  position: absolute;
+  top: 50%;
+  right: 24px;
+  transform: translateY(-50%);
+  width: 340px;
+  max-height: 70vh;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 12, 24, 0.72);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.9);
+  z-index: 4;
+}
+
+.focus-cosmos-inspector .universe-hero-inspector {
+  height: auto;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .focus-cosmos-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .focus-cosmos-search {
+    width: 140px;
+  }
+
+  .focus-cosmos-inspector {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    top: auto;
+    bottom: 12px;
+    transform: none;
+    max-height: 46vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-cosmos {
+    transition: opacity 150ms ease;
+    transform: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .focus-cosmos-exit,
+  .focus-cosmos-toggle,
+  .focus-cosmos-chip,
+  .focus-cosmos-search,
+  .focus-cosmos-select,
+  .focus-cosmos-help,
+  .focus-cosmos-inspector,
+  .focus-cosmos-caption {
+    border-color: rgba(255, 255, 255, 0.55);
+    background: #000000;
+  }
+}

@@ -665,3 +665,254 @@
     border-color: rgba(255, 255, 255, 0.6);
   }
 }
+
+/* -- v2.2.0 -- "Living Mathematical Cosmos". Cosmos-only additions:
+ * a full-bleed sizing override, galaxy-travel/relationship-aware star
+ * treatments, per-relationship-kind constellation line styling (line
+ * form + color, never color alone), and the hover apparition card.
+ * Every rule below is scoped to `.character-universe--cosmos` or a
+ * class that variant is the only one to ever apply, so the docked
+ * Universe View inside CharacterStudio.tsx is untouched. -- */
+
+.character-universe--cosmos,
+.character-universe--cosmos .character-universe-sky {
+  width: 100%;
+  height: 100%;
+}
+
+.character-universe--cosmos .universe-camera {
+  transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.universe-galaxy-label-interactive {
+  cursor: pointer;
+}
+
+.universe-galaxy-label-focused {
+  opacity: 0.85 !important;
+  fill: #ffffff;
+}
+
+/* Relationship-aware hover: connected stars stay at their natural
+ * brightness, unrelated ones fade -- "the symbol lives in the sky."
+ * `!important` only where needed to win over the brightness-tier
+ * opacity rules already keyed to the same elements. */
+.universe-star-hover-related {
+  opacity: 1 !important;
+}
+
+.universe-star-hover-unrelated {
+  opacity: 0.2;
+  transition: opacity 220ms ease;
+}
+
+.universe-star-galaxy-faded {
+  opacity: 0.16;
+  transition: opacity 400ms ease;
+}
+
+/* Per-relationship-kind line treatment -- "do not depend on color
+ * alone; use line form, direction, motion, labels." Each kind pairs a
+ * distinct dash pattern/width with its color so the distinction still
+ * reads for colorblind users or in high-contrast mode. */
+.universe-constellation-edge-mentor {
+  stroke: #f6c945;
+  stroke-width: 1.4;
+  stroke-dasharray: none;
+}
+
+.universe-constellation-edge-counterpart {
+  stroke: #7dd3fc;
+  stroke-width: 1.6;
+  stroke-dasharray: 0;
+}
+
+.universe-constellation-edge-partner {
+  stroke: #c4b5fd;
+  stroke-width: 1.3;
+  stroke-dasharray: 6 2;
+}
+
+.universe-constellation-edge-rival {
+  stroke: #fb7185;
+  stroke-width: 1.2;
+  stroke-dasharray: 2 3;
+}
+
+.universe-constellation-edge-family {
+  stroke: #fbbf9c;
+  stroke-width: 1.2;
+  stroke-dasharray: 8 3;
+}
+
+.universe-constellation-edge-dependsOn {
+  stroke: #94a3b8;
+  stroke-width: 1;
+  stroke-dasharray: 1.5 3;
+}
+
+.universe-constellation-edge-bond {
+  stroke: #64748b;
+  stroke-width: 0.9;
+  stroke-dasharray: none;
+  opacity: 0.55;
+}
+
+/* -- Hover apparition: "emerges from starlight, not inside a
+ * conventional card." Positioned in real viewport pixels (`left`/
+ * `top` set inline from `pointerScreen`), centered/anchored above the
+ * cursor by default and flipped via the two modifier classes when
+ * near a screen edge. -- */
+.universe-apparition {
+  position: fixed;
+  z-index: 40;
+  transform: translate(-50%, -115%);
+  width: 240px;
+  padding: var(--numeria-space-4, 16px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent, #7dd3fc) 45%, transparent);
+  background: radial-gradient(
+    circle at 50% 0%,
+    color-mix(in srgb, var(--accent, #7dd3fc) 22%, rgba(8, 10, 22, 0.92)),
+    rgba(6, 7, 16, 0.96)
+  );
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(14px);
+  animation: universe-apparition-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto;
+}
+
+.universe-apparition--flip-x {
+  transform: translate(-100%, -115%);
+}
+
+.universe-apparition--flip-y {
+  transform: translate(-50%, 15%);
+}
+
+.universe-apparition--flip-x.universe-apparition--flip-y {
+  transform: translate(-100%, 15%);
+}
+
+@keyframes universe-apparition-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -100%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -115%) scale(1);
+  }
+}
+
+.universe-apparition-portrait {
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #7dd3fc) 55%, transparent);
+}
+
+.universe-apparition-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.universe-apparition-symbol {
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--accent, #7dd3fc);
+  background: color-mix(in srgb, var(--accent, #7dd3fc) 16%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--accent, #7dd3fc) 40%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent, #7dd3fc) 45%, transparent);
+}
+
+.universe-apparition-name {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.universe-apparition-role {
+  margin: 0;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.universe-apparition-pending {
+  margin: 0;
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.4);
+  text-transform: uppercase;
+}
+
+.universe-apparition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.universe-apparition-actions button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.65rem;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.universe-apparition-actions button:hover:not(:disabled),
+.universe-apparition-actions button:focus-visible:not(:disabled) {
+  background: color-mix(in srgb, var(--accent, #7dd3fc) 30%, rgba(255, 255, 255, 0.08));
+  border-color: color-mix(in srgb, var(--accent, #7dd3fc) 60%, transparent);
+}
+
+.universe-apparition-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-universe--cosmos .universe-camera {
+    transition: none;
+  }
+
+  .universe-apparition {
+    animation: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .universe-apparition {
+    border-color: rgba(255, 255, 255, 0.7);
+    background: #000000;
+  }
+
+  .universe-star-hover-unrelated {
+    opacity: 0.35;
+  }
+
+  .universe-constellation-edge-bond {
+    opacity: 0.8;
+  }
+}

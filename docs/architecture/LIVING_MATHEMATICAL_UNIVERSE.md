@@ -488,3 +488,184 @@ carried since v2.0.0.
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.tsx` (new)
 - `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.css` (new)
+
+## v2.2.0 -- "Living Mathematical Cosmos"
+
+The user's own words framed the problem precisely: "the current Focus
+Universe still behaves like a large dashboard panel... the selected
+Infinity character expands into a huge white sheet that covers nearly
+half the cosmos." The PRD that followed was an 18-section, 20-
+acceptance-criterion vision doc. This release is the Core Release
+subset actually shippable in one pass, scoped honestly below.
+
+### What shipped
+
+**A true full-viewport Focus Cosmos.** `FocusCosmosShell` (new) is a
+`position: fixed; inset: 0;` overlay at `z-index: 2000` -- high enough
+to sit above every existing overlay in this app -- rendered via
+`createPortal(..., document.body)` so it becomes a sibling of `#root`
+rather than a descendant of `StudioShell`'s own DOM tree. That's the
+whole trick for hiding the Studio nav/header/selectors without
+touching `StudioShell.tsx` at all (declined last release for exactly
+this reason -- unclear cross-Studio blast radius): `#root` gets
+`inert` + `aria-hidden="true"` for as long as the overlay is mounted,
+and because the overlay is a portal (not inline), marking `#root`
+inert doesn't also disable the overlay itself. `document.body.style
+.overflow` is locked the same way `Dialog.tsx` already does for its
+own smaller-scope overlay -- this is that exact precedent, generalized
+to cover the entire screen. Entering/exiting fades and scales the
+whole overlay (`opacity`/`transform`, 760ms, 150ms under
+`prefers-reduced-motion`) rather than jumping.
+
+A `react-dom` typing gap: `@types/react-dom@19.2.3`'s package.json
+`exports` map declares a `types` condition for `"."` but the real
+runtime `react-dom` package has no matching `types`/`typings` field,
+which this repo's `moduleResolution: "bundler"` fails to resolve
+(`TS2307: Cannot find module 'react-dom'`) even though Vite resolves
+the real package fine at dev/build time. Rather than downgrade
+`moduleResolution` project-wide, `src/types/react-dom-shim.d.ts` (new)
+declares just the one function used here (`createPortal`) as an
+ambient module -- narrow, documented, and it's the only thing that
+type-checking actually needed.
+
+**Ambient cosmic music, synthesized, not licensed.** No real music
+asset (or generation/licensing pipeline) exists anywhere in this
+Foundation, unlike VoiceLine's fully governed Canon pipeline.
+`cosmosAudio.ts` (new)'s `CosmosAmbientEngine` synthesizes a quiet,
+slow, detuned five-voice sine pad through a lowpass filter with a
+slow-sweeping cutoff via the Web Audio API -- no audio file at all.
+One shared engine instance per Focus Cosmos session (PRD section 17's
+"retain one shared ambient player"). The three-state "Cosmos Sound"
+control (muted / ambient / ambient + voices) is implemented and
+persisted to `localStorage`, muted by default on first use; since this
+release only supports explicit-click voice playback (no autoplay-on-
+hover), "ambient" and "ambient + voices" currently behave identically
+for voice -- the distinction is real groundwork for a future hover-
+autoplay feature, not yet meaningfully different, and that's stated
+here rather than left to be discovered.
+
+**Relationship-aware hover apparition.** `CharacterUniverse.tsx` grew
+a `variant: "docked" | "cosmos"` prop (default `"docked"`, verified
+byte-identical behavior to v2.1.1 when omitted) rather than becoming a
+second component -- the cosmos-only behaviors are additive branches
+gated on `variant === "cosmos"`, never touching the docked Universe
+View's own render path. In cosmos mode: hovering a star computes its
+bidirectional connected-character set from the real `getCharacterBonds
+()`-backed `UniverseStar.constellation` data (already existed since
+v2.0.0, just never driven by hover before this release) and dims
+everything else; a character apparition -- portrait-or-symbol, name,
+`{symbol} · {role}`, "Meet Hero" / "Hear Voice" / "Trace Connections"
+-- appears near the cursor (`MouseEvent.clientX/Y`, real viewport
+pixels, no SVG-to-screen math needed) after a 260ms delay, with a
+short grace-period timer so the pointer can travel from the star into
+the apparition without it vanishing. Relationship line type
+(mentor/counterpart/partner/rival/family/dependsOn/bond) comes from
+`classifyRelationshipDynamic()` (new, in `universeProfile.ts`) -- a
+documented keyword heuristic over the real authored `dynamic` prose
+already surfaced by `getCharacterBonds()`, since no governed
+categorical relationship-type field exists anywhere in the real Canon
+data (verified by grepping every `knowledge/characters/*/entity.yaml`
+`relationships:` block). Every connection drawn is a real authored
+bond; only its *label* is a heuristic guess at which of a handful of
+line treatments fits the prose best.
+
+**Click-to-lock, compact glass inspector, galaxy travel.**
+`FocusCosmosShell` keeps its own `cosmosSelectedId` state, seeded from
+-- but never written back to -- the docked view's `selectedCharacter`,
+so exiting the cosmos always restores exactly the prior docked state
+regardless of what was explored inside it. Selecting a star (click, or
+"Meet Hero"/"Trace Connections" in the apparition -- both wired to the
+same handler this pass, see Declines below) shows the existing
+`UniverseHeroInspector` (unchanged from v2.1.1) inside a new `.focus-
+cosmos-inspector` floating glass panel: 340px, max 70vh, right side,
+translucent, over the cosmos rather than replacing it -- the literal
+fix for "the huge white sheet." Galaxy labels are clickable in cosmos
+mode (`onGalaxyClick`), fading unrelated galaxies and re-centering the
+camera on the clicked one's centroid via the same fly-to camera
+transform the docked view already uses for star selection; a "Return
+to Entire Cosmos" chip appears in the toolbar while a galaxy is
+focused. Escape clears the deepest open thing first (selection, then
+a focused galaxy) before finally exiting the cosmos, matching the PRD
+exactly.
+
+**Camera.** Wheel/trackpad zoom (clamped 0.7x-2.2x) and a "Reset View"
+control are implemented; see Declines below for what camera
+functionality this pass does not attempt.
+
+### Declined, with reasons
+
+- **True continuous drag-pan and a dedicated double-click-to-focus
+  gesture.** The existing camera is a two-state fly-to-a-point
+  machine (search focus / click focus / selection focus), not a free
+  camera; adding full drag-pan physics is a much larger, separate
+  interaction-design problem. Wheel zoom plus the existing click-to-
+  fly cover the PRD's spirit at a fraction of the risk. A distinct
+  double-click gesture is likewise declined -- single click already
+  flies the camera and locks the constellation, which is what "focus
+  a star" needs.
+- **Dedicated keyboard zoom (+/- keys).** Wheel zoom plus "Reset View"
+  are implemented; discrete keyboard zoom steps were cut to keep the
+  camera state machine (now living entirely inside `CharacterUniverse`
+  as `manualZoom`, reset via a signal prop) from needing to be lifted
+  into `FocusCosmosShell` just for this.
+- **A true measured "flip near screen edges" for the apparition.**
+  Implemented as a `pointerScreen`-vs-`window.innerWidth/innerHeight`
+  threshold check, not a real layout measurement pass (no live browser
+  to measure actual rendered card bounds in this sandbox) -- an
+  approximation, not the precise edge-avoidance the PRD describes.
+- **"Meet Hero" vs. "Trace Connections" as behaviorally distinct
+  actions.** Both call the same `onSelectCharacter` handler. In this
+  implementation selecting a star already does everything both PRD
+  actions ask for (locks the constellation, shows the compact
+  inspector) -- a real behavioral split would need a "locked but
+  inspector-collapsed" third state this pass doesn't introduce.
+- **Learning Path constellation mode.** Requires real curriculum-
+  sequencing data wired to character/concept relationships, which
+  doesn't exist yet; the mode selector offers Quiet Sky / Nearby Bonds
+  / Constellation Map only.
+- **The star pulsing during "Hear Voice" playback.** The other four
+  steps of PRD section 15's choreography (ambient duck, voice plays,
+  caption appears, ambient restores) are wired end to end;
+  `CharacterUniverse` doesn't expose a per-star imperative pulse hook
+  to a caller outside itself this pass.
+- **Richer synthesized timbres** (distant choir texture, restrained
+  bell/glass tones, an arpeggiated mathematical motif). The Web Audio
+  engine ships a sine pad plus a slow filter sweep -- the honest
+  ceiling of procedural synthesis without a real synthesizer engine or
+  sample library, not a substitute for licensed/generated audio.
+- **High-contrast mode beyond what v2.1.0/v2.1.1 already built.** The
+  existing `prefers-contrast: more` rules are extended to the new
+  cosmos-only elements (apparition, glass controls, relationship
+  lines) but no new high-contrast infrastructure was designed this
+  pass.
+- **Live browser verification.** Still no browser in this sandbox --
+  the cinematic transition timing, the apparition's screen-edge
+  flipping, and the ambient audio's actual perceived loudness are all
+  judged from code review, not observed.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0) after every pass, including
+resolving one real `react-dom` module-typing gap via a narrow ambient
+shim (see above). CSS brace-balance confirmed on both touched/added
+stylesheets: `CharacterUniverse.css` 158/158, `FocusCosmosShell.css`
+31/31. `git status` confirmed exactly four modified files
+(`CharacterStudio.tsx`, `CharacterUniverse.css`, `CharacterUniverse
+.tsx`, `universeProfile.ts`) plus three new paths (`components/
+FocusCosmosShell/`, `cosmosAudio.ts`, `src/types/`) staged for this
+release -- none of the pre-existing unrelated `knowledge/`/
+`relationships/` proof-of-concept leftovers were staged. Confirmed by
+direct grep of `knowledge/characters/*/entity.yaml` that
+`classifyRelationshipDynamic()`'s keyword table classifies real
+authored `dynamic` text, not fabricated relationship data.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx` (new)
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.css` (new)
+- `apps/studio/frontend/src/studios/CharacterStudio/cosmosAudio.ts` (new)
+- `apps/studio/frontend/src/types/react-dom-shim.d.ts` (new)

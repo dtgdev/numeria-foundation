@@ -1,0 +1,427 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import "./FocusCosmosShell.css";
+
+import type { CanonEntity } from "../../../../api";
+
+import { prefersReducedMotion } from "../../characterNavigation";
+import {
+  resolvePrimaryVoiceLine,
+  type LibraryCardProfile,
+  type LibraryEntityIndex,
+} from "../../characterProfile";
+import { GALAXY_LABELS, type UniverseGalaxyKey } from "../../universeProfile";
+import { CosmosAmbientEngine } from "../../cosmosAudio";
+import CharacterUniverse from "../CharacterUniverse/CharacterUniverse";
+import UniverseHeroInspector from "../UniverseHeroInspector/UniverseHeroInspector";
+
+type CosmosMusicState = "muted" | "ambient" | "ambientPlusVoices";
+
+const MUSIC_STATE_LABELS: Record<CosmosMusicState, string> = {
+  muted: "Cosmos Sound: Muted",
+  ambient: "Cosmos Sound: Ambient",
+  ambientPlusVoices: "Cosmos Sound: Ambient + Voices",
+};
+
+const MUSIC_STATE_STORAGE_KEY = "numeria.cosmos.musicState";
+const AMBIENT_VOLUME = 0.35;
+const CONTROLS_IDLE_MS = 4200;
+
+function nextMusicState(current: CosmosMusicState): CosmosMusicState {
+  if (current === "muted") return "ambient";
+  if (current === "ambient") return "ambientPlusVoices";
+  return "muted";
+}
+
+interface FocusCosmosShellProps {
+  characters: CanonEntity[];
+  libraryProfiles: Map<string, LibraryCardProfile>;
+  libraryIndex: LibraryEntityIndex;
+  /** The docked Universe View's currently-selected hero at the moment
+   * Focus Cosmos was entered -- seeds the cosmos's own independent
+   * selection so entering feels continuous, but every change made
+   * inside the cosmos stays local to this session. "Exiting reverses
+   * the transition and restores prior selected hero + viewport state"
+   * (PRD section 2) -- restoring means *not* carrying cosmos-local
+   * changes back out, which this component's isolated `cosmosSelectedId`
+   * state guarantees by construction (it's simply discarded on
+   * unmount). */
+  initialSelectedId: string | null;
+  onExit: () => void;
+  onOpenHeroStudio: (characterId: string) => void;
+  onArtwork: (characterId: string) => void;
+  onRelationships: (characterId: string) => void;
+}
+
+/**
+ * v2.2.0 -- "Living Mathematical Cosmos". The true full-viewport Focus
+ * Universe the PRD asks for: a `position: fixed` overlay portaled to
+ * `document.body` (not rendered inline inside `CharacterStudio`'s own
+ * subtree -- see the architecture doc addendum for why: an inline
+ * overlay can't have the StudioShell chrome around it marked `inert`
+ * without also disabling itself, since it would be a descendant of
+ * the very elements it needs to hide). `#root` gets `inert` +
+ * `aria-hidden` for as long as this is mounted, exactly mirroring
+ * `Dialog.tsx`'s existing `position: fixed` + body-scroll-lock
+ * pattern, just promoted to a real portal.
+ *
+ * Everything cosmos-specific -- ambient music, hover apparitions,
+ * relationship-aware dim/brighten, galaxy travel, wheel zoom, the
+ * compact glass inspector -- either lives here or in
+ * `CharacterUniverse`'s `variant="cosmos"` branch (see that file).
+ * The docked Universe View inside `CharacterStudio.tsx` never renders
+ * this component at all except when Focus Mode is entered.
+ */
+export default function FocusCosmosShell({
+  characters,
+  libraryProfiles,
+  libraryIndex,
+  initialSelectedId,
+  onExit,
+  onOpenHeroStudio,
+  onArtwork,
+  onRelationships,
+}: FocusCosmosShellProps) {
+  const [phase, setPhase] = useState<"entering" | "entered" | "exiting">("entering");
+  const [cosmosSelectedId, setCosmosSelectedId] = useState<string | null>(initialSelectedId);
+  const [constellationMode, setConstellationMode] = useState<"quiet" | "nearby" | "map">("nearby");
+  const [focusedGalaxy, setFocusedGalaxy] = useState<UniverseGalaxyKey | null>(null);
+  const [labelsVisible, setLabelsVisible] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [resetViewSignal, setResetViewSignal] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [voiceCaption, setVoiceCaption] = useState<{ name: string; text: string } | null>(null);
+
+  const [musicState, setMusicState] = useState<CosmosMusicState>(() => {
+    if (typeof window === "undefined") {
+      return "muted";
+    }
+    const stored = window.localStorage.getItem(MUSIC_STATE_STORAGE_KEY);
+    return stored === "ambient" || stored === "ambientPlusVoices" || stored === "muted"
+      ? stored
+      : "muted";
+  });
+
+  const ambientRef = useRef<CosmosAmbientEngine | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const idleTimer = useRef<number | null>(null);
+
+  const transitionMs = prefersReducedMotion() ? 150 : 760;
+
+  // -- Cinematic entrance: mount at opacity/scale 0, flip to
+  // "entered" one frame later so the CSS transition actually runs
+  // rather than snapping straight to the end state. --
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setPhase("entered"));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // -- "Hide the entire StudioShell": mark #root inert + aria-hidden
+  // for as long as this overlay is mounted, and lock body scroll --
+  // the same two things `Dialog.tsx` already does for its own
+  // (non-portaled, smaller-scope) overlay. --
+  useEffect(() => {
+    const root = document.getElementById("root") as (HTMLElement & { inert?: boolean }) | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (root) {
+      root.setAttribute("aria-hidden", "true");
+      root.inert = true;
+    }
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (root) {
+        root.removeAttribute("aria-hidden");
+        root.inert = false;
+      }
+    };
+  }, []);
+
+  // -- Ambient music: one shared engine for the whole session,
+  // started only if the remembered preference isn't "muted" --
+  // "starts only after explicit entry into Focus Universe... default
+  // first-time state may be muted until user enables." --
+  useEffect(() => {
+    const engine = new CosmosAmbientEngine();
+    ambientRef.current = engine;
+    if (musicState !== "muted") {
+      engine.start(AMBIENT_VOLUME);
+    }
+    return () => {
+      engine.stop();
+    };
+    // Intentionally run once -- `musicState` changes are handled by
+    // the effect below via the already-created engine instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem(MUSIC_STATE_STORAGE_KEY, musicState);
+    const engine = ambientRef.current;
+    if (!engine) {
+      return;
+    }
+    if (musicState === "muted") {
+      engine.setVolume(0);
+    } else if (engine.isRunning) {
+      engine.setVolume(AMBIENT_VOLUME);
+    } else {
+      engine.start(AMBIENT_VOLUME);
+    }
+  }, [musicState]);
+
+  // -- Escape: "clears selection or exits Focus Universe" -- clears
+  // the deepest open thing first (selection, then a focused galaxy),
+  // only exiting once there's nothing left to back out of. --
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") {
+        return;
+      }
+      if (cosmosSelectedId) {
+        setCosmosSelectedId(null);
+        return;
+      }
+      if (focusedGalaxy) {
+        setFocusedGalaxy(null);
+        return;
+      }
+      requestExit();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cosmosSelectedId, focusedGalaxy]);
+
+  function requestExit() {
+    if (prefersReducedMotion()) {
+      onExit();
+      return;
+    }
+    setPhase("exiting");
+    window.setTimeout(onExit, transitionMs);
+  }
+
+  function registerActivity() {
+    setControlsVisible(true);
+    if (idleTimer.current !== null) {
+      window.clearTimeout(idleTimer.current);
+    }
+    idleTimer.current = window.setTimeout(() => setControlsVisible(false), CONTROLS_IDLE_MS);
+  }
+
+  useEffect(() => {
+    registerActivity();
+    return () => {
+      if (idleTimer.current !== null) {
+        window.clearTimeout(idleTimer.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleGalaxyClick(galaxy: UniverseGalaxyKey) {
+    setFocusedGalaxy((current) => (current === galaxy ? null : galaxy));
+  }
+
+  // -- "Hear Voice": duck ambient, play the character's real
+  // approved primary VoiceLine, surface its authored `script` as a
+  // caption, restore ambient on end -- the full 5-step choreography
+  // PRD section 15 asks for, minus the "star gently pulses" step
+  // (declined -- CharacterUniverse doesn't expose a per-star pulse
+  // hook to a caller outside itself this pass; the caption + duck are
+  // the honest subset actually wired end to end). --
+  function handleHearVoice(characterId: string, characterName: string, audioPath: string) {
+    const audio = voiceAudioRef.current;
+    if (!audio) {
+      return;
+    }
+
+    ambientRef.current?.duck();
+
+    const lines = libraryIndex.voiceLinesByCharacterId.get(characterId) ?? [];
+    const primary = resolvePrimaryVoiceLine(lines);
+    const captionText =
+      primary?.script || primary?.fallbackText || `${characterName}'s voice line.`;
+
+    setVoiceCaption({ name: characterName, text: captionText });
+    audio.src = audioPath;
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      setVoiceCaption(null);
+      ambientRef.current?.restore();
+    });
+  }
+
+  function handleVoiceEnded() {
+    setVoiceCaption(null);
+    ambientRef.current?.restore();
+  }
+
+  const highlightedIds = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) {
+      return new Set<string>();
+    }
+    return new Set(
+      characters
+        .filter((character) => character.name.toLowerCase().includes(query))
+        .map((character) => character.id),
+    );
+  }, [characters, searchQuery]);
+
+  const filtersActive = searchQuery.trim().length > 0;
+
+  const selectedCharacter = cosmosSelectedId
+    ? characters.find((character) => character.id === cosmosSelectedId) ?? null
+    : null;
+  const selectedProfile = cosmosSelectedId ? libraryProfiles.get(cosmosSelectedId) ?? null : null;
+
+  return createPortal(
+    <div
+      className={["focus-cosmos", `focus-cosmos--${phase}`].join(" ")}
+      onMouseMove={registerActivity}
+      onKeyDown={registerActivity}
+    >
+      <div className="focus-cosmos-stage">
+        <CharacterUniverse
+          characters={characters}
+          libraryProfiles={libraryProfiles}
+          libraryIndex={libraryIndex}
+          selectedCharacterId={cosmosSelectedId}
+          highlightedIds={highlightedIds}
+          filtersActive={filtersActive}
+          onSelectCharacter={setCosmosSelectedId}
+          variant="cosmos"
+          constellationMode={constellationMode}
+          focusedGalaxy={focusedGalaxy}
+          onGalaxyClick={handleGalaxyClick}
+          showLabels={labelsVisible}
+          resetViewSignal={resetViewSignal}
+          onHearVoice={handleHearVoice}
+        />
+      </div>
+
+      <audio ref={voiceAudioRef} aria-hidden="true" onEnded={handleVoiceEnded} />
+
+      <div
+        className={["focus-cosmos-controls", controlsVisible ? "" : "focus-cosmos-controls--idle"]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <div className="focus-cosmos-controls-left">
+          <button type="button" className="focus-cosmos-exit" onClick={requestExit}>
+            <span aria-hidden="true">&larr;</span> Exit Cosmos
+          </button>
+          <span className="focus-cosmos-mark" aria-hidden="true">
+            Numeria
+          </span>
+          {focusedGalaxy ? (
+            <button
+              type="button"
+              className="focus-cosmos-chip"
+              onClick={() => setFocusedGalaxy(null)}
+            >
+              {GALAXY_LABELS[focusedGalaxy]} -- Return to Entire Cosmos
+            </button>
+          ) : null}
+        </div>
+
+        <div className="focus-cosmos-controls-right">
+          <input
+            type="search"
+            className="focus-cosmos-search"
+            placeholder="Search the cosmos..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            aria-label="Search heroes"
+          />
+
+          <select
+            className="focus-cosmos-select"
+            value={constellationMode}
+            onChange={(event) =>
+              setConstellationMode(event.target.value as "quiet" | "nearby" | "map")
+            }
+            aria-label="Constellation mode"
+          >
+            <option value="quiet">Quiet Sky</option>
+            <option value="nearby">Nearby Bonds</option>
+            <option value="map">Constellation Map</option>
+          </select>
+
+          <button
+            type="button"
+            className="focus-cosmos-toggle"
+            aria-pressed={labelsVisible}
+            onClick={() => setLabelsVisible((current) => !current)}
+          >
+            Galaxy Labels
+          </button>
+
+          <button
+            type="button"
+            className="focus-cosmos-toggle"
+            onClick={() => setResetViewSignal((current) => current + 1)}
+          >
+            Reset View
+          </button>
+
+          <button
+            type="button"
+            className="focus-cosmos-toggle"
+            aria-pressed={musicState !== "muted"}
+            onClick={() => setMusicState((current) => nextMusicState(current))}
+          >
+            <span aria-hidden="true">&#9834;</span> {MUSIC_STATE_LABELS[musicState]}
+          </button>
+
+          <button
+            type="button"
+            className="focus-cosmos-toggle"
+            aria-pressed={helpOpen}
+            aria-label="Cosmos controls help"
+            onClick={() => setHelpOpen((current) => !current)}
+          >
+            ?
+          </button>
+        </div>
+      </div>
+
+      {helpOpen ? (
+        <div className="focus-cosmos-help" role="dialog" aria-label="Cosmos controls help">
+          <p>
+            Hover a star to meet its hero. Click a star to lock its constellation in place.
+            Scroll to zoom. Click a galaxy name to travel there. Escape clears the current
+            selection, then exits the cosmos.
+          </p>
+          <button type="button" onClick={() => setHelpOpen(false)}>
+            Close
+          </button>
+        </div>
+      ) : null}
+
+      {voiceCaption ? (
+        <div className="focus-cosmos-caption" role="status">
+          <strong>{voiceCaption.name}:</strong> {voiceCaption.text}
+        </div>
+      ) : null}
+
+      {selectedCharacter ? (
+        <div className="focus-cosmos-inspector">
+          <UniverseHeroInspector
+            character={selectedCharacter}
+            profile={selectedProfile}
+            onOpenStudio={() => onOpenHeroStudio(selectedCharacter.id)}
+            onArtwork={() => onArtwork(selectedCharacter.id)}
+            onRelationships={() => onRelationships(selectedCharacter.id)}
+            onMore={() => onOpenHeroStudio(selectedCharacter.id)}
+          />
+        </div>
+      ) : null}
+    </div>,
+    document.body,
+  );
+}
