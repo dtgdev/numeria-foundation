@@ -1,0 +1,113 @@
+/* v1.28.0 -- "Artwork Take Studio". Layout: Left = Artwork Preview,
+ * Right = Metadata, Bottom = Actions (toolbar lives in the Card's own
+ * header action slot instead of a separate bottom bar -- consistent
+ * with every other Card in this Studio). Stacks to a single column
+ * below the same breakpoint `character-artwork-list` and other
+ * Character Studio grids already use. */
+
+.artwork-take-studio-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  align-items: center;
+}
+
+.artwork-take-studio-file-input {
+  display: none;
+}
+
+.artwork-take-studio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: var(--numeria-space-5);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .artwork-take-studio-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.artwork-take-studio-preview {
+  display: grid;
+  gap: var(--numeria-space-3);
+  /* PRD -- "minimum 600px" for the Artwork Preview. */
+  min-height: 600px;
+}
+
+.artwork-take-studio-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-8) var(--numeria-space-6);
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+  min-height: 600px;
+  text-align: center;
+}
+
+.artwork-take-studio-empty-title {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.artwork-take-studio-empty-subtitle {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.artwork-take-studio-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  justify-content: center;
+}
+
+.artwork-take-studio-empty-caption {
+  margin: var(--numeria-space-2) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-style: italic;
+}
+
+.artwork-take-studio-metadata h4 {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.artwork-take-studio-metadata-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--numeria-space-2) var(--numeria-space-3);
+  margin: 0;
+}
+
+.artwork-take-studio-metadata-list dt {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding-top: 2px;
+}
+
+.artwork-take-studio-metadata-list dd {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.artwork-take-studio-rename-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}

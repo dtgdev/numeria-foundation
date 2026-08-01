@@ -30,6 +30,7 @@ from app.models.artwork_authoring import (
     SceneIllustrationOption,
     TakeActionResponse,
     UpdateArtworkRequest,
+    UploadTakeResponse,
 )
 from app.services.artwork_authoring_service import (
     ArtworkNotFoundError,
@@ -229,6 +230,40 @@ async def attach_asset(
         content = await file.read()
         return artwork_authoring_service.attach_asset(
             artwork_id, file.filename or "asset", content
+        )
+    except ArtworkNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/artwork/{artwork_id}/takes/upload",
+    response_model=UploadTakeResponse,
+)
+async def upload_artwork_take(
+    artwork_id: str,
+    file: UploadFile = File(...),
+    current_user: UserSummary | None = Depends(get_current_user_optional),
+) -> UploadTakeResponse:
+    """v1.28.0 -- "Artwork Take Studio", Upload Artwork. The take-level
+    sibling of `attach_asset` above -- that endpoint writes a file
+    straight to the Artwork record's `image_path`, live immediately,
+    with no review step; this one creates a real Draft `ArtworkTake`
+    that has to earn Approve and Publish like a generated take does,
+    via `artwork_pipeline.create_upload_take()`."""
+
+    try:
+        content = await file.read()
+        return artwork_authoring_service.upload_take(
+            artwork_id,
+            file.filename or "upload.png",
+            content,
+            current_user.id if current_user is not None else None,
         )
     except ArtworkNotFoundError as exc:
         raise HTTPException(

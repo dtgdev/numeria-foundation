@@ -442,6 +442,35 @@
   line-height: 1.6;
 }
 
+/* v1.28.0 -- "Artwork Take Studio". Selecting a Gallery card now opens
+   the Artwork Take Studio -- the card is a real <button> so it earns
+   keyboard focus/activation for free, matching CharacterLibraryCard's
+   own convention (v1.27.1's own "native <button>, zero extra code"
+   note). */
+.character-artwork-list-clickable li {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.character-artwork-card-button {
+  display: grid;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.character-artwork-card-button:hover,
+.character-artwork-card-button:focus-visible {
+  border-color: var(--numeria-border-strong);
+  box-shadow: var(--numeria-shadow-small);
+}
+
 @media (max-width: 900px) {
   .character-completeness-list,
   .character-participation-grid {

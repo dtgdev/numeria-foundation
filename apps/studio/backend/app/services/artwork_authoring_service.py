@@ -101,6 +101,7 @@ from app.models.artwork_authoring import (
     ScenePageContext,
     TakeActionResponse,
     UpdateArtworkRequest,
+    UploadTakeResponse,
 )
 from app.services import graph_service
 from app.services.creator_service import load_yaml_mapping, slugify
@@ -361,6 +362,13 @@ class ArtworkAuthoringService:
         path = self._artwork_entity_path(artwork_id)
         data = load_yaml_mapping(path)
 
+        # v1.28.0 -- "Artwork Take Studio", Draft Workflow Rename action.
+        # `name` was previously write-once at creation time
+        # (`CreateArtworkRequest.name`) -- this is the first path that
+        # can change it after the fact.
+        if update.name is not None:
+            data["name"] = update.name
+
         if update.category is not None:
             data["category"] = update.category
 
@@ -407,6 +415,53 @@ class ArtworkAuthoringService:
             id=artwork_id,
             image_path=str(asset_path.relative_to(repository_root())),
             message="Asset attached to the Artwork record.",
+        )
+
+    # ----------------------------------------------- take-level upload
+
+    def upload_take(
+        self,
+        artwork_id: str,
+        filename: str,
+        content: bytes,
+        uploaded_by: str | None = None,
+    ) -> UploadTakeResponse:
+        """v1.28.0 -- "Artwork Take Studio", Upload Artwork. Deliberately
+        NOT built on `attach_asset()` above: that method writes straight
+        to the Artwork record's `image_path`, bypassing the entire
+        Draft -> Review -> Approve -> Publish take pipeline every
+        generated image already goes through. A producer uploading
+        their own file deserves the same governed lifecycle a generated
+        take gets -- draft by default, approvable, publishable, kept in
+        history, never silently live -- not a shortcut around it. This
+        calls the new `artwork_pipeline.create_upload_take()`, the
+        upload counterpart to `generate_take()`, and returns the same
+        shape `generate_for_target()` does so the Studio's "after
+        Generate" and "after Upload" rendering can share one code path."""
+
+        try:
+            result = artwork_pipeline.create_upload_take(
+                knowledge_root=self._knowledge_root(),
+                artwork_id=artwork_id,
+                filename=filename,
+                image_bytes=content,
+                uploaded_by=uploaded_by,
+            )
+        except artwork_pipeline.ArtworkPipelineError as exc:
+            error = ValueError(str(exc))
+            if exc.code:
+                error.code = exc.code  # type: ignore[attr-defined]
+            raise error from exc
+
+        graph_service.refresh()
+
+        return UploadTakeResponse(
+            take_id=result.take_id,
+            image_path=str(result.image_path.relative_to(repository_root())),
+            width=result.width,
+            height=result.height,
+            validation_passed=result.validation.passed,
+            validation_reasons=list(result.validation.reasons),
         )
 
     # ------------------------------------------------- review/approve
@@ -1226,6 +1281,17 @@ class ArtworkAuthoringService:
                 artwork_id=artwork_id,
                 provider=provider.legacy_artwork_provider,
                 scene_plan_id=request.scene_plan_id,
+                # v1.28.0 -- "Artwork Take Studio", AI Prompt Editor.
+                # `seed` is the one field an Artwork Take Studio user
+                # can edit and regenerate from -- everything else
+                # about the prompt stays governed. `generate_take()`
+                # already `setdefault("seed", attempt_number)`s when
+                # absent, so passing `None` here (the common case, no
+                # seed override requested) is identical to today's
+                # behavior.
+                generation_params=(
+                    {"seed": request.seed} if request.seed is not None else None
+                ),
             )
         except artwork_pipeline.ArtworkPipelineError as exc:
             # v1.7.0 -- "Canon-Governed Character-Scene Selection".

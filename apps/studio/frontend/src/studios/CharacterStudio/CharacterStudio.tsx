@@ -18,6 +18,7 @@ import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmpty
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import { scrollAndFocus } from "./characterNavigation";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
+import ArtworkTakeStudioPanel from "./components/ArtworkTakeStudio/ArtworkTakeStudioPanel";
 
 import {
   buildLibraryCardProfile,
@@ -117,6 +118,14 @@ export default function CharacterStudio({
   // reaches deliberately, not something that reflows the page for
   // everyone browsing read-only.
   const [showVoiceAuthoring, setShowVoiceAuthoring] = useState(false);
+
+  // v1.28.0 -- "Artwork Take Studio". Which Artwork Gallery record (if
+  // any) has the Artwork Take Studio open -- `null` means the Gallery
+  // is the destination, matching every other Card in this tab before
+  // this release. Cleared whenever the selected Character changes so
+  // a stale Artwork id from a previous hero never leaks into the next
+  // one's Artwork tab.
+  const [selectedArtworkId, setSelectedArtworkId] = useState<string | null>(null);
 
   // v1.25.0 -- "Hero Intelligence Center". Persistent tab navigation,
   // local component state (no React Router/URL query-param
@@ -269,6 +278,7 @@ export default function CharacterStudio({
     }
 
     setReadinessExpanded(false);
+    setSelectedArtworkId(null);
   }, [selectedCharacter?.id]);
 
   // v1.27.1 -- lands on the Hero Command Deck after a fresh character
@@ -1530,11 +1540,35 @@ export default function CharacterStudio({
               </>
             )}
 
-            {activeTab === "artwork" && (
+            {activeTab === "artwork" && selectedArtworkId && selectedCharacter && (
+              <ArtworkTakeStudioPanel
+                key={selectedArtworkId}
+                artworkId={selectedArtworkId}
+                artworkName={
+                  artworks.find((artwork) => artwork.entity.id === selectedArtworkId)
+                    ?.entity.name ?? "Artwork"
+                }
+                characterId={selectedCharacter.id}
+                characterName={selectedCharacter.name}
+                category={
+                  artworks.find((artwork) => artwork.entity.id === selectedArtworkId)
+                    ?.category ?? ""
+                }
+                onClose={() => setSelectedArtworkId(null)}
+                onChanged={() => void refreshStudio()}
+              />
+            )}
+
+            {activeTab === "artwork" && !selectedArtworkId && (
+              // v1.28.0 -- "Artwork Take Studio". "Selecting a record
+              // opens Artwork Take Studio instead of a dead end" --
+              // the Gallery remains valuable (it's still the fastest
+              // way to see every artwork record's status at a glance)
+              // but is no longer the destination; it's the index.
               <Card
                 id="character-artwork-gallery"
                 title="Artwork Gallery"
-                description="Canonical artwork records for this hero -- turnaround, expression, pose, palette, costume, and prop pieces, each draft or approved, resolved from the Canon graph (HAS_ARTWORK)."
+                description="Canonical artwork records for this hero -- turnaround, expression, pose, palette, costume, and prop pieces, each draft or approved, resolved from the Canon graph (HAS_ARTWORK). Select a record to open its Artwork Take Studio."
                 action={
                   <Badge tone="brand">{artworks.length} records</Badge>
                 }
@@ -1545,36 +1579,42 @@ export default function CharacterStudio({
                     description="No canonical artwork currently resolves to this hero (HAS_ARTWORK) -- their visual identity still falls back to initials in the Hero Stage above."
                   />
                 ) : (
-                  <ul className="character-artwork-list">
+                  <ul className="character-artwork-list character-artwork-list-clickable">
                     {artworks.map((artwork) => (
                       <li key={artwork.entity.id}>
-                        <div className="character-artwork-list-header">
-                          <strong>{artwork.entity.name}</strong>
+                        <button
+                          type="button"
+                          className="character-artwork-card-button"
+                          onClick={() => setSelectedArtworkId(artwork.entity.id)}
+                        >
+                          <div className="character-artwork-list-header">
+                            <strong>{artwork.entity.name}</strong>
 
-                          {artwork.portraitSlot && (
-                            <Badge tone="brand">Portrait</Badge>
+                            {artwork.portraitSlot && (
+                              <Badge tone="brand">Portrait</Badge>
+                            )}
+
+                            <Badge
+                              tone={
+                                artwork.approvalStatus === "approved"
+                                  ? "success"
+                                  : "warning"
+                              }
+                            >
+                              {artwork.approvalStatus}
+                            </Badge>
+
+                            <Badge tone="neutral">
+                              {artwork.category || "uncategorized"}
+                            </Badge>
+                          </div>
+
+                          {artwork.sourcePrompt && (
+                            <p className="character-artwork-prompt">
+                              {artwork.sourcePrompt}
+                            </p>
                           )}
-
-                          <Badge
-                            tone={
-                              artwork.approvalStatus === "approved"
-                                ? "success"
-                                : "warning"
-                            }
-                          >
-                            {artwork.approvalStatus}
-                          </Badge>
-
-                          <Badge tone="neutral">
-                            {artwork.category || "uncategorized"}
-                          </Badge>
-                        </div>
-
-                        {artwork.sourcePrompt && (
-                          <p className="character-artwork-prompt">
-                            {artwork.sourcePrompt}
-                          </p>
-                        )}
+                        </button>
                       </li>
                     ))}
                   </ul>

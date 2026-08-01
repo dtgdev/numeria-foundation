@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import struct
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,7 +35,12 @@ import yaml
 
 from numeria_forge.artwork.prompt import ArtworkPromptError, build_portrait_prompt, build_scene_prompt
 from numeria_forge.artwork.providers.base import ArtworkProvider
-from numeria_forge.artwork.validation import ValidationResult, validate_image
+from numeria_forge.artwork.validation import (
+    PNG_SIGNATURE,
+    SUPPORTED_FORMATS,
+    ValidationResult,
+    validate_image,
+)
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -1081,6 +1087,203 @@ def generate_take(
         width=generated.width,
         height=generated.height,
         diagnostics=tuple(diagnostics),
+    )
+
+
+def _read_png_dimensions(image_bytes: bytes) -> tuple[int, int]:
+    """v1.28.0 -- "Artwork Take Studio", Upload Artwork. A generated
+    take always already knows its own `width`/`height` (the provider
+    built the pixels, see `DeterministicRenderProvider._encode_png()`)
+    -- an *uploaded* file doesn't come with that, and this Foundation
+    has no image-decoding dependency (Pillow or otherwise) to lean on.
+    Hand-parsing the PNG IHDR chunk is enough: the signature (8 bytes)
+    is always followed by the IHDR chunk's 4-byte length, 4-byte type
+    (`IHDR`), then width and height as two big-endian uint32s -- a
+    fixed 16-byte offset per the PNG spec, true for every valid PNG
+    regardless of color type or compression. Raises
+    `ArtworkPipelineError` (not a bare exception) for anything that
+    isn't a well-formed PNG, so a corrupt or truncated upload fails
+    with the same governed error type every other pipeline failure
+    uses, not an unhandled `struct.error`."""
+
+    if image_bytes[:8] != PNG_SIGNATURE:
+        raise ArtworkPipelineError(
+            "upload.invalid-png: file does not start with a valid PNG "
+            "signature -- the image data is corrupt, truncated, or not "
+            "a PNG at all"
+        )
+
+    if len(image_bytes) < 24:
+        raise ArtworkPipelineError(
+            "upload.invalid-png: file is too short to contain a valid "
+            "IHDR chunk"
+        )
+
+    width, height = struct.unpack(">II", image_bytes[16:24])
+    return width, height
+
+
+def create_upload_take(
+    *,
+    knowledge_root: Path,
+    artwork_id: str,
+    filename: str,
+    image_bytes: bytes,
+    uploaded_by: str | None = None,
+) -> GenerateResult:
+    """v1.28.0 -- "Artwork Take Studio", Upload Artwork. The upload
+    counterpart to `generate_take()` above -- same take-reservation,
+    write, and readback-checksum discipline, same `GenerateResult`
+    return shape, same governed Draft -> Review -> Approve -> Publish
+    lifecycle once the take exists (`approve_take()`/`publish_take()`
+    don't distinguish how a take was created) -- but sources its image
+    bytes from a producer's own file instead of a generation provider,
+    so there is no prompt to build and no Style/Appearance/Composition/
+    Reference/ScenePlan/Quality/Identity resolution to run: none of
+    that governance applies to an image nobody asked this Foundation
+    to generate. `Artwork Take Studio`'s own architecture notes
+    (`ARTWORK_TAKE_STUDIO.md`) document why quality/identity evaluation
+    is deliberately skipped here rather than run against generation
+    provenance that doesn't exist for an upload -- `approve_take()`
+    already treats a take with no `quality:`/`identity_evaluation:`
+    block as it always has (no Quality/Continuity Profile existed to
+    evaluate it against), so this is not a new code path there, just a
+    take that happens to arrive with those blocks absent from the
+    start.
+
+    PNG-only, matching `validate_image()`'s own `SUPPORTED_FORMATS`
+    (this Foundation has no image-decoding dependency to derive real
+    pixel dimensions from a JPEG/WEBP without one -- see
+    `_read_png_dimensions()`'s own docstring); a non-PNG upload fails
+    with a governed `upload.unsupported-format` error before anything
+    is written to disk, the same "fail loudly, before persisting
+    anything" discipline `generate_take()`'s own readback-checksum
+    check uses for a different failure mode."""
+
+    canon = _load_canon(knowledge_root)
+
+    artwork = canon.entities.get(artwork_id)
+    if artwork is None or artwork.type != "Artwork":
+        raise ArtworkPipelineError(f"no Artwork found with id '{artwork_id}'")
+
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if extension not in SUPPORTED_FORMATS:
+        raise ArtworkPipelineError(
+            f"upload.unsupported-format: '.{extension}' is not a "
+            "supported take upload format (supported: "
+            + ", ".join(f".{fmt}" for fmt in SUPPORTED_FORMATS)
+            + ") -- PNG is the only format this Foundation can derive "
+            "real pixel dimensions from without an image-decoding "
+            "dependency it doesn't have"
+        )
+
+    width, height = _read_png_dimensions(image_bytes)
+    validation = validate_image(
+        format=extension,
+        width=width,
+        height=height,
+        image_bytes=image_bytes,
+    )
+
+    existing_takes = _existing_takes_for_artwork(canon, artwork_id)
+    attempt_number = len(existing_takes) + 1
+    slug = _slugify(f"{artwork.get('slug') or artwork_id}-take-{attempt_number}")
+
+    take_id, take_dir = _reserve_take_directory(knowledge_root, canon, slug)
+    take_name = _take_name(artwork, take_id, attempt_number)
+
+    image_path = take_dir / f"image.{extension}"
+    output_checksum = hashlib.sha256(image_bytes).hexdigest()
+
+    # v1.6.4's own "read the persisted file back, calculate its
+    # checksum, and confirm it matches" discipline, unchanged from
+    # `generate_take()` -- a take is only ever recorded once the
+    # on-disk copy has been proven to match what was uploaded.
+    try:
+        image_path.write_bytes(image_bytes)
+        readback_bytes = image_path.read_bytes()
+    except OSError as error:
+        raise ArtworkPipelineError(
+            "upload.output-write-failed: failed to persist uploaded "
+            f"image to '{image_path.name}' -- {error}"
+        ) from error
+
+    readback_checksum = hashlib.sha256(readback_bytes).hexdigest()
+    if readback_checksum != output_checksum:
+        raise ArtworkPipelineError(
+            "upload.output-write-failed: persisted image checksum "
+            f"({readback_checksum}) does not match the uploaded image "
+            f"checksum ({output_checksum}) -- refusing to record an "
+            "unverified take"
+        )
+
+    entity_data = {
+        "id": take_id,
+        "name": take_name,
+        "type": "ArtworkTake",
+        "status": "CANON",
+        "version": "1.0.0",
+        "slug": slug,
+        "artwork": {"id": artwork_id},
+        "approval_status": "draft",
+        "published": False,
+        "generation": {
+            # v1.28.0 -- "Artwork Take Studio". No `provider_id`/
+            # `prompt`/Bible fields at all -- this take was never
+            # generated, so recording placeholder values for fields
+            # that don't apply would be dishonest provenance, not
+            # helpful. `source: "manual_upload"` is the one flag every
+            # consumer (Studio's provenance panel, a future validator)
+            # needs to tell an uploaded take apart from a generated
+            # one at a glance.
+            "source": "manual_upload",
+            "uploaded_at": _utc_now_iso(),
+            "uploaded_by": uploaded_by or "",
+            "original_filename": filename,
+            "attempt_number": attempt_number,
+            "output_checksum": output_checksum,
+        },
+        "image": {
+            "path": f"image.{extension}",
+            "format": extension,
+            "width": width,
+            "height": height,
+            "file_size_bytes": len(image_bytes),
+            "checksum": output_checksum,
+        },
+        "validation": validation.to_dict(),
+        "notes": "",
+    }
+
+    (take_dir / "entity.yaml").write_text(
+        _render_take_entity_yaml(entity_data), encoding="utf-8"
+    )
+
+    relationship_id = _next_relationship_id(canon)
+    relationship_dir = (
+        knowledge_root
+        / "relationships"
+        / f"{relationship_id}-has_artwork_take-{slug}"
+    )
+    relationship_dir.mkdir(parents=True, exist_ok=False)
+    (relationship_dir / "entity.yaml").write_text(
+        _render_relationship_yaml(
+            relationship_id=relationship_id,
+            artwork=artwork,
+            take_id=take_id,
+            take_name=take_name,
+        ),
+        encoding="utf-8",
+    )
+
+    return GenerateResult(
+        take_id=take_id,
+        take_directory=take_dir,
+        image_path=image_path,
+        validation=validation,
+        width=width,
+        height=height,
+        diagnostics=(),
     )
 
 

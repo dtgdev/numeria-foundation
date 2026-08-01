@@ -67,6 +67,8 @@ export interface CreateArtworkRequest {
 }
 
 export interface UpdateArtworkRequest {
+  //: v1.28.0 -- "Artwork Take Studio", Draft Workflow Rename action.
+  name?: string;
   category?: string;
   source_prompt?: string;
   generation_metadata?: Record<string, unknown>;
@@ -289,6 +291,54 @@ export async function attachAsset(
   }
 
   return payload as AttachAssetResponse;
+}
+
+/** v1.28.0 -- "Artwork Take Studio", Upload Artwork. Mirrors
+ * `GenerateForTargetResponse` field-for-field (same take-creation
+ * shape, different image source) -- the backend model's own docstring
+ * explains why: it lets the Studio render "after Generate" and "after
+ * Upload" through one code path. */
+export interface UploadTakeResponse {
+  take_id: string;
+  image_path: string;
+  width: number;
+  height: number;
+  validation_passed: boolean;
+  validation_reasons: string[];
+}
+
+/** v1.28.0 -- "Artwork Take Studio", Upload Artwork. The take-level
+ * sibling of `attachAsset` above -- that call writes straight to the
+ * Artwork record's `image_path`, live immediately; this one creates a
+ * real Draft `ArtworkTake` that has to earn Approve and Publish like
+ * a generated take does. Deliberately mirrors `attachAsset`'s own
+ * FormData/fetch shape rather than reusing `postJson`, since this is
+ * the other `multipart/form-data` endpoint in this file. */
+export async function uploadArtworkTake(
+  artworkId: string,
+  file: File,
+): Promise<UploadTakeResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/artwork-authoring/artwork/${artworkId}/takes/upload`,
+    { method: "POST", body: formData },
+  );
+
+  const payload = (await response.json()) as
+    | UploadTakeResponse
+    | { detail?: string };
+
+  if (!response.ok) {
+    throw new Error(
+      payload && typeof payload === "object" && "detail" in payload && payload.detail
+        ? String(payload.detail)
+        : `Request failed: ${response.status} ${response.statusText}`,
+    );
+  }
+
+  return payload as UploadTakeResponse;
 }
 
 export function approveArtwork(
@@ -634,6 +684,10 @@ export interface GenerateForTargetRequest {
   category: string;
   scene_plan_id?: string | null;
   provider_id?: string | null;
+  //: v1.28.0 -- "Artwork Take Studio", AI Prompt Editor. The one
+  //: editable field on a governed prompt -- see the backend model's
+  //: own docstring for why prompt/negative-prompt/style stay read-only.
+  seed?: number | null;
 }
 
 export interface GenerateForTargetResponse {

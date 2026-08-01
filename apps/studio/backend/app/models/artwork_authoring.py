@@ -52,6 +52,11 @@ class CreateArtworkRequest(BaseModel):
 
 
 class UpdateArtworkRequest(BaseModel):
+    #: v1.28.0 -- "Artwork Take Studio". A record's `name` was
+    #: previously set once at creation (`CreateArtworkRequest.name`)
+    #: and never editable again -- the Draft Workflow's "Rename"
+    #: action needs a real field to write to, not a workaround.
+    name: str | None = Field(default=None, max_length=150)
     category: str | None = None
     source_prompt: str | None = Field(default=None, max_length=3000)
     generation_metadata: dict[str, Any] | None = None
@@ -125,6 +130,20 @@ class ArtworkDetail(BaseModel):
 
 
 class GenerateArtworkResponse(BaseModel):
+    take_id: str
+    image_path: str
+    width: int
+    height: int
+    validation_passed: bool
+    validation_reasons: list[str] = Field(default_factory=list)
+
+
+class UploadTakeResponse(BaseModel):
+    """v1.28.0 -- "Artwork Take Studio", Upload Artwork. Mirrors
+    `GenerateArtworkResponse` field-for-field (same take-creation
+    contract, different image source) so the Studio's own "after
+    Generate" and "after Upload" rendering can share one code path."""
+
     take_id: str
     image_path: str
     width: int
@@ -411,6 +430,20 @@ class GenerateForTargetRequest(BaseModel):
     # inferred from the endpoint," preserving full backward
     # compatibility.
     generation_mode: str | None = None
+    #: v1.28.0 -- "Artwork Take Studio", AI Prompt Editor (Seed only).
+    #: The one field of the PRD's "editable Prompt / Negative Prompt /
+    #: Style / Provider / Seed" ask this release actually exposes --
+    #: free-text prompt/negative-prompt/style editing would let a
+    #: producer bypass the governed Style/Appearance/Composition
+    #: Bible prompt this Foundation has enforced since v1.1.0-v1.3.0
+    #: (see ARTWORK_TAKE_STUDIO.md's "Declined" section for the full
+    #: reasoning); `seed` has no such governance conflict --
+    #: `generate_take()` has accepted an explicit seed via
+    #: `generation_params` since v0.68.0, just never through this
+    #: endpoint's own request body. `None` (the default, and every
+    #: existing caller) preserves the current auto-default-to-
+    #: attempt-number behavior exactly.
+    seed: int | None = None
 
     @field_validator("category")
     @classmethod
