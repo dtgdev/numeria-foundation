@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanonEntity, CanonRelationship } from "../../api";
 import { getRelationships } from "../../api";
@@ -16,6 +16,7 @@ import type { NumeriaEntity } from "../../engine";
 import { HeroBanner } from "./components/HeroBanner";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
+import { scrollAndFocus } from "./characterNavigation";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 
 import {
@@ -163,10 +164,141 @@ export default function CharacterStudio({
         characters[0] ??
         null;
 
+  // v1.27.1 -- "Character Navigation & Context Preservation". Every
+  // navigation action sets `pendingScrollTarget` to the destination
+  // it wants ("hero" for a fresh character selection, "tab" for a
+  // section change on the already-selected character) right before
+  // triggering the state change that causes it, then the matching
+  // effect below consumes and clears it once the new content has
+  // rendered. This is a ref, not state, on purpose -- it's an
+  // instruction for the *next* effect run, never something the
+  // component should re-render for on its own.
+  const pendingScrollTarget = useRef<"hero" | "tab" | null>(null);
+
+  // Guards the one case where a navigation action deliberately picks
+  // BOTH a new character AND a specific tab in the same click (the
+  // Add Portrait / Continue Artwork shortcut) -- without this, the
+  // tab-reset effect below would unconditionally snap back to
+  // "overview" a moment later and silently undo the destination the
+  // user just asked for.
+  const skipNextTabReset = useRef(false);
+
+  const heroSectionRef = useRef<HTMLDivElement | null>(null);
+  const tabPanelRef = useRef<HTMLDivElement | null>(null);
+  const libraryHeaderRef = useRef<HTMLDivElement | null>(null);
+
+  const [heroArriving, setHeroArriving] = useState(false);
+  const [tabArriving, setTabArriving] = useState(false);
+
+  function triggerHeroArrival() {
+    setHeroArriving(true);
+    window.setTimeout(() => setHeroArriving(false), 700);
+  }
+
+  function triggerTabArrival() {
+    setTabArriving(true);
+    window.setTimeout(() => setTabArriving(false), 700);
+  }
+
+  /** Card click/keyboard activation, or any other "select this
+   * character" entry point -- always lands on the Hero Command Deck,
+   * regardless of what tab was active for whichever character was
+   * selected before. */
+  function handleSelectCharacter(characterId: string) {
+    pendingScrollTarget.current = "hero";
+    setGalaxyHistory([]);
+    selectEntity(characterId);
+  }
+
+  /** Every tab-opening action (tab bar, Hero Command Deck's stat
+   * tiles and secondary actions) routes through here instead of
+   * calling `setActiveTab` directly, so every one of them gets the
+   * same "transport the user to the destination" behavior the PRD
+   * asks for -- "no exceptions." Clicking the already-active tab
+   * still scrolls/highlights: `activeTab` won't change, so the
+   * effect below would never fire, but the user still clicked
+   * something and still deserves to land back on it. */
+  function handleNavigateTab(tab: CharacterTabKey) {
+    if (tab === activeTab) {
+      scrollAndFocus(tabPanelRef.current);
+      triggerTabArrival();
+      return;
+    }
+
+    pendingScrollTarget.current = "tab";
+    setActiveTab(tab);
+  }
+
+  /** Add Portrait / Continue Artwork (section "Add Portrait
+   * Shortcut"): selects the character (if it isn't already) and
+   * jumps straight to the Artwork tab in one click, skipping the
+   * Hero Command Deck stop -- this Studio has no separate "Portrait
+   * editor" surface of its own (that lives in Artwork Studio), so
+   * the honest destination here is the Artwork tab's gallery Card,
+   * the closest real thing to the PRD's "Portrait section." */
+  function handleQuickArtwork(characterId: string) {
+    const alreadyOnArtwork = activeTab === "artwork";
+
+    if (characterId !== selectedCharacter?.id) {
+      skipNextTabReset.current = true;
+    }
+
+    setGalaxyHistory([]);
+    selectEntity(characterId);
+    setActiveTab("artwork");
+
+    // Mirrors `handleNavigateTab`'s same-tab guard: if the panel is
+    // already showing Artwork (e.g. quick-actioning a second pending
+    // character while still viewing the first one's Artwork tab),
+    // `setActiveTab("artwork")` above is a same-value no-op and the
+    // `[activeTab]` effect below will never fire -- so the scroll has
+    // to happen here instead of being deferred to it.
+    if (alreadyOnArtwork) {
+      scrollAndFocus(tabPanelRef.current);
+      triggerTabArrival();
+    } else {
+      pendingScrollTarget.current = "tab";
+    }
+  }
+
   useEffect(() => {
-    setActiveTab("overview");
+    if (skipNextTabReset.current) {
+      skipNextTabReset.current = false;
+    } else {
+      setActiveTab("overview");
+    }
+
     setReadinessExpanded(false);
   }, [selectedCharacter?.id]);
+
+  // v1.27.1 -- lands on the Hero Command Deck after a fresh character
+  // selection. Guarded by `pendingScrollTarget` so the very first
+  // render (the app's default-selected character on load) never
+  // triggers an unsolicited scroll -- only an explicit navigation
+  // action sets the flag.
+  useEffect(() => {
+    if (pendingScrollTarget.current !== "hero") {
+      return;
+    }
+
+    pendingScrollTarget.current = null;
+    scrollAndFocus(heroSectionRef.current);
+    triggerHeroArrival();
+  }, [selectedCharacter?.id]);
+
+  // v1.27.1 -- lands on the active tab panel after a tab-only
+  // navigation (the Hero Command Deck stays where it is; this fires
+  // once the new panel has mounted, since `.character-tab-panel` is
+  // keyed on `activeTab` and remounts on every switch).
+  useEffect(() => {
+    if (pendingScrollTarget.current !== "tab") {
+      return;
+    }
+
+    pendingScrollTarget.current = null;
+    scrollAndFocus(tabPanelRef.current);
+    triggerTabArrival();
+  }, [activeTab]);
 
   // USES_SCENE (Lesson -> Scene) is fetched once, independent of which
   // character is selected -- there are only a handful in the whole
@@ -650,7 +782,16 @@ export default function CharacterStudio({
   return (
     <div className="character-studio">
       <section className="character-library-casting">
-        <header className="character-library-casting-header">
+        {/* v1.27.1 -- "Character Navigation & Context Preservation".
+         * The Back to Character Library control's scroll target --
+         * `tabIndex={-1}` so it can receive programmatic focus
+         * without joining the page's natural Tab order. */}
+        <header
+          ref={libraryHeaderRef}
+          id="character-library-header"
+          className="character-library-casting-header"
+          tabIndex={-1}
+        >
           <div>
             <p className="character-studio-eyebrow">HERO INTELLIGENCE CENTER</p>
 
@@ -799,10 +940,10 @@ export default function CharacterStudio({
                   profile={profile}
                   accent={charAccent}
                   selected={selected}
-                  onSelect={() => {
-                    setGalaxyHistory([]);
-                    selectEntity(character.id);
-                  }}
+                  onSelect={() => handleSelectCharacter(character.id)}
+                  onQuickArtworkAction={() =>
+                    handleQuickArtwork(character.id)
+                  }
                 />
               );
             })}
@@ -817,33 +958,68 @@ export default function CharacterStudio({
         animationCompleteness &&
         readiness ? (
           <>
-            <HeroBanner
-              key={selectedCharacter.id}
-              character={selectedCharacter}
-              readiness={readiness}
-              powerSummary={powerSummary}
-              canonRelationshipCount={
-                neighborData?.relationships.length ?? 0
-              }
-              storyCount={storyAppearances.length}
-              lessonCount={lessonAppearances.length}
-              artworkCount={artworks.length}
-              animationAuthoredCount={animationCompleteness.authoredCount}
-              animationTotalCount={animationCompleteness.totalCount}
-              primaryBook={primaryBook}
-              portraitArtwork={portraitArtwork}
-              voiceProfile={voiceProfile}
-              primaryVoiceLine={primaryVoiceLine}
-              onAddRelationship={onAddRelationship}
-              onForgeHero={onCreateCharacter}
-              onNavigateTab={setActiveTab}
-              onVoiceLineTriggered={handleVoiceLineTriggered}
-            />
+            {/* v1.27.1 -- "Character Navigation & Context Preservation".
+             * Back to Character Library: persistent once a hero is
+             * selected, smooth-scrolls to the library header rather
+             * than requiring the user to scroll all the way back up
+             * manually (section "Back to Library"). */}
+            <button
+              type="button"
+              className="character-back-to-library"
+              onClick={() => scrollAndFocus(libraryHeaderRef.current)}
+            >
+              <span aria-hidden="true">&larr;</span>
+              Back to Character Library
+            </button>
+
+            {/* v1.27.1 -- the Hero Command Deck's navigation target:
+             * `tabIndex={-1}` so a card click or keyboard activation
+             * can move real focus here without adding it to the
+             * page's Tab order, and `character-panel--arriving`
+             * toggles on for ~700ms after every fresh selection
+             * (section "Hero Command Deck Arrival Animation"). */}
+            <div
+              ref={heroSectionRef}
+              id="hero-command-deck"
+              tabIndex={-1}
+              className={[
+                "character-hero-arrival-target",
+                heroArriving ? "character-panel--arriving" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <HeroBanner
+                key={selectedCharacter.id}
+                character={selectedCharacter}
+                readiness={readiness}
+                powerSummary={powerSummary}
+                canonRelationshipCount={
+                  neighborData?.relationships.length ?? 0
+                }
+                storyCount={storyAppearances.length}
+                lessonCount={lessonAppearances.length}
+                artworkCount={artworks.length}
+                animationAuthoredCount={animationCompleteness.authoredCount}
+                animationTotalCount={animationCompleteness.totalCount}
+                primaryBook={primaryBook}
+                portraitArtwork={portraitArtwork}
+                voiceProfile={voiceProfile}
+                primaryVoiceLine={primaryVoiceLine}
+                onAddRelationship={onAddRelationship}
+                onForgeHero={onCreateCharacter}
+                onNavigateTab={handleNavigateTab}
+                onVoiceLineTriggered={handleVoiceLineTriggered}
+              />
+            </div>
 
             {/* v1.25.0 -- "Hero Intelligence Center" tab navigation.
              * Local component state, reset per hero -- see the
              * `activeTab` note above for why there's no URL deep
-             * link yet. */}
+             * link yet. v1.27.1 -- every tab button now routes
+             * through `handleNavigateTab` so switching sections also
+             * transports the viewport to the destination (section
+             * "Every Command Deck Action" -- "no exceptions"). */}
             <nav className="character-tab-nav" aria-label="Hero sections">
               {TAB_ORDER.map((tab) => {
                 let count: string | number | null = null;
@@ -873,7 +1049,7 @@ export default function CharacterStudio({
                       .filter(Boolean)
                       .join(" ")}
                     aria-current={activeTab === tab.key ? "true" : undefined}
-                    onClick={() => setActiveTab(tab.key)}
+                    onClick={() => handleNavigateTab(tab.key)}
                   >
                     <Icon name={tab.icon} size={15} />
                     {tab.label}
@@ -885,7 +1061,18 @@ export default function CharacterStudio({
               })}
             </nav>
 
-            <div className="character-tab-panel" key={activeTab}>
+            <div
+              ref={tabPanelRef}
+              id="character-tab-content"
+              tabIndex={-1}
+              className={[
+                "character-tab-panel",
+                tabArriving ? "character-panel--arriving" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              key={activeTab}
+            >
             {activeTab === "overview" && (
               <>
                 <Card

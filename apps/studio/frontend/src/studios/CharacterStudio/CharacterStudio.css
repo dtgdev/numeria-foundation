@@ -592,6 +592,90 @@
   }
 }
 
+/* v1.27.1 -- "Character Navigation & Context Preservation". Every
+ * navigation action (Library card select, tab switch, Add Portrait
+ * shortcut, Command Deck buttons) scrolls its destination into view
+ * and then applies this class for ~700ms so the destination visibly
+ * confirms "you are here" (PRD "Hero Command Deck Arrival Animation" /
+ * "Navigation Highlight") -- a soft glow + border emphasis, not a
+ * jarring flash. `outline` (not `box-shadow`) so it layers cleanly on
+ * top of the Hero wrapper's and tab panel's own existing shadows/
+ * borders without fighting them for the same CSS property. */
+.character-hero-arrival-target,
+.character-tab-panel {
+  outline: 0 solid transparent;
+  outline-offset: 6px;
+  border-radius: var(--numeria-radius-lg);
+  transition:
+    outline-color 260ms var(--numeria-ease-standard, ease-out),
+    outline-width 260ms var(--numeria-ease-standard, ease-out);
+}
+
+.character-panel--arriving {
+  outline-width: 3px;
+  outline-color: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 55%, transparent);
+  animation: character-panel-arrive-glow 700ms var(--numeria-ease-emphasized, ease-out);
+}
+
+@keyframes character-panel-arrive-glow {
+  0% {
+    outline-color: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 0%, transparent);
+  }
+
+  35% {
+    outline-color: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 70%, transparent);
+  }
+
+  100% {
+    outline-color: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-hero-arrival-target,
+  .character-tab-panel {
+    transition: none;
+  }
+
+  .character-panel--arriving {
+    animation: none;
+    outline-width: 0;
+  }
+}
+
+/* v1.27.1 -- "Back to Character Library" (PRD section "Back to
+ * Library"): a persistent, low-emphasis control once a hero is
+ * selected, so users never have to manually scroll all the way back
+ * up. Sits above the Hero wrapper, styled like a breadcrumb/back
+ * link rather than a full Button -- it's a navigation shortcut, not
+ * a primary action competing with the Hero's own controls. */
+.character-back-to-library {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: start;
+  padding: 6px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  color: var(--numeria-text-muted);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background var(--numeria-transition-fast),
+    color var(--numeria-transition-fast),
+    border-color var(--numeria-transition-fast);
+}
+
+.character-back-to-library:hover {
+  border-color: var(--numeria-border-strong);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-primary);
+}
+
+
 /* Character Readiness -- richer status vocabulary than the old plain
  * completeness list (Authored/Missing/In progress/Resolved/Published,
  * PRD section 7.1), each with its own short honest detail line. */

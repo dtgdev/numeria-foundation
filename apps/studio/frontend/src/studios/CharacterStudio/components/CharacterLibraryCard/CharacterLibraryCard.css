@@ -118,6 +118,39 @@
   backdrop-filter: blur(2px);
 }
 
+/* v1.27.1 -- "Add Portrait Shortcut" (PRD section "Add Portrait
+ * Shortcut"). Sits inside the same overlay pill as the status text
+ * above it, styled as a small pale action chip so it reads as
+ * "click me" against the dark status backdrop without competing with
+ * the card's own selected-state accent border. `stopPropagation()`
+ * in the click handler (CharacterLibraryCard.tsx) keeps this from
+ * also firing the card's own onSelect. */
+.character-library-card-pending-action {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 3px var(--numeria-space-2);
+  border: 1px solid color-mix(in srgb, white 55%, transparent);
+  border-radius: var(--numeria-radius-sm);
+  background: color-mix(in srgb, white 18%, transparent);
+  color: var(--numeria-text-inverse);
+  font: inherit;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+  transition: background 140ms var(--numeria-ease-standard, ease-out);
+}
+
+.character-library-card-pending-action:hover {
+  background: color-mix(in srgb, white 32%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-library-card-pending-action {
+    transition: none;
+  }
+}
+
 .character-library-card-body {
   display: grid;
   gap: var(--numeria-space-1);

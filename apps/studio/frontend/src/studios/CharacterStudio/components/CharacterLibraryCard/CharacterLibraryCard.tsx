@@ -13,6 +13,13 @@ interface CharacterLibraryCardProps {
   accent: string;
   selected: boolean;
   onSelect: () => void;
+  /** v1.27.1 -- "Add Portrait" / "Continue Artwork" shortcut (PRD
+   * "Add Portrait Shortcut"). Selects this character AND navigates
+   * straight to the Artwork tab in one click -- rather than making
+   * the user click the card, then find and click the Artwork tab
+   * themselves. Only rendered when `portraitActionLabel()` below
+   * returns non-null. */
+  onQuickArtworkAction: () => void;
 }
 
 /** A short, human label for a portrait that isn't published yet --
@@ -31,6 +38,26 @@ function portraitPendingLabel(
       return "Portrait approved — art pending";
     case "in_progress":
       return "Artwork in progress";
+    default:
+      return null;
+  }
+}
+
+/** v1.27.1 -- the PRD's exact action-label wording for the "Add
+ * Portrait Shortcut" ("Portrait approved -- art pending" or "Artwork
+ * in progress" states expose "Add Portrait" or "Continue Artwork").
+ * Kept distinct from `portraitPendingLabel()` above: that one is a
+ * *status* description shown as a passive overlay, this one is an
+ * *action* verb shown on a clickable control -- same underlying
+ * status, different job. */
+function portraitActionLabel(
+  status: LibraryCardProfile["portrait"]["status"],
+): string | null {
+  switch (status) {
+    case "approved_pending_render":
+      return "Add Portrait";
+    case "in_progress":
+      return "Continue Artwork";
     default:
       return null;
   }
@@ -55,6 +82,7 @@ export default function CharacterLibraryCard({
   accent,
   selected,
   onSelect,
+  onQuickArtworkAction,
 }: CharacterLibraryCardProps) {
   const { readiness, portrait, primaryBook, storyCount } = profile;
   const ratio =
@@ -64,6 +92,7 @@ export default function CharacterLibraryCard({
   const readinessTone =
     ratio >= 0.7 ? "success" : ratio > 0 ? "warning" : "danger";
   const pendingLabel = portraitPendingLabel(portrait.status);
+  const actionLabel = portraitActionLabel(portrait.status);
 
   return (
     <button
@@ -99,6 +128,23 @@ export default function CharacterLibraryCard({
         {pendingLabel && (
           <span className="character-library-card-pending">
             {pendingLabel}
+            {actionLabel && (
+              <button
+                type="button"
+                className="character-library-card-pending-action"
+                onClick={(event) => {
+                  // v1.27.1 -- must not also trigger the card's own
+                  // onSelect (this button sits inside the card's
+                  // outer <button>), or the click would select the
+                  // character twice via two different navigation
+                  // paths in the same event.
+                  event.stopPropagation();
+                  onQuickArtworkAction();
+                }}
+              >
+                {actionLabel}
+              </button>
+            )}
           </span>
         )}
       </span>
