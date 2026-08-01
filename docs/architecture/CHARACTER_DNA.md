@@ -402,3 +402,90 @@ already-typed field.
 - `apps/studio/frontend/src/components/ui/index.ts` -- three new exports
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.tsx` -- rebuilt
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.css` -- extended
+
+## v2.8.1 -- "Character DNA Canon-Seeded Identity"
+
+Follow-up to v2.8.0's Generate Suggested DNA: after confirming it worked
+well for Biological/Clothing/Personality, the natural next question was
+whether Canon Identity (page 1 of the Guided Setup wizard -- Canonical
+Name, Alias, Hero Title, Role, Mathematical Domain, Galaxy,
+Constellation, Mathematical Symbol, Archetype, Core Mission) could be
+suggested too. It now is, split across two sources depending on
+whether the data already exists as real Canon or has to be created.
+
+### Canon-seeded fields (backend, at DNA-creation time)
+
+`character_dna_service.create_character_dna()` now seeds
+`identity.canonical_name` (always, from the real `Character` entity's
+own `name`), `identity.role`, and `identity.mathematical_domain` (each
+only if the source `Character` record actually has a non-empty value)
+directly off the real Canon `Character` this DNA belongs to. This is
+not a suggestion or a guess -- `role`/`mathematicalDomain` already
+exist as approved Canon on the Character entity itself, so copying them
+onto a brand-new DNA draft is just carrying real data forward, the same
+way `character_name` already did before this release. A Character
+missing `mathematicalDomain` (several of the early "Guardian of..."
+characters have no domain recorded) simply gets no `mathematical_domain`
+seed -- never a fabricated one.
+
+### Generated-suggestion fields (frontend, via Generate Suggested DNA)
+
+`characterDnaProfile.ts`'s `suggestCharacterDnaFields()` now also fills
+four Identity fields that have no direct Character-entity source and
+are genuinely creative/derived, using the exact same never-overwrite
+`fillIfEmpty()` contract as every other suggested field:
+
+- `identity.galaxy` -- `"${mathematical_domain} Galaxy"`, matching the
+  convention every real authored DNA record already uses (e.g.
+  Detective Derivative's own "Calculus Galaxy"). Only fires once a
+  Mathematical Domain is present (typically already seeded by the
+  backend above).
+- `identity.constellation` -- an archetype-flavored possessive phrase
+  per preset (e.g. "The Detective's Lens" for the Detective preset,
+  "The Captain's Watch" for Captain, etc.), added as a new field on
+  each entry in `KEYWORD_PRESETS` and `DEFAULT_PRESET`.
+- `identity.mathematical_symbol` -- a short literal notation looked up
+  from a new `DOMAIN_SYMBOLS` table keyed by Mathematical Domain
+  (Calculus -> "d/dx", Algebra -> "x", Geometry -> "∠", Trigonometry ->
+  "sin θ", Statistics -> "σ", Probability -> "P(A)", Linear Algebra ->
+  "[M]", Number Theory -> "ℕ", Logic -> "∀", Differential Equations ->
+  "dy/dx", Fractions -> "a/b", Decimals -> "0.1", Arithmetic -> "+").
+  An unrecognized domain contributes no suggestion at all, rather than
+  guessing at notation the table doesn't know -- this stays distinct
+  from the Character entity's own long-form `symbol` sentence field,
+  which is never touched.
+- `identity.core_mission` -- one generic sentence per preset (e.g. "Help
+  learners uncover the truth hidden inside every changing quantity."
+  for Detective), mirroring the pattern of Detective Derivative's own
+  real, approved Core Mission.
+
+`hero_title` and `alias` remain unsuggested -- both are meant to be a
+specific creative choice for the character (Detective Derivative's own
+"The Instant Detective" / "Derivative" aren't derivable from Role or
+Domain), so leaving them for the author to write stays truer to
+v2.8.0's own "never fabricate" principle than guessing a generic title
+would be.
+
+### Verification
+
+- Backend: `ast.parse` clean on the patched
+  `character_dna_service.py`. Functional dry-run of the new seeding
+  logic against the first five real `knowledge/characters/*/entity.yaml`
+  records confirms `NUM-CHR-000001` (Detective Derivative, which has
+  both `role` and `mathematicalDomain`) seeds all three fields exactly
+  matching the real, approved `NUM-DNA-000001` identity block, while
+  characters missing `mathematicalDomain` correctly seed only
+  `canonical_name`/`role` with no fabricated domain.
+- Frontend: `tsc -b --force` passes cleanly with the extended
+  `SuggestionPreset` interface, the new `DOMAIN_SYMBOLS` table, and the
+  updated `suggestCharacterDnaFields()`.
+- No regression: `identity.hero_title`, `identity.alias`, and every
+  Biological/Clothing/Personality suggestion from v2.8.0 are unchanged.
+
+### Files
+
+**Modified:**
+- `apps/studio/backend/app/services/character_dna_service.py` -- `create_character_dna()` seeds identity from real Character Canon
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/characterDnaProfile.ts` -- galaxy/constellation/mathematical_symbol/core_mission suggestions
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.tsx` -- wizard hint text updated
+- `docs/architecture/CHARACTER_DNA.md` -- this section

@@ -495,6 +495,25 @@ class CharacterDnaService:
         entity_id = next_entity_id(knowledge_root, "CharacterDna")
         slug = slugify(name)
 
+        # v2.8.1 -- "Character DNA Canon-Seeded Identity". Seed Canon
+        # Identity's three most load-bearing fields directly from the
+        # real Character Canon record this DNA belongs to, rather than
+        # leaving a brand-new DRAFT's "Who are they?" page entirely
+        # blank -- `canonical_name`/`role`/`mathematical_domain` all
+        # already exist on `Character` (see knowledge/characters/*/
+        # entity.yaml's own `name`/`role`/`mathematicalDomain` fields),
+        # so copying them here is never a guess, only ever real Canon
+        # data the author can still freely edit or clear. `role`/
+        # `mathematical_domain` are only set if the Character actually
+        # carries them -- never fabricated as empty strings.
+        character_role = str(character.data.get("role") or "").strip()
+        character_domain = str(character.data.get("mathematicalDomain") or "").strip()
+        identity_seed: dict[str, Any] = {"canonical_name": character_name}
+        if character_role:
+            identity_seed["role"] = character_role
+        if character_domain:
+            identity_seed["mathematical_domain"] = character_domain
+
         entity: dict[str, Any] = {
             "id": entity_id,
             "name": name,
@@ -505,7 +524,7 @@ class CharacterDnaService:
             "character": {"id": request.character_id},
             "is_default": False,
             "revision": 1,
-            "identity": {},
+            "identity": identity_seed,
             "biology": {},
             "appearance": {},
             "clothing": {},

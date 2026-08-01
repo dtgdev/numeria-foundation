@@ -856,8 +856,9 @@ export default function CharacterDnaPanel({
                 ✨ Generate Suggested DNA
               </Button>
               <p className="dna-wizard-suggest-hint">
-                Fills biology, clothing, and personality defaults from the Role, Archetype, and
-                Mathematical Domain above -- never overwrites anything already filled in.
+                Fills Galaxy, Constellation, Mathematical Symbol, and Core Mission above, plus
+                biology, clothing, and personality defaults -- never overwrites anything already
+                filled in.
               </p>
             </div>
           </>

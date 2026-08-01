@@ -202,6 +202,13 @@ export function sectionChecklist(dna: CharacterDnaDetail): { label: string; stat
 
 interface SuggestionPreset {
   archetype: string;
+  // v2.8.1 -- "Character DNA Canon-Seeded Identity". Extends the
+  // keyword->preset table to Canon Identity's own two most
+  // archetype-flavored fields, matching the pattern real authored
+  // DNA already uses (e.g. Detective Derivative's own "The
+  // Detective's Lens" constellation).
+  constellation: string;
+  core_mission: string;
   clothing_archetype: string;
   leadership_style: string;
   speech_style: string;
@@ -217,6 +224,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["detective", "investigat", "mystery"],
     preset: {
       archetype: "Detective",
+      constellation: "The Detective's Lens",
+      core_mission: "Help learners uncover the truth hidden inside every changing quantity.",
       clothing_archetype: "Detective",
       leadership_style: "Detective",
       speech_style: "Calm",
@@ -231,6 +240,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["captain", "guard", "protector", "commander"],
     preset: {
       archetype: "Captain",
+      constellation: "The Captain's Watch",
+      core_mission: "Guide learners safely through every step of a hard problem.",
       clothing_archetype: "Captain",
       leadership_style: "Commander",
       speech_style: "Formal",
@@ -245,6 +256,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["guide", "mentor", "teacher", "sage"],
     preset: {
       archetype: "Guide",
+      constellation: "The Guide's Beacon",
+      core_mission: "Light the way from confusion to a first real understanding.",
       clothing_archetype: "Guide",
       leadership_style: "Mentor",
       speech_style: "Wise",
@@ -259,6 +272,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["scientist", "scholar", "professor", "researcher"],
     preset: {
       archetype: "Scholar",
+      constellation: "The Scholar's Theorem",
+      core_mission: "Chase every question until the elegant explanation reveals itself.",
       clothing_archetype: "Scientist",
       leadership_style: "Strategist",
       speech_style: "Formal",
@@ -273,6 +288,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["explorer", "adventurer", "wanderer"],
     preset: {
       archetype: "Explorer",
+      constellation: "The Explorer's Compass",
+      core_mission: "Chart a path through territory no learner has explored yet.",
       clothing_archetype: "Explorer",
       leadership_style: "Explorer",
       speech_style: "Energetic",
@@ -287,6 +304,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["royal", "queen", "king", "prince", "princess"],
     preset: {
       archetype: "Royal",
+      constellation: "The Crown's Reach",
+      core_mission: "Protect the order and elegance hidden inside every rule.",
       clothing_archetype: "Royal",
       leadership_style: "Commander",
       speech_style: "Formal",
@@ -301,6 +320,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["warrior", "fighter", "knight", "guardian"],
     preset: {
       archetype: "Warrior",
+      constellation: "The Warrior's Shield",
+      core_mission: "Stand between learners and the problems that intimidate them most.",
       clothing_archetype: "Warrior",
       leadership_style: "Guardian",
       speech_style: "Direct",
@@ -315,6 +336,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
     keywords: ["inventor", "engineer", "builder", "tinker"],
     preset: {
       archetype: "Inventor",
+      constellation: "The Inventor's Spark",
+      core_mission: "Build the tool that makes an impossible problem suddenly solvable.",
       clothing_archetype: "Inventor",
       leadership_style: "Inventor",
       speech_style: "Energetic",
@@ -329,6 +352,8 @@ const KEYWORD_PRESETS: { keywords: string[]; preset: SuggestionPreset }[] = [
 
 const DEFAULT_PRESET: SuggestionPreset = {
   archetype: "Guide",
+  constellation: "The Guide's Beacon",
+  core_mission: "Help others see the beauty hiding inside the math.",
   clothing_archetype: "Scholar",
   leadership_style: "Mentor",
   speech_style: "Wise",
@@ -358,6 +383,32 @@ function fillIfEmpty(current: string, suggestion: string): string {
   return current.trim() ? current : suggestion;
 }
 
+//: v2.8.1. A short, conventional notation per curriculum domain --
+//: the same domains `universeProfile.ts`'s own GALAXY_LABELS covers,
+//: plus a few more Canon Expansion already authored content for.
+//: Deliberately a small, honest list: an unrecognized domain simply
+//: contributes no mathematical_symbol suggestion at all, rather than
+//: guessing at notation for a domain this table doesn't know.
+const DOMAIN_SYMBOLS: Record<string, string> = {
+  calculus: "d/dx",
+  algebra: "x",
+  geometry: "∠",
+  trigonometry: "sin θ",
+  statistics: "σ",
+  probability: "P(A)",
+  "linear algebra": "[M]",
+  "number theory": "ℕ",
+  logic: "∀",
+  "differential equations": "dy/dx",
+  fractions: "a/b",
+  decimals: "0.1",
+  arithmetic: "+",
+};
+
+function symbolForDomain(domain: string): string {
+  return DOMAIN_SYMBOLS[domain.trim().toLowerCase()] ?? "";
+}
+
 /** Fills every currently-empty field this release turned into a
  * structured picker (plus a handful of the most load-bearing
  * biological defaults) using a small deterministic keyword→preset
@@ -369,11 +420,25 @@ export function suggestCharacterDnaFields(
   fields: CharacterDnaGovernedFields,
 ): CharacterDnaGovernedFields {
   const preset = presetFor(fields);
+  const domain = fields.identity.mathematical_domain.trim();
+  const gallaxySuggestion = domain ? `${domain} Galaxy` : "";
   return {
     ...fields,
     identity: {
       ...fields.identity,
       archetype: fillIfEmpty(fields.identity.archetype, preset.archetype),
+      // v2.8.1 -- "Character DNA Canon-Seeded Identity". galaxy
+      // follows the exact "<Domain> Galaxy" convention every real
+      // authored DNA record already uses; constellation/core_mission
+      // come from the same keyword->preset table as everything else;
+      // mathematical_symbol only fills for a domain this module
+      // recognizes (see DOMAIN_SYMBOLS) -- never a guess otherwise.
+      galaxy: gallaxySuggestion ? fillIfEmpty(fields.identity.galaxy, gallaxySuggestion) : fields.identity.galaxy,
+      constellation: fillIfEmpty(fields.identity.constellation, preset.constellation),
+      core_mission: fillIfEmpty(fields.identity.core_mission, preset.core_mission),
+      mathematical_symbol: domain
+        ? fillIfEmpty(fields.identity.mathematical_symbol, symbolForDomain(domain))
+        : fields.identity.mathematical_symbol,
     },
     biological_visual: {
       ...fields.biological_visual,
