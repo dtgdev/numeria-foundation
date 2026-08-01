@@ -70,6 +70,15 @@
   max-width: 720px;
 }
 
+.hero-forge-eyebrow {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--character-accent);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wider);
+  text-transform: uppercase;
+}
+
 .hero-forge-identity h2 {
   margin: 0;
   color: var(--numeria-text-primary);
@@ -137,6 +146,59 @@
   color: var(--character-accent);
 }
 
+/* v1.24.0 -- "Cinematic Voice Control." While the real `<audio>`
+ * element is actually playing, the pill itself goes dark (the same
+ * instrument language as the portrait viewport) and the waveform
+ * bars beside it animate. */
+.hero-forge-hear-control-speaking {
+  border-color: var(--character-accent);
+  background: color-mix(in srgb, var(--character-accent) 14%, #0a0b12);
+  color: var(--numeria-text-inverse);
+}
+
+.hero-forge-hear-control-speaking .numeria-icon {
+  color: var(--numeria-text-inverse);
+}
+
+.hero-forge-hear-waveform {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.hero-forge-hear-waveform-bar {
+  width: 2px;
+  height: 6px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.hero-forge-hear-control-speaking .hero-forge-hear-waveform-bar {
+  animation: hero-forge-waveform-pulse 0.9s ease-in-out infinite;
+  animation-delay: calc(var(--bar-index, 0) * 0.1s);
+  opacity: 1;
+}
+
+@keyframes hero-forge-waveform-pulse {
+  0%,
+  100% {
+    height: 4px;
+  }
+
+  50% {
+    height: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-forge-hear-control-speaking .hero-forge-hear-waveform-bar {
+    animation: none;
+    height: 8px;
+  }
+}
+
 .hero-forge-hear-fallback {
   max-width: 460px;
   margin: 0;
@@ -148,14 +210,66 @@
   text-align: center;
 }
 
+/* v1.24.0 -- "Cinematic Portrait Viewport". A dark, atmosphere-
+ * tinted instrument around the portrait -- the same deliberate dark-
+ * surface language `RelationshipGraph.css` already established for
+ * the Relationship Galaxy, now extended to a second "instrument"
+ * inside the Hero card rather than a full dark reskin of the whole
+ * (still Living White) page. */
+.hero-forge-viewport {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: min(100%, 420px);
+  margin-top: var(--numeria-space-6);
+  padding: var(--numeria-space-8) 0;
+  border-radius: var(--numeria-radius-xl);
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      color-mix(in srgb, var(--character-accent) 20%, #0b0d16) 0%,
+      #0a0b12 75%
+    );
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--character-accent) 30%, transparent);
+}
+
+.hero-forge-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-forge-atmosphere-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--character-accent);
+  opacity: 0.5;
+  animation: hero-forge-atmosphere-drift linear infinite;
+}
+
+@keyframes hero-forge-atmosphere-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.3;
+  }
+
+  50% {
+    transform: translateY(-10px);
+    opacity: 0.7;
+  }
+}
+
 .hero-forge-portrait-frame {
   position: relative;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: clamp(120px, 14vw, 160px);
-  height: clamp(120px, 14vw, 160px);
-  margin-top: var(--numeria-space-6);
+  width: clamp(140px, 16vw, 200px);
+  height: clamp(140px, 16vw, 200px);
 }
 
 .hero-forge-portrait-pending,
@@ -220,7 +334,7 @@
 .hero-forge-portrait-orbit {
   position: absolute;
   z-index: 0;
-  border: 1px solid var(--numeria-border-strong);
+  border: 1px solid color-mix(in srgb, var(--character-accent) 45%, transparent);
   border-radius: 50%;
   width: 132%;
   height: 46%;
@@ -371,9 +485,30 @@
   animation: hero-forge-orbit-reverse 26s linear infinite;
 }
 
+/* v1.24.0 -- "subtle breathing." A slow, small scale oscillation on
+ * the real portrait image -- real motion on real artwork, the
+ * honest equivalent of the vision doc's "subtle breathing" without
+ * fabricating a 3D model this app has no pipeline to produce. */
+@keyframes hero-forge-portrait-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.015);
+  }
+}
+
+.hero-forge-portrait-breathing {
+  animation: hero-forge-portrait-breathe 5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-forge-orbit-one,
-  .hero-forge-orbit-two {
+  .hero-forge-orbit-two,
+  .hero-forge-portrait-breathing,
+  .hero-forge-atmosphere-dot {
     animation: none;
   }
 }

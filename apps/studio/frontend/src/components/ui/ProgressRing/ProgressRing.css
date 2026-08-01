@@ -1,0 +1,37 @@
+/* v1.24.0 -- "Hero Command Deck". The one new shared shape this
+ * release introduces. Kept intentionally simple (no glass, no glow
+ * tokens) so it drops cleanly into both the light Hero card and any
+ * future dark surface without fighting either. */
+.numeria-progress-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.numeria-progress-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(0deg);
+}
+
+.numeria-progress-ring-track {
+  stroke: color-mix(in srgb, var(--progress-ring-accent) 16%, transparent);
+}
+
+.numeria-progress-ring-fill {
+  stroke: var(--progress-ring-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--numeria-transition-slow) var(--numeria-ease-emphasized);
+}
+
+.numeria-progress-ring-label {
+  position: relative;
+  z-index: 1;
+  color: var(--numeria-text-primary);
+  font-size: 0.6rem;
+  font-weight: var(--numeria-font-weight-black);
+  letter-spacing: var(--numeria-letter-spacing-tight);
+  text-align: center;
+  white-space: nowrap;
+}

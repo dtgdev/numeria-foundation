@@ -23,6 +23,7 @@ import {
   computePowerSummary,
   getCharacterArtworks,
   getCharacterBonds,
+  getCharacterStoryBeats,
   getCharacterVoiceLines,
   getLessonAppearances,
   getPrimaryBook,
@@ -177,6 +178,16 @@ export default function CharacterStudio({
 
   const primaryBook = useMemo(
     () => getPrimaryBook(storyAppearances),
+    [storyAppearances],
+  );
+
+  // v1.24.0 -- "Hero Command Deck" / Story Beat Timeline. Real, per-
+  // Scene `narrative_beat`s (the same 8-beat vocabulary Story
+  // Studio's own Timeline and Animation Studio's Director's
+  // Assistant already read), reused here rather than re-derived.
+  // See `getCharacterStoryBeats()` in characterProfile.ts.
+  const storyBeats = useMemo(
+    () => getCharacterStoryBeats(storyAppearances),
     [storyAppearances],
   );
 
@@ -610,11 +621,40 @@ export default function CharacterStudio({
                     Not yet featured in any Scene.
                   </p>
                 ) : (
-                  <div className="character-chip-list">
-                    {storyAppearances.map((scene) => (
-                      <RefChip key={scene.id} entity={scene} />
-                    ))}
-                  </div>
+                  <>
+                    <div className="character-chip-list">
+                      {storyAppearances.map((scene) => (
+                        <RefChip key={scene.id} entity={scene} />
+                      ))}
+                    </div>
+
+                    {storyBeats.length > 0 && (
+                      // v1.24.0 -- "Story Beat Timeline". Each Scene's own
+                      // real, authored `narrative_beat` (the vision doc's
+                      // "First Appearance / Discovery" mockup), never a
+                      // separate invented sequence -- see
+                      // `getCharacterStoryBeats()` in characterProfile.ts.
+                      <ol className="character-story-beat-timeline">
+                        {storyBeats.map((beat) => (
+                          <li
+                            key={beat.scene.id}
+                            className="character-story-beat-item"
+                          >
+                            <span
+                              className="character-story-beat-dot"
+                              aria-hidden="true"
+                            />
+
+                            <span className="character-story-beat-label">
+                              {beat.narrativeBeatLabel}
+                            </span>
+
+                            <RefChip entity={beat.scene} />
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </>
                 )}
               </Card>
 

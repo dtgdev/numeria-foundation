@@ -401,6 +401,61 @@
   gap: var(--numeria-space-2);
 }
 
+/* v1.24.0 -- "Story Beat Timeline." A horizontal rail (the vision
+ * doc's "────●────●────●────" mockup) below the Scene chip list --
+ * each dot is a real, authored `narrative_beat`, in Scene order. */
+.character-story-beat-timeline {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-5);
+  margin: var(--numeria-space-4) 0 0;
+  padding: var(--numeria-space-4) 0 0;
+  border-top: 1px solid var(--numeria-border);
+  list-style: none;
+}
+
+.character-story-beat-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-left: var(--numeria-space-4);
+}
+
+.character-story-beat-item::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: calc(-1 * var(--numeria-space-5));
+  width: var(--numeria-space-5);
+  height: 1px;
+  background: var(--numeria-border);
+}
+
+.character-story-beat-item:first-child::before {
+  display: none;
+}
+
+.character-story-beat-dot {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--character-accent, var(--numeria-canon-blue));
+}
+
+.character-story-beat-label {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
 /* v0.57 -- Character Bonds timeline: a dot + a vertical rail down
  * the left edge, one bond per row, instead of the old stacked list
  * with a full-width divider between every entry. */

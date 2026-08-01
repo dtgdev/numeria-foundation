@@ -1,14 +1,14 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import type { CanonEntity } from "../../../../api";
 
-import { Badge, Button, GeometricAvatar, Icon } from "../../../../components/ui";
-import type { BadgeTone } from "../../../../components/ui";
+import { Button, GeometricAvatar, Icon, ProgressRing } from "../../../../components/ui";
 
 import { useCountUp } from "../../../../hooks";
 
 import { getEntityAccent } from "../../../../theme/characterAccent";
+import { hashToIndex } from "../../../../theme/colorHash";
 
 import type {
   CharacterArtworkSummary,
@@ -47,19 +47,38 @@ interface HeroBannerProps {
   onVoiceLineTriggered?: () => void;
 }
 
-function completenessTone(
-  authoredCount: number,
-  totalCount: number,
-): BadgeTone {
-  if (authoredCount === totalCount) {
-    return "success";
+interface AtmosphereParticle {
+  left: number;
+  top: number;
+  size: number;
+  delay: number;
+  duration: number;
+}
+
+/** v1.24.0 -- "Hero Command Deck". A deterministic scatter of small
+ * accent-tinted dots behind the portrait, giving each hero its own
+ * quiet "atmosphere" (the vision doc's per-character cinematic
+ * background) without authoring any bespoke per-character art --
+ * same seeded-hash technique `theme/characterAccent.ts` already uses
+ * for accent colors, reused here for placement so the same character
+ * always gets the same scatter. Purely decorative: no data is implied
+ * by a particle's position, only by its presence (accent color, which
+ * is real). */
+function buildAtmosphereParticles(seed: string, count: number): AtmosphereParticle[] {
+  const particles: AtmosphereParticle[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const key = `${seed}-particle-${i}`;
+    particles.push({
+      left: hashToIndex(`${key}-x`, 100),
+      top: hashToIndex(`${key}-y`, 100),
+      size: 2 + (hashToIndex(`${key}-s`, 4) as number),
+      delay: hashToIndex(`${key}-d`, 60) / 10,
+      duration: 8 + hashToIndex(`${key}-t`, 10),
+    });
   }
 
-  if (authoredCount === 0) {
-    return "danger";
-  }
-
-  return "warning";
+  return particles;
 }
 
 /**
@@ -170,6 +189,16 @@ export default function HeroBanner({
     primaryVoiceLine?.fallbackText || voiceProfile?.signatureLine || "";
   const hasVoiceContent = hasAudio || Boolean(voiceFallbackText);
 
+  // v1.24.0 -- "Cinematic Voice Control". `isSpeaking` mirrors the
+  // real `<audio>` element's own play/pause/ended state (not a timer,
+  // not assumed) -- it drives the waveform bars and the subtitle
+  // reveal, so both only ever show while audio is actually playing.
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  useEffect(() => {
+    setIsSpeaking(false);
+  }, [character.id]);
+
   function handleHear() {
     onVoiceLineTriggered?.();
 
@@ -189,6 +218,15 @@ export default function HeroBanner({
     "--character-accent": accent,
   } as CSSProperties;
 
+  // v1.24.0 -- "Cinematic atmosphere." A small, deterministic dot
+  // scatter behind the portrait viewport, seeded by this character's
+  // own id so it's stable across renders/sessions without storing
+  // anything -- see `buildAtmosphereParticles()` above.
+  const atmosphereParticles = useMemo(
+    () => buildAtmosphereParticles(character.id, 14),
+    [character.id],
+  );
+
   return (
     <section className="hero-forge-banner numeria-fade-in" style={accentStyle}>
       <div className="hero-forge-glow" aria-hidden="true" />
@@ -204,12 +242,23 @@ export default function HeroBanner({
                 .join(", ")}`
         }
       >
-        <Badge tone={completenessTone(authoredCount, totalCount)}>
-          {authoredCount}/{totalCount} authored
-        </Badge>
+        {/* v1.24.0 -- "Living Canon Ring". Replaces the plain "N/8
+         * authored" badge with an animated ring reading the same
+         * real fraction -- the vision doc's "instead of '6/8', show
+         * an animated progress ring." The exact text stays inside
+         * it, unchanged, just re-presented. */}
+        <ProgressRing
+          value={totalCount === 0 ? 0 : authoredCount / totalCount}
+          size={48}
+          accent={accent}
+        >
+          {authoredCount}/{totalCount}
+        </ProgressRing>
       </span>
 
       <div className="hero-forge-identity">
+        <p className="hero-forge-eyebrow">Hero Command Deck</p>
+
         <h2>{character.name}</h2>
 
         {nickname && (
@@ -220,74 +269,133 @@ export default function HeroBanner({
 
         {hasVoiceContent && (
           <div className="hero-forge-hear">
+            {/* v1.24.0 -- "Cinematic Voice Control". The pill itself
+             * now doubles as a small dark instrument (same treatment
+             * as the portrait viewport below) with animated waveform
+             * bars driven by `isSpeaking` -- the real `<audio>`
+             * element's own play/pause/ended state, not a fabricated
+             * timer or a fake amplitude reading. */}
             <button
               type="button"
-              className="hero-forge-hear-control"
+              className={[
+                "hero-forge-hear-control",
+                isSpeaking ? "hero-forge-hear-control-speaking" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               onClick={handleHear}
               aria-expanded={hasAudio ? undefined : voiceRevealed}
             >
               <Icon name="play" size={10} />
               Hear {character.name}
+
+              {hasAudio && (
+                <span className="hero-forge-hear-waveform" aria-hidden="true">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <span
+                      key={index}
+                      className="hero-forge-hear-waveform-bar"
+                      style={{ "--bar-index": index } as CSSProperties}
+                    />
+                  ))}
+                </span>
+              )}
             </button>
 
-            {!hasAudio && voiceRevealed && (
-              <p className="hero-forge-hear-fallback">
-                “{voiceFallbackText}”
-              </p>
-            )}
+            {((!hasAudio && voiceRevealed) || (hasAudio && isSpeaking)) &&
+              voiceFallbackText && (
+                <p className="hero-forge-hear-fallback">
+                  “{voiceFallbackText}”
+                </p>
+              )}
 
             {hasAudio && (
-              <audio ref={audioRef} src={primaryVoiceLine?.audioPath} preload="none" />
+              <audio
+                ref={audioRef}
+                src={primaryVoiceLine?.audioPath}
+                preload="none"
+                onPlay={() => setIsSpeaking(true)}
+                onPause={() => setIsSpeaking(false)}
+                onEnded={() => setIsSpeaking(false)}
+              />
             )}
           </div>
         )}
       </div>
 
-      <div className="hero-forge-portrait-frame">
-        <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
-        <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
-
-        {portraitPath ? (
-          <img
-            className="hero-forge-portrait-image"
-            src={portraitPath}
-            alt={`${character.name} portrait`}
-          />
-        ) : (
-          // v0.52.1 -- a deliberate "Portrait Pending" card, not a
-          // silent initials fallback: no real character has an
-          // approved portrait image yet, so this is the *normal*
-          // state today, not a degraded one.
-          //
-          // v0.57 -- replaced the initials + status/records readout
-          // with a quieter, more premium placeholder per feedback
-          // that it was "the only part that feels unfinished": a
-          // silhouette icon on the soft character-accent gradient
-          // and one small caption, not a block of pipeline status
-          // text nobody asked to read.
-          <div
-            className="hero-forge-portrait-pending"
-            aria-label={`${character.name} portrait pending`}
-          >
-            <GeometricAvatar
-              size={56}
-              accent={accent}
-              className="hero-forge-portrait-pending-icon"
+      {/* v1.24.0 -- "Cinematic Portrait Viewport". The vision doc's
+       * "the portrait becomes the focal point, not a small
+       * placeholder" -- a dark, atmosphere-tinted instrument (the
+       * same deliberate dark-surface language `RelationshipGraph`
+       * already established as the app's one other cinematic
+       * viewport) surrounding a larger portrait, instead of a small
+       * circle floating loose on the light card. The orbit rings and
+       * the "Portrait Coming Soon" pending state are unchanged in
+       * substance, only restyled to read against the dark backdrop. */}
+      <div className="hero-forge-viewport">
+        <div className="hero-forge-atmosphere" aria-hidden="true">
+          {atmosphereParticles.map((particle, index) => (
+            <span
+              key={index}
+              className="hero-forge-atmosphere-dot"
+              style={{
+                left: `${particle.left}%`,
+                top: `${particle.top}%`,
+                width: particle.size,
+                height: particle.size,
+                animationDelay: `${particle.delay}s`,
+                animationDuration: `${particle.duration}s`,
+              }}
             />
+          ))}
+        </div>
 
-            <p className="hero-forge-portrait-pending-label">
-              Portrait
-              <br />
-              Coming Soon
-            </p>
+        <div className="hero-forge-portrait-frame">
+          <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
+          <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
 
-            {portraitArtwork && (
-              <p className="hero-forge-portrait-pending-meta">
-                Approved -- art pending
+          {portraitPath ? (
+            <img
+              className="hero-forge-portrait-image hero-forge-portrait-breathing"
+              src={portraitPath}
+              alt={`${character.name} portrait`}
+            />
+          ) : (
+            // v0.52.1 -- a deliberate "Portrait Pending" card, not a
+            // silent initials fallback: no real character has an
+            // approved portrait image yet, so this is the *normal*
+            // state today, not a degraded one.
+            //
+            // v0.57 -- replaced the initials + status/records readout
+            // with a quieter, more premium placeholder per feedback
+            // that it was "the only part that feels unfinished": a
+            // silhouette icon on the soft character-accent gradient
+            // and one small caption, not a block of pipeline status
+            // text nobody asked to read.
+            <div
+              className="hero-forge-portrait-pending"
+              aria-label={`${character.name} portrait pending`}
+            >
+              <GeometricAvatar
+                size={56}
+                accent={accent}
+                className="hero-forge-portrait-pending-icon"
+              />
+
+              <p className="hero-forge-portrait-pending-label">
+                Portrait
+                <br />
+                Coming Soon
               </p>
-            )}
-          </div>
-        )}
+
+              {portraitArtwork && (
+                <p className="hero-forge-portrait-pending-meta">
+                  Approved -- art pending
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <p className="hero-forge-color-theme">{colorTheme}</p>

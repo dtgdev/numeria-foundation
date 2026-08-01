@@ -1,5 +1,7 @@
 import type { CanonEntity, CanonRelationship } from "../../api";
 
+import { NARRATIVE_BEATS } from "../StoryStudio/storyProfile";
+
 /** Pure, side-effect-free helpers computing a Character's "liveness"
  * signals -- completeness, power summary, story/lesson participation,
  * and narrative bonds -- for v0.51.0 ("Living Character Studio").
@@ -292,6 +294,49 @@ export function getStoryAppearances(
   return neighborEntities.filter(
     (entity) => entity.type === "Scene" && sceneIds.has(entity.id),
   );
+}
+
+const NARRATIVE_BEAT_LABEL_BY_KEY: Record<string, string> = Object.fromEntries(
+  NARRATIVE_BEATS.map((beat) => [beat.key, beat.label]),
+);
+
+export interface CharacterStoryBeat {
+  scene: CanonEntity;
+  narrativeBeat: string;
+  narrativeBeatLabel: string;
+}
+
+/** A real, per-Scene "Story Beat Timeline" for this Character -- the
+ * vision doc's "First Appearance / Delta Encounter / Silver Delta /
+ * Discovery" mockup, built from data that already exists rather than
+ * a new authored concept: each Scene this Character appears in
+ * (`getStoryAppearances()`, above) already carries its own authored
+ * `narrative_beat` (the same 8-beat vocabulary
+ * `StoryStudio/storyProfile.ts`'s `NARRATIVE_BEATS` governs, and
+ * `AnimationStudio/animationProfile.ts`'s Director's Assistant reads
+ * for the same reason in v1.23.0). Scene ids are zero-padded and
+ * assigned in authored order (`NUM-SCN-000001`, `000002`, ...), so
+ * sorting by id is a reliable, honest proxy for "the order these
+ * beats happen in the story" without inventing a separate sequence
+ * field. Scenes with no `narrative_beat` authored yet are dropped
+ * rather than shown with a fabricated placeholder label -- the
+ * timeline only ever shows real, governed beats. */
+export function getCharacterStoryBeats(
+  storyAppearances: CanonEntity[],
+): CharacterStoryBeat[] {
+  return storyAppearances
+    .map((scene) => {
+      const beat = readText(scene, "narrative_beat", "");
+      return beat
+        ? {
+            scene,
+            narrativeBeat: beat,
+            narrativeBeatLabel: NARRATIVE_BEAT_LABEL_BY_KEY[beat] ?? beat,
+          }
+        : null;
+    })
+    .filter((entry): entry is CharacterStoryBeat => entry !== null)
+    .sort((a, b) => a.scene.id.localeCompare(b.scene.id));
 }
 
 export interface CharacterArtworkSummary {
