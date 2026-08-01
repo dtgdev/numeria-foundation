@@ -5,7 +5,9 @@ import { getEntityAccent } from "../../theme/characterAccent";
 import {
   getCharacterBonds,
   readText,
+  resolvePrimaryVoiceLine,
   type LibraryCardProfile,
+  type LibraryEntityIndex,
 } from "./characterProfile";
 
 /**
@@ -37,30 +39,46 @@ import {
 export type UniverseGalaxyKey =
   | "calculus"
   | "algebra"
+  | "geometry"
   | "number-theory"
   | "linear-algebra"
   | "probability"
+  | "logic"
   | "uncharted";
 
 export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
   calculus: "Calculus Galaxy",
   algebra: "Algebra Galaxy",
+  geometry: "Geometry Galaxy",
   "number-theory": "Number Theory Galaxy",
   "linear-algebra": "Linear Algebra Galaxy",
   probability: "Probability Galaxy",
+  logic: "Logic Galaxy",
   uncharted: "Uncharted Space",
 };
 
-/** Fixed centroid per galaxy in a 1600x1000 layout space -- deliberately
+/** Fixed centroid per galaxy in a 1600x1200 layout space -- deliberately
  * static (never recomputed from roster size) so a character's galaxy
- * always occupies the same region of sky session to session. */
+ * always occupies the same region of sky session to session, in an
+ * 1800x1250 layout space (widened from v2.0.0's 1600x1000 to give the
+ * two new galaxies real room). v2.1.0
+ * registers Geometry and Logic alongside the 5 galaxies v2.0.0 shipped
+ * -- neither has a real character mapped to it yet (this Canon's 19
+ * characters cover Calculus/Algebra/Number Theory/Linear Algebra/
+ * Probability only), so `activeGalaxies()` below simply never labels
+ * them today. Registering the centroid now means a future Geometry or
+ * Logic character needs zero navigation/layout changes to appear
+ * correctly -- exactly the "future galaxies can be added without
+ * changing navigation" requirement, made real rather than aspirational. */
 export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number }> = {
-  calculus: { x: 420, y: 260 },
-  algebra: { x: 1180, y: 260 },
-  "number-theory": { x: 420, y: 660 },
-  "linear-algebra": { x: 1180, y: 660 },
-  probability: { x: 800, y: 880 },
-  uncharted: { x: 800, y: 500 },
+  calculus: { x: 380, y: 300 },
+  algebra: { x: 900, y: 300 },
+  geometry: { x: 1420, y: 300 },
+  "number-theory": { x: 380, y: 700 },
+  uncharted: { x: 900, y: 700 },
+  "linear-algebra": { x: 1420, y: 700 },
+  logic: { x: 550, y: 980 },
+  probability: { x: 1250, y: 980 },
 };
 
 /** One of a small, deliberately curated set of per-symbol animation
@@ -274,33 +292,72 @@ export function computeAnimationDelaySeconds(characterId: string): number {
 
 export type UniverseBrightnessTier = "dim" | "glow" | "bright" | "brilliant";
 
+/** v2.1.0 -- "The Sky of Mathematics". The PRD asks for 8 named hero
+ * states (Draft / Artwork Approved / Rendering / Portrait Published /
+ * Voice Published / Story Complete / Fully Complete / Featured Hero).
+ * Only 4 of these are genuinely mutually-exclusive stages of one real
+ * Canon field (`LibraryPortrait.status`, the same status the Studio
+ * View grid already reads: "missing" | "approved_pending_render" |
+ * "in_progress" | "published"). The other 4 are independent real
+ * signals that can co-occur with any stage (a character can have a
+ * published Voice Line while their portrait is still rendering), so
+ * modeling them as one 8-way enum would force a fake ordering onto
+ * data that isn't ordered. They ship instead as the boolean flags
+ * below -- honest to the underlying data, and each one still maps to
+ * exactly one PRD-named visual (crystal cocoon, light pulses, sound
+ * wave pulse, orbiting moon, radiant halo). "Featured Hero" is
+ * declined this pass: no Character record has a `featured` field
+ * anywhere in this Canon (confirmed via
+ * `grep -rln "^featured:" knowledge/characters/`), and inventing one
+ * for a single release's presentational layer would repeat the exact
+ * mistake `IDENTITY_BY_CHARACTER_ID` was rekeyed away from in v2.0.0. */
+export type UniverseHeroStage = "draft" | "crystal_cocoon" | "rendering" | "published";
+
 export interface UniverseStarState {
+  stage: UniverseHeroStage;
   brightness: UniverseBrightnessTier;
-  hasOrbit: boolean; // Story Participation authored -- PRD's "small orbit appears"
+  hasOrbit: boolean; // Story Complete -- PRD's "orbiting moon appears"
   hasConstellation: boolean; // real narrative bonds authored -- "constellation visible"
-  hasVoicePulse: boolean; // primary VoiceLine has playable audio -- "soft sound pulse"
+  hasVoicePulse: boolean; // Voice Published -- PRD's "sound wave pulses"
+  isFullyComplete: boolean; // Fully Complete -- PRD's "radiant halo, constellation always visible"
 }
 
-/** Readiness -> brightness tier. Uses the same `authoredCount /
- * totalCount` ratio the Library grid's own readiness filter already
- * buckets on (`readinessBucket()` in CharacterStudio.tsx), plus two
- * real overrides: a published portrait always reads as at least
- * "bright" (a student should see the difference between "mostly
- * authored, no art yet" and "the actual published hero"), and a
- * fully-authored character with a published portrait is "brilliant"
- * -- the PRD's own "brilliant star with subtle halo" tier. */
+/** Real portrait status -> hero stage, the same `LibraryPortraitStatus`
+ * the Studio View grid already reads off `resolveLibraryPortrait()` --
+ * no new field, no inference. Brightness stays a separate, coarser
+ * signal (still readiness-ratio-driven) so a "published" portrait on a
+ * mostly-empty character doesn't outshine a near-complete one -- the
+ * same two real overrides v2.0.0 shipped (a published portrait always
+ * reads at least "bright"; ratio 1 + published is "brilliant"). */
 export function computeStarState(profile: LibraryCardProfile): UniverseStarState {
   const { readiness, portrait, storyCount } = profile;
   const ratio =
     readiness.totalCount > 0 ? readiness.authoredCount / readiness.totalCount : 0;
 
+  let stage: UniverseHeroStage;
+  switch (portrait.status) {
+    case "published":
+      stage = "published";
+      break;
+    case "in_progress":
+      stage = "rendering";
+      break;
+    case "approved_pending_render":
+      stage = "crystal_cocoon";
+      break;
+    case "missing":
+    default:
+      stage = "draft";
+      break;
+  }
+
   let brightness: UniverseBrightnessTier;
 
-  if (ratio >= 1 && portrait.status === "published") {
+  if (ratio >= 1 && stage === "published") {
     brightness = "brilliant";
-  } else if (portrait.status === "published" || ratio >= 0.7) {
+  } else if (stage === "published" || ratio >= 0.7) {
     brightness = "bright";
-  } else if (ratio > 0.3) {
+  } else if (stage === "rendering" || stage === "crystal_cocoon" || ratio > 0.3) {
     brightness = "glow";
   } else {
     brightness = "dim";
@@ -309,11 +366,18 @@ export function computeStarState(profile: LibraryCardProfile): UniverseStarState
   const bonds = readiness.dimensions.find((dimension) => dimension.key === "bonds");
   const voiceLine = readiness.dimensions.find((dimension) => dimension.key === "voice_line");
 
+  const hasOrbit = storyCount > 0;
+  const hasConstellation = Boolean(bonds && bonds.status !== "missing");
+  const hasVoicePulse = voiceLine?.status === "published";
+  const isFullyComplete = ratio >= 1 && stage === "published" && hasVoicePulse && hasOrbit;
+
   return {
+    stage,
     brightness,
-    hasOrbit: storyCount > 0,
-    hasConstellation: Boolean(bonds && bonds.status !== "missing"),
-    hasVoicePulse: voiceLine?.status === "published",
+    hasOrbit,
+    hasConstellation,
+    hasVoicePulse,
+    isFullyComplete,
   };
 }
 
@@ -352,15 +416,22 @@ export interface UniverseStar {
   readinessRatio: number;
   portraitImageUrl: string | null;
   constellation: UniverseConstellationEdge[];
+  voiceAudioPath: string | null;
 }
 
 /** The one assembly point this module exists for -- builds the full
  * star set for the Universe view from data the Library grid already
- * computed once (`libraryProfiles`), so switching between Universe
- * View and Studio View is free: no second fetch, no second scan. */
+ * computed once (`libraryProfiles`, `libraryIndex`), so switching
+ * between Universe View and Studio View is free: no second fetch, no
+ * second scan. `libraryIndex` (added v2.1.0) is the same
+ * `LibraryEntityIndex` CharacterStudio.tsx already builds once per
+ * roster change -- its `voiceLinesByCharacterId` map is how the Hero
+ * Command Deck's own "Hear [Character]" control resolves audio, reused
+ * here unchanged for the hover-greeting feature. */
 export function buildUniverseStars(
   characters: CanonEntity[],
   libraryProfiles: Map<string, LibraryCardProfile>,
+  libraryIndex: LibraryEntityIndex,
 ): UniverseStar[] {
   const knownIds = new Set(characters.map((character) => character.id));
 
@@ -374,6 +445,8 @@ export function buildUniverseStars(
 
       const identity = resolveUniverseIdentity(character);
       const state = computeStarState(profile);
+      const voiceLines = libraryIndex.voiceLinesByCharacterId.get(character.id) ?? [];
+      const primaryVoiceLine = resolvePrimaryVoiceLine(voiceLines);
 
       const star: UniverseStar = {
         character,
@@ -393,6 +466,7 @@ export function buildUniverseStars(
             : 0,
         portraitImageUrl: profile.portrait.imageUrl,
         constellation: getUniverseConstellationEdges(character, knownIds),
+        voiceAudioPath: primaryVoiceLine?.audioPath ?? null,
       };
 
       // `morphCycle` is genuinely optional on `UniverseStar` -- only

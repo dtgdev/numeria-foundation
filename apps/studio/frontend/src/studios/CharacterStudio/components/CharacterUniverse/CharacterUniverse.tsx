@@ -6,7 +6,7 @@ import "./CharacterUniverse.css";
 import type { CanonEntity } from "../../../../api";
 
 import { prefersReducedMotion } from "../../characterNavigation";
-import type { LibraryCardProfile } from "../../characterProfile";
+import type { LibraryCardProfile, LibraryEntityIndex } from "../../characterProfile";
 import {
   GALAXY_CENTROIDS,
   GALAXY_LABELS,
@@ -14,6 +14,7 @@ import {
   buildUniverseStars,
   cullToViewport,
   withFidelityTier,
+  type UniverseHeroStage,
   type UniverseStar,
 } from "../../universeProfile";
 
@@ -39,8 +40,12 @@ import {
  * testing are honest, documented gaps rather than silent omissions.
  */
 
-const VIEW_WIDTH = 1600;
-const VIEW_HEIGHT = 1000;
+// v2.1.0 -- widened from 1600x1000 to 1800x1250 to match
+// universeProfile.ts's GALAXY_CENTROIDS layout space, which was
+// redesigned this release to fit the two new galaxies (Geometry,
+// Logic) without their stars scattering outside the visible canvas.
+const VIEW_WIDTH = 1800;
+const VIEW_HEIGHT = 1250;
 const VIEW_CENTER = { x: VIEW_WIDTH / 2, y: VIEW_HEIGHT / 2 };
 const DEFAULT_ZOOM = 1;
 const FOCUS_ZOOM = 1.55;
@@ -72,10 +77,25 @@ function buildBackgroundStars(count: number): Array<{ x: number; y: number; size
 
 const BACKGROUND_STARS = buildBackgroundStars(140);
 
+// v2.1.0 -- human-readable labels for `UniverseHeroStage`, reused both
+// for each star's accessible name (screen readers) and, indirectly,
+// as the source of truth for what each stage visually means.
+const HERO_STAGE_LABELS: Record<UniverseHeroStage, string> = {
+  draft: "Draft",
+  crystal_cocoon: "Artwork Approved",
+  rendering: "Rendering",
+  published: "Portrait Published",
+};
+
 export interface CharacterUniverseProps {
   /** Full roster -- every star in the sky, regardless of filters. */
   characters: CanonEntity[];
   libraryProfiles: Map<string, LibraryCardProfile>;
+  /** v2.1.0 -- same `LibraryEntityIndex` CharacterStudio.tsx already
+   * builds once per roster change; `buildUniverseStars()` reads its
+   * `voiceLinesByCharacterId` map to resolve each star's primary
+   * VoiceLine audio for the hover-greeting feature. */
+  libraryIndex: LibraryEntityIndex;
   /** The currently selected Character (Hero Command Deck owner), if
    * any -- rendered with a distinct selection ring. */
   selectedCharacterId: string | null;
@@ -94,6 +114,7 @@ export interface CharacterUniverseProps {
 export default function CharacterUniverse({
   characters,
   libraryProfiles,
+  libraryIndex,
   selectedCharacterId,
   highlightedIds,
   filtersActive,
@@ -101,7 +122,16 @@ export default function CharacterUniverse({
 }: CharacterUniverseProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  // v2.1.0 -- "hovering briefly plays a short VoiceLine greeting...
+  // muted by default." Muted-by-default is a real toggle (off until
+  // the person opts in), not a browser-autoplay-policy workaround --
+  // this sandbox can't verify hover-triggered autoplay live, so the
+  // honest, testable behavior is: audio only ever plays after an
+  // explicit click on this toggle, which is itself the required user
+  // gesture browsers need to unlock `<audio>.play()`.
+  const [audioEnabled, setAudioEnabled] = useState(false);
   const selectTimeoutRef = useRef<number | null>(null);
+  const greetingAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(
     () => () => {
@@ -113,8 +143,8 @@ export default function CharacterUniverse({
   );
 
   const stars = useMemo(
-    () => buildUniverseStars(characters, libraryProfiles),
-    [characters, libraryProfiles],
+    () => buildUniverseStars(characters, libraryProfiles, libraryIndex),
+    [characters, libraryProfiles, libraryIndex],
   );
 
   const galaxies = useMemo(() => activeGalaxies(stars), [stars]);
@@ -171,6 +201,47 @@ export default function CharacterUniverse({
 
   const hoveredStar = hoveredId ? starsById.get(hoveredId) ?? null : null;
 
+  // v2.1.0 hover-triggered VoiceLine greeting -- plays only when the
+  // person has explicitly turned greetings on (see `audioEnabled`
+  // above). Swapping `.src` and calling `.play()` again on every
+  // hover change (rather than one `<audio autoPlay>` per star) keeps
+  // this to a single shared element regardless of roster size.
+  useEffect(() => {
+    const audio = greetingAudioRef.current;
+
+    if (!audio) {
+      return;
+    }
+
+    if (!audioEnabled || !hoveredStar?.voiceAudioPath) {
+      audio.pause();
+      return;
+    }
+
+    if (audio.src !== hoveredStar.voiceAudioPath) {
+      audio.src = hoveredStar.voiceAudioPath;
+    }
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      // Browser declined playback (no user gesture registered on this
+      // hover, autoplay policy, etc.) -- fail silently rather than
+      // surface an error for a purely ambient, optional feature.
+    });
+  }, [audioEnabled, hoveredStar]);
+
+  // v2.1.0 -- "Fully Complete -- radiant halo, constellation always
+  // visible." A Fully Complete star's real narrative bonds draw
+  // permanently, not just while selected; the selected star's own
+  // constellation still draws too (unconditionally, as v2.0.0 shipped
+  // it), deduplicated by React key if the two sets overlap.
+  const constellationSourceStars = useMemo(() => {
+    const sources = stars.filter((star) => star.state.isFullyComplete);
+    if (selectedStar && !sources.includes(selectedStar)) {
+      sources.push(selectedStar);
+    }
+    return sources;
+  }, [stars, selectedStar]);
+
   function activateStar(characterId: string) {
     if (prefersReducedMotion()) {
       onSelectCharacter(characterId);
@@ -202,6 +273,17 @@ export default function CharacterUniverse({
 
   return (
     <div className="character-universe">
+      <audio ref={greetingAudioRef} aria-hidden="true" />
+
+      <button
+        type="button"
+        className="universe-audio-toggle"
+        aria-pressed={audioEnabled}
+        onClick={() => setAudioEnabled((current) => !current)}
+      >
+        {audioEnabled ? "Voice greetings: on" : "Voice greetings: off"}
+      </button>
+
       <svg
         className="character-universe-sky"
         viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
@@ -246,8 +328,8 @@ export default function CharacterUniverse({
             );
           })}
 
-          {selectedStar &&
-            selectedStar.constellation.map((edge) => {
+          {constellationSourceStars.flatMap((source) =>
+            source.constellation.map((edge) => {
               const target = starsById.get(edge.toCharacterId);
               if (!target) {
                 return null;
@@ -255,15 +337,23 @@ export default function CharacterUniverse({
 
               return (
                 <line
-                  key={`${selectedStar.character.id}-${edge.toCharacterId}`}
-                  className="universe-constellation-edge"
-                  x1={selectedStar.position.x}
-                  y1={selectedStar.position.y}
+                  key={`${source.character.id}-${edge.toCharacterId}`}
+                  className={[
+                    "universe-constellation-edge",
+                    source.state.isFullyComplete
+                      ? "universe-constellation-edge-permanent"
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  x1={source.position.x}
+                  y1={source.position.y}
                   x2={target.position.x}
                   y2={target.position.y}
                 />
               );
-            })}
+            }),
+          )}
 
           {fidelityStars.map(({ fullFidelity, ...star }) => {
             const isSelected = star.character.id === selectedCharacterId;
@@ -273,15 +363,25 @@ export default function CharacterUniverse({
             const revealed = isSelected || isHovered;
             const hasPortrait = revealed && Boolean(star.portraitImageUrl);
 
+            const stageLabel = HERO_STAGE_LABELS[star.state.stage];
+            const statusParts = [
+              stageLabel,
+              star.state.hasVoicePulse ? "Voice Published" : null,
+              star.state.hasOrbit ? "Story Complete" : null,
+              star.state.isFullyComplete ? "Fully Complete" : null,
+            ].filter((part): part is string => Boolean(part));
+
             return (
               <g
                 key={star.character.id}
                 className={[
                   "universe-star",
                   `universe-star-brightness-${star.state.brightness}`,
+                  `universe-star-stage-${star.state.stage}`,
                   fullFidelity ? `universe-star-anim-${star.animation}` : "universe-star-anim-twinkle",
                   isSelected ? "universe-star-selected" : "",
                   isDimmed ? "universe-star-dimmed" : "",
+                  star.state.isFullyComplete ? "universe-star-fully-complete" : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
@@ -294,7 +394,7 @@ export default function CharacterUniverse({
                 role="button"
                 aria-label={`${star.character.name} -- ${star.role}${
                   star.primaryBookRoman ? `, Book ${star.primaryBookRoman}` : ""
-                }`}
+                }, ${statusParts.join(", ")}`}
                 onMouseEnter={() => setHoveredId(star.character.id)}
                 onMouseLeave={() =>
                   setHoveredId((current) => (current === star.character.id ? null : current))
@@ -306,12 +406,36 @@ export default function CharacterUniverse({
                 onClick={() => activateStar(star.character.id)}
                 onKeyDown={(event) => handleStarKeyDown(event, star.character.id)}
               >
+                {star.state.isFullyComplete ? (
+                  <circle className="universe-star-radiant-halo" r={38} />
+                ) : null}
+
                 {star.state.hasOrbit ? (
                   <circle className="universe-star-orbit" r={34} />
                 ) : null}
 
                 <circle className="universe-star-selection-ring" r={30} />
                 <circle className="universe-star-halo" r={26} />
+
+                {/* "Artwork Approved -- crystal cocoon" -- a faceted
+                 * shell around the core, real and data-driven (stage
+                 * comes straight off `LibraryPortrait.status`), not a
+                 * decorative flourish. */}
+                {star.state.stage === "crystal_cocoon" ? (
+                  <polygon
+                    className="universe-star-cocoon"
+                    points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11"
+                  />
+                ) : null}
+
+                {/* "Rendering -- light pulses" -- an expanding ring
+                 * distinct from the voice-pulse ring below (different
+                 * color/timing), since a portrait can be rendering
+                 * while a Voice Line is already published. */}
+                {star.state.stage === "rendering" ? (
+                  <circle className="universe-star-rendering-pulse" r={16} />
+                ) : null}
+
                 <circle className="universe-star-core" r={16} />
 
                 {star.animation === "particle-curve" ? (

@@ -10,6 +10,33 @@
   gap: var(--numeria-space-6);
 }
 
+/* v2.1.0 -- "The Hero Command Deck overlays beside the character,
+ * not on top of it." Universe View, with a hero selected, becomes a
+ * two-column grid on wide viewports: the starfield (`.character-
+ * library-casting`, which renders `CharacterUniverse` in this view)
+ * keeps the majority share so it stays the dominant, always-visible
+ * background the PRD asks for, and the Hero Command Deck
+ * (`.character-studio-canvas`) docks beside it as a real column
+ * rather than stacking full-width below and pushing the sky off
+ * screen. `.character-studio-canvas` already carries `min-width: 0`/
+ * `max-width: 100%` protections (confirmed below), so no further
+ * defensive CSS is needed for its large existing content tree to
+ * behave inside a narrower column. Below the breakpoint there isn't
+ * room for two real columns, so the layout falls back to the normal
+ * stacked flow -- the universe still renders above the Deck, so
+ * spatial context is preserved either way, just not side-by-side. */
+@media (min-width: 1100px) {
+  .character-studio--universe-docked {
+    grid-template-columns: minmax(0, 1.3fr) minmax(360px, 0.9fr);
+    align-items: start;
+  }
+
+  .character-studio--universe-docked .character-library-casting {
+    position: sticky;
+    top: var(--numeria-space-4);
+  }
+}
+
 .character-library-casting {
   display: grid;
   gap: var(--numeria-space-4);

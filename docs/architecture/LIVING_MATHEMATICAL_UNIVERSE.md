@@ -215,3 +215,119 @@ above -- real gaps, not silent omissions.
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.css`
 - `docs/architecture/LIVING_MATHEMATICAL_UNIVERSE.md` (new)
+## v2.1.0 -- "The Sky of Mathematics" (refinement pass)
+
+A second PRD, same codename family, refining the Universe View v2.0.0
+shipped: two more galaxies, a granular per-hero visual state instead of
+a single brightness ratio, a hover-triggered VoiceLine greeting, a
+docked (not navigate-away) Hero Command Deck, and high-contrast
+support. No new files -- every change lands in the five files v2.0.0
+already introduced or touched.
+
+### Scoping notes
+
+**Geometry and Logic galaxies exist in the layout, not yet in any
+character.** No current Character record maps to either galaxy (the
+curated `IDENTITY_BY_CHARACTER_ID` table has no Geometry/Logic
+entries), so `activeGalaxies()` won't render a label for them today.
+Registering their centroids now -- rather than waiting until a future
+release actually needs them -- means the galaxy layout for the eight
+mathematical domains the wider Numeria curriculum spans is decided
+once, honestly, instead of getting redesigned again later around
+whatever real content shows up first. The layout space widened from
+1600x1000 (v2.0.0) to 1800x1250 to give all eight centroids real
+margin from the SVG viewBox edge given the up-to-230px star-scatter
+radius -- an early two-centroid placement in the old 1600x1000 space
+was caught in review (not by a tool) as too close to the edge and
+redesigned into a clean 3-row grid before any code shipped on it.
+`CharacterUniverse.tsx`'s `VIEW_WIDTH`/`VIEW_HEIGHT` constants were
+updated to match; the two files disagreeing on the viewBox size was a
+real bug in progress, caught and fixed within this pass.
+
+**Granular hero state: 4 real stages, not 8.** The PRD names eight
+hero states. Four of them (Draft, Artwork Approved/crystal cocoon,
+Rendering, Portrait Published) are genuinely mutually exclusive values
+of one real Canon-backed field -- `LibraryPortrait.status`, the exact
+enum (`missing`/`approved_pending_render`/`in_progress`/`published`)
+the Studio View grid already reads. The other four (Voice Published,
+Story Complete, Fully Complete, Featured Hero) are independent real
+signals that can co-occur with any stage -- a character can have a
+published Voice Line while their portrait is still rendering -- so
+forcing them into one 8-way enum would invent a false ordering the
+data doesn't have. They ship as boolean flags instead
+(`hasVoicePulse`, `hasOrbit`, `isFullyComplete`), each still mapping to
+exactly one PRD-named visual (sound-wave pulse, orbiting moon, radiant
+halo). "Featured Hero" is declined this pass: `grep -rln "^featured:"
+knowledge/characters/` returns zero matches across all 19 real
+Character records -- no Canon field exists to drive it, and inventing
+one for a single release's presentational layer would repeat the exact
+mistake `IDENTITY_BY_CHARACTER_ID` was rekeyed away from in v2.0.0
+(building a lookup table around a field that isn't actually authored).
+
+**Hover-triggered VoiceLine audio: real playback, gated by an explicit
+toggle, not a hover-autoplay assumption.** The PRD calls this "muted by
+default." Rather than attempt hover-triggered `<audio>.play()` and
+hope it survives real browser autoplay-gesture policy (unverifiable
+live in this sandbox, same honest gap v2.0.0 already declined this
+exact feature over), this pass ships it as a real, working feature
+gated behind an explicit "Voice greetings: on/off" toggle button in the
+Universe panel, defaulting to off. That is a stricter, more honest
+reading of "muted by default" than a silent autoplay attempt that
+might or might not actually produce sound depending on the browser --
+and the toggle click is also the real user gesture `<audio>` playback
+needs to unlock in the first place. `buildUniverseStars()` now takes
+the same `LibraryEntityIndex` the Hero Command Deck's own "Hear
+[Character]" control already reads, resolving each star's
+`voiceAudioPath` via `resolvePrimaryVoiceLine()` -- zero new data
+plumbing, one new consumer of data that already existed.
+
+**Docked Hero Command Deck: a CSS grid modifier, not a JSX rewrite.**
+The PRD is explicit, twice: the Hero Command Deck must overlay beside
+the universe, never replace it or navigate away from it. Implemented
+as a single conditional class,
+`character-studio--universe-docked`, applied to the existing outer
+`<div className="character-studio">` only when Universe View has a
+selection. On viewports >=1100px it turns the two existing direct
+children -- `.character-library-casting` (which renders
+`CharacterUniverse` in this view) and `.character-studio-canvas` (the
+Hero Command Deck) -- into a two-column grid, universe majority-width
+and sticky, Deck docked beside it. Below that breakpoint there isn't
+room for two real columns, so it falls back to the pre-existing
+stacked layout -- the universe still renders above the Deck rather
+than being replaced by it, so spatial context is never fully lost,
+just not side-by-side on narrow screens. No JSX inside the large
+existing Hero Command Deck tree was touched; `.character-studio-canvas`
+already had `min-width: 0`/`max-width: 100%` protections from v1.25.0,
+confirmed safe for a narrower grid column before relying on them.
+
+**High contrast.** A `prefers-contrast: more` media query thickens
+stroke widths on the halo/core/selection ring/cocoon, raises dim-tier
+opacity, and darkens the tooltip background -- additive to, not a
+replacement for, the existing `prefers-reduced-motion` support, which
+was also extended to cover the three new state animations (cocoon
+spin, rendering pulse, radiant glow).
+
+### Verification
+
+`npx tsc -b --force` in `apps/studio/frontend`: clean (exit 0), run
+after each of the three implementation passes (data layer, visual
+states, docked layout) and once more at the end. Both changed CSS
+files confirmed brace-balanced (`CharacterUniverse.css` 116/116,
+`CharacterStudio.css` 138/138). `git status` confirmed exactly the
+five expected files touched -- no new files this release, and none of
+the pre-existing unrelated `knowledge/` proof-of-concept leftovers
+were staged.
+
+Not verified, honestly: live rendering in a browser (still no browser
+available in this sandbox) and hover-audio playback behavior in a real
+browser (the explicit-toggle design sidesteps needing to verify
+autoplay-gesture policy, but the `<audio>` element itself was never
+exercised against a real audio file in this pass).
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/universeProfile.ts`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.css`

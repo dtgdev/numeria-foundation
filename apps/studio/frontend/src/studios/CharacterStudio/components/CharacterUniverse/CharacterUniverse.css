@@ -200,6 +200,83 @@
   }
 }
 
+/* -- v2.1.0 hero stages ("The Sky of Mathematics") -- 4 mutually
+ * exclusive stages from real `LibraryPortrait.status`, plus the
+ * `.universe-star-fully-complete` modifier (independent of stage) for
+ * the PRD's "radiant halo, constellation always visible" state. -- */
+
+/* Draft -- no extra visual beyond the existing "dim" brightness tier
+ * already covers this; nothing further needed here. */
+
+/* Artwork Approved -- crystal cocoon: a faceted hexagonal shell
+ * around the core, slowly rotating -- "encased, waiting to emerge." */
+.universe-star-cocoon {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 3;
+  animation: universe-cocoon-spin 14s linear infinite;
+}
+
+@keyframes universe-cocoon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Rendering -- an expanding light-pulse ring, faster and tighter than
+ * the voice-pulse ring so the two read as distinct even when both are
+ * present on the same star. */
+.universe-star-rendering-pulse {
+  fill: none;
+  stroke: #ffe9a8;
+  stroke-width: 1.5;
+  opacity: 0;
+  animation: universe-rendering-pulse 1.6s ease-out infinite;
+}
+
+@keyframes universe-rendering-pulse {
+  0% {
+    r: 16px;
+    opacity: 0.65;
+  }
+  100% {
+    r: 26px;
+    opacity: 0;
+  }
+}
+
+/* Fully Complete -- "radiant halo, constellation always visible." A
+ * slow, permanent glow ring, independent of the 4-stage progression
+ * above (a character stays Fully Complete once every real signal --
+ * ratio 1, published portrait, published Voice Line, a story
+ * appearance -- is true; see `computeStarState()`). */
+.universe-star-radiant-halo {
+  fill: none;
+  stroke: var(--star-accent);
+  stroke-width: 1;
+  opacity: 0.35;
+  filter: blur(3px);
+  animation: universe-radiant-glow 4.5s ease-in-out infinite;
+}
+
+@keyframes universe-radiant-glow {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.universe-constellation-edge-permanent {
+  opacity: 0.6;
+}
+
 /* -- Voice line pulse ("soft sound pulse") -- */
 
 .universe-star-voice-pulse {
@@ -394,6 +471,38 @@
   }
 }
 
+/* -- v2.1.0 hover-audio toggle ("muted by default"): a real,
+ * explicit control -- audio only ever plays after the person clicks
+ * this, both because that's the honest, testable reading of "muted by
+ * default" in a sandbox with no live browser to verify hover-autoplay
+ * policy against, and because it's also the user gesture `<audio>`
+ * needs to unlock playback at all in most browsers. -- */
+.universe-audio-toggle {
+  position: absolute;
+  top: var(--numeria-space-4);
+  right: var(--numeria-space-4);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-full, 999px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 11, 18, 0.72);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.universe-audio-toggle:hover,
+.universe-audio-toggle:focus-visible {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+
+.universe-audio-toggle[aria-pressed="true"] {
+  border-color: var(--star-accent, rgba(255, 255, 255, 0.6));
+  color: #ffffff;
+}
+
 /* -- Tooltip -- */
 
 .universe-tooltip {
@@ -448,7 +557,10 @@
   .universe-star-anim-rotate .universe-star-symbol,
   .universe-star-anim-loop .universe-star-halo,
   .universe-star-anim-cascade .universe-star-symbol,
-  .universe-star-anim-twinkle .universe-star-core {
+  .universe-star-anim-twinkle .universe-star-core,
+  .universe-star-cocoon,
+  .universe-star-rendering-pulse,
+  .universe-star-radiant-halo {
     animation: none !important;
     transition: none !important;
   }
@@ -461,5 +573,50 @@
   }
   .universe-star-morph-glyph:not(:first-of-type) {
     opacity: 0;
+  }
+}
+
+/* -- High contrast: thicker, more opaque strokes and a solid focus
+ * ring so hero state (selection, brightness tier, cocoon/rendering/
+ * radiant markers) doesn't depend on subtle opacity differences alone.
+ * `prefers-contrast` is the current standard media feature for this;
+ * unsupported browsers simply keep the normal styling above. -- */
+@media (prefers-contrast: more) {
+  .universe-star-halo,
+  .universe-star-core {
+    stroke-width: 2;
+  }
+
+  .universe-star-brightness-dim .universe-star-halo,
+  .universe-star-brightness-dim .universe-star-core,
+  .universe-star-brightness-dim .universe-star-symbol {
+    opacity: 0.75;
+  }
+
+  .universe-star-selection-ring {
+    stroke-width: 2.5;
+  }
+
+  .universe-star-cocoon {
+    stroke: #ffffff;
+    stroke-width: 2;
+  }
+
+  .universe-star-radiant-halo {
+    opacity: 0.7;
+  }
+
+  .universe-constellation-edge {
+    stroke-width: 1.5;
+    opacity: 0.85;
+  }
+
+  .universe-tooltip {
+    border-color: rgba(255, 255, 255, 0.6);
+    background: #000000;
+  }
+
+  .universe-audio-toggle {
+    border-color: rgba(255, 255, 255, 0.6);
   }
 }

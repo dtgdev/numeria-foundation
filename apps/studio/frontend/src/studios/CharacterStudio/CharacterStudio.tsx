@@ -818,8 +818,26 @@ export default function CharacterStudio({
     libraryReadinessFilter !== "all" ||
     libraryPublishedFilter !== "all";
 
+  // v2.1.0 -- "The Hero Command Deck overlays beside the character,
+  // not on top of it... the universe remains visible in the
+  // background." When Universe View has a selection, dock the Hero
+  // Command Deck as a second CSS grid column next to the starfield
+  // instead of letting it stack full-width below (the v2.0.0/Studio
+  // View layout) -- the person never navigates away from the sky, so
+  // spatial context (which galaxy, which stars, the camera focus) is
+  // never lost. A pure layout change: no JSX restructuring of the
+  // large existing Hero Command Deck tree below, just a modifier class
+  // on the shared grid parent (`.character-studio`, `.character-studio-
+  // canvas` already has `min-width: 0` / `max-width: 100%` protections
+  // from v1.25.0, confirmed safe for this before implementing).
+  const isUniverseDocked = libraryView === "universe" && Boolean(selectedCharacter);
+
   return (
-    <div className="character-studio">
+    <div
+      className={
+        isUniverseDocked ? "character-studio character-studio--universe-docked" : "character-studio"
+      }
+    >
       <section className="character-library-casting">
         {/* v1.27.1 -- "Character Navigation & Context Preservation".
          * The Back to Character Library control's scroll target --
@@ -982,6 +1000,7 @@ export default function CharacterStudio({
           <CharacterUniverse
             characters={characters}
             libraryProfiles={libraryProfiles}
+            libraryIndex={libraryIndex}
             selectedCharacterId={selectedCharacter?.id ?? null}
             highlightedIds={highlightedIds}
             filtersActive={libraryFiltersActive}
