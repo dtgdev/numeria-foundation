@@ -7,6 +7,7 @@ from app.routers.animation_studio import router as animation_studio_router
 from app.routers.artwork_authoring import router as artwork_authoring_router
 from app.routers.artwork_style import router as artwork_style_router
 from app.routers.character_appearance import router as character_appearance_router
+from app.routers.character_dna import router as character_dna_router
 from app.routers.composition_bible import router as composition_bible_router
 from app.routers.quality_profile import router as quality_profile_router
 from app.routers.character_reference_set import router as character_reference_set_router
@@ -71,6 +72,7 @@ app.include_router(voice_authoring_router)
 app.include_router(artwork_authoring_router)
 app.include_router(artwork_style_router)
 app.include_router(character_appearance_router)
+app.include_router(character_dna_router)
 app.include_router(composition_bible_router)
 app.include_router(quality_profile_router)
 app.include_router(character_reference_set_router)

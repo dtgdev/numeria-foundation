@@ -84,3 +84,147 @@ No Studio-rendered Dashboard UI ships this release (the readiness *engine* is re
 - `packages/numeria-forge/src/numeria_forge/artwork/prompt.py` -- `dna=` param, `_dna_clause()`, `PROMPT_BUILDER_VERSION_WITH_DNA`
 - `packages/numeria-forge/src/numeria_forge/artwork/pipeline.py` -- auto-resolution + provenance recording
 - `packages/numeria-forge/src/numeria_forge/voice/pipeline.py` -- voice defaults merge
+
+## v2.7.1 -- "Character DNA Studio UI"
+
+A focused Studio UI release on top of v2.7.0's backend. Does not reopen the
+Canon architecture: every value this release renders traces to a real call
+into `numeria_forge.character_dna` (resolver/workflow/readiness/
+identity_lock), never a second frontend-only model of DNA, locking, or
+readiness.
+
+### Task 1 -- Character DNA tab
+
+A new `Character DNA` tab in Character Studio's navigation
+(`characterProfile.ts`'s `CharacterTabKey`, `CharacterStudio.tsx`'s
+`TAB_ORDER`), placed right after Overview. Selecting it does not navigate
+away from the hero -- it's local `activeTab` state exactly like every other
+tab (Voice, Artwork, Animation). `CharacterDnaPanel` is self-contained
+(mirrors `ArtworkTakeStudioPanel`'s own "dumb view / smart container"
+pattern): on mount it calls `GET /api/character-dna/for-character/{id}`,
+shows a loading state while that's in flight, and renders an empty state
+with a "Create Character DNA" button when the response is `null`. Creation
+calls `POST /api/character-dna`, which goes through
+`character_dna_service.create_character_dna()` -- the same
+`next_entity_id`/`slugify`/`write_entity` primitives every other Canon
+creator uses, never hand-built YAML in the browser. That method also
+refuses (409) if the Character already has any `CharacterDna` record at
+all, DRAFT or CANON, so a double-click or a race can't create a duplicate.
+
+### Task 2 -- Character DNA editor
+
+Four sections matching the PRD's own split (Canon Identity; Biological &
+Visual Identity, combining the `biology`/`appearance` YAML blocks into one
+editor section; Clothing Identity; Personality DNA), rendering every field
+`ResolvedCharacterDna` and the raw governed YAML actually carry -- no
+invented fields. Governed enum fields (species/gender/ethnicity/age
+category) render as `<select>` pickers sourced from
+`GET /api/character-dna/vocabulary` (the real
+`SPECIES_OPTIONS`/`GENDER_OPTIONS`/`ETHNICITY_OPTIONS`/`AGE_CATEGORY_OPTIONS`
+tuples); list fields (distinctive features, colors, accessories, symbols,
+jewelry, weapons, strengths, weaknesses) render as one-item-per-line
+textareas. `Save Draft` calls `PATCH /api/character-dna/{id}`, which never
+approves or publishes -- only `update_character_dna()`'s own write path.
+
+### Task 3 -- Identity governance and revisions
+
+The governance header renders `status` (Draft/Approved), `revision`,
+`is_default`, and `identity_locked` directly off `CharacterDnaDetail` --
+no frontend-computed lifecycle state. Locked fields (the ten
+`LOCKED_FIELDS` from `identity_lock.py`) render read-only with a "Locked"
+badge and an explanation once `identity_locked` is true; every other field
+stays editable in place, matching `character_dna.workflow`'s own
+"partially locked, not fully immutable" CANON model. The one place this is
+actually *enforced*, not just displayed, is
+`CharacterDnaService.update_character_dna()`: it always allows the write
+unless the diff (computed via the real `locked_field_changed()`) touches a
+locked field on an already-CANON record, in which case it raises
+`CharacterDnaLockedFieldError` (HTTP 409) -- verified directly against the
+real CANON record for Detective Derivative (`NUM-DNA-000001`): a
+Clothing-only edit reports zero locked fields touched; a `species` edit
+reports exactly `('biology.species',)`.
+
+Approve (validates via `validate_for_approval()` first, then calls the
+real `approve_dna()`, with a default-conflict warning sourced from
+`existing_default_conflict()` when relevant) and Create Revision (calls
+`create_revision()`, which writes a new DRAFT and leaves the CANON
+original untouched) are the two lifecycle actions this release exposes --
+matching exactly what the v2.7.0 backend supports. A separate "Publish"
+button and a standalone "Set as Default" action are declined this release
+(see below): the backend's `approve_dna()` already treats CANON as
+published and resolves default-designation as part of approval itself,
+so a second "Publish" step or a default toggle independent of approval
+would be frontend-invented lifecycle state the backend doesn't actually
+have.
+
+### Task 4 -- Readiness and downstream integration
+
+The readiness card renders `DnaReadinessModel` fields exactly as
+`compute_dna_readiness()` computes them -- per-section percentages,
+`voice_defaults_status`, `generation_ready_pct`, and every `missing`
+message, with `next_action` set deterministically to the first `missing`
+entry (or a "fully ready" message when empty). No second score is
+computed in React. The Downstream Integration panel's five rows
+(Artwork/Voice/Animation/Story/Cosmos) are backend-computed facts about
+actual current wiring (`_DOWNSTREAM_INTEGRATION` in
+`character_dna_service.py`, matching v2.7.0's own "Declined, with
+reasons" section) -- Artwork is `Active`, Voice is `Partial` (only four
+fields merge), Animation/Story/Cosmos are `Not connected`, since none of
+those integrations exist yet regardless of this UI release. "View Canon
+Record" expands a JSON preview of `CharacterDnaDetail.raw_data`, served
+from the backend rather than depending on any local filesystem path.
+
+### Declined, with reasons
+
+- **Separate "Publish" and "Set as Default" lifecycle buttons.** The
+  backend has no such transitions distinct from `approve_dna()` (which
+  already produces CANON = published, and resolves default-designation as
+  part of approving). Adding them would mean inventing frontend lifecycle
+  rules the PRD itself says not to do.
+- **"X of 24 required dimensions ready" summary framing.** The backend's
+  readiness engine computes four section percentages plus a voice-defaults
+  status string, not a single dimension count. The readiness card shows
+  the real per-section percentages and `generation_ready_pct` instead of
+  a fabricated aggregate count.
+- **Separate "Biological Identity" and "Visual Identity" readiness rows.**
+  `compute_dna_readiness()` computes one combined `appearance_pct` for
+  both; splitting it in the UI would mean computing a second score the
+  backend doesn't provide.
+- **Effective date / approval metadata fields on Create Revision.**
+  `create_revision()` doesn't accept or store either; the revision dialog
+  only collects what the real workflow function takes (`reason`,
+  `approved_by`).
+
+### Verification
+
+- Backend: `ast.parse` clean on all three new backend files
+  (`app/models/character_dna.py`, `app/services/character_dna_service.py`,
+  `app/routers/character_dna.py`) and the patched `main.py`. FastAPI/
+  Pydantic aren't installable in this sandbox (no network, matching
+  v2.7.0's own documented constraint), so the service's core enforcement
+  logic was verified directly against `numeria_forge.character_dna`
+  instead: `CanonLoader` reloads 1,262 entities cleanly, the full default
+  validator pipeline reports 0 errors (84 pre-existing warnings, same
+  baseline as v2.7.0), and `locked_field_changed()` -- the exact function
+  `update_character_dna()` calls -- correctly distinguishes a
+  Clothing-only edit (zero locked fields touched) from a `species` edit
+  (`('biology.species',)`) against the real CANON `NUM-DNA-000001` record.
+- Frontend: `tsc -b --force` passes cleanly with the new `Character DNA`
+  tab, panel, and api client wired in.
+- No regression: `CharacterAppearanceStudio`, Artwork Studio, and every
+  pre-existing Studio route are untouched by this release's changes.
+
+### Files
+
+**New:**
+- `apps/studio/backend/app/models/character_dna.py`
+- `apps/studio/backend/app/services/character_dna_service.py`
+- `apps/studio/backend/app/routers/character_dna.py`
+- `apps/studio/frontend/src/api/characterDna.ts`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.css`
+
+**Modified:**
+- `apps/studio/backend/app/main.py` -- router registration
+- `apps/studio/frontend/src/studios/CharacterStudio/characterProfile.ts` -- `"dna"` added to `CharacterTabKey`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx` -- tab entry + render block

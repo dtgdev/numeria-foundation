@@ -1055,6 +1055,7 @@ export interface CharacterIntelligenceInsight {
 
 export type CharacterTabKey =
   | "overview"
+  | "dna"
   | "relationships"
   | "stories"
   | "learning"

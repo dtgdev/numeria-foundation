@@ -27,6 +27,7 @@ import {
 } from "./universeProfile";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 import ArtworkTakeStudioPanel from "./components/ArtworkTakeStudio/ArtworkTakeStudioPanel";
+import CharacterDnaPanel from "./components/CharacterDnaPanel/CharacterDnaPanel";
 
 import {
   buildLibraryCardProfile,
@@ -84,6 +85,11 @@ function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
 // dropped but explicitly deferred (see docs/architecture).
 const TAB_ORDER: { key: CharacterTabKey; label: string; icon: Parameters<typeof Icon>[0]["name"] }[] = [
   { key: "overview", label: "Overview", icon: "canon" },
+  // v2.7.1 -- "Character DNA Studio UI". The authoritative identity
+  // record every downstream creative system reads from -- placed
+  // right after Overview since every other tab (Voice, Artwork,
+  // Animation) either already reads from it or will once wired.
+  { key: "dna", label: "Character DNA", icon: "sparkle" },
   { key: "relationships", label: "Relationships", icon: "relationships" },
   { key: "stories", label: "Stories", icon: "stories" },
   { key: "learning", label: "Learning", icon: "books" },
@@ -1601,6 +1607,19 @@ export default function CharacterStudio({
                   </Card>
                 </section>
               </>
+            )}
+
+            {activeTab === "dna" && selectedCharacter && (
+              // v2.7.1 -- "Character DNA Studio UI". Self-contained:
+              // resolves its own DNA record for `selectedCharacter.id`
+              // via `/api/character-dna`, same "dumb view / smart
+              // container" pattern as `ArtworkTakeStudioPanel`.
+              <CharacterDnaPanel
+                key={selectedCharacter.id}
+                characterId={selectedCharacter.id}
+                characterName={selectedCharacter.name}
+                onChanged={() => void refreshStudio()}
+              />
             )}
 
             {activeTab === "relationships" && (
