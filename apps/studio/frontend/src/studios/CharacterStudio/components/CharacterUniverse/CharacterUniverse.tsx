@@ -75,6 +75,17 @@ const MAX_TRACE_ZOOM = 1.45;
 // from center, in viewBox user-space units (not literal screen px,
 // but tuned to read as a comparably small nudge at default zoom).
 const HOVER_DRIFT_FACTOR = 0.05;
+// v2.4.0 -- Task 3 clamp: the PRD calls for "10-24px, never changing
+// zoom" -- the raw factor above can exceed that for stars far from
+// center, so the resulting offset vector's magnitude is clamped to
+// this ceiling (viewBox user-space units, tuned 1:1 with screen px at
+// default zoom) before it ever reaches the camera transform.
+const HOVER_DRIFT_MAX_PX = 24;
+// v2.4.0 -- Task 2 three-layer parallax: the midground (nebulae +
+// galaxy labels) drifts less than the foreground (constellation edges
+// + hero stars) as the camera moves, so galaxy travel and hover drift
+// both read as depth rather than a single flat plane sliding.
+const MIDGROUND_PARALLAX_FACTOR = 0.55;
 
 /** A small, fixed set of decorative background stars -- purely
  * ambient, `aria-hidden`, never interactive -- generated once with the
@@ -102,6 +113,214 @@ function buildBackgroundStars(count: number): Array<{ x: number; y: number; size
 }
 
 const BACKGROUND_STARS = buildBackgroundStars(140);
+
+// v2.4.0 -- Task 2 "discipline-specific visual character per galaxy."
+// Scoped, per the PRD's own instruction, to exactly the galaxies with
+// real characters assigned today in `IDENTITY_BY_CHARACTER_ID`
+// (calculus, algebra, linear-algebra, number-theory, probability) --
+// `geometry` and `logic` have zero real characters as of this release
+// and intentionally keep the plain nebula-only treatment rather than
+// invented decoration for an empty galaxy. Every point below is
+// computed from the galaxy's own key + radius (deterministic, no
+// `Math.random()`) so the pattern is stable across re-renders and
+// unique per galaxy without needing extra per-character data.
+function hashSeed(key: string): number {
+  let seed = 0x811c9dc5;
+  for (let i = 0; i < key.length; i += 1) {
+    seed = (Math.imul(seed ^ key.charCodeAt(i), 16777619)) >>> 0;
+  }
+  return seed;
+}
+
+function seededUnit(seed: number, salt: number): number {
+  const value = (Math.imul(seed + salt, 2654435761) >>> 0) % 10000;
+  return value / 10000;
+}
+
+/** Cosmos-only decorative marks layered over a galaxy's nebula cloud,
+ * one visual family per discipline -- "flowing curves" for Calculus,
+ * "crystalline" facets for Algebra, "dense clusters" for Number
+ * Theory, "vector ribbons/grids" for Linear Algebra, and a "shifting
+ * particle cloud" for Probability. Purely decorative and
+ * `aria-hidden`; the real per-star content (symbol, portrait, status)
+ * is unaffected. */
+function GalaxyAtmosphereDetail({ galaxy, radius }: { galaxy: UniverseGalaxyKey; radius: number }) {
+  const seed = hashSeed(galaxy);
+
+  if (galaxy === "calculus") {
+    // "Flowing curves... a spiral." An Archimedean spiral traced from
+    // the core outward, echoing the accumulation/rate-of-change
+    // character of the discipline itself.
+    const points: string[] = [];
+    const turns = 2.4;
+    const steps = 28;
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const angle = t * turns * Math.PI * 2 + seededUnit(seed, 1) * Math.PI * 2;
+      const r = radius * 0.12 + radius * 0.62 * t;
+      points.push(`${(Math.cos(angle) * r).toFixed(1)},${(Math.sin(angle) * r).toFixed(1)}`);
+    }
+    return (
+      <polyline
+        className="universe-galaxy-atmosphere universe-galaxy-atmosphere-calculus"
+        points={points.join(" ")}
+      />
+    );
+  }
+
+  if (galaxy === "algebra") {
+    // "Crystalline patterns." A handful of overlapping angular
+    // facets, deterministically sized/rotated off the galaxy's own
+    // seed so every algebra-family galaxy still reads as distinctly
+    // faceted without literally repeating one fixed shape.
+    const facetCount = 4;
+    const facets = Array.from({ length: facetCount }, (_, i) => {
+      const baseAngle = (i / facetCount) * Math.PI * 2 + seededUnit(seed, i * 7 + 2) * 0.6;
+      const size = radius * (0.3 + seededUnit(seed, i * 11 + 3) * 0.25);
+      const cx = Math.cos(baseAngle) * radius * 0.32;
+      const cy = Math.sin(baseAngle) * radius * 0.32;
+      const rotate = seededUnit(seed, i * 13 + 5) * 60;
+      const points = [0, 1, 2, 3, 4, 5]
+        .map((p) => {
+          const a = (p / 6) * Math.PI * 2;
+          return `${(cx + Math.cos(a) * size).toFixed(1)},${(cy + Math.sin(a) * size).toFixed(1)}`;
+        })
+        .join(" ");
+      return (
+        <polygon
+          key={i}
+          className="universe-galaxy-atmosphere universe-galaxy-atmosphere-algebra"
+          points={points}
+          style={{ animationDelay: `${i * 0.4}s`, transformOrigin: `${cx}px ${cy}px`, ["--facet-rotate" as string]: `${rotate}deg` }}
+        />
+      );
+    });
+    return <>{facets}</>;
+  }
+
+  if (galaxy === "number-theory") {
+    // "Dense clusters." Small tight groups of points rather than one
+    // even scatter -- a handful of cluster centers, each with a
+    // handful of nearby dots, echoing how number-theoretic structure
+    // clumps (primes, residue classes) rather than spreading evenly.
+    const clusterCount = 4;
+    const dotsPerCluster = 5;
+    const dots: Array<{ cx: number; cy: number; r: number; delay: number }> = [];
+    for (let c = 0; c < clusterCount; c += 1) {
+      const clusterAngle = seededUnit(seed, c * 17 + 1) * Math.PI * 2;
+      const clusterDist = radius * (0.25 + seededUnit(seed, c * 19 + 2) * 0.4);
+      const centerX = Math.cos(clusterAngle) * clusterDist;
+      const centerY = Math.sin(clusterAngle) * clusterDist;
+      for (let d = 0; d < dotsPerCluster; d += 1) {
+        const jitterAngle = seededUnit(seed, c * 23 + d * 5 + 3) * Math.PI * 2;
+        const jitterDist = seededUnit(seed, c * 29 + d * 7 + 4) * radius * 0.12;
+        dots.push({
+          cx: centerX + Math.cos(jitterAngle) * jitterDist,
+          cy: centerY + Math.sin(jitterAngle) * jitterDist,
+          r: 1.4 + seededUnit(seed, c * 31 + d * 9 + 5) * 1.2,
+          delay: seededUnit(seed, c * 37 + d * 11 + 6) * 4,
+        });
+      }
+    }
+    return (
+      <>
+        {dots.map((dot, i) => (
+          <circle
+            key={i}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-number-theory"
+            cx={dot.cx}
+            cy={dot.cy}
+            r={dot.r}
+            style={{ animationDelay: `${dot.delay}s` }}
+          />
+        ))}
+      </>
+    );
+  }
+
+  if (galaxy === "linear-algebra") {
+    // "Vector ribbons/grids." A few basis-vector-like rays from the
+    // core plus a faint background grid -- the two visual signatures
+    // of linear algebra itself (vectors, coordinate structure).
+    const vectorCount = 3;
+    const vectors = Array.from({ length: vectorCount }, (_, i) => {
+      const angle = (i / vectorCount) * Math.PI * 2 + seededUnit(seed, i * 5 + 1) * 0.8;
+      const length = radius * (0.45 + seededUnit(seed, i * 8 + 2) * 0.25);
+      return { x2: Math.cos(angle) * length, y2: Math.sin(angle) * length };
+    });
+    const gridLines = [-0.4, -0.13, 0.13, 0.4].map((offset) => radius * offset);
+    return (
+      <>
+        {gridLines.map((pos, i) => (
+          <line
+            key={`h-${i}`}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-linear-algebra-grid"
+            x1={-radius * 0.5}
+            y1={pos}
+            x2={radius * 0.5}
+            y2={pos}
+          />
+        ))}
+        {gridLines.map((pos, i) => (
+          <line
+            key={`v-${i}`}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-linear-algebra-grid"
+            x1={pos}
+            y1={-radius * 0.5}
+            x2={pos}
+            y2={radius * 0.5}
+          />
+        ))}
+        {vectors.map((v, i) => (
+          <line
+            key={`vec-${i}`}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-linear-algebra-vector"
+            x1={0}
+            y1={0}
+            x2={v.x2}
+            y2={v.y2}
+            style={{ animationDelay: `${i * 0.5}s` }}
+          />
+        ))}
+      </>
+    );
+  }
+
+  if (galaxy === "probability") {
+    // "Shifting particle clouds." A wider, softer scatter than Number
+    // Theory's tight clusters -- each particle drifts independently
+    // via its own CSS animation-delay, reading as a cloud in motion
+    // rather than a fixed constellation of points.
+    const particleCount = 14;
+    const particles = Array.from({ length: particleCount }, (_, i) => {
+      const angle = seededUnit(seed, i * 3 + 1) * Math.PI * 2;
+      const dist = seededUnit(seed, i * 7 + 2) * radius * 0.55;
+      return {
+        cx: Math.cos(angle) * dist,
+        cy: Math.sin(angle) * dist,
+        r: 1 + seededUnit(seed, i * 11 + 3) * 1.6,
+        delay: seededUnit(seed, i * 13 + 4) * 6,
+      };
+    });
+    return (
+      <>
+        {particles.map((p, i) => (
+          <circle
+            key={i}
+            className="universe-galaxy-atmosphere universe-galaxy-atmosphere-probability"
+            cx={p.cx}
+            cy={p.cy}
+            r={p.r}
+            style={{ animationDelay: `${p.delay}s` }}
+          />
+        ))}
+      </>
+    );
+  }
+
+  return null;
+}
+
 
 // v2.3.0 -- "shooting stars... nothing distracting, just enough to
 // make it feel alive." A small, fixed, deterministic set (never
@@ -187,6 +406,15 @@ export interface CharacterUniverseProps {
    * hover/selection. */
   traceTargetId?: string | null;
   onTraceConnections?: (characterId: string) => void;
+  /** v2.4.0 -- "Living Cosmos Experience". Cosmos-only. True while the
+   * browser tab is hidden (`document.visibilitychange`), owned by
+   * `FocusCosmosShell` since it already listens for the audio side of
+   * the same event. Pauses every purely-decorative CSS animation
+   * (nebula breathing, shooting stars, starfield drift, constellation
+   * flow/pulse) via a single class toggle -- interaction, camera, and
+   * selection state are completely unaffected, only ambient motion
+   * stops spending cycles on an invisible tab. */
+  tabHidden?: boolean;
 }
 
 export default function CharacterUniverse({
@@ -207,6 +435,7 @@ export default function CharacterUniverse({
   onClearSelection,
   traceTargetId = null,
   onTraceConnections,
+  tabHidden = false,
 }: CharacterUniverseProps) {
   const isCosmos = variant === "cosmos";
 
@@ -369,6 +598,38 @@ export default function CharacterUniverse({
     };
   }, [traceConnectedIds, starsById]);
 
+  // v2.4.0 -- Task 4: "an honest, real-Canon-derived constellation
+  // title... do not invent theorem membership. Use only real
+  // relationships and authored curriculum or story data." No new
+  // authored data is invented here -- the title is derived entirely
+  // from data already real and on-screen: the traced hero's own
+  // galaxy assignment (`GALAXY_LABELS`, the same real mapping used
+  // for every galaxy label in this component) when every connected
+  // hero shares that galaxy, or an honest "connects N galaxies"
+  // phrasing when the traced relationships genuinely span more than
+  // one (never papering over a cross-domain connection as if it were
+  // single-discipline).
+  const traceConstellationTitle = useMemo(() => {
+    if (!traceStar || !traceConnectedIds) {
+      return null;
+    }
+    const galaxiesInvolved = new Set<UniverseGalaxyKey>();
+    galaxiesInvolved.add(traceStar.galaxy);
+    for (const id of traceConnectedIds) {
+      const star = starsById.get(id);
+      if (star) {
+        galaxiesInvolved.add(star.galaxy);
+      }
+    }
+    if (galaxiesInvolved.size === 1) {
+      return `The ${GALAXY_LABELS[traceStar.galaxy]} Constellation`;
+    }
+    const sortedLabels = Array.from(galaxiesInvolved)
+      .map((key) => GALAXY_LABELS[key])
+      .sort();
+    return `${traceStar.character.name}'s Constellation -- spanning ${sortedLabels.join(", ")}`;
+  }, [traceStar, traceConnectedIds, starsById]);
+
   // "Search darkens the universe... the camera slowly flies toward
   // it." The first highlighted star (roster order, so it's stable
   // across re-renders) becomes the camera's focus target whenever
@@ -410,12 +671,24 @@ export default function CharacterUniverse({
   const hoverDriftActive =
     isCosmos && hoveredStar && !traceBounds && !clickFocusStar && !selectedStar && !galaxyFocusPoint;
 
-  const focusPoint = hoverDriftActive
-    ? {
-        x: basePoint.x + (hoveredStar!.position.x - VIEW_CENTER.x) * HOVER_DRIFT_FACTOR,
-        y: basePoint.y + (hoveredStar!.position.y - VIEW_CENTER.y) * HOVER_DRIFT_FACTOR,
-      }
-    : basePoint;
+  // v2.4.0 -- reduced-motion disables the hover nudge outright (the
+  // PRD's "disabled under reduced motion" for Task 3's camera nudge),
+  // and the offset vector is clamped to HOVER_DRIFT_MAX_PX so it never
+  // reads as more than the small "I'm looking at this" nudge the PRD
+  // describes, no matter how far the hovered star sits from center.
+  const rawDriftX = hoveredStar ? (hoveredStar.position.x - VIEW_CENTER.x) * HOVER_DRIFT_FACTOR : 0;
+  const rawDriftY = hoveredStar ? (hoveredStar.position.y - VIEW_CENTER.y) * HOVER_DRIFT_FACTOR : 0;
+  const rawDriftMagnitude = Math.hypot(rawDriftX, rawDriftY);
+  const driftScale =
+    rawDriftMagnitude > HOVER_DRIFT_MAX_PX && rawDriftMagnitude > 0 ? HOVER_DRIFT_MAX_PX / rawDriftMagnitude : 1;
+
+  const focusPoint =
+    hoverDriftActive && !prefersReducedMotion()
+      ? {
+          x: basePoint.x + rawDriftX * driftScale,
+          y: basePoint.y + rawDriftY * driftScale,
+        }
+      : basePoint;
 
   const baseZoom = traceBounds
     ? Math.min(
@@ -438,6 +711,17 @@ export default function CharacterUniverse({
   // animate attribute-driven `transform` changes via the CSS
   // `transition` rule on `.universe-camera` in the stylesheet.
   const cameraTransform = `translate(${VIEW_CENTER.x} ${VIEW_CENTER.y}) scale(${zoom}) translate(${-focusPoint.x} ${-focusPoint.y})`;
+
+  // v2.4.0 -- Task 2 three-layer parallax: same camera math, but the
+  // translate component is damped toward VIEW_CENTER so the midground
+  // (nebulae + labels) moves a visibly smaller distance than the
+  // foreground during any camera move -- zoom stays identical so
+  // nothing in either layer changes scale relative to the other.
+  const midgroundFocusPoint = {
+    x: VIEW_CENTER.x + (focusPoint.x - VIEW_CENTER.x) * MIDGROUND_PARALLAX_FACTOR,
+    y: VIEW_CENTER.y + (focusPoint.y - VIEW_CENTER.y) * MIDGROUND_PARALLAX_FACTOR,
+  };
+  const midgroundTransform = `translate(${VIEW_CENTER.x} ${VIEW_CENTER.y}) scale(${zoom}) translate(${-midgroundFocusPoint.x} ${-midgroundFocusPoint.y})`;
 
   const visibleStars = useMemo(
     () =>
@@ -646,7 +930,11 @@ export default function CharacterUniverse({
 
   return (
     <div
-      className={["character-universe", isCosmos ? "character-universe--cosmos" : ""]
+      className={[
+        "character-universe",
+        isCosmos ? "character-universe--cosmos" : "",
+        isCosmos && tabHidden ? "character-universe--tab-hidden" : "",
+      ]
         .filter(Boolean)
         .join(" ")}
     >
@@ -686,7 +974,12 @@ export default function CharacterUniverse({
           onClick={isCosmos && onClearSelection ? () => onClearSelection() : undefined}
         />
 
-        <g className="universe-bg-stars" aria-hidden="true">
+        <g
+          className={["universe-bg-stars", isCosmos ? "universe-bg-stars-emerge" : ""]
+            .filter(Boolean)
+            .join(" ")}
+          aria-hidden="true"
+        >
           {BACKGROUND_STARS.map((star, index) => (
             <circle
               key={index}
@@ -714,7 +1007,7 @@ export default function CharacterUniverse({
           </g>
         )}
 
-        <g className="universe-camera" transform={cameraTransform}>
+        <g className="universe-camera-midground" transform={midgroundTransform}>
           {/* v2.3.0 -- "galaxies should breathe... own cloud, own
            * color, own atmosphere." A soft radial-gradient cloud
            * behind each galaxy's stars, real-data-sized by
@@ -731,18 +1024,44 @@ export default function CharacterUniverse({
               const centroid = GALAXY_CENTROIDS[galaxy];
               const starCount = starsPerGalaxy.get(galaxy) ?? 0;
               const radius = Math.min(260, 130 + starCount * 14);
+              const nebulaDelay = isCosmos ? `${0.7 + index * 0.1}s` : `${index * 0.18}s`;
               return (
-                <circle
-                  key={`nebula-${galaxy}`}
-                  className="universe-galaxy-nebula"
-                  cx={centroid.x}
-                  cy={centroid.y}
-                  r={radius}
-                  style={{
-                    ["--nebula-color" as string]: GALAXY_ACCENTS[galaxy],
-                    animationDelay: `${index * 0.18}s`,
-                  }}
-                />
+                <g key={`nebula-group-${galaxy}`}>
+                  <circle
+                    className="universe-galaxy-nebula"
+                    cx={centroid.x}
+                    cy={centroid.y}
+                    r={radius}
+                    style={{
+                      ["--nebula-color" as string]: GALAXY_ACCENTS[galaxy],
+                      // v2.4.0 -- Task 1 staged entry: galaxies awaken
+                      // 700-1400ms, so the existing per-galaxy stagger
+                      // now starts after the veil/bg-stars beats
+                      // instead of at t=0. Docked (non-cosmos) view
+                      // never adds `isCosmos` gating here, so it is
+                      // unaffected -- this delay only matters while
+                      // the emerge animation actually plays
+                      // (cosmos-only CSS).
+                      animationDelay: nebulaDelay,
+                    }}
+                  />
+                  {/* v2.4.0 -- Task 2: discipline-specific atmosphere,
+                   * scoped to the 5 galaxies with real characters
+                   * today (see `GalaxyAtmosphereDetail` above). Sits
+                   * on the same fade-in timing as its nebula so the
+                   * decoration arrives with its cloud, not before. */}
+                  <g
+                    className="universe-galaxy-atmosphere-group"
+                    style={{
+                      color: GALAXY_ACCENTS[galaxy],
+                      transform: `translate(${centroid.x}px, ${centroid.y}px)`,
+                      animationDelay: nebulaDelay,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <GalaxyAtmosphereDetail galaxy={galaxy} radius={radius} />
+                  </g>
+                </g>
               );
             })}
 
@@ -763,7 +1082,7 @@ export default function CharacterUniverse({
                   x={centroid.x}
                   y={centroid.y - 190}
                   textAnchor="middle"
-                  style={isCosmos ? { animationDelay: `${index * 0.18 + 0.1}s` } : undefined}
+                  style={isCosmos ? { animationDelay: `${0.7 + index * 0.1 + 0.1}s` } : undefined}
                   onClick={isCosmos && onGalaxyClick ? () => onGalaxyClick(galaxy) : undefined}
                 >
                   {GALAXY_LABELS[galaxy]}
@@ -771,6 +1090,14 @@ export default function CharacterUniverse({
               );
             })}
 
+        </g>
+
+        {/* v2.4.0 -- Task 2 three-layer parallax: constellation edges
+         * and hero stars are the foreground layer -- they move at the
+         * full camera rate (`cameraTransform`), while the nebulae and
+         * galaxy labels above (midground) move at a damped rate, so a
+         * camera move reads as depth rather than one flat plane. */}
+        <g className="universe-camera" transform={cameraTransform}>
           {constellationSourceStars.flatMap((source) =>
             source.constellation.map((edge) => {
               const target = starsById.get(edge.toCharacterId);
@@ -805,6 +1132,14 @@ export default function CharacterUniverse({
             }),
           )}
 
+          {/* v2.4.0 -- Task 1 staged entry: heroes fade in as a
+           * group 1400-1900ms, after the galaxies have already
+           * awoken -- a single wrapper class/animation rather than
+           * per-star delays keeps this cheap and keeps every star's
+           * own existing entrance/hover/selection animation delays
+           * untouched. Cosmos-only; the docked view never adds the
+           * emerge class, so it renders exactly as before. */}
+          <g className={isCosmos ? "universe-entrance-heroes" : undefined}>
           {fidelityStars.map(({ fullFidelity, ...star }) => {
             const isSelected = star.character.id === selectedCharacterId;
             const isHovered = star.character.id === hoveredId;
@@ -915,6 +1250,15 @@ export default function CharacterUniverse({
                 <circle className="universe-star-selection-ring" r={30} />
                 <circle className="universe-star-halo" r={26} />
 
+                {/* v2.4.0 -- Task 3: hover triggers a subtle ripple
+                 * effect -- a soft expanding ring that loops only
+                 * while the star is actually hovered/focused,
+                 * cosmos-only, purely decorative. Reduced motion (see
+                 * CSS) collapses this to a static ring, no expansion. */}
+                {isCosmos && isHovered ? (
+                  <circle className="universe-star-hover-ripple" r={16} aria-hidden="true" />
+                ) : null}
+
                 {/* "Artwork Approved -- crystal cocoon" -- a faceted
                  * shell around the core, real and data-driven (stage
                  * comes straight off `LibraryPortrait.status`), not a
@@ -974,13 +1318,43 @@ export default function CharacterUniverse({
                     height={40}
                     clipPath="circle(20px at 20px 20px)"
                   />
+                ) : revealed ? (
+                  // v2.4.0 -- Task 3: "missing-portrait fallback must
+                  // use symbol + soft silhouette/holographic geometry
+                  // preserving galaxy color, never a large empty
+                  // image box." Only rendered once a star is actually
+                  // revealed (hover/select) -- same trigger as the
+                  // real portrait above -- so a resting star never
+                  // shows anything extra. A soft holographic
+                  // silhouette (rounded head + shoulders) in the
+                  // star's own accent color, not a gray placeholder
+                  // box.
+                  <g className="universe-star-hologram" transform="translate(0, -26)" aria-hidden="true">
+                    <path
+                      className="universe-star-hologram-shape"
+                      d="M0,-14 a10,10 0 1 1 -0.01,0 Z M-14,16 a14,12 0 0 1 28,0 Z"
+                    />
+                    <line className="universe-star-hologram-scan" x1={-14} y1={2} x2={14} y2={2} />
+                  </g>
                 ) : null}
 
               </g>
             );
           })}
+          </g>
         </g>
       </svg>
+
+      {/* v2.4.0 -- Task 4: constellation title banner, cosmos-only,
+       * shown for exactly as long as a trace is live -- clears the
+       * instant Reveal Constellation is cleared (Escape, Reset View,
+       * clicking empty space), same lifecycle as `traceTargetId`
+       * itself, so it never lingers as stale state. */}
+      {isCosmos && traceConstellationTitle ? (
+        <div className="universe-constellation-title" role="status" aria-live="polite">
+          {traceConstellationTitle}
+        </div>
+      ) : null}
 
       {!isCosmos && hoveredStar ? (
         // v2.1.1 -- "Hover tooltips should be concise." Down to

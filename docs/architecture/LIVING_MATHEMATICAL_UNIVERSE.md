@@ -812,3 +812,228 @@ staged for this release, none of the pre-existing unrelated
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.tsx`
+
+
+## v2.4.0 -- "Living Cosmos Experience"
+
+A four-task PRD (self-labeled "v2.3.0" by the author, but that version
+number was already tagged and shipped earlier in this same session as
+"Numeria Awakens" -- this release ships as **v2.4.0** instead, no
+version-name reuse). The PRD's own instruction was explicit: "each
+task should compile and function independently before the next
+begins" -- all four below were implemented and `tsc -b --force`-
+verified in that order, on top of the same `CharacterUniverse.tsx` /
+`CharacterUniverse.css` / `FocusCosmosShell.tsx` / `FocusCosmosShell
+.css` quartet v2.3.0 shipped.
+
+### Task 1 -- Cinematic Cosmos Entry
+
+**Staged reveal timeline.** The existing entrance veil (0-300ms) is
+unchanged; four new beats layer on top of it with plain CSS
+`animation-delay`, not a JS timer chain: background stars fade in
+300-700ms (`universe-bg-stars-emerge`), galaxy nebula/label stagger
+shifted from starting at t=0 to starting at 700ms (`0.7 + index *
+0.1`s, landing inside the 700-1400ms window), hero stars fade in as a
+single wrapped group 1400-1900ms (`universe-entrance-heroes`, cosmos-
+only -- individual stars keep their own existing per-star entrance/
+twinkle timing once the group is visible), and the floating controls
+toolbar fades in 1900-2400ms (`focus-cosmos-controls-entrance`).
+Reduced motion collapses all four to instant/no-animation, same
+"single short veil fade only" rule the v2.3.0 entrance already
+established.
+
+**Second caption line.** `.universe-entrance-caption` gains a nested
+`.universe-entrance-caption-line` span: "Every star is a mathematical
+idea." -- smaller, lowercase, quieter than the "Welcome to Numeria"
+line above it.
+
+**Exit Cosmos never blocked.** The controls toolbar's opacity fade-in
+targets only `opacity`; `.focus-cosmos-controls > *` already sets
+`pointer-events: auto` unconditionally on every child (a v2.2.0 rule,
+unchanged), so Exit Cosmos is clickable through the entire entrance
+sequence, including the 0-300ms veil.
+
+**Audio pause-on-hide.** A new `document.visibilitychange` listener in
+`FocusCosmosShell` calls the existing `CosmosAmbientEngine.setVolume`
+primitive (no new engine method needed) -- `setVolume(0)` when the tab
+hides, restored to `AMBIENT_VOLUME` on return (unless the user had
+muted it themselves, which the listener respects by checking
+`musicState`). The same visibility state is threaded down as a new
+`tabHidden` prop on `CharacterUniverse`, toggling a
+`character-universe--tab-hidden` class that pauses (via
+`animation-play-state: paused`) every purely-decorative looping CSS
+animation across the whole component -- nebula breathing, shooting
+stars, starfield drift, constellation flow/pulse, per-galaxy
+atmosphere motion, hover ripple, hologram flicker/scan. One-shot
+entrance animations are deliberately excluded (pausing one mid-play
+would freeze it half-finished forever, reading as broken rather than
+paused); interaction, camera position, and selection state are
+entirely unaffected.
+
+Audio was already muted-by-default for first-time users and already
+faded in/out via the existing `start()`/`stop()` ramps -- both
+pre-existing v2.2.0/v2.3.0 behavior the PRD asked for, not new work.
+
+### Task 2 -- Living Galaxies and Ambient Motion
+
+**Scope, per the PRD's own instruction** ("only implement treatments
+for galaxies currently present in real data"): galaxy assignment isn't
+stored in Canon YAML at all -- it's the UI-layer
+`IDENTITY_BY_CHARACTER_ID` table in `universeProfile.ts`. Of the seven
+named galaxy keys, exactly five are populated by real characters
+today: `calculus`, `algebra`, `linear-algebra`, `number-theory`,
+`probability`. `geometry` and `logic` currently have zero characters
+assigned and keep the plain nebula-only treatment; inventing bespoke
+art for an empty galaxy would be decoration with nothing real behind
+it.
+
+**Discipline-specific atmosphere.** A new `GalaxyAtmosphereDetail`
+component renders one small, deterministic (seeded-hash, never
+`Math.random()`) decoration family per populated galaxy, layered over
+its existing nebula cloud and inheriting that galaxy's own
+`GALAXY_ACCENTS` color via `currentColor`: Calculus gets a traced
+Archimedean spiral (flowing curve); Algebra gets overlapping angular
+facet polygons with a slow glint pulse (crystalline); Number Theory
+gets several small tight dot clusters that twinkle independently
+(dense clusters, distinct from Probability's wider scatter);
+Linear Algebra gets a faint coordinate grid plus a few pulsing
+basis-vector rays (vector ribbons/grid); Probability gets a wider,
+independently-drifting particle scatter (shifting cloud).
+
+**Three-layer parallax.** The single shared camera group from v2.3.0
+is now split in two: a new `universe-camera-midground` group (nebulae
++ galaxy labels + their atmosphere decorations) uses a damped
+`midgroundTransform` (`MIDGROUND_PARALLAX_FACTOR = 0.55`, translate
+component pulled 45% of the way back toward view-center relative to
+the foreground); the existing `universe-camera` group (constellation
+edges + hero stars) keeps the full-rate `cameraTransform` unchanged.
+Same zoom on both layers always -- only translate distance differs --
+so a camera move (galaxy travel, hover drift, trace fit-bounds) now
+reads as depth rather than one flat plane sliding.
+
+**Idle-life effects** (shooting stars, twinkle, nebula breathing,
+relationship pulse, mild parallax) were already present from v2.3.0;
+this task's only addition here is that all of them now also respect
+the Task 1 tab-hidden pause.
+
+### Task 3 -- Hero Manifestation and Reactive Camera
+
+**Hover ripple.** A new `.universe-star-hover-ripple` ring, rendered
+only while a star is actually hovered/focused (not in the DOM at
+rest), expands and fades on a 1.6s loop in the star's own accent
+color.
+
+**Clamped camera nudge.** The v2.3.0 hover-drift offset (`(hovered
+star position - center) * HOVER_DRIFT_FACTOR`) could exceed the PRD's
+"10-24px" range for stars far from view-center; it's now clamped to a
+new `HOVER_DRIFT_MAX_PX = 24` ceiling by scaling the offset vector
+down (never up) when its magnitude exceeds that value, and disabled
+outright under reduced motion (previously only inactive during a
+trace/click-flight/selection/galaxy-focus, not reduced motion). Zoom
+was never touched by hover drift in v2.3.0 and still isn't.
+
+**Holographic missing-portrait fallback.** When a star is revealed
+(hover/select) but has no published portrait, it now renders a soft
+translucent head-and-shoulders silhouette (`universe-star-hologram`)
+in the star's own accent color with a slow flicker and a scanline
+sweep, instead of nothing extra beyond the symbol -- "never a large
+empty image box," and it never was one, but the PRD asked for an
+intentional holographic treatment rather than an absence.
+
+**Everything else the PRD asked for under this task** -- brighten on
+hover/focus, brighten connected/dim unrelated heroes, relationship
+energy flow, apparition materializing -- already shipped in v2.2.0/
+v2.3.0 and needed no change.
+
+### Task 4 -- Living Relationships and Constellation Reveal
+
+**Per-kind distinct flow motion.** The v2.3.0 flow animation
+(`universe-edge-flow`, identical timing for every relationship kind)
+is now overridden per kind, on top of the existing per-kind color/
+dash-pattern differentiation from v2.2.0 (so kind is still legible
+from shape alone, never motion or color in isolation): mentorship
+gets a slow (4.5s), single-direction flow; partnership gets a paired
+dash pattern (`3 2 3 9`) moving briskly (1.6s); counterpart uses
+`animation-direction: alternate` on the same flow keyframe, so light
+visibly travels both ways; opposition (rival) replaces the smooth
+flow entirely with an irregular sharp opacity flicker
+(`universe-edge-rival-pulse`, `steps(1, jump-end)` timing); dependency
+(`dependsOn`) keeps its existing tight-dot dash pattern moving fast
+and one-way only (1.1s, no alternate); shared theorem (`bond`) drops
+the traveling dash entirely in favor of a synchronized opacity glow
+(`universe-edge-bond-glow`) -- every bond edge in the cosmos runs the
+exact same animation with no per-edge offset, so a cluster of bonds
+visibly breathes together.
+
+**Honest constellation title.** Reveal Constellation now shows a
+`universe-constellation-title` banner deriving its text entirely from
+data already on screen -- no invented theorem membership. When every
+hero reachable from the traced hero shares one galaxy, the title reads
+"The {Galaxy} Constellation" (e.g. "The Calculus Constellation"); when
+the real relationships genuinely span more than one galaxy, it reads
+"{Hero}'s Constellation -- spanning {galaxies}" rather than picking
+one galaxy and hiding the rest. The banner's lifecycle exactly matches
+`traceTargetId`'s -- appears the instant a trace starts, clears
+immediately on Escape/Reset View/click-empty-space.
+
+**Canon-maturity growth table.** The PRD specifies: character created
+-> star appears; portrait published -> portrait identity; voice
+published -> voice action active; relationship authored -> connection
+path; story participation -> richer local nebula; lesson participation
+-> travel route; fully ready -> completion halo. This is already
+satisfied end-to-end by the existing, real-data-driven system, not new
+work: every star renders the instant its `Character` entity compiles
+(`stars` derives directly from the roster); `hasPortrait` gates the
+real `<image>` portrait on `star.portraitImageUrl` (falling back to
+the new Task 3 hologram, never a placeholder claiming completeness it
+doesn't have); `star.state.hasVoicePulse` (from real `VoiceLine`
+presence) is surfaced in the aria-label/tooltip/inspector; every
+constellation edge is drawn from a real `constellation` relationship,
+never invented; `star.state.hasOrbit` (real Story participation) and
+`star.state.stage`'s `crystal_cocoon`/`rendering` transitions are the
+existing "richer local nebula" and pipeline-progress signals;
+`star.state.isFullyComplete` renders the existing
+`universe-star-radiant-halo` -- the literal completion halo the table
+asks for. Lesson-participation-driven "travel routes" specifically are
+declined below, as no lesson-to-travel-route Canon data or camera
+mechanism exists yet to honestly drive one.
+
+### Declined, with reasons
+
+- **Lesson-participation "travel routes."** No existing Canon field or
+  camera mechanism connects a hero's Lesson participation to a
+  specific travel path between galaxies; inventing one would be
+  authoring new interaction semantics, not surfacing real data.
+- **`geometry`/`logic` bespoke atmosphere art.** Per the PRD's own
+  scoping instruction -- zero real characters in either galaxy today,
+  so there is nothing real to characterize visually yet.
+- **Full Story Mode narration, long cinematic camera flights, freeform
+  drag-pan physics, multiplayer exploration, procedural character
+  movement, a full mission system, narrated learning journeys, an
+  author-defined constellation editor, a real composed music asset
+  pipeline, and Observatory mode** -- all explicitly out of scope per
+  the PRD's own "Out of scope for v2.3.0" list, carried forward
+  unchanged.
+- **Live browser verification.** Still no browser in this sandbox --
+  timing, ripple/hologram feel, and per-kind motion legibility are
+  judged from code review against the same verified camera/animation
+  machinery this whole series extends, not observed.
+
+### Verification
+
+`npx tsc -b --force` clean (exit 0) after every one of the four tasks,
+confirming the PRD's own "each task should compile and function
+independently before the next begins" requirement. CSS brace-balance
+confirmed: `CharacterUniverse.css` 274/274 (up from 207/207 at
+v2.3.0), `FocusCosmosShell.css` 35/35 (up from 31/31). `git status`
+confirmed exactly four modified files for this release --
+`CharacterUniverse.tsx`, `CharacterUniverse.css`, `FocusCosmosShell
+.tsx`, `FocusCosmosShell.css` -- none of the pre-existing unrelated
+`knowledge/`/`relationships/` proof-of-concept leftovers included.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/FocusCosmosShell/FocusCosmosShell.css`

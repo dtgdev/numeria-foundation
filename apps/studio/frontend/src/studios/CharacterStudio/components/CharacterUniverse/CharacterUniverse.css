@@ -48,6 +48,14 @@
   transition: transform 900ms cubic-bezier(0.16, 0.84, 0.32, 1);
 }
 
+/* v2.4.0 -- Task 2 three-layer parallax midground (nebulae + galaxy
+ * labels). Same easing/duration as the foreground `.universe-camera`
+ * so both layers arrive together, just travelling a shorter distance
+ * (see `MIDGROUND_PARALLAX_FACTOR` in CharacterUniverse.tsx). */
+.universe-camera-midground {
+  transition: transform 900ms cubic-bezier(0.16, 0.84, 0.32, 1);
+}
+
 /* -- Galaxy labels -- */
 
 /* v2.1.1 -- "Galaxy labels become atmospheric, not dominant."
@@ -158,6 +166,81 @@
   fill: color-mix(in srgb, var(--star-accent) 70%, #ffffff);
   stroke: rgba(255, 255, 255, 0.5);
   stroke-width: 0.75;
+}
+
+/* v2.4.0 -- Task 3: "hover triggers a subtle ripple effect." A soft
+ * ring that expands and fades on loop, only rendered while a star is
+ * actually hovered/focused (see the JSX -- it isn't in the DOM at
+ * rest, so there's no always-on cost). */
+.universe-star-hover-ripple {
+  fill: none;
+  stroke: var(--star-accent);
+  stroke-width: 1.5;
+  opacity: 0.5;
+  animation: universe-hover-ripple 1.6s ease-out infinite;
+}
+
+@keyframes universe-hover-ripple {
+  0% {
+    r: 16;
+    opacity: 0.5;
+  }
+  100% {
+    r: 34;
+    opacity: 0;
+  }
+}
+
+/* v2.4.0 -- Task 3: holographic missing-portrait fallback -- "symbol
+ * + soft silhouette/holographic geometry preserving galaxy color,
+ * never a large empty image box." A translucent head-and-shoulders
+ * silhouette in the star's own accent color with a slow scanline
+ * sweep, standing in for a portrait that hasn't been published yet. */
+.universe-star-hologram-shape {
+  fill: color-mix(in srgb, var(--star-accent) 22%, transparent);
+  stroke: color-mix(in srgb, var(--star-accent) 55%, transparent);
+  stroke-width: 0.75;
+  animation: universe-hologram-flicker 3.4s ease-in-out infinite;
+}
+
+@keyframes universe-hologram-flicker {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  48% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.55;
+  }
+  52% {
+    opacity: 0.85;
+  }
+}
+
+.universe-star-hologram-scan {
+  stroke: color-mix(in srgb, var(--star-accent) 70%, #ffffff);
+  stroke-width: 0.6;
+  opacity: 0.4;
+  animation: universe-hologram-scan 3s linear infinite;
+}
+
+@keyframes universe-hologram-scan {
+  0% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.5;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(16px);
+    opacity: 0;
+  }
 }
 
 /* -- Readiness -> brightness (PRD: "the star itself communicates
@@ -523,6 +606,38 @@
 }
 
 /* -- Tooltip -- */
+
+/* v2.4.0 -- Task 4: constellation title banner -- "an honest,
+ * real-Canon-derived constellation title." A quiet, top-center label
+ * that only exists while a trace is live, echoing the entrance
+ * caption's typography without competing with it (they never overlap
+ * in time). */
+.universe-constellation-title {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(6, 7, 16, 0.55);
+  backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: var(--numeria-font-family);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  pointer-events: none;
+  animation: universe-galaxy-label-in 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .universe-constellation-title {
+    animation: none !important;
+  }
+}
 
 .universe-tooltip {
   position: absolute;
@@ -973,6 +1088,110 @@
   }
 }
 
+/* v2.4.0 -- Task 2: "discipline-specific visual character per
+ * galaxy" -- one small family of decorative marks per discipline,
+ * layered over its nebula cloud. All use `currentColor`, inherited
+ * from the wrapping `.universe-galaxy-atmosphere-group`'s inline
+ * `color` (set to that galaxy's `GALAXY_ACCENTS` value in the JSX),
+ * so every mark automatically matches its own galaxy's hue without
+ * a second color prop. The wrapper fades in on the same schedule as
+ * its nebula (`animationDelay` set inline from the same value). */
+.universe-galaxy-atmosphere-group {
+  opacity: 0;
+  animation: universe-nebula-emerge 1.6s ease-out forwards;
+  pointer-events: none;
+}
+
+.universe-galaxy-atmosphere {
+  pointer-events: none;
+}
+
+/* Calculus -- "flowing curves... a spiral." */
+.universe-galaxy-atmosphere-calculus {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.4;
+  stroke-dasharray: 6 5;
+  animation: universe-edge-flow 5s linear infinite;
+}
+
+/* Algebra -- "crystalline patterns." Faceted polygons with a very
+ * slow, subtle rotation -- crystal-like glint, not a spin. */
+.universe-galaxy-atmosphere-algebra {
+  fill: currentColor;
+  fill-opacity: 0.1;
+  stroke: currentColor;
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+  animation: universe-facet-glint 7s ease-in-out infinite;
+}
+
+@keyframes universe-facet-glint {
+  0%,
+  100% {
+    fill-opacity: 0.06;
+  }
+  50% {
+    fill-opacity: 0.16;
+  }
+}
+
+/* Number Theory -- "dense clusters." Small clumped points that
+ * twinkle independently, distinct from Probability's wider drift. */
+.universe-galaxy-atmosphere-number-theory {
+  fill: currentColor;
+  opacity: 0.5;
+  animation: universe-bg-twinkle 3.5s ease-in-out infinite;
+}
+
+/* Linear Algebra -- "vector ribbons/grids." A faint coordinate grid
+ * plus a few brighter directional rays, echoing basis vectors. */
+.universe-galaxy-atmosphere-linear-algebra-grid {
+  stroke: currentColor;
+  stroke-opacity: 0.14;
+  stroke-width: 0.75;
+}
+
+.universe-galaxy-atmosphere-linear-algebra-vector {
+  stroke: currentColor;
+  stroke-opacity: 0.55;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  animation: universe-vector-pulse 4s ease-in-out infinite;
+}
+
+@keyframes universe-vector-pulse {
+  0%,
+  100% {
+    stroke-opacity: 0.3;
+  }
+  50% {
+    stroke-opacity: 0.65;
+  }
+}
+
+/* Probability -- "shifting particle clouds." Wider, softer, more
+ * independently-drifting than Number Theory's tight clusters. */
+.universe-galaxy-atmosphere-probability {
+  fill: currentColor;
+  opacity: 0.4;
+  animation: universe-particle-drift 6s ease-in-out infinite;
+}
+
+@keyframes universe-particle-drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate(3px, -4px);
+    opacity: 0.55;
+  }
+}
+
 /* "Galaxies emerge one at a time" -- galaxy labels fade/rise in with
  * a per-galaxy `animation-delay` set inline (see CharacterUniverse.tsx),
  * rather than all appearing at once with the rest of the cosmos. */
@@ -1027,6 +1246,106 @@
   }
   50% {
     opacity: 0.9;
+  }
+}
+
+/* v2.4.0 -- Task 4: "relationship paths must have per-kind distinct
+ * flow motion... do not rely on color alone." Each kind below
+ * overrides the generic `universe-edge-flow` from the base
+ * `.universe-constellation-edge` rule above with its own timing
+ * function/duration/direction (and, for bond/rival, an entirely
+ * different animation), layered on top of the dash-pattern
+ * differentiation already established by the `.universe-
+ * constellation-edge-{kind}` color/dasharray rules earlier in this
+ * file -- so kind is legible from shape *and* motion, never color
+ * alone. */
+
+/* Mentorship -- "slow directional pulse." Slower than the default
+ * flow, single direction (no alternate), reads as patient guidance. */
+.character-universe--cosmos .universe-constellation-edge-mentor {
+  animation-name: universe-constellation-in, universe-edge-flow;
+  animation-duration: 600ms, 4.5s;
+  animation-timing-function: ease-out, linear;
+  animation-iteration-count: 1, infinite;
+}
+
+/* Partnership -- "paired flowing particles." A dash pattern grouped
+ * into pairs (set here, overriding the generic 5-4 pattern) moving at
+ * a brisker, more energetic pace than mentorship. */
+.character-universe--cosmos .universe-constellation-edge-partner {
+  stroke-dasharray: 3 2 3 9;
+  animation-name: universe-constellation-in, universe-edge-flow;
+  animation-duration: 600ms, 1.6s;
+  animation-timing-function: ease-out, linear;
+  animation-iteration-count: 1, infinite;
+}
+
+/* Counterpart -- "bidirectional." The same flow keyframe played in
+ * alternating direction, so the light visibly travels one way then
+ * the other rather than one continuous direction. */
+.character-universe--cosmos .universe-constellation-edge-counterpart {
+  animation-name: universe-constellation-in, universe-edge-flow;
+  animation-duration: 600ms, 2s;
+  animation-timing-function: ease-out, ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-direction: normal, alternate;
+}
+
+/* Opposition (rival) -- "intermittent sharp pulse." Replaces the
+ * smooth traveling-dash motion with an irregular opacity flicker --
+ * tension, not flow. */
+.character-universe--cosmos .universe-constellation-edge-rival {
+  animation-name: universe-constellation-in, universe-edge-rival-pulse;
+  animation-duration: 600ms, 2.2s;
+  animation-timing-function: ease-out, steps(1, jump-end);
+  animation-iteration-count: 1, infinite;
+}
+
+@keyframes universe-edge-rival-pulse {
+  0%,
+  38% {
+    opacity: 0.25;
+  }
+  42%,
+  50% {
+    opacity: 0.95;
+  }
+  54%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+/* Dependency (dependsOn) -- "one-way dotted." Small, tight dots (the
+ * base color rule already sets this dasharray) moving in a single,
+ * brisk direction only -- reads like an arrow of dots pointing from
+ * the dependency to what relies on it. */
+.character-universe--cosmos .universe-constellation-edge-dependsOn {
+  animation-name: universe-constellation-in, universe-edge-flow;
+  animation-duration: 600ms, 1.1s;
+  animation-timing-function: ease-out, linear;
+  animation-iteration-count: 1, infinite;
+}
+
+/* Shared theorem (bond) -- "synchronized glow." No traveling dash at
+ * all -- every bond edge in the whole cosmos pulses opacity on the
+ * exact same clock (no per-edge offset), so a cluster of bond edges
+ * visibly breathes together rather than each running its own cycle. */
+.character-universe--cosmos .universe-constellation-edge-bond {
+  stroke-dasharray: none;
+  animation-name: universe-constellation-in, universe-edge-bond-glow;
+  animation-duration: 600ms, 3.2s;
+  animation-timing-function: ease-out, ease-in-out;
+  animation-iteration-count: 1, infinite;
+}
+
+@keyframes universe-edge-bond-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.85;
   }
 }
 
@@ -1122,6 +1441,19 @@
   animation: universe-caption-fade 3.2s ease-in-out forwards;
 }
 
+/* v2.4.0 -- Task 1: second, quieter line ("Every star is a
+ * mathematical idea.") -- smaller, lowercase, less emphatic than the
+ * "Welcome to Numeria" headline it sits under, so it reads as an
+ * explanatory aside rather than a second title. */
+.universe-entrance-caption-line {
+  display: block;
+  margin-top: 0.5em;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.6);
+}
+
 @keyframes universe-caption-fade {
   0% {
     opacity: 0;
@@ -1144,7 +1476,13 @@
   .character-universe--cosmos .universe-constellation-edge-permanent,
   .universe-shooting-star,
   .character-universe--cosmos .universe-bg-stars,
-  .universe-entrance-caption {
+  .universe-entrance-caption,
+  .universe-galaxy-atmosphere-group,
+  .universe-galaxy-atmosphere-calculus,
+  .universe-galaxy-atmosphere-algebra,
+  .universe-galaxy-atmosphere-number-theory,
+  .universe-galaxy-atmosphere-linear-algebra-vector,
+  .universe-galaxy-atmosphere-probability {
     animation: none !important;
   }
 
@@ -1157,12 +1495,120 @@
     transform: none;
   }
 
+  .universe-galaxy-atmosphere-group {
+    opacity: 1;
+  }
+
   .universe-entrance-veil {
     transition: opacity 200ms ease;
   }
 
   .universe-entrance-caption {
     display: none;
+  }
+}
+
+/* v2.4.0 -- Task 1 staged cinematic entry. The veil (existing
+ * `.universe-entrance-veil`) already covers 0-300ms; these three
+ * classes cover the rest of the PRD's timing table on top of the
+ * animations that already exist (bg-star twinkle, nebula/label
+ * emerge, hero star entrance) -- each one is a plain fade-in that
+ * *gates* the existing content rather than replacing it, so nothing
+ * about a star's own stage/brightness/animation treatment changes,
+ * it just isn't visible until its beat arrives. Cosmos-only --
+ * `isCosmos` gates every one of these classes in the JSX, so the
+ * docked Universe View never adds them and renders exactly as
+ * before. */
+
+/* 300-700ms: background starfield fades in from nothing. */
+.universe-bg-stars-emerge {
+  opacity: 0;
+  animation: universe-bg-stars-in 900ms ease-out 0.3s forwards;
+}
+
+@keyframes universe-bg-stars-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 1400-1900ms: hero stars fade in as a group, after the galaxies
+ * (700-1400ms) have already awoken. A single wrapper animation, not
+ * per-star delays -- individual stars keep their own existing
+ * entrance/twinkle/pulse timing once this group becomes visible. */
+.universe-entrance-heroes {
+  opacity: 0;
+  animation: universe-entrance-heroes-in 900ms cubic-bezier(0.16, 1, 0.3, 1) 1.4s forwards;
+}
+
+@keyframes universe-entrance-heroes-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* v2.4.0 -- Task 1 tab-visibility rule: "pause when the browser tab
+ * is hidden." Every purely-decorative, infinitely-looping animation
+ * pauses on `character-universe--tab-hidden` (a class FocusCosmosShell
+ * toggles from a `document.visibilitychange` listener) -- interaction,
+ * camera position, and selection state are untouched, only continuous
+ * ambient motion stops spending cycles on an invisible tab. One-shot
+ * entrance animations (bg-stars-in, heroes-in, nebula-emerge,
+ * label-in, constellation-in) are intentionally left out: pausing a
+ * one-shot mid-play would freeze it half-finished forever once the
+ * tab is hidden past its short duration, which reads as a stuck UI
+ * rather than a paused one. */
+.character-universe--tab-hidden .universe-bg-star,
+.character-universe--tab-hidden .universe-shooting-star,
+.character-universe--tab-hidden .universe-bg-stars,
+.character-universe--tab-hidden .universe-galaxy-nebula,
+.character-universe--tab-hidden .universe-constellation-edge,
+.character-universe--tab-hidden .universe-constellation-edge-permanent,
+.character-universe--tab-hidden .universe-star-selection-ring,
+.character-universe--tab-hidden .universe-star-cocoon,
+.character-universe--tab-hidden .universe-star-rendering-pulse,
+.character-universe--tab-hidden .universe-star-radiant-halo,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-calculus,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-algebra,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-number-theory,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-linear-algebra-vector,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-probability,
+.character-universe--tab-hidden .universe-star-hover-ripple,
+.character-universe--tab-hidden .universe-star-hologram-shape,
+.character-universe--tab-hidden .universe-star-hologram-scan {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .universe-bg-stars-emerge,
+  .universe-entrance-heroes {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  /* v2.4.0 -- Task 3: ripple/hologram motion off under reduced
+   * motion -- the ripple simply doesn't expand (a static ring reads
+   * fine as a hover indicator on its own), the hologram silhouette
+   * and scanline hold still rather than flickering/sweeping. */
+  .universe-star-hover-ripple,
+  .universe-star-hologram-shape,
+  .universe-star-hologram-scan {
+    animation: none !important;
+  }
+
+  .universe-star-hover-ripple {
+    r: 22;
+    opacity: 0.35;
+  }
+
+  .universe-star-hologram-scan {
+    opacity: 0;
   }
 }
 

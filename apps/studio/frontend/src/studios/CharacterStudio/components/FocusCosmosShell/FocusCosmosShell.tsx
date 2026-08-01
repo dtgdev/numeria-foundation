@@ -109,6 +109,16 @@ export default function FocusCosmosShell({
   // motion skips straight to the lifted state -- no near-black hold.
   const [entranceLifted, setEntranceLifted] = useState(() => prefersReducedMotion());
 
+  // v2.4.0 -- Task 1: "pause when the browser tab is hidden" (both
+  // audio and decorative motion). Single source of truth for both --
+  // this state both drives `ambientRef.current?.setVolume(...)` below
+  // and gets threaded down as `CharacterUniverse`'s `tabHidden` prop,
+  // which toggles the `character-universe--tab-hidden` CSS class that
+  // pauses every looping decorative animation.
+  const [tabHidden, setTabHidden] = useState(
+    () => typeof document !== "undefined" && document.hidden,
+  );
+
   const [musicState, setMusicState] = useState<CosmosMusicState>(() => {
     if (typeof window === "undefined") {
       return "muted";
@@ -193,6 +203,31 @@ export default function FocusCosmosShell({
     } else {
       engine.start(AMBIENT_VOLUME);
     }
+  }, [musicState]);
+
+  // v2.4.0 -- Task 1: pause ambient audio and decorative cosmos
+  // motion while the browser tab is hidden, resume both when it
+  // becomes visible again. Reuses `setVolume` (the same primitive the
+  // musicState effect above already uses) rather than adding a new
+  // engine method -- volume 0 while hidden, restored to the user's
+  // chosen level (or left at 0 if they'd muted it themselves) once
+  // visible again.
+  useEffect(() => {
+    function handleVisibilityChange() {
+      const hidden = document.hidden;
+      setTabHidden(hidden);
+      const engine = ambientRef.current;
+      if (!engine) {
+        return;
+      }
+      if (hidden) {
+        engine.setVolume(0);
+      } else if (musicState !== "muted") {
+        engine.setVolume(AMBIENT_VOLUME);
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [musicState]);
 
   // -- Escape: "clears selection or exits Focus Universe" -- clears
@@ -338,6 +373,7 @@ export default function FocusCosmosShell({
           }}
           traceTargetId={traceTargetId}
           onTraceConnections={setTraceTargetId}
+          tabHidden={tabHidden}
         />
 
         <div
@@ -352,6 +388,9 @@ export default function FocusCosmosShell({
         {!prefersReducedMotion() ? (
           <p className="universe-entrance-caption" aria-hidden="true">
             Welcome to Numeria&hellip;
+            <span className="universe-entrance-caption-line">
+              Every star is a mathematical idea.
+            </span>
           </p>
         ) : null}
       </div>
@@ -359,7 +398,17 @@ export default function FocusCosmosShell({
       <audio ref={voiceAudioRef} aria-hidden="true" onEnded={handleVoiceEnded} />
 
       <div
-        className={["focus-cosmos-controls", controlsVisible ? "" : "focus-cosmos-controls--idle"]
+        className={[
+          "focus-cosmos-controls",
+          // v2.4.0 -- Task 1: controls fade in 1900-2400ms, the last
+          // beat of the staged entry. Pointer events on the buttons
+          // themselves are unconditional (see `.focus-cosmos-controls
+          // > *` in the stylesheet) -- the fade only affects opacity,
+          // so Exit Cosmos is clickable throughout, never blocked by
+          // the entrance sequence, exactly as the PRD requires.
+          !prefersReducedMotion() ? "focus-cosmos-controls-entrance" : "",
+          controlsVisible ? "" : "focus-cosmos-controls--idle",
+        ]
           .filter(Boolean)
           .join(" ")}
       >

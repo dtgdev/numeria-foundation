@@ -56,6 +56,25 @@
   opacity: 0;
 }
 
+/* v2.4.0 -- Task 1 staged entry: controls fade in 1900-2400ms, after
+ * the veil/bg-stars/galaxies/heroes beats have already played. Runs
+ * once on mount; the pre-existing idle-fade opacity transition above
+ * takes back over immediately afterward, so this never fights the
+ * "disappear after inactivity" behavior. */
+.focus-cosmos-controls-entrance {
+  opacity: 0;
+  animation: focus-cosmos-controls-in 700ms ease-out 1.9s forwards;
+}
+
+@keyframes focus-cosmos-controls-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .focus-cosmos-controls--idle:hover,
 .focus-cosmos-controls--idle:focus-within {
   opacity: 1;
