@@ -50,15 +50,25 @@
 
 /* -- Galaxy labels -- */
 
+/* v2.1.1 -- "Galaxy labels become atmospheric, not dominant."
+ * Smaller, lower-opacity, less letter-spacing than v2.0.0's original
+ * treatment -- a quiet wash of context near each galaxy's center,
+ * not a headline competing with the stars themselves. */
 .universe-galaxy-label {
-  fill: rgba(255, 255, 255, 0.38);
+  fill: rgba(255, 255, 255, 0.24);
   font-family: var(--numeria-font-family);
-  font-size: 15px;
-  font-weight: var(--numeria-font-weight-semibold);
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  font-weight: var(--numeria-font-weight-medium);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   pointer-events: none;
   user-select: none;
+  transition: fill 200ms ease;
+}
+
+.universe-galaxy-label:hover,
+.universe-galaxy-label:focus {
+  fill: rgba(255, 255, 255, 0.5);
 }
 
 /* -- Constellation edges (drawn only for the selected hero's real
@@ -96,6 +106,15 @@
 
 .universe-star-dimmed {
   opacity: 0.16;
+}
+
+/* v2.1.1 -- "Selected star gains focus, nearby stars dim slightly."
+ * A much lighter touch than `.universe-star-dimmed` (search/filter
+ * mismatch, 0.16) -- selection shouldn't make the rest of the sky
+ * feel filtered out, just quietly recede behind the selected star. */
+.universe-star-deselected {
+  opacity: 0.65;
+  transition: opacity 320ms ease;
 }
 
 .universe-star-symbol {
@@ -536,6 +555,32 @@
   color: rgba(255, 255, 255, 0.55);
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+/* v2.1.1 -- the tooltip's one interactive element: "hover reveals a
+ * small speaker action, clicking plays the greeting." The tooltip
+ * itself is `pointer-events: none` (it must never block clicking the
+ * star underneath it), so this button opts back in explicitly. */
+.universe-tooltip-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--numeria-space-2);
+  padding: 4px 10px;
+  border-radius: var(--numeria-radius-full, 999px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 200ms ease, background 200ms ease;
+}
+
+.universe-tooltip-speaker:hover,
+.universe-tooltip-speaker:focus-visible {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 /* -- Reduced motion: the universe stays visually complete (galaxies,

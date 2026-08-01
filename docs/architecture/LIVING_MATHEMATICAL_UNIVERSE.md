@@ -331,3 +331,160 @@ exercised against a real audio file in this pass).
 - `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.css`
+
+## v2.1.1 -- "The Elegant Universe Refinement"
+
+A third PRD, same codename family, quoting its own guiding rule: "The
+universe is the experience. Character information should appear only
+when requested." Where v2.1.0 docked the full Hero Command Deck beside
+the starfield, v2.1.1 removes the surrounding interface weight
+entirely -- the stacked Library header, the Universe/Studio toggle,
+the full filter row, and the inline Hero Command Deck all stop
+rendering in Universe View. In their place: a compact toolbar, a
+full-bleed starfield, and a small contextual inspector
+(`UniverseHeroInspector`) that fits roughly one screen height.
+
+### Scoping notes
+
+**Full-bleed canvas, Studio View untouched.** `isUniverseView` (`=
+libraryView === "universe"`) now gates two large blocks in
+`CharacterStudio.tsx`: the Library header/toggle/filter block renders
+only `{!isUniverseView && (...)}`, and a new `.universe-compact-toolbar`
+renders only `{isUniverseView && (...)}` in its place -- left: a
+"Library" back control (switches to Studio View) plus the title and a
+muted hero count; center: search and a real galaxy filter; right: a
+scoped Focus Mode toggle and Forge Hero. None of Studio View's own
+JSX changed -- the existing header, toggle, filter row, casting grid,
+and full Hero Command Deck all render byte-for-byte as before when
+`libraryView === "studio"`.
+
+**Real galaxy filter, not a UI-only control.** The toolbar's galaxy
+`<select>` is backed by a new `libraryGalaxyFilter` state, threaded
+into the existing `visibleCharacters` filter pipeline (a `matchesGalaxy`
+clause alongside `matchesQuery`/`matchesRole`/`matchesReadiness`/
+`matchesPublished`) and into `libraryFiltersActive`. It resolves each
+character's galaxy via the exact `resolveUniverseIdentity()` the
+starfield itself renders from -- one filter implementation, reused
+again, so the toolbar's filter can never disagree with what a star
+actually shows.
+
+**Contextual inspector, not the full deck.** A new component,
+`UniverseHeroInspector` (`components/UniverseHeroInspector/`), replaces
+the inline Hero Command Deck inside `<main className="character-studio-
+canvas">` whenever `isUniverseView` is true -- the existing full-deck
+ternary (unchanged) only renders in the `else` branch, i.e. Studio
+View. The inspector shows exactly what the PRD asks for and nothing
+more: portrait-or-symbolic-placeholder, name, symbol, role, a
+one-sentence identity line (`signature_quote`, the same field
+`HeroBanner` already reads), a readiness summary
+(`authoredCount`/`totalCount` from the same `LibraryCardProfile` the
+Library grid uses), one primary "Open Hero Studio" action, and three
+compact secondary links (Artwork, Relationships, More) -- each of
+which sets the target tab and switches to Studio View. It deliberately
+does not contain the 14-dimension readiness list, Character
+Intelligence cards, or any tabbed content; that's Level 3 ("Hero
+Studio"), reached only by explicitly leaving Universe View.
+
+**"Open Hero Studio" needed a new scroll effect, not a new mechanism.**
+The existing `pendingScrollTarget` ref + `useEffect` pattern
+(v1.27.1) only fires on `selectedCharacter?.id` changes, which
+switching `libraryView` alone doesn't trigger. A second effect, keyed
+on `[libraryView]`, was added: when `libraryView` becomes `"studio"`
+and `pendingScrollTarget.current === "hero"`, it lands the person on
+the Hero Command Deck exactly like any other "hero" navigation --
+reusing `scrollAndFocus`/`triggerHeroArrival`, not inventing a second
+navigation system.
+
+**Shared default-selection state: left unchanged, honestly documented.**
+`selectedCharacter` (used by both Universe View and Studio View)
+still defaults to `characters[0]` when nothing is explicitly selected
+-- the PRD's "do not preselect... unless explicit product reason" is
+read here as applying to *new, universe-specific* preselection logic,
+not as license to fork the shared selection default across two views
+that already share it deliberately (search/filter/highlight all rely
+on one `selectedCharacterId`). Practical effect: the inspector's
+"Select a star" quiet-intro state is implemented correctly for a
+genuinely empty roster, but in the current 19-character Canon a hero
+is always selected on load, so that state is realistically dead code
+today. This is the same honest trade the v2.0.0 release notes already
+made about this exact shared field, carried forward rather than
+re-litigated with a riskier change to shared state this pass.
+
+**Calmer stars, simplified tooltip, explicit-gesture audio.** In
+`CharacterUniverse.tsx`: the two permanent state rings that could
+stack regardless of stage (`hasOrbit`/Story Complete,
+`hasVoicePulse`/Voice Published) are removed entirely -- the
+stage-driven visuals (cocoon/pulse/halo) were already mutually
+exclusive by construction, so this was the one real overlap the PRD's
+"avoid stacking multiple permanent rings" was pointing at. Selecting a
+star now computes `isDeselected` for every other star and applies a
+new, much lighter `.universe-star-deselected` (opacity 0.65) --
+distinct from the existing, much stronger `.universe-star-dimmed`
+(0.16) used for search/filter mismatches, since "nearby stars dim
+slightly" on selection is a different, gentler signal than "doesn't
+match your search." The hover tooltip is now exactly three lines
+(name; symbol · galaxy; readiness) plus an optional speaker button,
+down from the fuller v2.0.0/v2.1.0 tooltip. Hover-triggered audio
+(the one thing v2.1.0 already gated behind an explicit toggle) is
+tightened further: the previous hover-`useEffect` autoplay is gone,
+replaced by a `playGreeting(audioPath)` function invoked only by an
+explicit click on the tooltip's speaker button -- audio now requires
+two deliberate actions (enable the toggle, then click the speaker),
+not one.
+
+**Focus Mode: scoped, not global -- and said so.** The toolbar's
+"Focus Universe" toggle (`focusMode` state) widens the universe's
+share of the two-column grid further
+(`.character-studio--focus-mode.character-studio--universe-docked`)
+and loosens the toolbar's center controls. A true global StudioShell
+left-navigation collapse -- what the PRD's "collapse the left
+navigation" literally asks for -- is declined this pass:
+`CharacterStudio.tsx` has no reach outside its own component subtree
+into the shared `StudioShell` chrome, and building that cross-cutting
+change without a live browser to verify it doesn't regress every other
+Studio's navigation was judged too risky for this release. What
+Focus Mode does do is real, scoped work, not a no-op.
+
+**Mobile bottom sheet: present, not fully interactive.** Below
+1100px, `.character-studio-canvas--inspector` detaches from the
+normal grid flow and docks to the bottom of the viewport as a fixed
+panel (`max-height: 46vh`), closer to the PRD's "bottom sheet" ask
+than a third stacked full-width section would be. A true
+draggable/dismissible sheet with its own open/close state is declined
+-- the sheet is simply present whenever a hero is selected (which,
+per the shared-default-selection note above, is effectively always in
+the current Canon). This is a smaller, honestly-scoped version of the
+PRD's mobile behavior, not the full interaction model.
+
+### Verification
+
+`npx tsc -b --force` in `apps/studio/frontend`: clean (exit 0) after
+every implementation pass, including one round where TypeScript
+correctly flagged a real narrowing issue (comparing `libraryView` to
+`"universe"` inside a JSX branch already narrowed to `"studio"` by
+`{!isUniverseView && (...)}`) -- fixed by precomputing
+`isUniverseViewActive`/`isStudioViewActive` outside that branch rather
+than re-comparing `libraryView` inside it. All three changed/added CSS
+files confirmed brace-balanced (`CharacterStudio.css` 163/163,
+`CharacterUniverse.css` 120/120, new `UniverseHeroInspector.css`
+22/22). `git status` confirmed exactly four modified files
+(`CharacterStudio.tsx`, `CharacterStudio.css`,
+`CharacterUniverse.tsx`, `CharacterUniverse.css`) plus one new
+component directory (`components/UniverseHeroInspector/`) staged for
+this release -- none of the pre-existing unrelated `knowledge/`
+proof-of-concept leftovers were staged.
+
+Not verified, honestly: live rendering in a browser (still no browser
+available in this sandbox), the mobile bottom-sheet's real touch
+behavior, and Focus Mode's actual visual impact -- all judged from the
+CSS/JSX alone, the same honest gap every release in this family has
+carried since v2.0.0.
+
+### Files
+
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.tsx`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterUniverse/CharacterUniverse.css`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.tsx` (new)
+- `apps/studio/frontend/src/studios/CharacterStudio/components/UniverseHeroInspector/UniverseHeroInspector.css` (new)

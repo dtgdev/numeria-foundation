@@ -17,7 +17,13 @@ import { HeroBanner } from "./components/HeroBanner";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import CharacterUniverse from "./components/CharacterUniverse/CharacterUniverse";
+import UniverseHeroInspector from "./components/UniverseHeroInspector/UniverseHeroInspector";
 import { scrollAndFocus } from "./characterNavigation";
+import {
+  GALAXY_LABELS,
+  resolveUniverseIdentity,
+  type UniverseGalaxyKey,
+} from "./universeProfile";
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 import ArtworkTakeStudioPanel from "./components/ArtworkTakeStudio/ArtworkTakeStudioPanel";
 
@@ -167,6 +173,16 @@ export default function CharacterStudio({
     "all" | "published" | "pending"
   >("all");
 
+  // v2.1.1 -- "The Elegant Universe Refinement". A real galaxy filter
+  // for the compact Universe toolbar -- "all" or one specific
+  // `UniverseGalaxyKey`, resolved per character via the exact
+  // `resolveUniverseIdentity()` the starfield itself uses, so the
+  // filter can never disagree with which galaxy a star actually
+  // renders in.
+  const [libraryGalaxyFilter, setLibraryGalaxyFilter] = useState<
+    UniverseGalaxyKey | "all"
+  >("all");
+
   // v2.0.0 -- "The Living Mathematical Universe". "Don't browse
   // heroes. Discover a universe." Universe View (a living starfield --
   // see components/CharacterUniverse) is the new default entry point;
@@ -178,6 +194,15 @@ export default function CharacterStudio({
   const [libraryView, setLibraryView] = useState<"universe" | "studio">(
     "universe",
   );
+
+  // v2.1.1 -- "Focus Mode... collapse the left navigation... expand
+  // the universe canvas... keep a small exit control." Scoped to this
+  // Studio's own workspace -- see the architecture doc for why a true
+  // global StudioShell nav collapse is declined this pass (unclear
+  // cross-Studio blast radius, no live browser to verify it doesn't
+  // break other Studios). Toggling this expands the Universe
+  // workspace and hides the compact toolbar's secondary controls.
+  const [focusMode, setFocusMode] = useState(false);
 
   const selectedCharacter =
     selectedEntity?.type === "Character"
@@ -322,6 +347,24 @@ export default function CharacterStudio({
     scrollAndFocus(tabPanelRef.current);
     triggerTabArrival();
   }, [activeTab]);
+
+  // v2.1.1 -- "Open Hero Studio" (the compact Universe Inspector's
+  // primary action) switches `libraryView` to "studio" so the full
+  // Character Studio can render at all (it no longer renders inline
+  // under the universe), then this effect -- keyed on `libraryView`
+  // itself, since `selectedCharacter?.id` doesn't change on a view
+  // switch and the existing "hero" effect above would never fire --
+  // lands the person on the Hero Command Deck exactly like any other
+  // "hero" navigation does.
+  useEffect(() => {
+    if (libraryView !== "studio" || pendingScrollTarget.current !== "hero") {
+      return;
+    }
+
+    pendingScrollTarget.current = null;
+    scrollAndFocus(heroSectionRef.current);
+    triggerHeroArrival();
+  }, [libraryView]);
 
   // USES_SCENE (Lesson -> Scene) is fetched once, independent of which
   // character is selected -- there are only a handful in the whole
@@ -772,8 +815,20 @@ export default function CharacterStudio({
             ? profile.portrait.status === "published"
             : profile.portrait.status !== "published"));
 
+      // v2.1.1 -- "Universe filters consolidated into a compact
+      // toolbar." Resolved via the exact `resolveUniverseIdentity()`
+      // the starfield itself renders from, so this filter can never
+      // disagree with which galaxy a star actually appears in.
+      const matchesGalaxy =
+        libraryGalaxyFilter === "all" ||
+        resolveUniverseIdentity(character).galaxy === libraryGalaxyFilter;
+
       return (
-        matchesQuery && matchesRole && matchesReadiness && matchesPublished
+        matchesQuery &&
+        matchesRole &&
+        matchesReadiness &&
+        matchesPublished &&
+        matchesGalaxy
       );
     });
 
@@ -799,6 +854,7 @@ export default function CharacterStudio({
     librarySort,
     libraryReadinessFilter,
     libraryPublishedFilter,
+    libraryGalaxyFilter,
     libraryProfiles,
   ]);
 
@@ -816,7 +872,8 @@ export default function CharacterStudio({
     librarySearch.trim().length > 0 ||
     libraryRole !== "all" ||
     libraryReadinessFilter !== "all" ||
-    libraryPublishedFilter !== "all";
+    libraryPublishedFilter !== "all" ||
+    libraryGalaxyFilter !== "all";
 
   // v2.1.0 -- "The Hero Command Deck overlays beside the character,
   // not on top of it... the universe remains visible in the
@@ -832,163 +889,284 @@ export default function CharacterStudio({
   // from v1.25.0, confirmed safe for this before implementing).
   const isUniverseDocked = libraryView === "universe" && Boolean(selectedCharacter);
 
+  // v2.1.1 -- "The Elegant Universe Refinement". "The universe is the
+  // experience. Character information should appear only when
+  // requested." Universe View now renders a compact toolbar + full-
+  // bleed canvas + contextual inspector instead of the stacked
+  // Library header/toggle/filters block and the full inline Hero
+  // Command Deck -- both of which stay reserved for Studio View,
+  // where "search/filter/sort/readiness management/bulk authoring"
+  // genuinely needs them.
+  const isUniverseView = libraryView === "universe";
+
+  // v2.1.1 -- precomputed once, outside the `!isUniverseView` JSX
+  // branch below, so the Studio View toggle buttons inside that
+  // branch don't re-compare `libraryView` directly -- TypeScript's
+  // control-flow narrowing (correctly) treats `libraryView` as
+  // narrowed to `"studio"` inside `{!isUniverseView && (...)}`, which
+  // would make a second `libraryView === "universe"` comparison a
+  // real type error (comparing two non-overlapping literal types),
+  // not a false positive.
+  const isUniverseViewActive = isUniverseView;
+  const isStudioViewActive = libraryView === "studio";
+
+  const galaxyFilterOptions = (Object.keys(GALAXY_LABELS) as UniverseGalaxyKey[]).sort(
+    (a, b) => GALAXY_LABELS[a].localeCompare(GALAXY_LABELS[b]),
+  );
+
   return (
     <div
-      className={
-        isUniverseDocked ? "character-studio character-studio--universe-docked" : "character-studio"
-      }
+      className={[
+        "character-studio",
+        isUniverseDocked ? "character-studio--universe-docked" : "",
+        isUniverseView ? "character-studio--universe-view" : "",
+        isUniverseView && focusMode ? "character-studio--focus-mode" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
-      <section className="character-library-casting">
-        {/* v1.27.1 -- "Character Navigation & Context Preservation".
-         * The Back to Character Library control's scroll target --
-         * `tabIndex={-1}` so it can receive programmatic focus
-         * without joining the page's natural Tab order. */}
-        <header
-          ref={libraryHeaderRef}
-          id="character-library-header"
-          className="character-library-casting-header"
-          tabIndex={-1}
-        >
-          <div>
-            <p className="character-studio-eyebrow">HERO INTELLIGENCE CENTER</p>
+      <section
+        className={[
+          "character-library-casting",
+          isUniverseView ? "character-library-casting--universe" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {/* v2.1.1 -- "The universe is the experience. Character
+         * information should appear only when requested." The full
+         * Library header (eyebrow/title/counts/Forge Hero), the
+         * Universe/Studio toggle, and the full filter row now render
+         * ONLY in Studio View -- "Full Library filtering interface
+         * ... stays available only in Studio View, not duplicated
+         * above the universe." Universe View gets its own compact
+         * toolbar below instead. `libraryHeaderRef`'s scroll target
+         * (v1.27.1's Back to Character Library) is therefore only
+         * ever a Studio View destination now -- consistent with the
+         * Back to Character Library button itself only rendering in
+         * the Studio View branch of `<main>` below. */}
+        {!isUniverseView && (
+          <>
+            <header
+              ref={libraryHeaderRef}
+              id="character-library-header"
+              className="character-library-casting-header"
+              tabIndex={-1}
+            >
+              <div>
+                <p className="character-studio-eyebrow">
+                  HERO INTELLIGENCE CENTER
+                </p>
 
-            <h2>Character Library</h2>
+                <h2>Character Library</h2>
 
-            <p>Meet the heroes bringing mathematics to life.</p>
+                <p>Meet the heroes bringing mathematics to life.</p>
 
-            {/* v1.27.0 -- "Character Library Premium Experience":
-             * the summary line the vision doc asked for -- real
-             * counts from `libraryCounts` (whole roster, independent
-             * of the filters below), never a fixed or rounded
-             * number. */}
-            <p className="character-library-summary">
-              {libraryCounts.total} Heroes · {libraryCounts.ready} Ready ·{" "}
-              {libraryCounts.inProgress} In Progress · {libraryCounts.draft}{" "}
-              Draft
-            </p>
+                <p className="character-library-summary">
+                  {libraryCounts.total} Heroes · {libraryCounts.ready} Ready ·{" "}
+                  {libraryCounts.inProgress} In Progress ·{" "}
+                  {libraryCounts.draft} Draft
+                </p>
+              </div>
+
+              <Button onClick={onCreateCharacter}>
+                <Icon name="sparkle" size={15} />
+                Forge Hero
+              </Button>
+            </header>
+
+            <div
+              className="character-library-view-toggle"
+              role="group"
+              aria-label="Character Library view"
+            >
+              <button
+                type="button"
+                className={
+                  isUniverseViewActive
+                    ? "character-library-view-toggle-button character-library-view-toggle-button-active"
+                    : "character-library-view-toggle-button"
+                }
+                aria-pressed={isUniverseViewActive}
+                onClick={() => setLibraryView("universe")}
+              >
+                <Icon name="canon" size={14} />
+                Universe View
+              </button>
+
+              <button
+                type="button"
+                className={
+                  isStudioViewActive
+                    ? "character-library-view-toggle-button character-library-view-toggle-button-active"
+                    : "character-library-view-toggle-button"
+                }
+                aria-pressed={isStudioViewActive}
+                onClick={() => setLibraryView("studio")}
+              >
+                <Icon name="relationships" size={14} />
+                Studio View
+              </button>
+            </div>
+
+            <div className="character-library-filters">
+              <input
+                type="search"
+                className="character-library-search"
+                placeholder="Search heroes by name..."
+                value={librarySearch}
+                onChange={(event) => setLibrarySearch(event.target.value)}
+                aria-label="Search heroes by name"
+              />
+
+              <select
+                className="character-library-select"
+                value={libraryRole}
+                onChange={(event) => setLibraryRole(event.target.value)}
+                aria-label="Filter heroes by role"
+              >
+                <option value="all">All roles</option>
+                {roleOptions.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="character-library-select"
+                value={libraryReadinessFilter}
+                onChange={(event) =>
+                  setLibraryReadinessFilter(
+                    event.target.value as
+                      | "all"
+                      | "ready"
+                      | "in_progress"
+                      | "draft",
+                  )
+                }
+                aria-label="Filter heroes by readiness"
+              >
+                <option value="all">All readiness</option>
+                <option value="ready">Ready</option>
+                <option value="in_progress">In progress</option>
+                <option value="draft">Draft</option>
+              </select>
+
+              <select
+                className="character-library-select"
+                value={libraryPublishedFilter}
+                onChange={(event) =>
+                  setLibraryPublishedFilter(
+                    event.target.value as "all" | "published" | "pending",
+                  )
+                }
+                aria-label="Filter heroes by portrait publication"
+              >
+                <option value="all">All portraits</option>
+                <option value="published">Published portrait</option>
+                <option value="pending">Portrait pending</option>
+              </select>
+
+              <select
+                className="character-library-select"
+                value={librarySort}
+                onChange={(event) =>
+                  setLibrarySort(event.target.value as "name" | "readiness")
+                }
+                aria-label="Sort heroes"
+              >
+                <option value="name">Sort: Name</option>
+                <option value="readiness">Sort: Readiness</option>
+              </select>
+            </div>
+          </>
+        )}
+
+        {/* v2.1.1 -- the compact Universe toolbar: "Left: back
+         * control, title, muted hero count. Center: search + galaxy
+         * filter. Right: voice toggle, display options, Forge Hero."
+         * The back control switches to Studio View -- the exact
+         * "Character Library" surface the removed heavy bar used to
+         * scroll back to -- rather than scrolling within a header
+         * that no longer renders here. The voice greetings toggle is
+         * declined from this toolbar and stays inside
+         * `CharacterUniverse.tsx` (it already lives beside the
+         * starfield it controls; lifting it here would need a state-
+         * lifting refactor this pass doesn't need). Focus Mode's own
+         * toggle lives here since it's a toolbar-level control. */}
+        {isUniverseView && (
+          <div className="universe-compact-toolbar">
+            <div className="universe-compact-toolbar-left">
+              <button
+                type="button"
+                className="universe-compact-toolbar-back"
+                onClick={() => setLibraryView("studio")}
+              >
+                <span aria-hidden="true">&larr;</span>
+                Library
+              </button>
+
+              <h2 className="universe-compact-toolbar-title">
+                Character Universe
+              </h2>
+
+              <span className="universe-compact-toolbar-count">
+                {libraryCounts.total} heroes
+              </span>
+            </div>
+
+            <div className="universe-compact-toolbar-center">
+              <input
+                type="search"
+                className="universe-compact-toolbar-search"
+                placeholder="Search heroes by name..."
+                value={librarySearch}
+                onChange={(event) => setLibrarySearch(event.target.value)}
+                aria-label="Search heroes by name"
+              />
+
+              <select
+                className="universe-compact-toolbar-select"
+                value={libraryGalaxyFilter}
+                onChange={(event) =>
+                  setLibraryGalaxyFilter(
+                    event.target.value as UniverseGalaxyKey | "all",
+                  )
+                }
+                aria-label="Filter heroes by galaxy"
+              >
+                <option value="all">All galaxies</option>
+                {galaxyFilterOptions.map((galaxyKey) => (
+                  <option key={galaxyKey} value={galaxyKey}>
+                    {GALAXY_LABELS[galaxyKey]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="universe-compact-toolbar-right">
+              <button
+                type="button"
+                className={
+                  focusMode
+                    ? "universe-compact-toolbar-focus universe-compact-toolbar-focus-active"
+                    : "universe-compact-toolbar-focus"
+                }
+                aria-pressed={focusMode}
+                onClick={() => setFocusMode((current) => !current)}
+              >
+                <Icon name="canon" size={14} />
+                {focusMode ? "Exit Focus" : "Focus Universe"}
+              </button>
+
+              <Button onClick={onCreateCharacter}>
+                <Icon name="sparkle" size={15} />
+                Forge Hero
+              </Button>
+            </div>
           </div>
-
-          <Button onClick={onCreateCharacter}>
-            <Icon name="sparkle" size={15} />
-            Forge Hero
-          </Button>
-        </header>
-
-        {/* v2.0.0 -- "Users can switch between Universe View and
-         * Studio View at any time." A plain two-button toggle, not a
-         * settings menu -- this is a one-click, always-visible switch
-         * per the PRD's own acceptance criterion, not a preference
-         * buried anywhere. */}
-        <div
-          className="character-library-view-toggle"
-          role="group"
-          aria-label="Character Library view"
-        >
-          <button
-            type="button"
-            className={
-              libraryView === "universe"
-                ? "character-library-view-toggle-button character-library-view-toggle-button-active"
-                : "character-library-view-toggle-button"
-            }
-            aria-pressed={libraryView === "universe"}
-            onClick={() => setLibraryView("universe")}
-          >
-            <Icon name="canon" size={14} />
-            Universe View
-          </button>
-
-          <button
-            type="button"
-            className={
-              libraryView === "studio"
-                ? "character-library-view-toggle-button character-library-view-toggle-button-active"
-                : "character-library-view-toggle-button"
-            }
-            aria-pressed={libraryView === "studio"}
-            onClick={() => setLibraryView("studio")}
-          >
-            <Icon name="relationships" size={14} />
-            Studio View
-          </button>
-        </div>
-
-        {/* v1.25.0 -- search + role + sort. v1.27.0 adds Readiness +
-         * Published, all still real, client-side operations over the
-         * same roster -- built for a roster of hundreds, not just
-         * today's 19: every filter here reads from `libraryProfiles`,
-         * computed once per roster change, not per keystroke. v2.0.0 --
-         * these same filters now also drive Universe View's
-         * "search darkens the universe" highlighting (`highlightedIds`
-         * below), so there is exactly one filter implementation for
-         * both views, not two that could drift apart. */}
-        <div className="character-library-filters">
-          <input
-            type="search"
-            className="character-library-search"
-            placeholder="Search heroes by name..."
-            value={librarySearch}
-            onChange={(event) => setLibrarySearch(event.target.value)}
-            aria-label="Search heroes by name"
-          />
-
-          <select
-            className="character-library-select"
-            value={libraryRole}
-            onChange={(event) => setLibraryRole(event.target.value)}
-            aria-label="Filter heroes by role"
-          >
-            <option value="all">All roles</option>
-            {roleOptions.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="character-library-select"
-            value={libraryReadinessFilter}
-            onChange={(event) =>
-              setLibraryReadinessFilter(
-                event.target.value as "all" | "ready" | "in_progress" | "draft",
-              )
-            }
-            aria-label="Filter heroes by readiness"
-          >
-            <option value="all">All readiness</option>
-            <option value="ready">Ready</option>
-            <option value="in_progress">In progress</option>
-            <option value="draft">Draft</option>
-          </select>
-
-          <select
-            className="character-library-select"
-            value={libraryPublishedFilter}
-            onChange={(event) =>
-              setLibraryPublishedFilter(
-                event.target.value as "all" | "published" | "pending",
-              )
-            }
-            aria-label="Filter heroes by portrait publication"
-          >
-            <option value="all">All portraits</option>
-            <option value="published">Published portrait</option>
-            <option value="pending">Portrait pending</option>
-          </select>
-
-          <select
-            className="character-library-select"
-            value={librarySort}
-            onChange={(event) =>
-              setLibrarySort(event.target.value as "name" | "readiness")
-            }
-            aria-label="Sort heroes"
-          >
-            <option value="name">Sort: Name</option>
-            <option value="readiness">Sort: Readiness</option>
-          </select>
-        </div>
+        )}
 
         {libraryView === "universe" ? (
           // v2.0.0 -- "The Living Mathematical Universe" -- the new
@@ -1072,12 +1250,52 @@ export default function CharacterStudio({
         )}
       </section>
 
-      <main className="character-studio-canvas">
-        {selectedCharacter &&
-        completeness &&
-        powerSummary &&
-        animationCompleteness &&
-        readiness ? (
+      <main
+        className={
+          isUniverseView
+            ? "character-studio-canvas character-studio-canvas--inspector"
+            : "character-studio-canvas"
+        }
+      >
+        {isUniverseView ? (
+          // v2.1.1 -- "Convert Hero Command Deck into a contextual
+          // right-side inspector appearing after star selection." The
+          // full Hero Command Deck below (readiness, intelligence,
+          // tabs) is now reserved exclusively for Studio View --
+          // reached only through "Open Hero Studio" or the toolbar's
+          // "Library" control -- never rendered inline under the
+          // universe again.
+          <UniverseHeroInspector
+            character={selectedCharacter}
+            profile={
+              selectedCharacter
+                ? libraryProfiles.get(selectedCharacter.id) ?? null
+                : null
+            }
+            onOpenStudio={() => {
+              pendingScrollTarget.current = "hero";
+              setLibraryView("studio");
+            }}
+            onArtwork={() => {
+              setActiveTab("artwork");
+              pendingScrollTarget.current = "hero";
+              setLibraryView("studio");
+            }}
+            onRelationships={() => {
+              setActiveTab("relationships");
+              pendingScrollTarget.current = "hero";
+              setLibraryView("studio");
+            }}
+            onMore={() => {
+              pendingScrollTarget.current = "hero";
+              setLibraryView("studio");
+            }}
+          />
+        ) : selectedCharacter &&
+          completeness &&
+          powerSummary &&
+          animationCompleteness &&
+          readiness ? (
           <>
             {/* v1.27.1 -- "Character Navigation & Context Preservation".
              * Back to Character Library: persistent once a hero is

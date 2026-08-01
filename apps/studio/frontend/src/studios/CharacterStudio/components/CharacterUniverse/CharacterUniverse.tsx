@@ -201,33 +201,29 @@ export default function CharacterUniverse({
 
   const hoveredStar = hoveredId ? starsById.get(hoveredId) ?? null : null;
 
-  // v2.1.0 hover-triggered VoiceLine greeting -- plays only when the
-  // person has explicitly turned greetings on (see `audioEnabled`
-  // above). Swapping `.src` and calling `.play()` again on every
-  // hover change (rather than one `<audio autoPlay>` per star) keeps
-  // this to a single shared element regardless of roster size.
-  useEffect(() => {
+  // v2.1.1 -- "Voice playback requires an intentional user action."
+  // Hovering no longer plays anything by itself (v2.1.0's hover-
+  // triggered effect is removed): the tooltip shows a speaker control
+  // when greetings are on and the hovered star has a VoiceLine, and
+  // only clicking (or keyboard-activating) that control calls
+  // `.play()`. Moving between stars while greetings are on no longer
+  // repeatedly triggers audio -- exactly the "more controlled and
+  // elegant than direct hover autoplay" behavior asked for.
+  function playGreeting(audioPath: string) {
     const audio = greetingAudioRef.current;
 
     if (!audio) {
       return;
     }
 
-    if (!audioEnabled || !hoveredStar?.voiceAudioPath) {
-      audio.pause();
-      return;
-    }
-
-    if (audio.src !== hoveredStar.voiceAudioPath) {
-      audio.src = hoveredStar.voiceAudioPath;
+    if (audio.src !== audioPath) {
+      audio.src = audioPath;
     }
     audio.currentTime = 0;
     audio.play().catch(() => {
-      // Browser declined playback (no user gesture registered on this
-      // hover, autoplay policy, etc.) -- fail silently rather than
-      // surface an error for a purely ambient, optional feature.
+      // Browser declined playback -- fail silently, same as v2.1.0.
     });
-  }, [audioEnabled, hoveredStar]);
+  }
 
   // v2.1.0 -- "Fully Complete -- radiant halo, constellation always
   // visible." A Fully Complete star's real narrative bonds draw
@@ -360,6 +356,13 @@ export default function CharacterUniverse({
             const isHovered = star.character.id === hoveredId;
             const isDimmed =
               filtersActive && highlightedIds.size > 0 && !highlightedIds.has(star.character.id);
+            // v2.1.1 -- "selected star gains focus; nearby stars dim
+            // slightly." A weaker, separate opacity step from the
+            // search-driven `isDimmed` above (that one stays the
+            // stronger "doesn't match your search" treatment) --
+            // only applies when nothing already dims the star.
+            const isDeselected =
+              !isDimmed && Boolean(selectedCharacterId) && !isSelected;
             const revealed = isSelected || isHovered;
             const hasPortrait = revealed && Boolean(star.portraitImageUrl);
 
@@ -381,6 +384,7 @@ export default function CharacterUniverse({
                   fullFidelity ? `universe-star-anim-${star.animation}` : "universe-star-anim-twinkle",
                   isSelected ? "universe-star-selected" : "",
                   isDimmed ? "universe-star-dimmed" : "",
+                  isDeselected ? "universe-star-deselected" : "",
                   star.state.isFullyComplete ? "universe-star-fully-complete" : "",
                 ]
                   .filter(Boolean)
@@ -406,12 +410,21 @@ export default function CharacterUniverse({
                 onClick={() => activateStar(star.character.id)}
                 onKeyDown={(event) => handleStarKeyDown(event, star.character.id)}
               >
+                {/* v2.1.1 -- "Use only one visible state treatment at a
+                 * time." `computeStarState()` already makes stage a
+                 * single value (draft/crystal_cocoon/rendering/
+                 * published), so the cocoon shell, rendering pulse,
+                 * and radiant halo below are already mutually
+                 * exclusive by construction -- isFullyComplete only
+                 * ever co-occurs with stage "published". The orbit
+                 * ring (Story Complete) and voice-pulse ring (Voice
+                 * Published) from v2.0.0/v2.1.0 are removed here as
+                 * *permanent* rings -- those two signals still exist
+                 * in `star.state` and still surface in the tooltip,
+                 * aria-label, and Hero Inspector, just not stacked
+                 * onto every star as extra always-on rings. */}
                 {star.state.isFullyComplete ? (
                   <circle className="universe-star-radiant-halo" r={38} />
-                ) : null}
-
-                {star.state.hasOrbit ? (
-                  <circle className="universe-star-orbit" r={34} />
                 ) : null}
 
                 <circle className="universe-star-selection-ring" r={30} />
@@ -478,7 +491,6 @@ export default function CharacterUniverse({
                   />
                 ) : null}
 
-                {star.state.hasVoicePulse ? <circle className="universe-star-voice-pulse" r={16} /> : null}
               </g>
             );
           })}
@@ -486,13 +498,37 @@ export default function CharacterUniverse({
       </svg>
 
       {hoveredStar ? (
+        // v2.1.1 -- "Hover tooltips should be concise." Down to
+        // exactly what item 11 asks for: name, symbol · galaxy,
+        // readiness fraction, one optional state line -- Book and the
+        // full role sentence moved out (still available in the Hero
+        // Inspector once the star is selected). The speaker control
+        // only appears when greetings are on AND this hero actually
+        // has a playable VoiceLine; clicking it is the one and only
+        // way audio plays (see `playGreeting` above).
         <div className="universe-tooltip" role="status">
           <p className="universe-tooltip-name">{hoveredStar.character.name}</p>
-          <p className="universe-tooltip-role">{hoveredStar.role}</p>
           <p className="universe-tooltip-meta">
-            {hoveredStar.primaryBookRoman ? `Book ${hoveredStar.primaryBookRoman} · ` : ""}
-            {Math.round(hoveredStar.readinessRatio * 100)}% ready
+            {hoveredStar.symbol} · {GALAXY_LABELS[hoveredStar.galaxy]}
           </p>
+          <p className="universe-tooltip-meta">
+            {hoveredStar.readinessRatio > 0
+              ? `${Math.round(hoveredStar.readinessRatio * 100)}% ready`
+              : "Draft"}
+          </p>
+          {audioEnabled && hoveredStar.voiceAudioPath ? (
+            <button
+              type="button"
+              className="universe-tooltip-speaker"
+              aria-label={`Play ${hoveredStar.character.name}'s greeting`}
+              onClick={(event) => {
+                event.stopPropagation();
+                playGreeting(hoveredStar.voiceAudioPath as string);
+              }}
+            >
+              <span aria-hidden="true">&#128266;</span> Hear greeting
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

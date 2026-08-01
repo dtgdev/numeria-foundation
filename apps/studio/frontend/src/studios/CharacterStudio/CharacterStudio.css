@@ -26,14 +26,23 @@
  * stacked flow -- the universe still renders above the Deck, so
  * spatial context is preserved either way, just not side-by-side. */
 @media (min-width: 1100px) {
+  /* v2.1.1 -- "Recommended proportions: universe canvas ~72-78%,
+   * contextual panel ~22-28%, panel max-width 380-420px." Widened
+   * from v2.1.0's 1.3fr/0.9fr (~59/41) split. */
   .character-studio--universe-docked {
-    grid-template-columns: minmax(0, 1.3fr) minmax(360px, 0.9fr);
+    grid-template-columns: minmax(0, 3fr) minmax(360px, 1fr);
     align-items: start;
   }
 
   .character-studio--universe-docked .character-library-casting {
     position: sticky;
     top: var(--numeria-space-4);
+  }
+
+  .character-studio--universe-docked .character-studio-canvas--inspector {
+    max-width: 420px;
+    justify-self: end;
+    width: 100%;
   }
 }
 
@@ -998,5 +1007,211 @@
 @media (max-width: 900px) {
   .character-readiness-item {
     flex-direction: column;
+  }
+}
+
+/* ==================================================================
+ * v2.1.1 -- "The Elegant Universe Refinement". "The universe is the
+ * experience. Character information should appear only when
+ * requested." Full-bleed Universe View: no card-inside-a-card, a
+ * compact toolbar instead of the stacked Library header, and a
+ * contextual inspector (`UniverseHeroInspector`) instead of the full
+ * Hero Command Deck rendering inline. Studio View is completely
+ * unaffected -- none of the rules below touch `.character-studio`
+ * outside `--universe-view`.
+ * ================================================================== */
+
+/* "Remove the heavy outer white card... let the dark space
+ * background extend to the workspace boundaries; retain only a
+ * subtle edge/separator." */
+.character-library-casting--universe {
+  padding: 0;
+  border: none;
+  border-radius: var(--numeria-radius-xl);
+  box-shadow: none;
+  overflow: hidden;
+  background: transparent;
+}
+
+.universe-compact-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-bottom: none;
+  border-radius: var(--numeria-radius-xl) var(--numeria-radius-xl) 0 0;
+  background: var(--numeria-surface);
+}
+
+.universe-compact-toolbar-left,
+.universe-compact-toolbar-center,
+.universe-compact-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.universe-compact-toolbar-center {
+  flex: 1;
+  min-width: 220px;
+  justify-content: flex-start;
+}
+
+.universe-compact-toolbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  color: var(--numeria-text-muted);
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--numeria-font-size-sm);
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.universe-compact-toolbar-back:hover {
+  color: var(--numeria-text-primary);
+}
+
+.universe-compact-toolbar-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+  white-space: nowrap;
+}
+
+.universe-compact-toolbar-count {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  white-space: nowrap;
+}
+
+.universe-compact-toolbar-search {
+  flex: 1;
+  min-width: 160px;
+  max-width: 280px;
+  padding: 6px 10px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-sm);
+  background: var(--numeria-surface-soft);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.universe-compact-toolbar-select {
+  padding: 6px 8px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-sm);
+  background: var(--numeria-surface-soft);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-secondary);
+}
+
+.universe-compact-toolbar-focus {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+  font: inherit;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.universe-compact-toolbar-focus-active {
+  background: var(--numeria-canon-blue-soft);
+  border-color: var(--numeria-canon-blue);
+  color: var(--numeria-canon-blue-dark);
+}
+
+/* "The galaxy should visually begin immediately beneath the compact
+ * toolbar." `CharacterUniverse.tsx`'s own root (`.character-
+ * universe`) normally carries its own shadow + all-around radius for
+ * Studio View's docked layout -- here it sits directly under the
+ * toolbar instead, sharing one seam rather than stacking two
+ * separate rounded/shadowed boxes. */
+.character-library-casting--universe .character-universe {
+  border-radius: 0 0 var(--numeria-radius-xl) var(--numeria-radius-xl);
+  box-shadow: none;
+}
+
+/* The contextual inspector's own frame -- one light surface, per
+ * "Level 2" of the content hierarchy. */
+.character-studio-canvas--inspector {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-xl);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+  overflow: hidden;
+}
+
+/* v2.1.1 -- "Focus Mode... expand the universe canvas... keep a
+ * small exit control." Scoped to this Studio's own workspace only --
+ * a true global StudioShell left-navigation collapse is explicitly
+ * declined this pass (see the release notes: unclear cross-Studio
+ * blast radius, and this component has no way to reach outside its
+ * own subtree). Within that honest scope, Focus Mode still does real
+ * work: it widens the universe's share of the grid further and
+ * loosens the toolbar so the starfield reads as the dominant
+ * element. */
+@media (min-width: 1100px) {
+  .character-studio--focus-mode.character-studio--universe-docked {
+    grid-template-columns: minmax(0, 5fr) minmax(320px, 1fr);
+  }
+}
+
+.character-studio--focus-mode .universe-compact-toolbar-center {
+  opacity: 0.85;
+}
+
+/* v2.1.1 -- "Mobile: selecting a hero opens a bottom sheet ~40-50%
+ * of screen initially... no permanent side panel." Below the
+ * two-column breakpoint the inspector detaches from the normal flow
+ * and docks to the bottom of the viewport instead, over the full-
+ * width starfield -- closer to the PRD's bottom-sheet ask than a
+ * third stacked full-width section would be. There is no separate
+ * open/close affordance this pass (see release notes -- a true
+ * draggable/dismissible sheet is declined as out of scope); the
+ * sheet is simply present whenever a hero is selected, which in the
+ * real Canon today is always, since Universe View doesn't currently
+ * override the shared default-selected character. */
+@media (max-width: 1099px) {
+  .character-studio--universe-view .character-studio-canvas--inspector {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    max-height: 46vh;
+    border-radius: var(--numeria-radius-xl) var(--numeria-radius-xl) 0 0;
+    box-shadow: 0 -8px 24px rgba(20, 20, 23, 0.18);
+  }
+
+  .universe-compact-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .universe-compact-toolbar-center {
+    order: 3;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .universe-compact-toolbar-title {
+    display: none;
+  }
+
+  .universe-compact-toolbar-count {
+    display: none;
   }
 }
