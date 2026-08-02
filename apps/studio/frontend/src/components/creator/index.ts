@@ -15,3 +15,6 @@ export { default as RelationshipCreatorDialog } from
 
 export { default as SceneCreatorDialog } from
   "./SceneCreatorDialog/SceneCreatorDialog";
+
+export { default as QuickStoryTransition } from
+  "./QuickStoryTransition/QuickStoryTransition";

@@ -393,6 +393,16 @@ export default function StoryStudio({
   const returnHeroId =
     isBook && selectedStory ? getStorybookReturnHero(selectedStory.id) : null;
 
+  // v3.9.1 -- "Direct Story Forge Entry" (Task 4). The PRD asks for
+  // the literal hero name in the button ("Back to Detective
+  // Derivative"), not the generic v3.9.0 copy -- falls back to that
+  // generic copy only if the id somehow doesn't resolve to a loaded
+  // entity (stale/cross-session id), which should never happen in
+  // practice but keeps the button honest either way.
+  const returnHeroName = returnHeroId
+    ? entitiesById.get(returnHeroId)?.name
+    : undefined;
+
   function handleReturnToHero() {
     if (!returnHeroId) {
       return;
@@ -483,9 +493,16 @@ export default function StoryStudio({
            * Return"). Only appears once inside an opened Book that a
            * Story Invitation actually carried the learner into --
            * see `returnHeroId` above. */}
-          {isBook && coverOpen && returnHeroId && (
+          {/* v3.9.1 -- widened from `isBook && coverOpen &&
+           * returnHeroId` to drop the `coverOpen` gate: v3.9.1's own
+           * "Open in Story Forge" / "Create Story" paths deliberately
+           * skip the cover (see `markStorybookOpened()` call in
+           * `CharacterStudio.tsx`'s `handleQuickTransitionComplete`),
+           * so gating on it would hide this button during the one
+           * moment it matters most. */}
+          {isBook && returnHeroId && (
             <Button variant="secondary" onClick={handleReturnToHero}>
-              ← Return to My Hero
+              ← Back to {returnHeroName || "My Hero"}
             </Button>
           )}
 

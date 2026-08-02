@@ -1,0 +1,104 @@
+/**
+ * v3.9.1 -- "Direct Story Forge Entry". A brief full-overlay fade,
+ * intentionally smaller and quieter than `BookTransition.css`'s
+ * multi-beat cinematic -- this is a navigation transition, not an
+ * introduction.
+ */
+
+.quick-story-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  gap: var(--numeria-space-3);
+  background: color-mix(in srgb, var(--character-accent) 10%, #05060b 90%);
+  opacity: 0;
+  animation: quick-story-transition-in 0.3s ease forwards;
+}
+
+.quick-story-transition-stage-done {
+  animation: quick-story-transition-out 0.25s ease forwards;
+}
+
+.quick-story-transition-portrait {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--character-accent) 30%, #1a1c26);
+  box-shadow: 0 0 40px 8px color-mix(in srgb, var(--character-accent) 45%, transparent);
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.quick-story-transition-stage-book .quick-story-transition-portrait,
+.quick-story-transition-stage-done .quick-story-transition-portrait {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.quick-story-transition-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.quick-story-transition-initial {
+  color: #fff;
+  font-family: var(--numeria-font-family-serif);
+  font-size: 2.4rem;
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.quick-story-transition-book {
+  position: absolute;
+  font-size: 2.6rem;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.quick-story-transition-stage-book .quick-story-transition-book {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.quick-story-transition-stage-done .quick-story-transition-book {
+  opacity: 0;
+}
+
+@keyframes quick-story-transition-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes quick-story-transition-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-story-transition {
+    animation: none;
+    opacity: 1;
+  }
+
+  .quick-story-transition-portrait,
+  .quick-story-transition-book {
+    transition: none;
+  }
+}

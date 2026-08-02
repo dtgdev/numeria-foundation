@@ -28,6 +28,16 @@ interface StudioRouterProps {
   onCreateCharacter: () => void;
   onAddRelationship: () => void;
   onCreateStory?: () => void;
+  /** v3.9.1 -- "Direct Story Forge Entry" (Task 2, "Carry Hero Context
+   * Automatically"). Distinct from `onCreateStory` above (the
+   * existing zero-arg Story Forge toolbar/inline entry point) so
+   * neither call site's behavior changes -- this one carries the
+   * hero the learner clicked "Create Story" for from their own
+   * Stories tab, straight through to `StudioApplication`'s shared
+   * `SceneCreatorDialog` instance. */
+  onCreateStoryForHero?: (
+    character: NumeriaEntity,
+  ) => void;
   onOpenEntity: (
     entity: NumeriaEntity,
   ) => void;
@@ -48,6 +58,7 @@ export default function StudioRouter({
   onCreateCharacter,
   onAddRelationship,
   onCreateStory,
+  onCreateStoryForHero,
   onOpenEntity,
   onViewRelationships,
   onProductionFocusChange,
@@ -78,6 +89,7 @@ export default function StudioRouter({
           onCreateCharacter={onCreateCharacter}
           onAddRelationship={onAddRelationship}
           onOpenEntity={onOpenEntity}
+          onCreateStoryForHero={onCreateStoryForHero}
         />
       );
 

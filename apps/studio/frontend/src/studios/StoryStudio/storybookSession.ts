@@ -13,6 +13,7 @@
 
 const OPENED_KEY_PREFIX = "numeria.storybookOpened.";
 const RETURN_HERO_KEY_PREFIX = "numeria.storybookReturnHero.";
+const RETURN_TO_STORIES_TAB_KEY_PREFIX = "numeria.returnToStoriesTab.";
 
 /** Has this Book's cover already been "opened" this session -- either
  * because a Cinematic Book Transition just landed the learner inside
@@ -56,5 +57,43 @@ export function setStorybookReturnHero(bookId: string, characterId: string): voi
     window.sessionStorage.setItem(RETURN_HERO_KEY_PREFIX + bookId, characterId);
   } catch {
     // See markStorybookOpened() above -- a harmless degrade.
+  }
+}
+
+/** v3.9.1 -- "Direct Story Forge Entry" (Task 4, "Preserve Return
+ * Navigation"). Set the instant a learner leaves a hero's Stories tab
+ * for Story Forge (both the "Create Story" and "Open in Story Forge"
+ * paths, from `StudioApplication.tsx`'s shared entry point), consumed
+ * exactly once on arrival back at that hero (`CharacterStudio.tsx`'s
+ * own selected-character reset effect) so "Back to <Hero>" restores
+ * the Stories tab instead of the default Hero Command Deck view --
+ * the same "write on departure, read-and-clear on arrival"
+ * session-scoped shape `storybookOpened`/`storybookReturnHero` above
+ * already use, just keyed by Character id instead of Book id. */
+export function markReturnToStoriesTab(characterId: string): void {
+  try {
+    window.sessionStorage.setItem(
+      RETURN_TO_STORIES_TAB_KEY_PREFIX + characterId,
+      "1",
+    );
+  } catch {
+    // See markStorybookOpened() above -- a harmless degrade: the
+    // learner just lands on the default Hero Command Deck tab
+    // instead of Stories.
+  }
+}
+
+export function consumeReturnToStoriesTab(characterId: string): boolean {
+  try {
+    const key = RETURN_TO_STORIES_TAB_KEY_PREFIX + characterId;
+    const flagged = window.sessionStorage.getItem(key) === "1";
+
+    if (flagged) {
+      window.sessionStorage.removeItem(key);
+    }
+
+    return flagged;
+  } catch {
+    return false;
   }
 }

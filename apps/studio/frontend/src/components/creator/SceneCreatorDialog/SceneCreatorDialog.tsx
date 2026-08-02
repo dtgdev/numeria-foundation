@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { publishScene, validateScene } from "../../../api/scenes";
 
@@ -28,7 +28,17 @@ import "../CharacterCreatorDialog/CharacterCreatorDialog.css";
 interface SceneCreatorDialogProps {
   open: boolean;
   onClose: () => void;
-  onPublished: (scene: PublishedScene) => void;
+  onPublished: (scene: PublishedScene, draft: SceneDraft) => void;
+  /** v3.9.1 -- "Direct Story Forge Entry" (Task 2, "Carry Hero Context
+   * Automatically"). Set when this dialog was opened from a hero's own
+   * Stories tab rather than the generic "+ Forge Story" toolbar action
+   * -- seeds `participants` with this hero so the author never has to
+   * type the id back in by hand. */
+  initialParticipantId?: string;
+  /** The hero's display name, purely for the dialog's own copy (e.g.
+   * "Write a new scene featuring Detective Derivative.") -- not sent
+   * anywhere, `initialParticipantId` is the real data. */
+  contextLabel?: string;
 }
 
 interface FieldErrors {
@@ -79,6 +89,8 @@ export default function SceneCreatorDialog({
   open,
   onClose,
   onPublished,
+  initialParticipantId,
+  contextLabel,
 }: SceneCreatorDialogProps) {
   const [draft, setDraft] = useState<SceneDraft>(EMPTY_DRAFT);
   const [participantsText, setParticipantsText] = useState("");
@@ -91,6 +103,24 @@ export default function SceneCreatorDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showFieldErrors, setShowFieldErrors] = useState(false);
+
+  // v3.9.1 -- seeds the Participants field with the hero this dialog
+  // was opened for, exactly once per open -- the generic "+ Forge
+  // Story" path (no `initialParticipantId`) is completely unaffected.
+  useEffect(() => {
+    if (!open || !initialParticipantId) {
+      return;
+    }
+
+    setDraft(EMPTY_DRAFT);
+    setParticipantsText(initialParticipantId);
+    setConceptsText("");
+    setValidation(null);
+    setPublished(null);
+    setError("");
+    setShowFieldErrors(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialParticipantId]);
 
   const normalizedDraft = useMemo<SceneDraft>(
     () => ({
@@ -193,7 +223,7 @@ export default function SceneCreatorDialog({
     try {
       const result = await publishScene(normalizedDraft);
       setPublished(result);
-      onPublished(result);
+      onPublished(result, normalizedDraft);
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
@@ -207,11 +237,18 @@ export default function SceneCreatorDialog({
 
   const previewName = draft.name.trim() || "Unnamed Scene";
 
+  // v3.9.1 -- when opened from a hero's Stories tab, name that hero in
+  // the dialog's own description rather than the generic copy, so the
+  // "this is already about your hero" context survives the transition.
+  const dialogDescription = contextLabel
+    ? `Write a new scene featuring ${contextLabel}, and validate it against real Canon rules.`
+    : "Write a new scene and validate it against real Canon rules.";
+
   return (
     <Dialog
       open={open}
       title="Forge a Story Scene"
-      description="Write a new scene and validate it against real Canon rules."
+      description={dialogDescription}
       width="large"
       onClose={closeDialog}
       footer={

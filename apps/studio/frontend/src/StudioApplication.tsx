@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type {
+  CanonEntity,
   CanonSummary,
   PublishedCharacter,
 } from "./api";
@@ -21,6 +22,7 @@ import type {
 
 import type {
   PublishedScene,
+  SceneDraft,
 } from "./api/scenes";
 
 import {
@@ -142,6 +144,17 @@ export default function StudioApplication() {
     setSceneCreatorOpen,
   ] = useState(false);
 
+  // v3.9.1 -- "Direct Story Forge Entry" (Task 2, "Carry Hero Context
+  // Automatically"). Set the instant a hero's Stories tab clicks
+  // "Create Story" -- read by `<SceneCreatorDialog>` below to prefill
+  // the Participants field and description with this hero, and
+  // cleared on close/publish so the generic "+ Forge Story" toolbar
+  // path (no hero context) is never affected by a stale value.
+  const [
+    sceneCreatorContext,
+    setSceneCreatorContext,
+  ] = useState<CanonEntity | null>(null);
+
   // v0.90.0 -- "Production Mission Control": lifted from
   // `ProductionStudio` via `onProductionFocusChange`, the same
   // callback-lifting shape `onOpenEntity`/`onViewRelationships`
@@ -189,10 +202,38 @@ export default function StudioApplication() {
 
   async function handleScenePublished(
     scene: PublishedScene,
+    // v3.9.1 -- unused today but threaded through so a future
+    // publish-time enhancement (e.g. auto-navigating into the Book
+    // this Scene just attached to) doesn't need another signature
+    // change -- `SceneCreatorDialog` already has this value on hand
+    // at the moment it calls `onPublished`.
+    _draft: SceneDraft,
   ) {
     await refreshStudio(scene.id);
 
     setSceneCreatorOpen(false);
+    setSceneCreatorContext(null);
+  }
+
+  function handleCreateStoryForHero(character: CanonEntity) {
+    setSceneCreatorContext(character);
+    setSceneCreatorOpen(true);
+  }
+
+  function closeSceneCreator() {
+    setSceneCreatorOpen(false);
+    setSceneCreatorContext(null);
+  }
+
+  // v3.9.1 -- both pre-existing generic "+ Forge Story" entry points
+  // (this toolbar button and StoryStudio's own inline button, wired
+  // below via `onCreateStory`) route through this rather than a bare
+  // `setSceneCreatorOpen(true)`, so a hero context left over from an
+  // earlier "Create Story for <Hero>" click can never leak into an
+  // unrelated, hero-less Scene creation.
+  function openGenericSceneCreator() {
+    setSceneCreatorContext(null);
+    setSceneCreatorOpen(true);
   }
 
   function renderToolbar() {
@@ -267,7 +308,7 @@ export default function StudioApplication() {
       // same SceneCreatorDialog.
       return (
         <Button
-          onClick={() => setSceneCreatorOpen(true)}
+          onClick={openGenericSceneCreator}
         >
           + Forge Story
         </Button>
@@ -495,9 +536,8 @@ export default function StudioApplication() {
           onAddRelationship={() =>
             setRelationshipCreatorOpen(true)
           }
-          onCreateStory={() =>
-            setSceneCreatorOpen(true)
-          }
+          onCreateStory={openGenericSceneCreator}
+          onCreateStoryForHero={handleCreateStoryForHero}
           onProductionFocusChange={setProductionFocus}
         />
       </StudioShell>
@@ -552,12 +592,12 @@ export default function StudioApplication() {
 
       <SceneCreatorDialog
         open={sceneCreatorOpen}
-        onClose={() =>
-          setSceneCreatorOpen(false)
-        }
+        onClose={closeSceneCreator}
         onPublished={
           handleScenePublished
         }
+        initialParticipantId={sceneCreatorContext?.id}
+        contextLabel={sceneCreatorContext?.name}
       />
     </>
   );

@@ -1,0 +1,100 @@
+/**
+ * v3.9.1 -- "Direct Story Forge Entry". The Stories tab's single
+ * most-visible action surface -- kept deliberately plain (no accent
+ * theming, no motion) so it reads as a clear utility action, not
+ * another cinematic moment competing with v3.9.0's own Story
+ * Invitation button on the Hero Command Deck.
+ */
+
+.story-forge-entry-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-forge-entry-empty p {
+  margin: 0;
+  color: var(--numeria-text-primary);
+}
+
+.story-forge-entry-empty-sub {
+  color: var(--numeria-text-muted) !important;
+}
+
+.story-forge-entry-single {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--numeria-space-3);
+}
+
+.story-forge-entry-story-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast);
+}
+
+.story-forge-entry-story-card:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-forge-entry-story-title {
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.story-forge-entry-story-meta {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.story-forge-entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-forge-entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+}
+
+.story-forge-entry-row-info {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  min-width: 0;
+}
+
+.story-forge-entry-row-title {
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-bold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-forge-entry-row-meta {
+  flex-shrink: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}

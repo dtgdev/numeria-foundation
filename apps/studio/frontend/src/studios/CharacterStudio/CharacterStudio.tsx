@@ -18,7 +18,14 @@ import HeroIntroduction, {
   hasSeenHeroIntroduction,
 } from "./components/HeroIntroduction/HeroIntroduction";
 import BookTransition from "./components/BookTransition/BookTransition";
-import { markStorybookOpened, setStorybookReturnHero } from "../StoryStudio/storybookSession";
+import {
+  markStorybookOpened,
+  setStorybookReturnHero,
+  markReturnToStoriesTab,
+  consumeReturnToStoriesTab,
+} from "../StoryStudio/storybookSession";
+import StoryForgeEntry from "./components/StoryForgeEntry/StoryForgeEntry";
+import QuickStoryTransition from "../../components/creator/QuickStoryTransition/QuickStoryTransition";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import CharacterUniverse from "./components/CharacterUniverse/CharacterUniverse";
@@ -52,6 +59,7 @@ import {
   getCharacterStoryBeats,
   getCharacterVoiceLines,
   getCharacterVoiceTakeSummary,
+  getHeroStories,
   getLessonAppearances,
   getPrimaryBook,
   getStoryAppearances,
@@ -61,6 +69,7 @@ import {
   resolvePortraitArtwork,
   resolvePrimaryVoiceLine,
   type CharacterTabKey,
+  type HeroStory,
   type LibraryCardProfile,
   type ReadinessDimension,
   type ReadinessGroup,
@@ -72,6 +81,11 @@ interface CharacterStudioProps {
   onCreateCharacter: () => void;
   onAddRelationship: () => void;
   onOpenEntity?: (entity: NumeriaEntity) => void;
+  /** v3.9.1 -- "Direct Story Forge Entry" (Task 2). Bubbled all the
+   * way up to `StudioApplication.tsx`, which owns the single shared
+   * `SceneCreatorDialog` instance -- this Studio has no dialog state
+   * of its own to open it with. */
+  onCreateStoryForHero?: (character: NumeriaEntity) => void;
 }
 
 function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
@@ -122,6 +136,7 @@ export default function CharacterStudio({
   onCreateCharacter,
   onAddRelationship,
   onOpenEntity,
+  onCreateStoryForHero,
 }: CharacterStudioProps) {
   const {
     characters,
@@ -329,6 +344,18 @@ export default function CharacterStudio({
   useEffect(() => {
     if (skipNextTabReset.current) {
       skipNextTabReset.current = false;
+    } else if (
+      selectedCharacter &&
+      consumeReturnToStoriesTab(selectedCharacter.id)
+    ) {
+      // v3.9.1 -- "Direct Story Forge Entry" (Task 4, "Preserve Return
+      // Navigation"). A learner who left this hero's Stories tab for
+      // Story Forge (via either the "Create Story" or "Open in Story
+      // Forge" path) lands back on that same Stories tab -- not the
+      // default Hero Command Deck Overview -- when Story Forge's own
+      // "Back to <Hero>" carries them here.
+      setActiveTab("stories");
+      pendingScrollTarget.current = "tab";
     } else {
       setActiveTab("overview");
     }
@@ -715,6 +742,74 @@ export default function CharacterStudio({
     markStorybookOpened(bookId);
     setBookTransitionBookId(null);
     selectEntity(bookId);
+    setActiveSection("stories");
+  }
+
+  // v3.9.1 -- "Direct Story Forge Entry". This hero's own Books, read
+  // straight off real `Book.primary_characters` Canon data (never
+  // fabricated) -- drives the three-state `StoryForgeEntry` card at
+  // the top of the Stories tab (Task 1+3). Recomputed from the same
+  // `storyAppearances`/`entities` this component already loads, so no
+  // extra network fetch.
+  const heroStories: HeroStory[] = useMemo(() => {
+    if (!selectedCharacter) {
+      return [];
+    }
+
+    return getHeroStories(selectedCharacter, storyAppearances, entities);
+  }, [selectedCharacter, storyAppearances, entities]);
+
+  // v3.9.1 (Task 2 + "Transition"). `null` means no cinematic is
+  // playing -- mirrors `bookTransitionBookId` above, just for the
+  // Stories tab's own, deliberately shorter "navigation transition"
+  // rather than the Hero Command Deck's "Story Invitation" cinematic.
+  // `bookId` is only present for the "open an existing story" path;
+  // "create a new story" has no Book yet.
+  const [quickTransitionTarget, setQuickTransitionTarget] = useState<{
+    action: "create" | "open";
+    bookId?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setQuickTransitionTarget(null);
+  }, [selectedCharacter?.id]);
+
+  function handleQuickCreateStory() {
+    setQuickTransitionTarget({ action: "create" });
+  }
+
+  function handleQuickOpenStory(bookId: string) {
+    setQuickTransitionTarget({ action: "open", bookId });
+  }
+
+  function handleQuickTransitionComplete() {
+    const target = quickTransitionTarget;
+    setQuickTransitionTarget(null);
+
+    if (!target || !selectedCharacter) {
+      return;
+    }
+
+    // v3.9.1 (Task 4, "Preserve Return Navigation"). Set regardless of
+    // which of the two paths below fires -- both leave the hero's own
+    // Stories tab for Story Forge, so both need "Back to <Hero>" to
+    // restore it. Consumed once, on arrival back at this hero -- see
+    // the `[selectedCharacter?.id]` reset effect below.
+    markReturnToStoriesTab(selectedCharacter.id);
+
+    if (target.action === "open" && target.bookId) {
+      // Same "who invited the learner" bookkeeping v3.9.0's Story
+      // Invitation flow already does (`handleBookTransitionComplete`
+      // above) -- and the same "skip the cover, it's redundant"
+      // reasoning: a learner who deliberately picked this story from
+      // their own Stories tab already knows what they're opening.
+      setStorybookReturnHero(target.bookId, selectedCharacter.id);
+      markStorybookOpened(target.bookId);
+      selectEntity(target.bookId);
+    } else if (target.action === "create") {
+      onCreateStoryForHero?.(selectedCharacter);
+    }
+
     setActiveSection("stories");
   }
 
@@ -1553,6 +1648,19 @@ export default function CharacterStudio({
                   onComplete={handleBookTransitionComplete}
                 />
               )}
+
+              {/* v3.9.1 -- "Direct Story Forge Entry" (Task 2 +
+               * "Transition"). Same full-viewport overlay placement as
+               * `BookTransition` above, deliberately much briefer --
+               * see `QuickStoryTransition.tsx`'s own doc comment for
+               * why this is a distinct component rather than reusing
+               * `BookTransition`. */}
+              {quickTransitionTarget && selectedCharacter && (
+                <QuickStoryTransition
+                  character={selectedCharacter}
+                  onComplete={handleQuickTransitionComplete}
+                />
+              )}
             </div>
 
             {/* v1.25.0 -- "Hero Intelligence Center" tab navigation.
@@ -1893,6 +2001,15 @@ export default function CharacterStudio({
                   )}
                 </Card>
               </>
+            )}
+
+            {activeTab === "stories" && selectedCharacter && (
+              <StoryForgeEntry
+                character={selectedCharacter}
+                stories={heroStories}
+                onCreateStory={handleQuickCreateStory}
+                onOpenStory={handleQuickOpenStory}
+              />
             )}
 
             {activeTab === "stories" && (

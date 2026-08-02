@@ -691,6 +691,72 @@ export function getPrimaryBook(
   };
 }
 
+export interface HeroStory {
+  book: CanonEntity;
+  primaryBook: PrimaryBook;
+  sceneCount: number;
+}
+
+/** v3.9.1 -- "Direct Story Forge Entry". Every real Book this
+ * character is a `primary_characters` entry of -- the Book's own
+ * authored cast list, the same plain embedded id-list field
+ * `getBookCharacters()` in `storyProfile.ts` already reads (no formal
+ * Character -> Book graph edge exists in the ontology), scanned
+ * against the full Canon `entities` list the same way
+ * `getCharacterVoiceTakeSummary()` below already does. Paired with
+ * how many of this character's own resolved Scene appearances
+ * (`storyAppearances`) belong to that Book, via each Scene's embedded
+ * `book: {id}` pointer -- the same denormalized field `getPrimaryBook()`
+ * above reads, just tallied per-Book instead of collapsed to the
+ * single most common one. Sorted by Book number so "Book I" always
+ * leads. A hero who isn't a primary character on any Book correctly
+ * resolves to `[]` -- true for most of today's real Canon, and the
+ * common case the PRD's "no stories yet" state is written for. */
+export function getHeroStories(
+  character: CanonEntity,
+  storyAppearances: CanonEntity[],
+  allEntities: CanonEntity[],
+): HeroStory[] {
+  const stories: HeroStory[] = [];
+
+  for (const entity of allEntities) {
+    if (entity.type !== "Book") {
+      continue;
+    }
+
+    const castIds = readStringList(entity, "primary_characters");
+
+    if (!castIds.includes(character.id)) {
+      continue;
+    }
+
+    const sceneCount = storyAppearances.filter((scene) => {
+      const book = scene.data.book;
+      const id =
+        book && typeof book === "object"
+          ? (book as { id?: unknown }).id
+          : undefined;
+
+      return id === entity.id;
+    }).length;
+
+    const match = entity.id.match(/(\d+)$/);
+    const number = match ? Number.parseInt(match[1], 10) : 0;
+
+    stories.push({
+      book: entity,
+      primaryBook: {
+        id: entity.id,
+        number,
+        roman: ROMAN_NUMERALS[number] ?? String(number),
+      },
+      sceneCount,
+    });
+  }
+
+  return stories.sort((a, b) => a.primaryBook.number - b.primaryBook.number);
+}
+
 
 /** v1.25.0 -- "Hero Intelligence Center". This character's VoiceTake
  * records, tallied from the full Canon entity list (`entities` from
