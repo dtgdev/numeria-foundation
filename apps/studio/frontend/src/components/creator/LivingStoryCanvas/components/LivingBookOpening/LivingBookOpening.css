@@ -1,0 +1,222 @@
+/**
+ * v3.9.2 -- "The Living Story Canvas" (Task 2 + Task 8). 2D CSS-only
+ * book cover/pages, `perspective`/`rotateY` standing in for a true
+ * 3D open -- the same technique `BookTransition.css` (v3.9.0)
+ * established for its own book-opening beat.
+ */
+
+.living-book-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  gap: var(--numeria-space-4);
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--character-accent) 22%, #05060b 78%),
+    #05060b 75%
+  );
+  opacity: 0;
+  animation: living-book-opening-fade-in 0.3s ease forwards;
+}
+
+.living-book-opening-book {
+  position: relative;
+  width: 180px;
+  height: 240px;
+  perspective: 900px;
+  transform: scale(0.7);
+  opacity: 0;
+  transition:
+    transform 0.6s var(--numeria-ease-emphasized),
+    opacity 0.5s ease;
+}
+
+/* ---- Opening direction ---- */
+
+.living-book-opening-opening.living-book-opening-stage-cover .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-zoom .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-open .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-pages .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-reveal .living-book-opening-book {
+  opacity: 1;
+}
+
+.living-book-opening-opening.living-book-opening-stage-zoom .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-open .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-pages .living-book-opening-book,
+.living-book-opening-opening.living-book-opening-stage-reveal .living-book-opening-book {
+  transform: scale(1.05);
+}
+
+.living-book-opening-opening.living-book-opening-stage-reveal .living-book-opening-book {
+  opacity: 0;
+  transform: scale(1.3);
+  transition-duration: 0.4s;
+}
+
+/* ---- Closing direction (mirrors opening) ---- */
+
+.living-book-opening-closing .living-book-opening-book {
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.living-book-opening-closing.living-book-opening-stage-close .living-book-opening-book,
+.living-book-opening-closing.living-book-opening-stage-shrink .living-book-opening-book {
+  transform: scale(1);
+}
+
+.living-book-opening-closing.living-book-opening-stage-smile .living-book-opening-book {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+/* ---- Cover / spine / pages shapes ---- */
+
+.living-book-opening-cover {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--character-accent) 55%, #1c1e28),
+    #14151c
+  );
+  border-radius: 4px;
+  box-shadow: var(--numeria-shadow-hero);
+  transform-origin: left center;
+  transition: transform 0.7s var(--numeria-ease-emphasized);
+}
+
+.living-book-opening-cover-left {
+  left: 0;
+}
+
+.living-book-opening-cover-right {
+  right: 0;
+  transform-origin: left center;
+}
+
+.living-book-opening-spine {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 6px;
+  margin-left: -3px;
+  background: color-mix(in srgb, var(--character-accent) 70%, #000);
+  border-radius: 2px;
+}
+
+.living-book-opening-pages {
+  position: absolute;
+  right: 2%;
+  top: 3%;
+  width: 44%;
+  height: 94%;
+  background: #f4f1e8;
+  border-radius: 0 3px 3px 0;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.6s var(--numeria-ease-emphasized);
+  transform: rotateY(0deg);
+}
+
+/* Opening: right cover swings open, pages reveal */
+.living-book-opening-opening.living-book-opening-stage-open .living-book-opening-cover-right,
+.living-book-opening-opening.living-book-opening-stage-pages .living-book-opening-cover-right,
+.living-book-opening-opening.living-book-opening-stage-reveal .living-book-opening-cover-right {
+  transform: rotateY(-150deg);
+}
+
+.living-book-opening-opening.living-book-opening-stage-pages .living-book-opening-pages,
+.living-book-opening-opening.living-book-opening-stage-reveal .living-book-opening-pages {
+  opacity: 1;
+  transform: rotateY(-8deg);
+}
+
+/* Closing: pages fold back, cover swings shut */
+.living-book-opening-closing.living-book-opening-stage-pages .living-book-opening-pages {
+  opacity: 1;
+}
+
+.living-book-opening-closing.living-book-opening-stage-pages .living-book-opening-cover-right {
+  transform: rotateY(-150deg);
+}
+
+.living-book-opening-closing.living-book-opening-stage-close .living-book-opening-pages {
+  opacity: 0;
+}
+
+.living-book-opening-closing.living-book-opening-stage-close .living-book-opening-cover-right,
+.living-book-opening-closing.living-book-opening-stage-shrink .living-book-opening-cover-right,
+.living-book-opening-closing.living-book-opening-stage-smile .living-book-opening-cover-right {
+  transform: rotateY(0deg);
+}
+
+.living-book-opening-title {
+  color: var(--numeria-text-inverse);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-lg);
+  text-align: center;
+}
+
+.living-book-opening-farewell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  animation: living-book-opening-farewell-in 0.5s ease forwards;
+}
+
+.living-book-opening-hero-initial {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--character-accent) 40%, #1a1c26);
+  color: var(--numeria-text-inverse);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-xl);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.living-book-opening-hero-line {
+  margin: 0;
+  color: var(--numeria-text-inverse);
+  font-size: var(--numeria-font-size-md);
+  text-align: center;
+  max-width: 32ch;
+}
+
+@keyframes living-book-opening-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes living-book-opening-farewell-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .living-book-opening,
+  .living-book-opening-book,
+  .living-book-opening-cover,
+  .living-book-opening-pages {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .living-book-opening {
+    opacity: 1;
+  }
+
+  .living-book-opening-book {
+    opacity: 1;
+    transform: none;
+  }
+}

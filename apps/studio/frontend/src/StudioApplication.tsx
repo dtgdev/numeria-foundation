@@ -28,8 +28,8 @@ import type {
 import {
   CharacterCreatorDialog,
   ConceptCreatorDialog,
+  LivingStoryCanvas,
   RelationshipCreatorDialog,
-  SceneCreatorDialog,
 } from "./components/creator";
 
 import {
@@ -590,14 +590,16 @@ export default function StudioApplication() {
         }
       />
 
-      <SceneCreatorDialog
+      {/* v3.9.2 -- "The Living Story Canvas" replaces the old
+          "Forge a Story Scene" modal (`SceneCreatorDialog`) as the
+          Studio's own Story Forge presentation -- same validate/
+          publish/AI infrastructure underneath (Task 9), a cinematic
+          full-screen journey instead of a dialog on top. */}
+      <LivingStoryCanvas
         open={sceneCreatorOpen}
+        character={sceneCreatorContext}
         onClose={closeSceneCreator}
-        onPublished={
-          handleScenePublished
-        }
-        initialParticipantId={sceneCreatorContext?.id}
-        contextLabel={sceneCreatorContext?.name}
+        onPublished={handleScenePublished}
       />
     </>
   );

@@ -18,3 +18,6 @@ export { default as SceneCreatorDialog } from
 
 export { default as QuickStoryTransition } from
   "./QuickStoryTransition/QuickStoryTransition";
+
+export { default as LivingStoryCanvas } from
+  "./LivingStoryCanvas/LivingStoryCanvas";

@@ -1,0 +1,38 @@
+/**
+ * v3.9.2 -- "The Living Story Canvas" (Task 6). A quiet read-only
+ * summary block, not a form -- `dl`/`dt`/`dd` semantics for a real
+ * key/value list.
+ */
+
+.story-continuity-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.story-continuity-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.story-continuity-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-continuity-row dt {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.story-continuity-row dd {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-medium);
+}

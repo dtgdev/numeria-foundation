@@ -1,0 +1,70 @@
+/**
+ * v3.9.2 -- "The Living Story Canvas" (Task 4). Collapsed-by-default,
+ * quiet chrome -- a plain toggle row, not a card competing with the
+ * manuscript for visual weight.
+ */
+
+.story-companion {
+  border-top: 1px solid var(--numeria-border);
+  padding-top: var(--numeria-space-3);
+}
+
+.story-companion-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--numeria-space-2) 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+}
+
+.story-companion-toggle-hint {
+  font-weight: var(--numeria-font-weight-regular);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.story-companion-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding-top: var(--numeria-space-2);
+}
+
+.story-companion-description {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.story-companion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.story-companion-chip {
+  padding: 6px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.story-companion-chip:hover:not(:disabled) {
+  border-color: var(--numeria-discovery-purple);
+  color: var(--numeria-discovery-purple);
+}
+
+.story-companion-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

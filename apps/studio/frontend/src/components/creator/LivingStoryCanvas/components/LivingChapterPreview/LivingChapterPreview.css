@@ -1,0 +1,98 @@
+/**
+ * v3.9.2 -- "The Living Story Canvas" (Task 5). Reads as a page
+ * fragment, not a card -- warm paper tone, serif heading, no visible
+ * border chrome beyond a soft inset.
+ */
+
+.living-chapter-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-4);
+  border-radius: var(--numeria-radius-lg);
+  background: #fbf8f0;
+  overflow: hidden;
+}
+
+.living-chapter-preview-empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-6) var(--numeria-space-4);
+  color: var(--numeria-text-muted);
+}
+
+.living-chapter-preview-empty-glyph {
+  font-size: var(--numeria-font-size-2xl);
+  opacity: 0.6;
+}
+
+.living-chapter-preview-empty p {
+  margin: 0;
+  font-family: var(--numeria-font-family-serif);
+  font-style: italic;
+}
+
+.living-chapter-preview-atmosphere {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 85% 0%,
+    color-mix(in srgb, var(--character-accent, #7b61ff) 12%, transparent),
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+.living-chapter-preview-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.living-chapter-preview-portrait,
+.living-chapter-preview-initial {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.living-chapter-preview-portrait {
+  object-fit: cover;
+}
+
+.living-chapter-preview-initial {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--character-accent, #7b61ff) 30%, #1a1c26);
+  color: #fff;
+  font-family: var(--numeria-font-family-serif);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.living-chapter-preview-title {
+  margin: 2px 0 0;
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-lg);
+  color: var(--numeria-text-primary);
+}
+
+.living-chapter-preview-opening {
+  position: relative;
+  margin: 0;
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-md);
+  line-height: var(--numeria-line-height-relaxed);
+  color: var(--numeria-text-secondary);
+}
+
+.living-chapter-preview-reading-time {
+  position: relative;
+  align-self: flex-start;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}

@@ -1,0 +1,276 @@
+/**
+ * v3.9.2 -- "The Living Story Canvas". Full-screen, not a modal --
+ * `position: fixed; inset: 0` at a higher z-index than
+ * `LivingBookOpening`'s own overlay (80) so the writing Canvas sits
+ * above it once the opening cinematic hands off. Task 7's ambient
+ * effects (paper texture, floating dust, candlelight glow, animated
+ * page edges, ink focus glow, slow page breathing) all live here as
+ * pure CSS -- subtle by design, and every animated one is disabled
+ * under `prefers-reduced-motion` at the bottom of this file.
+ */
+
+.living-story-canvas-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(
+      circle at 20% 15%,
+      color-mix(in srgb, var(--character-accent) 16%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 82% 85%,
+      color-mix(in srgb, var(--character-accent) 12%, transparent),
+      transparent 60%
+    ),
+    #0c0d13;
+  overflow-y: auto;
+}
+
+/* Task 7 -- "candlelight glow": a slow, ambient pulse behind the
+   whole scene, independent of any one element. */
+.living-story-canvas-overlay::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--character-accent) 10%, transparent),
+    transparent 65%
+  );
+  animation: living-story-canvas-candlelight 7s ease-in-out infinite;
+}
+
+/* Task 7 -- "ambient particles" / "floating dust": a handful of soft
+   dots drifting slowly upward. Decorative only (aria-hidden not
+   needed -- no DOM nodes, pure background layer). */
+.living-story-canvas-overlay::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,0.5) 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(255,255,255,0.35) 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(255,255,255,0.4) 1px, transparent 1.4px);
+  background-size: 300px 300px, 220px 220px, 260px 260px;
+  background-position: 10% 20%, 70% 60%, 40% 85%;
+  animation: living-story-canvas-dust 18s linear infinite;
+  opacity: 0.5;
+}
+
+.living-story-canvas-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--numeria-space-4) var(--numeria-space-6);
+  flex-shrink: 0;
+}
+
+.living-story-canvas-topbar-title {
+  color: var(--numeria-text-inverse-muted);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-md);
+}
+
+.living-story-canvas-book {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(260px, 360px) minmax(360px, 720px);
+  gap: var(--numeria-space-5);
+  max-width: var(--numeria-content-max-width);
+  margin: 0 auto var(--numeria-space-6);
+  padding: 0 var(--numeria-space-6) var(--numeria-space-6);
+  width: 100%;
+  animation: living-story-canvas-breathe 9s ease-in-out infinite;
+}
+
+@media (max-width: 900px) {
+  .living-story-canvas-book {
+    grid-template-columns: 1fr;
+  }
+}
+
+.living-story-canvas-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-5);
+  border-radius: var(--numeria-radius-xl);
+  /* Task 7 -- "paper texture": a very faint fibrous gradient rather
+     than a flat fill. */
+  background:
+    repeating-linear-gradient(
+      115deg,
+      rgba(0, 0, 0, 0.015) 0px,
+      rgba(0, 0, 0, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    #fbf8f0;
+  color: #2a271f;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  /* Task 7 -- "animated page edges": a slow-breathing inset ring. */
+  animation: living-story-canvas-page-edge 6s ease-in-out infinite;
+}
+
+.living-story-canvas-page-left {
+  align-self: start;
+}
+
+.living-story-canvas-hero-block {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.living-story-canvas-hero-portrait,
+.living-story-canvas-hero-initial {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.living-story-canvas-hero-portrait {
+  object-fit: cover;
+}
+
+.living-story-canvas-hero-initial {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--character-accent) 35%, #1a1c26);
+  color: #fff;
+  font-family: var(--numeria-font-family-serif);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.living-story-canvas-hero-name {
+  margin: 0;
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.living-story-canvas-hero-quote {
+  margin: 2px 0 0;
+  font-family: var(--numeria-font-family-serif);
+  font-style: italic;
+  font-size: var(--numeria-font-size-sm);
+  color: #5a5648;
+}
+
+.living-story-canvas-recap {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  line-height: var(--numeria-line-height-relaxed);
+  color: #4a4638;
+}
+
+.living-story-canvas-context-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: #4a4638;
+}
+
+.living-story-canvas-title-input {
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-xl);
+  font-weight: var(--numeria-font-weight-bold);
+  border: none;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0;
+}
+
+.living-story-canvas-manuscript {
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-md);
+  line-height: var(--numeria-line-height-relaxed);
+  border: none;
+  background: transparent;
+  padding-left: 0;
+  resize: vertical;
+  /* Task 7 -- "gentle ink animation": a soft focus glow rather than a
+     hard outline, as if ink is settling into the page. */
+  transition: box-shadow 0.4s ease;
+}
+
+.living-story-canvas-manuscript:focus {
+  box-shadow: 0 2px 0 0 color-mix(in srgb, var(--character-accent) 60%, #8a8360);
+  outline: none;
+}
+
+.living-story-canvas-illustration-placeholder {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px dashed rgba(0, 0, 0, 0.15);
+  border-radius: var(--numeria-radius-md);
+  color: #8a8468;
+  font-size: var(--numeria-font-size-sm);
+}
+
+.living-story-canvas-cast {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--numeria-space-3);
+}
+
+.living-story-canvas-cast label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--numeria-font-size-xs);
+  color: #6b6650;
+}
+
+@media (max-width: 600px) {
+  .living-story-canvas-cast {
+    grid-template-columns: 1fr;
+  }
+}
+
+.living-story-canvas-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--numeria-space-3);
+  padding-top: var(--numeria-space-2);
+}
+
+@keyframes living-story-canvas-candlelight {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+@keyframes living-story-canvas-dust {
+  0% { background-position: 10% 20%, 70% 60%, 40% 85%; }
+  100% { background-position: 10% -10%, 70% 30%, 40% 55%; }
+}
+
+@keyframes living-story-canvas-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.003); }
+}
+
+@keyframes living-story-canvas-page-edge {
+  0%, 100% { box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: 0 24px 68px rgba(0, 0, 0, 0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .living-story-canvas-overlay::before,
+  .living-story-canvas-overlay::after,
+  .living-story-canvas-book,
+  .living-story-canvas-page,
+  .living-story-canvas-manuscript {
+    animation: none !important;
+    transition: none !important;
+  }
+}
