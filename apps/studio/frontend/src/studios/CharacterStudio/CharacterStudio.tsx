@@ -1618,6 +1618,7 @@ export default function CharacterStudio({
                 key={selectedCharacter.id}
                 characterId={selectedCharacter.id}
                 characterName={selectedCharacter.name}
+                characterAccent={getEntityAccent(selectedCharacter)}
                 onChanged={() => void refreshStudio()}
               />
             )}

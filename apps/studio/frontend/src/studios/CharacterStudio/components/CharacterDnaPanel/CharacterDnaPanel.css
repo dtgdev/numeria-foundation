@@ -292,3 +292,125 @@
   padding-top: 12px;
   border-top: 1px solid var(--numeria-border, #eceef1);
 }
+
+/* v3.6.0 -- "Hero Wardrobe" additions. */
+
+.wardrobe-editor-layout {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 24px;
+  align-items: start;
+}
+
+.wardrobe-editor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.wardrobe-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wardrobe-section-heading {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--numeria-text-muted, #71717a);
+}
+
+.wardrobe-equipment-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--numeria-border, #eceef1);
+}
+
+.wardrobe-equipment-row:last-child {
+  border-bottom: none;
+}
+
+.wardrobe-equipment-row-open {
+  display: block;
+  padding: 8px 4px 12px;
+}
+
+.wardrobe-equipment-icon {
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+
+.wardrobe-equipment-label {
+  font-weight: 600;
+  min-width: 90px;
+}
+
+.wardrobe-equipment-value {
+  flex: 1;
+  color: var(--numeria-text-muted, #71717a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wardrobe-artifact-library {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.wardrobe-artifact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border, #d7dae0);
+  background: var(--color-surface, #fff);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.wardrobe-artifact-chip:hover {
+  border-color: var(--numeria-canon-blue, #4f7cff);
+  color: var(--numeria-canon-blue, #4f7cff);
+}
+
+.wardrobe-advanced {
+  border-top: 1px dashed var(--numeria-border, #e4e4e7);
+  padding-top: 12px;
+}
+
+.wardrobe-advanced-toggle {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--numeria-text-muted, #71717a);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0;
+}
+
+.wardrobe-advanced-toggle:hover {
+  color: var(--numeria-canon-blue, #4f7cff);
+}
+
+@media (max-width: 900px) {
+  .wardrobe-editor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .wardrobe-editor-preview {
+    order: -1;
+  }
+
+  .wardrobe-preview {
+    position: static;
+  }
+}

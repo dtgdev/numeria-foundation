@@ -25,3 +25,7 @@ export { default as ProgressRing } from "./ProgressRing/ProgressRing";
 export { default as ChipPicker } from "./ChipPicker/ChipPicker";
 export { default as TagChipList } from "./TagChipList/TagChipList";
 export { default as LevelSlider } from "./LevelSlider/LevelSlider";
+
+// v3.6.0 -- "Hero Wardrobe".
+export { default as ColorSwatchPicker } from "./ColorSwatchPicker/ColorSwatchPicker";
+export type { ColorSwatchOption } from "./ColorSwatchPicker/ColorSwatchPicker";

@@ -20,6 +20,7 @@ import {
   Button,
   Card,
   ChipPicker,
+  ColorSwatchPicker,
   FormField,
   LevelSlider,
   ProgressRing,
@@ -32,7 +33,9 @@ import {
 import { useAuth } from "../../../../hooks";
 
 import {
+  ARTIFACT_LIBRARY,
   FALLBACK_VOCABULARY,
+  WARDROBE_COLOR_PALETTE,
   checklistLabel,
   isRecordEmpty,
   sectionChecklist,
@@ -42,6 +45,8 @@ import {
   summarizePersonality,
   suggestCharacterDnaFields,
 } from "./characterDnaProfile";
+import WardrobeArchetypePicker from "./WardrobeArchetypePicker";
+import WardrobePreview from "./WardrobePreview";
 
 import "./CharacterDnaPanel.css";
 
@@ -68,6 +73,13 @@ import "./CharacterDnaPanel.css";
 export interface CharacterDnaPanelProps {
   characterId: string;
   characterName: string;
+  /** v3.6.0 -- "Hero Wardrobe". The same per-character accent hex
+   * `getEntityAccent()` already derives for the Hero Banner and
+   * Relationship Galaxy -- passed through so `WardrobePreview` has a
+   * sensible body-silhouette color before any wardrobe colors have
+   * been chosen, instead of a generic gray. Optional: falls back to
+   * gray if the caller doesn't have a Character entity handy. */
+  characterAccent?: string;
   onChanged?: () => void;
 }
 
@@ -97,7 +109,7 @@ const LOCKED_EXPLANATION =
 const WIZARD_STEPS: { key: SectionKey | "review"; title: string; subtitle: string }[] = [
   { key: "identity", title: "Who are they?", subtitle: "Canon Identity" },
   { key: "biological_visual", title: "What do they look like?", subtitle: "Biological & Visual Identity" },
-  { key: "clothing", title: "How do they dress?", subtitle: "Clothing Identity" },
+  { key: "clothing", title: "How do they dress?", subtitle: "Hero Wardrobe" },
   { key: "personality", title: "How do they behave?", subtitle: "Personality DNA" },
   { key: "review", title: "Review Character DNA", subtitle: "Save when it's ready" },
 ];
@@ -205,6 +217,7 @@ function checklistTone(state: "ready" | "in-progress" | "empty"): "success" | "w
 export default function CharacterDnaPanel({
   characterId,
   characterName,
+  characterAccent,
   onChanged,
 }: CharacterDnaPanelProps) {
   const { user } = useAuth();
@@ -239,6 +252,23 @@ export default function CharacterDnaPanel({
   const [editingSection, setEditingSection] = useState<SectionKey | null>(null);
   const [guided, setGuided] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
+
+  // v3.6.0 -- "Hero Wardrobe". Progressive disclosure: Cape/Hat/
+  // Footwear/Accessories start collapsed to a "+ Add" row and only
+  // show their editor once the author opts in (or the field already
+  // has a value); Jewelry/Weapons live behind one more "Advanced
+  // Details" toggle, since most heroes won't have either.
+  const [expandedEquipment, setExpandedEquipment] = useState<Set<string>>(new Set());
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  function toggleEquipment(key: string) {
+    setExpandedEquipment((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   useEffect(() => {
     getDnaVocabulary()
@@ -516,6 +546,119 @@ export default function CharacterDnaPanel({
     );
   }
 
+  // v3.6.0 -- "Hero Wardrobe". Cape/Hat/Footwear start collapsed to a
+  // single "+ Add" row -- "most heroes won't have jewelry or weapons
+  // [...] don't show those fields immediately" applied one tier
+  // earlier, since most heroes also don't need all three of these
+  // filled in at once. A field with a value shows that value inline
+  // with an "Edit" action instead of reopening the empty-state row.
+  function equipmentRow(
+    field: "cape" | "hat" | "footwear",
+    icon: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    storyHint?: string,
+  ) {
+    if (locked("clothing", field)) return lockedRow(label, value);
+    const isOpen = expandedEquipment.has(field);
+    if (!isOpen && !value.trim()) {
+      return (
+        <div className="wardrobe-equipment-row" key={field}>
+          <span className="wardrobe-equipment-icon" aria-hidden="true">
+            {icon}
+          </span>
+          <span className="wardrobe-equipment-label">{label}</span>
+          <Button variant="ghost" onClick={() => toggleEquipment(field)}>
+            + Add
+          </Button>
+        </div>
+      );
+    }
+    if (!isOpen && value.trim()) {
+      return (
+        <div className="wardrobe-equipment-row" key={field}>
+          <span className="wardrobe-equipment-icon" aria-hidden="true">
+            {icon}
+          </span>
+          <span className="wardrobe-equipment-label">{label}</span>
+          <span className="wardrobe-equipment-value">{value}</span>
+          <Button variant="ghost" onClick={() => toggleEquipment(field)}>
+            Edit
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <div className="wardrobe-equipment-row wardrobe-equipment-row-open" key={field}>
+        <FormField
+          label={`${icon} ${label}`}
+          description={storyHint}
+          action={
+            <Button variant="ghost" onClick={() => toggleEquipment(field)}>
+              Done
+            </Button>
+          }
+        >
+          <TextInput value={value} onChange={(event) => onChange(event.target.value)} placeholder={storyHint} />
+        </FormField>
+      </div>
+    );
+  }
+
+  function equipmentTagRow(
+    field: "accessories" | "symbols",
+    icon: string,
+    label: string,
+    values: string[],
+    onChange: (values: string[]) => void,
+  ) {
+    if (locked("clothing", field)) return lockedRow(label, values.filter(Boolean).join(", "));
+    const hasValues = values.some((v) => v.trim());
+    const isOpen = expandedEquipment.has(field);
+    if (!isOpen && !hasValues) {
+      return (
+        <div className="wardrobe-equipment-row" key={field}>
+          <span className="wardrobe-equipment-icon" aria-hidden="true">
+            {icon}
+          </span>
+          <span className="wardrobe-equipment-label">{label}</span>
+          <Button variant="ghost" onClick={() => toggleEquipment(field)}>
+            + Add
+          </Button>
+        </div>
+      );
+    }
+    if (!isOpen && hasValues) {
+      return (
+        <div className="wardrobe-equipment-row" key={field}>
+          <span className="wardrobe-equipment-icon" aria-hidden="true">
+            {icon}
+          </span>
+          <span className="wardrobe-equipment-label">{label}</span>
+          <span className="wardrobe-equipment-value">{values.filter(Boolean).join(", ")}</span>
+          <Button variant="ghost" onClick={() => toggleEquipment(field)}>
+            Edit
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <div className="wardrobe-equipment-row wardrobe-equipment-row-open" key={field}>
+        <FormField
+          label={`${icon} ${label}`}
+          action={
+            <Button variant="ghost" onClick={() => toggleEquipment(field)}>
+              Done
+            </Button>
+          }
+        >
+          <TagChipList values={values} onChange={onChange} />
+        </FormField>
+      </div>
+    );
+  }
+
   function summaryCard(
     key: SectionKey,
     title: string,
@@ -705,60 +848,155 @@ export default function CharacterDnaPanel({
   );
 
   const clothingEditor = (
-    <>
-      {chipField(
-        "clothing",
-        "signature_outfit",
-        "Signature Outfit",
-        fields.clothing.signature_outfit,
-        (v) => patchSection("clothing", { signature_outfit: v }),
-        vocabulary.clothing_archetype,
-        "Describe the outfit…",
-      )}
-      <div className="dna-field-grid">
-        {textField("clothing", "footwear", "Footwear", fields.clothing.footwear, (v) =>
-          patchSection("clothing", { footwear: v }),
-        )}
-        {textField("clothing", "cape", "Cape", fields.clothing.cape, (v) => patchSection("clothing", { cape: v }))}
-        {textField("clothing", "hat", "Hat", fields.clothing.hat, (v) => patchSection("clothing", { hat: v }))}
+    // v3.6.0 -- "Hero Wardrobe". "Let's dress your hero," not "please
+    // fill in the database": a vertical archetype picker instead of a
+    // chip row, Cape/Hat/Footwear/Accessories/Symbols collapsed to
+    // "+ Add" until opted into, click-to-toggle color swatches, a
+    // featured Artifact card with a 12-archetype starter library, and
+    // a live SVG preview (`WardrobePreview`) reading these same
+    // fields on every keystroke -- the "biggest missing piece" from
+    // the feedback that scoped this release. Jewelry/Weapons move
+    // behind one more "Show More" -- most heroes need neither.
+    <div className="wardrobe-editor-layout">
+      <div className="wardrobe-editor-fields">
+        <FormField label="👕 Signature Outfit">
+          {locked("clothing", "signature_outfit") ? (
+            lockedRow("Signature Outfit", fields.clothing.signature_outfit)
+          ) : (
+            <WardrobeArchetypePicker
+              options={vocabulary.clothing_archetype}
+              value={fields.clothing.signature_outfit}
+              onChange={(v) => patchSection("clothing", { signature_outfit: v })}
+            />
+          )}
+        </FormField>
+
+        <div className="wardrobe-section">
+          <p className="wardrobe-section-heading">🎒 Equipment</p>
+          {equipmentRow(
+            "cape",
+            "🧣",
+            "Cape",
+            fields.clothing.cape,
+            (v) => patchSection("clothing", { cape: v }),
+            'Why does the hero wear it? e.g. "Vector\'s cloak contains the star maps of every mathematical galaxy."',
+          )}
+          {equipmentRow(
+            "hat",
+            "🎩",
+            "Hat",
+            fields.clothing.hat,
+            (v) => patchSection("clothing", { hat: v }),
+            "What does it mean to them, not just what it looks like?",
+          )}
+          {equipmentRow("footwear", "👢", "Footwear", fields.clothing.footwear, (v) =>
+            patchSection("clothing", { footwear: v }),
+          )}
+          {equipmentTagRow("accessories", "💍", "Accessories", fields.clothing.accessories, (v) =>
+            patchSection("clothing", { accessories: v }),
+          )}
+          {equipmentTagRow("symbols", "🔣", "Symbols", fields.clothing.symbols, (v) =>
+            patchSection("clothing", { symbols: v }),
+          )}
+        </div>
+
+        <div className="wardrobe-section">
+          <p className="wardrobe-section-heading">🎨 Colors</p>
+          <FormField label="Primary Colors">
+            {locked("clothing", "primary_colors") ? (
+              lockedRow("Primary Colors", fields.clothing.primary_colors.filter(Boolean).join(", "))
+            ) : (
+              <ColorSwatchPicker
+                palette={WARDROBE_COLOR_PALETTE}
+                values={fields.clothing.primary_colors}
+                onChange={(v) => patchSection("clothing", { primary_colors: v })}
+              />
+            )}
+          </FormField>
+          <FormField label="Secondary Colors">
+            {locked("clothing", "secondary_colors") ? (
+              lockedRow("Secondary Colors", fields.clothing.secondary_colors.filter(Boolean).join(", "))
+            ) : (
+              <ColorSwatchPicker
+                palette={WARDROBE_COLOR_PALETTE}
+                values={fields.clothing.secondary_colors}
+                onChange={(v) => patchSection("clothing", { secondary_colors: v })}
+              />
+            )}
+          </FormField>
+        </div>
+
+        <Card
+          title="⭐ Signature Mathematical Artifact"
+          description="Almost as important as the character -- the object that makes this hero instantly recognizable."
+          emphasis="featured"
+        >
+          <div className="wardrobe-artifact-library">
+            {ARTIFACT_LIBRARY.map((artifact) => (
+              <button
+                key={artifact.key}
+                type="button"
+                className="wardrobe-artifact-chip"
+                onClick={() =>
+                  patchSection("clothing", {
+                    mathematical_artifact: fields.clothing.mathematical_artifact.trim()
+                      ? fields.clothing.mathematical_artifact
+                      : artifact.starter,
+                  })
+                }
+              >
+                <span aria-hidden="true">{artifact.icon}</span> {artifact.label}
+              </button>
+            ))}
+          </div>
+          {locked("clothing", "mathematical_artifact") ? (
+            lockedRow("Mathematical Artifact", fields.clothing.mathematical_artifact)
+          ) : (
+            <FormField label="Name it. What does it look like? What power does it hold? Where did it come from?">
+              <TextArea
+                value={fields.clothing.mathematical_artifact}
+                onChange={(event) => patchSection("clothing", { mathematical_artifact: event.target.value })}
+                rows={5}
+              />
+            </FormField>
+          )}
+        </Card>
+
+        <div className="wardrobe-advanced">
+          <button
+            type="button"
+            className="wardrobe-advanced-toggle"
+            onClick={() => setAdvancedOpen((open) => !open)}
+          >
+            {advancedOpen ? "▲ Hide Advanced Details" : "▼ Show More (Jewelry, Weapons)"}
+          </button>
+          {advancedOpen && (
+            <>
+              {tagField("clothing", "jewelry", "Jewelry", fields.clothing.jewelry, (v) =>
+                patchSection("clothing", { jewelry: v }),
+              )}
+              {tagField("clothing", "weapons", "Weapons", fields.clothing.weapons, (v) =>
+                patchSection("clothing", { weapons: v }),
+              )}
+            </>
+          )}
+        </div>
       </div>
-      {textField(
-        "clothing",
-        "mathematical_artifact",
-        "Mathematical Artifact",
-        fields.clothing.mathematical_artifact,
-        (v) => patchSection("clothing", { mathematical_artifact: v }),
-        { multiline: true },
-      )}
-      {tagField(
-        "clothing",
-        "primary_colors",
-        "Primary Colors",
-        fields.clothing.primary_colors,
-        (v) => patchSection("clothing", { primary_colors: v }),
-        true,
-      )}
-      {tagField(
-        "clothing",
-        "secondary_colors",
-        "Secondary Colors",
-        fields.clothing.secondary_colors,
-        (v) => patchSection("clothing", { secondary_colors: v }),
-        true,
-      )}
-      {tagField("clothing", "accessories", "Accessories", fields.clothing.accessories, (v) =>
-        patchSection("clothing", { accessories: v }),
-      )}
-      {tagField("clothing", "symbols", "Symbols", fields.clothing.symbols, (v) =>
-        patchSection("clothing", { symbols: v }),
-      )}
-      {tagField("clothing", "jewelry", "Jewelry", fields.clothing.jewelry, (v) =>
-        patchSection("clothing", { jewelry: v }),
-      )}
-      {tagField("clothing", "weapons", "Weapons", fields.clothing.weapons, (v) =>
-        patchSection("clothing", { weapons: v }),
-      )}
-    </>
+
+      <div className="wardrobe-editor-preview">
+        <WardrobePreview
+          archetype={fields.clothing.signature_outfit}
+          primaryColors={fields.clothing.primary_colors}
+          secondaryColors={fields.clothing.secondary_colors}
+          cape={fields.clothing.cape}
+          hat={fields.clothing.hat}
+          footwear={fields.clothing.footwear}
+          accessories={fields.clothing.accessories}
+          mathematicalArtifact={fields.clothing.mathematical_artifact}
+          accentColor={characterAccent}
+        />
+      </div>
+    </div>
   );
 
   const personalityEditor = (
@@ -876,7 +1114,7 @@ export default function CharacterDnaPanel({
               summarizeBiological(fields),
               biologicalEditor,
             )}
-            {summaryCard("clothing", "Clothing Identity", "", summarizeClothing(fields), clothingEditor)}
+            {summaryCard("clothing", "Hero Wardrobe", "", summarizeClothing(fields), clothingEditor)}
             {summaryCard("personality", "Personality DNA", "", summarizePersonality(fields), personalityEditor)}
           </div>
         )}
@@ -1102,7 +1340,7 @@ export default function CharacterDnaPanel({
             summarizeBiological(fields),
             biologicalEditor,
           )}
-          {summaryCard("clothing", "Clothing Identity", "Signature outfit, colors, and props.", summarizeClothing(fields), clothingEditor)}
+          {summaryCard("clothing", "Hero Wardrobe", "Outfit, equipment, and signature artifact.", summarizeClothing(fields), clothingEditor)}
           {summaryCard(
             "personality",
             "Personality DNA",

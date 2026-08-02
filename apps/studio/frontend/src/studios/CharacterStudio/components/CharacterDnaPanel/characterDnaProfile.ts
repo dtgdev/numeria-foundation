@@ -95,6 +95,105 @@ export const FALLBACK_VOCABULARY: CharacterDnaVocabulary = {
   humor_level: ["None", "Dry", "Playful", "Witty", "Boisterous", "Chaotic"],
 };
 
+//: v3.6.0 -- "Hero Wardrobe". One emoji glyph per `clothing_archetype`
+//: option, used by both `WardrobeArchetypePicker` (the radio list)
+//: and `WardrobePreview` (the chest emblem) -- a single source so the
+//: two never drift. Deliberately emoji, not the curated SVG `Icon`
+//: set: `Icon.tsx`'s own doc comment already scopes that system to
+//: navigation/action glyphs and defers "decorative, per-entity"
+//: icons (its own example: "entity-type icons in Universe Explorer")
+//: to plain emoji -- this is that same deliberately-deferred category.
+const WARDROBE_ARCHETYPE_ICONS: Record<string, string> = {
+  Traditional: "👘",
+  Explorer: "🧭",
+  Royal: "👑",
+  Scientist: "🔬",
+  Captain: "⚓",
+  Detective: "🔍",
+  Scholar: "📚",
+  Guide: "🧑‍🏫",
+  Warrior: "🗡️",
+  Inventor: "🛠️",
+};
+
+export function archetypeIcon(archetype: string): string {
+  return WARDROBE_ARCHETYPE_ICONS[archetype] ?? "👕";
+}
+
+export interface ArtifactArchetype {
+  key: string;
+  label: string;
+  icon: string;
+  /** Seeded into `clothing.mathematical_artifact` when that field is
+   * still empty and the author picks this archetype from the
+   * Artifact Library -- never overwrites existing text (same
+   * "author becomes an editor, not a typist" rule as
+   * `suggestCharacterDnaFields()`). */
+  starter: string;
+}
+
+//: v3.6.0. "Don't make users invent every artifact from scratch" --
+//: twelve archetypes to start from, the exact set the PRD listed.
+//: Each starter line is deliberately short prose, not a template with
+//: blanks: the artifact field stays one free-text story field (see
+//: `docs/architecture/CHARACTER_DNA.md`'s v3.6.0 "Declined, with
+//: reasons" for why this release didn't split it into Name/
+//: Description/Power/History sub-fields), and a real sentence is a
+//: better starting point to edit than a fill-in-the-blank skeleton.
+export const ARTIFACT_LIBRARY: ArtifactArchetype[] = [
+  { key: "compass", label: "Compass", icon: "🧭", starter: "A compass that always points toward the next unsolved problem." },
+  { key: "staff", label: "Staff", icon: "🪄", starter: "A staff carved with the notation of every rule it has ever proven." },
+  { key: "crystal", label: "Crystal", icon: "💎", starter: "A crystal that holds one perfect proof, visible only from the right angle." },
+  { key: "book", label: "Book", icon: "📖", starter: "A book whose pages rewrite themselves as new theorems are discovered." },
+  { key: "shield", label: "Shield", icon: "🛡️", starter: "A shield engraved with the identities that never fail." },
+  { key: "scroll", label: "Scroll", icon: "📜", starter: "A scroll that unrolls exactly as far as the proof requires -- never more." },
+  { key: "lantern", label: "Lantern", icon: "🏮", starter: "A lantern that burns brighter the closer the truth is." },
+  { key: "telescope", label: "Telescope", icon: "🔭", starter: "A telescope that brings distant, abstract ideas into sudden focus." },
+  { key: "crown", label: "Crown", icon: "👑", starter: "A crown set with one stone for every domain brought under order." },
+  { key: "orb", label: "Orb", icon: "🔮", starter: "An orb that shows not the future, but the next correct step." },
+  { key: "key", label: "Key", icon: "🔑", starter: "A key that opens exactly one lock: the question no one else could answer." },
+  { key: "sword", label: "Sword", icon: "⚔️", starter: "A blade that cuts straight to the heart of a tangled problem." },
+];
+
+//: Best-effort keyword match against whatever the author actually
+//: typed, so `WardrobePreview` can show a glyph that matches the
+//: artifact's own text even for pre-v3.6.0 records that were never
+//: seeded from the library above. Falls back to a generic sparkle --
+//: never a wrong-but-specific guess -- when nothing matches.
+export function artifactIconFor(text: string): string {
+  const haystack = text.toLowerCase();
+  const hit = ARTIFACT_LIBRARY.find(
+    (artifact) => haystack.includes(artifact.key) || haystack.includes(artifact.label.toLowerCase()),
+  );
+  return hit ? hit.icon : "✨";
+}
+
+export interface WardrobeColorOption {
+  label: string;
+  hex: string;
+}
+
+//: v3.6.0. Every `label` is a real CSS color keyword (case-
+//: insensitive, resolved natively by the browser) so a swatch click
+//: still writes exactly the plain string `primary_colors`/
+//: `secondary_colors` always stored -- the same trick `TagChipList`'s
+//: pre-existing `colorSwatch` dot already relied on for typed colors,
+//: just offered as a click instead of a typed word.
+export const WARDROBE_COLOR_PALETTE: WardrobeColorOption[] = [
+  { label: "White", hex: "#f5f5f5" },
+  { label: "Black", hex: "#1a1a1a" },
+  { label: "Silver", hex: "#c0c0c0" },
+  { label: "Gold", hex: "#d4af37" },
+  { label: "Crimson", hex: "#dc143c" },
+  { label: "RoyalBlue", hex: "#4169e1" },
+  { label: "ForestGreen", hex: "#228b22" },
+  { label: "Purple", hex: "#7b2fbf" },
+  { label: "Orange", hex: "#e8792b" },
+  { label: "Teal", hex: "#1a9c8a" },
+  { label: "Coral", hex: "#ff6f61" },
+  { label: "Navy", hex: "#1f3a5f" },
+];
+
 function joined(values: string[], max = 3): string {
   const nonEmpty = values.map((v) => v.trim()).filter(Boolean);
   if (nonEmpty.length === 0) return "";

@@ -554,3 +554,43 @@ is blocked" always in agreement -- exactly the case that was broken.
 **Modified:**
 - `apps/studio/backend/app/services/character_dna_service.py` -- `_find_studio_dna_id()` + `get_dna_for_character()` fix
 - `docs/architecture/CHARACTER_DNA.md` -- this section
+
+## v3.6.0 -- "Hero Wardrobe"
+
+Real feedback on v2.8.0's Clothing Identity editor: "you've reached the point where the UI should feel like you're designing a Pixar character, not completing a form." Eight concrete asks -- an outfit picker that feels like dressing a hero, a featured Artifact card, color swatches instead of typed text, consolidated Equipment, a live preview, an Artifact Library, "why does the hero wear it" story prompts, and progressive disclosure for rarely-used fields -- plus a rename from "Clothing Identity" to "Hero Wardrobe." Entirely frontend: no `numeria_forge.character_dna` schema change, no backend endpoint change, `resolve_character_dna()`'s contract untouched. Every field still writes to the exact same `clothing.*` Canon block v2.7.0 defined.
+
+### What changed
+
+1. **Signature Outfit is a vertical archetype picker, not a chip row.** New `WardrobeArchetypePicker` -- same single-select-plus-"Custom…"-fallback contract as `ChipPicker`, radio-bulleted with an emoji per archetype (`archetypeIcon()` in `characterDnaProfile.ts`).
+2. **Cape / Hat / Footwear / Accessories / Symbols consolidated into one "🎒 Equipment" section**, each row collapsed to a `+ Add` button until the author opts in (or the field already has a value, in which case it shows inline with an `Edit` action). New `equipmentRow()`/`equipmentTagRow()` helpers in `CharacterDnaPanel.tsx`, backed by an `expandedEquipment: Set<string>` piece of state.
+3. **Colors are click-to-toggle swatches.** New generic `ColorSwatchPicker` (`components/ui`), fed a curated 12-color palette (`WARDROBE_COLOR_PALETTE`) of real CSS color keywords -- a swatch click still writes exactly the same plain string `primary_colors`/`secondary_colors` always stored, the same trick `TagChipList`'s `colorSwatch` dot already relied on for typed values.
+4. **Mathematical Artifact is a featured `Card` (`emphasis="featured"`)** with a 12-archetype "Artifact Library" (`ARTIFACT_LIBRARY` -- Compass, Staff, Crystal, Book, Shield, Scroll, Lantern, Telescope, Crown, Orb, Key, Sword) above the text field; clicking one seeds a real starter sentence into the field only if it's still empty.
+5. **Live Character Preview.** New `WardrobePreview` -- a deterministic inline-SVG silhouette reading the same in-progress `fields.clothing` React state the form writes to, repainting on every keystroke: body/cape color from the chosen swatches, a chest emblem from the archetype icon, a hat shape when Hat is filled in, the artifact's glyph near the hand, a sparkle per accessory. No save, no network round trip -- "even if it starts as layered placeholder artwork" is exactly what this is.
+6. **Advanced Details.** Jewelry and Weapons move behind a `▼ Show More` toggle (`advancedOpen` state) -- unchanged fields, just deferred.
+7. **Renamed "Clothing Identity" -> "Hero Wardrobe"** everywhere a learner-facing label appears (wizard step subtitle, both summary-card titles); the internal `SectionKey` value (`"clothing"`) and the Canon block key (`clothing:`) are untouched.
+
+### Declined, with reasons
+
+- **Splitting the Mathematical Artifact into Name / Description / Power / History sub-fields.** The PRD's mock showed four labeled sections; `clothing.mathematical_artifact` has been one free-text string since v2.7.0, read as one clause by `artwork/prompt.py`'s `_dna_clause()`. Splitting it into four Canon sub-fields is a real schema change (`resolve_character_dna()`'s dataclass, the pydantic governed-fields model, the prompt builder) for a release whose other seven items are honestly frontend-only. Shipped instead: one prose field, prompted by the same four questions ("Name it. What does it look like? What power does it hold? Where did it come from?") as the field's own label -- the author writes one paragraph instead of four boxes, and the backend needs zero changes.
+- **A new "why does the hero wear it" Canon field.** Same reasoning: `equipmentRow()`'s `storyHint` parameter surfaces the question as the field's own description/placeholder text on Cape and Hat (with the PRD's own Vector example verbatim) rather than adding a second `cape_story`/`hat_story` field pair to the schema -- the prompt does the narrative work `TextInput`'s single string already supports.
+- **A dynamically-posing character** ("Switch to Guide -> the pose changes slightly") is out of scope for this pass: `WardrobePreview`'s silhouette is one fixed pose with color/shape/glyph layers, not a per-archetype pose library. The chest-emblem glyph already reads the archetype at a glance; a real posed illustration is future-Artwork-pipeline territory (`ArtworkTakeStudioPanel`'s real generation), not a same-render-frame SVG sketch.
+
+### Files
+
+**New:**
+- `apps/studio/frontend/src/components/ui/ColorSwatchPicker/ColorSwatchPicker.{tsx,css}`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/WardrobeArchetypePicker.{tsx,css}`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/WardrobePreview.{tsx,css}`
+
+**Modified:**
+- `apps/studio/frontend/src/components/ui/index.ts` -- export `ColorSwatchPicker`
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/CharacterDnaPanel.tsx` -- redesigned `clothingEditor`, `equipmentRow`/`equipmentTagRow` helpers, `expandedEquipment`/`advancedOpen` state, `characterAccent` prop, renamed summary-card titles
+- `apps/studio/frontend/src/studios/CharacterStudio/components/CharacterDnaPanel/characterDnaProfile.ts` -- `archetypeIcon()`, `ARTIFACT_LIBRARY`/`artifactIconFor()`, `WARDROBE_COLOR_PALETTE`
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx` -- passes `characterAccent={getEntityAccent(selectedCharacter)}` into `CharacterDnaPanel`
+- `docs/architecture/CHARACTER_DNA.md` -- this section
+
+### Verification
+
+- `tsc -b --force` in `apps/studio/frontend` -- clean, exit code 0.
+- Brace-balance check on all four touched/new CSS files -- equal open/close counts.
+- `git status`/`git diff --stat` scoped to exactly the 5 modified + 3 new files listed above (plus this doc).
