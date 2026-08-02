@@ -53,6 +53,11 @@ export interface ConstellationSummary {
   display_name: string;
   status: string;
   version: string;
+  //: v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". The
+  //: Constellation's own point in the sky, so the in-Cosmos search
+  //: box can travel Universe -> Galaxy -> Constellation -> Hero.
+  camera_anchor_x: number;
+  camera_anchor_y: number;
 }
 
 //: Read-only. Every registered Constellation Canon record, regardless

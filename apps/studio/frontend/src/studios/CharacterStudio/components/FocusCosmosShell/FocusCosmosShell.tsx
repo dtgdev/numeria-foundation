@@ -13,6 +13,7 @@ import {
 } from "../../characterProfile";
 import { GALAXY_LABELS, GALAXY_TITLES, type UniverseGalaxyKey } from "../../universeProfile";
 import { CosmosAmbientEngine } from "../../cosmosAudio";
+import { listConstellations, type ConstellationSummary } from "../../../../api/constellations";
 import CharacterUniverse from "../CharacterUniverse/CharacterUniverse";
 import UniverseHeroInspector from "../UniverseHeroInspector/UniverseHeroInspector";
 
@@ -88,12 +89,45 @@ export default function FocusCosmosShell({
   const [cosmosSelectedId, setCosmosSelectedId] = useState<string | null>(null);
   const [constellationMode, setConstellationMode] = useState<"quiet" | "nearby" | "map">("map");
   const [focusedGalaxy, setFocusedGalaxy] = useState<UniverseGalaxyKey | null>(null);
+  // v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". The search
+  // topology's Constellation stop -- set alongside `focusedGalaxy`
+  // whenever the search box matches a Constellation's own name (see
+  // `constellationMatch` below), cleared by Reset Camera exactly the
+  // same way `focusedGalaxy` already is.
+  const [focusedConstellationAnchor, setFocusedConstellationAnchor] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
   const [labelsVisible, setLabelsVisible] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [resetViewSignal, setResetViewSignal] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [voiceCaption, setVoiceCaption] = useState<{ name: string; text: string } | null>(null);
+
+  // v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". Fetched once
+  // on mount -- every registered Constellation record regardless of
+  // status, the same progressive-enhancement contract
+  // CharacterUniverse's own `listGalaxies()`/`listConstellations()`
+  // effects already use: a missing/failed fetch just means the search
+  // box's Constellation stop never matches anything, not a hard
+  // dependency for the Cosmos to render.
+  const [constellations, setConstellations] = useState<ConstellationSummary[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    listConstellations()
+      .then((summaries) => {
+        if (!cancelled) {
+          setConstellations(summaries);
+        }
+      })
+      .catch(() => {
+        // Progressive enhancement -- see comment above.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // v2.3.0 -- "Reveal Constellation": which hero's connected subgraph
   // is currently traced, if any. Owned here (not inside
@@ -385,12 +419,41 @@ export default function FocusCosmosShell({
     return match ? match[0] : null;
   }, [searchQuery]);
 
+  // v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". Search
+  // topology's Constellation stop: Universe -> Galaxy -> Constellation
+  // -> Hero. A free-text match against a Constellation's own
+  // `display_name`/`name` travels the camera to that Constellation's
+  // `camera_anchor` (a tighter zoom than a bare galaxy match) and also
+  // implies its parent galaxy, mirroring `galaxyMatch`'s own
+  // min-length guard. Takes precedence over a plain `galaxyMatch`
+  // when both match, since it's the more specific destination.
+  const constellationMatch = useMemo<ConstellationSummary | null>(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (query.length < 2) {
+      return null;
+    }
+    return (
+      constellations.find(
+        (constellation) =>
+          constellation.display_name.toLowerCase().includes(query) ||
+          constellation.name.toLowerCase().includes(query),
+      ) ?? null
+    );
+  }, [constellations, searchQuery]);
+
   useEffect(() => {
-    if (galaxyMatch) {
+    if (constellationMatch) {
+      setFocusedGalaxy(constellationMatch.galaxy as UniverseGalaxyKey);
+      setFocusedConstellationAnchor({
+        x: constellationMatch.camera_anchor_x,
+        y: constellationMatch.camera_anchor_y,
+      });
+    } else if (galaxyMatch) {
       setFocusedGalaxy(galaxyMatch);
+      setFocusedConstellationAnchor(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [galaxyMatch]);
+  }, [constellationMatch, galaxyMatch]);
 
   const filtersActive = searchQuery.trim().length > 0;
 
@@ -429,6 +492,7 @@ export default function FocusCosmosShell({
           variant="cosmos"
           constellationMode={constellationMode}
           focusedGalaxy={focusedGalaxy}
+          focusedConstellationPoint={focusedConstellationAnchor}
           onGalaxyClick={handleGalaxyClick}
           showLabels={labelsVisible}
           resetViewSignal={resetViewSignal}
@@ -537,6 +601,13 @@ export default function FocusCosmosShell({
               // camera to the default, centered, full-cosmos framing.
               setCosmosSelectedId(null);
               setFocusedGalaxy(null);
+              // v3.3.0 -- "Task 4: Cosmos Expansion and Navigation".
+              // Clears the Constellation-level search destination the
+              // same way `focusedGalaxy` itself is cleared, so Reset
+              // Camera always returns to the true full-cosmos frame
+              // computed by `computeCosmosFit()`, never a stale
+              // Constellation anchor.
+              setFocusedConstellationAnchor(null);
               setTraceTargetId(null);
               setResetViewSignal((current) => current + 1);
             }}

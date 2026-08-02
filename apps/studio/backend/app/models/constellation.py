@@ -20,6 +20,12 @@ class ConstellationSummaryModel(BaseModel):
     display_name: str
     status: str
     version: str
+    #: v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". Lets the
+    #: Studio's in-Cosmos search travel straight to a matched
+    #: Constellation's own point in the sky (Universe -> Galaxy ->
+    #: Constellation -> Hero) without a second detail-endpoint call.
+    camera_anchor_x: float
+    camera_anchor_y: float
 
 
 class ConstellationDetailModel(BaseModel):

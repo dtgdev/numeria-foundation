@@ -75,6 +75,13 @@ const VIEW_CENTER = { x: VIEW_WIDTH / 2, y: VIEW_HEIGHT / 2 };
 const DEFAULT_ZOOM = 1;
 const FOCUS_ZOOM = 1.55;
 const GALAXY_FOCUS_ZOOM = 1.35;
+// v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". The search
+// topology's middle stop -- "Universe -> Galaxy -> Constellation ->
+// Hero" -- gets its own zoom tier between a bare galaxy-travel
+// (GALAXY_FOCUS_ZOOM) and a single-star focus (FOCUS_ZOOM), so
+// landing on a matched Constellation's own `camera_anchor` visibly
+// reads as "closer than the whole galaxy, not yet a single hero."
+const CONSTELLATION_FOCUS_ZOOM = 1.45;
 // v2.5.0 -- Task 3 "Celestial Composition": the cosmos-only selected-
 // hero inspector (FocusCosmosShell's .focus-cosmos-inspector) is
 // docked to the right edge of the viewport -- centering the camera
@@ -109,6 +116,94 @@ const HOVER_DRIFT_MAX_PX = 24;
 // + hero stars) as the camera moves, so galaxy travel and hover drift
 // both read as depth rather than a single flat plane sliding.
 const MIDGROUND_PARALLAX_FACTOR = 0.55;
+
+// v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". "Reset Camera
+// should frame every galaxy, maintain consistent margins, avoid
+// clipping labels, preserve readability" -- and "camera framing
+// adapts automatically" as the universe grows. Before this release
+// the unfocused default camera was just the identity view (zoom 1,
+// centered on the fixed VIEW_CENTER) -- coincidentally close to
+// correct at exactly 12 galaxies + Uncharted, but a hardcoded
+// coincidence, not a computed fit: nothing recalculates it if a
+// future galaxy lands further out, and nothing accounts for the
+// vertical room a title/subtitle/exploration-detail label stack
+// needs above a top-row galaxy versus a nebula's own radius below
+// it. `computeCosmosFit()` replaces that hardcoded fallback with a
+// real fit-bounds computation over the galaxies actually being
+// rendered (`activeGalaxies()`'s own output, not every possible key)
+// -- the same "fit a bounding box into the viewBox, clamp the zoom"
+// shape `traceBounds`'s own MIN/MAX_TRACE_ZOOM clamp already
+// established for Reveal Constellation, applied here to "the whole
+// sky" instead of one traced subgraph.
+//
+// GALAXY_LABEL_CLEARANCE_TOP: the tallest a galaxy's own label stack
+// ever gets above its centroid -- the largest tier offset
+// (`isSelectedGalaxy` -> 208px, see the label-rendering block below)
+// plus room for the subtitle/unexplored-detail/constellation-count
+// lines beneath the title, so a top-row galaxy's own title is never
+// clipped by the fitted frame's top edge.
+const GALAXY_LABEL_CLEARANCE_TOP = 260;
+// GALAXY_NEBULA_MAX_RADIUS: the largest a nebula cloud ever renders
+// (`Math.min(260, 130 + starCount * 14)` in the nebula-rendering
+// block below) -- used as the fit-bounds margin on every other edge,
+// so a dense galaxy's own atmosphere is never clipped either.
+const GALAXY_NEBULA_MAX_RADIUS = 260;
+// COSMOS_FIT_MARGIN: extra breathing room on every edge beyond the
+// label/nebula clearance above -- "maintain consistent margins," a
+// fixed value so every Reset Camera frame reads the same regardless
+// of how many galaxies are currently active.
+const COSMOS_FIT_MARGIN = 90;
+// The fit's own zoom is clamped the same way `traceBounds`'s is:
+// never zoomed in past the classic single-screen "whole sky" view
+// (1.0, matching the old hardcoded DEFAULT_ZOOM this replaces) even
+// if today's active galaxy set happens to be small, and never zoomed
+// out past a readability floor even if a future release's galaxy
+// count grows far beyond today's 12 -- "expanded universe remains
+// readable" / "preserve readability."
+const MIN_COSMOS_FIT_ZOOM = 0.55;
+const MAX_COSMOS_FIT_ZOOM = 1;
+
+/** Fit-bounds camera framing for "every galaxy currently on the map"
+ * -- `Reset Camera`'s real destination once no star/galaxy/trace is
+ * driving the camera. Pure function of the active galaxy list (via
+ * `GALAXY_CENTROIDS`, which is itself static layout data), so it's
+ * cheap to recompute in a `useMemo` keyed only on that list, and it
+ * automatically reframes itself the moment a future release adds a
+ * galaxy further from today's grid -- no per-release VIEW_WIDTH/
+ * VIEW_HEIGHT hand-tuning required for Reset Camera to keep working. */
+function computeCosmosFit(galaxyKeys: UniverseGalaxyKey[]): { center: { x: number; y: number }; zoom: number } {
+  if (galaxyKeys.length === 0) {
+    return { center: VIEW_CENTER, zoom: DEFAULT_ZOOM };
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const key of galaxyKeys) {
+    const centroid = GALAXY_CENTROIDS[key];
+    minX = Math.min(minX, centroid.x);
+    maxX = Math.max(maxX, centroid.x);
+    minY = Math.min(minY, centroid.y);
+    maxY = Math.max(maxY, centroid.y);
+  }
+
+  minX -= GALAXY_NEBULA_MAX_RADIUS + COSMOS_FIT_MARGIN;
+  maxX += GALAXY_NEBULA_MAX_RADIUS + COSMOS_FIT_MARGIN;
+  minY -= GALAXY_LABEL_CLEARANCE_TOP + COSMOS_FIT_MARGIN;
+  maxY += GALAXY_NEBULA_MAX_RADIUS + COSMOS_FIT_MARGIN;
+
+  const width = maxX - minX;
+  const height = maxY - minY;
+  const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  const zoom = Math.min(
+    Math.max(Math.min(VIEW_WIDTH / width, VIEW_HEIGHT / height), MIN_COSMOS_FIT_ZOOM),
+    MAX_COSMOS_FIT_ZOOM,
+  );
+
+  return { center, zoom };
+}
 
 /** A small, fixed set of decorative background stars -- purely
  * ambient, `aria-hidden`, never interactive -- generated once with the
@@ -662,6 +757,13 @@ export interface CharacterUniverseProps {
    * camera centers on it -- "galaxy travel" (PRD section 13). */
   focusedGalaxy?: UniverseGalaxyKey | null;
   onGalaxyClick?: (galaxy: UniverseGalaxyKey) => void;
+  /** v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". Cosmos-only.
+   * When the in-Cosmos search matches a Constellation, its own
+   * `camera_anchor` (not the parent galaxy's centroid) becomes the
+   * travel destination -- "Universe -> Galaxy -> Constellation ->
+   * Hero." Owned by the parent shell; `null`/unset falls back to
+   * `focusedGalaxy`'s own centroid exactly as before this release. */
+  focusedConstellationPoint?: { x: number; y: number } | null;
   /** cosmos-only. The "Galaxy labels" glass toggle. */
   showLabels?: boolean;
   /** cosmos-only. Bumping this integer recenters/resets the manual
@@ -712,6 +814,7 @@ export default function CharacterUniverse({
   variant = "docked",
   constellationMode = "nearby",
   focusedGalaxy = null,
+  focusedConstellationPoint = null,
   onGalaxyClick,
   showLabels = true,
   resetViewSignal = 0,
@@ -842,6 +945,10 @@ export default function CharacterUniverse({
   );
 
   const galaxies = useMemo(() => activeGalaxies(stars), [stars]);
+  // v3.3.0 -- "Task 4: Cosmos Expansion and Navigation" -- see
+  // `computeCosmosFit()`'s own doc comment above. Recomputed only
+  // when the active galaxy set itself changes, not on every render.
+  const cosmosFit = useMemo(() => computeCosmosFit(galaxies), [galaxies]);
 
   const starsById = useMemo(() => {
     const map = new Map<string, UniverseStar>();
@@ -1003,7 +1110,9 @@ export default function CharacterUniverse({
   // camera centers on the galaxy" behavior onto the exact same camera
   // machinery the docked view already uses for stars.
   const galaxyFocusPoint =
-    isCosmos && focusedGalaxy && !clickFocusStar ? GALAXY_CENTROIDS[focusedGalaxy] : null;
+    isCosmos && focusedGalaxy && !clickFocusStar
+      ? (focusedConstellationPoint ?? GALAXY_CENTROIDS[focusedGalaxy])
+      : null;
 
   // v2.3.0 -- "Reveal Constellation": "the camera slowly zooms out to
   // reveal the entire theorem." A live trace outranks every other
@@ -1036,7 +1145,9 @@ export default function CharacterUniverse({
       ? isSelectionFocus
         ? { x: focusStar.position.x + SELECTED_HERO_OFFSET_X, y: focusStar.position.y }
         : focusStar.position
-      : VIEW_CENTER);
+      : isCosmos
+        ? cosmosFit.center
+        : VIEW_CENTER);
 
   // v2.3.0 -- hover camera drift: "maybe only 20 pixels... enough
   // that your brain feels 'I'm looking at this.'" Only active when
@@ -1074,10 +1185,12 @@ export default function CharacterUniverse({
         MAX_TRACE_ZOOM,
       )
     : galaxyFocusPoint
-      ? GALAXY_FOCUS_ZOOM
+      ? (focusedConstellationPoint ? CONSTELLATION_FOCUS_ZOOM : GALAXY_FOCUS_ZOOM)
       : focusStar
         ? FOCUS_ZOOM
-        : DEFAULT_ZOOM;
+        : isCosmos
+          ? cosmosFit.zoom
+          : DEFAULT_ZOOM;
   const zoom = baseZoom * (isCosmos ? manualZoom : 1);
 
   // Camera transform as an SVG `transform` *attribute* (not a CSS

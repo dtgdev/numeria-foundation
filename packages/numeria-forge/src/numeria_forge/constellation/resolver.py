@@ -69,6 +69,15 @@ class ConstellationSummary:
     display_name: str
     status: str
     version: str
+    #: v3.3.0 -- "Task 4: Cosmos Expansion and Navigation". Carried
+    #: straight through from the entity's own `camera_anchor` (0.0/0.0
+    #: fallback for a record that hasn't set one yet, same convention
+    #: `_camera_anchor()` already uses for `ResolvedConstellation`) so
+    #: the Studio's in-Cosmos search can travel Universe -> Galaxy ->
+    #: Constellation -> Hero without a second round-trip to
+    #: `resolve_constellation()`'s published-only detail lookup.
+    camera_anchor_x: float
+    camera_anchor_y: float
 
 
 def _find_by_slug(canon: Canon, slug: str) -> tuple[CanonEntity, ...]:
@@ -147,6 +156,7 @@ def list_constellation_summaries(
         entity_galaxy = str(entity.data.get("galaxy") or "")
         if galaxy is not None and entity_galaxy != galaxy:
             continue
+        anchor_x, anchor_y = _camera_anchor(entity.data)
         summaries.append(
             ConstellationSummary(
                 constellation_id=entity.id,
@@ -156,6 +166,8 @@ def list_constellation_summaries(
                 display_name=str(entity.data.get("display_name") or ""),
                 status=str(entity.data.get("status") or ""),
                 version=str(entity.data.get("version") or ""),
+                camera_anchor_x=anchor_x,
+                camera_anchor_y=anchor_y,
             )
         )
     return tuple(sorted(summaries, key=lambda summary: summary.slug))

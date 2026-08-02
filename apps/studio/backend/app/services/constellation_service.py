@@ -82,6 +82,8 @@ class ConstellationService:
                 display_name=summary.display_name,
                 status=summary.status,
                 version=summary.version,
+                camera_anchor_x=summary.camera_anchor_x,
+                camera_anchor_y=summary.camera_anchor_y,
             )
             for summary in list_constellation_summaries(canon=canon, galaxy=galaxy)
         ]
