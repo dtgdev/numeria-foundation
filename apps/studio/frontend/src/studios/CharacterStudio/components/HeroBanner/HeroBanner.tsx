@@ -189,12 +189,26 @@ export default function HeroBanner({
     (portraitArtwork && portraitArtwork.imagePath) ||
     readText(character, "portrait_path", "");
 
-  // v3.7.0 -- "Hero Signature Portrait System" (Task 3). The one
-  // Canon field every character already carries that reads as a
-  // "signature symbol" -- the same `symbol` field the Readiness
-  // engine's own "Symbol / Visual Design" dimension already checks.
-  // No new schema needed: this is real data, not an invented prop.
-  const mathematicalSymbol = readText(character, "symbol", "");
+  // v3.7.0 -- "Hero Signature Portrait System" (Task 3), fixed in
+  // v3.7.2. This was originally `readText(character, "symbol", "")`
+  // -- the Readiness engine's own "Symbol / Visual Design" dimension
+  // checks that same field, so it looked like the right one. It is
+  // not: auditing all 19 characters shows Canon's `symbol` field is
+  // always a full prose description of a visual motif ("A magnifying
+  // glass held over a slope -- the instant a line reveals its
+  // steepness." for Detective Derivative), never a short displayable
+  // glyph -- rendering it at badge/placeholder scale produced a wall
+  // of text overlapping the rest of the portrait. `CharacterDna`'s
+  // own `identity.mathematical_symbol` field ("d/dx", "∇", "½", ...)
+  // is the real short glyph; prefer it once DNA has resolved. For a
+  // character with no DNA yet, only fall back to the raw Canon field
+  // if it's actually short (every real glyph value in this Canon is
+  // well under 20 characters) -- a long value means "no glyph to
+  // show yet", not "show the first 20 characters of a sentence".
+  const rawCanonSymbol = readText(character, "symbol", "");
+  const mathematicalSymbol =
+    heroMathematicalSignature?.mathematicalSymbol ||
+    (rawCanonSymbol.length > 0 && rawCanonSymbol.length <= 20 ? rawCanonSymbol : "");
 
   // v0.61.0 -- "Character Voice Canon". `hasAudio` gates real
   // `<audio>` playback; otherwise the control's fallback text is the
@@ -434,19 +448,27 @@ export default function HeroBanner({
                 Canon Portrait
               </span>
             )}
-          </div>
 
-          {/* v3.7.1 -- (Task 6, "Portrait Story Hotspots"). A ring of
-           * real DNA-backed hotspots around the portrait frame --
-           * Artifact / Outfit / Symbol / Title / Background -- each
-           * opening a small Canon card with that field's real text.
-           * `null` (renders nothing) until DNA resolves, the same
-           * "no fabricated placeholder" reasoning every other DNA-
-           * dependent surface here follows. */}
-          <PortraitHotspots
-            characterName={character.name}
-            signature={heroMathematicalSignature}
-          />
+            {/* v3.7.1 -- (Task 6, "Portrait Story Hotspots"), fixed in
+             * v3.7.2. Originally rendered as a sibling of this frame
+             * (one level up, inside `.hero-forge-viewport`) -- its CSS
+             * (`.hero-forge-hotspot-ring { position: absolute; inset:
+             * 0; }`) then sized/centered against the much larger
+             * viewport box instead of this ~140-200px portrait frame,
+             * scattering the hotspot markers instead of ringing the
+             * portrait. Nested here as a real child of the frame, its
+             * `inset: 0` now sizes against the correct box -- a ring
+             * of real DNA-backed hotspots around the portrait frame --
+             * Artifact / Outfit / Symbol / Title / Background -- each
+             * opening a small Canon card with that field's real text.
+             * `null` (renders nothing) until DNA resolves, the same
+             * "no fabricated placeholder" reasoning every other DNA-
+             * dependent surface here follows. */}
+            <PortraitHotspots
+              characterName={character.name}
+              signature={heroMathematicalSignature}
+            />
+          </div>
 
           {/* v1.26.0 -- "Living Canon Ring" moves into the viewport
            * itself (top-right corner of the dark instrument) instead
