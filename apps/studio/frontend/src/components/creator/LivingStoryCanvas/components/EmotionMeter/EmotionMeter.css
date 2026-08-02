@@ -1,0 +1,72 @@
+/**
+ * v4.0.0 -- "Story Co-Pilot" (Task 4). Four thin bars, one distinct
+ * hue each so Wonder/Adventure/Humor/Learning stay visually
+ * distinguishable at a glance -- reusing existing brand/semantic
+ * tokens rather than inventing new colors.
+ */
+
+.emotion-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: #fbf8f0;
+}
+
+.emotion-meter-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.emotion-meter-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.emotion-meter-row {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.emotion-meter-label {
+  font-size: var(--numeria-font-size-xs);
+  color: #4a4638;
+  white-space: nowrap;
+}
+
+.emotion-meter-track {
+  height: 6px;
+  border-radius: var(--numeria-radius-pill);
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.emotion-meter-fill {
+  height: 100%;
+  border-radius: var(--numeria-radius-pill);
+  transition: width 0.5s ease;
+}
+
+.emotion-meter-fill-wonder {
+  background: var(--numeria-discovery-purple);
+}
+
+.emotion-meter-fill-adventure {
+  background: var(--numeria-warning);
+}
+
+.emotion-meter-fill-humor {
+  background: var(--numeria-story-gold);
+}
+
+.emotion-meter-fill-learning {
+  background: var(--numeria-canon-blue);
+}

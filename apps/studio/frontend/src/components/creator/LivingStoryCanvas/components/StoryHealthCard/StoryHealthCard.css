@@ -1,0 +1,70 @@
+/**
+ * v4.0.0 -- "Story Co-Pilot" (Task 5). A quiet paper-toned card, not
+ * a validator's error panel -- "gentle coaching" is the whole point.
+ */
+
+.story-health-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: #fbf8f0;
+}
+
+.story-health-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.story-health-card-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.story-health-card-stars {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-story-gold);
+  letter-spacing: 1px;
+}
+
+.story-health-card-rows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.story-health-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.story-health-card-row dt {
+  color: #6b6650;
+}
+
+.story-health-card-value {
+  margin: 0;
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.story-health-card-value-excellent {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.story-health-card-value-good {
+  color: var(--numeria-info-text, #275a99);
+}
+
+.story-health-card-value-fair {
+  color: var(--numeria-warning-text, #85550d);
+}

@@ -1,0 +1,92 @@
+/**
+ * v4.0.0 -- "Story Co-Pilot". Same quiet, collapsed-by-default chrome
+ * `StoryCompanion.css` (v3.9.2) established -- a plain toggle row,
+ * not a card competing with the manuscript for visual weight. Adds
+ * labelled sub-sections (Story Coach / Reader Age Lens / Ask
+ * directly) since this panel now offers more than one kind of help.
+ */
+
+.story-copilot {
+  border-top: 1px solid var(--numeria-border);
+  padding-top: var(--numeria-space-3);
+}
+
+.story-copilot-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--numeria-space-2) 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+}
+
+.story-copilot-toggle-hint {
+  font-weight: var(--numeria-font-weight-regular);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.story-copilot-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding-top: var(--numeria-space-2);
+}
+
+.story-copilot-description {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.story-copilot-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-copilot-section-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.story-copilot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.story-copilot-chip {
+  padding: 6px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.story-copilot-chip:hover:not(:disabled) {
+  border-color: var(--numeria-discovery-purple);
+  color: var(--numeria-discovery-purple);
+}
+
+.story-copilot-chip-age:hover:not(:disabled) {
+  border-color: var(--numeria-success, #00c896);
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.story-copilot-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

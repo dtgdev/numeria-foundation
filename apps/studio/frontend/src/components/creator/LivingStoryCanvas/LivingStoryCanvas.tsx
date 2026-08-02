@@ -8,6 +8,8 @@ import type {
   SceneDraft,
   SceneValidationResult,
 } from "../../../api/scenes";
+import { getDnaForCharacter } from "../../../api/characterDna";
+import type { CharacterDnaDetail } from "../../../api/characterDna";
 
 import { Badge, Button, StatusMessage, TextArea, TextInput } from "../../ui";
 import { useStudio } from "../../../hooks";
@@ -23,6 +25,7 @@ import type {
 import {
   getCharacterBonds,
   getHeroStories,
+  readHeroMathematicalSignature,
   readText,
 } from "../../../studios/CharacterStudio/characterProfile";
 import {
@@ -30,11 +33,24 @@ import {
   readStorybookCoverMeta,
 } from "../../../studios/StoryStudio/storyProfile";
 
+import type { MarginSuggestion } from "./copilotProfile";
+import {
+  checkCharacterGuardian,
+  checkEducationalCoach,
+  computeEmotionScores,
+  computeReadingGradeLevel,
+  computeStoryCoachNotes,
+  computeStoryHealth,
+} from "./copilotProfile";
+
 import HeroStoryInvitation from "./components/HeroStoryInvitation/HeroStoryInvitation";
 import LivingBookOpening from "./components/LivingBookOpening/LivingBookOpening";
 import LivingChapterPreview from "./components/LivingChapterPreview/LivingChapterPreview";
-import StoryCompanion from "./components/StoryCompanion/StoryCompanion";
 import StoryContinuityPanel from "./components/StoryContinuityPanel/StoryContinuityPanel";
+import StoryCoPilot from "./components/StoryCoPilot/StoryCoPilot";
+import MarginNotes from "./components/MarginNotes/MarginNotes";
+import EmotionMeter from "./components/EmotionMeter/EmotionMeter";
+import StoryHealthCard from "./components/StoryHealthCard/StoryHealthCard";
 
 import "./LivingStoryCanvas.css";
 
@@ -65,6 +81,14 @@ function splitList(value: string): string[] {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+/** v4.0.0 -- "Story Co-Pilot". Escapes regex metacharacters before a
+ * Character Guardian word-swap builds a `\b...\b` pattern from
+ * whatever text the author actually wrote (`suggestion.wordSwap.find`
+ * is a verbatim substring match, not a fixed constant). */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 interface FieldErrors {
@@ -220,6 +244,41 @@ export default function LivingStoryCanvas({
     ? readText(character, "portrait_path", "")
     : "";
 
+  // v4.0.0 -- "Story Co-Pilot" (Character Guardian). Same
+  // `getDnaForCharacter()` call + `cancelled`-guard pattern
+  // `StoryStudio.tsx` already uses for its own hero DNA fetch --
+  // `LivingStoryCanvas` didn't need a hero's `CharacterDna` before
+  // this release (v3.9.2 only ever read Character/Book/VoiceLine
+  // fields), so this is a new fetch, not a reused one.
+  const [heroDna, setHeroDna] = useState<CharacterDnaDetail | null>(null);
+
+  useEffect(() => {
+    if (!character) {
+      setHeroDna(null);
+      return;
+    }
+
+    let cancelled = false;
+    setHeroDna(null);
+
+    getDnaForCharacter(character.id)
+      .then((detail) => {
+        if (!cancelled) setHeroDna(detail);
+      })
+      .catch(() => {
+        if (!cancelled) setHeroDna(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [character?.id]);
+
+  const heroArtifact =
+    readHeroMathematicalSignature(heroDna)?.mathematicalArtifact || "";
+
+  const heroName = character ? readText(character, "name", "This hero") : "";
+
   const [stage, setStage] = useState<CanvasStage>("writing");
   const [draft, setDraft] = useState<SceneDraft>(EMPTY_DRAFT);
   const [participantsText, setParticipantsText] = useState("");
@@ -231,6 +290,8 @@ export default function LivingStoryCanvas({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showFieldErrors, setShowFieldErrors] = useState(false);
+
+  const [suggestions, setSuggestions] = useState<MarginSuggestion[]>([]);
 
   // v3.9.2 -- the successful `publishScene()` result waits here,
   // unreported to the caller, until the Return Journey (Task 8)
@@ -254,6 +315,7 @@ export default function LivingStoryCanvas({
     setPublished(null);
     setError("");
     setShowFieldErrors(false);
+    setSuggestions([]);
     pendingPublishRef.current = null;
 
     // Task 1 ("Hero Story Invitation") only makes sense when a real
@@ -287,23 +349,107 @@ export default function LivingStoryCanvas({
     setError("");
   }
 
-  function applyCompanionDraft(fields: Record<string, unknown>) {
-    setDraft((current) => ({
-      ...current,
-      name: typeof fields.name === "string" ? fields.name : current.name,
-      summary:
-        typeof fields.summary === "string" ? fields.summary : current.summary,
-    }));
-
-    if (Array.isArray(fields.concepts)) {
-      const concepts = fields.concepts.filter(
-        (item): item is string => typeof item === "string",
-      );
-      if (concepts.length > 0) setConceptsText(concepts.join(", "));
+  // v4.0.0 -- "Story Co-Pilot" (Task 1). Passive heuristics
+  // (Character Guardian, Educational Coach, Story Coach's own
+  // observational notes -- all pure functions in `copilotProfile.ts`)
+  // re-scan the manuscript on every change, but only *append* a
+  // suggestion the list doesn't already contain (deduped by source +
+  // note text) -- re-typing past the same telling-phrase twice
+  // shouldn't pile up duplicate margin notes. Nothing here ever
+  // touches `draft.summary` itself.
+  useEffect(() => {
+    if (!draft.summary.trim()) {
+      return;
     }
 
+    const found = [
+      ...checkCharacterGuardian(draft.summary, heroName || "This hero", heroArtifact),
+      ...checkEducationalCoach(draft.summary, heroName || "the hero"),
+      ...computeStoryCoachNotes(draft.summary),
+    ];
+
+    if (found.length === 0) {
+      return;
+    }
+
+    setSuggestions((current) => {
+      const existing = new Set(current.map((s) => `${s.source}:${s.note}`));
+      const toAdd = found.filter((s) => !existing.has(`${s.source}:${s.note}`));
+      return toAdd.length > 0 ? [...current, ...toAdd] : current;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.summary, heroArtifact]);
+
+  const emotionScores = useMemo(
+    () => computeEmotionScores(draft.summary),
+    [draft.summary],
+  );
+
+  const readingGrade = useMemo(
+    () => computeReadingGradeLevel(draft.summary),
+    [draft.summary],
+  );
+
+  const storyHealth = useMemo(
+    () =>
+      computeStoryHealth({
+        summary: draft.summary,
+        participantCount: normalizedDraft.participants.length,
+        validation,
+        guardianFlagCount: suggestions.filter((s) => s.source === "guardian").length,
+        educationalFlagCount: suggestions.filter((s) => s.source === "educational").length,
+        emotionScores,
+        readingGrade,
+      }),
+    [
+      draft.summary,
+      normalizedDraft.participants.length,
+      validation,
+      suggestions,
+      emotionScores,
+      readingGrade,
+    ],
+  );
+
+  function handleSuggest(suggestion: MarginSuggestion) {
+    setSuggestions((current) => [...current, suggestion]);
+  }
+
+  function applySuggestedSummary(id: string, summary: string) {
+    setDraft((current) => ({ ...current, summary }));
+    setSuggestions((current) => current.filter((s) => s.id !== id));
     setValidation(null);
     setPublished(null);
+  }
+
+  function handleApplySuggestion(id: string) {
+    const suggestion = suggestions.find((s) => s.id === id);
+    if (!suggestion) return;
+
+    if (suggestion.proposedSummary) {
+      applySuggestedSummary(id, suggestion.proposedSummary);
+      return;
+    }
+
+    if (suggestion.wordSwap) {
+      const pattern = new RegExp(`\\b${escapeRegExp(suggestion.wordSwap.find)}\\b`, "i");
+      applySuggestedSummary(
+        id,
+        draft.summary.replace(pattern, suggestion.wordSwap.replaceWith),
+      );
+      return;
+    }
+
+    // Passive observation with nothing to apply -- dismiss only.
+    setSuggestions((current) => current.filter((s) => s.id !== id));
+  }
+
+  function handleApplySuggestionEdited(id: string, editedText: string) {
+    applySuggestedSummary(id, editedText);
+  }
+
+  function handleIgnoreSuggestion(id: string) {
+    setSuggestions((current) => current.filter((s) => s.id !== id));
   }
 
   async function handleValidate() {
@@ -388,7 +534,6 @@ export default function LivingStoryCanvas({
     return null;
   }
 
-  const heroName = character ? readText(character, "name", "This hero") : "";
   const heroInitial = heroName.charAt(0) || "?";
   const accent = character ? getEntityAccent(character) : "#5b6bd6";
   const accentStyle = { "--character-accent": accent } as CSSProperties;
@@ -561,7 +706,18 @@ export default function LivingStoryCanvas({
             heroInitial={heroInitial}
           />
 
-          <StoryCompanion
+          <EmotionMeter scores={emotionScores} />
+
+          <StoryHealthCard health={storyHealth} />
+
+          <MarginNotes
+            suggestions={suggestions}
+            onApply={handleApplySuggestion}
+            onApplyEdited={handleApplySuggestionEdited}
+            onIgnore={handleIgnoreSuggestion}
+          />
+
+          <StoryCoPilot
             partial={{
               name: draft.name,
               summary: draft.summary,
@@ -569,7 +725,7 @@ export default function LivingStoryCanvas({
               participants: normalizedDraft.participants,
               concepts: normalizedDraft.concepts,
             }}
-            onApply={applyCompanionDraft}
+            onSuggest={handleSuggest}
           />
 
           {error && (

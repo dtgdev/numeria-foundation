@@ -1,0 +1,81 @@
+/**
+ * v4.0.0 -- "Story Co-Pilot". Each suggestion reads like a
+ * handwritten note clipped to the page margin -- a slightly rotated,
+ * warm card, not a system alert. Deliberately calmer than
+ * `StatusMessage` (no red, no error iconography): the PRD's own
+ * language is "gentle coaching", never a red error.
+ */
+
+.margin-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+  padding-top: var(--numeria-space-3);
+}
+
+.margin-notes-heading {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.margin-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  border: 1px solid var(--numeria-border);
+  border-left: 3px solid var(--numeria-discovery-purple);
+}
+
+.margin-note-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.margin-note-text {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  line-height: var(--numeria-line-height-relaxed);
+  color: var(--numeria-text-secondary);
+}
+
+.margin-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.margin-note-action {
+  padding: 4px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.margin-note-action:hover {
+  border-color: var(--numeria-discovery-purple);
+  color: var(--numeria-discovery-purple);
+}
+
+.margin-note-action-apply {
+  border-color: var(--numeria-success, #2f9e5b);
+  color: var(--numeria-success, #2f9e5b);
+}
+
+.margin-note-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
