@@ -1461,6 +1461,55 @@
     universe-nebula-breathe 12s ease-in-out 1.6s infinite;
 }
 
+/* v2.7.0 -- "Cosmos Exploration Experience" feedback: "Right now,
+ * every galaxy appears equally alive." Three real intensity tiers
+ * layered on top of the shared emerge/breathe animation above (both
+ * still apply to every tier -- these rules only scale opacity and
+ * add an optional slow pulse, they never replace the base
+ * animation). "Explored" (`-active`, real published heroes) is the
+ * unchanged baseline every galaxy has always rendered at -- this
+ * class exists mainly so all three tiers are named symmetrically in
+ * the markup, not because it changes anything visually. */
+.universe-galaxy-nebula-cloud-active {
+  opacity: 0;
+}
+
+/* "Emerging -- contains draft Canon only, softer glow, occasional
+ * pulses." Dimmer than Explored at rest, with a slow, sparse pulse
+ * (12s cycle, most of it flat) so it reads as "something is forming
+ * here" rather than a steady heartbeat. */
+.universe-galaxy-nebula-cloud-emerging {
+  opacity: 0;
+  animation-name: universe-nebula-emerge, universe-nebula-breathe,
+    universe-nebula-emerging-pulse;
+  animation-duration: 1.6s, 12s, 9s;
+  animation-timing-function: ease-out, ease-in-out, ease-in-out;
+  animation-delay: 0s, 1.6s, 1.6s;
+  animation-iteration-count: 1, infinite, infinite;
+  animation-fill-mode: forwards, none, none;
+}
+
+@keyframes universe-nebula-emerging-pulse {
+  0%,
+  82%,
+  100% {
+    filter: brightness(0.7) saturate(0.75);
+  }
+  90% {
+    filter: brightness(1.05) saturate(1);
+  }
+}
+
+/* "Unexplored -- no heroes, faint nebula, mysterious." Stays low and
+ * still -- no pulse of its own, since a pulse would read as activity
+ * this galaxy doesn't have yet. The "Awaiting Discovery" label text
+ * (see `.universe-galaxy-label-subtitle-unexplored` below) is what
+ * carries the "mysterious" invitation; the nebula itself just recedes. */
+.universe-galaxy-nebula-cloud-unexplored {
+  opacity: 0;
+  filter: brightness(0.5) saturate(0.55);
+}
+
 .universe-galaxy-nebula {
   mix-blend-mode: screen;
   pointer-events: none;
@@ -1652,6 +1701,35 @@
   50% {
     transform: translate(3px, -4px);
     opacity: 0.55;
+  }
+}
+
+/* Geometry -- "crystalline polygons, slowly rotating" (v2.7.0
+ * feedback). Three nested regular-polygon outlines, each on its own
+ * slow continuous rotation, alternating direction between layers.
+ * `transform-origin: 0 0` matters here -- the polygon points are
+ * already drawn centered on the galaxy's own local origin (this `<g>`
+ * is translated to the centroid by its parent), so rotating around
+ * `0 0` spins each polygon in place rather than orbiting it. */
+.universe-galaxy-atmosphere-geometry-poly {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-opacity: 0.4;
+  transform-origin: 0 0;
+  animation: universe-geometry-rotate var(--geometry-rotate-duration, 30s) linear infinite;
+}
+
+.universe-galaxy-atmosphere-geometry-poly-reverse {
+  animation-direction: reverse;
+}
+
+@keyframes universe-geometry-rotate {
+  from {
+    transform: rotate(var(--geometry-rotate-offset, 0deg));
+  }
+  to {
+    transform: rotate(calc(var(--geometry-rotate-offset, 0deg) + 360deg));
   }
 }
 
@@ -2181,6 +2259,8 @@
 .character-universe--tab-hidden .universe-star-radiant-halo,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-calculus,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-algebra,
+.character-universe--tab-hidden .universe-galaxy-atmosphere-geometry-poly,
+.character-universe--tab-hidden .universe-galaxy-nebula-cloud-emerging,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-number-theory,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-linear-algebra-vector,
 .character-universe--tab-hidden .universe-galaxy-atmosphere-probability,

@@ -501,6 +501,53 @@ function GalaxyAtmosphereDetail({ galaxy, radius }: { galaxy: UniverseGalaxyKey;
     );
   }
 
+  if (galaxy === "geometry") {
+    // v2.7.0 -- "Cosmos Exploration Experience" feedback: "Geometry:
+    // crystalline polygons slowly rotating." Geometry has carried the
+    // same generic nebula every other undesigned galaxy gets since
+    // v2.1.0 (it has no characters assigned to it yet) -- this is its
+    // first real signature. Three concentric regular-polygon outlines
+    // (hexagon / pentagon / square, geometry's own visual grammar of
+    // shape), each spinning at its own slow rate via CSS, alternating
+    // direction so they read as independent facets rather than one
+    // rigid rotating unit -- distinct from Algebra's twinkling filled
+    // facets above.
+    const polygons: Array<{ sides: number; radiusFactor: number; duration: number; reverse: boolean }> = [
+      { sides: 6, radiusFactor: 0.56, duration: 34, reverse: false },
+      { sides: 5, radiusFactor: 0.38, duration: 26, reverse: true },
+      { sides: 4, radiusFactor: 0.22, duration: 19, reverse: false },
+    ];
+    return (
+      <>
+        {polygons.map((poly, i) => {
+          const r = radius * poly.radiusFactor;
+          const rotateOffset = seededUnit(seed, i * 9 + 2) * 360;
+          const points = Array.from({ length: poly.sides }, (_, p) => {
+            const a = (p / poly.sides) * Math.PI * 2 + seededUnit(seed, i * 13 + 3) * Math.PI * 2;
+            return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+          }).join(" ");
+          return (
+            <polygon
+              key={i}
+              className={[
+                "universe-galaxy-atmosphere",
+                "universe-galaxy-atmosphere-geometry-poly",
+                poly.reverse ? "universe-galaxy-atmosphere-geometry-poly-reverse" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              points={points}
+              style={{
+                ["--geometry-rotate-duration" as string]: `${poly.duration}s`,
+                ["--geometry-rotate-offset" as string]: `${rotateOffset}deg`,
+              }}
+            />
+          );
+        })}
+      </>
+    );
+  }
+
   // v3.0.0 -- "The Great Mathematical Galaxy Expansion": one more
   // visual family per new discipline, same construction style as
   // the five above (deterministic off `seed`/`seededUnit`, never
@@ -1514,6 +1561,30 @@ export default function CharacterUniverse({
               const radius = Math.min(260, 130 + starCount * 14);
               const nebulaDelay = isCosmos ? `${0.7 + index * 0.1}s` : `${index * 0.18}s`;
               const nebulaSeed = hashSeed(galaxy);
+              // v2.7.0 -- "Cosmos Exploration Experience" feedback:
+              // "Right now, every galaxy appears equally alive."
+              // `galaxyExplorationState` (Task 2 -- "Galaxy Canon
+              // System", already fetched above) has only ever driven
+              // the galaxy *label*'s subtitle text (the "Awaiting
+              // Discovery" swap) -- the nebula cloud itself has always
+              // rendered at one flat intensity regardless of state.
+              // This is the first real visual difference: an Explored
+              // (`"active"`, real published heroes) galaxy keeps
+              // today's baseline brightness unchanged; an Emerging
+              // galaxy (draft Canon only) reads dimmer with a slow
+              // pulse -- present, but visibly quieter; an Unexplored
+              // galaxy (no heroes yet) stays faint and still. Defaults
+              // to the unchanged baseline while the fetch is still in
+              // flight or fails (same progressive-enhancement contract
+              // `isUnexplored` below already uses), so a slow/failed
+              // network never dims a galaxy that actually has heroes.
+              const explorationState = galaxyExplorationState[galaxy] ?? "active";
+              const nebulaStateClass =
+                explorationState === "unexplored"
+                  ? "universe-galaxy-nebula-cloud-unexplored"
+                  : explorationState === "emerging"
+                    ? "universe-galaxy-nebula-cloud-emerging"
+                    : "universe-galaxy-nebula-cloud-active";
               // v2.5.0 -- Task 1 "Living Nebula Galaxies": three
               // layered blob outlines (outer haze / mid body / dense
               // core) built from independent salts so they don't all
@@ -1528,7 +1599,7 @@ export default function CharacterUniverse({
               return (
                 <g key={`nebula-group-${galaxy}`} transform={`translate(${centroid.x}, ${centroid.y})`}>
                   <g
-                    className="universe-galaxy-nebula-cloud"
+                    className={`universe-galaxy-nebula-cloud ${nebulaStateClass}`}
                     style={{
                       ["--nebula-color" as string]: GALAXY_ACCENTS[galaxy],
                       // v2.4.0 -- Task 1 staged entry: galaxies awaken

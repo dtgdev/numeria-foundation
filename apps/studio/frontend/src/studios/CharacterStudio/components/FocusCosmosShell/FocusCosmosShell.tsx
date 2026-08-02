@@ -11,11 +11,19 @@ import {
   type LibraryCardProfile,
   type LibraryEntityIndex,
 } from "../../characterProfile";
-import { GALAXY_LABELS, GALAXY_TITLES, type UniverseGalaxyKey } from "../../universeProfile";
+import {
+  GALAXY_LABELS,
+  GALAXY_TITLES,
+  buildUniverseStars,
+  summarizeGalaxyDiscovery,
+  type UniverseGalaxyKey,
+} from "../../universeProfile";
 import { CosmosAmbientEngine } from "../../cosmosAudio";
 import { listConstellations, type ConstellationSummary } from "../../../../api/constellations";
+import { listGalaxies, type GalaxyExplorationState } from "../../../../api/galaxies";
 import CharacterUniverse from "../CharacterUniverse/CharacterUniverse";
 import UniverseHeroInspector from "../UniverseHeroInspector/UniverseHeroInspector";
+import GalaxyInfoPanel from "../GalaxyInfoPanel/GalaxyInfoPanel";
 
 type CosmosMusicState = "muted" | "ambient" | "ambientPlusVoices";
 
@@ -128,6 +136,45 @@ export default function FocusCosmosShell({
       cancelled = true;
     };
   }, []);
+
+  // v2.7.0 -- "Cosmos Exploration Experience" galaxy discovery panel.
+  // Same progressive-enhancement fetch `CharacterUniverse.tsx` already
+  // runs for its own galaxy-label subtitle -- duplicated here (rather
+  // than plumbed through as a prop) because this shell needs the
+  // per-galaxy exploration state for the new info panel, and
+  // `CharacterUniverse` doesn't currently expose it outward. Two
+  // independent lightweight fetches of the same small endpoint is the
+  // same tradeoff this file's own `constellations` fetch already
+  // made relative to `CharacterUniverse`'s.
+  const [galaxyExplorationState, setGalaxyExplorationState] = useState<
+    Partial<Record<UniverseGalaxyKey, GalaxyExplorationState>>
+  >({});
+  useEffect(() => {
+    let cancelled = false;
+    listGalaxies()
+      .then((summaries) => {
+        if (cancelled) return;
+        const next: Partial<Record<UniverseGalaxyKey, GalaxyExplorationState>> = {};
+        for (const summary of summaries) {
+          next[summary.slug as UniverseGalaxyKey] = summary.exploration_state;
+        }
+        setGalaxyExplorationState(next);
+      })
+      .catch(() => {
+        // Progressive enhancement -- see comment above.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // v2.7.0 -- galaxy discovery panel's real Hero/Story counts, read
+  // off the same `buildUniverseStars()` the Cosmos map itself renders
+  // from -- never a second, divergent computation.
+  const stars = useMemo(
+    () => buildUniverseStars(characters, libraryProfiles, libraryIndex),
+    [characters, libraryProfiles, libraryIndex],
+  );
 
   // v2.3.0 -- "Reveal Constellation": which hero's connected subgraph
   // is currently traced, if any. Owned here (not inside
@@ -474,6 +521,32 @@ export default function FocusCosmosShell({
       )?.audioPath ?? null
     : null;
 
+  // v2.7.0 -- "Cosmos Exploration Experience" galaxy discovery panel.
+  // Only computed while a galaxy is focused and no hero is selected --
+  // selecting a hero always supersedes the galaxy panel in the same
+  // inspector slot (see the render below).
+  const galaxyDiscoverySummary = focusedGalaxy ? summarizeGalaxyDiscovery(focusedGalaxy, stars) : null;
+  const focusedGalaxyConstellationCount = focusedGalaxy
+    ? constellations.filter((constellation) => constellation.galaxy === focusedGalaxy).length
+    : 0;
+
+  // "Explore Galaxy" -- a real action, not a promise: it selects the
+  // first hero actually in this galaxy (sorted by id for a stable,
+  // deterministic choice), handing off from the galaxy panel to the
+  // same Hero Inspector a direct star click already opens. The button
+  // is hidden entirely when a galaxy has zero heroes (see
+  // `GalaxyInfoPanel`'s own `hasHeroes` branch) rather than being
+  // shown disabled with nothing real to do.
+  function handleExploreGalaxy() {
+    if (!focusedGalaxy) return;
+    const inGalaxy = stars
+      .filter((star) => star.galaxy === focusedGalaxy)
+      .sort((a, b) => a.character.id.localeCompare(b.character.id));
+    if (inGalaxy.length > 0) {
+      setCosmosSelectedId(inGalaxy[0].character.id);
+    }
+  }
+
   return createPortal(
     <div
       className={["focus-cosmos", `focus-cosmos--${phase}`].join(" ")}
@@ -691,6 +764,22 @@ export default function FocusCosmosShell({
             }
             onTraceConnections={() => setTraceTargetId(selectedCharacter.id)}
             minimal
+          />
+        </div>
+      ) : focusedGalaxy && galaxyDiscoverySummary ? (
+        // v2.7.0 -- "Clicking a galaxy should reveal a lightweight
+        // information panel... that makes galaxies feel like real
+        // places rather than just background decorations." Same
+        // `.focus-cosmos-inspector` slot the Hero Inspector uses
+        // above -- mutually exclusive with it, never both at once.
+        <div className="focus-cosmos-inspector">
+          <GalaxyInfoPanel
+            galaxy={focusedGalaxy}
+            explorationState={galaxyExplorationState[focusedGalaxy] ?? null}
+            summary={galaxyDiscoverySummary}
+            constellationCount={focusedGalaxyConstellationCount}
+            onExploreGalaxy={handleExploreGalaxy}
+            onClose={() => setFocusedGalaxy(null)}
           />
         </div>
       ) : null}

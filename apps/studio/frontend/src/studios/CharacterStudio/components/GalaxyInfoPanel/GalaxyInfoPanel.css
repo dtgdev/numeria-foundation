@@ -1,0 +1,149 @@
+/* v2.7.0 -- "Cosmos Exploration Experience" galaxy discovery panel.
+ * Rendered inside `FocusCosmosShell`'s existing `.focus-cosmos-inspector`
+ * glass-panel slot, so position/blur/border/shadow are already handled
+ * by that wrapper -- this file only styles the panel's own content. */
+
+.galaxy-info-panel {
+  position: relative;
+  padding: 24px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.galaxy-info-panel-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.galaxy-info-panel-close:hover,
+.galaxy-info-panel-close:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.galaxy-info-panel-eyebrow {
+  margin: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.galaxy-info-panel-title {
+  margin: 2px 0 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  padding-right: 28px;
+}
+
+.galaxy-info-panel-subtitle {
+  margin: 2px 0 12px;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.6);
+  font-style: italic;
+}
+
+.galaxy-info-panel-status {
+  align-self: flex-start;
+  margin-bottom: 16px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+
+/* Explored -- real published heroes: warm, confident. */
+.galaxy-info-panel-status-active {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.35);
+  color: #facc15;
+}
+
+/* Emerging -- draft Canon only: quieter, still forming. */
+.galaxy-info-panel-status-emerging {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5f5;
+}
+
+/* Unexplored -- no heroes yet: dim, mysterious. */
+.galaxy-info-panel-status-unexplored {
+  background: rgba(148, 163, 184, 0.08);
+  border-color: rgba(148, 163, 184, 0.2);
+  color: rgba(203, 213, 245, 0.6);
+}
+
+.galaxy-info-panel-stats {
+  margin: 0 0 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+}
+
+.galaxy-info-panel-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.galaxy-info-panel-stat dt {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.galaxy-info-panel-stat dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.galaxy-info-panel-explore {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0a0c18;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.galaxy-info-panel-explore:hover,
+.galaxy-info-panel-explore:focus-visible {
+  background: #ffffff;
+}
+
+.galaxy-info-panel-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+@media (prefers-contrast: more) {
+  .galaxy-info-panel-status,
+  .galaxy-info-panel-close,
+  .galaxy-info-panel-explore {
+    border-color: rgba(255, 255, 255, 0.55);
+  }
+}

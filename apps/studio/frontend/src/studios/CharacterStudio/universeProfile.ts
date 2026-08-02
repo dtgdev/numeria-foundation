@@ -1,4 +1,5 @@
 import type { CanonEntity } from "../../api";
+import type { GalaxyExplorationState } from "../../api/galaxies";
 
 import { getEntityAccent } from "../../theme/characterAccent";
 
@@ -70,6 +71,21 @@ export const GALAXY_LABELS: Record<UniverseGalaxyKey, string> = {
   "discrete-mathematics": "Discrete Mathematics Galaxy",
   "computational-mathematics": "Computational Mathematics Galaxy",
   uncharted: "Uncharted Space",
+};
+
+/** v2.7.0 -- "Cosmos Exploration Experience". User-facing labels for
+ * `GalaxyExplorationState` (`"active" | "emerging" | "unexplored"`,
+ * computed server-side by
+ * `numeria_forge.galaxy.resolver.compute_exploration_state()`).
+ * "Active" reads as jargon in a discovery panel meant for a learner,
+ * not a Canon author -- "Explored" says the same real thing (this
+ * galaxy has published heroes in it) in the language the v2.7.0
+ * feedback itself used. The underlying value is untouched; only this
+ * new display layer renames it. */
+export const EXPLORATION_STATE_LABELS: Record<GalaxyExplorationState, string> = {
+  active: "Explored",
+  emerging: "Emerging",
+  unexplored: "Unexplored",
 };
 
 /** v2.5.1 -- "Constellation Identity Emphasis". `GALAXY_LABELS` above
@@ -240,11 +256,20 @@ export const GALAXY_CENTROIDS: Record<UniverseGalaxyKey, { x: number; y: number 
   "linear-algebra": { x: 900, y: 680 },
   probability: { x: 1420, y: 680 },
   statistics: { x: 1940, y: 680 },
-  // Row 3, y=1080.
-  logic: { x: 380, y: 1080 },
-  topology: { x: 900, y: 1080 },
-  "discrete-mathematics": { x: 1420, y: 1080 },
-  "computational-mathematics": { x: 1940, y: 1080 },
+  // Row 3, y=1080. Column spacing widened to 560 (from 520, which
+  // rows 1-2 still use) -- v2.7.0 feedback: "Increase separation
+  // between the lower galaxies... Giving them a bit more breathing
+  // room would make each destination feel more significant."
+  // Recentered on the same x=1160 midpoint rows 1-2 share (so the
+  // grid still reads as one coherent layout, not four columns each
+  // on their own axis), and kept within `VIEW_WIDTH` (2320) with
+  // margin on both edges: leftmost nebula edge 320-260=60,
+  // rightmost 2000+260=2260, both clear of the 0/2320 canvas bounds
+  // with room for their titles.
+  logic: { x: 320, y: 1080 },
+  topology: { x: 880, y: 1080 },
+  "discrete-mathematics": { x: 1440, y: 1080 },
+  "computational-mathematics": { x: 2000, y: 1080 },
   // Row 4 -- Uncharted Space alone, set apart from the governed grid.
   uncharted: { x: 1160, y: 1480 },
 };
@@ -748,6 +773,42 @@ export function buildUniverseStars(
  * about, so labeling it unconditionally would put a permanent,
  * meaningless "Uncharted Space" on the map even when every real
  * character has a known home. */
+/** v2.7.0 -- "Cosmos Exploration Experience", galaxy discovery panel.
+ * "Clicking a galaxy should reveal a lightweight information panel"
+ * showing real counts, not placeholders -- Heroes and Stories are
+ * both read straight off the same `UniverseStar[]` the map itself
+ * renders, so the panel can never disagree with what's actually on
+ * screen. `lessonCount` is honestly `0` for every galaxy today: no
+ * `Lesson` Canon record carries a `galaxy` field yet (confirmed via
+ * `grep -rn "galaxy" packages/numeria-forge/src/numeria_forge/
+ * lessons/*.py` -- no match), so there is no real per-galaxy lesson
+ * count to report. Zero is the honest answer, not a fabricated one --
+ * the same restraint `GALAXY_SUBTITLES`'s deliberate gaps and
+ * `constellationLabel`'s "never a fabricated '0 constellations'
+ * line" already established elsewhere in this file. A future release
+ * that adds `Lesson.galaxy` (or resolves it transitively through
+ * Concept/Character) can replace this literal `0` with a real
+ * computation without changing this function's shape. */
+export interface GalaxyDiscoverySummary {
+  galaxy: UniverseGalaxyKey;
+  heroCount: number;
+  storyCount: number;
+  lessonCount: number;
+}
+
+export function summarizeGalaxyDiscovery(
+  galaxy: UniverseGalaxyKey,
+  stars: UniverseStar[],
+): GalaxyDiscoverySummary {
+  const inGalaxy = stars.filter((star) => star.galaxy === galaxy);
+  return {
+    galaxy,
+    heroCount: inGalaxy.length,
+    storyCount: inGalaxy.reduce((sum, star) => sum + star.storyCount, 0),
+    lessonCount: 0,
+  };
+}
+
 export function activeGalaxies(stars: UniverseStar[]): UniverseGalaxyKey[] {
   const present = new Set<UniverseGalaxyKey>();
 
