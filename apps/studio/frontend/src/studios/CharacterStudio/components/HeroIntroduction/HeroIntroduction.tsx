@@ -19,14 +19,19 @@ const STORAGE_KEY_PREFIX = "numeria.heroIntroSeen.";
 
 /** v3.7.0 -- "Hero Signature Portrait System" (Task 5, "Hero
  * Introduction Animation"). Has this browser already seen the first-
- * visit introduction for this Character? Real per-character
- * persistence (`localStorage`, the same mechanism `CharacterStudio.
- * tsx`'s own navigation state and `FocusCosmosShell.tsx` already use
- * in this app), not a session flag that would replay on every
- * reload. */
+ * visit introduction for this Character?
+ *
+ * v3.8.1 -- "Living Hero Browser Validation & Polish" (Task 3) moved
+ * this from `localStorage` to `sessionStorage`. The PRD's own
+ * requirement is "plays once per hero per session" -- `localStorage`
+ * persisted the flag forever (every future browser session too),
+ * which is stricter than what was asked for and meant there was no
+ * way to see the introduction again without manually clearing
+ * storage. `sessionStorage` clears when the tab/browser session
+ * ends, which is exactly "once per session" with no extra code. */
 export function hasSeenHeroIntroduction(characterId: string): boolean {
   try {
-    return window.localStorage.getItem(STORAGE_KEY_PREFIX + characterId) === "1";
+    return window.sessionStorage.getItem(STORAGE_KEY_PREFIX + characterId) === "1";
   } catch {
     return false;
   }
@@ -34,10 +39,23 @@ export function hasSeenHeroIntroduction(characterId: string): boolean {
 
 function markHeroIntroductionSeen(characterId: string): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY_PREFIX + characterId, "1");
+    window.sessionStorage.setItem(STORAGE_KEY_PREFIX + characterId, "1");
   } catch {
     // Private-browsing / storage-disabled: the introduction will just
     // replay next time -- a harmless degrade, never a crash.
+  }
+}
+
+/** v3.8.1 -- "Living Hero Browser Validation & Polish" (Task 3).
+ * Read once per mount, not re-evaluated mid-sequence -- if the user
+ * changes their OS setting while the overlay is open, the current
+ * play-through finishes as it started, consistent with how this
+ * setting is read everywhere else in this app. */
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
   }
 }
 
@@ -115,7 +133,24 @@ export default function HeroIntroduction({
   const mathematicalSymbol =
     heroMathematicalSignature?.mathematicalSymbol ||
     (rawCanonSymbol.length > 0 && rawCanonSymbol.length <= 20 ? rawCanonSymbol : "");
-  const mathematicalArtifact = heroMathematicalSignature?.mathematicalArtifact || "";
+  // v3.8.1 -- "Living Hero Browser Validation & Polish". Browser
+  // testing Gradient and Vector surfaced a real Canon data-quality
+  // split mirroring the symbol-field bug above: most DNA records keep
+  // `mathematical_artifact` as a short badge name ("The Book of
+  // Mappings"), but a couple already write it as full lore prose (a
+  // 190+ character paragraph for Gradient, 700+ for Vector). Rendered
+  // verbatim in "Their {artifact} awakens.", that prose produced an
+  // absurd run-on sentence filling the whole overlay. Same guard
+  // shape as `mathematicalSymbol` above: only treat it as a
+  // displayable badge when it's short enough to plausibly be one;
+  // otherwise the beat is skipped entirely (see `hasArtifactBeat`
+  // below), never truncated into a fragment that starts or ends
+  // mid-thought.
+  const rawMathematicalArtifact = heroMathematicalSignature?.mathematicalArtifact || "";
+  const mathematicalArtifact =
+    rawMathematicalArtifact.length > 0 && rawMathematicalArtifact.length <= 60
+      ? rawMathematicalArtifact
+      : "";
   const portraitPath =
     (portraitArtwork && portraitArtwork.imagePath) ||
     readText(character, "portrait_path", "");
@@ -145,6 +180,16 @@ export default function HeroIntroduction({
   function finish() {
     if (skippedRef.current) return;
     skippedRef.current = true;
+    // v3.8.1 -- "Living Hero Browser Validation & Polish" (Task 3).
+    // Explicit stop, not a reliance on unmount alone: `onComplete()`
+    // triggers `CharacterStudio.tsx` to stop rendering this overlay
+    // on its very next render, which in practice unmounts the
+    // `<audio>` element and (via the effect cleanup below) clears any
+    // still-pending stage timers -- but pausing here directly means
+    // voice playback stops the instant Skip is pressed, not after a
+    // render cycle, and guards against a future caller that doesn't
+    // unmount synchronously.
+    audioRef.current?.pause();
     markHeroIntroductionSeen(character.id);
     onComplete();
   }
@@ -152,6 +197,32 @@ export default function HeroIntroduction({
   useEffect(() => {
     skippedRef.current = false;
     setStage("veil");
+
+    const timers: number[] = [];
+
+    // v3.8.1 -- "Living Hero Browser Validation & Polish" (Task 3).
+    // "Reduced-motion uses a brief fade instead of the full
+    // sequence": rather than running the same ~10s, 6-beat choreography
+    // with each individual animation zeroed out by CSS (which still
+    // leaves the learner waiting through the full real-time length),
+    // jump straight to the one stage that shows the hero's real
+    // identity -- name, portrait, voice -- and hand off quickly. The
+    // overlay's own veil still does a simple opacity fade (a plain
+    // fade is the one motion reduced-motion guidance treats as safe);
+    // nothing here introduces new motion beyond that.
+    if (prefersReducedMotion()) {
+      setStage("speaking");
+      if (hasAudio && audioRef.current) {
+        void audioRef.current.play();
+      }
+      if (!hasAudio) {
+        timers.push(window.setTimeout(finish, 1200));
+      }
+
+      return () => {
+        timers.forEach((id) => window.clearTimeout(id));
+      };
+    }
 
     // v3.8.0 -- "Living Hero Experience" (Task 3, "Hero Entrance
     // Sequence"). Adds one real beat to v3.7.1's sequence: "signature
@@ -166,7 +237,6 @@ export default function HeroIntroduction({
     // "Declined, with reasons" section.
     const hasArtifactBeat = Boolean(mathematicalArtifact);
 
-    const timers: number[] = [];
     timers.push(window.setTimeout(() => setStage("welcome"), 400));
     timers.push(window.setTimeout(() => setStage("narrator"), 1900));
     timers.push(window.setTimeout(() => setStage("materialize"), 4100));

@@ -411,11 +411,31 @@ def _dna_clause(dna: ResolvedCharacterDna) -> str:
         face_bits.append(f"{dna.body_build} build")
     if dna.skin_tone:
         face_bits.append(f"{dna.skin_tone} skin")
-    if dna.hair_color or dna.hair_style:
+    # v3.8.1 -- "Living Hero Browser Validation & Polish". Testing
+    # Euler surfaced a real Canon data-quality split: most DNA records
+    # keep hair_color/eye_color as short attributes ("Dark Brown"),
+    # but a few already write them as complete descriptive phrases
+    # ("Long silver-blonde hair with subtle blue highlights that
+    # shimmer like starlight."). The old unconditional concatenation
+    # produced a broken, self-contradictory clause for those records
+    # ("Short Long silver-blonde hair...hair"). A field is treated as
+    # already-a-phrase (used verbatim, no hair_style prefix, no
+    # generic suffix) when it's long or already names its own noun --
+    # otherwise the original short-attribute assembly is unchanged.
+    def _is_already_phrase(value: str, noun: str) -> bool:
+        lowered = value.lower()
+        return len(value) > 40 or noun in lowered or value.rstrip().endswith(".")
+
+    if dna.hair_color and _is_already_phrase(dna.hair_color, "hair"):
+        face_bits.append(dna.hair_color.rstrip("."))
+    elif dna.hair_color or dna.hair_style:
         hair = " ".join(part for part in (dna.hair_style, dna.hair_color) if part)
         face_bits.append(f"{hair} hair" if hair else "")
     if dna.eye_color:
-        face_bits.append(f"{dna.eye_color} eyes")
+        if _is_already_phrase(dna.eye_color, "eyes"):
+            face_bits.append(dna.eye_color.rstrip("."))
+        else:
+            face_bits.append(f"{dna.eye_color} eyes")
     if dna.facial_hair and dna.facial_hair.lower() != "none":
         face_bits.append(dna.facial_hair)
     face_bits = [bit for bit in face_bits if bit]

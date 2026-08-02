@@ -999,4 +999,23 @@
   .hero-forge-actions > * {
     width: 100%;
   }
+
+  /* v3.8.1 -- "Living Hero Browser Validation & Polish". The 8-stage
+   * Evolution Journey timeline (`flex-wrap: wrap`) was verified at
+   * narrow widths to wrap mid-stage: a stage's connector dash would
+   * land at the end of one row, orphaned from the dot+label it
+   * belongs to that wraps to the next row. A horizontally scrollable
+   * single row reads correctly at any width and matches the common
+   * mobile pattern for step timelines; the track remains fully
+   * visible and scannable, just scrollable instead of broken. */
+  .hero-forge-timeline-track {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: var(--numeria-space-2);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hero-forge-timeline-stage {
+    flex: 0 0 auto;
+  }
 }

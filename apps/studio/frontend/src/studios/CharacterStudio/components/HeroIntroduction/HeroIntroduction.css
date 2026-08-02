@@ -138,10 +138,18 @@
   box-shadow: 0 0 40px color-mix(in srgb, var(--character-accent) 45%, transparent);
 }
 
+/* v3.8.1 -- "Living Hero Browser Validation & Polish". This was the
+ * only fixed (non-`clamp()`) font-size left in the file -- every
+ * sibling text element here already scales with the viewport. At
+ * narrow widths the portrait frame itself shrinks (see
+ * `.hero-intro-portrait-frame`'s own `clamp(140px, 20vw, 220px)`),
+ * but a flat 4rem glyph did not, so multi-character symbols
+ * ("d/dx", "f(x)") could overflow past the small circular frame on
+ * narrow screens. Now scales down together with the frame. */
 .hero-intro-portrait-symbol {
   color: #fff;
   font-family: var(--numeria-font-family-serif);
-  font-size: 4rem;
+  font-size: clamp(2.2rem, 9vw, 4rem);
   text-shadow: 0 0 30px color-mix(in srgb, var(--character-accent) 80%, white);
 }
 

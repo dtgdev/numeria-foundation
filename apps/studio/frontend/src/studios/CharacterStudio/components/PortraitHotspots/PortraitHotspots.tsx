@@ -51,7 +51,19 @@ export default function PortraitHotspots({ characterName, signature }: PortraitH
     signature.mathematicalSymbol ||
     (signature.symbols.length > 0 ? signature.symbols.join(", ") : "");
 
-  const hotspots: Hotspot[] = [
+  // v3.8.1 -- "Living Hero Browser Validation & Polish". `tsc -b
+  // --force` (a stricter, fuller check than the `--noEmit -p .`
+  // shorthand this session had been running -- it turns out that
+  // shorthand pointed at the root tsconfig.json's empty `files: []`
+  // project and silently checked nothing all along) surfaced a real,
+  // latent type bug here: `const hotspots: Hotspot[] = [...].filter
+  // (...)` only contextually types the *result* of `.filter()`, not
+  // the array literal that precedes it, so each `key: "artifact"`
+  // etc. widened to plain `string` instead of `HotspotKey` and never
+  // matched `Hotspot`. Splitting the literal and the filter into two
+  // statements gives the array literal its own direct contextual
+  // type, which is all this needed.
+  const allHotspots: Hotspot[] = [
     {
       key: "artifact",
       icon: "\u{1F4D6}",
@@ -82,7 +94,8 @@ export default function PortraitHotspots({ characterName, signature }: PortraitH
       label: "Background",
       value: [signature.galaxy, signature.constellation].filter(Boolean).join(" -- "),
     },
-  ].filter((hotspot) => hotspot.value);
+  ];
+  const hotspots = allHotspots.filter((hotspot) => hotspot.value);
 
   if (hotspots.length === 0) {
     return null;

@@ -22,7 +22,7 @@ import type {
   PrimaryBook,
   ReadinessResult,
 } from "../../characterProfile";
-import { labelForArtworkCategory, readText, signatureEffectFamily } from "../../characterProfile";
+import { readText, signatureEffectFamily } from "../../characterProfile";
 import PortraitHotspots from "../PortraitHotspots/PortraitHotspots";
 import CharacterGallery from "../CharacterGallery/CharacterGallery";
 
@@ -78,6 +78,15 @@ interface HeroBannerProps {
    * working standalone (tests, future reuse) without a Galaxy nearby
    * to notify. */
   onVoiceLineTriggered?: () => void;
+  /** v3.8.1 -- "Living Hero Browser Validation & Polish" (Task 3,
+   * "Add replay and skip controls"). Skip already lived on
+   * `HeroIntroduction` itself (always available while the overlay is
+   * up); Replay has nowhere to live once that overlay is gone, since
+   * it's a real component unmount, not a hidden state. Optional so
+   * `HeroBanner` keeps working standalone (tests, future reuse)
+   * without a caller that tracks introduction visibility -- the
+   * button only renders when a handler is actually provided. */
+  onReplayIntroduction?: () => void;
 }
 
 interface AtmosphereParticle {
@@ -150,6 +159,7 @@ export default function HeroBanner({
   primaryVoiceLine,
   onAddRelationship,
   onForgeHero,
+  onReplayIntroduction,
   onNavigateTab,
   onVoiceLineTriggered,
 }: HeroBannerProps) {
@@ -674,6 +684,12 @@ export default function HeroBanner({
               <Icon name="sparkle" size={15} />
               Forge Another Hero
             </Button>
+
+            {onReplayIntroduction && (
+              <Button variant="secondary" onClick={onReplayIntroduction}>
+                Replay Introduction
+              </Button>
+            )}
           </div>
         </div>
       </div>

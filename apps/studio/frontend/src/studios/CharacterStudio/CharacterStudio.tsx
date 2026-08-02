@@ -1471,6 +1471,7 @@ export default function CharacterStudio({
                 onForgeHero={onCreateCharacter}
                 onNavigateTab={handleNavigateTab}
                 onVoiceLineTriggered={handleVoiceLineTriggered}
+                onReplayIntroduction={() => setShowHeroIntroduction(true)}
               />
 
               {/* v3.7.0 -- "Hero Signature Portrait System" (Task 5).

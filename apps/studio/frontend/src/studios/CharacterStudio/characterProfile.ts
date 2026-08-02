@@ -1213,8 +1213,24 @@ export type SignatureEffectFamily =
   | "default";
 
 const SIGNATURE_EFFECT_FAMILY_BY_KEYWORD: Array<[string, SignatureEffectFamily]> = [
+  // v3.8.1 -- "Living Hero Browser Validation & Polish". Browser
+  // testing all 7 representative heroes surfaced a real matching gap:
+  // 3 of the 7 real `mathematical_domain` strings on file
+  // ("Multivariable Calculus", "Function", "Mathematical Exploration")
+  // either collided into the wrong family or fell through to
+  // "default" alongside unrelated heroes, undercutting "every hero
+  // feels distinct". "multivariable" must be checked before the
+  // plain "calculus" keyword below (its own domain string contains
+  // "calculus" as a substring) -- routed to linear-algebra since
+  // multivariable calculus is fundamentally about gradients and
+  // vector fields, the same domain "vector"/"matrix" already map to.
+  // "function" is real, common curriculum vocabulary (not a
+  // one-character special case) routed to algebra, where function
+  // notation is foundationally taught.
+  ["multivariable", "linear-algebra"],
   ["calculus", "calculus"],
   ["differential", "calculus"],
+  ["function", "algebra"],
   ["algebra", "algebra"],
   ["geometry", "geometry"],
   ["trigonometry", "trigonometry"],
