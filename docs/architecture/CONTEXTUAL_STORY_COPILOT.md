@@ -618,3 +618,156 @@ Modified:
 - Confirmed every brief-builder's new line is conditional on a real, non-empty `mathematicalSymbol` -- no placeholder text is ever sent to the AI backend.
 - Confirmed Refine's focus instructions all explicitly state "keep every plot event" -- traced this into the actual brief text sent via `generateAiDraft()`.
 - Confirmed the Refine trigger's visibility rule requires real manuscript content (`!isManuscriptNearEmpty`), so it never appears over a blank page where Opening Co-Pilot is the right tool instead.
+
+## v4.3.0 -- "Mathematical Story Grounding"
+
+The user's screenshot showed the exact bug their PRD names: opening Story
+Forge from StoryStudio's generic "+ Forge Story" toolbar button landed on
+"No hero selected" and a generic learning-goal fallback, even while the
+writer was looking straight at Book III ("The Case of the Vanishing
+Point") -- a real Book whose cast (Lady Limit, Tangent, Detective
+Derivative, Delta) was sitting right there in Canon. The cause wasn't a
+display bug: `StudioApplication.tsx`'s `openGenericSceneCreator()` passed
+*zero* context into `LivingStoryCanvas` on that path -- no hero, no Book --
+so there was nothing for the Canvas to resolve a hero from even in
+principle.
+
+### Fix 1 -- real plumbing: Book context now flows from Story Studio
+
+`StoryStudio.tsx`'s `onCreateStory` prop widened from `() => void` to
+`(bookContext?: CanonEntity) => void`. Its own `handleForgeStory()` wrapper
+passes `selectedStory` through whenever a real Book is currently expanded
+(`isBook`) -- covering the toolbar button and the empty-list action, the
+two paths that can plausibly have a Book in view. `StudioApplication.tsx`
+threads this through as new `sceneCreatorBookContext` state (distinct from
+the pre-existing `sceneCreatorContext`, which stays reserved for an
+*explicit* hero) into a new `bookContext` prop on `LivingStoryCanvas`.
+
+### Fix 2 -- the shared resolver: `storyGrounding.ts`
+
+New file, `apps/studio/frontend/src/components/creator/LivingStoryCanvas/storyGrounding.ts`.
+Implements the PRD's own `StoryMathGrounding` shape and its resolution
+order using two real Canon fields discovered during this release's
+research that no prior release had wired into the frontend:
+
+- Every `Concept` entity already carries a `guardian: {id, name}` pointer
+  to the Character who teaches it (e.g. `NUM-CON-000006` "Limit" ->
+  Lady Limit), authored back when the Canon Expansion epic ran.
+- A `Book`'s `educational_concepts` field (plain lowercase strings like
+  `"limit"`, `"tangent"`) name-matches those Concept entities directly.
+
+`resolveGroundingHero()` walks: explicit hero -> this Book's real cast
+(`getBookCharacters()`, unmodified since v0.63.0) -> a single Scene
+participant (real but a no-op in this entry point today -- see Declined) ->
+a linked Concept's `guardian`. When more than one candidate resolves at
+the Book-cast or Concept-guardian step, resolution stops and returns
+`candidateHeroes` instead of guessing. `buildStoryMathGrounding()` then
+assembles the one shared object -- hero name/title/symbol/domain, matched
+Concept ids/names, a `learningFocus` string pulled from the real matched
+Concept's own `summary` field, and the resolved target-age label.
+
+### Fix 3 -- LivingStoryCanvas consumes the shared object
+
+The `character` prop is renamed internally to `explicitCharacter`; a new
+`const character = heroResolution.character` (shadowing the old name)
+means every one of the ~30 existing internal reads of `character` keeps
+working unmodified for the explicit-hero path, while gaining auto-
+resolution for the Book-first path for free. A `manualCharacter` state
+(reset on close or when the incoming hero/Book context changes) lets the
+writer resolve ambiguity through the new Story Grounding Card's chooser.
+`titleContext`/`openingContext`/`dialogueContext`/`refineContext` now read
+`heroTitle`/`mathematicalDomain`/`mathematicalSymbol` from the one shared
+`grounding` object instead of each independently reading `heroSignature`
+-- satisfying the PRD's "do not reconstruct hero or symbol context
+separately inside each Co-Pilot module" directly, not just in spirit.
+
+### Fix 4 -- Story Grounding Card (Task 1) doubles as the "choose what this
+story teaches" surface (Task 2)
+
+New `StoryGroundingCard` sits above Story Continuity. When a hero
+resolves: shows Hero / Symbol / Concept / Learning Focus / Audience, all
+real values, "Not yet set"/"Not yet linked" when a field is honestly
+empty rather than fabricated. When resolution is ambiguous
+(`candidateHeroes.length > 0`): renders "Who leads this chapter?" with one
+real button per candidate, wired to `chooseGroundingHero()`. When nothing
+resolves at all: a plain "Choose what this story teaches" message (no
+fake grounding-context text is ever passed to a Co-Pilot brief).
+
+### Fix 5 -- gated suggestions + "Grounded in" header (Tasks 2 + 8)
+
+`FieldCoPilot` gained three new props: `disabled`/`disabledReason` (Task
+2 -- Title/Opening/Dialogue/Refine's triggers stay visible but inert,
+with a tooltip explaining why, whenever `grounding.heroId` is empty) and
+`groundedInLabel` (Task 8 -- a "Grounded in: Hero · Symbol · Domain" line
+in the panel header, reusing the sticky header block v4.1.1 already
+added). Both are computed once in `LivingStoryCanvas` and passed
+identically to all four `<FieldCoPilot>` call sites -- one small addition
+to the shared component, not four separate ones.
+
+### Declined, with reasons
+
+- **Concept-first entry** (PRD: "Selecting Limits displays the related
+  heroes and lets the writer choose one"). This release's Concept
+  resolution only runs *from* a Book's `educational_concepts` outward to
+  a guardian hero -- there's no Concept *browser/search* UI anywhere in
+  this Studio yet to select a Concept from first. Building one is a
+  real, separate feature (a searchable list over ~90 real Concept
+  entities), not a small addition to this release. Hero-first entry, plus
+  automatic Book-driven resolution, covers the bug the user actually hit.
+- **Task 7, "Mathematical Grounding Check"** (Strongly grounded /
+  Partially grounded / Concept implied / Not yet grounded / Potentially
+  inaccurate). A real semantic-correctness classifier isn't something
+  this Foundation can honestly build from a keyword match -- and a
+  keyword match dressed up in five confident-sounding categories,
+  including "Potentially inaccurate," would be false precision, exactly
+  the kind of fabricated assessment this project's discipline avoids.
+  Declined outright rather than shipped as a hollow version.
+- **Task 9, "Context Mismatch Protection."** Real and buildable (scanning
+  a title/manuscript for a *different* known hero's real symbol is
+  honest, no invented data needed) but a genuinely separate feature --
+  its own detection pass, its own three-button warning UI. Scoped out of
+  this release for size; `storyGrounding.ts`'s resolver now exists as the
+  foundation a future release would build this on.
+- **Task 6's richer trigger** (highlight-based, explicit Undo). Already
+  substantially satisfied by v4.2.0's Refine Co-Pilot (contextual action
+  beside the manuscript, margin-suggestion-based, Apply/Edit
+  First/Ignore, never auto-overwrites). Text-selection-scoped refinement
+  and an explicit Undo control are real gaps but distinct, larger
+  features -- not re-scoped into this release.
+- **"Book primary character" and "Book participating characters" as two
+  distinct resolution steps.** This Canon has exactly one real field for
+  a Book's cast (`primary_characters`) -- there's no second, different
+  list to distinguish "primary" from merely "participating." Collapsed
+  to one real step in `resolveGroundingHero()`.
+- **The "scene-participant" resolution step, in practice.** Wired
+  honestly (participant characters are a real input to the resolver) but
+  passed as `[]` at this entry point: `draft.participants` starts empty
+  every time Story Forge opens (see the existing reset effect), and is
+  itself seeded *from* whichever hero resolves -- not an independent
+  signal yet. A real gap if this component ever gains a "start from an
+  existing Scene's cast" entry point; not fabricated to look wired today.
+- **Task 10, "Deterministic Fallback."** Already satisfied by existing
+  work: v4.0.1/v4.0.2/v4.1.0's Canon-based Title/Opening/Dialogue
+  templates already substitute real hero/symbol/domain fields and label
+  themselves "Canon-based suggestion" (confirmed unchanged this release).
+  No new work needed.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/storyGrounding.ts`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/StoryGroundingCard/StoryGroundingCard.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.tsx` -- `onCreateStory` prop widened to accept an optional Book; new `handleForgeStory()` wrapper passes the currently-expanded Book through.
+- `apps/studio/frontend/src/StudioApplication.tsx` -- new `sceneCreatorBookContext` state; `openGenericSceneCreator()` accepts an optional Book; `LivingStoryCanvas` gains a `bookContext` prop.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx` -- `character` prop renamed to `explicitCharacter` internally; new `bookContext` prop; hero resolution via `resolveGroundingHero()`/`manualCharacter` state; shared `grounding` object built via `buildStoryMathGrounding()`; `titleContext`/`openingContext`/`dialogueContext`/`refineContext` read symbol/domain/title from `grounding`; `StoryGroundingCard` mounted above `StoryContinuityPanel`; all four `<FieldCoPilot>` call sites gain `disabled`/`disabledReason`/`groundedInLabel`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.tsx` (+ `.css`) -- new `disabled`/`disabledReason`/`groundedInLabel` props; trigger stays visible but inert when disabled; panel header gains the "Grounded in" subtitle line.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero errors, after fixing two `onClick={onCreateStory}` call sites that needed a zero-arg wrapper once the prop's signature grew an optional parameter.
+- Traced `resolveGroundingHero()`/`resolveBookConcepts()` against real Canon data: Book III's cast (`primary_characters: [NUM-CHR-000001, NUM-CHR-000002, NUM-CHR-000006, NUM-CHR-000007]`) resolves to 4 real candidates when no hero is explicit -- exactly the "Lady Limit, Tangent, Detective Derivative, Delta" scenario the user's screenshot named -- confirming the chooser path, not silent guessing, is what fires for that Book.
+- Confirmed `NUM-CON-000006` ("Limit")'s real `guardian: {id: NUM-CHR-000006, name: Lady Limit}` and Book III's `educational_concepts: [limit, tangent, approaching, direction]` name-match `NUM-CON-000006`/`NUM-CON-000007` case-insensitively.
+- Confirmed the `character` prop-to-local-variable shadow compiles and typechecks with zero changes needed at any of the ~30 pre-existing internal `character` usages.
+- Confirmed disabled `FieldCoPilot` triggers stay in the tab order (never `display: none`) per this component's existing accessibility convention.

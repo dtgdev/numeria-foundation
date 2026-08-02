@@ -44,6 +44,20 @@
   opacity: 1;
 }
 
+/* v4.3.0 -- "Mathematical Story Grounding" (Task 2). Stays visible
+   (never hidden) but reads as inert -- muted color, no hover state,
+   default cursor -- and the native `title` tooltip explains why. */
+.field-copilot-trigger-disabled {
+  color: var(--numeria-text-muted);
+  cursor: default;
+}
+
+.field-copilot-trigger-disabled:hover,
+.field-copilot-trigger-disabled:focus-visible {
+  border-color: transparent;
+  background: transparent;
+}
+
 .field-copilot-panel {
   position: absolute;
   top: calc(100% + 6px);
@@ -77,10 +91,26 @@
   z-index: 1;
 }
 
+.field-copilot-panel-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
 .field-copilot-panel-title {
   font-size: var(--numeria-font-size-xs);
   font-weight: var(--numeria-font-weight-semibold);
   color: #6b6650;
+}
+
+/* v4.3.0 (Task 8, "Visible Co-Pilot Context"). */
+.field-copilot-panel-grounding {
+  font-size: 10px;
+  color: #8a8468;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .field-copilot-panel-close {

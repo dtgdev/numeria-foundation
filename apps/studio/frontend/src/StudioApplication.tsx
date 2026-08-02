@@ -155,6 +155,17 @@ export default function StudioApplication() {
     setSceneCreatorContext,
   ] = useState<CanonEntity | null>(null);
 
+  // v4.3.0 -- "Mathematical Story Grounding" (Task 3). Distinct
+  // from `sceneCreatorContext` above: that one is an explicit
+  // *hero*; this one is the Book the writer was looking at when
+  // they clicked "+ Forge Story" with no hero chosen yet. Lets
+  // `LivingStoryCanvas` auto-resolve a hero/symbol from the Book's
+  // real cast instead of opening with zero surrounding context.
+  const [
+    sceneCreatorBookContext,
+    setSceneCreatorBookContext,
+  ] = useState<CanonEntity | null>(null);
+
   // v0.90.0 -- "Production Mission Control": lifted from
   // `ProductionStudio` via `onProductionFocusChange`, the same
   // callback-lifting shape `onOpenEntity`/`onViewRelationships`
@@ -213,16 +224,19 @@ export default function StudioApplication() {
 
     setSceneCreatorOpen(false);
     setSceneCreatorContext(null);
+    setSceneCreatorBookContext(null);
   }
 
   function handleCreateStoryForHero(character: CanonEntity) {
     setSceneCreatorContext(character);
+    setSceneCreatorBookContext(null);
     setSceneCreatorOpen(true);
   }
 
   function closeSceneCreator() {
     setSceneCreatorOpen(false);
     setSceneCreatorContext(null);
+    setSceneCreatorBookContext(null);
   }
 
   // v3.9.1 -- both pre-existing generic "+ Forge Story" entry points
@@ -231,8 +245,9 @@ export default function StudioApplication() {
   // `setSceneCreatorOpen(true)`, so a hero context left over from an
   // earlier "Create Story for <Hero>" click can never leak into an
   // unrelated, hero-less Scene creation.
-  function openGenericSceneCreator() {
+  function openGenericSceneCreator(bookContext?: CanonEntity) {
     setSceneCreatorContext(null);
+    setSceneCreatorBookContext(bookContext ?? null);
     setSceneCreatorOpen(true);
   }
 
@@ -308,7 +323,7 @@ export default function StudioApplication() {
       // same SceneCreatorDialog.
       return (
         <Button
-          onClick={openGenericSceneCreator}
+          onClick={() => openGenericSceneCreator()}
         >
           + Forge Story
         </Button>
@@ -598,6 +613,7 @@ export default function StudioApplication() {
       <LivingStoryCanvas
         open={sceneCreatorOpen}
         character={sceneCreatorContext}
+        bookContext={sceneCreatorBookContext}
         onClose={closeSceneCreator}
         onPublished={handleScenePublished}
       />

@@ -36,6 +36,11 @@ import {
   readStorybookCoverMeta,
 } from "../../../studios/StoryStudio/storyProfile";
 
+import {
+  buildStoryMathGrounding,
+  isGroundingResolved,
+  resolveGroundingHero,
+} from "./storyGrounding";
 import type { MarginSuggestion } from "./copilotProfile";
 import type { TitleContext } from "./titleCoPilot";
 import type { OpeningContext } from "./openingCoPilot";
@@ -55,6 +60,7 @@ import HeroStoryInvitation from "./components/HeroStoryInvitation/HeroStoryInvit
 import LivingBookOpening from "./components/LivingBookOpening/LivingBookOpening";
 import LivingChapterPreview from "./components/LivingChapterPreview/LivingChapterPreview";
 import StoryContinuityPanel from "./components/StoryContinuityPanel/StoryContinuityPanel";
+import StoryGroundingCard from "./components/StoryGroundingCard/StoryGroundingCard";
 import StoryCoPilot from "./components/StoryCoPilot/StoryCoPilot";
 import MarginNotes from "./components/MarginNotes/MarginNotes";
 import EmotionMeter from "./components/EmotionMeter/EmotionMeter";
@@ -78,6 +84,14 @@ interface LivingStoryCanvasProps {
    * points, which have no hero preselected. See the release doc's
    * "Declined, with reasons" for what the hero-less path skips. */
   character: CanonEntity | null;
+  /** v4.3.0 -- "Mathematical Story Grounding" (Task 3). The Book
+   * the writer was looking at when they opened Story Forge with no
+   * hero preselected (e.g. StoryStudio's "+ Forge Story" toolbar
+   * button while a Book is expanded) -- `null` when neither a hero
+   * nor a Book context is known. Lets this Canvas auto-resolve a
+   * hero from the Book's real cast instead of showing "No hero
+   * selected" when the surrounding Canon already knows the answer. */
+  bookContext?: CanonEntity | null;
   onClose: () => void;
   onPublished: (scene: PublishedScene, draft: SceneDraft) => void;
 }
@@ -234,7 +248,8 @@ function prefersReducedMotion(): boolean {
  * a mirrored Return Journey) instead of a modal form. */
 export default function LivingStoryCanvas({
   open,
-  character,
+  character: explicitCharacter,
+  bookContext = null,
   onClose,
   onPublished,
 }: LivingStoryCanvasProps) {
@@ -248,6 +263,50 @@ export default function LivingStoryCanvas({
     return map;
   }, [entities]);
 
+  // v4.3.0 -- "Mathematical Story Grounding" (Task 3). A hero the
+  // writer picked from a "Who leads this chapter?" chooser (rendered
+  // by StoryGroundingCard below) when `resolveGroundingHero()` found
+  // more than one real candidate and couldn't auto-select. Reset
+  // whenever the Canvas closes or a genuinely new explicit hero
+  // arrives, so a stale pick never leaks into an unrelated session.
+  const [manualCharacter, setManualCharacter] = useState<CanonEntity | null>(null);
+
+  useEffect(() => {
+    if (!open) setManualCharacter(null);
+  }, [open]);
+
+  useEffect(() => {
+    setManualCharacter(null);
+  }, [explicitCharacter?.id, bookContext?.id]);
+
+  // v4.3.0 -- "Mathematical Story Grounding" (Task 3, "Automatic
+  // Context Recovery"). Real resolution order: explicit hero -> this
+  // Book's real cast -> a user pick among several -> a Concept's real
+  // `guardian`. The "scene-participant" step from the PRD's order is
+  // an honest no-op at this entry point: `draft.participants` starts
+  // empty (see the effect below) and is itself seeded *from* whichever
+  // hero this resolves to, not the other way around -- see the
+  // release doc's "Declined, with reasons".
+  const heroResolution = useMemo(
+    () =>
+      resolveGroundingHero({
+        explicitCharacter,
+        manualCharacter,
+        bookContext,
+        participantCharacters: [],
+        entities,
+        entitiesById,
+      }),
+    [explicitCharacter, manualCharacter, bookContext, entities, entitiesById],
+  );
+
+  const character = heroResolution.character;
+
+  function chooseGroundingHero(id: string) {
+    const picked = entitiesById.get(id);
+    if (picked) setManualCharacter(picked);
+  }
+
   // v3.9.2 -- reuses `getHeroStories()` (v3.9.1, unmodified) purely
   // to find which Book(s) this hero is a primary character on;
   // `storyAppearances` is passed as `[]` because this mount point has
@@ -259,7 +318,7 @@ export default function LivingStoryCanvas({
     return getHeroStories(character, [], entities);
   }, [character, entities]);
 
-  const targetBook: CanonEntity | null = heroStories[0]?.book ?? null;
+  const targetBook: CanonEntity | null = bookContext ?? heroStories[0]?.book ?? null;
 
   const chapterNumber = targetBook
     ? countScenesInBook(targetBook.id, entities) + 1
@@ -327,6 +386,37 @@ export default function LivingStoryCanvas({
   // without a second DNA read.
   const heroSignature = readHeroMathematicalSignature(heroDna);
   const heroArtifact = heroSignature?.mathematicalArtifact || "";
+
+  // v4.3.0 -- "Mathematical Story Grounding" (Task 4/5). The one
+  // shared object every Co-Pilot module below reads hero/symbol/
+  // domain/concept context from, instead of each rebuilding it from
+  // `heroSignature`/`targetBook` independently.
+  const grounding = useMemo(
+    () =>
+      buildStoryMathGrounding({
+        heroResolution,
+        heroSignature,
+        bookContext: targetBook,
+        entities,
+        targetAgeLabel: targetBook ? readStorybookCoverMeta(targetBook).ageGroupLabel : "",
+      }),
+    [heroResolution, heroSignature, targetBook, entities],
+  );
+
+  const groundingResolved = isGroundingResolved(grounding);
+
+  // v4.3.0 -- Task 8's "Grounded in" summary, shared by every
+  // FieldCoPilot panel header below.
+  const groundedInLabel = groundingResolved
+    ? [grounding.heroName, grounding.symbol, grounding.domain]
+        .filter(Boolean)
+        .join(" \u00b7 ")
+    : "";
+
+  // v4.3.0 -- Task 2's gate reason, shown as the disabled trigger's
+  // tooltip on Title/Opening/Dialogue/Refine Co-Pilot alike.
+  const groundingDisabledReason =
+    "Select a hero or mathematical concept for this Scene before Co-Pilot can ground a suggestion.";
 
   const heroName = character ? readText(character, "name", "This hero") : "";
   const signatureQuote = character
@@ -430,7 +520,7 @@ export default function LivingStoryCanvas({
     // (toolbar/Story Studio "+ Forge Story") have nothing honest to
     // narrate an invitation with, so they land directly in the
     // writing Canvas. See the release doc's "Declined, with reasons".
-    setStage(character ? "invitation" : "writing");
+    setStage(explicitCharacter ? "invitation" : "writing");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, character?.id, targetBook?.id]);
 
@@ -563,9 +653,9 @@ export default function LivingStoryCanvas({
 
     return {
       heroName: heroName || "",
-      heroTitle: heroSignature?.heroTitle || "",
-      mathematicalDomain: heroSignature?.mathematicalDomain || "",
-      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      heroTitle: grounding.heroTitle,
+      mathematicalDomain: grounding.domain,
+      mathematicalSymbol: grounding.symbol,
       signatureQuote,
       signatureArtifact: heroArtifact,
       bookTitle: targetBook?.name ?? "",
@@ -585,7 +675,7 @@ export default function LivingStoryCanvas({
     entities,
     participantNames,
     heroName,
-    heroSignature,
+    grounding,
     heroArtifact,
     signatureQuote,
     targetBook,
@@ -622,9 +712,9 @@ export default function LivingStoryCanvas({
   const openingContext = useMemo<OpeningContext>(
     () => ({
       heroName: heroName || "",
-      heroTitle: heroSignature?.heroTitle || "",
-      mathematicalDomain: heroSignature?.mathematicalDomain || "",
-      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      heroTitle: grounding.heroTitle,
+      mathematicalDomain: grounding.domain,
+      mathematicalSymbol: grounding.symbol,
       signatureQuote,
       signatureArtifact: heroArtifact,
       bookTitle: targetBook?.name ?? "",
@@ -641,7 +731,7 @@ export default function LivingStoryCanvas({
     }),
     [
       heroName,
-      heroSignature,
+      grounding,
       signatureQuote,
       heroArtifact,
       targetBook,
@@ -696,9 +786,9 @@ export default function LivingStoryCanvas({
   const dialogueContext = useMemo<DialogueContext>(
     () => ({
       heroName: heroName || "",
-      heroTitle: heroSignature?.heroTitle || "",
-      mathematicalDomain: heroSignature?.mathematicalDomain || "",
-      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      heroTitle: grounding.heroTitle,
+      mathematicalDomain: grounding.domain,
+      mathematicalSymbol: grounding.symbol,
       signatureQuote,
       signatureArtifact: heroArtifact,
       catchphrases: heroCatchphrases,
@@ -721,7 +811,7 @@ export default function LivingStoryCanvas({
     }),
     [
       heroName,
-      heroSignature,
+      grounding,
       signatureQuote,
       heroArtifact,
       heroCatchphrases,
@@ -778,15 +868,15 @@ export default function LivingStoryCanvas({
   const refineContext = useMemo<RefineContext>(
     () => ({
       heroName: heroName || "",
-      heroTitle: heroSignature?.heroTitle || "",
-      mathematicalDomain: heroSignature?.mathematicalDomain || "",
-      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      heroTitle: grounding.heroTitle,
+      mathematicalDomain: grounding.domain,
+      mathematicalSymbol: grounding.symbol,
       signatureArtifact: heroArtifact,
       signatureQuote,
       targetAgeLabel: bookMeta?.ageGroupLabel ?? "",
       manuscriptText: draft.summary,
     }),
-    [heroName, heroSignature, heroArtifact, signatureQuote, bookMeta, draft.summary],
+    [heroName, grounding, heroArtifact, signatureQuote, bookMeta, draft.summary],
   );
 
   function handleSuggest(suggestion: MarginSuggestion) {
@@ -1160,11 +1250,16 @@ export default function LivingStoryCanvas({
             <span>{learningGoalLabel}</span>
           </div>
 
+          <StoryGroundingCard
+            grounding={grounding}
+            onChooseHero={chooseGroundingHero}
+          />
+
           <StoryContinuityPanel
             heroName={heroName}
             bookTitle={targetBook?.name ?? null}
             mathematicalTopic={learningGoalLabel}
-            mathematicalSymbol={heroSignature?.mathematicalSymbol || ""}
+            mathematicalSymbol={grounding.symbol}
             relationshipNames={relationshipNames}
             locationName={bookLocations[0]?.name ?? ""}
             lessonName=""
@@ -1208,6 +1303,9 @@ export default function LivingStoryCanvas({
                 panelAriaLabel="Title Co-Pilot"
                 liveMessage={titleCoPilotLiveMessage}
                 forceClose={!open || stage !== "writing"}
+                disabled={!groundingResolved}
+                disabledReason={groundingDisabledReason}
+                groundedInLabel={groundedInLabel}
                 renderPanel={({ close }) => (
                   <TitleCoPilotPanel
                     context={titleContext}
@@ -1272,6 +1370,9 @@ export default function LivingStoryCanvas({
                 panelAriaLabel="Opening Co-Pilot"
                 liveMessage={openingCoPilotLiveMessage}
                 forceClose={!open || stage !== "writing"}
+                disabled={!groundingResolved}
+                disabledReason={groundingDisabledReason}
+                groundedInLabel={groundedInLabel}
                 renderPanel={({ close }) => (
                   <OpeningCoPilotPanel
                     context={openingContext}
@@ -1299,6 +1400,9 @@ export default function LivingStoryCanvas({
                 panelAriaLabel="Dialogue Co-Pilot"
                 liveMessage={dialogueCoPilotLiveMessage}
                 forceClose={!open || stage !== "writing"}
+                disabled={!groundingResolved}
+                disabledReason={groundingDisabledReason}
+                groundedInLabel={groundedInLabel}
                 renderPanel={({ close }) => (
                   <DialogueCoPilotPanel
                     context={dialogueContext}
@@ -1330,6 +1434,9 @@ export default function LivingStoryCanvas({
                 panelAriaLabel="Refine Co-Pilot"
                 liveMessage={refineCoPilotLiveMessage}
                 forceClose={!open || stage !== "writing"}
+                disabled={!groundingResolved}
+                disabledReason={groundingDisabledReason}
+                groundedInLabel={groundedInLabel}
                 renderPanel={({ close }) => (
                   <RefineCoPilotPanel
                     context={refineContext}

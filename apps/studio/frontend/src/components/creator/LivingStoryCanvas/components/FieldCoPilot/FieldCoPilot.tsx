@@ -22,6 +22,20 @@ interface FieldCoPilotProps {
   /** Closes the panel from the outside -- e.g. when the Living Story
    * Canvas itself closes or the stage changes away from "writing". */
   forceClose?: boolean;
+  /** v4.3.0 -- "Mathematical Story Grounding" (Task 2). When true,
+   * the trigger stays visible (so it's not a mystery why Co-Pilot
+   * disappeared) but can't be opened -- `disabledReason` explains why
+   * via the button's native tooltip. Never hides the trigger outright,
+   * matching this component's existing "always reachable, never
+   * silently removed" convention. */
+  disabled?: boolean;
+  disabledReason?: string;
+  /** v4.3.0 (Task 8, "Visible Co-Pilot Context"). A one-line summary
+   * of the grounding this panel's suggestions will use (e.g. "Lady
+   * Limit · lim · Calculus"), shown in the panel header so the writer
+   * can see why a suggestion turned out the way it did before reading
+   * a single idea. */
+  groundedInLabel?: string;
   renderPanel: (helpers: { close: () => void }) => ReactNode;
 }
 
@@ -44,6 +58,9 @@ export default function FieldCoPilot({
   panelAriaLabel,
   liveMessage,
   forceClose,
+  disabled,
+  disabledReason,
+  groundedInLabel,
   renderPanel,
 }: FieldCoPilotProps) {
   const [open, setOpen] = useState(false);
@@ -102,11 +119,16 @@ export default function FieldCoPilot({
       <button
         ref={triggerRef}
         type="button"
-        className="field-copilot-trigger"
+        className={`field-copilot-trigger ${disabled ? "field-copilot-trigger-disabled" : ""}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((current) => !current)}
+        aria-disabled={disabled || undefined}
+        title={disabled ? disabledReason : undefined}
+        onClick={() => {
+          if (disabled) return;
+          setOpen((current) => !current);
+        }}
       >
         {actionLabel}
       </button>
@@ -127,7 +149,14 @@ export default function FieldCoPilot({
               all. This header is the one addition every FieldCoPilot
               consumer (Title/Opening/Dialogue) gets for free. */}
           <div className="field-copilot-panel-header">
-            <span className="field-copilot-panel-title">{panelAriaLabel}</span>
+            <div className="field-copilot-panel-heading">
+              <span className="field-copilot-panel-title">{panelAriaLabel}</span>
+              {groundedInLabel && (
+                <span className="field-copilot-panel-grounding">
+                  Grounded in: {groundedInLabel}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               className="field-copilot-panel-close"

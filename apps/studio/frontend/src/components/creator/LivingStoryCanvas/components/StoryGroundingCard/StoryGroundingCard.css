@@ -1,0 +1,68 @@
+/**
+ * v4.3.0 -- "Mathematical Story Grounding" (Task 1). Mirrors
+ * `StoryContinuityPanel.css`'s quiet key/value-list conventions; adds
+ * an empty/chooser state `StoryContinuityPanel` never needed since
+ * that panel is purely display, never a place to resolve ambiguity.
+ */
+
+.story-grounding-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding-bottom: var(--numeria-space-3);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.story-grounding-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.story-grounding-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-grounding-row dt {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.story-grounding-row dd {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-medium);
+}
+
+.story-grounding-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.story-grounding-empty-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+}
+
+.story-grounding-empty-body {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.story-grounding-chooser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}

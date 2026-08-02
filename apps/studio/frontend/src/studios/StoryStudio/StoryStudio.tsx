@@ -67,7 +67,7 @@ import { heroNarrativeFamily, resolveHeroNarrative } from "../../theme/heroNarra
 import "./StoryStudio.css";
 
 interface StoryStudioProps {
-  onCreateStory?: () => void;
+  onCreateStory?: (bookContext?: CanonEntity) => void;
   onOpenEntity?: (entity: NumeriaEntity) => void;
 }
 
@@ -108,6 +108,15 @@ export default function StoryStudio({
   } = useStudio();
 
   const [query, setQuery] = useState("");
+
+  // v4.3.0 -- "Mathematical Story Grounding" (Task 3, real plumbing
+  // fix). When "+ Forge Story" is clicked while a real Book is
+  // selected/expanded (`isBook`), pass that Book through so Story
+  // Forge can auto-resolve its hero/symbol instead of opening with
+  // zero surrounding Canon context.
+  const handleForgeStory = () => {
+    onCreateStory?.(isBook && selectedStory ? selectedStory : undefined);
+  };
 
   const [analysis, setAnalysis] =
     useState<StoryAnalysis | null>(null);
@@ -474,7 +483,7 @@ export default function StoryStudio({
       }
       renderIcon={(item) => (item.type === "Book" ? "📖" : "🎬")}
       onSelect={selectEntity}
-      onAction={onCreateStory}
+      onAction={handleForgeStory}
     />
   );
 
@@ -507,7 +516,7 @@ export default function StoryStudio({
           )}
 
           <Button
-            onClick={onCreateStory}
+            onClick={handleForgeStory}
             disabled={!onCreateStory}
           >
             + Forge Story
@@ -874,7 +883,7 @@ export default function StoryStudio({
           description="Create an adventure that transforms a mathematical idea into a memorable experience."
         >
           <Button
-            onClick={onCreateStory}
+            onClick={() => onCreateStory?.()}
             disabled={!onCreateStory}
           >
             + Forge Story
