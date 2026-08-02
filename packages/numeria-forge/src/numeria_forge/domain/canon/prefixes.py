@@ -390,6 +390,34 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # freeform `CharacterDna.identity.constellation` text field,
     # neither of which this type touches or replaces.
     "Constellation": "NUM-CST",
+    # v3.4.0 -- "Task 5: Future Civilization Framework". "Although this
+    # release does not introduce civilizations, every galaxy should be
+    # capable of eventually containing: mathematical cities, academies,
+    # observatories, libraries, mentors, quests, books, curricula."
+    # Only reserve the architectural capability -- no cities are
+    # authored in this release, same restraint precedent as `Realm`
+    # (registered on request, zero content, zero resolver/validator,
+    # only makes `forge validate` recognize the type once someone
+    # authors one) and `Shot`/`Page`/`Asset`/`Sequence` before it. Of
+    # the PRD's eight nouns, two need no new reservation at all:
+    # "books" already has a fully governed `Book` entity type
+    # (NUM-BOOK, since v0.53.0's Book Composition Pipeline), and
+    # "mentors" is just a `Character` playing a role -- no new type,
+    # no schema change, the same way Task 3's "Hero discovery" needed
+    # nothing built for it ("becomes live automatically once a future
+    # release has a Character's own Canon record reference one"). The
+    # other six are brand-new reservations, one prefix each, requiring
+    # `slug` from day one (Canon Law #1, same as every other brand-new
+    # type in this table) plus `galaxy` -- each is scoped to exactly
+    # one Galaxy via its own `galaxy` field (the parent's `slug`), the
+    # identical pointer convention `Constellation.galaxy` established
+    # in v3.2.0. See docs/architecture/FUTURE_CIVILIZATION_FRAMEWORK.md.
+    "City": "NUM-CITY",
+    "Academy": "NUM-ACAD",
+    "Observatory": "NUM-OBSV",
+    "Library": "NUM-LIB",
+    "Quest": "NUM-QUEST",
+    "Curriculum": "NUM-CURR",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -1129,6 +1157,22 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         "camera_anchor",
         "created",
     ),
+    # v3.4.0 -- "Task 5: Future Civilization Framework". Six brand-new
+    # reservations (see PREFIX_BY_TYPE's own comment above for the
+    # full rationale and the two nouns -- Book, Mentor -- that need no
+    # reservation at all). Each requires only the same minimal shape
+    # every brand-new type starts with: `slug` (Canon Law #1) plus
+    # `galaxy`, the pointer back to the one Galaxy this record will
+    # belong to, identical to `Constellation.galaxy` immediately
+    # above. No other field is required -- deliberately, so this
+    # stays a pure reservation and not a schema guess at content no
+    # one has authored yet.
+    "City": ("id", "name", "type", "status", "version", "slug", "galaxy"),
+    "Academy": ("id", "name", "type", "status", "version", "slug", "galaxy"),
+    "Observatory": ("id", "name", "type", "status", "version", "slug", "galaxy"),
+    "Library": ("id", "name", "type", "status", "version", "slug", "galaxy"),
+    "Quest": ("id", "name", "type", "status", "version", "slug", "galaxy"),
+    "Curriculum": ("id", "name", "type", "status", "version", "slug", "galaxy"),
 }
 
 # Fields required of every non-relationship entity, regardless of type.
