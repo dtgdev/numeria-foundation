@@ -38,7 +38,9 @@ interface TitleCoPilotPanelProps {
 
 interface AiStatus {
   configured: boolean;
+  model: string | null;
   detail: string;
+  reachable: boolean;
 }
 
 function normalize(value: string): string {
@@ -105,7 +107,9 @@ export default function TitleCoPilotPanel({
         if (!cancelled) {
           setAiStatus({
             configured: false,
+            model: null,
             detail: "AI suggestions are unavailable.",
+            reachable: false,
           });
         }
       });
@@ -319,7 +323,14 @@ export default function TitleCoPilotPanel({
       </p>
 
       {aiStatus && !aiStatus.configured && (
-        <StatusMessage tone="info" title="AI suggestions are unavailable.">
+        <StatusMessage
+          tone={aiStatus.reachable ? "info" : "warning"}
+          title={
+            aiStatus.reachable
+              ? "AI suggestions are unavailable."
+              : "Can't reach the AI backend."
+          }
+        >
           Showing Canon-based title ideas instead.
         </StatusMessage>
       )}

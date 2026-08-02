@@ -16,6 +16,12 @@ export interface AiStatusResponse {
   configured: boolean;
   model: string | null;
   detail: string;
+  /** True when the backend actually answered the request (whether or
+   * not `configured` is true). False only when the request itself
+   * could not complete -- backend not running, network error, etc.
+   * Lets the UI tell "no API key set" apart from "can't reach the
+   * backend at all," which a single `configured: false` cannot. */
+  reachable: boolean;
 }
 
 const API_BASE_URL = "http://127.0.0.1:8001";
@@ -59,8 +65,22 @@ async function postJson<TResponse extends object>(
   return payload as TResponse;
 }
 
-export function getAiStatus(): Promise<AiStatusResponse> {
-  return getJson<AiStatusResponse>("/api/ai/status");
+export async function getAiStatus(): Promise<AiStatusResponse> {
+  try {
+    const result = await getJson<Omit<AiStatusResponse, "reachable">>(
+      "/api/ai/status",
+    );
+    return { ...result, reachable: true };
+  } catch {
+    // The backend never answered -- distinct from a real
+    // `configured: false` response, which still reaches here fine.
+    return {
+      configured: false,
+      model: null,
+      detail: "Could not reach the AI backend.",
+      reachable: false,
+    };
+  }
 }
 
 export function generateAiDraft(

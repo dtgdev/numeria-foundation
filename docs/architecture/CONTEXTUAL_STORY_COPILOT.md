@@ -308,3 +308,36 @@ Unmodified, reused as-is:
   is pure and covered by its blank-vs-non-blank branch), and that the title
   Co-Pilot's own behavior (Acceptance Criterion 11) is untouched by this
   release's changes.
+
+---
+
+# v4.0.3 -- Distinguish "unreachable" from "unconfigured" in AI status
+
+## Problem
+
+Both Co-Pilot panels showed the identical "AI suggestions are unavailable.
+Showing Canon-based [ideas] instead." message whether the backend had
+genuinely responded with `configured: false` (no `ANTHROPIC_API_KEY` set) or
+the request never reached the backend at all (server not running, network
+error). A developer looking at the UI alone couldn't tell which case they
+were in.
+
+## Fix
+
+`getAiStatus()` (`apps/studio/frontend/src/api/ai.ts`) now catches its own
+fetch failures internally and resolves (never rejects) with a status object
+carrying a new `reachable: boolean` field -- `true` when the backend actually
+answered (regardless of `configured`), `false` only when the request itself
+couldn't complete. `TitleCoPilotPanel.tsx` and `OpeningCoPilotPanel.tsx` both
+render a distinct message when `!reachable`: "Can't reach the AI backend."
+(tone `warning`) versus the existing "AI suggestions are unavailable." (tone
+`info`) when the backend responded but no key is configured. `StoryCompanion.tsx`
+and `StoryCoPilot.tsx` (pre-existing v3.9.x/v4.0.0 consumers of the same
+`getAiStatus()`) needed no changes -- their own catch blocks already set a
+distinct "Could not reach..." detail string and remain functionally
+equivalent, now simply less likely to fire since `getAiStatus()` no longer
+throws for network failures.
+
+## Verification
+
+`npx tsc -b --force` -- clean, zero errors.
