@@ -272,4 +272,111 @@ export function resolveSceneLocationName(
   return entitiesById.get(id)?.name ?? "";
 }
 
+/** v3.9.0 -- "Hero Storybook Entry" (Task 3, "Living Storybook
+ * Cover"). Real Book fields the Canon already carries
+ * (`target_age: {min, max}`, `page_ids`, `educational_concepts`) --
+ * see `NUM-BOOK-000001/entity.yaml` for the shape this reads. None of
+ * these are fabricated: age group and learning theme are read
+ * verbatim, and reading time is an honestly-labeled *estimate*
+ * (`~N min`, never a fake precise figure) derived from the Book's own
+ * real page count, the same "real data, honest computed derivation"
+ * pattern `getPrimaryBook()`'s roman-numeral conversion already uses
+ * elsewhere in this app. */
+export interface StorybookCoverMeta {
+  ageGroupLabel: string;
+  readingTimeLabel: string;
+  learningThemeLabel: string;
+}
+
+function readNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function readStorybookCoverMeta(book: CanonEntity): StorybookCoverMeta {
+  const targetAge = book.data.target_age;
+  const ageMin =
+    targetAge && typeof targetAge === "object"
+      ? readNumber((targetAge as Record<string, unknown>).min)
+      : null;
+  const ageMax =
+    targetAge && typeof targetAge === "object"
+      ? readNumber((targetAge as Record<string, unknown>).max)
+      : null;
+
+  const ageGroupLabel =
+    ageMin !== null && ageMax !== null
+      ? `Ages ${ageMin}-${ageMax}`
+      : ageMin !== null
+        ? `Ages ${ageMin}+`
+        : "";
+
+  const pageIds = readIdList(book, "page_ids");
+  // ~2 minutes/page is a rough, honestly-labeled estimate for an
+  // illustrated children's story page (narration + looking at the
+  // art) -- not a measurement of any real narration audio duration.
+  const readingTimeLabel =
+    pageIds.length > 0 ? `~${Math.max(3, pageIds.length * 2)} min` : "";
+
+  const concepts = Array.isArray(book.data.educational_concepts)
+    ? book.data.educational_concepts.filter(
+        (item): item is string => typeof item === "string" && Boolean(item.trim()),
+      )
+    : [];
+  const learningThemeLabel =
+    concepts.length > 0
+      ? concepts.slice(0, 3).join(", ")
+      : readText(book, "series", "");
+
+  return { ageGroupLabel, readingTimeLabel, learningThemeLabel };
+}
+
+/** v3.9.0 -- "Hero Storybook Entry" (Task 6, "Story Progress as a
+ * Journey"). The PRD names a 7-stage reading journey (Cover ->
+ * Chapter One -> Discovery -> Challenge -> Solution -> Understanding
+ * -> Celebration) that reads as "where is the learner in this
+ * experience", distinct from the existing 8-beat *authoring* Story
+ * Timeline above (Origin/Call/First Failure/Mentor/Discovery/
+ * Victory/Lesson/Next Adventure -- "which dramatic beats has this
+ * story authored"). Rather than inventing a second, parallel data
+ * source, each journey stage maps onto one or more of the real
+ * authored beats already resolved by `mapScenesToBeats()`: a stage
+ * lights up the moment any of its mapped beats has a real scene. This
+ * keeps "Journey" and "Timeline" honestly in sync with the same
+ * underlying Canon data, just presented as two different lenses on
+ * it. `cover` is always complete once a Book has been opened at all
+ * (the caller passes that in, this function doesn't guess it). */
+export interface JourneyStage {
+  key: string;
+  label: string;
+  complete: boolean;
+}
+
+const JOURNEY_STAGE_BEATS: Array<[string, string, string[]]> = [
+  ["chapter_one", "Chapter One", ["origin", "call"]],
+  ["discovery", "Discovery", ["discovery"]],
+  ["challenge", "Challenge", ["first_failure", "mentor"]],
+  ["solution", "Solution", ["victory"]],
+  ["understanding", "Understanding", ["lesson"]],
+  ["celebration", "Celebration", ["next_adventure"]],
+];
+
+export function mapBeatsToJourney(
+  beatMap: Map<string, BookSceneAppearance>,
+  coverOpened: boolean,
+): JourneyStage[] {
+  const stages: JourneyStage[] = [
+    { key: "cover", label: "Cover", complete: coverOpened },
+  ];
+
+  for (const [key, label, beats] of JOURNEY_STAGE_BEATS) {
+    stages.push({
+      key,
+      label,
+      complete: beats.some((beat) => beatMap.has(beat)),
+    });
+  }
+
+  return stages;
+}
+
 export { readText, readIdList };

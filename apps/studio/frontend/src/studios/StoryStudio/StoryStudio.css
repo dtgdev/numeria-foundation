@@ -207,6 +207,173 @@
   font-style: italic;
 }
 
+/* v3.9.0 -- "Hero Storybook Entry" (Task 4, "Hero Narration"). A
+ * single dismissible banner playing the featured hero's greeting the
+ * moment the Storybook Cover opens, plus a small persistent control
+ * to replay it -- mirrors `HeroIntroduction.tsx`'s own "Replay"
+ * convention (v3.8.1) rather than inventing a new one. */
+.story-forge-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border-radius: var(--numeria-radius-lg);
+  background: color-mix(in srgb, var(--character-accent, #7b61ff) 12%, var(--numeria-surface));
+  border: 1px solid color-mix(in srgb, var(--character-accent, #7b61ff) 30%, var(--numeria-border));
+}
+
+.story-forge-greeting p {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-style: italic;
+}
+
+.story-forge-greeting-dismiss {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-pill);
+  background: transparent;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+}
+
+.story-forge-greeting-dismiss:hover {
+  color: var(--numeria-text-primary);
+  border-color: var(--numeria-text-muted);
+}
+
+.story-forge-replay-greeting {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: transparent;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+}
+
+.story-forge-replay-greeting:hover {
+  color: var(--numeria-text-primary);
+  border-color: var(--numeria-text-muted);
+}
+
+/* v3.9.0 -- "Hero Storybook Entry" (Task 6, "Story Progress as a
+ * Journey"). A different, more cinematic lens on the same real
+ * per-scene `narrative_beat` data the Story Timeline card already
+ * renders (see `mapBeatsToJourney()` in storyProfile.ts) -- Cover
+ * plus six chapter-of-the-adventure stages, lit as they're reached,
+ * visually modeled on `HeroBanner.tsx`'s own Evolution Journey track
+ * (`.hero-forge-timeline-*`) for a consistent Hero <-> Story feel. */
+.story-forge-journey {
+  padding: var(--numeria-space-4) var(--numeria-space-2);
+  border-top: 1px solid var(--numeria-border);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.story-forge-journey-headline {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.story-forge-journey-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-forge-journey-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: var(--numeria-space-3);
+}
+
+.story-forge-journey-stage:not(:last-child)::after {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 1px;
+  margin-right: var(--numeria-space-3);
+  background: var(--numeria-border-strong);
+}
+
+.story-forge-journey-dot {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--numeria-border-strong);
+  border-radius: 50%;
+  background: var(--numeria-surface);
+}
+
+.story-forge-journey-stage-complete .story-forge-journey-dot {
+  border-color: var(--character-accent, #7b61ff);
+  background: var(--character-accent, #7b61ff);
+}
+
+.story-forge-journey-label {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  white-space: nowrap;
+}
+
+.story-forge-journey-stage-complete .story-forge-journey-label {
+  color: var(--numeria-text-primary);
+}
+
+/* v3.9.0 -- "Hero Storybook Entry" (Task 5, "Living Story World").
+ * Eight quiet per-mathematical-domain-family backdrop treatments for
+ * the Story Forge canvas, applied via the same
+ * `signatureEffectFamily()` grouping the rest of this release already
+ * uses (`heroNarrativeFamily()` in theme/heroNarrative.ts) -- "family
+ * not fabrication" (v3.8.0 precedent), not 19 bespoke per-hero
+ * backgrounds. Deliberately subtle (a fixed low-opacity radial wash
+ * behind the existing white cards, no motion) so it supports reading
+ * and editing rather than competing with them. */
+.story-atmosphere-calculus .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(123, 97, 255, 0.07), transparent 55%);
+}
+
+.story-atmosphere-algebra .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(66, 133, 244, 0.07), transparent 55%);
+}
+
+.story-atmosphere-geometry .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(52, 168, 83, 0.07), transparent 55%);
+}
+
+.story-atmosphere-trigonometry .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(244, 180, 0, 0.07), transparent 55%);
+}
+
+.story-atmosphere-statistics-probability .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(234, 67, 53, 0.07), transparent 55%);
+}
+
+.story-atmosphere-linear-algebra .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(103, 58, 183, 0.07), transparent 55%);
+}
+
+.story-atmosphere-arithmetic-fractions .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(255, 138, 0, 0.07), transparent 55%);
+}
+
+.story-atmosphere-default .forge-layout-canvas {
+  background: radial-gradient(circle at 15% 0%, rgba(123, 97, 255, 0.05), transparent 55%);
+}
+
 /* v0.63.0 -- "Story Cinematics": the real 8-beat Story Timeline,
  * replacing the old 4-stage static placeholder (kept below, unchanged,
  * for the bare-Scene fallback path). Each beat is a small pill --

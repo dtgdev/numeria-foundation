@@ -8,6 +8,7 @@ import { Button, GeometricAvatar, Icon, ProgressRing } from "../../../../compone
 import { useCountUp } from "../../../../hooks";
 
 import { getEntityAccent } from "../../../../theme/characterAccent";
+import { resolveHeroNarrative } from "../../../../theme/heroNarrative";
 import { hashToIndex } from "../../../../theme/colorHash";
 
 import type {
@@ -87,6 +88,15 @@ interface HeroBannerProps {
    * without a caller that tracks introduction visibility -- the
    * button only renders when a handler is actually provided. */
   onReplayIntroduction?: () => void;
+  /** v3.9.0 -- "Hero Storybook Entry" (Task 1, "The Story
+   * Invitation"). Called with `primaryBook.id` when the learner
+   * accepts the hero's invitation into their first story. Optional
+   * so `HeroBanner` keeps working standalone (tests, future reuse)
+   * without a caller that owns the Cinematic Book Transition -- the
+   * button only renders when both a handler and a real `primaryBook`
+   * are present (a hero with no story yet has nothing honest to
+   * invite the learner into). */
+  onEnterStory?: (bookId: string) => void;
 }
 
 interface AtmosphereParticle {
@@ -160,6 +170,7 @@ export default function HeroBanner({
   onAddRelationship,
   onForgeHero,
   onReplayIntroduction,
+  onEnterStory,
   onNavigateTab,
   onVoiceLineTriggered,
 }: HeroBannerProps) {
@@ -658,6 +669,27 @@ export default function HeroBanner({
           <p className="hero-forge-color-theme">{colorTheme}</p>
 
           <p className="hero-forge-summary">{summary}</p>
+
+          {/* v3.9.0 -- "Hero Storybook Entry" (Task 1, "The Story
+           * Invitation"). A single, primary, hero-personality-
+           * flavored invitation, replacing the generic "click
+           * Stories" navigation with something that reads like the
+           * hero is speaking -- see `resolveHeroNarrative()` for why
+           * the copy is grouped by mathematical-domain family rather
+           * than fabricated per character. Only renders when a real
+           * `primaryBook` exists: a hero with no authored story yet
+           * has nothing honest to invite the learner into, so the
+           * Command Deck simply doesn't offer it rather than linking
+           * to an empty Story Forge. */}
+          {onEnterStory && primaryBook && heroMathematicalSignature && (
+            <button
+              type="button"
+              className="hero-forge-story-invitation"
+              onClick={() => onEnterStory(primaryBook.id)}
+            >
+              {resolveHeroNarrative(heroMathematicalSignature.mathematicalDomain).invitation}
+            </button>
+          )}
 
           {/* v1.26.0 -- primary action unchanged (a real, existing
            * capability); secondary actions now include real tab

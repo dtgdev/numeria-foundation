@@ -17,6 +17,8 @@ import { HeroBanner } from "./components/HeroBanner";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
 } from "./components/HeroIntroduction/HeroIntroduction";
+import BookTransition from "./components/BookTransition/BookTransition";
+import { markStorybookOpened, setStorybookReturnHero } from "../StoryStudio/storybookSession";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import CharacterUniverse from "./components/CharacterUniverse/CharacterUniverse";
@@ -132,6 +134,7 @@ export default function CharacterStudio({
     selectEntity,
     refreshStudio,
     refreshNeighbors,
+    setActiveSection,
   } = useStudio();
 
   // v0.65.0 -- "Canon Authoring Studio". Off by default -- Character
@@ -679,6 +682,41 @@ export default function CharacterStudio({
 
     setShowHeroIntroduction(!hasSeenHeroIntroduction(selectedCharacter.id));
   }, [selectedCharacter]);
+
+  // v3.9.0 -- "Hero Storybook Entry" (Task 1/2, "Story Invitation" +
+  // "Cinematic Book Transition"). `bookTransitionBookId` is the id of
+  // the Book the learner just accepted an invitation into -- `null`
+  // means no cinematic is playing. Reset on hero switch, the same
+  // guard `voicePulseSignal`/`galaxyHistory` already apply, so a
+  // transition never carries over onto a newly selected hero.
+  const [bookTransitionBookId, setBookTransitionBookId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBookTransitionBookId(null);
+  }, [selectedCharacter?.id]);
+
+  function handleEnterStory(bookId: string) {
+    setBookTransitionBookId(bookId);
+  }
+
+  function handleBookTransitionComplete(bookId: string) {
+    if (selectedCharacter) {
+      // v3.9.0 (Task 7, "Smooth Return"). Remembers which hero
+      // invited the learner into this Book, read back by Story
+      // Studio's own Return action -- see `storybookSession.ts`.
+      setStorybookReturnHero(bookId, selectedCharacter.id);
+    }
+    // v3.9.0 (Task 3, "Living Storybook Cover"). The cinematic itself
+    // already ended with "Story Forge appears" -- landing the learner
+    // on a second, redundant cover-open click would feel like the
+    // cinematic hadn't actually finished. Marking it opened here, not
+    // inside Story Studio, keeps that decision at the one call site
+    // that actually knows a transition just played.
+    markStorybookOpened(bookId);
+    setBookTransitionBookId(null);
+    selectEntity(bookId);
+    setActiveSection("stories");
+  }
 
   // v1.26.0 -- "Cinematic Hero Experience". The subset of readiness
   // dimensions worth surfacing by default (section 12.4's "summary +
@@ -1472,6 +1510,7 @@ export default function CharacterStudio({
                 onNavigateTab={handleNavigateTab}
                 onVoiceLineTriggered={handleVoiceLineTriggered}
                 onReplayIntroduction={() => setShowHeroIntroduction(true)}
+                onEnterStory={handleEnterStory}
               />
 
               {/* v3.7.0 -- "Hero Signature Portrait System" (Task 5).
@@ -1490,6 +1529,28 @@ export default function CharacterStudio({
                   primaryVoiceLine={primaryVoiceLine}
                   heroMathematicalSignature={heroMathematicalSignature}
                   onComplete={() => setShowHeroIntroduction(false)}
+                />
+              )}
+
+              {/* v3.9.0 -- "Hero Storybook Entry" (Task 2). Sits above
+               * everything (fixed, full-viewport -- see
+               * `.book-transition-overlay`), so it plays over the
+               * whole Command Deck rather than being clipped to this
+               * panel. */}
+              {bookTransitionBookId && selectedCharacter && (
+                <BookTransition
+                  character={selectedCharacter}
+                  bookId={bookTransitionBookId}
+                  bookTitle={
+                    entities.find((entity) => entity.id === bookTransitionBookId)?.name ||
+                    "this story"
+                  }
+                  heroMathematicalSignature={heroMathematicalSignature}
+                  portraitPath={
+                    (portraitArtwork && portraitArtwork.imagePath) ||
+                    readText(selectedCharacter, "portrait_path", "")
+                  }
+                  onComplete={handleBookTransitionComplete}
                 />
               )}
             </div>

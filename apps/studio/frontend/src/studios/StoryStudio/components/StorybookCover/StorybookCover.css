@@ -1,0 +1,118 @@
+/**
+ * v3.9.0 -- "Hero Storybook Entry" (Task 3, "Living Storybook
+ * Cover"). Reads like a published children's book cover -- a tall,
+ * centered "page" on a quiet accent-tinted backdrop, deliberately
+ * not another white dashboard card.
+ */
+
+.storybook-cover {
+  display: grid;
+  place-items: center;
+  min-height: 480px;
+  padding: var(--numeria-space-8) var(--numeria-space-4);
+  border-radius: var(--numeria-radius-2xl);
+  background: radial-gradient(
+    circle at 50% 20%,
+    color-mix(in srgb, var(--character-accent) 14%, var(--numeria-canvas)) 0%,
+    var(--numeria-canvas) 70%
+  );
+}
+
+.storybook-cover-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  max-width: 560px;
+  padding: var(--numeria-space-8) var(--numeria-space-6);
+  border-radius: var(--numeria-radius-xl);
+  background: var(--numeria-surface, #fff);
+  box-shadow: var(--numeria-shadow-hero, 0 20px 60px rgba(0, 0, 0, 0.15));
+  text-align: center;
+}
+
+.storybook-cover-symbol {
+  font-family: var(--numeria-font-family-serif);
+  font-size: clamp(2.4rem, 6vw, 3.6rem);
+  color: color-mix(in srgb, var(--character-accent) 80%, #000 10%);
+}
+
+.storybook-cover-title {
+  margin: 0;
+  font-family: var(--numeria-font-family-serif);
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  color: var(--numeria-text-primary);
+}
+
+.storybook-cover-subtitle {
+  margin: 0;
+  max-width: 460px;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-md);
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.storybook-cover-cast {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--numeria-space-4);
+  margin-top: var(--numeria-space-2);
+}
+
+.storybook-cover-cast-member {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-1);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  color: var(--numeria-text-secondary);
+}
+
+.storybook-cover-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--numeria-space-5);
+  margin: var(--numeria-space-3) 0 0;
+}
+
+.storybook-cover-meta-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.storybook-cover-meta-item dt {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.storybook-cover-meta-item dd {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.storybook-cover-open {
+  margin-top: var(--numeria-space-4);
+  padding: 12px 28px;
+  border-radius: var(--numeria-radius-pill);
+  background: color-mix(in srgb, var(--character-accent) 88%, #000 4%);
+  color: #fff;
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.storybook-cover-hint {
+  margin: var(--numeria-space-2) 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-style: italic;
+}

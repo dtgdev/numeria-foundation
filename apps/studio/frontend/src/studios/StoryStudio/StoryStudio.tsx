@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import type { CSSProperties } from "react";
 
 import type { CanonEntity } from "../../api";
 
@@ -39,12 +40,29 @@ import {
   getBookCharacters,
   getBookLocations,
   getBookScenes,
+  mapBeatsToJourney,
   mapScenesToBeats,
   NARRATIVE_BEATS,
   readSceneAtmosphere,
+  readStorybookCoverMeta,
   resolveOpeningScene,
   resolveSceneLocationName,
 } from "./storyProfile";
+
+import {
+  getStorybookReturnHero,
+  hasStorybookBeenOpened,
+  markStorybookOpened,
+} from "./storybookSession";
+
+import StorybookCover from "./components/StorybookCover/StorybookCover";
+
+import { getDnaForCharacter } from "../../api/characterDna";
+import type { CharacterDnaDetail } from "../../api/characterDna";
+import {
+  readHeroMathematicalSignature,
+} from "../CharacterStudio/characterProfile";
+import { heroNarrativeFamily, resolveHeroNarrative } from "../../theme/heroNarrative";
 
 import "./StoryStudio.css";
 
@@ -86,6 +104,7 @@ export default function StoryStudio({
     selectedEntity,
     selectedId,
     selectEntity,
+    setActiveSection,
   } = useStudio();
 
   const [query, setQuery] = useState("");
@@ -193,6 +212,35 @@ export default function StoryStudio({
     setAnalysisError("");
   }, [selectedStory?.id]);
 
+  // v3.9.0 -- "Hero Storybook Entry" (Task 3, "Living Storybook
+  // Cover"). Reset per Book, initialized from `hasStorybookBeenOpened()`
+  // so a learner who just lived through the Cinematic Book Transition
+  // (Task 2) lands directly inside the Story Forge dashboard rather
+  // than facing a second, redundant "open the book" click -- but a
+  // learner who reaches the same Book any other way (nav rail, Story
+  // Library click) still meets the cover first, every session.
+  const [coverOpen, setCoverOpen] = useState(false);
+
+  useEffect(() => {
+    if (!selectedStory || !isBook) {
+      return;
+    }
+    setCoverOpen(hasStorybookBeenOpened(selectedStory.id));
+  }, [selectedStory, isBook]);
+
+  // v3.9.0 (Task 4, "Hero Narration"). Shown once right after the
+  // cover opens; replayable via a small control in the dashboard
+  // header below.
+  const [showGreeting, setShowGreeting] = useState(false);
+
+  function handleOpenCover() {
+    if (selectedStory) {
+      markStorybookOpened(selectedStory.id);
+    }
+    setCoverOpen(true);
+    setShowGreeting(true);
+  }
+
   async function analyzeSelectedStory() {
     if (!selectedStory) {
       return;
@@ -241,6 +289,50 @@ export default function StoryStudio({
     [isBook, selectedStory, entitiesById],
   );
 
+  // v3.9.0 (Task 3 + Task 5 + Task 8, "Hero-Story Continuity"). A
+  // lightweight per-Book `CharacterDna` fetch for the Book's own
+  // first `bookCharacters` entry -- the same `getDnaForCharacter()`
+  // call and `cancelled`-guard pattern `CharacterStudio.tsx` already
+  // uses for its own Hero Command Deck (v3.7.1), reused here so the
+  // Storybook Cover's mathematical symbol, the Hero Narration
+  // greeting, and the Living Story World atmosphere (Task 5, below)
+  // all resolve from the exact same DNA record the hero's own Command
+  // Deck reads -- one shared source, not three that could drift.
+  const [heroDna, setHeroDna] = useState<CharacterDnaDetail | null>(null);
+
+  const featuredCharacterId = bookCharacters[0]?.id ?? null;
+
+  useEffect(() => {
+    if (!featuredCharacterId) {
+      setHeroDna(null);
+      return;
+    }
+
+    let cancelled = false;
+    setHeroDna(null);
+
+    getDnaForCharacter(featuredCharacterId)
+      .then((detail) => {
+        if (!cancelled) {
+          setHeroDna(detail);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHeroDna(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [featuredCharacterId]);
+
+  const heroMathematicalSignature = readHeroMathematicalSignature(heroDna);
+  const mathematicalDomain = heroMathematicalSignature?.mathematicalDomain || "";
+  const heroNarrative = resolveHeroNarrative(mathematicalDomain);
+
+
   const bookLocations = useMemo(
     () =>
       isBook && selectedStory
@@ -274,6 +366,48 @@ export default function StoryStudio({
     () => mapScenesToBeats(bookScenes),
     [bookScenes],
   );
+
+  // v3.9.0 -- "Hero Storybook Entry" (Task 6, "Story Progress as a
+  // Journey"). See `mapBeatsToJourney()` for why this is a different
+  // lens on the same real `beatMap` data, not a second parallel
+  // system.
+  const journeyStages = useMemo(
+    () => (isBook ? mapBeatsToJourney(beatMap, coverOpen) : []),
+    [isBook, beatMap, coverOpen],
+  );
+
+  const coverMeta = useMemo(
+    () =>
+      isBook && selectedStory
+        ? readStorybookCoverMeta(selectedStory)
+        : { ageGroupLabel: "", readingTimeLabel: "", learningThemeLabel: "" },
+    [isBook, selectedStory],
+  );
+
+  // v3.9.0 -- "Hero Storybook Entry" (Task 7, "Smooth Return"). Which
+  // hero (if any) invited the learner into this specific Book this
+  // session -- see `storybookSession.ts`. `null` when the learner
+  // reached this Book any other way (nav rail, Story Library click),
+  // in which case there's nothing honest to "return" to and the
+  // action simply doesn't render.
+  const returnHeroId =
+    isBook && selectedStory ? getStorybookReturnHero(selectedStory.id) : null;
+
+  function handleReturnToHero() {
+    if (!returnHeroId) {
+      return;
+    }
+    selectEntity(returnHeroId);
+    setActiveSection("characters");
+  }
+
+  const atmosphereFamily = isBook ? heroNarrativeFamily(mathematicalDomain) : "default";
+  const featuredAccent = bookCharacters[0]
+    ? getEntityAccent(bookCharacters[0])
+    : undefined;
+  const accentStyle = featuredAccent
+    ? ({ "--character-accent": featuredAccent } as CSSProperties)
+    : undefined;
 
   const openingAtmosphere = useMemo(
     () =>
@@ -344,12 +478,24 @@ export default function StoryStudio({
         />
       }
       actions={
-        <Button
-          onClick={onCreateStory}
-          disabled={!onCreateStory}
-        >
-          + Forge Story
-        </Button>
+        <>
+          {/* v3.9.0 -- "Hero Storybook Entry" (Task 7, "Smooth
+           * Return"). Only appears once inside an opened Book that a
+           * Story Invitation actually carried the learner into --
+           * see `returnHeroId` above. */}
+          {isBook && coverOpen && returnHeroId && (
+            <Button variant="secondary" onClick={handleReturnToHero}>
+              ← Return to My Hero
+            </Button>
+          )}
+
+          <Button
+            onClick={onCreateStory}
+            disabled={!onCreateStory}
+          >
+            + Forge Story
+          </Button>
+        </>
       }
     />
   );
@@ -360,10 +506,51 @@ export default function StoryStudio({
       toolbar={toolbar}
       libraryLabel="Story Forge library"
       canvasLabel="Story Forge canvas"
-      className="story-forge-layout"
+      className={
+        isBook
+          ? `story-forge-layout story-atmosphere-${atmosphereFamily}`
+          : "story-forge-layout"
+      }
     >
-      {selectedStory ? (
+      {isBook && selectedStory && !coverOpen ? (
+        <StorybookCover
+          book={selectedStory}
+          summary={readText(
+            selectedStory,
+            "summary",
+            "This story is waiting for its next chapter.",
+          )}
+          bookCharacters={bookCharacters}
+          meta={coverMeta}
+          mathematicalSymbol={heroMathematicalSignature?.mathematicalSymbol || ""}
+          mathematicalDomain={mathematicalDomain}
+          onOpen={handleOpenCover}
+        />
+      ) : selectedStory ? (
         <>
+          {showGreeting && (
+            <section className="story-forge-greeting" style={accentStyle}>
+              <p>{heroNarrative.greeting}</p>
+              <button
+                type="button"
+                className="story-forge-greeting-dismiss"
+                onClick={() => setShowGreeting(false)}
+              >
+                Dismiss
+              </button>
+            </section>
+          )}
+
+          {isBook && !showGreeting && (
+            <button
+              type="button"
+              className="story-forge-replay-greeting"
+              onClick={() => setShowGreeting(true)}
+            >
+              ↻ Replay Greeting
+            </button>
+          )}
+
           <section className="story-forge-hero">
             {isBook && bookCharacters.length >= 2 ? (
               <div className="story-forge-hero-meeting">
@@ -462,6 +649,28 @@ export default function StoryStudio({
                   Atmosphere not yet authored for this story's opening scene.
                 </span>
               )}
+            </section>
+          )}
+
+          {isBook && journeyStages.length > 0 && (
+            <section className="story-forge-journey" style={accentStyle}>
+              <p className="story-forge-journey-headline">Story Journey</p>
+
+              <ol className="story-forge-journey-track">
+                {journeyStages.map((stage) => (
+                  <li
+                    className={
+                      stage.complete
+                        ? "story-forge-journey-stage story-forge-journey-stage-complete"
+                        : "story-forge-journey-stage"
+                    }
+                    key={stage.key}
+                  >
+                    <span className="story-forge-journey-dot" aria-hidden="true" />
+                    <span className="story-forge-journey-label">{stage.label}</span>
+                  </li>
+                ))}
+              </ol>
             </section>
           )}
 

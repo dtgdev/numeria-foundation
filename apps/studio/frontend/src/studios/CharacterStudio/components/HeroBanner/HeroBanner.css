@@ -526,6 +526,43 @@
   line-height: var(--numeria-line-height-relaxed);
 }
 
+/* v3.9.0 -- "Hero Storybook Entry" (Task 1, "The Story Invitation").
+ * A single, standout accent-colored CTA -- deliberately heavier than
+ * the secondary `.hero-forge-actions` row below it (larger type,
+ * filled accent background, its own glow on hover) so it reads as
+ * "the hero is speaking to you", not just another toolbar button. */
+.hero-forge-story-invitation {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-5);
+  padding: 14px 26px;
+  border: none;
+  border-radius: var(--numeria-radius-pill);
+  background: color-mix(in srgb, var(--character-accent) 88%, #000 4%);
+  color: #fff;
+  font-family: var(--numeria-font-family-serif, inherit);
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  cursor: pointer;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--character-accent) 45%, transparent);
+  transition:
+    transform var(--numeria-transition-fast),
+    box-shadow var(--numeria-transition-fast);
+}
+
+.hero-forge-story-invitation:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--character-accent) 60%, transparent);
+}
+
+.hero-forge-story-invitation:active {
+  transform: translateY(0);
+}
+
 .hero-forge-actions {
   position: relative;
   z-index: 1;
