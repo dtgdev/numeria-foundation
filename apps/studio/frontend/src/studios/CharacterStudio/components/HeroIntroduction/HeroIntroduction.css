@@ -1,0 +1,195 @@
+/**
+ * v3.7.0 -- "Hero Signature Portrait System" (Task 5, "Hero
+ * Introduction Animation"). A full-bleed overlay that plays once per
+ * Character (see `hasSeenHeroIntroduction()`), gating the real Hero
+ * Command Deck's interactivity until it completes or is skipped.
+ * Deliberately reuses the same dark-instrument language
+ * `.hero-forge-viewport` already established, at full-overlay scale.
+ */
+
+.hero-intro-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--numeria-radius-2xl);
+  background: #05060b;
+}
+
+.hero-intro-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(
+      circle at 50% 40%,
+      color-mix(in srgb, var(--character-accent) 22%, #05060b) 0%,
+      #05060b 70%
+    );
+  opacity: 1;
+  transition: opacity 1.2s ease;
+}
+
+.hero-intro-stage-veil .hero-intro-veil {
+  opacity: 1;
+}
+
+.hero-intro-skip {
+  position: absolute;
+  top: var(--numeria-space-4);
+  right: var(--numeria-space-4);
+  z-index: 5;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--numeria-radius-pill);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.hero-intro-skip:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+}
+
+.hero-intro-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-5);
+  max-width: 560px;
+  padding: var(--numeria-space-6);
+  text-align: center;
+}
+
+.hero-intro-narrator-line {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--numeria-font-family-serif);
+  font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+  font-style: italic;
+  opacity: 0;
+  animation: hero-intro-fade-in 1.4s ease forwards;
+}
+
+.hero-intro-portrait-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(140px, 20vw, 220px);
+  height: clamp(140px, 20vw, 220px);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 1.4s ease, transform 1.4s ease;
+}
+
+.hero-intro-stage-materialize .hero-intro-portrait-frame,
+.hero-intro-stage-speaking .hero-intro-portrait-frame {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hero-intro-portrait-image {
+  width: 100%;
+  height: 100%;
+  border: 4px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--character-accent) 45%, transparent);
+}
+
+.hero-intro-portrait-symbol {
+  color: #fff;
+  font-family: var(--numeria-font-family-serif);
+  font-size: 4rem;
+  text-shadow: 0 0 30px color-mix(in srgb, var(--character-accent) 80%, white);
+}
+
+.hero-intro-symbol-glow {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--character-accent) 85%, #05060b);
+  color: #fff;
+  font-family: var(--numeria-font-family-serif);
+  font-size: 1.1rem;
+  opacity: 0;
+  animation: hero-intro-symbol-appear 1s ease forwards;
+  animation-delay: 1.6s;
+}
+
+.hero-intro-stage-veil .hero-intro-symbol-glow,
+.hero-intro-stage-narrator .hero-intro-symbol-glow {
+  animation-play-state: paused;
+  opacity: 0;
+}
+
+.hero-intro-voice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  opacity: 0;
+  animation: hero-intro-fade-in 1s ease forwards;
+}
+
+.hero-intro-quote {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-md);
+  font-style: italic;
+}
+
+.hero-intro-fallback {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: var(--numeria-font-size-sm);
+}
+
+@keyframes hero-intro-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-intro-symbol-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-intro-narrator-line,
+  .hero-intro-portrait-frame,
+  .hero-intro-symbol-glow,
+  .hero-intro-voice {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

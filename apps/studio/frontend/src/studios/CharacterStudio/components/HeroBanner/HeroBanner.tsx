@@ -15,6 +15,7 @@ import type {
   CharacterTabKey,
   CharacterVoiceLineSummary,
   CharacterVoiceProfile,
+  PortraitLifecycleResult,
   PowerSummary,
   PrimaryBook,
   ReadinessResult,
@@ -35,6 +36,10 @@ interface HeroBannerProps {
   animationTotalCount: number;
   primaryBook: PrimaryBook | null;
   portraitArtwork: CharacterArtworkSummary | null;
+  /** v3.7.0 -- "Hero Signature Portrait System" (Task 7). `null`
+   * until the caller's own readiness computation resolves (mirrors
+   * `readiness` itself never being partially-undefined). */
+  portraitLifecycle: PortraitLifecycleResult | null;
   voiceProfile: CharacterVoiceProfile | null;
   primaryVoiceLine: CharacterVoiceLineSummary | null;
   onAddRelationship: () => void;
@@ -119,6 +124,7 @@ export default function HeroBanner({
   animationTotalCount,
   primaryBook,
   portraitArtwork,
+  portraitLifecycle,
   voiceProfile,
   primaryVoiceLine,
   onAddRelationship,
@@ -161,6 +167,13 @@ export default function HeroBanner({
   const portraitPath =
     (portraitArtwork && portraitArtwork.imagePath) ||
     readText(character, "portrait_path", "");
+
+  // v3.7.0 -- "Hero Signature Portrait System" (Task 3). The one
+  // Canon field every character already carries that reads as a
+  // "signature symbol" -- the same `symbol` field the Readiness
+  // engine's own "Symbol / Visual Design" dimension already checks.
+  // No new schema needed: this is real data, not an invented prop.
+  const mathematicalSymbol = readText(character, "symbol", "");
 
   // v0.61.0 -- "Character Voice Canon". `hasAudio` gates real
   // `<audio>` playback; otherwise the control's fallback text is the
@@ -257,6 +270,14 @@ export default function HeroBanner({
             ))}
           </div>
 
+          {/* v3.7.0 -- "Hero Signature Portrait System" (Task 3).
+           * A quiet header treatment above the portrait frame itself
+           * -- present in both the published and pending states, so
+           * the panel always reads as "this hero's one canonical
+           * portrait", not just a placeholder label that vanishes
+           * once art exists. */}
+          <p className="hero-forge-signature-eyebrow">Hero Signature Portrait</p>
+
           <div className="hero-forge-portrait-frame">
             <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
             <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
@@ -272,21 +293,33 @@ export default function HeroBanner({
               // silent initials fallback: no real character has an
               // approved portrait image yet, so this is the *normal*
               // state today, not a degraded one.
+              //
+              // v3.7.0 -- "Hero Signature Portrait System" (Task 3).
+              // Redesigned per the spec's own instruction: name,
+              // title, and mathematical symbol replace the old bare
+              // "Portrait Coming Soon" wording, and the readiness
+              // ring (already a small corner badge, see
+              // `.hero-forge-readiness-ring` below) stays the only
+              // status indicator -- never the primary focus here.
               <div
                 className="hero-forge-portrait-pending"
-                aria-label={`${character.name} portrait pending`}
+                aria-label={`${character.name} Hero Signature Portrait pending`}
               >
-                <GeometricAvatar
-                  size={56}
-                  accent={accent}
-                  className="hero-forge-portrait-pending-icon"
-                />
+                {mathematicalSymbol ? (
+                  <span className="hero-forge-portrait-pending-symbol" aria-hidden="true">
+                    {mathematicalSymbol}
+                  </span>
+                ) : (
+                  <GeometricAvatar
+                    size={56}
+                    accent={accent}
+                    className="hero-forge-portrait-pending-icon"
+                  />
+                )}
 
-                <p className="hero-forge-portrait-pending-label">
-                  Portrait
-                  <br />
-                  Coming Soon
-                </p>
+                <p className="hero-forge-portrait-pending-name">{character.name}</p>
+
+                <p className="hero-forge-portrait-pending-label">{role}</p>
 
                 {portraitArtwork && (
                   <p className="hero-forge-portrait-pending-meta">
@@ -294,6 +327,19 @@ export default function HeroBanner({
                   </p>
                 )}
               </div>
+            )}
+
+            {/* v3.7.0 -- (Task 3/4). A small glowing signature-symbol
+             * badge on the portrait frame's own edge, present once a
+             * real portrait image exists (the pending state already
+             * shows the symbol as its centerpiece above) -- the
+             * "living painting" ambient glow the spec asks for,
+             * built from real Canon data (the same `symbol` field),
+             * never a fabricated icon. */}
+            {portraitPath && mathematicalSymbol && (
+              <span className="hero-forge-portrait-symbol-badge" aria-hidden="true">
+                {mathematicalSymbol}
+              </span>
             )}
           </div>
 
@@ -363,6 +409,27 @@ export default function HeroBanner({
                 className={`hero-forge-readiness-chip hero-forge-readiness-chip-${voiceLineDimension.status}`}
               >
                 {voiceLineDimension.label}: {voiceLineDimension.status.replace("_", " ")}
+              </span>
+            )}
+
+            {/* v3.7.0 -- "Hero Signature Portrait System" (Task 7).
+             * The richer 7-stage portrait production lifecycle,
+             * summarized as one chip -- the same "real fraction, real
+             * next gap" reasoning the two chips above already use,
+             * not a second decorative bar. */}
+            {portraitLifecycle && (
+              <span
+                className={`hero-forge-readiness-chip ${
+                  portraitLifecycle.currentStageLabel
+                    ? "hero-forge-readiness-chip-in_progress"
+                    : "hero-forge-readiness-chip-published"
+                }`}
+              >
+                Portrait Lifecycle: {portraitLifecycle.completedCount}/
+                {portraitLifecycle.totalCount}
+                {portraitLifecycle.currentStageLabel
+                  ? ` -- next: ${portraitLifecycle.currentStageLabel}`
+                  : " -- complete"}
               </span>
             )}
           </div>

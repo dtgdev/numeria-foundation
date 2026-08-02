@@ -714,6 +714,15 @@
     outline-width 260ms var(--numeria-ease-standard, ease-out);
 }
 
+/* v3.7.0 -- "Hero Signature Portrait System" (Task 5). The Hero
+ * Introduction overlay is `position: absolute; inset: 0` against its
+ * nearest positioned ancestor, which is this wrapper (not the Hero
+ * banner itself, since the overlay is a sibling of it so it can sit
+ * on top and gate interaction). */
+.character-hero-arrival-target {
+  position: relative;
+}
+
 .character-panel--arriving {
   outline-width: 3px;
   outline-color: color-mix(in srgb, var(--character-accent, var(--numeria-canon-blue)) 55%, transparent);

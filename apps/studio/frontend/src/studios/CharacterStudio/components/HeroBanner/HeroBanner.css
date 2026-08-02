@@ -364,6 +364,22 @@
   }
 }
 
+/* v3.7.0 -- "Hero Signature Portrait System" (Task 3). Sits above
+ * the portrait frame inside the dark viewport, present whether or
+ * not real art exists yet -- a quiet, permanent header treatment
+ * rather than a label that only shows up once. */
+.hero-forge-signature-eyebrow {
+  position: relative;
+  z-index: 2;
+  margin: 0 0 var(--numeria-space-2);
+  color: color-mix(in srgb, var(--character-accent) 70%, white);
+  font-size: 0.62rem;
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wider);
+  text-align: center;
+  text-transform: uppercase;
+}
+
 .hero-forge-portrait-frame {
   position: relative;
   z-index: 1;
@@ -410,6 +426,28 @@
 .hero-forge-portrait-pending-icon {
   color: var(--numeria-text-inverse);
   opacity: 0.92;
+}
+
+/* v3.7.0 -- "Hero Signature Portrait System" (Task 3). The
+ * mathematical symbol, standing in for a hero's face until a real
+ * portrait exists -- a glowing, animated placeholder rather than a
+ * static silhouette, so even the "pending" state reads as this
+ * hero's own identity, not a generic empty state. */
+.hero-forge-portrait-pending-symbol {
+  color: var(--numeria-text-inverse);
+  font-family: var(--numeria-font-family-serif);
+  font-size: 2.4rem;
+  line-height: 1;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--character-accent) 70%, white);
+  animation: hero-forge-symbol-glow 3.2s ease-in-out infinite;
+}
+
+.hero-forge-portrait-pending-name {
+  margin: 6px 0 0;
+  color: var(--numeria-text-inverse);
+  font-size: 0.78rem;
+  font-weight: var(--numeria-font-weight-black);
+  text-align: center;
 }
 
 .hero-forge-portrait-pending-label {
@@ -620,11 +658,52 @@
   animation: hero-forge-portrait-breathe 5s ease-in-out infinite;
 }
 
+/* v3.7.0 -- "Hero Signature Portrait System" (Task 4, "Portrait
+ * Animation Layer"). A slow glow pulse -- the honest "living
+ * painting" equivalent of the spec's "glowing mathematical symbols"
+ * for a single static image: real motion on a real Canon field (the
+ * symbol text itself), never a fabricated blink/breathe rig this app
+ * has no per-element art layers to drive. */
+@keyframes hero-forge-symbol-glow {
+  0%,
+  100% {
+    text-shadow: 0 0 12px color-mix(in srgb, var(--character-accent) 55%, white);
+  }
+
+  50% {
+    text-shadow: 0 0 26px color-mix(in srgb, var(--character-accent) 85%, white);
+  }
+}
+
+/* v3.7.0 -- the small glowing signature-symbol badge shown on the
+ * edge of a *published* portrait frame (the pending state's own
+ * symbol treatment lives on `.hero-forge-portrait-pending-symbol`
+ * above) -- same glow animation, different placement. */
+.hero-forge-portrait-symbol-badge {
+  position: absolute;
+  z-index: 3;
+  right: -6px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--numeria-surface);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--character-accent) 88%, #0a0b12);
+  color: var(--numeria-text-inverse);
+  font-family: var(--numeria-font-family-serif);
+  font-size: 1rem;
+  animation: hero-forge-symbol-glow 3.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-forge-orbit-one,
   .hero-forge-orbit-two,
   .hero-forge-portrait-breathing,
-  .hero-forge-atmosphere-dot {
+  .hero-forge-atmosphere-dot,
+  .hero-forge-portrait-pending-symbol,
+  .hero-forge-portrait-symbol-badge {
     animation: none;
   }
 }

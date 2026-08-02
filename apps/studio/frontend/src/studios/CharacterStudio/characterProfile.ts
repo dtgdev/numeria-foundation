@@ -1020,6 +1020,121 @@ export function computeReadiness(
   };
 }
 
+/** v3.7.0 -- "Hero Signature Portrait System" (Task 7, "Portrait
+ * Readiness"). A richer, portrait-specific production lifecycle
+ * layered ON TOP of (never replacing) the existing 14-dimension
+ * `computeReadiness()` engine -- every stage below is a real
+ * derivation of data that engine and `resolvePortraitArtwork()`
+ * already surface, not a second, competing readiness score. Stages,
+ * in order: `dna_complete` (the Identity-group readiness dimensions
+ * are all authored -- the same "who this hero is" facts a Hero
+ * Signature Portrait prompt draws from), `portrait_draft` (a
+ * `category: signature_portrait` Artwork record exists in any
+ * approval state), `portrait_approved` (that record is
+ * `portrait_slot: true` + `approval_status: approved` --
+ * `resolvePortraitArtwork()`'s own bar), `portrait_published` (an
+ * approved record also resolves a real image, i.e. `imagePath` is
+ * non-empty -- a published take actually exists, not just an
+ * approved slot), then three downstream "Reference Ready" stages
+ * read directly off the animation/voice_line/story readiness
+ * dimensions, since those are exactly what governance (Task 6) means
+ * by "this hero's other production surfaces are ready to reuse the
+ * portrait as their reference." */
+export type PortraitLifecycleStageKey =
+  | "dna_complete"
+  | "portrait_draft"
+  | "portrait_approved"
+  | "portrait_published"
+  | "animation_reference_ready"
+  | "voice_reference_ready"
+  | "story_reference_ready";
+
+export interface PortraitLifecycleStage {
+  key: PortraitLifecycleStageKey;
+  label: string;
+  complete: boolean;
+}
+
+export interface PortraitLifecycleResult {
+  stages: PortraitLifecycleStage[];
+  completedCount: number;
+  totalCount: number;
+  /** The first incomplete stage's label, or `null` once every stage
+   * is complete -- mirrors `ReadinessResult.nextAction`'s own "first
+   * gap, not a fabricated 100%" reasoning. */
+  currentStageLabel: string | null;
+}
+
+export function computePortraitLifecycle(
+  readiness: ReadinessResult,
+  artworks: CharacterArtworkSummary[],
+): PortraitLifecycleResult {
+  const identityDimensions = readiness.dimensions.filter(
+    (dimension) => dimension.group === "identity",
+  );
+  const dnaComplete =
+    identityDimensions.length > 0 &&
+    identityDimensions.every((dimension) => READY_STATUSES.includes(dimension.status));
+
+  const signaturePortraits = artworks.filter(
+    (artwork) => artwork.category === "signature_portrait",
+  );
+  const approvedSignaturePortrait = signaturePortraits.find(
+    (artwork) => artwork.portraitSlot && artwork.approvalStatus === "approved",
+  );
+  const publishedSignaturePortrait = Boolean(
+    approvedSignaturePortrait && approvedSignaturePortrait.imagePath,
+  );
+
+  const animationDimension = readiness.dimensions.find((dimension) => dimension.key === "animation");
+  const voiceLineDimension = readiness.dimensions.find((dimension) => dimension.key === "voice_line");
+  const storyDimension = readiness.dimensions.find((dimension) => dimension.key === "story");
+
+  const stages: PortraitLifecycleStage[] = [
+    { key: "dna_complete", label: "DNA Complete", complete: dnaComplete },
+    {
+      key: "portrait_draft",
+      label: "Signature Portrait Draft",
+      complete: signaturePortraits.length > 0,
+    },
+    {
+      key: "portrait_approved",
+      label: "Signature Portrait Approved",
+      complete: Boolean(approvedSignaturePortrait),
+    },
+    {
+      key: "portrait_published",
+      label: "Signature Portrait Published",
+      complete: publishedSignaturePortrait,
+    },
+    {
+      key: "animation_reference_ready",
+      label: "Animation Reference Ready",
+      complete: animationDimension?.status === "authored",
+    },
+    {
+      key: "voice_reference_ready",
+      label: "Voice Reference Ready",
+      complete: voiceLineDimension?.status === "published",
+    },
+    {
+      key: "story_reference_ready",
+      label: "Story Reference Ready",
+      complete: storyDimension?.status === "resolved",
+    },
+  ];
+
+  const completedCount = stages.filter((stage) => stage.complete).length;
+  const currentStage = stages.find((stage) => !stage.complete);
+
+  return {
+    stages,
+    completedCount,
+    totalCount: stages.length,
+    currentStageLabel: currentStage ? currentStage.label : null,
+  };
+}
+
 /** v1.26.0 -- "Cinematic Hero Experience". Section 13.2/13.3's
  * category + severity vocabulary, layered onto the same insight
  * shape v1.25.0 shipped -- purely presentational metadata computed

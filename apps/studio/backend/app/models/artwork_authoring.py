@@ -28,6 +28,19 @@ ARTWORK_CATEGORIES = (
     "palette",
     "costume",
     "prop",
+    #: v3.7.0 -- "Hero Signature Portrait System". Not a scene, not
+    #: concept art -- the character's one definitive, canonical visual
+    #: identity: face, signature expression, canon wardrobe,
+    #: mathematical artifact, signature symbol, canon palette,
+    #: lighting, pose, and background atmosphere all in one frame.
+    #: Governed exactly like every other category (`portrait_slot` +
+    #: `approval_status: approved` is still what makes any category's
+    #: record the live Hero Command Deck portrait -- see
+    #: `resolvePortraitArtwork()` in `characterProfile.ts`); this
+    #: category exists so the *prompt framing* and the *governance
+    #: intent* are both explicit rather than reusing "turnaround" for
+    #: a fundamentally different kind of image.
+    "signature_portrait",
 )
 
 

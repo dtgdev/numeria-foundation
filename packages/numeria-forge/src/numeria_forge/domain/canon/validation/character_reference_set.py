@@ -48,6 +48,15 @@ INVALID_ROLE_CODE = "reference-set.invalid-role"
 MISSING_REQUIRED_ROLE_CODE = "reference-set.missing-required-role"
 UNPUBLISHED_REFERENCE_CODE = "reference-set.unpublished-reference"
 ORPHANED_REFERENCE_CODE = "reference-set.orphaned-reference"
+#: v3.7.0 -- "Hero Signature Portrait System" (Task 6, "Portrait
+#: Governance"). WARNING only, opt-in like every other diagnostic in
+#: this validator: a Character can have a published, portrait-slot
+#: `signature_portrait` Artwork whose take the active reference set's
+#: `front_portrait` role doesn't (yet) point to -- never auto-rewritten
+#: (the same "resolver enforces the floor, validator warns" split this
+#: whole module already follows), just surfaced so someone repoints it
+#: through the Reference Set Studio.
+STALE_SIGNATURE_PORTRAIT_CODE = "reference-set.stale-signature-portrait"
 
 
 class CharacterReferenceSetValidator(CanonValidator):
@@ -265,6 +274,100 @@ class CharacterReferenceSetValidator(CanonValidator):
                                 "reference at all."
                             ),
                             location=entity.source_path,
+                        )
+                    )
+
+        # v3.7.0 -- "Hero Signature Portrait System" (Task 6). A
+        # second, independent pass: for every Character with a
+        # published, portrait-slot `signature_portrait` Artwork, check
+        # whether that Character's active CANON reference set's
+        # `front_portrait` role already points at one of that
+        # Artwork's own published takes. This is deliberately a
+        # separate pass from the per-entity loop above -- it reasons
+        # about a *relationship* between two different entity types
+        # (Artwork and CharacterReferenceSet), not a property of one
+        # reference set in isolation.
+        signature_portrait_artworks = [
+            entity
+            for entity in canon.by_type("Artwork")
+            if entity.data.get("category") == "signature_portrait"
+            and entity.data.get("portrait_slot") is True
+            and entity.data.get("approval_status") == "approved"
+        ]
+
+        if signature_portrait_artworks:
+            has_artwork_take = [
+                relationship
+                for relationship in canon.relationships()
+                if relationship.data.get("type") == "HAS_ARTWORK_TAKE"
+            ]
+
+            active_reference_set_by_character: dict[str, object] = {}
+            for character_id, siblings in active_by_character.items():
+                if len(siblings) == 1:
+                    active_reference_set_by_character[character_id] = siblings[0]
+
+            for artwork in signature_portrait_artworks:
+                character = artwork.data.get("character")
+                character_id = (
+                    str(character.get("id") or "").strip()
+                    if isinstance(character, dict)
+                    else ""
+                )
+                if not character_id:
+                    continue
+
+                reference_set = active_reference_set_by_character.get(character_id)
+                if reference_set is None:
+                    continue
+
+                published_take_ids = {
+                    relationship.data.get("target", {}).get("id")
+                    for relationship in has_artwork_take
+                    if relationship.data.get("source", {}).get("id") == artwork.id
+                    and canon.entities.get(
+                        relationship.data.get("target", {}).get("id", "")
+                    )
+                    is not None
+                    and canon.entities[
+                        relationship.data.get("target", {}).get("id")
+                    ].data.get("published")
+                    is True
+                }
+                if not published_take_ids:
+                    continue
+
+                references = reference_set.data.get("references")
+                front_portrait_take_id = None
+                if isinstance(references, list):
+                    for reference in references:
+                        if (
+                            isinstance(reference, dict)
+                            and reference.get("role") == "front_portrait"
+                        ):
+                            front_portrait_take_id = str(
+                                reference.get("artwork_take_id") or ""
+                            ).strip()
+                            break
+
+                if front_portrait_take_id not in published_take_ids:
+                    diagnostics.append(
+                        Diagnostic(
+                            severity=Severity.WARNING,
+                            code=STALE_SIGNATURE_PORTRAIT_CODE,
+                            message=(
+                                f"Character '{character_id}' has a published, "
+                                f"portrait-slot Hero Signature Portrait "
+                                f"('{artwork.id}'), but its active "
+                                f"CharacterReferenceSet '{reference_set.id}' "
+                                "front_portrait role doesn't reference any of "
+                                f"that Artwork's published takes "
+                                f"({sorted(published_take_ids)}) -- the "
+                                "canonical reference image future generation "
+                                "governs against should be the published Hero "
+                                "Signature Portrait."
+                            ),
+                            location=reference_set.source_path,
                         )
                     )
 

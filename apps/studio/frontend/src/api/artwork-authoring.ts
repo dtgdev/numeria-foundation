@@ -53,6 +53,10 @@ export const ARTWORK_CATEGORIES = [
   "palette",
   "costume",
   "prop",
+  // v3.7.0 -- "Hero Signature Portrait System". The one canonical,
+  // definitive portrait -- mirrors the backend's own
+  // `ARTWORK_CATEGORIES` addition field-for-field.
+  "signature_portrait",
 ] as const;
 
 export type ArtworkCategory = (typeof ARTWORK_CATEGORIES)[number];

@@ -608,6 +608,27 @@ def build_portrait_prompt(
         "palette": "color and material study, plain background",
         "costume": "costume/outfit study, full body, plain background",
         "prop": "close-up study of the character's signature prop or object",
+        # v3.7.0 -- "Hero Signature Portrait System". Not a scene, not
+        # concept art -- the character's one definitive, canonical
+        # visual identity. Names every element Task 1 of the spec
+        # requires explicitly, so the framing instruction alone (even
+        # with an otherwise-thin `artwork_prompt`) still steers a
+        # provider toward a real hero portrait rather than a generic
+        # bust shot: face, signature expression, canon wardrobe, the
+        # character's mathematical artifact, their signature symbol,
+        # canon color palette, character-appropriate lighting, a
+        # confident pose, and an atmospheric (not plain) background
+        # that visually teaches the underlying mathematical idea.
+        "signature_portrait": (
+            "cinematic hero signature portrait -- the character's one definitive, "
+            "iconic visual identity. Clear view of the character's face and "
+            "signature expression, wearing their canon wardrobe, holding or "
+            "accompanied by their mathematical artifact, their signature symbol "
+            "visible in the frame, rendered in their canon color palette with "
+            "character-appropriate lighting, a confident pose that reads their "
+            "role at a glance, and an atmospheric background that visually "
+            "expresses their mathematical domain rather than a plain backdrop"
+        ),
     }.get(category, "character portrait, plain background")
 
     text = (

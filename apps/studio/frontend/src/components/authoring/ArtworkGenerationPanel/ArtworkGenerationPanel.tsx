@@ -835,7 +835,16 @@ export default function ArtworkGenerationPanel() {
     // still reasonably be scene-specific, so this stays scoped to
     // exactly the one category that structurally never applies,
     // rather than loosening the check for all of Character Artwork.
-    if (mode === "character" && category !== "turnaround") {
+    // v3.7.0 -- "Hero Signature Portrait System". A Hero Signature
+    // Portrait is a standing, canonical reference image exactly like
+    // a Turnaround -- not tied to any one Scene -- so it never needs,
+    // and should never be dinged for lacking, a Scene Plan link
+    // either. Same reasoning v1.16.1 already applied to Turnaround.
+    if (
+      mode === "character" &&
+      category !== "turnaround" &&
+      category !== "signature_portrait"
+    ) {
       if (scenePlanId) {
         rows.push({ label: "Scene Linked", tone: "ok" });
       } else if (brief) {
@@ -1221,7 +1230,9 @@ export default function ArtworkGenerationPanel() {
                 >
                   {ARTWORK_CATEGORIES.map((value) => (
                     <option key={value} value={value}>
-                      {value.charAt(0).toUpperCase() + value.slice(1)}
+                      {value === "signature_portrait"
+                        ? "Hero Signature Portrait"
+                        : value.charAt(0).toUpperCase() + value.slice(1)}
                     </option>
                   ))}
                 </select>

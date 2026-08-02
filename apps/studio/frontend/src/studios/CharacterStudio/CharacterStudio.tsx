@@ -14,6 +14,9 @@ import { getEntityAccent } from "../../theme/characterAccent";
 import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
+import HeroIntroduction, {
+  hasSeenHeroIntroduction,
+} from "./components/HeroIntroduction/HeroIntroduction";
 import CharacterEmptyState from "./components/CharacterEmptyState/CharacterEmptyState";
 import CharacterLibraryCard from "./components/CharacterLibraryCard/CharacterLibraryCard";
 import CharacterUniverse from "./components/CharacterUniverse/CharacterUniverse";
@@ -36,6 +39,7 @@ import {
   computeCompleteness,
   computePowerSummary,
   computeReadiness,
+  computePortraitLifecycle,
   getCharacterArtworks,
   getCharacterBonds,
   getCharacterIntelligence,
@@ -577,6 +581,36 @@ export default function CharacterStudio({
     voiceLines,
     primaryVoiceLine,
   ]);
+
+  // v3.7.0 -- "Hero Signature Portrait System" (Task 7). A richer,
+  // portrait-specific production lifecycle layered on top of the
+  // 14-dimension readiness engine above -- see
+  // `computePortraitLifecycle()` in characterProfile.ts.
+  const portraitLifecycle = useMemo(() => {
+    if (!readiness) {
+      return null;
+    }
+
+    return computePortraitLifecycle(readiness, artworks);
+  }, [readiness, artworks]);
+
+  // v3.7.0 -- "Hero Signature Portrait System" (Task 5, "Hero
+  // Introduction Animation"). First selection of a given hero plays a
+  // one-time cinematic introduction before the Hero Command Deck
+  // becomes interactive; `hasSeenHeroIntroduction()` persists the
+  // "already met this hero" flag in localStorage per character id, the
+  // same durable-per-browser pattern `StudioContext`/`FocusCosmosShell`
+  // already use elsewhere in this Studio.
+  const [showHeroIntroduction, setShowHeroIntroduction] = useState(false);
+
+  useEffect(() => {
+    if (!selectedCharacter) {
+      setShowHeroIntroduction(false);
+      return;
+    }
+
+    setShowHeroIntroduction(!hasSeenHeroIntroduction(selectedCharacter.id));
+  }, [selectedCharacter]);
 
   // v1.26.0 -- "Cinematic Hero Experience". The subset of readiness
   // dimensions worth surfacing by default (section 12.4's "summary +
@@ -1350,6 +1384,7 @@ export default function CharacterStudio({
                 animationTotalCount={animationCompleteness.totalCount}
                 primaryBook={primaryBook}
                 portraitArtwork={portraitArtwork}
+                portraitLifecycle={portraitLifecycle}
                 voiceProfile={voiceProfile}
                 primaryVoiceLine={primaryVoiceLine}
                 onAddRelationship={onAddRelationship}
@@ -1357,6 +1392,24 @@ export default function CharacterStudio({
                 onNavigateTab={handleNavigateTab}
                 onVoiceLineTriggered={handleVoiceLineTriggered}
               />
+
+              {/* v3.7.0 -- "Hero Signature Portrait System" (Task 5).
+               * Plays once per hero (see `hasSeenHeroIntroduction()`
+               * above); the Hero Command Deck rendered above is still
+               * mounted underneath so its layout/data are ready the
+               * instant the overlay completes, but this overlay sits
+               * on top and intercepts interaction until then --
+               * "only after the introduction does the Hero Command
+               * Deck become interactive." */}
+              {showHeroIntroduction && selectedCharacter && (
+                <HeroIntroduction
+                  character={selectedCharacter}
+                  portraitArtwork={portraitArtwork}
+                  voiceProfile={voiceProfile}
+                  primaryVoiceLine={primaryVoiceLine}
+                  onComplete={() => setShowHeroIntroduction(false)}
+                />
+              )}
             </div>
 
             {/* v1.25.0 -- "Hero Intelligence Center" tab navigation.
