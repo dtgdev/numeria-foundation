@@ -1067,9 +1067,18 @@ export default function CharacterStudio({
                   HERO INTELLIGENCE CENTER
                 </p>
 
-                <h2>Character Library</h2>
+                {/* v3.8.0 -- "Living Hero Experience" (Task 10, "The
+                 * Hall of Heroes"). The PRD asks to "elevate the
+                 * Character Library into the Hall of Heroes" --
+                 * renamed here as the honest version of that ask:
+                 * same real roster, same real grid, a name and framing
+                 * that reads as a gallery of legendary guardians
+                 * rather than a management screen. The ambient motion
+                 * that makes the cards themselves feel alive lives in
+                 * CharacterLibraryCard.tsx/.css. */}
+                <h2>Hall of Heroes</h2>
 
-                <p>Meet the heroes bringing mathematics to life.</p>
+                <p>Walk the gallery of legendary mathematical guardians.</p>
 
                 <p className="character-library-summary">
                   {libraryCounts.total} Heroes · {libraryCounts.ready} Ready ·{" "}
@@ -1417,7 +1426,7 @@ export default function CharacterStudio({
               onClick={() => scrollAndFocus(libraryHeaderRef.current)}
             >
               <span aria-hidden="true">&larr;</span>
-              Back to Character Library
+              Back to Hall of Heroes
             </button>
 
             {/* v1.27.1 -- the Hero Command Deck's navigation target:
@@ -1478,6 +1487,7 @@ export default function CharacterStudio({
                   portraitArtwork={portraitArtwork}
                   voiceProfile={voiceProfile}
                   primaryVoiceLine={primaryVoiceLine}
+                  heroMathematicalSignature={heroMathematicalSignature}
                   onComplete={() => setShowHeroIntroduction(false)}
                 />
               )}

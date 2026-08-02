@@ -1155,6 +1155,15 @@ export interface HeroMathematicalSignature {
   heroTitle: string;
   galaxy: string;
   constellation: string;
+  /** v3.8.0 -- "Living Hero Experience" (Task 8, "Signature
+   * Mathematical Effect"). `CharacterDna.fields.identity.
+   * mathematical_domain` (e.g. "Calculus", "Algebra", "Geometry") --
+   * already resolved by the same DNA fetch this whole interface is
+   * built from, just never surfaced before. Drives
+   * `signatureEffectFamily()` in HeroBanner.tsx: a real, data-driven
+   * per-domain visual variation for the Mathematical Signature Field,
+   * not a fabricated per-character effect library. */
+  mathematicalDomain: string;
 }
 
 export function readHeroMathematicalSignature(
@@ -1174,7 +1183,61 @@ export function readHeroMathematicalSignature(
     heroTitle: identity.hero_title || "",
     galaxy: identity.galaxy || "",
     constellation: identity.constellation || "",
+    mathematicalDomain: identity.mathematical_domain || "",
   };
+}
+
+/** v3.8.0 -- "Living Hero Experience" (Task 8, "Signature Mathematical
+ * Effect"). The PRD asks for "every hero receives a unique visual
+ * identity" with worked examples per *mathematical domain* (Calculus,
+ * Algebra/Geometry, Fractions, ...) -- not per individual character.
+ * This Foundation has no per-hero bespoke effect-art pipeline (19
+ * hand-authored libraries would be a much larger, un-asked-for
+ * content epic, declined in v3.7.1 for the same reason), but it does
+ * have real, governed `CharacterDna.fields.identity.
+ * mathematical_domain` data. This maps that real field to one of a
+ * small set of honest visual "families" -- real domain grouping, not
+ * per-character fabrication -- that `HeroBanner.tsx` uses to vary the
+ * Mathematical Signature Field's motion and color treatment. Two
+ * heroes who share a domain (Detective Derivative and Lady Limit are
+ * both Calculus) *should* share a family: that's the domain's real
+ * relatedness, not a missed opportunity for more bespoke art. */
+export type SignatureEffectFamily =
+  | "calculus"
+  | "algebra"
+  | "geometry"
+  | "trigonometry"
+  | "statistics-probability"
+  | "linear-algebra"
+  | "arithmetic-fractions"
+  | "default";
+
+const SIGNATURE_EFFECT_FAMILY_BY_KEYWORD: Array<[string, SignatureEffectFamily]> = [
+  ["calculus", "calculus"],
+  ["differential", "calculus"],
+  ["algebra", "algebra"],
+  ["geometry", "geometry"],
+  ["trigonometry", "trigonometry"],
+  ["statistics", "statistics-probability"],
+  ["probability", "statistics-probability"],
+  ["linear algebra", "linear-algebra"],
+  ["vector", "linear-algebra"],
+  ["fraction", "arithmetic-fractions"],
+  ["decimal", "arithmetic-fractions"],
+  ["arithmetic", "arithmetic-fractions"],
+];
+
+export function signatureEffectFamily(mathematicalDomain: string): SignatureEffectFamily {
+  const normalized = mathematicalDomain.trim().toLowerCase();
+  if (!normalized) {
+    return "default";
+  }
+
+  const match = SIGNATURE_EFFECT_FAMILY_BY_KEYWORD.find(([keyword]) =>
+    normalized.includes(keyword),
+  );
+
+  return match ? match[1] : "default";
 }
 
 /** v3.7.1 -- "Hero Signature Portrait Experience" (Task 7, "Portrait
@@ -1225,6 +1288,13 @@ export function computeHeroTimeline(input: {
   const stageComplete = (key: PortraitLifecycleStageKey): boolean =>
     Boolean(portraitLifecycle?.stages.find((stage) => stage.key === key)?.complete);
 
+  // v3.8.0 -- "Living Hero Experience" (Task 6, "Hero Evolution
+  // Journey"). Same 8 real stages v3.7.1 already computed -- only the
+  // order and the capstone's label change, to match the PRD's own
+  // sequence (Book Debut before Animation) and wording ("Legendary
+  // Hero" rather than "Legendary Status"). `HeroBanner.tsx` renders
+  // `stages.map()` with no hardcoded index, so this reorder is a pure
+  // data change with no JSX to update.
   const stages: HeroTimelineStage[] = [
     { key: "dna", label: "Character DNA", complete: stageComplete("dna_complete") },
     {
@@ -1235,16 +1305,16 @@ export function computeHeroTimeline(input: {
     { key: "voice", label: "Voice", complete: stageComplete("voice_reference_ready") },
     { key: "first_story", label: "First Story", complete: storyCount > 0 },
     { key: "first_lesson", label: "First Lesson", complete: lessonCount > 0 },
+    { key: "book_debut", label: "Book Debut", complete: Boolean(primaryBook) },
     {
       key: "first_animation",
-      label: "First Animation",
+      label: "Animation",
       complete: animationAuthoredCount > 0,
     },
-    { key: "book_debut", label: "Book Debut", complete: Boolean(primaryBook) },
   ];
 
   const legendary = stages.every((stage) => stage.complete);
-  stages.push({ key: "legendary_status", label: "Legendary Status", complete: legendary });
+  stages.push({ key: "legendary_status", label: "Legendary Hero", complete: legendary });
 
   return {
     stages,
@@ -1266,13 +1336,23 @@ export function computeHeroTimeline(input: {
  * Task 9 examples this release declines, see the release doc) simply
  * never appear as a gallery section, since none can ever produce a
  * matching `CharacterArtworkSummary`. */
+// v3.8.0 -- "Living Hero Experience" (Task 7, "Hero Gallery"). Relabeled
+// to the PRD's own section names -- "Full Body Turnaround", "Expressions",
+// "Wardrobe Details", "Artifact Close-up", "Animation Poses" -- since
+// these are pure renames of the same real, governed `ArtworkCategory`
+// records v3.7.1 already grouped by (no schema change). "Story
+// Illustrations", "Book Covers", "Promotional Posters", and "Concept
+// Art" -- the PRD's other four named sections -- still have no
+// governed Artwork category or character-owned relationship in this
+// Foundation's Canon, so (as in v3.7.1) they simply never appear as a
+// section rather than being fabricated empty.
 export const ARTWORK_CATEGORY_LABELS: Record<string, string> = {
-  turnaround: "Full-Body Turnaround",
-  expression: "Expression Sheet",
-  pose: "Animation Pose",
+  turnaround: "Full Body Turnaround",
+  expression: "Expressions",
+  pose: "Animation Poses",
   palette: "Color & Material Study",
-  costume: "Costume Detail",
-  prop: "Artifact Close-Up",
+  costume: "Wardrobe Details",
+  prop: "Artifact Close-up",
   signature_portrait: "Signature Portrait",
 };
 

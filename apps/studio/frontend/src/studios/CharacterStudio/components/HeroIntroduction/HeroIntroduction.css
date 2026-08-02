@@ -96,6 +96,21 @@
   animation: hero-intro-fade-in 1.2s ease forwards;
 }
 
+/* v3.8.0 -- "Living Hero Experience" (Task 3, "Signature artifact
+ * awakens"). Sits where the narrator line would, quieter and smaller
+ * -- a real, DNA-backed beat naming the hero's own
+ * `mathematicalArtifact`, never a fabricated line (see the
+ * `hasArtifactBeat` guard in HeroIntroduction.tsx). */
+.hero-intro-artifact-line {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--numeria-font-family-serif);
+  font-size: clamp(1rem, 2.1vw, 1.35rem);
+  font-style: italic;
+  opacity: 0;
+  animation: hero-intro-fade-in 1.2s ease forwards;
+}
+
 .hero-intro-portrait-frame {
   position: relative;
   display: grid;
@@ -108,6 +123,7 @@
 }
 
 .hero-intro-stage-materialize .hero-intro-portrait-frame,
+.hero-intro-stage-artifact .hero-intro-portrait-frame,
 .hero-intro-stage-speaking .hero-intro-portrait-frame {
   opacity: 1;
   transform: scale(1);
@@ -203,6 +219,7 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-intro-welcome-line,
   .hero-intro-narrator-line,
+  .hero-intro-artifact-line,
   .hero-intro-portrait-frame,
   .hero-intro-symbol-glow,
   .hero-intro-voice {

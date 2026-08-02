@@ -9,6 +9,7 @@ import type {
   CharacterArtworkSummary,
   CharacterVoiceLineSummary,
   CharacterVoiceProfile,
+  HeroMathematicalSignature,
 } from "../../characterProfile";
 import { readText } from "../../characterProfile";
 
@@ -45,6 +46,17 @@ interface HeroIntroductionProps {
   portraitArtwork: CharacterArtworkSummary | null;
   voiceProfile: CharacterVoiceProfile | null;
   primaryVoiceLine: CharacterVoiceLineSummary | null;
+  /** v3.8.0 -- "Living Hero Experience" (Task 3, "Hero Entrance
+   * Sequence"). `null` while the caller's own DNA fetch is loading or
+   * when no `CharacterDna` resolves for this Character yet -- same
+   * optional-until-resolved contract `HeroBanner`/`PortraitHotspots`
+   * already follow. Used for two things: (1) the real short DNA
+   * glyph, replacing this component's own former `readText(character,
+   * "symbol", "")` read of Canon's prose `symbol` field -- the exact
+   * bug fixed in HeroBanner.tsx by v3.7.2, latent here the whole
+   * time since this component never went through that fix; (2) the
+   * new "artifact awakens" beat's real artifact name. */
+  heroMathematicalSignature: HeroMathematicalSignature | null;
   /** Called once the sequence finishes (voice line played out, or
    * fallback text was shown for a fixed beat) or the learner skips it
    * -- either way, this marks the introduction seen and hands control
@@ -52,7 +64,14 @@ interface HeroIntroductionProps {
   onComplete: () => void;
 }
 
-type IntroStage = "veil" | "welcome" | "narrator" | "materialize" | "speaking" | "done";
+type IntroStage =
+  | "veil"
+  | "welcome"
+  | "narrator"
+  | "materialize"
+  | "artifact"
+  | "speaking"
+  | "done";
 
 /** v3.7.0 -- "Hero Signature Portrait System" (Task 5). A real,
  * staged first-visit sequence built entirely from Canon fields this
@@ -73,6 +92,7 @@ export default function HeroIntroduction({
   portraitArtwork,
   voiceProfile,
   primaryVoiceLine,
+  heroMathematicalSignature,
   onComplete,
 }: HeroIntroductionProps) {
   const [stage, setStage] = useState<IntroStage>("veil");
@@ -85,7 +105,17 @@ export default function HeroIntroduction({
     "signature_quote",
     "Every mathematical idea holds a story waiting to be discovered.",
   );
-  const mathematicalSymbol = readText(character, "symbol", "");
+  // v3.8.0 -- fixes the same "Canon's `symbol` field is prose, not a
+  // glyph" bug v3.7.2 fixed in HeroBanner.tsx (see the prop doc
+  // above) -- this component's own copy of the read was never
+  // touched by that patch. Prefers the real short DNA glyph, falls
+  // back to the raw Canon field only if it's short enough to
+  // plausibly be one.
+  const rawCanonSymbol = readText(character, "symbol", "");
+  const mathematicalSymbol =
+    heroMathematicalSignature?.mathematicalSymbol ||
+    (rawCanonSymbol.length > 0 && rawCanonSymbol.length <= 20 ? rawCanonSymbol : "");
+  const mathematicalArtifact = heroMathematicalSignature?.mathematicalArtifact || "";
   const portraitPath =
     (portraitArtwork && portraitArtwork.imagePath) ||
     readText(character, "portrait_path", "");
@@ -123,31 +153,52 @@ export default function HeroIntroduction({
     skippedRef.current = false;
     setStage("veil");
 
+    // v3.8.0 -- "Living Hero Experience" (Task 3, "Hero Entrance
+    // Sequence"). Adds one real beat to v3.7.1's sequence: "signature
+    // artifact awakens" between the portrait materializing and the
+    // hero speaking, using the real `mathematicalArtifact` DNA field
+    // (skipped entirely when that field is empty -- see the render
+    // below). The PRD's other named beats this Foundation can't
+    // honestly deliver -- an ambient music transition (no music
+    // pipeline exists for this sequence) and the hero physically
+    // "turning toward" the learner (no rig/pose system to drive a
+    // reorientation) -- are declined, same reasoning as v3.7.1's own
+    // "Declined, with reasons" section.
+    const hasArtifactBeat = Boolean(mathematicalArtifact);
+
     const timers: number[] = [];
     timers.push(window.setTimeout(() => setStage("welcome"), 400));
     timers.push(window.setTimeout(() => setStage("narrator"), 1900));
     timers.push(window.setTimeout(() => setStage("materialize"), 4100));
+
+    const artifactBeatStart = 5900;
+    const speakingBeatStart = hasArtifactBeat ? 7600 : artifactBeatStart;
+
+    if (hasArtifactBeat) {
+      timers.push(window.setTimeout(() => setStage("artifact"), artifactBeatStart));
+    }
+
     timers.push(
       window.setTimeout(() => {
         setStage("speaking");
         if (hasAudio && audioRef.current) {
           void audioRef.current.play();
         }
-      }, 5900),
+      }, speakingBeatStart),
     );
 
     // If there's no real audio to wait on, the "speaking" beat still
     // gets a fixed, generous reading window for the fallback text
     // before the sequence hands off -- never an indefinite hang.
     if (!hasAudio) {
-      timers.push(window.setTimeout(finish, 8900));
+      timers.push(window.setTimeout(finish, speakingBeatStart + 3000));
     }
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [character.id, hasAudio]);
+  }, [character.id, hasAudio, mathematicalArtifact]);
 
   return (
     <div
@@ -167,7 +218,10 @@ export default function HeroIntroduction({
           <p className="hero-intro-welcome-line">{welcomeLine}</p>
         )}
 
-        {(stage === "narrator" || stage === "materialize" || stage === "speaking") && (
+        {(stage === "narrator" ||
+          stage === "materialize" ||
+          stage === "artifact" ||
+          stage === "speaking") && (
           <p className="hero-intro-narrator-line">{narratorLine}</p>
         )}
 
@@ -192,6 +246,17 @@ export default function HeroIntroduction({
             </span>
           )}
         </div>
+
+        {/* v3.8.0 -- "Living Hero Experience" (Task 3, "Signature
+         * artifact awakens"). Only rendered when a real
+         * `mathematicalArtifact` DNA field resolves for this hero --
+         * see `hasArtifactBeat` above for why the stage itself is
+         * skipped entirely otherwise, never a fabricated line. */}
+        {stage === "artifact" && mathematicalArtifact && (
+          <p className="hero-intro-artifact-line">
+            Their {mathematicalArtifact.toLowerCase()} awakens.
+          </p>
+        )}
 
         {stage === "speaking" && (
           <div className="hero-intro-voice">

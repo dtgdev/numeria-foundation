@@ -699,6 +699,65 @@
   }
 }
 
+/* v3.8.0 -- "Living Hero Experience" (Task 8, "Signature Mathematical
+ * Effect"). Per-`SignatureEffectFamily` variation (see
+ * `signatureEffectFamily()` in characterProfile.ts): a different real,
+ * data-driven orbit speed and glyph silhouette per mathematical
+ * domain family -- never per individual character. Each variant
+ * overrides `animation-duration` on BOTH the field's own spin and its
+ * glyphs' counter-spin to the same value, so glyphs stay upright
+ * while orbiting at the family's own pace; the glow keyframe's 3.2s
+ * duration is untouched since it doesn't depend on rotation sync. */
+.hero-forge-signature-field--calculus {
+  animation-duration: 16s;
+}
+.hero-forge-signature-field--calculus .hero-forge-signature-glyph {
+  animation-duration: 16s, 3.2s;
+  border-radius: 46% 54% 54% 46% / 60% 60% 40% 40%;
+}
+
+.hero-forge-signature-field--algebra {
+  animation-duration: 24s;
+}
+.hero-forge-signature-field--algebra .hero-forge-signature-glyph {
+  animation-duration: 24s, 3.2s;
+  border-radius: 6px;
+}
+
+.hero-forge-signature-field--geometry .hero-forge-signature-glyph {
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  border-radius: 0;
+}
+
+.hero-forge-signature-field--trigonometry {
+  animation-duration: 19s;
+}
+.hero-forge-signature-field--trigonometry .hero-forge-signature-glyph {
+  animation-duration: 19s, 3.2s;
+  clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%);
+  border-radius: 0;
+}
+
+.hero-forge-signature-field--statistics-probability {
+  animation-duration: 27s;
+}
+.hero-forge-signature-field--statistics-probability .hero-forge-signature-glyph {
+  animation-duration: 27s, 3.2s;
+  border: 1px dashed color-mix(in srgb, var(--character-accent) 60%, transparent);
+}
+
+.hero-forge-signature-field--linear-algebra .hero-forge-signature-glyph {
+  border-radius: 4px;
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--character-accent) 55%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--character-accent) 25%, transparent);
+}
+
+.hero-forge-signature-field--arithmetic-fractions .hero-forge-signature-glyph {
+  animation-duration: 22s, 4.6s;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--character-accent) 35%, transparent);
+}
+
 /* v3.7.1 -- (Task 8, "Canon Reference Badge"). A small pill, distinct
  * from the round symbol badge, naming this portrait specifically as
  * the governed reference every downstream asset should derive from. */

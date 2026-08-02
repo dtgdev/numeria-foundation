@@ -394,6 +394,34 @@ def _dna_clause(dna: ResolvedCharacterDna) -> str:
             f"distinctive features: {', '.join(dna.distinctive_features)}"
         )
 
+    # v3.8.0 -- "Living Hero Experience" (Task 1, "Living Hero
+    # Portrait"). `ResolvedCharacterDna` has always carried
+    # height/body_build/skin_tone/hair_color/hair_style/eye_color/
+    # facial_hair (the Biological Identity block's own appearance
+    # fields), but this clause never read them -- real Canon data
+    # sitting unused. The PRD explicitly names "canonical hairstyle"
+    # and asks the portrait's face to be the primary focal point, so
+    # this is the honest way to satisfy that: fold in the same real,
+    # governed fields every other clause here already uses, never an
+    # invented physical description.
+    face_bits: list[str] = []
+    if dna.height:
+        face_bits.append(dna.height)
+    if dna.body_build:
+        face_bits.append(f"{dna.body_build} build")
+    if dna.skin_tone:
+        face_bits.append(f"{dna.skin_tone} skin")
+    if dna.hair_color or dna.hair_style:
+        hair = " ".join(part for part in (dna.hair_style, dna.hair_color) if part)
+        face_bits.append(f"{hair} hair" if hair else "")
+    if dna.eye_color:
+        face_bits.append(f"{dna.eye_color} eyes")
+    if dna.facial_hair and dna.facial_hair.lower() != "none":
+        face_bits.append(dna.facial_hair)
+    face_bits = [bit for bit in face_bits if bit]
+    if face_bits:
+        sentence_parts.append(", ".join(face_bits))
+
     clothing_bits: list[str] = []
     if dna.signature_outfit:
         clothing_bits.append(dna.signature_outfit)
@@ -632,7 +660,10 @@ def build_portrait_prompt(
             "pose that reads their role at a glance, set within a fully realized "
             "background environment -- a real place this hero would actually be "
             "found, not a plain backdrop -- that dramatizes their mathematical "
-            "domain at a glance"
+            "domain at a glance. No readable text, letters, numerals, labels, "
+            "or UI chrome rendered anywhere in the image -- the portrait "
+            "communicates personality, mathematical identity, and role through "
+            "pure visual storytelling alone"
         ),
     }.get(category, "character portrait, plain background")
 

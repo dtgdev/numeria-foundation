@@ -22,7 +22,7 @@ import type {
   PrimaryBook,
   ReadinessResult,
 } from "../../characterProfile";
-import { labelForArtworkCategory, readText } from "../../characterProfile";
+import { labelForArtworkCategory, readText, signatureEffectFamily } from "../../characterProfile";
 import PortraitHotspots from "../PortraitHotspots/PortraitHotspots";
 import CharacterGallery from "../CharacterGallery/CharacterGallery";
 
@@ -290,6 +290,16 @@ export default function HeroBanner({
     return Array.from(new Set(candidates)).slice(0, 6);
   }, [mathematicalSymbol, heroMathematicalSignature]);
 
+  // v3.8.0 -- "Living Hero Experience" (Task 8, "Signature
+  // Mathematical Effect"). Real, domain-driven visual variation for
+  // the Mathematical Signature Field -- see `signatureEffectFamily()`
+  // in characterProfile.ts for why this groups by mathematical
+  // domain rather than fabricating 19 individual effect libraries.
+  const effectFamily = useMemo(
+    () => signatureEffectFamily(heroMathematicalSignature?.mathematicalDomain ?? ""),
+    [heroMathematicalSignature],
+  );
+
   // v3.7.1 -- (Task 8, "Canon Reference Badge"). Distinct from the
   // existing symbol badge: this marks specifically that the *current*
   // portrait is a governed `signature_portrait`-category record (not
@@ -361,7 +371,10 @@ export default function HeroBanner({
              * pipeline: real motion, real symbols, never invented
              * per-character art. */}
             {signatureGlyphs.length > 0 && (
-              <div className="hero-forge-signature-field" aria-hidden="true">
+              <div
+                className={`hero-forge-signature-field hero-forge-signature-field--${effectFamily}`}
+                aria-hidden="true"
+              >
                 {signatureGlyphs.map((glyph, index) => (
                   <span
                     key={`${glyph}-${index}`}

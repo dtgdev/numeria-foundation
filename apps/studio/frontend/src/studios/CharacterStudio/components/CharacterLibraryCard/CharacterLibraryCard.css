@@ -60,6 +60,16 @@
     transition: none;
     transform: none;
   }
+
+  .character-library-card-portrait-image,
+  .character-library-card-ring,
+  .character-library-card-pending::after {
+    animation: none;
+  }
+
+  .character-library-card-pending::after {
+    display: none;
+  }
 }
 
 /* Portrait viewport -- 4:5, taller than the old 1:1 square, so a
@@ -86,6 +96,26 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* v3.8.0 -- "Living Hero Experience" (Task 10, "The Hall of
+   * Heroes"). A very slow, subtle breathing scale -- the PRD's own
+   * "hero cards gently animate with subtle idle effects" -- for a
+   * card with a real published portrait image behind it. Same
+   * "living painting, not a game character" restraint the Hero
+   * Command Deck's own portrait breathing (HeroBanner.css) already
+   * applies: barely perceptible at rest, never distracting from a
+   * card the learner is trying to read. */
+  animation: hero-library-card-breathe 7s ease-in-out infinite;
+}
+
+@keyframes hero-library-card-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.015);
+  }
 }
 
 .character-library-card-ring {
@@ -94,6 +124,29 @@
   right: var(--numeria-space-2);
   z-index: 2;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+}
+
+/* v3.8.0 -- "Living Hero Experience" (Task 10). "Mathematical symbols
+ * softly glow" -- the readiness ring is the one real symbol-bearing
+ * element every card already renders (it shows the real N/M ready
+ * fraction), so a slow glow pulse on a *published* card's ring reads
+ * as "this hero is alive and complete" without inventing a second
+ * glyph element the card doesn't otherwise have. */
+.character-library-card-portrait:has(.character-library-card-portrait-image)
+  .character-library-card-ring {
+  animation: hero-library-card-ring-glow 4.5s ease-in-out infinite;
+}
+
+@keyframes hero-library-card-ring-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+  }
+
+  50% {
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35))
+      drop-shadow(0 0 6px color-mix(in srgb, var(--character-accent) 65%, transparent));
+  }
 }
 
 .character-library-card-ring-label {
@@ -116,6 +169,39 @@
   font-weight: var(--numeria-font-weight-bold);
   text-align: center;
   backdrop-filter: blur(2px);
+  overflow: hidden;
+}
+
+/* v3.8.0 -- "Living Hero Experience" (Task 10). "In-progress heroes
+ * visually communicate their journey without distracting from
+ * completed heroes" -- a slow diagonal shimmer sweep across the
+ * pending-status pill only, distinct from the calm portrait-breathing
+ * a *published* card gets above, so the two states never read as the
+ * same kind of "alive". Anchored to the pill's own `position:
+ * absolute` above (already the pill's positioning context). */
+.character-library-card-pending::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    color-mix(in srgb, white 22%, transparent) 45%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: hero-library-card-shimmer 3.2s ease-in-out infinite;
+}
+
+@keyframes hero-library-card-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  55%,
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 /* v1.27.1 -- "Add Portrait Shortcut" (PRD section "Add Portrait
