@@ -35,6 +35,8 @@ import {
 
 import type { MarginSuggestion } from "./copilotProfile";
 import type { TitleContext } from "./titleCoPilot";
+import type { OpeningContext } from "./openingCoPilot";
+import { isManuscriptNearEmpty, composeInsertBelow } from "./openingCoPilot";
 import {
   checkCharacterGuardian,
   checkEducationalCoach,
@@ -54,6 +56,7 @@ import EmotionMeter from "./components/EmotionMeter/EmotionMeter";
 import StoryHealthCard from "./components/StoryHealthCard/StoryHealthCard";
 import FieldCoPilot from "./components/FieldCoPilot/FieldCoPilot";
 import TitleCoPilotPanel from "./components/TitleCoPilotPanel/TitleCoPilotPanel";
+import OpeningCoPilotPanel from "./components/OpeningCoPilotPanel/OpeningCoPilotPanel";
 
 import "./LivingStoryCanvas.css";
 
@@ -169,6 +172,36 @@ function countScenesInBook(bookId: string, entities: CanonEntity[]): number {
         : undefined;
     return id === bookId;
   }).length;
+}
+
+/** v4.0.2 -- "Contextual Opening Co-Pilot" (Task 4, "prior Scene
+ * summary when available"). Scene entities carry no explicit
+ * chapter-order field of their own, so -- the same honest,
+ * already-established pattern this file's own `countScenesInBook()`
+ * and `readStorybookCoverMeta()`'s page-count estimate both use --
+ * this reads real Scene id ordering as a stand-in for authored order
+ * within the Book, and returns the last one's real `summary`. Empty
+ * string (not a fabricated placeholder) when the Book has no Scenes
+ * yet. */
+function getPriorSceneSummary(bookId: string | null, entities: CanonEntity[]): string {
+  if (!bookId) return "";
+
+  const scenesInBook = entities
+    .filter((entity) => entity.type === "Scene")
+    .filter((entity) => {
+      const book = entity.data.book;
+      const id =
+        book && typeof book === "object"
+          ? (book as { id?: unknown }).id
+          : undefined;
+      return id === bookId;
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  const lastScene = scenesInBook[scenesInBook.length - 1];
+  if (!lastScene) return "";
+
+  return typeof lastScene.data.summary === "string" ? lastScene.data.summary : "";
 }
 
 function prefersReducedMotion(): boolean {
@@ -322,6 +355,21 @@ export default function LivingStoryCanvas({
   const [titleFieldHovered, setTitleFieldHovered] = useState(false);
   const [titleCoPilotLiveMessage, setTitleCoPilotLiveMessage] = useState("");
 
+  // v4.0.2 -- "Contextual Opening Co-Pilot". Same visibility rule and
+  // single-level-undo pattern as the Title Co-Pilot above, applied to
+  // the manuscript field instead. `previousManuscript` is shared by
+  // every "summary"-targeted suggestion apply (see the generalized
+  // `applySuggestedValue()` below), not just opening suggestions --
+  // Task 5's "all applied actions must support undo" plus the fact
+  // that every v4.0.0 Co-Pilot source already writes through the same
+  // function meant there was no honest way to give openings undo
+  // without also giving it, harmlessly, to Story Coach/Age Lens/
+  // Character Guardian applies that happen to target the manuscript.
+  const [previousManuscript, setPreviousManuscript] = useState<string | null>(null);
+  const [manuscriptFieldFocused, setManuscriptFieldFocused] = useState(false);
+  const [manuscriptFieldHovered, setManuscriptFieldHovered] = useState(false);
+  const [openingCoPilotLiveMessage, setOpeningCoPilotLiveMessage] = useState("");
+
   // v3.9.2 -- the successful `publishScene()` result waits here,
   // unreported to the caller, until the Return Journey (Task 8)
   // finishes playing -- see `handleReturnJourneyComplete()` below for
@@ -372,11 +420,13 @@ export default function LivingStoryCanvas({
   const formIsComplete = Object.keys(fieldErrors).length === 0;
 
   function updateField(field: "name" | "summary", value: string) {
+    // A manual edit supersedes whatever a Co-Pilot last applied to
+    // this same field -- "Undo" should never reach further back than
+    // the author's own most recent keystroke.
     if (field === "name") {
-      // A manual edit supersedes whatever the Title Co-Pilot last
-      // applied -- "Undo" should never reach further back than the
-      // author's own most recent keystroke.
       setPreviousTitle(null);
+    } else {
+      setPreviousManuscript(null);
     }
     setDraft((current) => ({ ...current, [field]: value }));
     setValidation(null);
@@ -455,6 +505,16 @@ export default function LivingStoryCanvas({
   // `normalizedDraft.participants` IDs against the same
   // `entitiesById` map `StoryContinuityPanel`'s relationship names
   // already use). The writer never re-enters any of this.
+  // v4.0.2 -- pulled out of `titleContext` so `openingContext` below
+  // can reuse the exact same resolution instead of recomputing it.
+  const participantNames = useMemo(
+    () =>
+      normalizedDraft.participants
+        .map((id) => entitiesById.get(id)?.name)
+        .filter((name): name is string => Boolean(name)),
+    [normalizedDraft.participants, entitiesById],
+  );
+
   const titleContext = useMemo<TitleContext>(() => {
     const existingBookTitles = entities
       .filter((entity) => entity.type === "Book")
@@ -464,10 +524,6 @@ export default function LivingStoryCanvas({
     const existingSceneTitles = entities
       .filter((entity) => entity.type === "Scene")
       .map((entity) => entity.name)
-      .filter((name): name is string => Boolean(name));
-
-    const participantNames = normalizedDraft.participants
-      .map((id) => entitiesById.get(id)?.name)
       .filter((name): name is string => Boolean(name));
 
     return {
@@ -492,8 +548,7 @@ export default function LivingStoryCanvas({
     };
   }, [
     entities,
-    entitiesById,
-    normalizedDraft.participants,
+    participantNames,
     heroName,
     heroSignature,
     heroArtifact,
@@ -519,6 +574,54 @@ export default function LivingStoryCanvas({
     [suggestions],
   );
 
+  // v4.0.2 -- "Contextual Opening Co-Pilot" (Task 4). Reuses every
+  // field `titleContext` already resolves, plus the two genuinely new
+  // lookups this release needs: `chapterTitle` (the title field the
+  // writer may have already filled in) and `priorSceneSummary` (Task
+  // 7's "continuity with a prior scene").
+  const priorSceneSummary = useMemo(
+    () => getPriorSceneSummary(targetBook?.id ?? null, entities),
+    [targetBook, entities],
+  );
+
+  const openingContext = useMemo<OpeningContext>(
+    () => ({
+      heroName: heroName || "",
+      heroTitle: heroSignature?.heroTitle || "",
+      mathematicalDomain: heroSignature?.mathematicalDomain || "",
+      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      signatureQuote,
+      signatureArtifact: heroArtifact,
+      bookTitle: targetBook?.name ?? "",
+      chapterTitle: draft.name,
+      chapterNumber,
+      targetAgeLabel: bookMeta?.ageGroupLabel ?? "",
+      mathematicalTopic: learningGoalLabel,
+      learningGoalLabel,
+      participantNames,
+      relationshipNames,
+      locationName: bookLocations[0]?.name ?? "",
+      manuscriptText: draft.summary,
+      priorSceneSummary,
+    }),
+    [
+      heroName,
+      heroSignature,
+      signatureQuote,
+      heroArtifact,
+      targetBook,
+      draft.name,
+      chapterNumber,
+      bookMeta,
+      learningGoalLabel,
+      participantNames,
+      relationshipNames,
+      bookLocations,
+      draft.summary,
+      priorSceneSummary,
+    ],
+  );
+
   function handleSuggest(suggestion: MarginSuggestion) {
     setSuggestions((current) => [...current, suggestion]);
   }
@@ -538,6 +641,7 @@ export default function LivingStoryCanvas({
       setPreviousTitle(draft.name);
       setDraft((current) => ({ ...current, name: value }));
     } else {
+      setPreviousManuscript(draft.summary);
       setDraft((current) => ({ ...current, summary: value }));
     }
     // A harmless no-op when `id` isn't in the list yet -- the Title
@@ -610,6 +714,40 @@ export default function LivingStoryCanvas({
     if (previousTitle === null) return;
     setDraft((current) => ({ ...current, name: previousTitle }));
     setPreviousTitle(null);
+    setValidation(null);
+    setPublished(null);
+  }
+
+  // v4.0.2 -- Opening Co-Pilot's own "Use Opening" / "Edit First" /
+  // "Insert Below" actions (Task 5). "Use Opening" and "Edit First"
+  // reuse the same shared apply functions the Title Co-Pilot's fast
+  // paths use above; "Insert Below" is the one genuinely new
+  // behavior this release adds -- it composes the suggested opening
+  // beneath whatever the writer already has (via
+  // `composeInsertBelow()`, in `openingCoPilot.ts`) before handing
+  // the result to the same `applySuggestedValue()` every other apply
+  // path already uses, so it still gets undo for free.
+  function applyOpeningSuggestionNow(suggestion: MarginSuggestion) {
+    applySuggestion(suggestion);
+  }
+
+  function applyOpeningSuggestionEditedNow(
+    suggestion: MarginSuggestion,
+    editedText: string,
+  ) {
+    applySuggestedValue(suggestion.id, editedText, suggestion.field ?? "summary");
+  }
+
+  function insertOpeningBelowNow(suggestion: MarginSuggestion) {
+    if (!suggestion.proposedSummary) return;
+    const composed = composeInsertBelow(draft.summary, suggestion.proposedSummary);
+    applySuggestedValue(suggestion.id, composed, "summary");
+  }
+
+  function undoManuscriptChange() {
+    if (previousManuscript === null) return;
+    setDraft((current) => ({ ...current, summary: previousManuscript }));
+    setPreviousManuscript(null);
     setValidation(null);
     setPublished(null);
   }
@@ -880,14 +1018,81 @@ export default function LivingStoryCanvas({
             )}
           </div>
 
-          <TextArea
-            className="living-story-canvas-manuscript"
-            value={draft.summary}
-            invalid={showFieldErrors && Boolean(fieldErrors.summary)}
-            onChange={(event) => updateField("summary", event.target.value)}
-            placeholder="Once upon a time..."
-            rows={10}
-          />
+          <div
+            className={`living-story-canvas-manuscript-row ${
+              manuscriptFieldFocused ||
+              manuscriptFieldHovered ||
+              isManuscriptNearEmpty(draft.summary)
+                ? "living-story-canvas-manuscript-row-active"
+                : ""
+            }`}
+            onMouseEnter={() => setManuscriptFieldHovered(true)}
+            onMouseLeave={() => setManuscriptFieldHovered(false)}
+          >
+            <div className="living-story-canvas-manuscript-row-header">
+              <span className="living-story-canvas-manuscript-row-label">Story</span>
+              {/* v4.0.2 -- "Contextual Opening Co-Pilot" (Task 1 + 10).
+                  Second concrete use of the reusable `FieldCoPilot`
+                  pattern -- same visibility rule (focused / hovered /
+                  near-empty / explicitly opened), anchored beside the
+                  manuscript instead of the title field. */}
+              <FieldCoPilot
+                fieldId="manuscript-opening"
+                actionLabel="✨ Suggest Openings"
+                visible={
+                  manuscriptFieldFocused ||
+                  manuscriptFieldHovered ||
+                  isManuscriptNearEmpty(draft.summary)
+                }
+                panelAriaLabel="Opening Co-Pilot"
+                liveMessage={openingCoPilotLiveMessage}
+                forceClose={!open || stage !== "writing"}
+                renderPanel={({ close }) => (
+                  <OpeningCoPilotPanel
+                    context={openingContext}
+                    onSuggest={handleSuggest}
+                    onApplyNow={applyOpeningSuggestionNow}
+                    onApplyEditedNow={applyOpeningSuggestionEditedNow}
+                    onInsertBelowNow={insertOpeningBelowNow}
+                    onResultsReady={setOpeningCoPilotLiveMessage}
+                    close={close}
+                  />
+                )}
+              />
+            </div>
+
+            <TextArea
+              className="living-story-canvas-manuscript"
+              value={draft.summary}
+              invalid={showFieldErrors && Boolean(fieldErrors.summary)}
+              onChange={(event) => updateField("summary", event.target.value)}
+              onFocus={() => setManuscriptFieldFocused(true)}
+              onBlur={() => setManuscriptFieldFocused(false)}
+              placeholder="Once upon a time..."
+              rows={10}
+            />
+
+            {/* Task 9 -- "Blank-Page Guidance". A calm invitation, not
+                an auto-generated suggestion -- nothing here fires a
+                Co-Pilot call on its own; the writer still has to open
+                the panel above to see any ideas. */}
+            {isManuscriptNearEmpty(draft.summary) && !manuscriptFieldFocused && (
+              <p className="living-story-canvas-blank-invitation">
+                A blank page is waiting. Begin in your own words, or ask
+                Co-Pilot for a few opening ideas.
+              </p>
+            )}
+
+            {previousManuscript !== null && (
+              <button
+                type="button"
+                className="living-story-canvas-manuscript-undo"
+                onClick={undoManuscriptChange}
+              >
+                ↶ Undo last change
+              </button>
+            )}
+          </div>
 
           <div className="living-story-canvas-illustration-placeholder">
             <span aria-hidden="true">🖼️</span>

@@ -29,7 +29,8 @@ export type SuggestionSource =
   | "ask"
   | "guardian"
   | "educational"
-  | "title";
+  | "title"
+  | "opening";
 
 /** v4.0.1 -- "Contextual Story Co-Pilot" (Task 6). Extra context a
  * title suggestion carries so `MarginNotes`/the Title Co-Pilot panel
@@ -55,6 +56,11 @@ export interface MarginSuggestionMeta {
    * (Task 8) -- rendered as a warning, never silently dropped or
    * silently applied. */
   conflict?: { kind: "duplicate" | "similar"; matchedTitle: string };
+  /** v4.0.2 -- "Contextual Opening Co-Pilot" (Task 6). The Opening
+   * Co-Pilot's category label (Action-led/Mystery-led/etc) -- Task
+   * 6's own requested metadata list names `category` explicitly,
+   * alongside the fields already above. */
+  category?: string;
 }
 
 export interface MarginSuggestion {

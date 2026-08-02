@@ -229,6 +229,52 @@
   text-decoration: underline;
 }
 
+/**
+ * v4.0.2 -- "Contextual Opening Co-Pilot" (Task 1 + 9). Mirrors the
+ * title row's own header/label/undo pattern, plus the blank-page
+ * invitation Task 9 asks for -- quiet italic text, never a modal or
+ * an auto-triggered suggestion.
+ */
+.living-story-canvas-manuscript-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.living-story-canvas-manuscript-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+}
+
+.living-story-canvas-manuscript-row-label {
+  font-size: 11px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.living-story-canvas-blank-invitation {
+  margin: 4px 0 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #8a8468;
+  font-style: italic;
+}
+
+.living-story-canvas-manuscript-undo {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-top: 2px;
+  color: var(--numeria-discovery-purple);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 
 .living-story-canvas-manuscript {
   font-family: var(--numeria-font-family-serif);

@@ -160,3 +160,151 @@ Unmodified, reused as-is:
   `"Canon-based suggestion"` and the conflict badge text is exactly
   `"Similar to an existing Book title"`, matching the PRD's own acceptance
   phrasing.
+
+---
+
+# Contextual Opening Co-Pilot (v4.0.2)
+
+## Vision
+
+v4.0.1 proved the field-level Co-Pilot pattern on a single-line field (chapter
+title). This release is the pattern's second, harder use: the manuscript
+itself -- a multi-paragraph field where the whole point is to help the writer
+begin, not to hand them finished prose. The PRD's own design principle draws
+the line precisely: "The Co-Pilot should help the writer cross the blank
+page -- not take the pen away."
+
+## The reusable pattern, reused
+
+`FieldCoPilot.tsx` needed zero changes. `OpeningCoPilotPanel.tsx` mounts
+through the exact same `renderPanel` render-prop `TitleCoPilotPanel.tsx` used
+in v4.0.1 -- same trigger visibility mechanics, same `role="dialog"` anchor,
+same Escape/blur/focus-return/reduced-motion/`aria-live` behavior. Task 10's
+bet -- that the mechanics would be a one-time build -- paid off: the only new
+code this release is the opening-specific content and the manuscript-specific
+wiring in `LivingStoryCanvas.tsx`.
+
+## One tone vocabulary, not two
+
+`openingCoPilot.ts` reuses `titleCoPilot.ts`'s own `TITLE_TONES`/`TitleTone`
+(aliased `OPENING_TONES`/`OpeningTone`) rather than inventing a second tone
+list -- Adventurous, Mysterious, Poetic, Playful, Younger Readers, and
+Cinematic mean the same thing whether the writer is naming a chapter or
+opening one. Each tone also carries a small governed word-choice vocabulary
+(`TONE_VOCAB`) folded directly into the canon templates, so tone visibly
+changes the generated language (Task 3), not just a label above it.
+
+## Six categories, two honest sources -- again
+
+`generateCanonOpeningIdeas()` mirrors `titleCoPilot.ts`'s own reconciliation:
+Task 8 names five fallback template patterns (action, mystery, dialogue,
+setting, mathematical-discovery); Task 3 requires six categories. The fifth
+PRD pattern becomes five of the six generators, and one more (character-led:
+"had a way of noticing what everyone else missed") completes the set. When
+the AI provider is configured, one real `generateAiDraft()` call replaces the
+"math-discovery-led" slot -- chosen deliberately, since weaving a real
+mathematical theme into prose "without sounding instructional" (Task 7's own
+worked example) is the one category a template is most likely to sound
+lecture-y attempting. The other five stay Canon-based regardless, each
+labeled exactly "Canon-based suggestion."
+
+## Story-aware, including continuity
+
+`openingContext` carries everything Task 4 lists, sharing `participantNames`
+(now its own standalone `useMemo`) with `titleContext` rather than computing
+it twice. Two fields are genuinely new: `chapterTitle`/`chapterNumber` (the
+chapter this opening belongs to) and `priorSceneSummary` -- resolved by a new
+`getPriorSceneSummary()` helper that finds the most recently authored Scene
+in the same Book. Scene entities have no explicit chapter-order field, so
+this sorts by entity `id` string ordering as an honest stand-in for authored
+order, the same convention this project's `countScenesInBook()` and related
+helpers already use elsewhere. Both continuity fields are folded into the AI
+brief text itself rather than the `partial` payload, the same trick
+`titleCoPilot.ts` used to avoid the backend echoing an already-filled field
+back as its own "suggestion."
+
+## Five actions, not four
+
+The preview panel adds "Insert Below" to the title panel's four actions (Use,
+Edit First, Save for Later, Ignore) -- Task 5's own requirement, since an
+opening can be added beneath existing text without deleting anything, which
+never applied to a single-line title. `composeInsertBelow()` is a pure
+function: appends with a blank-line separator when the manuscript already has
+content, or is the manuscript when it doesn't.
+
+## Undo, generalized
+
+`applySuggestedValue()`'s summary-targeting branch now records
+`previousManuscript` before writing, regardless of which source triggered the
+apply. This is a deliberate generalization, not a workaround: every
+pre-existing v4.0.0 suggestion source (Story Coach, Age Lens, Character
+Guardian) already funnels through this same function with `field` defaulting
+to `"summary"`, so Task 5's "all applied actions must support undo" is
+satisfiable for openings only by extending the shared codepath -- a strictly
+additive change that adds an Undo affordance nothing had before, and changes
+nothing about what gets applied.
+
+## Blank-page guidance, not auto-generation
+
+When the manuscript is empty or near-empty (`isManuscriptNearEmpty()`, a
+word-count-≤-6 heuristic covering both "empty" and "only a few words" from
+Task 1/9), a quiet invitation line appears beneath the editor: "A blank page
+is waiting. Begin in your own words, or ask Co-Pilot for a few opening
+ideas." Nothing generates automatically -- Task 9 is explicit that the writer
+must initiate, and no suggestion call fires on page load or on this state
+alone.
+
+## Declined, with reasons
+
+- **A separate age-lens selector.** Same reasoning as v4.0.1's title panel:
+  the real Book `target_age` already resolves into `targetAgeLabel`, so a
+  second selector risks disagreeing with the story's own authored data.
+- **Duplicate/conflict detection for openings.** Title Co-Pilot's Task 8
+  explicitly asked for Jaccard-similarity conflict badges against existing
+  titles; the opening PRD's own Task 8 asks only for the deterministic
+  fallback template set, with no mention of comparing an opening against
+  prior openings. Building conflict detection anyway would be inventing a
+  requirement this PRD doesn't state, so `OpeningIdea` has no `conflict`
+  field and the panel shows no such badge.
+- **The undo-generalization side effect on pre-existing v4.0.0 sources.**
+  Documented above, not hidden: Story Coach/Age Lens/Character Guardian
+  applies now also get an Undo link where none existed before. This is a
+  strictly additive, non-breaking byproduct of reusing the one apply
+  codepath Task 6 requires, not a scope expansion of this release's actual
+  feature.
+- **The remaining Task 10 future field types** (Dialogue → Refine Voice,
+  Scene ending → Suggest Endings, Learning goal → Clarify Goal, Setting →
+  Suggest Settings, Summary → Refine Summary). Two of six candidate fields
+  are now built (title, opening); the other four remain future work per
+  Task 10's own scoping.
+
+## Files changed
+
+New:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/openingCoPilot.ts`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/OpeningCoPilotPanel/OpeningCoPilotPanel.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/copilotProfile.ts` -- `SuggestionSource` gains `"opening"`; `MarginSuggestionMeta` gains `category?`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/MarginNotes/MarginNotes.tsx` -- `SOURCE_LABEL` gains `opening: "Opening Co-Pilot"`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx` -- `getPriorSceneSummary()` helper; `participantNames` extracted into its own memo shared by both title and opening contexts; `openingContext`/`priorSceneSummary` memos; `updateField()` and `applySuggestedValue()` generalized for manuscript undo; `applyOpeningSuggestionNow`/`applyOpeningSuggestionEditedNow`/`insertOpeningBelowNow`/`undoManuscriptChange`; manuscript field wrapped with header, `<FieldCoPilot>` + `<OpeningCoPilotPanel>`, blank-page invitation, and undo button.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.css` -- manuscript row header/label/blank-invitation/undo-link styling, mirroring the title row's own pattern.
+
+Unmodified, reused as-is:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.tsx` (+ `.css`)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/titleCoPilot.ts` (`TITLE_TONES`/`TitleTone`, reused directly)
+- `apps/studio/frontend/src/api/ai.ts` (`generateAiDraft`/`getAiStatus`)
+
+## Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero
+  errors, exit code 0.
+- `git status --porcelain` confirmed exactly the intended file set changed
+  before staging.
+- Traced every opening idea's `reason` back to a real Canon field or a real
+  `generateAiDraft()` call; confirmed the Canon-based badge text is exactly
+  `"Canon-based suggestion"`, matching the PRD's own acceptance phrasing.
+- Confirmed "Insert Below" composes rather than overwrites (`composeInsertBelow`
+  is pure and covered by its blank-vs-non-blank branch), and that the title
+  Co-Pilot's own behavior (Acceptance Criterion 11) is untouched by this
+  release's changes.

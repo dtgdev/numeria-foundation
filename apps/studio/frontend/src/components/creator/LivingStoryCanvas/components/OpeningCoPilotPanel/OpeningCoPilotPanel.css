@@ -1,0 +1,187 @@
+/**
+ * v4.0.2 -- "Contextual Opening Co-Pilot" (Task 3). Content styling
+ * for the Opening Co-Pilot's own panel body -- mirrors
+ * `TitleCoPilotPanel.css`'s conventions, widened slightly for prose
+ * rather than single-line titles.
+ */
+
+.opening-copilot-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.opening-copilot-intro {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.opening-copilot-loading,
+.opening-copilot-empty {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #6b6650;
+  font-style: italic;
+}
+
+.opening-copilot-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.opening-copilot-idea {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: #ffffff;
+  padding: var(--numeria-space-2);
+}
+
+.opening-copilot-idea-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.opening-copilot-idea-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.opening-copilot-idea-category {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.opening-copilot-idea-text {
+  font-size: var(--numeria-font-size-sm);
+  color: #2a271f;
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.opening-copilot-tone-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opening-copilot-tone-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.opening-copilot-tone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opening-copilot-tone-chip {
+  padding: 3px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: #ffffff;
+  color: #2a271f;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.opening-copilot-tone-chip:hover:not(:disabled) {
+  border-color: var(--numeria-discovery-purple);
+}
+
+.opening-copilot-tone-chip-active {
+  background: var(--numeria-discovery-purple);
+  border-color: var(--numeria-discovery-purple);
+  color: #ffffff;
+}
+
+.opening-copilot-tone-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* -- Preview state (Task 5) -- */
+
+.opening-copilot-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.opening-copilot-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.opening-copilot-preview-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.opening-copilot-preview-value {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #6b6650;
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.opening-copilot-preview-value-new {
+  color: #2a271f;
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.opening-copilot-why {
+  margin: 0;
+  font-size: 11px;
+  color: #6b6650;
+}
+
+.opening-copilot-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opening-copilot-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opening-copilot-back {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #6b6650;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+}
