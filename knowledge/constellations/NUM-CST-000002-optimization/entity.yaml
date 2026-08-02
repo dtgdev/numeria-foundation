@@ -1,0 +1,21 @@
+# v3.2.0 -- "Task 3: Constellation Framework". Second of three
+# proof-of-concept Constellation records under the Calculus Galaxy.
+# See constellation_1.yaml (Great Calculus Constellation) for the
+# full design-note comment; this record follows the same convention.
+
+id: NUM-CST-000002
+name: Optimization Constellation
+type: Constellation
+status: DRAFT
+version: 1.0.0
+slug: optimization
+galaxy: calculus
+display_name: Optimization Constellation
+description: >-
+  The mathematical idea of finding the best possible outcome --
+  maxima, minima, and the techniques for locating them.
+camera_anchor:
+  x: 420
+  y: 260
+created: '2026-08-01'
+themes: []

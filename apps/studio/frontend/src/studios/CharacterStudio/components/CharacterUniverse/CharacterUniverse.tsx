@@ -5,6 +5,7 @@ import "./CharacterUniverse.css";
 
 import type { CanonEntity } from "../../../../api";
 import { listGalaxies, type GalaxyExplorationState } from "../../../../api/galaxies";
+import { listConstellations } from "../../../../api/constellations";
 
 import { prefersReducedMotion } from "../../characterNavigation";
 import { readStringList, type LibraryCardProfile, type LibraryEntityIndex } from "../../characterProfile";
@@ -783,6 +784,43 @@ export default function CharacterUniverse({
     };
   }, []);
 
+  // Task 3 -- "Constellation Framework". "Separate galaxies from
+  // constellations. Galaxies become mathematical worlds.
+  // Constellations become mathematical ideas." Fetched once on mount,
+  // same progressive-enhancement contract as `galaxyExplorationState`
+  // above: a per-galaxy count of every registered Constellation Canon
+  // record (any status, not just PUBLISHED -- this is a "does this
+  // world have named mathematical ideas yet" signal, not a governance
+  // gate). This is deliberately NOT the same thing as
+  // `UniverseConstellationEdge`/"Reveal Constellation" elsewhere in
+  // this file (a hero's own web of relationship bonds) -- see
+  // docs/architecture/CONSTELLATION_FRAMEWORK.md for the full
+  // three-way disambiguation. Full click-to-travel into a
+  // Constellation's own `camera_anchor` is deferred to a future
+  // release; this is read-only surfacing only.
+  const [constellationCountByGalaxy, setConstellationCountByGalaxy] = useState<
+    Partial<Record<UniverseGalaxyKey, number>>
+  >({});
+  useEffect(() => {
+    let cancelled = false;
+    listConstellations()
+      .then((summaries) => {
+        if (cancelled) return;
+        const next: Partial<Record<UniverseGalaxyKey, number>> = {};
+        for (const summary of summaries) {
+          const key = summary.galaxy as UniverseGalaxyKey;
+          next[key] = (next[key] ?? 0) + 1;
+        }
+        setConstellationCountByGalaxy(next);
+      })
+      .catch(() => {
+        // Progressive enhancement -- see comment above.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(
     () => () => {
       if (selectTimeoutRef.current !== null) {
@@ -1477,6 +1515,20 @@ export default function CharacterUniverse({
                 isActiveGalaxy && isUnexplored
                   ? "Future mathematical adventures begin here."
                   : undefined;
+              // Task 3 -- "Constellation Framework": a minimal,
+              // additive third label line -- only shown for an
+              // Active, non-Unexplored galaxy that actually has one
+              // or more registered Constellation records (never a
+              // fabricated "0 constellations" line). Mutually
+              // exclusive with `unexploredDetail` above (an Unexplored
+              // galaxy has no heroes yet, so it isn't claiming
+              // authored mathematical ideas either), so both safely
+              // share the same vertical offset below the subtitle.
+              const constellationCount = constellationCountByGalaxy[galaxy] ?? 0;
+              const constellationLabel =
+                isActiveGalaxy && !isUnexplored && constellationCount > 0
+                  ? `${constellationCount} constellation${constellationCount === 1 ? "" : "s"}`
+                  : undefined;
               const title = GALAXY_TITLES[galaxy];
               // v2.5.2 -- Task 1 "long names remain visually balanced":
               // two-word titles (Linear Algebra, Number Theory) get
@@ -1530,6 +1582,16 @@ export default function CharacterUniverse({
                       textAnchor="middle"
                     >
                       {unexploredDetail}
+                    </text>
+                  ) : null}
+                  {constellationLabel ? (
+                    <text
+                      className="universe-galaxy-label-constellation-count"
+                      x={labelX}
+                      y={labelY + 44}
+                      textAnchor="middle"
+                    >
+                      {constellationLabel}
                     </text>
                   ) : null}
                 </g>

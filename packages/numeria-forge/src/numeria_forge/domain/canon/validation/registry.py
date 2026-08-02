@@ -231,6 +231,9 @@ def build_default_registry() -> CanonValidatorRegistry:
         CharacterDnaValidator,
     )
     from numeria_forge.domain.canon.validation.galaxy import GalaxyValidator
+    from numeria_forge.domain.canon.validation.constellation import (
+        ConstellationValidator,
+    )
     from numeria_forge.domain.canon.validation.character_identity_lock import (
         CharacterIdentityLockValidator,
     )
@@ -812,6 +815,24 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Galaxy",
             category="creative",
             factory=GalaxyValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v3.2.0 -- "Task 3: Constellation Framework". Checks the semantic
+    # governance quality of `Constellation` records (duplicate slug,
+    # incomplete non-DRAFT record, unrecognized status value, dangling
+    # `previous_revision_id` pointer, `galaxy` pointer naming no real
+    # Galaxy) -- independent of `resolve_constellation()`'s own,
+    # stricter structural (published-only) gate. Opt-in, same
+    # reasoning as `GalaxyValidator` above: promote once more than the
+    # three proof-of-concept Constellation records exist.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.constellation.governance",
+            name="Constellation",
+            category="creative",
+            factory=ConstellationValidator,
             default_enabled=False,
         )
     )

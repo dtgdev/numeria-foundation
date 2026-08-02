@@ -239,6 +239,26 @@
   animation: universe-galaxy-label-in 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* v3.2.0 -- "Task 3: Constellation Framework". A minimal, additive
+ * third label line -- how many named mathematical-idea Constellation
+ * records this galaxy has, when it has at least one. Deliberately
+ * modest (smaller, dimmer than even the unexplored-detail line) since
+ * this is early-framework surfacing, not a finished feature; full
+ * click-to-travel into a Constellation is future work. Never rendered
+ * for an Unexplored galaxy -- see `constellationLabel`'s own
+ * mutual-exclusion comment in CharacterUniverse.tsx. */
+.universe-galaxy-label-constellation-count {
+  fill: rgba(255, 255, 255, 0.38);
+  font-family: var(--numeria-font-family);
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+  animation: universe-galaxy-label-in 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @keyframes universe-unexplored-pulse {
   0%,
   100% {

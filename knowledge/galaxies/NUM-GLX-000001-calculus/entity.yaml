@@ -35,5 +35,14 @@ camera_anchor:
   y: 280
 default_zoom: 1.5
 created: '2026-08-01'
-constellations: []
+# v3.2.0 -- "Task 3: Constellation Framework". Informational/cache
+# only -- the live, authoritative answer to "which constellations
+# does this galaxy have" is always
+# numeria_forge.constellation.list_constellation_summaries(galaxy=
+# "calculus"), a reverse lookup over knowledge/constellations/*
+# entity.yaml's own `galaxy` pointer -- never trusted from this list.
+constellations:
+  - great-calculus
+  - optimization
+  - differential-equations
 future_expansion: []

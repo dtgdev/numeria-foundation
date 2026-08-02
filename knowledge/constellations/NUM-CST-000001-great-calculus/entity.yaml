@@ -1,0 +1,32 @@
+# v3.2.0 -- "Task 3: Constellation Framework". "Separate galaxies from
+# constellations. Galaxies become mathematical worlds. Constellations
+# become mathematical ideas." This is the first of three
+# proof-of-concept Constellation records under the Calculus Galaxy,
+# using the PRD's own literal given name. `galaxy` is a pointer to
+# the parent Galaxy's own `slug` (not a relationship entity), mirroring
+# `Character.galaxy`'s exact convention from v3.1.0. `status: DRAFT`
+# per the PRD's own "Initial Release: only create the framework, do
+# not invent heroes merely to populate constellations" instruction --
+# this record exists to prove the framework's shape, not to claim a
+# fully-authored, hero-populated mathematical idea yet. No heroes are
+# assigned to this Constellation; `Character.galaxy` assignments are
+# untouched, per "Current heroes remain assigned exactly as today."
+# See docs/architecture/CONSTELLATION_FRAMEWORK.md.
+
+id: NUM-CST-000001
+name: Great Calculus Constellation
+type: Constellation
+status: DRAFT
+version: 1.0.0
+slug: great-calculus
+galaxy: calculus
+display_name: Great Calculus Constellation
+description: >-
+  The foundational mathematical idea at the heart of the Calculus
+  Galaxy -- the study of change itself, from which every other
+  Calculus constellation branches.
+camera_anchor:
+  x: 380
+  y: 280
+created: '2026-08-01'
+themes: []

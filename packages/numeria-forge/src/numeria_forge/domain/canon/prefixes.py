@@ -372,6 +372,24 @@ PREFIX_BY_TYPE: dict[str, str] = {
     # never to change, exactly like every other brand-new type's own
     # `slug`. See docs/architecture/GALAXY_CANON_SYSTEM.md.
     "Galaxy": "NUM-GLX",
+    # v3.2.0 -- "Constellation Framework": "Separate galaxies from
+    # constellations. Galaxies become mathematical worlds.
+    # Constellations become mathematical ideas." Each Constellation
+    # belongs to exactly one Galaxy via its own `galaxy` field (the
+    # parent's `slug`, the same pointer convention `Character.galaxy`
+    # established in v3.1.0) -- never a list stored and trusted on
+    # the Galaxy record itself; `numeria_forge.constellation.
+    # list_constellation_summaries(galaxy=...)` is the live,
+    # authoritative reverse lookup. Governed the same three-status
+    # Draft -> Approve -> Publish (-> Revision) way its parent Galaxy
+    # is. Brand-new type, requires `slug` from day one. This is
+    # deliberately a *third*, distinct meaning of "constellation" in
+    # this codebase -- see docs/architecture/CONSTELLATION_FRAMEWORK.md
+    # for the full disambiguation against the pre-existing per-hero
+    # relationship-web sense (`UniverseConstellationEdge`) and the
+    # freeform `CharacterDna.identity.constellation` text field,
+    # neither of which this type touches or replaces.
+    "Constellation": "NUM-CST",
 }
 
 # Every relationship entity (regardless of its specific relationship
@@ -1083,6 +1101,33 @@ REQUIRED_FIELDS_BY_TYPE: dict[str, tuple[str, ...]] = {
         # are still always present on every real Galaxy entity.yaml (see
         # knowledge/galaxies/), just not enforced as "required" in the
         # non-empty sense this validator applies to every other field.
+    ),
+    # v3.2.0 -- "Constellation Framework". Brand-new type, requires
+    # `slug` from day one, same convention as every prior brand-new
+    # type. `galaxy` is the pointer back to the parent Galaxy's own
+    # `slug` -- required-present here (structural floor); whether it
+    # actually matches a real Galaxy is `ConstellationValidator`'s
+    # `constellation.orphaned-galaxy` check, not this schema gate.
+    # `camera_anchor` is a nested block (only the flat top-level key
+    # is checked here, same split every nested-block field in this
+    # table already follows). `themes` is deliberately excluded here
+    # for the same `EntitySchemaValidator` empty-list reason
+    # `Galaxy`'s own `constellations`/`future_expansion` are excluded
+    # above -- it is legitimately empty for a freshly-authored
+    # Constellation and is still always present on every real
+    # Constellation entity.yaml.
+    "Constellation": (
+        "id",
+        "name",
+        "type",
+        "status",
+        "version",
+        "slug",
+        "galaxy",
+        "display_name",
+        "description",
+        "camera_anchor",
+        "created",
     ),
 }
 

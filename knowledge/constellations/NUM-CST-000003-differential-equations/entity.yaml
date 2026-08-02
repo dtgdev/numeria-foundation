@@ -1,0 +1,22 @@
+# v3.2.0 -- "Task 3: Constellation Framework". Third of three
+# proof-of-concept Constellation records under the Calculus Galaxy.
+# See constellation_1.yaml (Great Calculus Constellation) for the
+# full design-note comment; this record follows the same convention.
+
+id: NUM-CST-000003
+name: Differential Equations Constellation
+type: Constellation
+status: DRAFT
+version: 1.0.0
+slug: differential-equations
+galaxy: calculus
+display_name: Differential Equations Constellation
+description: >-
+  The mathematical idea of equations that relate a quantity to its
+  own rate of change -- the language the universe uses to describe
+  motion, growth, and decay.
+camera_anchor:
+  x: 340
+  y: 300
+created: '2026-08-01'
+themes: []
