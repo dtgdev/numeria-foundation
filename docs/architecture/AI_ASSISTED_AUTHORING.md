@@ -119,6 +119,28 @@ only surfacing the gap after a person tries and gets an error.
 rest of Studio (including every other AI-unrelated endpoint) runs
 identically whether or not the package is even installed.
 
+**v4.0.4 -- local setup.** `app/main.py` loads
+`apps/studio/backend/.env` (via `python-dotenv`, if present) before
+anything else runs, so `ANTHROPIC_API_KEY` can be set once in a
+gitignored file instead of re-exported in every shell that starts the
+server. Copy `apps/studio/backend/.env.example` to
+`apps/studio/backend/.env`, fill in the real key, then:
+
+```
+cd apps/studio/backend
+.venv/bin/pip install -r requirements.txt   # picks up python-dotenv
+.venv/bin/uvicorn app.main:app --reload --port 8001
+```
+
+A shell-exported `ANTHROPIC_API_KEY` still wins over `.env` if both are
+set (python-dotenv's own default: never overwrite a real env var).
+`GET /api/ai/status`'s `reachable` field (v4.0.3) tells the Studio
+Co-Pilot panels apart -- "unreachable" (backend not running) versus
+"unconfigured" (backend running, no key set) -- which is the fastest
+way to tell whether `.env` was picked up: if the Studio UI still says
+"Can't reach the AI backend," the server needs restarting, not the key
+rechecking.
+
 ## New backend surface: `/api/ai/*`
 
 - `GET /api/ai/status` -- `AiStatusResponse` (`configured`, `model`,

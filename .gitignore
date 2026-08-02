@@ -32,6 +32,12 @@ build/
 # this backend's own signing key.
 apps/studio/backend/.session_secret
 
+# v4.0.4 -- local backend secrets (ANTHROPIC_API_KEY and friends),
+# loaded by app/main.py via python-dotenv. Same rule as
+# .session_secret above: never committed. See
+# apps/studio/backend/.env.example for the template.
+apps/studio/backend/.env
+
 # v0.87.0 -- "Production Job Foundation". Durable but NOT
 # source-controlled: ProductionJob/ProductionJobAttempt records are
 # operational/runtime state (a request to run an already-existing

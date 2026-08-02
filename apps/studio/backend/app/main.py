@@ -1,3 +1,15 @@
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Load a `.env` file from the backend package root (this file's
+# grandparent directory) before anything else runs, so
+# `ANTHROPIC_API_KEY` (see app/services/ai_assist_service.py) can be
+# set once in a file instead of re-exported in every shell session
+# that starts this server. Does not override a variable already set
+# for real in the process environment (python-dotenv's own default).
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
