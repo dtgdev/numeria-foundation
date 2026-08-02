@@ -341,3 +341,153 @@ throws for network failures.
 ## Verification
 
 `npx tsc -b --force` -- clean, zero errors.
+
+---
+
+# v4.1.0 -- Dialogue Co-Pilot
+
+## Scope
+
+The full PRD asked for 11 capabilities (Improve Dialogue, Stay In Character,
+Dialogue Tone, Reader Age Adaptation, Educational Coach, Character Guardian,
+Relationship Awareness, Emotional Flow, Conversation Health, Mathematical
+Accuracy, Cultural Sensitivity), a Living Conversation Preview, and its own
+"Future Expansion" list. This release ships a Core scoped around the same
+discipline as v4.0.1 (Title Co-Pilot) and v4.0.2 (Opening Co-Pilot): a third
+concrete use of the `FieldCoPilot` trigger+panel pattern, grounded entirely
+in real Character DNA/Voice Canon data, reusing the existing `MarginSuggestion`
+suggestion system with no parallel mechanism.
+
+## Selection detection, not a real parser
+
+Dialogue Co-Pilot needs to know *which* substring of the manuscript is
+"dialogue" before it can suggest anything. Two honest paths, both in
+`dialogueCoPilot.ts`:
+
+- **Explicit selection.** If the writer highlights text in the manuscript
+  `<TextArea>`, `selectionStart !== selectionEnd` and that exact range is
+  used verbatim.
+- **Cursor-inside-quotes.** `findDialogueSpan(text, cursorIndex)` scans
+  backward and forward from the cursor for the nearest quote-character pair
+  on the *same line*, bailing out (`null`) the moment it crosses a newline
+  or fails to find a matching close. This is deliberately not a real
+  dialogue parser -- multi-paragraph quotes, nested quotes, and
+  apostrophes-as-quotes are all out of scope, and the function admits
+  defeat (returns `null`, no trigger appears) rather than guessing.
+
+`updateDialogueSelection()` in `LivingStoryCanvas.tsx` runs on the
+manuscript's `onSelect`/`onMouseUp`/`onKeyUp` and drives both detection paths.
+A manual edit to the manuscript field (`updateField("summary", ...)`) clears
+`dialogueSelection` immediately, since any previously-detected `[start, end)`
+indices no longer point at the same text once the surrounding content shifts.
+
+## A third apply mechanism: `rangeReplace`
+
+Title and Opening Co-Pilot both apply by replacing the *entire* field
+(`proposedSummary`). Character Guardian applies by regex find/replace
+anywhere in the text (`wordSwap`). Dialogue needs a third shape: replace one
+specific substring at known indices, leaving everything else untouched.
+`MarginSuggestion` gains `rangeReplace?: { start, end, replacement }`, and
+`applySuggestion()` checks it first (before `proposedSummary`/`wordSwap`),
+dispatching to the pure `composeRangeReplace(manuscript, start, end,
+replacement)` helper. `applyDialogueSuggestionNow()` reuses `applySuggestion()`
+directly; `applyDialogueSuggestionEditedNow()` is its own function rather
+than reusing `applySuggestedValue()`'s whole-field convention, because an
+edited line still has to land at the *original* `[start, end)` range -- only
+the replacement text changes, not the target.
+
+## Grounded in real Canon, not invented judgment
+
+Every one of the 8 rewrite directions (`natural`, `emotional`, `simpler`,
+`dramatic`, `humorous`, `mysterious`, `educational`, `inspirational` -- Task
+1's own list) is templated from a real Character DNA/Voice Canon field:
+`voiceSignatureLine` for natural fallback, `signatureArtifact` for dramatic,
+`catchphrases` for humorous fallback, `mathematicalTopic`/`learningGoalLabel`
+for educational, `signatureQuote` for inspirational fallback. Only the
+`natural` direction has an AI slot (`buildAiDialogueIdea`), mirroring title's
+"poetic" and opening's "math-discovery-led" precedent of reserving the AI
+call for the direction hardest to template honestly. Each `DialogueIdea`
+carries a `reason` string naming the real field it came from -- nothing
+claims a judgment the code didn't actually make.
+
+Dialogue gets its own 12-tone vocabulary (`DIALOGUE_TONES`: Curious,
+Friendly, Funny, Serious, Mysterious, Adventurous, Emotional, Inspiring,
+Teacher, Mentor, Detective, Scientific) rather than reusing
+`TITLE_TONES`/`OPENING_TONES` -- a deliberate divergence from the opening
+release's "reuse title's tones" precedent, justified because this PRD's own
+Task 3 spells out a distinct, larger conversational-register list.
+
+## Relationship Awareness (Task 7), from real Scene participants
+
+`dialogueAddresseeOptions` is built from the Scene's own `participants` list
+(excluding the hero) plus `getCharacterBonds()` for each one's real
+`dynamic` string -- never an invented relationship label. Selecting an
+addressee threads `addresseeName`/`addresseeDynamic` into every generated
+idea via `addressPhrase()`, which only ever produces `" Name, dynamic--"`,
+`" Name--"`, or nothing -- it does not synthesize a relationship the Canon
+doesn't already record.
+
+## Character Guardian and Educational Coach, reused directly
+
+Both existing v4.0.0 heuristics (`checkCharacterGuardian`,
+`checkEducationalCoach`) are generic over any text string, not
+manuscript-specific, so PRD Tasks 5/6 are satisfied by calling them directly
+against `context.selectedDialogue` inside `DialogueCoPilotPanel.tsx` and
+surfacing the result as a `StatusMessage` banner -- no new
+personality-judging logic was written for this release.
+
+## Declined, with reasons
+
+- **Living Conversation Preview.** The PRD's own mockup shows a full
+  speaker-by-speaker conversation sequence with per-line attribution; the
+  Canon has no structured per-line speaker data to render that honestly (a
+  Scene's `summary` is prose, not a transcript). Declined rather than faked.
+- **Emotional Flow and Conversation Health.** Both ask for an assessment of
+  the *arc* of a conversation (tension rising/falling, "3 questions in a
+  row"), which requires the same structured per-line speaker data Living
+  Conversation Preview needs and the Canon doesn't have. Declined together.
+- **Cultural Sensitivity.** Requires locale/cultural-context Canon data that
+  does not exist in this project's Canon model. Declined rather than
+  building a heuristic with no real data behind it.
+- **Full Mathematical Accuracy grading.** Beyond the honest heuristic subset
+  already reused from Educational Coach (Task 6), grading whether a
+  character's line states a mathematical fact *correctly* would require a
+  math-fact-checking system this project doesn't have. Declined.
+- **Multi-language/dialect support, voice playback, screenplay export,
+  animation timing hooks, teacher/parent modes, "LinguaAtlas."** All are the
+  PRD's own explicitly named "Future Expansion" items. Declined as
+  out-of-scope for this Core Release, consistent with how prior Story
+  Co-Pilot releases have treated their own PRDs' Future Expansion lists.
+- **A distinct "Compare" action.** The preview screen (Current line vs.
+  Preview, with "Why this fits") already shows both versions side by side,
+  satisfying the comparison need without a fifth action button.
+
+## Files changed
+
+New:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/dialogueCoPilot.ts`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/DialogueCoPilotPanel/DialogueCoPilotPanel.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/copilotProfile.ts` -- `SuggestionSource` gains `"dialogue"`; `MarginSuggestionMeta` gains `direction?`/`addressee?`; `MarginSuggestion` gains `rangeReplace?: { start, end, replacement }`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/MarginNotes/MarginNotes.tsx` -- `SOURCE_LABEL` gains `dialogue: "Dialogue Co-Pilot"`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx` -- `manuscriptRef`/`dialogueSelection`/`dialogueAddresseeId`/`dialogueCoPilotLiveMessage` state; `dialogueAddresseeOptions`/`dialogueAddressee`/`heroVoiceProfile`/`heroCatchphrases`/`dialogueContext` memos; `updateDialogueSelection()`; `applySuggestion()`'s new `rangeReplace` dispatch branch (checked first); `applyDialogueSuggestionNow`/`applyDialogueSuggestionEditedNow`; `updateField()` clears `dialogueSelection` on manual summary edits; manuscript `<TextArea>` wired with `ref` + `onSelect`/`onMouseUp`/`onKeyUp`; third `<FieldCoPilot>` trigger mounted in the manuscript row header.
+
+Unmodified, reused as-is:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.tsx` (+ `.css`)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/copilotProfile.ts`'s `checkCharacterGuardian`/`checkEducationalCoach`
+- `apps/studio/frontend/src/api/ai.ts` (`generateAiDraft`/`getAiStatus`, including v4.0.3's `reachable` field)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.css` -- the existing `.living-story-canvas-manuscript-row-header` flex layout accommodates a third trigger with no new rules needed.
+
+## Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero
+  errors, exit code 0.
+- Traced every dialogue idea's `reason` back to a real Canon field; confirmed
+  `addressPhrase()` never fabricates a relationship not present in
+  `getCharacterBonds()`.
+- Confirmed `findDialogueSpan()` returns `null` (no trigger) rather than a
+  guess when a line crosses a newline or has no matching quote pair.
+- Confirmed the edited-fast-path (`applyDialogueSuggestionEditedNow`) still
+  targets the original `[start, end)` range rather than replacing the whole
+  manuscript.

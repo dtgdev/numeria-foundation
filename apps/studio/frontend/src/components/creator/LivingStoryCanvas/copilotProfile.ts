@@ -30,7 +30,8 @@ export type SuggestionSource =
   | "guardian"
   | "educational"
   | "title"
-  | "opening";
+  | "opening"
+  | "dialogue";
 
 /** v4.0.1 -- "Contextual Story Co-Pilot" (Task 6). Extra context a
  * title suggestion carries so `MarginNotes`/the Title Co-Pilot panel
@@ -61,6 +62,13 @@ export interface MarginSuggestionMeta {
    * 6's own requested metadata list names `category` explicitly,
    * alongside the fields already above. */
   category?: string;
+  /** v4.1.0 -- "Dialogue Co-Pilot" (Task 1). Which of the eight
+   * "Improve Dialogue" directions this idea came from (e.g. "More
+   * dramatic"). */
+  direction?: string;
+  /** v4.1.0 -- Task 7 ("Relationship Awareness"). Who the hero was
+   * speaking with when this idea was generated, when known. */
+  addressee?: string;
 }
 
 export interface MarginSuggestion {
@@ -84,6 +92,13 @@ export interface MarginSuggestion {
    * targeted, in-place word swap inside `draft.summary` rather than
    * touching anything else the author wrote. */
   wordSwap?: { find: string; replaceWith: string };
+  /** v4.1.0 -- "Dialogue Co-Pilot" (Task 5). Applying replaces exactly
+   * `[start, end)` of `draft.summary` with `replacement`, leaving
+   * everything else the author wrote untouched -- distinct from
+   * `proposedSummary` (whole-field replace) and `wordSwap` (regex
+   * find/replace), since a dialogue suggestion targets one exact
+   * substring the writer selected or the panel detected. */
+  rangeReplace?: { start: number; end: number; replacement: string };
   /** v4.0.1 -- Task 6's own requested metadata for title suggestions
    * (source/hero/tone/target_age/reason/original_value/
    * suggested_value), reused generically rather than adding fields

@@ -22,11 +22,14 @@ import type {
   CharacterVoiceLineSummary,
   HeroStory,
 } from "../../../studios/CharacterStudio/characterProfile";
+import type { CharacterVoiceProfile } from "../../../studios/CharacterStudio/characterProfile";
 import {
   getCharacterBonds,
   getHeroStories,
   readHeroMathematicalSignature,
+  readStringList,
   readText,
+  readVoiceProfile,
 } from "../../../studios/CharacterStudio/characterProfile";
 import {
   getBookLocations,
@@ -37,6 +40,8 @@ import type { MarginSuggestion } from "./copilotProfile";
 import type { TitleContext } from "./titleCoPilot";
 import type { OpeningContext } from "./openingCoPilot";
 import { isManuscriptNearEmpty, composeInsertBelow } from "./openingCoPilot";
+import type { DialogueContext } from "./dialogueCoPilot";
+import { composeRangeReplace, findDialogueSpan } from "./dialogueCoPilot";
 import {
   checkCharacterGuardian,
   checkEducationalCoach,
@@ -57,6 +62,8 @@ import StoryHealthCard from "./components/StoryHealthCard/StoryHealthCard";
 import FieldCoPilot from "./components/FieldCoPilot/FieldCoPilot";
 import TitleCoPilotPanel from "./components/TitleCoPilotPanel/TitleCoPilotPanel";
 import OpeningCoPilotPanel from "./components/OpeningCoPilotPanel/OpeningCoPilotPanel";
+import type { DialogueAddresseeOption } from "./components/DialogueCoPilotPanel/DialogueCoPilotPanel";
+import DialogueCoPilotPanel from "./components/DialogueCoPilotPanel/DialogueCoPilotPanel";
 
 import "./LivingStoryCanvas.css";
 
@@ -370,6 +377,23 @@ export default function LivingStoryCanvas({
   const [manuscriptFieldHovered, setManuscriptFieldHovered] = useState(false);
   const [openingCoPilotLiveMessage, setOpeningCoPilotLiveMessage] = useState("");
 
+  // v4.1.0 -- "Dialogue Co-Pilot" (Task 1 + 7). The manuscript
+  // `<textarea>` ref lets us read real `selectionStart`/`selectionEnd`
+  // (Task 1's "cursor is inside dialogue / writer highlights
+  // dialogue" trigger) without a rich-text editor. `dialogueSelection`
+  // is the exact `{start, end, text}` a suggestion will replace;
+  // `dialogueAddresseeId` is Task 7's "speaking to" choice, reset
+  // whenever the selection changes so a stale addressee never carries
+  // across to an unrelated line.
+  const manuscriptRef = useRef<HTMLTextAreaElement>(null);
+  const [dialogueSelection, setDialogueSelection] = useState<{
+    start: number;
+    end: number;
+    text: string;
+  } | null>(null);
+  const [dialogueAddresseeId, setDialogueAddresseeId] = useState<string | null>(null);
+  const [dialogueCoPilotLiveMessage, setDialogueCoPilotLiveMessage] = useState("");
+
   // v3.9.2 -- the successful `publishScene()` result waits here,
   // unreported to the caller, until the Return Journey (Task 8)
   // finishes playing -- see `handleReturnJourneyComplete()` below for
@@ -427,6 +451,11 @@ export default function LivingStoryCanvas({
       setPreviousTitle(null);
     } else {
       setPreviousManuscript(null);
+      // v4.1.0 -- a manual manuscript edit invalidates any
+      // previously-detected dialogue selection: its [start, end)
+      // indices were computed against the old text and would no
+      // longer point at the same span.
+      setDialogueSelection(null);
     }
     setDraft((current) => ({ ...current, [field]: value }));
     setValidation(null);
@@ -622,6 +651,119 @@ export default function LivingStoryCanvas({
     ],
   );
 
+  // v4.1.0 -- "Dialogue Co-Pilot" (Task 7, "Relationship Awareness").
+  // Every *other* participant already in this Scene's cast, resolved
+  // against the hero's own real inline `relationships:` bonds
+  // (`getCharacterBonds`, the same field `StoryContinuityPanel`
+  // already surfaces) -- never a relationship that isn't real Canon
+  // data. The hero itself is excluded; there's no "speaking to
+  // yourself" option.
+  const dialogueAddresseeOptions = useMemo<DialogueAddresseeOption[]>(() => {
+    if (!character) return [];
+    const bondsByCharacterId = new Map(
+      getCharacterBonds(character).map((bond) => [bond.characterId, bond.dynamic]),
+    );
+    return normalizedDraft.participants
+      .filter((id) => id !== character.id)
+      .map((id) => {
+        const name = entitiesById.get(id)?.name;
+        if (!name) return null;
+        return { id, name, dynamic: bondsByCharacterId.get(id) ?? "" };
+      })
+      .filter((option): option is DialogueAddresseeOption => Boolean(option));
+  }, [character, normalizedDraft.participants, entitiesById]);
+
+  const dialogueAddressee = dialogueAddresseeOptions.find(
+    (option) => option.id === dialogueAddresseeId,
+  );
+
+  // v4.1.0 -- the hero's real Voice Canon (v0.61.0's `voice:` block)
+  // and `catchphrases:` list, when authored -- the strongest honest
+  // signal Task 2 ("Stay In Character") can ground on. `null`/empty
+  // both degrade to empty strings/lists, same convention as every
+  // other Character Canon read on this page.
+  const heroVoiceProfile: CharacterVoiceProfile | null = character
+    ? readVoiceProfile(character)
+    : null;
+  const heroCatchphrases = character ? readStringList(character, "catchphrases") : [];
+
+  const dialogueContext = useMemo<DialogueContext>(
+    () => ({
+      heroName: heroName || "",
+      heroTitle: heroSignature?.heroTitle || "",
+      mathematicalDomain: heroSignature?.mathematicalDomain || "",
+      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      signatureQuote,
+      signatureArtifact: heroArtifact,
+      catchphrases: heroCatchphrases,
+      voiceArchetype: heroVoiceProfile?.archetype || "",
+      voiceEnergy: heroVoiceProfile?.energy || "",
+      voiceWarmth: heroVoiceProfile?.warmth || "",
+      voiceSignatureLine: heroVoiceProfile?.signatureLine || "",
+      bookTitle: targetBook?.name ?? "",
+      chapterTitle: draft.name,
+      chapterNumber,
+      targetAgeLabel: bookMeta?.ageGroupLabel ?? "",
+      mathematicalTopic: learningGoalLabel,
+      learningGoalLabel,
+      locationName: bookLocations[0]?.name ?? "",
+      participantNames,
+      selectedDialogue: dialogueSelection?.text ?? "",
+      manuscriptText: draft.summary,
+      addresseeName: dialogueAddressee?.name ?? "",
+      addresseeDynamic: dialogueAddressee?.dynamic ?? "",
+    }),
+    [
+      heroName,
+      heroSignature,
+      signatureQuote,
+      heroArtifact,
+      heroCatchphrases,
+      heroVoiceProfile,
+      targetBook,
+      draft.name,
+      chapterNumber,
+      bookMeta,
+      learningGoalLabel,
+      bookLocations,
+      participantNames,
+      dialogueSelection,
+      draft.summary,
+      dialogueAddressee,
+    ],
+  );
+
+  // v4.1.0 -- Task 1's own trigger condition. Reads the real
+  // `<textarea>` selection: a non-empty highlighted range wins
+  // outright ("the writer highlights dialogue"); otherwise falls back
+  // to `findDialogueSpan()`'s cursor-inside-quotes heuristic ("the
+  // cursor is inside dialogue"). Clears to `null` -- not left stale --
+  // when neither condition holds, so the trigger honestly hides
+  // itself instead of pointing at dialogue that isn't there anymore.
+  function updateDialogueSelection() {
+    const node = manuscriptRef.current;
+    if (!node) return;
+
+    const { selectionStart, selectionEnd } = node;
+
+    if (
+      selectionStart !== null &&
+      selectionEnd !== null &&
+      selectionStart !== selectionEnd
+    ) {
+      setDialogueSelection({
+        start: selectionStart,
+        end: selectionEnd,
+        text: draft.summary.slice(selectionStart, selectionEnd),
+      });
+      return;
+    }
+
+    const cursor = selectionStart ?? 0;
+    const span = findDialogueSpan(draft.summary, cursor);
+    setDialogueSelection(span);
+  }
+
   function handleSuggest(suggestion: MarginSuggestion) {
     setSuggestions((current) => [...current, suggestion]);
   }
@@ -661,6 +803,23 @@ export default function LivingStoryCanvas({
   // function, per Task 6.
   function applySuggestion(suggestion: MarginSuggestion) {
     const field = suggestion.field ?? "summary";
+
+    // v4.1.0 -- "Dialogue Co-Pilot" (Task 5). Checked first since a
+    // range-scoped replace is the most specific edit a suggestion can
+    // carry -- it targets one exact substring, not the whole field
+    // (`proposedSummary`) or a regex match anywhere in it
+    // (`wordSwap`).
+    if (suggestion.rangeReplace) {
+      const composed = composeRangeReplace(
+        draft.summary,
+        suggestion.rangeReplace.start,
+        suggestion.rangeReplace.end,
+        suggestion.rangeReplace.replacement,
+      );
+      applySuggestedValue(suggestion.id, composed, field);
+      setDialogueSelection(null);
+      return;
+    }
 
     if (suggestion.proposedSummary) {
       applySuggestedValue(suggestion.id, suggestion.proposedSummary, field);
@@ -750,6 +909,32 @@ export default function LivingStoryCanvas({
     setPreviousManuscript(null);
     setValidation(null);
     setPublished(null);
+  }
+
+  // v4.1.0 -- Dialogue Co-Pilot's own "Use Line" / "Edit First"
+  // actions (Task 5). "Use Line" reuses the shared `applySuggestion()`
+  // path above (its new `rangeReplace` branch); "Edit First" is its
+  // own function rather than reusing `applySuggestedValue()`'s
+  // whole-field-replace convention, since an edited dialogue line
+  // still needs to land at the *original* `[start, end)` range, not
+  // replace the entire manuscript.
+  function applyDialogueSuggestionNow(suggestion: MarginSuggestion) {
+    applySuggestion(suggestion);
+  }
+
+  function applyDialogueSuggestionEditedNow(
+    suggestion: MarginSuggestion,
+    editedText: string,
+  ) {
+    if (!suggestion.rangeReplace) return;
+    const composed = composeRangeReplace(
+      draft.summary,
+      suggestion.rangeReplace.start,
+      suggestion.rangeReplace.end,
+      editedText,
+    );
+    applySuggestedValue(suggestion.id, composed, suggestion.field ?? "summary");
+    setDialogueSelection(null);
   }
 
   function handleIgnoreSuggestion(id: string) {
@@ -1059,15 +1244,49 @@ export default function LivingStoryCanvas({
                   />
                 )}
               />
+
+              {/* v4.1.0 -- "Dialogue Co-Pilot" (Task 3). Third
+                  concrete use of the `FieldCoPilot` pattern -- unlike
+                  Title/Opening (which key visibility off focus/hover
+                  of the *whole* field), this one is keyed off having
+                  an actual dialogue selection: either the writer
+                  highlighted text, or the cursor landed inside a
+                  quoted span (`updateDialogueSelection()`). */}
+              <FieldCoPilot
+                fieldId="manuscript-dialogue"
+                actionLabel="✨ Dialogue Co-Pilot"
+                visible={dialogueSelection !== null}
+                panelAriaLabel="Dialogue Co-Pilot"
+                liveMessage={dialogueCoPilotLiveMessage}
+                forceClose={!open || stage !== "writing"}
+                renderPanel={({ close }) => (
+                  <DialogueCoPilotPanel
+                    context={dialogueContext}
+                    selection={dialogueSelection ?? { start: 0, end: 0 }}
+                    addresseeOptions={dialogueAddresseeOptions}
+                    addresseeId={dialogueAddresseeId}
+                    onAddresseeChange={setDialogueAddresseeId}
+                    onSuggest={handleSuggest}
+                    onApplyNow={applyDialogueSuggestionNow}
+                    onApplyEditedNow={applyDialogueSuggestionEditedNow}
+                    onResultsReady={setDialogueCoPilotLiveMessage}
+                    close={close}
+                  />
+                )}
+              />
             </div>
 
             <TextArea
+              ref={manuscriptRef}
               className="living-story-canvas-manuscript"
               value={draft.summary}
               invalid={showFieldErrors && Boolean(fieldErrors.summary)}
               onChange={(event) => updateField("summary", event.target.value)}
               onFocus={() => setManuscriptFieldFocused(true)}
               onBlur={() => setManuscriptFieldFocused(false)}
+              onSelect={updateDialogueSelection}
+              onMouseUp={updateDialogueSelection}
+              onKeyUp={updateDialogueSelection}
               placeholder="Once upon a time..."
               rows={10}
             />
