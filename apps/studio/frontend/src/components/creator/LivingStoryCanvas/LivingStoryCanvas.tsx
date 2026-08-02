@@ -34,6 +34,7 @@ import {
 } from "../../../studios/StoryStudio/storyProfile";
 
 import type { MarginSuggestion } from "./copilotProfile";
+import type { TitleContext } from "./titleCoPilot";
 import {
   checkCharacterGuardian,
   checkEducationalCoach,
@@ -51,6 +52,8 @@ import StoryCoPilot from "./components/StoryCoPilot/StoryCoPilot";
 import MarginNotes from "./components/MarginNotes/MarginNotes";
 import EmotionMeter from "./components/EmotionMeter/EmotionMeter";
 import StoryHealthCard from "./components/StoryHealthCard/StoryHealthCard";
+import FieldCoPilot from "./components/FieldCoPilot/FieldCoPilot";
+import TitleCoPilotPanel from "./components/TitleCoPilotPanel/TitleCoPilotPanel";
 
 import "./LivingStoryCanvas.css";
 
@@ -274,10 +277,18 @@ export default function LivingStoryCanvas({
     };
   }, [character?.id]);
 
-  const heroArtifact =
-    readHeroMathematicalSignature(heroDna)?.mathematicalArtifact || "";
+  // v4.0.1 -- "Contextual Story Co-Pilot" (Task 3). Same DNA fetch
+  // v4.0.0 already added above -- this just also keeps the whole
+  // resolved signature (not only `mathematicalArtifact`) around, so
+  // the Title Co-Pilot's context can reuse hero title/symbol/domain
+  // without a second DNA read.
+  const heroSignature = readHeroMathematicalSignature(heroDna);
+  const heroArtifact = heroSignature?.mathematicalArtifact || "";
 
   const heroName = character ? readText(character, "name", "This hero") : "";
+  const signatureQuote = character
+    ? readText(character, "signature_quote", "")
+    : "";
 
   const [stage, setStage] = useState<CanvasStage>("writing");
   const [draft, setDraft] = useState<SceneDraft>(EMPTY_DRAFT);
@@ -292,6 +303,24 @@ export default function LivingStoryCanvas({
   const [showFieldErrors, setShowFieldErrors] = useState(false);
 
   const [suggestions, setSuggestions] = useState<MarginSuggestion[]>([]);
+
+  // v4.0.1 -- "Contextual Story Co-Pilot" (Task 5, "Preview Before
+  // Apply" -- "Applying a title must support undo"). A single-level
+  // undo: the title just before the most recent Co-Pilot-driven
+  // change, cleared the moment the author edits the title by hand
+  // (see `updateField()` below) so "Undo" never reaches further back
+  // than the author would expect.
+  const [previousTitle, setPreviousTitle] = useState<string | null>(null);
+
+  // v4.0.1 -- Task 1's own visibility rule ("the title field is
+  // focused; the field is hovered; the title is empty; the writer
+  // explicitly requests help") -- focus/hover are real DOM events,
+  // "explicitly requests help" is `FieldCoPilot`'s own open state,
+  // and "title is empty" reads `draft.name` directly where this is
+  // used below.
+  const [titleFieldFocused, setTitleFieldFocused] = useState(false);
+  const [titleFieldHovered, setTitleFieldHovered] = useState(false);
+  const [titleCoPilotLiveMessage, setTitleCoPilotLiveMessage] = useState("");
 
   // v3.9.2 -- the successful `publishScene()` result waits here,
   // unreported to the caller, until the Return Journey (Task 8)
@@ -343,6 +372,12 @@ export default function LivingStoryCanvas({
   const formIsComplete = Object.keys(fieldErrors).length === 0;
 
   function updateField(field: "name" | "summary", value: string) {
+    if (field === "name") {
+      // A manual edit supersedes whatever the Title Co-Pilot last
+      // applied -- "Undo" should never reach further back than the
+      // author's own most recent keystroke.
+      setPreviousTitle(null);
+    }
     setDraft((current) => ({ ...current, [field]: value }));
     setValidation(null);
     setPublished(null);
@@ -411,41 +446,172 @@ export default function LivingStoryCanvas({
     ],
   );
 
+  // v4.0.1 -- "Contextual Story Co-Pilot" (Task 3, "Story-Aware
+  // Suggestions"). Every field the PRD names, assembled from context
+  // this Canvas already resolves elsewhere for the Story Continuity
+  // Panel and Story Co-Pilot -- the only two genuinely new lookups
+  // are `existingBookTitles`/`existingSceneTitles` (Task 8's
+  // duplicate/conflict list) and `participantNames` (resolving
+  // `normalizedDraft.participants` IDs against the same
+  // `entitiesById` map `StoryContinuityPanel`'s relationship names
+  // already use). The writer never re-enters any of this.
+  const titleContext = useMemo<TitleContext>(() => {
+    const existingBookTitles = entities
+      .filter((entity) => entity.type === "Book")
+      .map((entity) => entity.name)
+      .filter((name): name is string => Boolean(name));
+
+    const existingSceneTitles = entities
+      .filter((entity) => entity.type === "Scene")
+      .map((entity) => entity.name)
+      .filter((name): name is string => Boolean(name));
+
+    const participantNames = normalizedDraft.participants
+      .map((id) => entitiesById.get(id)?.name)
+      .filter((name): name is string => Boolean(name));
+
+    return {
+      heroName: heroName || "",
+      heroTitle: heroSignature?.heroTitle || "",
+      mathematicalDomain: heroSignature?.mathematicalDomain || "",
+      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      signatureQuote,
+      signatureArtifact: heroArtifact,
+      bookTitle: targetBook?.name ?? "",
+      chapterNumber,
+      mathematicalTopic: learningGoalLabel,
+      learningGoalLabel,
+      manuscriptText: draft.summary,
+      participantNames,
+      relationshipNames,
+      locationName: bookLocations[0]?.name ?? "",
+      targetAgeLabel: bookMeta?.ageGroupLabel ?? "",
+      existingBookTitles,
+      existingSceneTitles,
+      currentTitle: draft.name,
+    };
+  }, [
+    entities,
+    entitiesById,
+    normalizedDraft.participants,
+    heroName,
+    heroSignature,
+    heroArtifact,
+    signatureQuote,
+    targetBook,
+    chapterNumber,
+    learningGoalLabel,
+    draft.summary,
+    draft.name,
+    relationshipNames,
+    bookLocations,
+    bookMeta,
+  ]);
+
+  // Task 8 -- "saved title ideas" are titles already sitting in
+  // Margin Notes from an earlier "Save for Later" this session.
+  const savedTitleValues = useMemo(
+    () =>
+      suggestions
+        .filter((s) => s.source === "title")
+        .map((s) => s.meta?.suggestedValue)
+        .filter((value): value is string => Boolean(value)),
+    [suggestions],
+  );
+
   function handleSuggest(suggestion: MarginSuggestion) {
     setSuggestions((current) => [...current, suggestion]);
   }
 
-  function applySuggestedSummary(id: string, summary: string) {
-    setDraft((current) => ({ ...current, summary }));
+  // v4.0.1 -- generalized from v4.0.0's `applySuggestedSummary` so a
+  // `MarginSuggestion` can target either `draft.summary` (every
+  // v4.0.0 source) or `draft.name` (the new Title Co-Pilot, Task 6:
+  // "do not create a second suggestion architecture"). `field`
+  // defaults to `"summary"`, so every pre-existing call site below
+  // that doesn't pass one keeps its v4.0.0 behavior unchanged.
+  function applySuggestedValue(
+    id: string,
+    value: string,
+    field: "name" | "summary" = "summary",
+  ) {
+    if (field === "name") {
+      setPreviousTitle(draft.name);
+      setDraft((current) => ({ ...current, name: value }));
+    } else {
+      setDraft((current) => ({ ...current, summary: value }));
+    }
+    // A harmless no-op when `id` isn't in the list yet -- the Title
+    // Co-Pilot's own "Use Title"/"Edit First" fast paths (see
+    // `applyTitleSuggestionNow`/`applyTitleSuggestionEditedNow`
+    // below) call this directly with a suggestion that was never
+    // pushed into `suggestions`, reusing this exact codepath without
+    // first flashing the idea through the visible Margin Notes list.
     setSuggestions((current) => current.filter((s) => s.id !== id));
     setValidation(null);
     setPublished(null);
   }
 
-  function handleApplySuggestion(id: string) {
-    const suggestion = suggestions.find((s) => s.id === id);
-    if (!suggestion) return;
+  // The one real "apply a suggestion" codepath -- `MarginNotes`' own
+  // Apply button (`handleApplySuggestion` below) and the Title
+  // Co-Pilot's "Use Title" fast path both funnel through this same
+  // function, per Task 6.
+  function applySuggestion(suggestion: MarginSuggestion) {
+    const field = suggestion.field ?? "summary";
 
     if (suggestion.proposedSummary) {
-      applySuggestedSummary(id, suggestion.proposedSummary);
+      applySuggestedValue(suggestion.id, suggestion.proposedSummary, field);
       return;
     }
 
     if (suggestion.wordSwap) {
       const pattern = new RegExp(`\\b${escapeRegExp(suggestion.wordSwap.find)}\\b`, "i");
-      applySuggestedSummary(
-        id,
-        draft.summary.replace(pattern, suggestion.wordSwap.replaceWith),
+      const base = field === "name" ? draft.name : draft.summary;
+      applySuggestedValue(
+        suggestion.id,
+        base.replace(pattern, suggestion.wordSwap.replaceWith),
+        field,
       );
       return;
     }
 
     // Passive observation with nothing to apply -- dismiss only.
-    setSuggestions((current) => current.filter((s) => s.id !== id));
+    setSuggestions((current) => current.filter((s) => s.id !== suggestion.id));
+  }
+
+  function handleApplySuggestion(id: string) {
+    const suggestion = suggestions.find((s) => s.id === id);
+    if (!suggestion) return;
+    applySuggestion(suggestion);
   }
 
   function handleApplySuggestionEdited(id: string, editedText: string) {
-    applySuggestedSummary(id, editedText);
+    const suggestion = suggestions.find((s) => s.id === id);
+    applySuggestedValue(id, editedText, suggestion?.field ?? "summary");
+  }
+
+  // v4.0.1 -- Title Co-Pilot's own "Use Title" / "Edit First" actions
+  // (Task 5). Both reuse the exact same apply functions above --
+  // `applySuggestion()`/`applySuggestedValue()` -- just called
+  // directly with a `MarginSuggestion` the panel just built via
+  // `buildTitleSuggestion()`, instead of first requiring the idea to
+  // be visible in the shared `suggestions` list.
+  function applyTitleSuggestionNow(suggestion: MarginSuggestion) {
+    applySuggestion(suggestion);
+  }
+
+  function applyTitleSuggestionEditedNow(
+    suggestion: MarginSuggestion,
+    editedText: string,
+  ) {
+    applySuggestedValue(suggestion.id, editedText, suggestion.field ?? "name");
+  }
+
+  function undoTitleChange() {
+    if (previousTitle === null) return;
+    setDraft((current) => ({ ...current, name: previousTitle }));
+    setPreviousTitle(null);
+    setValidation(null);
+    setPublished(null);
   }
 
   function handleIgnoreSuggestion(id: string) {
@@ -619,7 +785,7 @@ export default function LivingStoryCanvas({
               </p>
               {character && (
                 <p className="living-story-canvas-hero-quote">
-                  &ldquo;{readText(character, "signature_quote", "")}&rdquo;
+                  &ldquo;{signatureQuote}&rdquo;
                 </p>
               )}
             </div>
@@ -650,13 +816,69 @@ export default function LivingStoryCanvas({
             </StatusMessage>
           )}
 
-          <TextInput
-            className="living-story-canvas-title-input"
-            value={draft.name}
-            invalid={showFieldErrors && Boolean(fieldErrors.name)}
-            onChange={(event) => updateField("name", event.target.value)}
-            placeholder="Chapter title..."
-          />
+          <div
+            className={`living-story-canvas-title-row ${
+              titleFieldFocused || titleFieldHovered || !draft.name.trim()
+                ? "living-story-canvas-title-row-active"
+                : ""
+            }`}
+            onMouseEnter={() => setTitleFieldHovered(true)}
+            onMouseLeave={() => setTitleFieldHovered(false)}
+          >
+            <div className="living-story-canvas-title-row-header">
+              <span className="living-story-canvas-title-row-label">
+                Chapter title
+              </span>
+              {/* v4.0.1 -- "Contextual Story Co-Pilot" (Task 1 + 10).
+                  The reusable field-level Co-Pilot pattern's first
+                  concrete use: a contextual trigger beside the title
+                  field, visible on focus/hover/empty per Task 1's own
+                  rule (computed above, passed as `visible`), that
+                  opens `TitleCoPilotPanel` anchored beside it -- never
+                  a full-screen modal (Task 2). */}
+              <FieldCoPilot
+                fieldId="chapter-title"
+                actionLabel="✨ Suggest Titles"
+                visible={
+                  titleFieldFocused || titleFieldHovered || !draft.name.trim()
+                }
+                panelAriaLabel="Title Co-Pilot"
+                liveMessage={titleCoPilotLiveMessage}
+                forceClose={!open || stage !== "writing"}
+                renderPanel={({ close }) => (
+                  <TitleCoPilotPanel
+                    context={titleContext}
+                    savedTitleValues={savedTitleValues}
+                    onSuggest={handleSuggest}
+                    onApplyNow={applyTitleSuggestionNow}
+                    onApplyEditedNow={applyTitleSuggestionEditedNow}
+                    onResultsReady={setTitleCoPilotLiveMessage}
+                    close={close}
+                  />
+                )}
+              />
+            </div>
+
+            <TextInput
+              className="living-story-canvas-title-input"
+              value={draft.name}
+              invalid={showFieldErrors && Boolean(fieldErrors.name)}
+              onChange={(event) => updateField("name", event.target.value)}
+              onFocus={() => setTitleFieldFocused(true)}
+              onBlur={() => setTitleFieldFocused(false)}
+              placeholder="Chapter title..."
+            />
+
+            {previousTitle !== null && (
+              <button
+                type="button"
+                className="living-story-canvas-title-undo"
+                onClick={undoTitleChange}
+              >
+                ↶ Undo title change
+              </button>
+            )}
+          </div>
 
           <TextArea
             className="living-story-canvas-manuscript"

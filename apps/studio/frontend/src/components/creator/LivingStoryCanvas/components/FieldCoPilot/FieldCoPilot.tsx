@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from "react";
+import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
+
+import "./FieldCoPilot.css";
+
+interface FieldCoPilotProps {
+  /** Stable id for this field's Co-Pilot instance -- used to wire
+   * `aria-controls`/labelling between the trigger and the panel. */
+  fieldId: string;
+  /** e.g. "✨ Suggest Titles" -- Task 1's own label, verbatim. */
+  actionLabel: string;
+  /** Task 1's visibility rule (focused/hovered/empty/explicit) is the
+   * caller's to compute -- this component only renders the trigger
+   * with reduced opacity when `false`, never removes it from the tab
+   * order, so keyboard users can still reach it. */
+  visible: boolean;
+  panelAriaLabel: string;
+  /** Announced to screen readers once new results land inside the
+   * open panel (Task: "Screen readers must announce new suggestion
+   * results"). */
+  liveMessage?: string;
+  /** Closes the panel from the outside -- e.g. when the Living Story
+   * Canvas itself closes or the stage changes away from "writing". */
+  forceClose?: boolean;
+  renderPanel: (helpers: { close: () => void }) => ReactNode;
+}
+
+/** v4.0.1 -- "Contextual Story Co-Pilot" (Task 2 + Task 10). A
+ * reusable field-level trigger + anchored panel: a small "✨
+ * Suggest..." button that expands into a compact panel positioned
+ * beside the field it belongs to, never a full-screen modal. Owns
+ * the interaction mechanics every future field-level Co-Pilot will
+ * need (open/close, keyboard, focus management, reduced motion,
+ * screen-reader announcement) so the Title Co-Pilot -- the only
+ * concrete suggestion generator this release ships -- doesn't have
+ * to reinvent them, and neither will Opening Paragraph / Dialogue /
+ * Scene Ending / Learning Goal / Location / Summary Co-Pilots when
+ * they're built later (Task 10 explicitly scopes those out of this
+ * release). */
+export default function FieldCoPilot({
+  fieldId,
+  actionLabel,
+  visible,
+  panelAriaLabel,
+  liveMessage,
+  forceClose,
+  renderPanel,
+}: FieldCoPilotProps) {
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const panelId = `${fieldId}-copilot-panel`;
+
+  useEffect(() => {
+    if (forceClose && open) {
+      setOpen(false);
+    }
+  }, [forceClose, open]);
+
+  useEffect(() => {
+    if (open) {
+      const target = panelRef.current?.querySelector<HTMLElement>(
+        "button, input, textarea, [tabindex]",
+      );
+      target?.focus();
+    } else {
+      triggerRef.current?.focus();
+    }
+    // Only run when `open` itself flips -- focusing on every panel
+    // re-render (e.g. while ideas stream in) would fight the author.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+    }
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    if (!open) return;
+    const next = event.relatedTarget as Node | null;
+    if (wrapperRef.current && next && wrapperRef.current.contains(next)) {
+      return;
+    }
+    close();
+  }
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={`field-copilot ${visible || open ? "field-copilot-visible" : ""}`}
+      onBlur={handleBlur}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        className="field-copilot-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {actionLabel}
+      </button>
+
+      {open && (
+        <div
+          ref={panelRef}
+          id={panelId}
+          className="field-copilot-panel"
+          role="dialog"
+          aria-label={panelAriaLabel}
+          onKeyDown={handleKeyDown}
+        >
+          {renderPanel({ close })}
+        </div>
+      )}
+
+      <div className="numeria-sr-only" aria-live="polite">
+        {open ? liveMessage || "" : ""}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,95 @@
+/**
+ * v4.0.1 -- "Contextual Story Co-Pilot" (Task 2). The trigger stays
+ * quiet by default (low opacity, small) and only reaches full
+ * presence on focus/hover/empty-field/open -- "available, not
+ * intrusive" per the PRD's own design principle. The anchored panel
+ * is a compact card positioned beside the field, never a full-screen
+ * overlay.
+ */
+
+.field-copilot {
+  position: relative;
+  display: inline-flex;
+}
+
+.field-copilot-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--numeria-discovery-purple);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.field-copilot-visible .field-copilot-trigger {
+  opacity: 1;
+}
+
+.field-copilot-trigger:hover,
+.field-copilot-trigger:focus-visible {
+  border-color: var(--numeria-discovery-purple);
+  background: var(--numeria-discovery-purple-soft);
+}
+
+/* Keyboard users must always be able to Tab to the trigger, even
+   before it's visually prominent -- never `display: none`. */
+.field-copilot-trigger:focus-visible {
+  opacity: 1;
+}
+
+.field-copilot-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: min(360px, 88vw);
+  max-height: 420px;
+  overflow-y: auto;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  border: 1px solid var(--numeria-border);
+  background: #fbf8f0;
+  color: #2a271f;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  animation: field-copilot-panel-in 0.18s ease-out;
+}
+
+@keyframes field-copilot-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.numeria-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-copilot-panel {
+    animation: none !important;
+  }
+
+  .field-copilot-trigger {
+    transition: none !important;
+  }
+}

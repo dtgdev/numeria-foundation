@@ -188,6 +188,48 @@
   padding-left: 0;
 }
 
+/**
+ * v4.0.1 -- "Contextual Story Co-Pilot" (Task 1 + 2). The row that
+ * carries the title field's own contextual Co-Pilot trigger. Calm by
+ * default -- `FieldCoPilot.css` already fades the trigger to
+ * near-invisible until focus/hover/empty -- this just gives the
+ * label + trigger a header line above the existing title input,
+ * without changing the input's own look.
+ */
+.living-story-canvas-title-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.living-story-canvas-title-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+}
+
+.living-story-canvas-title-row-label {
+  font-size: 11px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.living-story-canvas-title-undo {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-top: 2px;
+  color: var(--numeria-discovery-purple);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+
 .living-story-canvas-manuscript {
   font-family: var(--numeria-font-family-serif);
   font-size: var(--numeria-font-size-md);

@@ -28,7 +28,34 @@ export type SuggestionSource =
   | "ageLens"
   | "ask"
   | "guardian"
-  | "educational";
+  | "educational"
+  | "title";
+
+/** v4.0.1 -- "Contextual Story Co-Pilot" (Task 6). Extra context a
+ * title suggestion carries so `MarginNotes`/the Title Co-Pilot panel
+ * can render provenance and a "Why this fits" explanation without a
+ * second suggestion type -- every field here is optional so existing
+ * v4.0.0 sources (coach/ageLens/ask/guardian/educational) are
+ * unaffected. */
+export interface MarginSuggestionMeta {
+  /** Whether this specific idea came from a real `generateAiDraft`
+   * call or from the deterministic Canon-template generator -- shown
+   * to the author so a heuristic is never mistaken for AI creativity
+   * (Task 7/9's own requirement). */
+  origin?: "ai" | "canon";
+  heroName?: string;
+  tone?: string;
+  targetAge?: string;
+  /** The "Why this fits" explanation (Task 7) -- built from whichever
+   * real signals actually went into this specific idea. */
+  reason?: string;
+  originalValue?: string;
+  suggestedValue?: string;
+  /** Set when this idea collides with an existing Book/Scene title
+   * (Task 8) -- rendered as a warning, never silently dropped or
+   * silently applied. */
+  conflict?: { kind: "duplicate" | "similar"; matchedTitle: string };
+}
 
 export interface MarginSuggestion {
   id: string;
@@ -36,14 +63,26 @@ export interface MarginSuggestion {
   title: string;
   note: string;
   tone: "info" | "success" | "warning";
+  /** Which `SceneDraft` field applying this suggestion writes to.
+   * Defaults to `"summary"` when absent, preserving every v4.0.0
+   * suggestion's existing behavior untouched. */
+  field?: "name" | "summary";
   /** Set on AI-backed rewrite suggestions (Story Coach buttons, Age
-   * Lens, free-text ask) -- applying replaces `draft.summary`
-   * wholesale. Mutually exclusive with `wordSwap`. */
+   * Lens, free-text ask, Title Co-Pilot ideas) -- applying replaces
+   * the targeted field wholesale. Mutually exclusive with
+   * `wordSwap`. Named `proposedSummary` for historical reasons (it
+   * predates the `field` option) but now used for both `summary` and
+   * `name` targets. */
   proposedSummary?: string;
   /** Set on Character Guardian suggestions -- applying does a
    * targeted, in-place word swap inside `draft.summary` rather than
    * touching anything else the author wrote. */
   wordSwap?: { find: string; replaceWith: string };
+  /** v4.0.1 -- Task 6's own requested metadata for title suggestions
+   * (source/hero/tone/target_age/reason/original_value/
+   * suggested_value), reused generically rather than adding fields
+   * one-off. */
+  meta?: MarginSuggestionMeta;
 }
 
 let suggestionCounter = 0;

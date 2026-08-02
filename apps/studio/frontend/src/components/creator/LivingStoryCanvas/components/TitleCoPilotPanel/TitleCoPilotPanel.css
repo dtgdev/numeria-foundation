@@ -1,0 +1,194 @@
+/**
+ * v4.0.1 -- "Contextual Story Co-Pilot" (Task 3). Content styling for
+ * the Title Co-Pilot's own panel body -- `FieldCoPilot.css` already
+ * owns the anchored card chrome (position, shadow, entrance
+ * animation); this file only styles what's inside it.
+ */
+
+.title-copilot-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.title-copilot-intro {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.title-copilot-loading,
+.title-copilot-empty {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #6b6650;
+  font-style: italic;
+}
+
+.title-copilot-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.title-copilot-idea {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: #ffffff;
+  padding: var(--numeria-space-2);
+}
+
+.title-copilot-idea-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.title-copilot-idea-category {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.title-copilot-idea-title {
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #2a271f;
+}
+
+.title-copilot-idea-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.title-copilot-idea-reason {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #8a8468;
+  font-style: italic;
+}
+
+.title-copilot-tone-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title-copilot-tone-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.title-copilot-tone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.title-copilot-tone-chip {
+  padding: 3px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: #ffffff;
+  color: #2a271f;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.title-copilot-tone-chip:hover:not(:disabled) {
+  border-color: var(--numeria-discovery-purple);
+}
+
+.title-copilot-tone-chip-active {
+  background: var(--numeria-discovery-purple);
+  border-color: var(--numeria-discovery-purple);
+  color: #ffffff;
+}
+
+.title-copilot-tone-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* -- Preview state (Task 5) -- */
+
+.title-copilot-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.title-copilot-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title-copilot-preview-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.title-copilot-preview-value {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #6b6650;
+}
+
+.title-copilot-preview-value-new {
+  color: #2a271f;
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.title-copilot-why {
+  margin: 0;
+  font-size: 11px;
+  color: #6b6650;
+}
+
+.title-copilot-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.title-copilot-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title-copilot-back {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #6b6650;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+}
