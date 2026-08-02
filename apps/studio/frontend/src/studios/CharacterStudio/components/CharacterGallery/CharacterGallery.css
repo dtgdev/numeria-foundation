@@ -1,0 +1,140 @@
+/* v3.7.1 -- "Hero Signature Portrait Experience" (Task 9, "Character
+ * Gallery"). A full-viewport modal overlay -- the same dark backdrop
+ * + centered panel pattern `HeroIntroduction.css` already establishes
+ * for the Hero's first-visit sequence, reused here for a second,
+ * on-demand overlay. */
+.hero-gallery-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--numeria-space-6);
+}
+
+.hero-gallery-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 6, 11, 0.82);
+}
+
+.hero-gallery-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-5);
+  width: min(920px, 100%);
+  max-height: min(720px, 90vh);
+  padding: var(--numeria-space-6);
+  border-radius: var(--numeria-radius-2xl);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-hero);
+  overflow: hidden;
+}
+
+.hero-gallery-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-4);
+}
+
+.hero-gallery-eyebrow {
+  margin: 0 0 2px;
+  color: var(--character-accent);
+  font-size: 0.68rem;
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wider);
+  text-transform: uppercase;
+}
+
+.hero-gallery-header h3 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg);
+}
+
+.hero-gallery-close {
+  padding: 6px 14px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+}
+
+.hero-gallery-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-5);
+  overflow-y: auto;
+}
+
+.hero-gallery-section-label {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.hero-gallery-strip {
+  display: flex;
+  gap: var(--numeria-space-3);
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.hero-gallery-tile {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.hero-gallery-tile:disabled {
+  cursor: default;
+}
+
+.hero-gallery-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-gallery-tile-pending {
+  padding: var(--numeria-space-2);
+  color: var(--numeria-text-muted);
+  font-size: 0.62rem;
+  font-weight: var(--numeria-font-weight-bold);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: var(--numeria-letter-spacing-wide);
+}
+
+.hero-gallery-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.9);
+  cursor: zoom-out;
+}
+
+.hero-gallery-lightbox img {
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: var(--numeria-radius-lg);
+}

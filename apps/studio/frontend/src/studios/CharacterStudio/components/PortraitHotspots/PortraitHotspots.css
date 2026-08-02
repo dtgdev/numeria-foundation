@@ -1,0 +1,90 @@
+/* v3.7.1 -- "Hero Signature Portrait Experience" (Task 6, "Portrait
+ * Story Hotspots"). A ring of small circular markers around the
+ * portrait frame -- positioned the same way `.hero-forge-signature-
+ * glyph-slot` places glyphs in HeroBanner.css (rotate + translateY +
+ * counter-rotate), but static (no orbiting animation) since these are
+ * real interactive controls, not ambient decoration. */
+.hero-forge-hotspot-ring {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.hero-forge-hotspot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border: 2px solid var(--numeria-surface);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--character-accent) 82%, #0a0b12);
+  color: var(--numeria-text-inverse);
+  font-size: 0.72rem;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform var(--numeria-transition-fast), box-shadow var(--numeria-transition-fast);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--character-accent) 40%, transparent);
+}
+
+.hero-forge-hotspot:hover,
+.hero-forge-hotspot-active {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--character-accent) 30%, transparent);
+}
+
+.hero-forge-hotspot-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+  max-width: 220px;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  background: color-mix(in srgb, var(--character-accent) 12%, #0a0b12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), 0 0 0 1px color-mix(in srgb, var(--character-accent) 35%, transparent);
+  color: var(--numeria-text-inverse);
+  pointer-events: auto;
+  transform: translate(-50%, calc(-50% + 90px));
+}
+
+.hero-forge-hotspot-card-label {
+  margin: 0;
+  color: color-mix(in srgb, var(--character-accent) 70%, white);
+  font-size: 0.66rem;
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+}
+
+.hero-forge-hotspot-card-value {
+  margin: 0;
+  color: var(--numeria-text-inverse);
+  font-family: var(--numeria-font-family-serif);
+  font-size: var(--numeria-font-size-sm);
+  line-height: var(--numeria-line-height-snug);
+}
+
+.hero-forge-hotspot-card-close {
+  align-self: flex-end;
+  padding: 2px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--numeria-radius-pill);
+  background: transparent;
+  color: var(--numeria-text-inverse-muted);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-forge-hotspot {
+    transition: none;
+  }
+}

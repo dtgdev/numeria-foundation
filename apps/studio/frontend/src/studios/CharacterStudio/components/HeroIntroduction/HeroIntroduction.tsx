@@ -52,7 +52,7 @@ interface HeroIntroductionProps {
   onComplete: () => void;
 }
 
-type IntroStage = "veil" | "narrator" | "materialize" | "speaking" | "done";
+type IntroStage = "veil" | "welcome" | "narrator" | "materialize" | "speaking" | "done";
 
 /** v3.7.0 -- "Hero Signature Portrait System" (Task 5). A real,
  * staged first-visit sequence built entirely from Canon fields this
@@ -97,6 +97,16 @@ export default function HeroIntroduction({
   const voiceFallbackText =
     primaryVoiceLine?.fallbackText || voiceProfile?.signatureLine || "";
 
+  // v3.7.1 -- "Hero Signature Portrait Experience" (Task 4, "Hero
+  // Entrance Animation"). A short, fixed "Welcome, explorer." beat
+  // ahead of the existing per-character narrator line -- the PRD's
+  // own example greeting, addressed to the learner rather than
+  // naming the hero (that's still `narratorLine`'s job, unchanged).
+  // Real animated on-screen text, the same honest substitute for a
+  // narrator voice track this release's docs already explain for the
+  // beat that follows it.
+  const welcomeLine = "Welcome, explorer.";
+
   const narratorLine = useMemo(
     () => `Meet ${character.name}, ${role}...`,
     [character.name, role],
@@ -114,22 +124,23 @@ export default function HeroIntroduction({
     setStage("veil");
 
     const timers: number[] = [];
-    timers.push(window.setTimeout(() => setStage("narrator"), 400));
-    timers.push(window.setTimeout(() => setStage("materialize"), 2600));
+    timers.push(window.setTimeout(() => setStage("welcome"), 400));
+    timers.push(window.setTimeout(() => setStage("narrator"), 1900));
+    timers.push(window.setTimeout(() => setStage("materialize"), 4100));
     timers.push(
       window.setTimeout(() => {
         setStage("speaking");
         if (hasAudio && audioRef.current) {
           void audioRef.current.play();
         }
-      }, 4400),
+      }, 5900),
     );
 
     // If there's no real audio to wait on, the "speaking" beat still
     // gets a fixed, generous reading window for the fallback text
     // before the sequence hands off -- never an indefinite hang.
     if (!hasAudio) {
-      timers.push(window.setTimeout(finish, 7400));
+      timers.push(window.setTimeout(finish, 8900));
     }
 
     return () => {
@@ -152,6 +163,10 @@ export default function HeroIntroduction({
       </button>
 
       <div className="hero-intro-content">
+        {stage === "welcome" && (
+          <p className="hero-intro-welcome-line">{welcomeLine}</p>
+        )}
+
         {(stage === "narrator" || stage === "materialize" || stage === "speaking") && (
           <p className="hero-intro-narrator-line">{narratorLine}</p>
         )}

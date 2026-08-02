@@ -15,12 +15,16 @@ import type {
   CharacterTabKey,
   CharacterVoiceLineSummary,
   CharacterVoiceProfile,
+  HeroMathematicalSignature,
+  HeroTimelineResult,
   PortraitLifecycleResult,
   PowerSummary,
   PrimaryBook,
   ReadinessResult,
 } from "../../characterProfile";
-import { readText } from "../../characterProfile";
+import { labelForArtworkCategory, readText } from "../../characterProfile";
+import PortraitHotspots from "../PortraitHotspots/PortraitHotspots";
+import CharacterGallery from "../CharacterGallery/CharacterGallery";
 
 import "./HeroBanner.css";
 
@@ -40,6 +44,20 @@ interface HeroBannerProps {
    * until the caller's own readiness computation resolves (mirrors
    * `readiness` itself never being partially-undefined). */
   portraitLifecycle: PortraitLifecycleResult | null;
+  /** v3.7.1 -- "Hero Signature Portrait Experience" (Task 9,
+   * "Character Gallery"). This Character's full Artwork list (every
+   * category, any approval status) -- `HeroBanner` previously only
+   * ever received the plain `artworkCount` number; the Gallery needs
+   * the real records to group and render. */
+  artworks: CharacterArtworkSummary[];
+  /** v3.7.1 (Tasks 3 + 6). `null` while the caller's own DNA fetch is
+   * loading or when no `CharacterDna` resolves for this Character yet
+   * -- see `readHeroMathematicalSignature()`. */
+  heroMathematicalSignature: HeroMathematicalSignature | null;
+  /** v3.7.1 (Task 7, "Portrait Story Timeline"). `null` only if the
+   * caller's own readiness computation hasn't resolved yet (mirrors
+   * `portraitLifecycle` itself). */
+  heroTimeline: HeroTimelineResult | null;
   voiceProfile: CharacterVoiceProfile | null;
   primaryVoiceLine: CharacterVoiceLineSummary | null;
   onAddRelationship: () => void;
@@ -125,6 +143,9 @@ export default function HeroBanner({
   primaryBook,
   portraitArtwork,
   portraitLifecycle,
+  artworks,
+  heroMathematicalSignature,
+  heroTimeline,
   voiceProfile,
   primaryVoiceLine,
   onAddRelationship,
@@ -239,6 +260,40 @@ export default function HeroBanner({
     (dimension) => dimension.status === "missing" || dimension.status === "in_progress",
   ).length;
 
+  // v3.7.1 -- "Hero Signature Portrait Experience" (Tasks 2/3, the
+  // "Mathematical Signature Field"). Every glyph this hero's own DNA
+  // and Canon fields actually carry -- the primary `symbol` field
+  // already used elsewhere on this card, plus (once DNA resolves) the
+  // richer `clothing.symbols` list -- deduplicated, real data only,
+  // never a fabricated per-hero effect library. Capped at 6 so the
+  // ring stays legible even for a hero with a long `symbols` list.
+  const signatureGlyphs = useMemo(() => {
+    const candidates = [
+      mathematicalSymbol,
+      ...(heroMathematicalSignature?.symbols ?? []),
+    ].map((glyph) => glyph.trim()).filter(Boolean);
+
+    return Array.from(new Set(candidates)).slice(0, 6);
+  }, [mathematicalSymbol, heroMathematicalSignature]);
+
+  // v3.7.1 -- (Task 8, "Canon Reference Badge"). Distinct from the
+  // existing symbol badge: this marks specifically that the *current*
+  // portrait is a governed `signature_portrait`-category record (not
+  // merely any approved, portrait-slot Artwork -- a `turnaround` or
+  // `costume` take can also resolve as the live portrait via
+  // `resolvePortraitArtwork()`, but only a real Signature Portrait is
+  // "the definitive reference every downstream asset should derive
+  // from"). Real category data, never inferred from the mere presence
+  // of an image.
+  const isSignaturePortraitCanon =
+    Boolean(portraitPath) && portraitArtwork?.category === "signature_portrait";
+
+  // v3.7.1 -- (Task 9, "Character Gallery"). Local, ephemeral --
+  // mirrors the same "no persistence needed for a view-only overlay"
+  // reasoning `ArtworkTakeStudioPanel`'s own lightbox state already
+  // uses elsewhere in this Studio.
+  const [galleryOpen, setGalleryOpen] = useState(false);
+
   return (
     <section className="hero-forge-banner numeria-fade-in" style={accentStyle}>
       <div className="hero-forge-glow" aria-hidden="true" />
@@ -281,6 +336,33 @@ export default function HeroBanner({
           <div className="hero-forge-portrait-frame">
             <span className="hero-forge-portrait-orbit hero-forge-orbit-one" />
             <span className="hero-forge-portrait-orbit hero-forge-orbit-two" />
+
+            {/* v3.7.1 -- "Hero Signature Portrait Experience" (Tasks
+             * 2 + 3, "Mathematical Signature Field"). Real DNA/Canon
+             * glyphs (see `signatureGlyphs` above) orbiting the
+             * portrait on their own ring, each counter-rotating to
+             * stay upright -- the honest, data-driven equivalent of
+             * the spec's "unique mathematical signature animation"
+             * for a Foundation with no per-hero bespoke effects
+             * pipeline: real motion, real symbols, never invented
+             * per-character art. */}
+            {signatureGlyphs.length > 0 && (
+              <div className="hero-forge-signature-field" aria-hidden="true">
+                {signatureGlyphs.map((glyph, index) => (
+                  <span
+                    key={`${glyph}-${index}`}
+                    className="hero-forge-signature-glyph-slot"
+                    style={{
+                      transform: `rotate(${(360 / signatureGlyphs.length) * index}deg) translateY(-${
+                        signatureGlyphs.length > 4 ? 108 : 96
+                      }px)`,
+                    }}
+                  >
+                    <span className="hero-forge-signature-glyph">{glyph}</span>
+                  </span>
+                ))}
+              </div>
+            )}
 
             {portraitPath ? (
               <img
@@ -341,7 +423,30 @@ export default function HeroBanner({
                 {mathematicalSymbol}
               </span>
             )}
+
+            {/* v3.7.1 -- (Task 8, "Canon Reference Badge"). Only for
+             * a real, published `signature_portrait`-category record
+             * -- see `isSignaturePortraitCanon` above for why this is
+             * a stricter check than "any portrait exists". */}
+            {isSignaturePortraitCanon && (
+              <span className="hero-forge-canon-badge" title="Living Canon Reference -- every downstream story, book, comic, animation, poster, and promotional asset for this hero derives from this approved portrait.">
+                <Icon name="sparkle" size={10} />
+                Canon Portrait
+              </span>
+            )}
           </div>
+
+          {/* v3.7.1 -- (Task 6, "Portrait Story Hotspots"). A ring of
+           * real DNA-backed hotspots around the portrait frame --
+           * Artifact / Outfit / Symbol / Title / Background -- each
+           * opening a small Canon card with that field's real text.
+           * `null` (renders nothing) until DNA resolves, the same
+           * "no fabricated placeholder" reasoning every other DNA-
+           * dependent surface here follows. */}
+          <PortraitHotspots
+            characterName={character.name}
+            signature={heroMathematicalSignature}
+          />
 
           {/* v1.26.0 -- "Living Canon Ring" moves into the viewport
            * itself (top-right corner of the dark instrument) instead
@@ -363,6 +468,22 @@ export default function HeroBanner({
               {authoredCount}/{totalCount}
             </ProgressRing>
           </span>
+
+          {/* v3.7.1 -- (Task 9, "Character Gallery"). "beneath the
+           * portrait" per the spec -- placed inside the dark
+           * viewport itself, below the portrait frame, rather than
+           * in the light identity column, so it reads as part of the
+           * portrait instrument rather than a generic page action. */}
+          {artworks.length > 0 && (
+            <button
+              type="button"
+              className="hero-forge-gallery-button"
+              onClick={() => setGalleryOpen(true)}
+            >
+              <Icon name="artwork" size={12} />
+              Gallery
+            </button>
+          )}
         </div>
 
         <div className="hero-forge-identity">
@@ -522,6 +643,33 @@ export default function HeroBanner({
         </div>
       </div>
 
+      {/* v3.7.1 -- (Task 7, "Portrait Story Timeline"). A full-width
+       * strip below the two-region stage -- see `computeHeroTimeline()`
+       * in characterProfile.ts for what each stage means and why it
+       * reuses `portraitLifecycle`'s own stage completions rather
+       * than recomputing them. */}
+      {heroTimeline && (
+        <div className="hero-forge-timeline" aria-label="Hero creative evolution timeline">
+          <p className="hero-forge-timeline-headline">
+            Creative Evolution: {heroTimeline.completedCount} of {heroTimeline.totalCount}
+          </p>
+
+          <ol className="hero-forge-timeline-track">
+            {heroTimeline.stages.map((stage) => (
+              <li
+                key={stage.key}
+                className={`hero-forge-timeline-stage ${
+                  stage.complete ? "hero-forge-timeline-stage-complete" : ""
+                }`}
+              >
+                <span className="hero-forge-timeline-dot" aria-hidden="true" />
+                <span className="hero-forge-timeline-label">{stage.label}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
       <div className="hero-forge-stats">
         <button className="hero-forge-stat" type="button" onClick={() => onNavigateTab("overview")}>
           <span>Power</span>
@@ -558,6 +706,14 @@ export default function HeroBanner({
           </strong>
         </button>
       </div>
+
+      {galleryOpen && (
+        <CharacterGallery
+          characterName={character.name}
+          artworks={artworks}
+          onClose={() => setGalleryOpen(false)}
+        />
+      )}
     </section>
   );
 }

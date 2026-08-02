@@ -79,6 +79,23 @@
   animation: hero-intro-fade-in 1.4s ease forwards;
 }
 
+/* v3.7.1 -- "Hero Signature Portrait Experience" (Task 4). The new
+ * "Welcome, explorer." beat -- addressed to the learner, so it reads
+ * in plain (non-italic) type, smaller and quieter than the per-hero
+ * narrator line that follows it, distinguishing "the room greeting
+ * you" from "the room introducing the hero". */
+.hero-intro-welcome-line {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-family: var(--numeria-font-family-sans, inherit);
+  font-size: clamp(0.95rem, 2vw, 1.3rem);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  opacity: 0;
+  animation: hero-intro-fade-in 1.2s ease forwards;
+}
+
 .hero-intro-portrait-frame {
   position: relative;
   display: grid;
@@ -184,6 +201,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-intro-welcome-line,
   .hero-intro-narrator-line,
   .hero-intro-portrait-frame,
   .hero-intro-symbol-glow,

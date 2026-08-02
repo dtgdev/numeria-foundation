@@ -639,6 +639,219 @@
   animation: hero-forge-orbit-reverse 26s linear infinite;
 }
 
+/* v3.7.1 -- "Hero Signature Portrait Experience" (Tasks 2 + 3,
+ * "Mathematical Signature Field"). A third rotating ring, this one
+ * carrying real DNA/Canon glyphs (see `signatureGlyphs` in
+ * HeroBanner.tsx) rather than a plain line -- each glyph counter-
+ * rotates at the same rate the ring itself spins, so the glyph orbits
+ * the portrait while staying visually upright the whole time. */
+.hero-forge-signature-field {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  animation: hero-forge-signature-spin 22s linear infinite;
+}
+
+@keyframes hero-forge-signature-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hero-forge-signature-glyph-slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.hero-forge-signature-glyph {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--character-accent) 70%, #0a0b12);
+  color: var(--numeria-text-inverse);
+  font-family: var(--numeria-font-family-serif);
+  font-size: 0.7rem;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--character-accent) 55%, transparent);
+  animation:
+    hero-forge-signature-counter-spin 22s linear infinite,
+    hero-forge-symbol-glow 3.2s ease-in-out infinite;
+}
+
+@keyframes hero-forge-signature-counter-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+/* v3.7.1 -- (Task 8, "Canon Reference Badge"). A small pill, distinct
+ * from the round symbol badge, naming this portrait specifically as
+ * the governed reference every downstream asset should derive from. */
+.hero-forge-canon-badge {
+  position: absolute;
+  z-index: 3;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--character-accent) 55%, transparent);
+  border-radius: var(--numeria-radius-pill);
+  background: color-mix(in srgb, var(--character-accent) 88%, #0a0b12);
+  color: var(--numeria-text-inverse);
+  font-size: 0.6rem;
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* v3.7.1 -- (Task 9, "Character Gallery"). A small pill button under
+ * the readiness ring, inside the dark viewport instrument. */
+.hero-forge-gallery-button {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--numeria-space-3);
+  padding: 5px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--numeria-radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--numeria-text-inverse-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.hero-forge-gallery-button:hover {
+  border-color: var(--character-accent);
+  color: var(--numeria-text-inverse);
+}
+
+/* v3.7.1 -- (Task 7, "Portrait Story Timeline"). A full-width strip
+ * below the two-region stage -- a connected row of dots, each real
+ * `HeroTimelineStage` either filled (complete) or hollow (not yet). */
+.hero-forge-timeline {
+  position: relative;
+  z-index: 1;
+  margin-top: var(--numeria-space-6);
+  padding-top: var(--numeria-space-5);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.hero-forge-timeline-headline {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.hero-forge-timeline-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-forge-timeline-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: var(--numeria-space-3);
+}
+
+.hero-forge-timeline-stage:not(:last-child)::after {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  height: 1px;
+  margin-right: var(--numeria-space-3);
+  background: var(--numeria-border-strong);
+}
+
+.hero-forge-timeline-dot {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--numeria-border-strong);
+  border-radius: 50%;
+  background: var(--numeria-surface);
+}
+
+.hero-forge-timeline-stage-complete .hero-forge-timeline-dot {
+  border-color: var(--character-accent);
+  background: var(--character-accent);
+}
+
+.hero-forge-timeline-label {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  white-space: nowrap;
+}
+
+.hero-forge-timeline-stage-complete .hero-forge-timeline-label {
+  color: var(--numeria-text-primary);
+}
+
+/* v3.7.1 -- (Task 5, "Interactive Portrait"). Hovering the dark
+ * viewport subtly intensifies the same real motion this card already
+ * has -- faster orbit/signature-field rotation, a brighter symbol
+ * glow, a small scale bump on the portrait image -- rather than
+ * introducing new rigged behavior (eyes/smile/nod) this app has no
+ * pipeline to drive. Pure CSS :hover, no JS state: nothing here
+ * fires if `prefers-reduced-motion` has already zeroed the base
+ * animations (an element with `animation: none` ignores a
+ * `:hover`-scoped `animation-duration` override, since there is no
+ * running animation left to shorten). */
+.hero-forge-viewport:hover .hero-forge-orbit-one {
+  animation-duration: 11s;
+}
+
+.hero-forge-viewport:hover .hero-forge-orbit-two {
+  animation-duration: 14s;
+}
+
+.hero-forge-viewport:hover .hero-forge-signature-field {
+  animation-duration: 12s;
+}
+
+.hero-forge-viewport:hover .hero-forge-signature-glyph {
+  animation-duration: 12s, 1.8s;
+}
+
+.hero-forge-viewport:hover .hero-forge-portrait-symbol-badge,
+.hero-forge-viewport:hover .hero-forge-portrait-pending-symbol {
+  animation-duration: 1.6s;
+}
+
+.hero-forge-viewport:hover .hero-forge-portrait-image {
+  transform: scale(1.04);
+}
+
 /* v1.24.0 -- "subtle breathing." A slow, small scale oscillation on
  * the real portrait image -- real motion on real artwork, the
  * honest equivalent of the vision doc's "subtle breathing" without
@@ -703,8 +916,14 @@
   .hero-forge-portrait-breathing,
   .hero-forge-atmosphere-dot,
   .hero-forge-portrait-pending-symbol,
-  .hero-forge-portrait-symbol-badge {
+  .hero-forge-portrait-symbol-badge,
+  .hero-forge-signature-field,
+  .hero-forge-signature-glyph {
     animation: none;
+  }
+
+  .hero-forge-viewport:hover .hero-forge-portrait-image {
+    transform: none;
   }
 }
 

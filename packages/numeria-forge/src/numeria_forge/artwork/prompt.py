@@ -621,13 +621,18 @@ def build_portrait_prompt(
         # that visually teaches the underlying mathematical idea.
         "signature_portrait": (
             "cinematic hero signature portrait -- the character's one definitive, "
-            "iconic visual identity. Clear view of the character's face and "
-            "signature expression, wearing their canon wardrobe, holding or "
-            "accompanied by their mathematical artifact, their signature symbol "
-            "visible in the frame, rendered in their canon color palette with "
-            "character-appropriate lighting, a confident pose that reads their "
-            "role at a glance, and an atmospheric background that visually "
-            "expresses their mathematical domain rather than a plain backdrop"
+            "iconic visual identity, the single image every other book, animation, "
+            "and promotional asset for this hero will be drawn from. Clear view of "
+            "the character's face and signature expression, wearing their canon "
+            "wardrobe, holding or accompanied by their mathematical artifact, their "
+            "signature symbol visible in the frame and echoed in a faint "
+            "mathematical aura of light tracing that symbol's form around them, "
+            "rendered in their canon color palette under dramatic hero lighting "
+            "with fine drifting ambient particles catching that light, a confident "
+            "pose that reads their role at a glance, set within a fully realized "
+            "background environment -- a real place this hero would actually be "
+            "found, not a plain backdrop -- that dramatizes their mathematical "
+            "domain at a glance"
         ),
     }.get(category, "character portrait, plain background")
 

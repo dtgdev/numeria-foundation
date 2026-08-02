@@ -31,6 +31,8 @@ import {
 import { VoiceAuthoringPanel } from "../../components/authoring/VoiceAuthoringPanel";
 import ArtworkTakeStudioPanel from "./components/ArtworkTakeStudio/ArtworkTakeStudioPanel";
 import CharacterDnaPanel from "./components/CharacterDnaPanel/CharacterDnaPanel";
+import { getDnaForCharacter } from "../../api/characterDna";
+import type { CharacterDnaDetail } from "../../api/characterDna";
 
 import {
   buildLibraryCardProfile,
@@ -39,7 +41,9 @@ import {
   computeCompleteness,
   computePowerSummary,
   computeReadiness,
+  computeHeroTimeline,
   computePortraitLifecycle,
+  readHeroMathematicalSignature,
   getCharacterArtworks,
   getCharacterBonds,
   getCharacterIntelligence,
@@ -593,6 +597,70 @@ export default function CharacterStudio({
 
     return computePortraitLifecycle(readiness, artworks);
   }, [readiness, artworks]);
+
+  // v3.7.1 -- "Hero Signature Portrait Experience" (Tasks 2/3/6). A
+  // lightweight per-character `CharacterDna` fetch -- the same
+  // `getDnaForCharacter()` call and `cancelled`-guard pattern
+  // `CharacterDnaPanel.tsx` already uses, trimmed down to just the
+  // fields the Hero Command Deck's new Mathematical Signature Field
+  // and Portrait Story Hotspots need (see
+  // `readHeroMathematicalSignature()` in characterProfile.ts).
+  // `null` while loading or when no DNA record resolves yet -- both
+  // read the same as "nothing to show" to `HeroBanner`, never a
+  // fabricated placeholder.
+  const [heroDna, setHeroDna] = useState<CharacterDnaDetail | null>(null);
+
+  useEffect(() => {
+    if (!selectedCharacter) {
+      setHeroDna(null);
+      return;
+    }
+
+    let cancelled = false;
+    setHeroDna(null);
+
+    getDnaForCharacter(selectedCharacter.id)
+      .then((detail) => {
+        if (!cancelled) {
+          setHeroDna(detail);
+        }
+      })
+      .catch(() => {
+        // A DNA fetch failure degrades to "no signature data yet" --
+        // the same non-fatal shape `getDnaForCharacter()` already
+        // returns for "no record exists" (`null`), never a crash of
+        // the Hero Command Deck over a supplementary data source.
+        if (!cancelled) {
+          setHeroDna(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCharacter]);
+
+  const heroMathematicalSignature = useMemo(
+    () => readHeroMathematicalSignature(heroDna),
+    [heroDna],
+  );
+
+  // v3.7.1 -- "Hero Signature Portrait Experience" (Task 7). See
+  // `computeHeroTimeline()` for why this reuses `portraitLifecycle`'s
+  // own stage completions rather than recomputing them.
+  const heroTimeline = useMemo(
+    () =>
+      computeHeroTimeline({
+        portraitLifecycle,
+        storyCount: storyAppearances.length,
+        lessonCount: lessonAppearances.length,
+        animationAuthoredCount: animationCompleteness
+          ? animationCompleteness.authoredCount
+          : 0,
+        primaryBook,
+      }),
+    [portraitLifecycle, storyAppearances, lessonAppearances, animationCompleteness, primaryBook],
+  );
 
   // v3.7.0 -- "Hero Signature Portrait System" (Task 5, "Hero
   // Introduction Animation"). First selection of a given hero plays a
@@ -1385,6 +1453,9 @@ export default function CharacterStudio({
                 primaryBook={primaryBook}
                 portraitArtwork={portraitArtwork}
                 portraitLifecycle={portraitLifecycle}
+                artworks={artworks}
+                heroMathematicalSignature={heroMathematicalSignature}
+                heroTimeline={heroTimeline}
                 voiceProfile={voiceProfile}
                 primaryVoiceLine={primaryVoiceLine}
                 onAddRelationship={onAddRelationship}

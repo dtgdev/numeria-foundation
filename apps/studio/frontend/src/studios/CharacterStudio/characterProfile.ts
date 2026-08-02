@@ -1,4 +1,5 @@
 import type { CanonEntity, CanonRelationship } from "../../api";
+import type { CharacterDnaDetail } from "../../api/characterDna";
 
 import { NARRATIVE_BEATS } from "../StoryStudio/storyProfile";
 import { mediaUrl } from "../../api/media";
@@ -1133,6 +1134,153 @@ export function computePortraitLifecycle(
     totalCount: stages.length,
     currentStageLabel: currentStage ? currentStage.label : null,
   };
+}
+
+/** v3.7.1 -- "Hero Signature Portrait Experience" (Tasks 2/3/6). The
+ * trimmed slice of a Character's DNA (`getDnaForCharacter()`, already
+ * fetched elsewhere in this Studio -- see `CharacterDnaPanel.tsx`)
+ * that the Hero Command Deck's portrait actually has a use for: the
+ * fields Task 3's "Mathematical Identity Effects" and Task 6's
+ * "Portrait Story Hotspots" both name by example (artifact, outfit,
+ * symbol, title, background). Every field here is a real
+ * `CharacterDnaGovernedFields` value, never invented -- `null` (not
+ * an empty object) when no `CharacterDna` record resolves for this
+ * Character yet, so callers can tell "no DNA" from "DNA with blank
+ * fields" the same way `getDnaForCharacter()` itself already does. */
+export interface HeroMathematicalSignature {
+  mathematicalSymbol: string;
+  symbols: string[];
+  mathematicalArtifact: string;
+  signatureOutfit: string;
+  heroTitle: string;
+  galaxy: string;
+  constellation: string;
+}
+
+export function readHeroMathematicalSignature(
+  dna: CharacterDnaDetail | null,
+): HeroMathematicalSignature | null {
+  if (!dna) {
+    return null;
+  }
+
+  const { identity, clothing } = dna.fields;
+
+  return {
+    mathematicalSymbol: identity.mathematical_symbol || "",
+    symbols: clothing.symbols || [],
+    mathematicalArtifact: clothing.mathematical_artifact || "",
+    signatureOutfit: clothing.signature_outfit || "",
+    heroTitle: identity.hero_title || "",
+    galaxy: identity.galaxy || "",
+    constellation: identity.constellation || "",
+  };
+}
+
+/** v3.7.1 -- "Hero Signature Portrait Experience" (Task 7, "Portrait
+ * Story Timeline"). The PRD names 8 stages by example (Character DNA,
+ * Signature Portrait, Voice, First Story, First Lesson, First
+ * Animation, Book Debut, Legendary Status) -- every one of them a
+ * real fact this Studio already resolves elsewhere, reused here
+ * rather than recomputed: the first three reuse
+ * `computePortraitLifecycle()`'s own stage completions above (so the
+ * two views never disagree about what "DNA Complete" or "Signature
+ * Portrait Published" means), and the last four are the same
+ * `storyCount`/`lessonCount`/`animationAuthoredCount`/`primaryBook`
+ * values `HeroBanner`'s stat tiles already display. "Legendary
+ * Status" is not a fabricated 9th data point -- it's true exactly
+ * when every real stage before it is, the honest capstone rather
+ * than an invented achievement flag. */
+export type HeroTimelineStageKey =
+  | "dna"
+  | "signature_portrait"
+  | "voice"
+  | "first_story"
+  | "first_lesson"
+  | "first_animation"
+  | "book_debut"
+  | "legendary_status";
+
+export interface HeroTimelineStage {
+  key: HeroTimelineStageKey;
+  label: string;
+  complete: boolean;
+}
+
+export interface HeroTimelineResult {
+  stages: HeroTimelineStage[];
+  completedCount: number;
+  totalCount: number;
+}
+
+export function computeHeroTimeline(input: {
+  portraitLifecycle: PortraitLifecycleResult | null;
+  storyCount: number;
+  lessonCount: number;
+  animationAuthoredCount: number;
+  primaryBook: PrimaryBook | null;
+}): HeroTimelineResult {
+  const { portraitLifecycle, storyCount, lessonCount, animationAuthoredCount, primaryBook } = input;
+
+  const stageComplete = (key: PortraitLifecycleStageKey): boolean =>
+    Boolean(portraitLifecycle?.stages.find((stage) => stage.key === key)?.complete);
+
+  const stages: HeroTimelineStage[] = [
+    { key: "dna", label: "Character DNA", complete: stageComplete("dna_complete") },
+    {
+      key: "signature_portrait",
+      label: "Signature Portrait",
+      complete: stageComplete("portrait_published"),
+    },
+    { key: "voice", label: "Voice", complete: stageComplete("voice_reference_ready") },
+    { key: "first_story", label: "First Story", complete: storyCount > 0 },
+    { key: "first_lesson", label: "First Lesson", complete: lessonCount > 0 },
+    {
+      key: "first_animation",
+      label: "First Animation",
+      complete: animationAuthoredCount > 0,
+    },
+    { key: "book_debut", label: "Book Debut", complete: Boolean(primaryBook) },
+  ];
+
+  const legendary = stages.every((stage) => stage.complete);
+  stages.push({ key: "legendary_status", label: "Legendary Status", complete: legendary });
+
+  return {
+    stages,
+    completedCount: stages.filter((stage) => stage.complete).length,
+    totalCount: stages.length,
+  };
+}
+
+/** v3.7.1 -- "Hero Signature Portrait Experience" (Task 9, "Character
+ * Gallery"). Real, human-readable labels for the governed
+ * `ArtworkCategory` vocabulary (`api/artwork-authoring.ts`), reused
+ * by the new Character Gallery so its section headings read as
+ * "Full-Body Turnaround" / "Expression Sheet" rather than a raw
+ * slug -- the same treatment `ArtworkGenerationPanel.tsx` already
+ * gives `signature_portrait` alone in its category `<select>`,
+ * extended here to every category. Categories with no governed
+ * Artwork counterpart in this Foundation (book cover appearances,
+ * story illustrations, behind-the-scenes concept art -- the three
+ * Task 9 examples this release declines, see the release doc) simply
+ * never appear as a gallery section, since none can ever produce a
+ * matching `CharacterArtworkSummary`. */
+export const ARTWORK_CATEGORY_LABELS: Record<string, string> = {
+  turnaround: "Full-Body Turnaround",
+  expression: "Expression Sheet",
+  pose: "Animation Pose",
+  palette: "Color & Material Study",
+  costume: "Costume Detail",
+  prop: "Artifact Close-Up",
+  signature_portrait: "Signature Portrait",
+};
+
+export function labelForArtworkCategory(category: string): string {
+  return (
+    ARTWORK_CATEGORY_LABELS[category] ||
+    (category.charAt(0).toUpperCase() + category.slice(1))
+  );
 }
 
 /** v1.26.0 -- "Cinematic Hero Experience". Section 13.2/13.3's
