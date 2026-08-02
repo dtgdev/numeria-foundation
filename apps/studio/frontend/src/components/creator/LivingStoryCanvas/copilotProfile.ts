@@ -31,7 +31,8 @@ export type SuggestionSource =
   | "educational"
   | "title"
   | "opening"
-  | "dialogue";
+  | "dialogue"
+  | "refine";
 
 /** v4.0.1 -- "Contextual Story Co-Pilot" (Task 6). Extra context a
  * title suggestion carries so `MarginNotes`/the Title Co-Pilot panel

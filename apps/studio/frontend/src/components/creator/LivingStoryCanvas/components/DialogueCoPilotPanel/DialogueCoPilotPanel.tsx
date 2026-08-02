@@ -68,6 +68,14 @@ function buildDialogueBrief(context: DialogueContext, tone: DialogueTone): strin
   if (context.mathematicalTopic || context.learningGoalLabel) {
     parts.push(`Mathematical topic in this scene: ${context.mathematicalTopic || context.learningGoalLabel}.`);
   }
+  // v4.2.0 -- same grounding fix as Title/Opening Co-Pilot: the
+  // dialogue rewrite's brief named the scene's math *topic* but
+  // never the hero's own governed *symbol* -- the two are related
+  // but not the same field, and only the symbol is guaranteed to be
+  // the hero's own signature rather than the scene's general theme.
+  if (context.mathematicalSymbol) {
+    parts.push(`Hero's mathematical symbol: ${context.mathematicalSymbol} -- weave this in naturally if it fits.`);
+  }
 
   return parts.join(" ");
 }

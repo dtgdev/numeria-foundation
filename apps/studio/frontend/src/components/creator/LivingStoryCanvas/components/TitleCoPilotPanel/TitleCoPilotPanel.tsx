@@ -54,6 +54,12 @@ function buildTitleBrief(context: TitleContext, tone: TitleTone): string {
   ];
 
   if (context.mathematicalDomain) parts.push(`Mathematical domain: ${context.mathematicalDomain}.`);
+  // v4.2.0 -- ground the AI-generated idea in the hero's real
+  // symbol, not just the domain. Canon-based templates already used
+  // `mathematicalSymbol` directly; the AI brief was the one path
+  // that could produce a title with no connection to the hero's
+  // actual symbol at all.
+  if (context.mathematicalSymbol) parts.push(`Hero's mathematical symbol: ${context.mathematicalSymbol} -- weave this in naturally.`);
   if (context.signatureArtifact) parts.push(`Hero's signature artifact: ${context.signatureArtifact}.`);
   if (context.locationName) parts.push(`Location: ${context.locationName}.`);
   if (context.learningGoalLabel) parts.push(`Learning goal: ${context.learningGoalLabel}.`);

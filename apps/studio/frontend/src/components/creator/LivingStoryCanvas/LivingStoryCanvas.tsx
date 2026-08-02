@@ -65,6 +65,9 @@ import OpeningCoPilotPanel from "./components/OpeningCoPilotPanel/OpeningCoPilot
 import type { DialogueAddresseeOption } from "./components/DialogueCoPilotPanel/DialogueCoPilotPanel";
 import DialogueCoPilotPanel from "./components/DialogueCoPilotPanel/DialogueCoPilotPanel";
 
+import type { RefineContext } from "./refineCoPilot";
+import RefineCoPilotPanel from "./components/RefineCoPilotPanel/RefineCoPilotPanel";
+
 import "./LivingStoryCanvas.css";
 
 interface LivingStoryCanvasProps {
@@ -393,6 +396,9 @@ export default function LivingStoryCanvas({
   } | null>(null);
   const [dialogueAddresseeId, setDialogueAddresseeId] = useState<string | null>(null);
   const [dialogueCoPilotLiveMessage, setDialogueCoPilotLiveMessage] = useState("");
+
+  // v4.2.0 -- "Refine Co-Pilot" (Task 4).
+  const [refineCoPilotLiveMessage, setRefineCoPilotLiveMessage] = useState("");
 
   // v3.9.2 -- the successful `publishScene()` result waits here,
   // unreported to the caller, until the Return Journey (Task 8)
@@ -764,6 +770,25 @@ export default function LivingStoryCanvas({
     setDialogueSelection(span);
   }
 
+  // v4.2.0 -- "Refine Co-Pilot" (Task 4). A smaller context than
+  // Title/Opening/Dialogue's -- Refine has no addressee/location/
+  // learning-goal fields to ground templates in, since it never
+  // generates new content, only rewrites the manuscript already
+  // written.
+  const refineContext = useMemo<RefineContext>(
+    () => ({
+      heroName: heroName || "",
+      heroTitle: heroSignature?.heroTitle || "",
+      mathematicalDomain: heroSignature?.mathematicalDomain || "",
+      mathematicalSymbol: heroSignature?.mathematicalSymbol || "",
+      signatureArtifact: heroArtifact,
+      signatureQuote,
+      targetAgeLabel: bookMeta?.ageGroupLabel ?? "",
+      manuscriptText: draft.summary,
+    }),
+    [heroName, heroSignature, heroArtifact, signatureQuote, bookMeta, draft.summary],
+  );
+
   function handleSuggest(suggestion: MarginSuggestion) {
     setSuggestions((current) => [...current, suggestion]);
   }
@@ -901,6 +926,20 @@ export default function LivingStoryCanvas({
     if (!suggestion.proposedSummary) return;
     const composed = composeInsertBelow(draft.summary, suggestion.proposedSummary);
     applySuggestedValue(suggestion.id, composed, "summary");
+  }
+
+  // v4.2.0 -- "Refine Co-Pilot" (Task 4). Reuses the exact same
+  // `proposedSummary`/`field: "summary"` apply path Title/Opening
+  // already established -- no new apply mechanism needed.
+  function applyRefineSuggestionNow(suggestion: MarginSuggestion) {
+    applySuggestion(suggestion);
+  }
+
+  function applyRefineSuggestionEditedNow(
+    suggestion: MarginSuggestion,
+    editedText: string,
+  ) {
+    applySuggestedValue(suggestion.id, editedText, suggestion.field ?? "summary");
   }
 
   function undoManuscriptChange() {
@@ -1122,9 +1161,10 @@ export default function LivingStoryCanvas({
           </div>
 
           <StoryContinuityPanel
-            heroName={heroName || "No hero selected"}
+            heroName={heroName}
             bookTitle={targetBook?.name ?? null}
             mathematicalTopic={learningGoalLabel}
+            mathematicalSymbol={heroSignature?.mathematicalSymbol || ""}
             relationshipNames={relationshipNames}
             locationName={bookLocations[0]?.name ?? ""}
             lessonName=""
@@ -1270,6 +1310,33 @@ export default function LivingStoryCanvas({
                     onApplyNow={applyDialogueSuggestionNow}
                     onApplyEditedNow={applyDialogueSuggestionEditedNow}
                     onResultsReady={setDialogueCoPilotLiveMessage}
+                    close={close}
+                  />
+                )}
+              />
+
+              {/* v4.2.0 -- "Refine Co-Pilot" (Task 3+4). Fourth
+                  concrete use of the `FieldCoPilot` pattern -- keyed
+                  off having real manuscript content to refine (the
+                  inverse of Opening's near-empty rule), since
+                  refining a blank page makes no sense. */}
+              <FieldCoPilot
+                fieldId="manuscript-refine"
+                actionLabel="✨ Refine Writing"
+                visible={
+                  (manuscriptFieldFocused || manuscriptFieldHovered) &&
+                  !isManuscriptNearEmpty(draft.summary)
+                }
+                panelAriaLabel="Refine Co-Pilot"
+                liveMessage={refineCoPilotLiveMessage}
+                forceClose={!open || stage !== "writing"}
+                renderPanel={({ close }) => (
+                  <RefineCoPilotPanel
+                    context={refineContext}
+                    onSuggest={handleSuggest}
+                    onApplyNow={applyRefineSuggestionNow}
+                    onApplyEditedNow={applyRefineSuggestionEditedNow}
+                    onResultsReady={setRefineCoPilotLiveMessage}
                     close={close}
                   />
                 )}

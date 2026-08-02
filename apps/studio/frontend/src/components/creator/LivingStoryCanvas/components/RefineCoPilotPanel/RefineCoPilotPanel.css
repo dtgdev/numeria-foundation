@@ -1,0 +1,131 @@
+/**
+ * v4.2.0 -- "Refine Co-Pilot" (Task 3). Content styling for the
+ * Refine Co-Pilot's own panel body -- mirrors
+ * `OpeningCoPilotPanel.css`'s conventions, with a focus-chip row in
+ * place of a tone-chip row and no idea list (Refine only ever
+ * produces one result per request).
+ */
+
+.refine-copilot-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.refine-copilot-intro {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.refine-copilot-focus-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.refine-copilot-focus-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.refine-copilot-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.refine-copilot-focus-chip {
+  padding: 3px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: #ffffff;
+  color: #2a271f;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.refine-copilot-focus-chip:hover:not(:disabled) {
+  border-color: var(--numeria-discovery-purple);
+}
+
+.refine-copilot-focus-chip-active {
+  background: var(--numeria-discovery-purple);
+  border-color: var(--numeria-discovery-purple);
+  color: #ffffff;
+}
+
+.refine-copilot-focus-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* -- Preview state -- */
+
+.refine-copilot-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.refine-copilot-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.refine-copilot-preview-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.refine-copilot-preview-value {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #6b6650;
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.refine-copilot-preview-value-new {
+  color: #2a271f;
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.refine-copilot-why {
+  margin: 0;
+  font-size: 11px;
+  color: #6b6650;
+}
+
+.refine-copilot-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.refine-copilot-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.refine-copilot-back {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #6b6650;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+}

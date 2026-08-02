@@ -6,6 +6,12 @@ interface StoryContinuityPanelProps {
   heroName: string;
   bookTitle: string | null;
   mathematicalTopic: string;
+  /** v4.2.0 -- the hero's own governed mathematical symbol (e.g.
+   * "d/dx", "∑", "1/2"), resolved from Character DNA the same way
+   * Title/Opening/Dialogue Co-Pilot already do. Answers "what
+   * mathematical symbol is this story about?" directly, rather than
+   * leaving the writer to infer it from `mathematicalTopic` alone. */
+  mathematicalSymbol: string;
   relationshipNames: string[];
   locationName: string;
   lessonName: string;
@@ -25,6 +31,7 @@ export default function StoryContinuityPanel({
   heroName,
   bookTitle,
   mathematicalTopic,
+  mathematicalSymbol,
   relationshipNames,
   locationName,
   lessonName,
@@ -36,12 +43,21 @@ export default function StoryContinuityPanel({
       <dl className="story-continuity-list">
         <div className="story-continuity-row">
           <dt>Current Hero</dt>
-          <dd>{heroName}</dd>
+          <dd>{heroName || "No hero selected yet"}</dd>
         </div>
 
         <div className="story-continuity-row">
           <dt>Current Book</dt>
           <dd>{bookTitle || "Not yet in a Book"}</dd>
+        </div>
+
+        {/* v4.2.0 -- surfaces the real symbol every Co-Pilot AI/Canon
+            suggestion is already grounded in, so the writer can see
+            it up front instead of discovering it only inside a
+            Co-Pilot panel's "Why this fits" text. */}
+        <div className="story-continuity-row">
+          <dt>Mathematical Symbol</dt>
+          <dd>{mathematicalSymbol || "Not yet set"}</dd>
         </div>
 
         <div className="story-continuity-row">

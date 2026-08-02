@@ -42,6 +42,11 @@ function buildOpeningBrief(context: OpeningContext, tone: OpeningTone): string {
   ];
 
   if (context.mathematicalDomain) parts.push(`Mathematical domain: ${context.mathematicalDomain}.`);
+  // v4.2.0 -- same grounding fix as Title Co-Pilot's brief: the
+  // Canon-based opening templates already center the real symbol,
+  // but the AI-generated "math-discovery-led" idea previously had no
+  // guarantee of mentioning it at all.
+  if (context.mathematicalSymbol) parts.push(`Hero's mathematical symbol: ${context.mathematicalSymbol} -- weave this in naturally.`);
   if (context.signatureArtifact) parts.push(`Hero's signature artifact: ${context.signatureArtifact}.`);
   if (context.locationName) parts.push(`Location: ${context.locationName}.`);
   if (context.learningGoalLabel) parts.push(`Learning goal: ${context.learningGoalLabel}.`);

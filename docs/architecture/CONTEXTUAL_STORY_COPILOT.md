@@ -519,3 +519,102 @@ field-level Co-Pilot built on this pattern gets it automatically too.
 ## Verification
 
 `npx tsc -b --force` -- clean, zero errors.
+
+---
+
+# v4.2.0 -- Symbol grounding + Refine Co-Pilot
+
+## Problem
+
+Three pieces of user feedback on the Living Story Canvas: (1) it was hard to
+tell what mathematical symbol/topic a story was meant to be about --
+`heroSignature.mathematicalSymbol` was already resolved for Title/Opening/
+Dialogue Co-Pilot's own use, but never shown to the writer directly; (2)
+there was no way to ask Co-Pilot to improve manuscript text that had
+already been written -- Title/Opening/Dialogue Co-Pilot all *generate* new
+content, none of them *revise* existing prose; (3) the AI-generated
+suggestion in Title/Opening/Dialogue Co-Pilot wasn't guaranteed to mention
+the hero's real mathematical symbol at all -- only the deterministic
+Canon-based templates were.
+
+## Fix 1: surface the symbol
+
+`StoryContinuityPanel` gains a "Mathematical Symbol" row (from the same
+`heroSignature.mathematicalSymbol` Title/Opening/Dialogue Co-Pilot already
+resolve), and "Current Hero" now falls back to "No hero selected yet"
+instead of rendering blank.
+
+## Fix 2: ground the AI call, not just the Canon templates
+
+`buildTitleBrief()`, `buildOpeningBrief()`, and `buildDialogueBrief()` each
+gain an explicit `Hero's mathematical symbol: X -- weave this in
+naturally.` line when the hero has one. Previously only the deterministic
+Canon-based idea generators referenced `mathematicalSymbol` directly; the
+one AI-generated idea per panel had no such guarantee.
+
+## Fix 3: Refine Co-Pilot -- a fourth field-level Co-Pilot, deliberately shaped differently
+
+`refineCoPilot.ts` + `RefineCoPilotPanel` are the fourth concrete use of the
+`FieldCoPilot` pattern, but the first with no deterministic Canon-based
+fallback. Title/Opening/Dialogue Co-Pilot can all honestly template a
+brand-new idea from scratch (a title, an opening line, a dialogue rewrite)
+by substituting real Canon fields into a fixed pattern. Refine can't:
+there is no honest, non-fabricating way to template "improve this specific
+paragraph the author already wrote" without an actual language model doing
+real revision. Rather than build a fake "Canon-based" rewrite that would
+just reorder the author's own words, Refine is AI-only and says so plainly
+-- when the AI backend isn't configured or reachable, the panel shows the
+same `reachable`-aware status message the others use, but offers no chips
+to press instead of a hollow fallback.
+
+Five focuses (Improve Clarity, Add Vivid Imagery, Tighten & Trim,
+Age-Appropriate Tone, Ground in the Symbol) each carry an explicit
+instruction to preserve every plot event and character action -- Refine
+changes prose quality along one named axis, never what happens in the
+scene. "Ground in the Symbol" is the direct, opt-in answer to "AI
+suggestions should be grounded to the symbol of the character": it asks
+the rewrite to foreground the hero's real governed symbol wherever it fits
+naturally, without forcing it into text where it wouldn't belong.
+
+The apply path reuses the *existing* `proposedSummary`/`field: "summary"`
+mechanism Title/Opening already established -- no new apply mechanism, no
+new undo plumbing, no new margin-note rendering. `applyRefineSuggestionNow`/
+`applyRefineSuggestionEditedNow` are trivial wrappers around
+`applySuggestion()`/`applySuggestedValue()`, identical in shape to Title's
+own pair.
+
+The fourth trigger's visibility rule is the mirror image of Opening's:
+`(focused || hovered) && !isManuscriptNearEmpty(draft.summary)` -- Refine
+only makes sense once there's something written to refine.
+
+## Declined, with reasons
+
+- **A Canon-based fallback for Refine.** Explained above -- doing so would
+  mean inventing prose changes with no real signal behind them, which this
+  project's honesty discipline doesn't support.
+- **Refine acting on a text selection rather than the whole manuscript.**
+  Dialogue Co-Pilot already covers the "refine one selected span" case;
+  Refine's own value is in revising the whole piece at once for a
+  consistent focus (e.g. "Tighten & Trim" reads the whole manuscript to
+  judge what's repetitive).
+
+## Files changed
+
+New:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/refineCoPilot.ts`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/RefineCoPilotPanel/RefineCoPilotPanel.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/StoryContinuityPanel/StoryContinuityPanel.tsx` -- new `mathematicalSymbol` prop/row; "Current Hero" fallback text.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/TitleCoPilotPanel/TitleCoPilotPanel.tsx`, `OpeningCoPilotPanel/OpeningCoPilotPanel.tsx`, `DialogueCoPilotPanel/DialogueCoPilotPanel.tsx` -- brief-builders each gain an explicit `mathematicalSymbol` line.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/copilotProfile.ts` -- `SuggestionSource` gains `"refine"`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/MarginNotes/MarginNotes.tsx` -- `SOURCE_LABEL` gains `refine: "Refine Co-Pilot"`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx` -- `refineCoPilotLiveMessage` state; `refineContext` memo; `applyRefineSuggestionNow`/`applyRefineSuggestionEditedNow`; fourth `<FieldCoPilot>` trigger mounted in the manuscript row header; `StoryContinuityPanel` call site passes `mathematicalSymbol`.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.css` -- manuscript row header gains `flex-wrap` now that it holds up to four items.
+
+## Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero errors.
+- Confirmed every brief-builder's new line is conditional on a real, non-empty `mathematicalSymbol` -- no placeholder text is ever sent to the AI backend.
+- Confirmed Refine's focus instructions all explicitly state "keep every plot event" -- traced this into the actual brief text sent via `generateAiDraft()`.
+- Confirmed the Refine trigger's visibility rule requires real manuscript content (`!isManuscriptNearEmpty`), so it never appears over a blank page where Opening Co-Pilot is the right tool instead.

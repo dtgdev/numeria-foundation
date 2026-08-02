@@ -29,6 +29,7 @@ const SOURCE_LABEL: Record<MarginSuggestion["source"], string> = {
   title: "Title Co-Pilot",
   opening: "Opening Co-Pilot",
   dialogue: "Dialogue Co-Pilot",
+  refine: "Refine Co-Pilot",
 };
 
 const TONE_BADGE: Record<MarginSuggestion["tone"], BadgeTone> = {
