@@ -120,6 +120,24 @@ export default function FieldCoPilot({
           aria-label={panelAriaLabel}
           onKeyDown={handleKeyDown}
         >
+          {/* v4.1.1 -- a visible close affordance. Escape and
+              clicking outside the panel already closed it, but
+              neither is discoverable -- a mouse user with no reason
+              to guess at Escape had no way to dismiss the panel at
+              all. This header is the one addition every FieldCoPilot
+              consumer (Title/Opening/Dialogue) gets for free. */}
+          <div className="field-copilot-panel-header">
+            <span className="field-copilot-panel-title">{panelAriaLabel}</span>
+            <button
+              type="button"
+              className="field-copilot-panel-close"
+              aria-label={`Close ${panelAriaLabel}`}
+              onClick={close}
+            >
+              ×
+            </button>
+          </div>
+
           {renderPanel({ close })}
         </div>
       )}

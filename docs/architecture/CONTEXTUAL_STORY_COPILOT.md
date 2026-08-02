@@ -491,3 +491,31 @@ Unmodified, reused as-is:
 - Confirmed the edited-fast-path (`applyDialogueSuggestionEditedNow`) still
   targets the original `[start, end)` range rather than replacing the whole
   manuscript.
+
+---
+
+# v4.1.1 -- Visible close button on Co-Pilot panels
+
+## Problem
+
+`FieldCoPilot`'s panel could only be closed by pressing Escape or clicking
+outside it (blur-to-outside). Neither is discoverable -- a mouse user
+opening a Co-Pilot panel with no reason to guess at a keyboard shortcut had
+no visible way to dismiss it, and reported being "stuck" with the panel
+open and covering the manuscript.
+
+## Fix
+
+`FieldCoPilot.tsx` now renders a small sticky header inside the panel --
+the panel's own `panelAriaLabel` ("Title Co-Pilot" / "Opening Co-Pilot" /
+"Dialogue Co-Pilot") on the left, a `×` close button on the right -- above
+`renderPanel()`'s content. The button calls the same `close()` the
+Escape-key handler and outside-click handler already used, so all three
+dismissal paths stay in sync. Because this lives in the shared
+`FieldCoPilot` wrapper rather than any individual panel, all three current
+consumers (Title, Opening, Dialogue) get the fix at once, and any future
+field-level Co-Pilot built on this pattern gets it automatically too.
+
+## Verification
+
+`npx tsc -b --force` -- clean, zero errors.

@@ -61,6 +61,51 @@
   animation: field-copilot-panel-in 0.18s ease-out;
 }
 
+/* -- v4.1.1: visible close affordance -- */
+
+.field-copilot-panel-header {
+  position: sticky;
+  top: calc(var(--numeria-space-3) * -1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  margin: calc(var(--numeria-space-3) * -1) calc(var(--numeria-space-3) * -1) var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  background: #fbf8f0;
+  border-bottom: 1px solid var(--numeria-border);
+  z-index: 1;
+}
+
+.field-copilot-panel-title {
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+}
+
+.field-copilot-panel-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6b6650;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.field-copilot-panel-close:hover,
+.field-copilot-panel-close:focus-visible {
+  background: var(--numeria-discovery-purple-soft);
+  border-color: var(--numeria-discovery-purple);
+  color: var(--numeria-discovery-purple);
+}
+
 @keyframes field-copilot-panel-in {
   from {
     opacity: 0;
