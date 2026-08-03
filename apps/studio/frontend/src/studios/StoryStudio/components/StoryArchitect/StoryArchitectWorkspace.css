@@ -3,6 +3,14 @@
  * place of the normal Story Forge canvas -- mirrors the quiet,
  * card-stacked conventions `BookOutline.css`/`StoryStudio.css`
  * already use rather than introducing a new visual language.
+ *
+ * v4.10.0 -- "Visual Story Blueprint". The old always-open scene-form
+ * rules (`.story-architect-arc*`, `.story-architect-scene-card*`,
+ * `.story-architect-scene-actions`, `.story-architect-scene-fields`,
+ * `.story-architect-health-list`) are removed -- that presentation is
+ * now owned by `SceneCard.css` / `StoryFlowRail.css` /
+ * `BlueprintProgress.css` / `EducationalJourney.css`. What remains
+ * here is the Focus Mode dimming rule for the Scene Card list.
  */
 
 .story-architect-workspace {
@@ -58,76 +66,23 @@
   gap: var(--numeria-space-3);
 }
 
-.story-architect-arc {
-  display: flex;
-  gap: var(--numeria-space-2);
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.story-architect-arc-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 88px;
-  padding: var(--numeria-space-2);
-  border: 1px solid var(--numeria-border);
-  border-radius: var(--numeria-radius-md);
-  background: var(--numeria-surface-soft);
-}
-
-.story-architect-arc-index {
-  font-size: 11px;
-  color: var(--numeria-text-muted);
-}
-
-.story-architect-arc-label {
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
-}
-
 .story-architect-scene-list {
   display: flex;
   flex-direction: column;
   gap: var(--numeria-space-3);
+  margin-bottom: var(--numeria-space-3);
 }
 
-.story-architect-scene-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--numeria-space-2);
-  padding: var(--numeria-space-3);
-  border: 1px solid var(--numeria-border);
-  border-radius: var(--numeria-radius-md);
-  background: var(--numeria-surface-soft);
+/** Focus Mode (v4.10.0): while one Scene Card is expanded, every
+ * other card in the list dims and shrinks slightly so the author's
+ * attention stays on the one chapter they're editing. The active
+ * card's own elevation (`.scene-card-active`) is handled by
+ * `SceneCard.css`. */
+.story-architect-scene-list.has-active-scene .scene-card:not(.scene-card-active) {
+  opacity: 0.55;
+  transform: scale(0.99);
 }
 
-.story-architect-scene-card-header {
-  display: flex;
-  align-items: center;
-  gap: var(--numeria-space-2);
-}
-
-.story-architect-scene-card-header .numeria-text-input {
-  flex: 1;
-  font-weight: 600;
-}
-
-.story-architect-scene-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.story-architect-scene-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--numeria-space-2);
-}
-
-.story-architect-health-list,
 .story-architect-copilot-notes {
   margin: 0;
   padding: 0;
@@ -137,21 +92,9 @@
   gap: var(--numeria-space-2);
 }
 
-.story-architect-health-list li {
-  font-size: 13px;
-}
-
-.story-architect-health-list li.is-met {
-  color: var(--numeria-success-text);
-}
-
-.story-architect-health-list li.is-unmet {
-  color: var(--numeria-text-muted);
-}
-
 .story-architect-copilot-notes li {
   padding: var(--numeria-space-2);
-  border-left: 3px solid var(--numeria-brand);
+  border-left: 3px solid var(--numeria-canon-blue);
   background: var(--numeria-surface-soft);
   border-radius: 0 var(--numeria-radius-md) var(--numeria-radius-md) 0;
 }
@@ -180,4 +123,10 @@
   display: flex;
   justify-content: space-between;
   gap: var(--numeria-space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-architect-scene-list.has-active-scene .scene-card:not(.scene-card-active) {
+    transform: none !important;
+  }
 }

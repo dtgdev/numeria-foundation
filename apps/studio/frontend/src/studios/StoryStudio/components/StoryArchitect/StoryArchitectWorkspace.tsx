@@ -13,13 +13,14 @@ import type {
 
 import { Badge, Button, Card, FormField, TextArea, TextInput } from "../../../../components/ui";
 
-import { NARRATIVE_BEATS } from "../../storyProfile";
 import {
   addScene,
-  arcStageForBeat,
   buildPublishScenes,
   computeBlueprintHealth,
+  computeBlueprintProgress,
   computeCoPilotNotes,
+  duplicateScene,
+  educationalJourneyStageForBeat,
   listHeroOptions,
   listLocationOptions,
   mergeScenes,
@@ -29,6 +30,12 @@ import {
   splitScene,
   updateScene,
 } from "../../storyArchitectProfile";
+
+import BlueprintProgress from "./components/BlueprintProgress/BlueprintProgress";
+import EducationalJourney from "./components/EducationalJourney/EducationalJourney";
+import SceneCard from "./components/SceneCard/SceneCard";
+import StoryFlowRail from "./components/StoryFlowRail/StoryFlowRail";
+import StoryPreview from "./components/StoryPreview/StoryPreview";
 
 import "./StoryArchitectWorkspace.css";
 
@@ -55,7 +62,23 @@ type Stage = "vision" | "blueprint" | "publishing";
  * the proposed blueprint atomically, so a second call would only add
  * latency without adding honesty. Every field below remains editable
  * (Task 3/4), nothing is written to Canon until "Approve Blueprint &
- * Create Story" (Task 11). */
+ * Create Story" (Task 11).
+ *
+ * v4.10.0 -- "Visual Story Blueprint". The Scene Outline is no longer
+ * a wall of always-open forms: each Scene renders as a calm
+ * `SceneCard` (Overview by default, Edit on demand -- Progressive
+ * Disclosure, only one open at a time via `expandedIndex`), the old
+ * "Story Arc" text list becomes a clickable `StoryFlowRail`, the
+ * eight-line health checklist collapses into one `BlueprintProgress`
+ * bar, an `EducationalJourney` strip shows Introduce/Practice/
+ * Challenge/Master with the actively-edited Scene's stage
+ * highlighted, and a "Preview Story" button steps through the
+ * Blueprint like a storyboard via `StoryPreview`. This is a
+ * presentation redesign only -- every mutation still flows through
+ * the same `storyArchitectProfile.ts` helpers (`updateScene()`,
+ * `reorderScenes()`, `mergeScenes()`, `splitScene()`, `removeScene()`,
+ * now also `duplicateScene()`), and `handleGenerate()`/
+ * `handleApprove()` are untouched. */
 export default function StoryArchitectWorkspace({
   entities,
   initialHeroId,
@@ -83,8 +106,15 @@ export default function StoryArchitectWorkspace({
   const [publishError, setPublishError] = useState("");
   const [publishing, setPublishing] = useState(false);
 
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
   const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
+  const entitiesById = useMemo(
+    () => new Map(entities.map((entity) => [entity.id, entity])),
+    [entities],
+  );
 
   const gradeBandName = useMemo(
     () => resolveGradeBandName(targetAgeMin, targetAgeMax),
@@ -104,7 +134,27 @@ export default function StoryArchitectWorkspace({
     [resolvedHeroId, primaryConceptId, learningGoal, targetAgeMin, targetAgeMax, scenes],
   );
 
+  const blueprintProgress = useMemo(
+    () => computeBlueprintProgress(healthChecks),
+    [healthChecks],
+  );
+
   const coPilotNotes = useMemo(() => computeCoPilotNotes(scenes), [scenes]);
+
+  const activeStageKey = useMemo(() => {
+    if (expandedIndex === null) return null;
+    const scene = scenes[expandedIndex];
+    return scene ? educationalJourneyStageForBeat(scene.narrative_beat) : null;
+  }, [expandedIndex, scenes]);
+
+  function handleSelectFlowNode(index: number) {
+    setExpandedIndex(index);
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`story-architect-scene-${index}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
 
   async function handleGenerate() {
     if (!brief.trim()) {
@@ -285,201 +335,71 @@ export default function StoryArchitectWorkspace({
             </div>
           </Card>
 
-          <Card title="Story Arc" description="Beginning → Discovery → Challenge → Breakthrough → Understanding → Resolution.">
-            <div className="story-architect-arc">
-              {scenes.map((scene, index) => (
-                <div key={index} className="story-architect-arc-stage">
-                  <span className="story-architect-arc-index">{index + 1}</span>
-                  <span className="story-architect-arc-label">{arcStageForBeat(scene.narrative_beat)}</span>
-                </div>
-              ))}
-            </div>
+          <Card title="Story Flow" description="The whole shape of the story, at a glance -- click any beat to jump to it.">
+            <StoryFlowRail scenes={scenes} activeIndex={expandedIndex} onSelect={handleSelectFlowNode} />
+            <EducationalJourney activeStageKey={activeStageKey} />
           </Card>
 
-          <Card title="Scene Outline" description="Add, remove, merge, split, rename, and reorder scenes before writing begins.">
-            <div className="story-architect-scene-list">
+          <Card
+            title="Scene Outline"
+            description="Tap a Scene to focus on it. Everything else stays out of the way."
+            action={
+              <Button variant="ghost" onClick={() => setPreviewOpen(true)} disabled={scenes.length === 0}>
+                ▶ Preview Story
+              </Button>
+            }
+          >
+            <div
+              className={`story-architect-scene-list ${
+                expandedIndex !== null ? "has-active-scene" : ""
+              }`}
+            >
               {scenes.map((scene, index) => (
-                <div key={index} className="story-architect-scene-card">
-                  <div className="story-architect-scene-card-header">
-                    <TextInput
-                      value={scene.title}
-                      onChange={(event) =>
-                        setScenes(updateScene(scenes, index, { title: event.target.value }))
-                      }
-                    />
-                    <div className="story-architect-scene-actions">
-                      <Button
-                        variant="ghost"
-                        disabled={index === 0}
-                        onClick={() => setScenes(reorderScenes(scenes, index, index - 1))}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={index === scenes.length - 1}
-                        onClick={() => setScenes(reorderScenes(scenes, index, index + 1))}
-                      >
-                        ↓
-                      </Button>
-                      <Button variant="ghost" onClick={() => setScenes(addScene(scenes, index))}>
-                        + Scene
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={index === scenes.length - 1}
-                        onClick={() => setScenes(mergeScenes(scenes, index))}
-                      >
-                        Merge ↓
-                      </Button>
-                      <Button variant="ghost" onClick={() => setScenes(splitScene(scenes, index))}>
-                        Split
-                      </Button>
-                      <Button
-                        variant="danger"
-                        disabled={scenes.length <= 1}
-                        onClick={() => setScenes(removeScene(scenes, index))}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="story-architect-scene-fields">
-                    <FormField label="Narrative Purpose">
-                      <TextInput
-                        value={scene.narrative_purpose}
-                        onChange={(event) =>
-                          setScenes(
-                            updateScene(scenes, index, {
-                              narrative_purpose: event.target.value,
-                            }),
-                          )
-                        }
-                      />
-                    </FormField>
-                    <FormField label="Educational Purpose">
-                      <TextInput
-                        value={scene.educational_purpose}
-                        onChange={(event) =>
-                          setScenes(
-                            updateScene(scenes, index, {
-                              educational_purpose: event.target.value,
-                            }),
-                          )
-                        }
-                      />
-                    </FormField>
-                    <FormField label="Narrative Beat">
-                      <select
-                        className="numeria-text-input"
-                        value={scene.narrative_beat}
-                        onChange={(event) =>
-                          setScenes(
-                            updateScene(scenes, index, {
-                              narrative_beat: event.target.value,
-                            }),
-                          )
-                        }
-                      >
-                        {NARRATIVE_BEATS.map((beat) => (
-                          <option key={beat.key} value={beat.key}>
-                            {beat.label}
-                          </option>
-                        ))}
-                      </select>
-                    </FormField>
-                    <FormField label="Emotion">
-                      <TextInput
-                        value={scene.emotion ?? ""}
-                        onChange={(event) =>
-                          setScenes(
-                            updateScene(scenes, index, {
-                              emotion: event.target.value || null,
-                            }),
-                          )
-                        }
-                      />
-                    </FormField>
-                  </div>
-
-                  <div className="story-architect-scene-fields">
-                    <FormField
-                      label="Characters"
-                      description={`${resolvedHeroName || "Hero"} is always included.`}
-                    >
-                      <select
-                        className="numeria-text-input"
-                        multiple
-                        value={scene.characters}
-                        onChange={(event) =>
-                          setScenes(
-                            updateScene(scenes, index, {
-                              characters: Array.from(event.target.selectedOptions)
-                                .map((option) => option.value)
-                                .filter((id) => id !== resolvedHeroId),
-                            }),
-                          )
-                        }
-                      >
-                        {heroOptions
-                          .filter((hero) => hero.id !== resolvedHeroId)
-                          .map((hero) => (
-                            <option key={hero.id} value={hero.id}>
-                              {hero.name}
-                            </option>
-                          ))}
-                      </select>
-                    </FormField>
-                    <FormField label="Location">
-                      <select
-                        className="numeria-text-input"
-                        value={scene.location_id ?? ""}
-                        onChange={(event) => {
-                          const selectedId = event.target.value || null;
-                          const selected = locationOptions.find(
-                            (location) => location.id === selectedId,
-                          );
-                          setScenes(
-                            updateScene(scenes, index, {
-                              location_id: selectedId,
-                              location_name: selected?.name ?? null,
-                            }),
-                          );
-                        }}
-                      >
-                        <option value="">No location set</option>
-                        {locationOptions.map((location) => (
-                          <option key={location.id} value={location.id}>
-                            {location.name}
-                          </option>
-                        ))}
-                      </select>
-                    </FormField>
-                  </div>
-
-                  <FormField label="Summary">
-                    <TextArea
-                      value={scene.summary}
-                      rows={2}
-                      onChange={(event) =>
-                        setScenes(updateScene(scenes, index, { summary: event.target.value }))
-                      }
-                    />
-                  </FormField>
-                </div>
+                <SceneCard
+                  key={index}
+                  scene={scene}
+                  index={index}
+                  previousSceneTitle={index > 0 ? scenes[index - 1].title || null : null}
+                  resolvedHeroId={resolvedHeroId}
+                  resolvedHeroName={resolvedHeroName}
+                  heroOptions={heroOptions}
+                  locationOptions={locationOptions}
+                  entitiesById={entitiesById}
+                  expanded={expandedIndex === index}
+                  onToggleExpand={() =>
+                    setExpandedIndex((current) => (current === index ? null : index))
+                  }
+                  onUpdate={(patch) => setScenes(updateScene(scenes, index, patch))}
+                  onMoveUp={() => setScenes(reorderScenes(scenes, index, index - 1))}
+                  onMoveDown={() => setScenes(reorderScenes(scenes, index, index + 1))}
+                  onDuplicate={() => setScenes(duplicateScene(scenes, index))}
+                  onDelete={() => {
+                    setScenes(removeScene(scenes, index));
+                    setExpandedIndex((current) => (current === index ? null : current));
+                  }}
+                  onMerge={() => {
+                    setScenes(mergeScenes(scenes, index));
+                    setExpandedIndex(null);
+                  }}
+                  onSplit={() => {
+                    setScenes(splitScene(scenes, index));
+                    setExpandedIndex(null);
+                  }}
+                  canMoveUp={index > 0}
+                  canMoveDown={index < scenes.length - 1}
+                  canMerge={index < scenes.length - 1}
+                  canDelete={scenes.length > 1}
+                />
               ))}
             </div>
+
+            <Button variant="ghost" onClick={() => setScenes(addScene(scenes, scenes.length - 1))}>
+              + Add Scene
+            </Button>
           </Card>
 
-          <Card title="Story Blueprint Health" padding="small">
-            <ul className="story-architect-health-list">
-              {healthChecks.map((check) => (
-                <li key={check.key} className={check.met ? "is-met" : "is-unmet"}>
-                  {check.met ? "✓" : "○"} {check.label}
-                </li>
-              ))}
-            </ul>
+          <Card padding="small">
+            <BlueprintProgress progress={blueprintProgress} healthChecks={healthChecks} />
           </Card>
 
           {coPilotNotes.length > 0 && (
@@ -507,6 +427,8 @@ export default function StoryArchitectWorkspace({
           </div>
         </div>
       )}
+
+      {previewOpen && <StoryPreview scenes={scenes} onClose={() => setPreviewOpen(false)} />}
     </div>
   );
 }

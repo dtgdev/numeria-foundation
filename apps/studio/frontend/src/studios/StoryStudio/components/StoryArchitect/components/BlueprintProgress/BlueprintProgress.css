@@ -1,0 +1,97 @@
+/**
+ * v4.10.0 -- "Visual Story Blueprint" (Live Story Progress).
+ */
+
+.blueprint-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.blueprint-progress-summary {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--numeria-space-2) var(--numeria-space-3);
+  width: 100%;
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  cursor: pointer;
+}
+
+.blueprint-progress-title {
+  grid-column: 1;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.blueprint-progress-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: var(--numeria-radius-pill);
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.blueprint-progress-fill {
+  height: 100%;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-success, #2f9e44);
+  transition: width var(--numeria-transition-slow);
+}
+
+.blueprint-progress-percent {
+  grid-column: 1;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.blueprint-progress-caption {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  color: var(--numeria-text-muted);
+  text-align: right;
+}
+
+.blueprint-progress-detail {
+  margin: 0;
+  padding: 0 var(--numeria-space-4);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  animation: blueprint-progress-detail-in var(--numeria-transition-normal) ease;
+}
+
+@keyframes blueprint-progress-detail-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.blueprint-progress-detail li {
+  font-size: 13px;
+}
+
+.blueprint-progress-detail li.is-met {
+  color: var(--numeria-success-text);
+}
+
+.blueprint-progress-detail li.is-unmet {
+  color: var(--numeria-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blueprint-progress-fill,
+  .blueprint-progress-detail {
+    transition: none !important;
+    animation: none !important;
+  }
+}

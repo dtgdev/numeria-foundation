@@ -1,0 +1,241 @@
+/**
+ * v4.10.0 -- "Visual Story Blueprint". A calm storyboard card:
+ * Overview mode reads in under a glance (title, beat, one-line
+ * purpose, emotion, cast, an inert illustration placeholder); Edit
+ * mode reveals the full v4.8.0 form. Dimming/elevation for Focus Mode
+ * is applied by the parent list (`.story-architect-scene-list`), not
+ * here -- this file only owns the card's own look.
+ */
+
+.scene-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  overflow: hidden;
+  transition: opacity var(--numeria-transition-normal),
+    box-shadow var(--numeria-transition-normal),
+    transform var(--numeria-transition-normal);
+}
+
+.scene-card-active {
+  box-shadow: var(--numeria-shadow-small);
+  border-color: var(--numeria-border-strong);
+}
+
+.scene-card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  background: var(--numeria-surface-soft);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.scene-card-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-card-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scene-card-more {
+  position: relative;
+}
+
+.scene-card-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 4px;
+  background: var(--numeria-surface);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.scene-card-more-menu button {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--numeria-space-2);
+  font-size: 13px;
+  border-radius: var(--numeria-radius-sm);
+  cursor: pointer;
+  color: var(--numeria-text-primary);
+}
+
+.scene-card-more-menu button:hover:not(:disabled) {
+  background: var(--numeria-surface-soft);
+}
+
+.scene-card-more-menu button:disabled {
+  color: var(--numeria-text-muted);
+  cursor: not-allowed;
+}
+
+.scene-card-overview {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-4);
+  cursor: pointer;
+  width: 100%;
+}
+
+.scene-card-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-lg, 18px);
+  font-weight: 700;
+}
+
+.scene-card-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  align-items: center;
+}
+
+.scene-card-beat {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft);
+  border: 1px solid var(--numeria-border);
+  color: var(--numeria-text-secondary);
+}
+
+.scene-card-emotion {
+  font-size: 13px;
+  color: var(--numeria-text-muted);
+}
+
+.scene-card-emotion::before {
+  content: "🙂 ";
+}
+
+.scene-card-purpose {
+  margin: 0;
+  font-size: 14px;
+  color: var(--numeria-text-secondary);
+  line-height: 1.4;
+}
+
+.scene-card-cast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-3);
+}
+
+.scene-card-cast-member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-card-location {
+  margin: 0;
+  font-size: 13px;
+  color: var(--numeria-text-muted);
+}
+
+.scene-card-dependency {
+  margin: 0;
+  font-size: 12px;
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}
+
+.scene-card-illustration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--numeria-space-4);
+  border: 1px dashed var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  text-align: center;
+}
+
+.scene-card-illustration-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-card-illustration-status {
+  font-size: 12px;
+  color: var(--numeria-text-muted);
+}
+
+.scene-card-illustration-cta {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+  padding: 4px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  cursor: not-allowed;
+}
+
+.scene-card-toggle-hint {
+  align-self: center;
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+  margin-top: 4px;
+}
+
+.scene-card-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: 0 var(--numeria-space-4) var(--numeria-space-4);
+  animation: scene-card-edit-in var(--numeria-transition-normal) ease;
+}
+
+@keyframes scene-card-edit-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.scene-card-edit-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--numeria-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-card,
+  .scene-card-edit {
+    transition: none !important;
+    animation: none !important;
+  }
+}

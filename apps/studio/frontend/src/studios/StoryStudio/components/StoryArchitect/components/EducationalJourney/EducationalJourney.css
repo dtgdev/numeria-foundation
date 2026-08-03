@@ -1,0 +1,54 @@
+/**
+ * v4.10.0 -- "Visual Story Blueprint" (Educational Journey).
+ */
+
+.educational-journey {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.educational-journey-step {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.educational-journey-node {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface-soft);
+  transition: border-color var(--numeria-transition-fast),
+    background var(--numeria-transition-fast),
+    transform var(--numeria-transition-fast);
+}
+
+.educational-journey-node-active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface);
+  transform: translateY(-1px);
+}
+
+.educational-journey-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-secondary);
+}
+
+.educational-journey-node-active .educational-journey-label {
+  color: var(--numeria-canon-blue);
+}
+
+.educational-journey-arrow {
+  color: var(--numeria-text-muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .educational-journey-node {
+    transition: none !important;
+    transform: none !important;
+  }
+}

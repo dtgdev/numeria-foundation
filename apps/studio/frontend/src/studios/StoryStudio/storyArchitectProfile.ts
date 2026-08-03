@@ -11,6 +11,15 @@
  * Mirrors `storyGrounding.ts` (v4.3.0) and `storyLearningIdentity.ts`
  * (v4.7.2)'s own discipline: every field here traces back to a real
  * Canon entity or a value the author typed -- nothing is invented.
+ *
+ * v4.10.0 -- "Visual Story Blueprint" adds three purely-presentational
+ * helpers used by the redesigned Scene Card / Educational Journey /
+ * Live Story Progress UI: `duplicateScene()` (same edit-list family as
+ * add/remove/merge/split), `educationalJourneyStageForBeat()` (a
+ * display-only remap of the same real `narrative_beat`, exactly like
+ * `arcStageForBeat()` already does for the Story Arc rail), and
+ * `computeBlueprintProgress()` (a percentage view over the existing,
+ * unchanged `BlueprintHealthCheck[]` -- no new health logic).
  */
 
 import type { CanonEntity } from "../../api";
@@ -171,6 +180,33 @@ export function splitScene(
   return next;
 }
 
+/** v4.10.0 -- "Visual Story Blueprint" (clean toolbar's "Duplicate").
+ * A verbatim clone inserted immediately after the original -- unlike
+ * `splitScene()`, nothing is renamed into "(Part 1)/(Part 2)" halves;
+ * the author is explicitly asking for a second copy of the same
+ * scene to start editing from, most often for near-identical beats
+ * (two similar Discovery scenes back to back). */
+export function duplicateScene(
+  scenes: StoryArchitectSceneDraft[],
+  index: number,
+): StoryArchitectSceneDraft[] {
+  const scene = scenes[index];
+
+  if (!scene) {
+    return scenes;
+  }
+
+  const copy: StoryArchitectSceneDraft = {
+    ...scene,
+    title: `${scene.title} (Copy)`,
+    characters: [...scene.characters],
+  };
+
+  const next = [...scenes];
+  next.splice(index + 1, 0, copy);
+  return next;
+}
+
 export function renameScene(
   scenes: StoryArchitectSceneDraft[],
   index: number,
@@ -303,6 +339,69 @@ export function computeBlueprintHealth(blueprint: {
       met: blueprint.scenes.length >= 2,
     },
   ];
+}
+
+/** v4.10.0 -- "Visual Story Blueprint" (Live Story Progress). A
+ * percentage view over the exact same `BlueprintHealthCheck[]`
+ * `computeBlueprintHealth()` already produces -- no new completeness
+ * logic, just a different presentation of the same eight checks. */
+export interface BlueprintProgress {
+  percent: number;
+  metCount: number;
+  totalCount: number;
+}
+
+export function computeBlueprintProgress(
+  healthChecks: BlueprintHealthCheck[],
+): BlueprintProgress {
+  const totalCount = healthChecks.length;
+  const metCount = healthChecks.filter((check) => check.met).length;
+  const percent = totalCount === 0 ? 0 : Math.round((metCount / totalCount) * 100);
+
+  return { percent, metCount, totalCount };
+}
+
+// ---------------------------------------------------------------------
+// Educational Journey (Visual Story Blueprint) -- a display-only
+// 4-stage remap of the same real `narrative_beat` vocabulary, exactly
+// the same technique `arcStageForBeat()` above already uses for the
+// Story Flow rail. Nothing new is authored or stored; a scene's
+// "stage" is always derived from its real, governed beat.
+// ---------------------------------------------------------------------
+
+export type EducationalJourneyStageKey =
+  | "introduce"
+  | "practice"
+  | "challenge"
+  | "master";
+
+export interface EducationalJourneyStage {
+  key: EducationalJourneyStageKey;
+  label: string;
+}
+
+export const EDUCATIONAL_JOURNEY_STAGES: EducationalJourneyStage[] = [
+  { key: "introduce", label: "Introduce" },
+  { key: "practice", label: "Practice" },
+  { key: "challenge", label: "Challenge" },
+  { key: "master", label: "Master" },
+];
+
+const EDUCATIONAL_STAGE_BY_BEAT: Record<string, EducationalJourneyStageKey> = {
+  origin: "introduce",
+  call: "introduce",
+  first_failure: "practice",
+  mentor: "challenge",
+  discovery: "challenge",
+  victory: "master",
+  lesson: "master",
+  next_adventure: "master",
+};
+
+export function educationalJourneyStageForBeat(
+  beat: string,
+): EducationalJourneyStageKey {
+  return EDUCATIONAL_STAGE_BY_BEAT[beat] ?? "introduce";
 }
 
 // ---------------------------------------------------------------------

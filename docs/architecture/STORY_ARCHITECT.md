@@ -310,3 +310,183 @@ Modified:
   real `Location` prefix (`NUM-LOC`) and required fields
   (`id, name, type, status, version`) in
   `packages/numeria-forge/src/numeria_forge/domain/canon/prefixes.py`.
+
+
+## v4.10.0 -- Visual Story Blueprint
+
+### Vision
+
+The PRD (labeled "v4.8.1" by its author, but shipped as v4.10.0 -- see
+"Versioning note" below) diagnosed the Scene Outline as "powerful, but it
+still feels like filling out a long form": every Scene exposed every
+editable field simultaneously, and the Story Arc / Story Blueprint Health
+cards were text-heavy. The stated goal was a presentation redesign only --
+"the interface should disappear, the story should become the focus" -- with
+an explicit instruction not to touch the underlying Story Architect
+workflow, Blueprint generation, Scene validation, Story Health computation,
+Canon grounding, Learning Identity, AI generation, or Publishing.
+
+### Design -- scoped to a Core Release
+
+The PRD's 13 sections were implemented in full, with three deliberate
+scope decisions:
+
+- **Section 6 (AI Illustration Placeholder).** The "Generate Concept Art"
+  button renders but is inert (`cursor: not-allowed`, an explanatory
+  `title`, no `onClick`). At Blueprint stage no Scene entity exists yet in
+  Canon -- there is no real ID for any backend artwork-generation call to
+  target. Wiring the button to a fabricated or no-op action would violate
+  this codebase's "honest computed, never fabricated" convention; a real
+  "Generate Concept Art" integration is future work for once Scenes become
+  real entities (post-publish, in Artwork Studio, which already exists).
+- **Section 10 (Scene Relationships).** Implemented as a single honest
+  line -- "Continues from Scene N" naming the immediately preceding scene's
+  real title -- rather than a dependency graph. The PRD itself says "no
+  graph visualization required, simple is better," and Scenes at Blueprint
+  stage have no authored dependency data beyond their sequence order, so a
+  richer graph would have to invent relationships that don't exist yet.
+- **Section 12 (Story Preview).** The PRD's mockup describes the player as
+  moving "automatically... Scene by Scene." Implemented instead as
+  author-driven Prev/Next stepping with no auto-advance timer: a fixed
+  per-scene dwell time is an invented pacing number with no source of
+  truth (scene text length varies by 10x across the Blueprint), and a
+  fabricated timer would contradict the same "honest computed" convention.
+  The rest of section 12 (title/purpose/emotion/illustration
+  placeholder/summary per scene, no editing controls visible) is
+  implemented as specified.
+
+Everything else in the PRD -- Scene Cards with Overview/Edit modes and
+single-open-at-a-time Progressive Disclosure, the horizontal Story Flow
+Rail, calm CSS-transition motion (with a `prefers-reduced-motion` fallback
+on every new file), hero avatar portraits via the existing `GeometricAvatar`
++ `getEntityAccent()`, the compact toolbar with a "More" overflow menu,
+the collapsed Live Story Progress bar, and the Introduce/Practice/
+Challenge/Master Educational Journey strip -- shipped as specified.
+
+### Implementation
+
+**New pure helpers** in `storyArchitectProfile.ts` (all reuse existing data,
+no new authored/stored fields):
+
+- `duplicateScene()` -- clones a scene verbatim (`"{title} (Copy)"`) and
+  inserts it after the original, for the toolbar's "Duplicate" action.
+  Distinct from `splitScene()`, which halves one scene into two renamed
+  parts.
+- `computeBlueprintProgress()` -- a `{ percent, metCount, totalCount }`
+  view over the exact same `BlueprintHealthCheck[]` that
+  `computeBlueprintHealth()` (v4.8.0, unchanged) already produces. No new
+  completeness logic, just a percentage instead of a checklist.
+- `EDUCATIONAL_JOURNEY_STAGES` / `educationalJourneyStageForBeat()` -- a
+  display-only 4-stage (Introduce/Practice/Challenge/Master) remap of the
+  same real, governed `narrative_beat` vocabulary, using the same
+  technique as the pre-existing `arcStageForBeat()`.
+
+**Five new components**, all under
+`StoryArchitect/components/`, each with its own `.css` (motion tokens from
+`tokens.css`, a closing `prefers-reduced-motion` block):
+
+- `SceneCard` -- Overview mode (title, beat badge, one-line purpose,
+  emotion, hero-avatar cast row, location, "Continues from Scene N", the
+  inert illustration placeholder) and Edit mode (the full v4.8.0 form,
+  unchanged). A toolbar (↑ ↓ Duplicate Delete + a "More ⋯" menu holding
+  Merge/Split) replaces the old always-visible action row. Exactly one
+  `SceneCard` is expanded at a time, driven by `expandedIndex: number |
+  null` in the parent workspace.
+- `StoryFlowRail` -- a horizontal, clickable rail of beat nodes (using the
+  existing `arcStageForBeat()`), replacing the old static "Story Arc"
+  list. Clicking a node sets `expandedIndex` and smooth-scrolls to that
+  Scene Card via its `id="story-architect-scene-{index}"`.
+- `EducationalJourney` -- the 4-stage strip; highlights the actively-edited
+  Scene's mapped stage only while `expandedIndex !== null`, so it never
+  implies a fabricated "current progress" state when nothing is selected.
+- `BlueprintProgress` -- collapsed-by-default bar + percentage; clicking
+  expands the same `BlueprintHealthCheck[]` list the old always-visible
+  checklist rendered.
+- `StoryPreview` -- a modal storyboard overlay with Prev/Next/Close and no
+  editing controls, per the scoping note above.
+
+**Workspace rewrite.** `StoryArchitectWorkspace.tsx`'s blueprint-stage JSX
+was rewritten to wire these together: `expandedIndex`/`previewOpen` state,
+an `entitiesById: Map<string, CanonEntity>` (`useMemo`) so `SceneCard` can
+resolve real per-character accent colors, `blueprintProgress` and
+`activeStageKey` derived via `useMemo`, and a `handleSelectFlowNode()`
+that expands + scrolls. The Story Arc and Scene Outline Cards were
+replaced by `StoryFlowRail`/`EducationalJourney`/`SceneCard` instances;
+the Story Blueprint Health Card was replaced by `BlueprintProgress`. A
+"+ Add Scene" button (calling the existing `addScene()`) remains below the
+Scene Card list since the PRD's compact per-card toolbar has no room for
+it. `handleGenerate()`, `handleApprove()`, the "vision" stage, and the
+Story Architect Co-Pilot Card are untouched, per Task 13.
+`StoryArchitectWorkspace.css` had its now-dead rules
+(`.story-architect-arc*`, `.story-architect-scene-card*`,
+`.story-architect-scene-actions`, `.story-architect-scene-fields`,
+`.story-architect-health-list`) removed and a Focus Mode dimming rule
+added (`.story-architect-scene-list.has-active-scene .scene-card:not(
+.scene-card-active) { opacity: 0.55; }`).
+
+### Versioning note
+
+The PRD's author labeled this release "v4.8.1," but that tag already
+exists in this repository's history (an earlier, unrelated release: "per-
+scene Characters + Location fields," documented above). This release
+shipped as **v4.10.0** instead -- the next version after v4.9.0 ("Living
+Story Companion"), which had just been completed and tagged before this
+PRD arrived.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/SceneCard/{SceneCard.tsx,SceneCard.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryFlowRail/{StoryFlowRail.tsx,StoryFlowRail.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BlueprintProgress/{BlueprintProgress.tsx,BlueprintProgress.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/EducationalJourney/{EducationalJourney.tsx,EducationalJourney.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryPreview/{StoryPreview.tsx,StoryPreview.css}`
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/storyArchitectProfile.ts`
+  -- `duplicateScene()`, `computeBlueprintProgress()`/`BlueprintProgress`
+  interface, `EDUCATIONAL_JOURNEY_STAGES`/`educationalJourneyStageForBeat()`.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+  -- blueprint-stage layout rewritten around the five new components.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.css`
+  -- dead rules removed, Focus Mode dimming rule added.
+
+### Declined, with reasons
+
+- **"Generate Concept Art" wired to real generation** -- declined; no
+  Scene entity ID exists at Blueprint stage. The button is present but
+  inert with an explanatory tooltip, consistent with "honest computed,
+  never fabricated." Real artwork generation already exists in Artwork
+  Studio once Scenes are published.
+- **Scene Relationships as a dependency graph** -- declined in favor of a
+  single "Continues from Scene N" line. The PRD explicitly asks for "no
+  graph visualization," and no richer dependency data is authored at this
+  stage to visualize honestly.
+- **Story Preview auto-advancing on a timer** -- declined in favor of
+  manual Prev/Next. A fixed per-scene dwell time has no real data source
+  (scene lengths vary widely) and would be an invented pacing number.
+- **Characters field redesigned as chip-toggle UI** -- declined. The
+  existing `ChipPicker` component is single-select only; building a new
+  multi-select chip component was out of scope for a release whose PRD
+  explicitly asks to preserve existing functionality. The native
+  `<select multiple>` from v4.8.1 is unchanged, just relocated into
+  `SceneCard`'s Edit mode.
+
+### Verification
+
+- `npx tsc -b --force` (frontend) -- clean, zero errors, including the
+  import-path depth arithmetic across all five new nested component
+  directories and `noUnusedLocals`/`noUnusedParameters` strict checks.
+- Confirmed no references remain to the removed CSS classes
+  (`story-architect-arc*`, `story-architect-scene-card*`,
+  `story-architect-scene-actions`, `story-architect-scene-fields`,
+  `story-architect-health-list`) anywhere under `apps/studio/frontend/src/`.
+- Confirmed no new CSS references a nonexistent design token (grepped for
+  `--numeria-shadow-md` and `--numeria-brand`, neither of which exists in
+  `tokens.css`; all new files use the real `--numeria-shadow-small` and
+  `--numeria-canon-blue`).
+- `handleGenerate()`, `handleApprove()`, `validateStoryBlueprint()`,
+  `publishStoryBlueprint()`, and the "vision" stage are byte-identical to
+  before this release -- confirmed by diff review, satisfying the
+  acceptance criterion that "existing backend APIs and Canon model remain
+  unchanged."

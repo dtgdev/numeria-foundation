@@ -1,0 +1,63 @@
+/**
+ * v4.10.0 -- "Visual Story Blueprint" (Horizontal Story Flow).
+ */
+
+.story-flow-rail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  padding: var(--numeria-space-2) 2px var(--numeria-space-3);
+}
+
+.story-flow-rail-node {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 84px;
+  padding: var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color var(--numeria-transition-fast),
+    background var(--numeria-transition-fast),
+    transform var(--numeria-transition-fast);
+}
+
+.story-flow-rail-node:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-flow-rail-node-active {
+  background: var(--numeria-surface);
+  border-color: var(--numeria-canon-blue);
+  transform: translateY(-2px);
+}
+
+.story-flow-rail-node-index {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+.story-flow-rail-node-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.story-flow-rail-connector {
+  color: var(--numeria-text-muted);
+  font-size: 12px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-flow-rail-node {
+    transition: none !important;
+    transform: none !important;
+  }
+}
