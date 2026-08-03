@@ -383,9 +383,32 @@
 
 .scene-card-manuscript-wordcount {
   margin: 0;
-  align-self: flex-end;
   font-size: 12px;
   color: var(--numeria-text-muted);
+}
+
+/* v4.11.2 -- "Living Writing Experience" */
+
+.scene-card-manuscript-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+}
+
+.scene-card-canvas-focus {
+  max-width: 900px;
+}
+
+.scene-card-canvas-focus .scene-card-manuscript {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.scene-card-canvas-focus .scene-card-manuscript-textarea {
+  flex: 1;
+  min-height: 68vh;
 }
 
 .scene-card-manuscript-approved-text {

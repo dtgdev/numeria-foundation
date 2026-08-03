@@ -20,6 +20,14 @@
  * rollup above the ribbons) and `.story-architect-approval-note` (the
  * soft, non-blocking reminder near Publish that not every scene is
  * Approved yet).
+ *
+ * v4.11.2 -- "Living Writing Experience". Adds the Focus layout:
+ * `.story-architect-workspace-focus` widens the whole workspace past
+ * its normal 860px column, `.story-architect-focus`/`-header`/
+ * `-position` are the minimal chrome above the widened `SceneCard`,
+ * and `.story-architect-canvas-focus-hint` is the small "Focus
+ * writing ->" affordance shown when an author is on a Write/Review/
+ * Approved scene but has manually pinned the Storyboard view.
  */
 
 .story-architect-workspace {
@@ -29,6 +37,16 @@
   max-width: 860px;
   margin: 0 auto;
   padding: var(--numeria-space-4) 0 var(--numeria-space-8);
+}
+
+/** v4.11.2 -- Focus Writing Mode widens the workspace so the
+ * manuscript can genuinely dominate the viewport instead of being
+ * squeezed into the same 860px column used for form-heavy Blueprint
+ * editing. Still a normal, scrollable in-page panel (not a trapped
+ * full-screen takeover), so Close/Back-to-Vision/Approve stay
+ * reachable the same way they always have. */
+.story-architect-workspace-focus {
+  max-width: 1100px;
 }
 
 .story-architect-header {
@@ -54,6 +72,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--numeria-space-4);
+}
+
+/* v4.11.2 -- tighter rhythm once the Storyboard chrome is hidden. */
+.story-architect-blueprint-focus {
+  gap: var(--numeria-space-3);
 }
 
 .story-architect-grounding-row {
@@ -142,4 +165,31 @@
   background: var(--numeria-surface-soft);
   color: var(--numeria-text-secondary);
   font-size: 13px;
+}
+
+/* v4.11.2 -- "Living Writing Experience" */
+
+.story-architect-focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.story-architect-focus-header {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.story-architect-focus-position {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.story-architect-canvas-focus-hint {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: var(--numeria-space-2);
 }

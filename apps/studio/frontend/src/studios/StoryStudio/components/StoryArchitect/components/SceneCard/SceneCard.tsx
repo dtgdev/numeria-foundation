@@ -19,11 +19,15 @@ import type {
   SpeakingRole,
 } from "../../../../storyArchitectProfile";
 
+import SceneReadingMode from "../SceneReadingMode/SceneReadingMode";
+import WriteCoPilotMenu from "../WriteCoPilotMenu/WriteCoPilotMenu";
+
 import "./SceneCard.css";
 
 interface SceneCardProps {
   scene: StoryArchitectSceneDraft;
   index: number;
+  totalScenes: number;
   previousSceneTitle: string | null;
   nextSceneTitle: string | null;
   completeness: SceneCompleteness;
@@ -33,10 +37,19 @@ interface SceneCardProps {
   directorSuggestions: DirectorSuggestion[];
   resolvedHeroId: string;
   resolvedHeroName: string;
+  /** v4.11.2 -- grounds the floating Co-Pilot's "Ground in the Symbol"
+   * and "Simplify for Age" actions in the same real Blueprint fields
+   * the rest of the Story Architect already uses -- never invented. */
+  primaryConceptName: string;
+  targetAgeLabel: string;
   heroOptions: HeroOption[];
   locationOptions: LocationOption[];
   entitiesById: Map<string, CanonEntity>;
   expanded: boolean;
+  /** v4.11.2 -- when true, this SceneCard is rendered inside the
+   * Focus Writing layout (wider canvas, taller manuscript textarea).
+   * Purely a CSS hook -- no behavior changes. */
+  focusMode?: boolean;
   onToggleExpand: () => void;
   onUpdate: (patch: Partial<StoryArchitectSceneDraft>) => void;
   onMoveUp: () => void;
@@ -135,10 +148,21 @@ function StageStepper({
  * `StageStepper` above replaces the old Draft/Ready `Badge`; nothing
  * about Blueprint-stage editing changed -- it's reachable at every
  * stage via the same title-click-to-edit toggle this component
- * already had. */
+ * already had.
+ *
+ * v4.11.2 -- "Living Writing Experience". Two changes inside the
+ * manuscript view: a floating `WriteCoPilotMenu` (Write stage only --
+ * a single consolidated AI entry point instead of a row of buttons)
+ * and a "Read" trigger (Write/Review/Approved) that opens
+ * `SceneReadingMode`, a distraction-free single-scene overlay. The
+ * toolbar also declutters once a scene leaves Blueprint: Move/
+ * Duplicate/Delete fold into the existing "More" menu so only the
+ * stage stepper and Read/More stay visible on the manuscript surface
+ * -- the PRD's "only one primary action visible at any moment." */
 export default function SceneCard({
   scene,
   index,
+  totalScenes,
   previousSceneTitle,
   nextSceneTitle,
   completeness,
@@ -148,10 +172,13 @@ export default function SceneCard({
   directorSuggestions,
   resolvedHeroId,
   resolvedHeroName,
+  primaryConceptName,
+  targetAgeLabel,
   heroOptions,
   locationOptions,
   entitiesById,
   expanded,
+  focusMode = false,
   onToggleExpand,
   onUpdate,
   onMoveUp,
@@ -166,9 +193,11 @@ export default function SceneCard({
   canDelete,
 }: SceneCardProps) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [readingOpen, setReadingOpen] = useState(false);
 
   const beatLabel = BEAT_LABEL_BY_KEY[scene.narrative_beat] ?? scene.narrative_beat;
   const castIds = [resolvedHeroId, ...scene.characters].filter(Boolean);
+  const isBlueprintStage = stage === "blueprint";
 
   const reviewNotes = useMemo(
     () => computeSceneReviewNotes(scene.draft),
@@ -178,7 +207,9 @@ export default function SceneCard({
   return (
     <div
       id={`story-architect-scene-${index}`}
-      className={`scene-card scene-card-canvas ${expanded ? "scene-card-active" : ""}`}
+      className={`scene-card scene-card-canvas ${focusMode ? "scene-card-canvas-focus" : ""} ${
+        expanded ? "scene-card-active" : ""
+      }`}
     >
       <div className="scene-card-toolbar">
         <div className="scene-card-toolbar-lead">
@@ -186,23 +217,27 @@ export default function SceneCard({
           <StageStepper stage={stage} onChangeStage={onChangeStage} />
         </div>
         <div className="scene-card-toolbar-actions">
-          <Button variant="ghost" disabled={!canMoveUp} onClick={onMoveUp} title="Move up">
-            ↑
-          </Button>
-          <Button variant="ghost" disabled={!canMoveDown} onClick={onMoveDown} title="Move down">
-            ↓
-          </Button>
-          <Button variant="ghost" onClick={onDuplicate} title="Duplicate">
-            Duplicate
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={!canDelete}
-            onClick={onDelete}
-            title="Delete"
-          >
-            Delete
-          </Button>
+          {isBlueprintStage && (
+            <>
+              <Button variant="ghost" disabled={!canMoveUp} onClick={onMoveUp} title="Move up">
+                ↑
+              </Button>
+              <Button variant="ghost" disabled={!canMoveDown} onClick={onMoveDown} title="Move down">
+                ↓
+              </Button>
+              <Button variant="ghost" onClick={onDuplicate} title="Duplicate">
+                Duplicate
+              </Button>
+              <Button variant="ghost" disabled={!canDelete} onClick={onDelete} title="Delete">
+                Delete
+              </Button>
+            </>
+          )}
+          {!isBlueprintStage && (
+            <Button variant="ghost" onClick={() => setReadingOpen(true)} title="Reading Mode">
+              👁 Read
+            </Button>
+          )}
           <div
             className="scene-card-more"
             onBlur={(event) => {
@@ -221,6 +256,53 @@ export default function SceneCard({
             </Button>
             {moreOpen && (
               <div className="scene-card-more-menu" role="menu">
+                {!isBlueprintStage && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!canMoveUp}
+                      onClick={() => {
+                        onMoveUp();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      Move up ↑
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!canMoveDown}
+                      onClick={() => {
+                        onMoveDown();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      Move down ↓
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onDuplicate();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={!canDelete}
+                      onClick={() => {
+                        onDelete();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -486,9 +568,22 @@ export default function SceneCard({
                     placeholder="Write this scene's real prose here -- as long as it needs to be."
                     onChange={(event) => onUpdate({ draft: event.target.value })}
                   />
-                  <p className="scene-card-manuscript-wordcount">
-                    {wordCount(scene.draft)} words
-                  </p>
+                  <div className="scene-card-manuscript-footer-row">
+                    <p className="scene-card-manuscript-wordcount">
+                      {wordCount(scene.draft)} words
+                    </p>
+                    <WriteCoPilotMenu
+                      context={{
+                        heroName: resolvedHeroName,
+                        conceptName: primaryConceptName,
+                        sceneEmotion: scene.emotion ?? "",
+                        targetAgeLabel,
+                        manuscriptText: scene.draft,
+                      }}
+                      onApply={(nextText) => onUpdate({ draft: nextText })}
+                      onCheckLearning={() => onChangeStage("review")}
+                    />
+                  </div>
                   <div className="scene-card-stage-footer">
                     <Button variant="secondary" onClick={() => onChangeStage("blueprint")}>
                       ← Back to Blueprint
@@ -551,6 +646,15 @@ export default function SceneCard({
             </div>
           )}
         </>
+      )}
+
+      {readingOpen && (
+        <SceneReadingMode
+          scene={scene}
+          sceneNumber={index + 1}
+          totalScenes={totalScenes}
+          onClose={() => setReadingOpen(false)}
+        />
       )}
     </div>
   );

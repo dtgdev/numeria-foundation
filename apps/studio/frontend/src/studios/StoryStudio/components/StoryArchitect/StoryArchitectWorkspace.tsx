@@ -42,6 +42,7 @@ import SceneCard from "./components/SceneCard/SceneCard";
 import StoryArcRibbon from "./components/StoryArcRibbon/StoryArcRibbon";
 import StoryboardFilmstrip from "./components/StoryboardFilmstrip/StoryboardFilmstrip";
 import StoryPreview from "./components/StoryPreview/StoryPreview";
+import WriteHeroCompanion from "./components/WriteHeroCompanion/WriteHeroCompanion";
 
 import "./StoryArchitectWorkspace.css";
 
@@ -92,7 +93,19 @@ type Stage = "vision" | "blueprint" | "publishing";
  * -> Review -> Approve -> Publish flow happens without leaving this
  * workspace. `handleApprove()`/"Approve Blueprint & Create Story" are
  * still completely unchanged -- per-scene Approved status is a soft
- * writing-progress signal only, never a publish gate. */
+ * writing-progress signal only, never a publish gate.
+ *
+ * v4.11.2 -- "Living Writing Experience". Adds a second axis on top of
+ * per-scene stage: `layoutMode` ("storyboard" | "focus"). Blueprint
+ * stays the full Storyboard (Filmstrip/Ribbon/Journey/Grounded-In/
+ * Book-Blueprint/Progress/Co-Pilot-Notes, unchanged); Write/Review/
+ * Approved default to Focus, which hides all of that chrome and
+ * renders only a compact header (`WriteHeroCompanion` + "Back to
+ * Storyboard") plus a widened `SceneCard` so the manuscript textarea
+ * genuinely dominates the screen. `manualLayoutOverride` lets an
+ * author step out of that automatic mapping in either direction
+ * without changing the scene's real lifecycle stage, and resets
+ * whenever they pick a different scene or explicitly change stage. */
 export default function StoryArchitectWorkspace({
   entities,
   initialHeroId,
@@ -142,6 +155,19 @@ export default function StoryArchitectWorkspace({
   function setSceneStage(sceneIndex: number, next: SceneLifecycleStage) {
     setSceneStageOverrides((current) => ({ ...current, [sceneIndex]: next }));
   }
+
+  // v4.11.2 -- "Living Writing Experience". Blueprint stays the full
+  // Storyboard layout; Write/Review/Approved switch to a chrome-light
+  // Focus layout so the manuscript textarea can genuinely dominate the
+  // screen. `manualLayoutOverride` lets an author step out of that
+  // automatic mapping in either direction ("Back to Storyboard" while
+  // writing, or "Focus writing" while still on Blueprint) without
+  // changing the scene's actual lifecycle stage -- purely a view
+  // choice, reset whenever they pick a different scene or explicitly
+  // change stage so each scene always starts in its natural layout.
+  const [manualLayoutOverride, setManualLayoutOverride] = useState<
+    "storyboard" | "focus" | null
+  >(null);
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
   const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
@@ -213,9 +239,19 @@ export default function StoryArchitectWorkspace({
     [stageByIndex],
   );
 
+  const targetAgeLabel = `Ages ${targetAgeMin}-${targetAgeMax}`;
+
+  // v4.11.2 -- "Living Writing Experience". Blueprint -> full
+  // Storyboard; Write/Review/Approved -> Focus. `manualLayoutOverride`
+  // (set by the "Back to Storyboard" / "Focus writing" controls) wins
+  // when present.
+  const layoutMode: "storyboard" | "focus" =
+    manualLayoutOverride ?? (activeStage === "blueprint" ? "storyboard" : "focus");
+
   function handleSelectScene(index: number) {
     setActiveIndex(index);
     setCanvasEditing(false);
+    setManualLayoutOverride(null);
   }
 
   function handleAddScene() {
@@ -313,7 +349,13 @@ export default function StoryArchitectWorkspace({
   }
 
   return (
-    <div className="story-architect-workspace" role="dialog" aria-label="AI Story Architect">
+    <div
+      className={`story-architect-workspace ${
+        stage !== "vision" && layoutMode === "focus" ? "story-architect-workspace-focus" : ""
+      }`}
+      role="dialog"
+      aria-label="AI Story Architect"
+    >
       <div className="story-architect-header">
         <div>
           <div className="story-architect-eyebrow">AI STORY ARCHITECT</div>
@@ -364,147 +406,234 @@ export default function StoryArchitectWorkspace({
       )}
 
       {(stage === "blueprint" || stage === "publishing") && (
-        <div className="story-architect-blueprint">
-          <Card title="Grounded In" padding="small">
-            <div className="story-architect-grounding-row">
-              <Badge tone="brand">Hero: {resolvedHeroName}</Badge>
-              <Badge tone="learning">Concept: {primaryConceptName}</Badge>
-              <Badge tone="neutral">Audience: Ages {targetAgeMin}-{targetAgeMax} ({gradeBandName})</Badge>
-            </div>
-            {rationale && <p className="story-architect-rationale">{rationale}</p>}
-          </Card>
+        <div className={`story-architect-blueprint ${layoutMode === "focus" ? "story-architect-blueprint-focus" : ""}`}>
+          {layoutMode === "storyboard" && (
+            <>
+              <Card title="Grounded In" padding="small">
+                <div className="story-architect-grounding-row">
+                  <Badge tone="brand">Hero: {resolvedHeroName}</Badge>
+                  <Badge tone="learning">Concept: {primaryConceptName}</Badge>
+                  <Badge tone="neutral">Audience: Ages {targetAgeMin}-{targetAgeMax} ({gradeBandName})</Badge>
+                </div>
+                {rationale && <p className="story-architect-rationale">{rationale}</p>}
+              </Card>
 
-          <Card title="Book Blueprint" description="Every field remains editable.">
-            <FormField label="Title">
-              <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
-            </FormField>
-            <FormField label="Summary">
-              <TextArea value={summary} rows={2} onChange={(event) => setSummary(event.target.value)} />
-            </FormField>
-            <FormField label="Learning Goal">
-              <TextArea
-                value={learningGoal}
-                rows={2}
-                onChange={(event) => setLearningGoal(event.target.value)}
-              />
-            </FormField>
-            <div className="story-architect-age-row">
-              <FormField label="Age min">
-                <TextInput
-                  type="number"
-                  value={targetAgeMin}
-                  onChange={(event) => setTargetAgeMin(Number(event.target.value) || 0)}
-                />
-              </FormField>
-              <FormField label="Age max">
-                <TextInput
-                  type="number"
-                  value={targetAgeMax}
-                  onChange={(event) => setTargetAgeMax(Number(event.target.value) || 0)}
-                />
-              </FormField>
-            </div>
-          </Card>
+              <Card title="Book Blueprint" description="Every field remains editable.">
+                <FormField label="Title">
+                  <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
+                </FormField>
+                <FormField label="Summary">
+                  <TextArea value={summary} rows={2} onChange={(event) => setSummary(event.target.value)} />
+                </FormField>
+                <FormField label="Learning Goal">
+                  <TextArea
+                    value={learningGoal}
+                    rows={2}
+                    onChange={(event) => setLearningGoal(event.target.value)}
+                  />
+                </FormField>
+                <div className="story-architect-age-row">
+                  <FormField label="Age min">
+                    <TextInput
+                      type="number"
+                      value={targetAgeMin}
+                      onChange={(event) => setTargetAgeMin(Number(event.target.value) || 0)}
+                    />
+                  </FormField>
+                  <FormField label="Age max">
+                    <TextInput
+                      type="number"
+                      value={targetAgeMax}
+                      onChange={(event) => setTargetAgeMax(Number(event.target.value) || 0)}
+                    />
+                  </FormField>
+                </div>
+              </Card>
+            </>
+          )}
 
-          <Card
-            title="Storyboard"
-            description="A film production board, not a form -- scan the Filmstrip, tap a scene to bring it into the canvas below."
-            action={
-              <Button variant="ghost" onClick={() => setPreviewOpen(true)} disabled={scenes.length === 0}>
-                ▶ Play Storyboard
-              </Button>
-            }
-          >
-            <StoryboardFilmstrip
-              scenes={scenes}
-              activeIndex={displayIndex}
-              onSelect={handleSelectScene}
-              onAddScene={handleAddScene}
-              stageByIndex={stageByIndex}
-            />
-
-            {stageSummary.length > 0 && (
-              <p className="story-architect-stage-summary">
-                {stageSummary
-                  .map((entry) => `${entry.count} ${entry.label}`)
-                  .join(" · ")}
-              </p>
-            )}
-
-            <StoryArcRibbon scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
-
-            <EducationalJourney scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
-
-            {activeScene && displayIndex !== null && (
-              <div className="story-architect-canvas">
-                <SceneCard
-                  scene={activeScene}
-                  index={displayIndex}
-                  previousSceneTitle={displayIndex > 0 ? scenes[displayIndex - 1].title || null : null}
-                  nextSceneTitle={
-                    displayIndex < scenes.length - 1 ? scenes[displayIndex + 1].title || null : null
-                  }
-                  completeness={computeSceneCompleteness(activeScene)}
-                  stage={activeStage}
-                  onChangeStage={(next) => setSceneStage(displayIndex, next)}
-                  speakingRoleById={speakingRoleById}
-                  directorSuggestions={directorSuggestions}
-                  resolvedHeroId={resolvedHeroId}
-                  resolvedHeroName={resolvedHeroName}
-                  heroOptions={heroOptions}
-                  locationOptions={locationOptions}
-                  entitiesById={entitiesById}
-                  expanded={canvasEditing}
-                  onToggleExpand={() => setCanvasEditing((value) => !value)}
-                  onUpdate={(patch) => setScenes(updateScene(scenes, displayIndex, patch))}
-                  onMoveUp={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex - 1))}
-                  onMoveDown={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex + 1))}
-                  onDuplicate={() => {
-                    setScenes(duplicateScene(scenes, displayIndex));
-                    setActiveIndex(displayIndex + 1);
-                    setCanvasEditing(false);
-                  }}
-                  onDelete={() => {
-                    setScenes(removeScene(scenes, displayIndex));
-                    setCanvasEditing(false);
-                  }}
-                  onMerge={() => {
-                    setScenes(mergeScenes(scenes, displayIndex));
-                    setCanvasEditing(false);
-                  }}
-                  onSplit={() => {
-                    setScenes(splitScene(scenes, displayIndex));
-                    setCanvasEditing(false);
-                  }}
-                  canMoveUp={displayIndex > 0}
-                  canMoveDown={displayIndex < scenes.length - 1}
-                  canMerge={displayIndex < scenes.length - 1}
-                  canDelete={scenes.length > 1}
-                />
+          {layoutMode === "focus" && activeScene && displayIndex !== null ? (
+            <div className="story-architect-focus">
+              <div className="story-architect-focus-header">
+                <Button variant="ghost" onClick={() => setManualLayoutOverride("storyboard")}>
+                  ◱ Back to Storyboard
+                </Button>
+                <WriteHeroCompanion heroName={resolvedHeroName} emotion={activeScene.emotion ?? ""} />
+                <span className="story-architect-focus-position">
+                  Scene {displayIndex + 1} of {scenes.length}
+                </span>
               </div>
-            )}
-          </Card>
 
-          <Card padding="small">
-            <BlueprintProgress progress={blueprintProgress} healthChecks={healthChecks} />
-          </Card>
+              <SceneCard
+                scene={activeScene}
+                index={displayIndex}
+                totalScenes={scenes.length}
+                previousSceneTitle={displayIndex > 0 ? scenes[displayIndex - 1].title || null : null}
+                nextSceneTitle={
+                  displayIndex < scenes.length - 1 ? scenes[displayIndex + 1].title || null : null
+                }
+                completeness={computeSceneCompleteness(activeScene)}
+                stage={activeStage}
+                onChangeStage={(next) => {
+                  setManualLayoutOverride(null);
+                  setSceneStage(displayIndex, next);
+                }}
+                speakingRoleById={speakingRoleById}
+                directorSuggestions={directorSuggestions}
+                resolvedHeroId={resolvedHeroId}
+                resolvedHeroName={resolvedHeroName}
+                primaryConceptName={primaryConceptName}
+                targetAgeLabel={targetAgeLabel}
+                heroOptions={heroOptions}
+                locationOptions={locationOptions}
+                entitiesById={entitiesById}
+                expanded={canvasEditing}
+                focusMode
+                onToggleExpand={() => setCanvasEditing((value) => !value)}
+                onUpdate={(patch) => setScenes(updateScene(scenes, displayIndex, patch))}
+                onMoveUp={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex - 1))}
+                onMoveDown={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex + 1))}
+                onDuplicate={() => {
+                  setScenes(duplicateScene(scenes, displayIndex));
+                  setActiveIndex(displayIndex + 1);
+                  setCanvasEditing(false);
+                }}
+                onDelete={() => {
+                  setScenes(removeScene(scenes, displayIndex));
+                  setCanvasEditing(false);
+                }}
+                onMerge={() => {
+                  setScenes(mergeScenes(scenes, displayIndex));
+                  setCanvasEditing(false);
+                }}
+                onSplit={() => {
+                  setScenes(splitScene(scenes, displayIndex));
+                  setCanvasEditing(false);
+                }}
+                canMoveUp={displayIndex > 0}
+                canMoveDown={displayIndex < scenes.length - 1}
+                canMerge={displayIndex < scenes.length - 1}
+                canDelete={scenes.length > 1}
+              />
+            </div>
+          ) : (
+            <Card
+              title="Storyboard"
+              description="A film production board, not a form -- scan the Filmstrip, tap a scene to bring it into the canvas below."
+              action={
+                <Button variant="ghost" onClick={() => setPreviewOpen(true)} disabled={scenes.length === 0}>
+                  ▶ Play Storyboard
+                </Button>
+              }
+            >
+              <StoryboardFilmstrip
+                scenes={scenes}
+                activeIndex={displayIndex}
+                onSelect={handleSelectScene}
+                onAddScene={handleAddScene}
+                stageByIndex={stageByIndex}
+              />
 
-          {coPilotNotes.length > 0 && (
-            <Card title="Story Architect Co-Pilot" description="Notes on the overall narrative structure.">
-              <ul className="story-architect-copilot-notes">
-                {coPilotNotes.map((note) => (
-                  <li key={note.id}>
-                    <p className="story-architect-copilot-message">{note.message}</p>
-                    <p className="story-architect-copilot-reasoning">{note.reasoning}</p>
-                  </li>
-                ))}
-              </ul>
+              {stageSummary.length > 0 && (
+                <p className="story-architect-stage-summary">
+                  {stageSummary
+                    .map((entry) => `${entry.count} ${entry.label}`)
+                    .join(" · ")}
+                </p>
+              )}
+
+              <StoryArcRibbon scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
+
+              <EducationalJourney scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
+
+              {activeScene && displayIndex !== null && (
+                <div className="story-architect-canvas">
+                  {activeStage !== "blueprint" && (
+                    <div className="story-architect-canvas-focus-hint">
+                      <Button variant="ghost" onClick={() => setManualLayoutOverride("focus")}>
+                        Focus writing →
+                      </Button>
+                    </div>
+                  )}
+                  <SceneCard
+                    scene={activeScene}
+                    index={displayIndex}
+                    totalScenes={scenes.length}
+                    previousSceneTitle={displayIndex > 0 ? scenes[displayIndex - 1].title || null : null}
+                    nextSceneTitle={
+                      displayIndex < scenes.length - 1 ? scenes[displayIndex + 1].title || null : null
+                    }
+                    completeness={computeSceneCompleteness(activeScene)}
+                    stage={activeStage}
+                    onChangeStage={(next) => {
+                      setManualLayoutOverride(null);
+                      setSceneStage(displayIndex, next);
+                    }}
+                    speakingRoleById={speakingRoleById}
+                    directorSuggestions={directorSuggestions}
+                    resolvedHeroId={resolvedHeroId}
+                    resolvedHeroName={resolvedHeroName}
+                    primaryConceptName={primaryConceptName}
+                    targetAgeLabel={targetAgeLabel}
+                    heroOptions={heroOptions}
+                    locationOptions={locationOptions}
+                    entitiesById={entitiesById}
+                    expanded={canvasEditing}
+                    onToggleExpand={() => setCanvasEditing((value) => !value)}
+                    onUpdate={(patch) => setScenes(updateScene(scenes, displayIndex, patch))}
+                    onMoveUp={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex - 1))}
+                    onMoveDown={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex + 1))}
+                    onDuplicate={() => {
+                      setScenes(duplicateScene(scenes, displayIndex));
+                      setActiveIndex(displayIndex + 1);
+                      setCanvasEditing(false);
+                    }}
+                    onDelete={() => {
+                      setScenes(removeScene(scenes, displayIndex));
+                      setCanvasEditing(false);
+                    }}
+                    onMerge={() => {
+                      setScenes(mergeScenes(scenes, displayIndex));
+                      setCanvasEditing(false);
+                    }}
+                    onSplit={() => {
+                      setScenes(splitScene(scenes, displayIndex));
+                      setCanvasEditing(false);
+                    }}
+                    canMoveUp={displayIndex > 0}
+                    canMoveDown={displayIndex < scenes.length - 1}
+                    canMerge={displayIndex < scenes.length - 1}
+                    canDelete={scenes.length > 1}
+                  />
+                </div>
+              )}
             </Card>
+          )}
+
+          {layoutMode === "storyboard" && (
+            <>
+              <Card padding="small">
+                <BlueprintProgress progress={blueprintProgress} healthChecks={healthChecks} />
+              </Card>
+
+              {coPilotNotes.length > 0 && (
+                <Card title="Story Architect Co-Pilot" description="Notes on the overall narrative structure.">
+                  <ul className="story-architect-copilot-notes">
+                    {coPilotNotes.map((note) => (
+                      <li key={note.id}>
+                        <p className="story-architect-copilot-message">{note.message}</p>
+                        <p className="story-architect-copilot-reasoning">{note.reasoning}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </>
           )}
 
           {publishError && <div className="story-architect-error">{publishError}</div>}
 
-          {scenes.length > 0 && stageByIndex.size > 0 && (
+          {layoutMode === "storyboard" && scenes.length > 0 && stageByIndex.size > 0 && (
             Array.from(stageByIndex.values()).some((stage) => stage !== "approved")
           ) && (
             <p className="story-architect-approval-note">

@@ -1,0 +1,113 @@
+/**
+ * v4.11.2 -- "Living Writing Experience" (Reading Mode). Mirrors
+ * StoryPreview.css's overlay/fade-in/reduced-motion conventions,
+ * scoped to a single scene's prose instead of the whole storyboard.
+ */
+
+.scene-reading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--numeria-space-4);
+  background: rgba(0, 0, 0, 0.55);
+  animation: scene-reading-overlay-in var(--numeria-transition-normal) ease;
+}
+
+@keyframes scene-reading-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.scene-reading {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(720px, 100%);
+  border-radius: var(--numeria-radius-xl);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+  overflow: hidden;
+  animation: scene-reading-in var(--numeria-transition-normal) ease;
+}
+
+@keyframes scene-reading-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.scene-reading-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border-bottom: 1px solid var(--numeria-border);
+  background: var(--numeria-surface-soft);
+}
+
+.scene-reading-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.scene-reading-close {
+  all: unset;
+  cursor: pointer;
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-sm);
+  color: var(--numeria-text-muted);
+}
+
+.scene-reading-close:hover {
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+}
+
+.scene-reading-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-6, 32px) var(--numeria-space-5, 28px);
+  overflow-y: auto;
+}
+
+.scene-reading-title {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-lg, 18px);
+  font-weight: 700;
+}
+
+.scene-reading-paragraph {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--numeria-text-primary);
+}
+
+.scene-reading-empty {
+  margin: 0;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--numeria-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-reading-overlay,
+  .scene-reading {
+    animation: none !important;
+    transform: none !important;
+  }
+}

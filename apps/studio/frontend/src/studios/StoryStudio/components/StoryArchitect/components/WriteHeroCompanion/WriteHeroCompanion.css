@@ -1,0 +1,52 @@
+/**
+ * v4.11.2 -- "Living Writing Experience" (Living Hero Companion).
+ * Compact, non-blocking badge for the Focus Writing Mode header.
+ */
+
+.write-hero-companion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: 4px var(--numeria-space-3) 4px 4px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft);
+  border: 1px solid var(--numeria-border);
+}
+
+.write-hero-companion-avatar {
+  display: inline-flex;
+  animation: write-hero-companion-breathe 4s ease-in-out infinite;
+}
+
+@keyframes write-hero-companion-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.write-hero-companion-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.write-hero-companion-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.write-hero-companion-emotion {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .write-hero-companion-avatar {
+    animation: none !important;
+  }
+}
