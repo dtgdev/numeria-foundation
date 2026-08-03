@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { CanonEntity } from "../../../../../../api";
 import type { StoryArchitectSceneDraft } from "../../../../../../api/storyArchitect";
@@ -6,11 +6,16 @@ import { Badge, Button, FormField, TextArea, TextInput } from "../../../../../..
 import GeometricAvatar from "../../../../../../components/ui/GeometricAvatar/GeometricAvatar";
 import { getEntityAccent } from "../../../../../../theme/characterAccent";
 import { NARRATIVE_BEATS } from "../../../../storyProfile";
+import {
+  computeSceneReviewNotes,
+  SCENE_LIFECYCLE_STAGES,
+} from "../../../../storyArchitectProfile";
 import type {
   DirectorSuggestion,
   HeroOption,
   LocationOption,
   SceneCompleteness,
+  SceneLifecycleStage,
   SpeakingRole,
 } from "../../../../storyArchitectProfile";
 
@@ -22,6 +27,8 @@ interface SceneCardProps {
   previousSceneTitle: string | null;
   nextSceneTitle: string | null;
   completeness: SceneCompleteness;
+  stage: SceneLifecycleStage;
+  onChangeStage: (stage: SceneLifecycleStage) => void;
   speakingRoleById: Map<string, SpeakingRole>;
   directorSuggestions: DirectorSuggestion[];
   resolvedHeroId: string;
@@ -60,6 +67,45 @@ const ROLE_TONE: Record<SpeakingRole, "brand" | "learning" | "neutral"> = {
   cameo: "neutral",
 };
 
+function wordCount(text: string): number {
+  const trimmed = text.trim();
+  return trimmed.length === 0 ? 0 : trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+/** v4.11.0 -- "Architect as Primary Workspace". A small stepper of the
+ * four `SceneLifecycleStage`s -- clickable in either direction (never
+ * hard-gated; an author who wants to jump straight to Review or back
+ * to Blueprint always can), with the current stage highlighted. Sits
+ * where the old Draft/Ready `Badge` used to (that 2-state signal is
+ * now subsumed: Blueprint stage still uses `completeness` internally
+ * to decide whether "Start Writing" is ready to enable). */
+function StageStepper({
+  stage,
+  onChangeStage,
+}: {
+  stage: SceneLifecycleStage;
+  onChangeStage: (stage: SceneLifecycleStage) => void;
+}) {
+  return (
+    <div className="scene-card-stage-stepper" role="tablist" aria-label="Scene stage">
+      {SCENE_LIFECYCLE_STAGES.map((entry) => (
+        <button
+          key={entry.key}
+          type="button"
+          role="tab"
+          aria-selected={stage === entry.key}
+          className={`scene-card-stage-pill scene-card-stage-pill-${entry.key} ${
+            stage === entry.key ? "scene-card-stage-pill-active" : ""
+          }`}
+          onClick={() => onChangeStage(entry.key)}
+        >
+          {entry.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** v4.10.0 -- "Visual Story Blueprint". Replaces the old always-open
  * form block with a two-mode card: Overview (title, beat, one-line
  * purpose, emotion, hero avatars, location, an inert illustration
@@ -75,13 +121,29 @@ const ROLE_TONE: Record<SpeakingRole, "brand" | "learning" | "neutral"> = {
  * the existing "Continues from", a Draft/Ready status Badge
  * (`computeSceneCompleteness()`), and a non-intrusive AI Director
  * Suggestions list (`computeDirectorSuggestions()`, max 3) shown only
- * in Overview mode so it never sits on top of the edit form. */
+ * in Overview mode so it never sits on top of the edit form.
+ *
+ * v4.11.0 -- "Architect as Primary Workspace". The canvas now carries
+ * a real per-scene lifecycle: Blueprint (this component's original
+ * Overview/Edit pair, unchanged) -> Write (a large manuscript
+ * textarea bound to the new `scene.draft` field -- the "write right
+ * here" real estate the author asked for, replacing the illustration
+ * placeholder/Director's Notes for the duration of this stage only)
+ * -> Review (the same draft text plus `computeSceneReviewNotes()`
+ * coaching, reusing `copilotProfile.ts`'s existing Story Coach
+ * heuristics) -> Approved (a calm read-only confirmation). The
+ * `StageStepper` above replaces the old Draft/Ready `Badge`; nothing
+ * about Blueprint-stage editing changed -- it's reachable at every
+ * stage via the same title-click-to-edit toggle this component
+ * already had. */
 export default function SceneCard({
   scene,
   index,
   previousSceneTitle,
   nextSceneTitle,
   completeness,
+  stage,
+  onChangeStage,
   speakingRoleById,
   directorSuggestions,
   resolvedHeroId,
@@ -108,6 +170,11 @@ export default function SceneCard({
   const beatLabel = BEAT_LABEL_BY_KEY[scene.narrative_beat] ?? scene.narrative_beat;
   const castIds = [resolvedHeroId, ...scene.characters].filter(Boolean);
 
+  const reviewNotes = useMemo(
+    () => computeSceneReviewNotes(scene.draft),
+    [scene.draft],
+  );
+
   return (
     <div
       id={`story-architect-scene-${index}`}
@@ -116,9 +183,7 @@ export default function SceneCard({
       <div className="scene-card-toolbar">
         <div className="scene-card-toolbar-lead">
           <span className="scene-card-eyebrow">Scene {index + 1}</span>
-          <Badge tone={completeness === "ready" ? "success" : "neutral"}>
-            {completeness === "ready" ? "Ready" : "Draft"}
-          </Badge>
+          <StageStepper stage={stage} onChangeStage={onChangeStage} />
         </div>
         <div className="scene-card-toolbar-actions">
           <Button variant="ghost" disabled={!canMoveUp} onClick={onMoveUp} title="Move up">
@@ -183,93 +248,7 @@ export default function SceneCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        className="scene-card-overview"
-        onClick={onToggleExpand}
-        aria-expanded={expanded}
-      >
-        <h4 className="scene-card-title">{scene.title || "Untitled scene"}</h4>
-
-        <div className="scene-card-meta-row">
-          <span className="scene-card-beat">{beatLabel}</span>
-          {scene.emotion && <span className="scene-card-emotion">{scene.emotion}</span>}
-        </div>
-
-        {scene.narrative_purpose && (
-          <p className="scene-card-purpose">{scene.narrative_purpose}</p>
-        )}
-
-        <div className="scene-card-cast">
-          {castIds.map((id) => {
-            const entity = entitiesById.get(id);
-            const name = entity?.name ?? heroOptions.find((h) => h.id === id)?.name ?? "";
-            if (!name) return null;
-            const role = speakingRoleById.get(id);
-            return (
-              <span key={id} className="scene-card-cast-member">
-                <GeometricAvatar
-                  size={22}
-                  accent={entity ? getEntityAccent(entity) : undefined}
-                />
-                {name}
-                {role && (
-                  <Badge tone={ROLE_TONE[role]} className="scene-card-role-badge">
-                    {ROLE_LABEL[role]}
-                  </Badge>
-                )}
-              </span>
-            );
-          })}
-        </div>
-
-        {scene.location_name && (
-          <p className="scene-card-location">📍 {scene.location_name}</p>
-        )}
-
-        {(previousSceneTitle || nextSceneTitle) && (
-          <div className="scene-card-dependencies">
-            {previousSceneTitle && (
-              <p className="scene-card-dependency">
-                Continues from <strong>{previousSceneTitle}</strong>
-              </p>
-            )}
-            {nextSceneTitle && (
-              <p className="scene-card-dependency">
-                Leads to <strong>{nextSceneTitle}</strong>
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="scene-card-illustration">
-          <span className="scene-card-illustration-label">Scene Illustration</span>
-          <span className="scene-card-illustration-status">Not generated yet</span>
-          <span
-            className="scene-card-illustration-cta"
-            title="Available once this story is published to Artwork Studio"
-          >
-            Generate Concept Art
-          </span>
-        </div>
-
-        {directorSuggestions.length > 0 && (
-          <div className="scene-card-director-suggestions">
-            <span className="scene-card-director-suggestions-label">Director's Notes</span>
-            <ul>
-              {directorSuggestions.map((suggestion) => (
-                <li key={suggestion.id}>{suggestion.message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <span className="scene-card-toggle-hint">
-          {expanded ? "Tap to collapse" : "Tap to edit"}
-        </span>
-      </button>
-
-      {expanded && (
+      {expanded ? (
         <div className="scene-card-edit">
           <FormField label="Title">
             <TextInput
@@ -363,14 +342,215 @@ export default function SceneCard({
             </FormField>
           </div>
 
-          <FormField label="Summary">
+          <FormField label="Summary" description="A short synopsis -- not the manuscript. Write the scene's prose in the Write stage.">
             <TextArea
               value={scene.summary}
               rows={3}
               onChange={(event) => onUpdate({ summary: event.target.value })}
             />
           </FormField>
+
+          <Button variant="ghost" onClick={onToggleExpand}>
+            Done editing
+          </Button>
         </div>
+      ) : (
+        <>
+          {stage === "blueprint" && (
+            <div
+              className="scene-card-overview"
+              role="button"
+              tabIndex={0}
+              aria-expanded={expanded}
+              onClick={onToggleExpand}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onToggleExpand();
+                }
+              }}
+            >
+              <h4 className="scene-card-title">{scene.title || "Untitled scene"}</h4>
+
+              <div className="scene-card-meta-row">
+                <span className="scene-card-beat">{beatLabel}</span>
+                {scene.emotion && <span className="scene-card-emotion">{scene.emotion}</span>}
+              </div>
+
+              {scene.narrative_purpose && (
+                <p className="scene-card-purpose">{scene.narrative_purpose}</p>
+              )}
+
+              <div className="scene-card-cast">
+                {castIds.map((id) => {
+                  const entity = entitiesById.get(id);
+                  const name = entity?.name ?? heroOptions.find((h) => h.id === id)?.name ?? "";
+                  if (!name) return null;
+                  const role = speakingRoleById.get(id);
+                  return (
+                    <span key={id} className="scene-card-cast-member">
+                      <GeometricAvatar
+                        size={22}
+                        accent={entity ? getEntityAccent(entity) : undefined}
+                      />
+                      {name}
+                      {role && (
+                        <Badge tone={ROLE_TONE[role]} className="scene-card-role-badge">
+                          {ROLE_LABEL[role]}
+                        </Badge>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+
+              {scene.location_name && (
+                <p className="scene-card-location">📍 {scene.location_name}</p>
+              )}
+
+              {(previousSceneTitle || nextSceneTitle) && (
+                <div className="scene-card-dependencies">
+                  {previousSceneTitle && (
+                    <p className="scene-card-dependency">
+                      Continues from <strong>{previousSceneTitle}</strong>
+                    </p>
+                  )}
+                  {nextSceneTitle && (
+                    <p className="scene-card-dependency">
+                      Leads to <strong>{nextSceneTitle}</strong>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="scene-card-illustration">
+                <span className="scene-card-illustration-label">Scene Illustration</span>
+                <span className="scene-card-illustration-status">Not generated yet</span>
+                <span
+                  className="scene-card-illustration-cta"
+                  title="Available once this story is published to Artwork Studio"
+                >
+                  Generate Concept Art
+                </span>
+              </div>
+
+              {directorSuggestions.length > 0 && (
+                <div className="scene-card-director-suggestions">
+                  <span className="scene-card-director-suggestions-label">Director's Notes</span>
+                  <ul>
+                    {directorSuggestions.map((suggestion) => (
+                      <li key={suggestion.id}>{suggestion.message}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <span className="scene-card-toggle-hint">
+                {expanded ? "Tap to collapse" : "Tap to edit"}
+              </span>
+            </div>
+          )}
+
+          {stage === "blueprint" && (
+            <div className="scene-card-stage-footer">
+              <Button
+                onClick={() => onChangeStage("write")}
+                disabled={completeness !== "ready"}
+                title={
+                  completeness === "ready"
+                    ? undefined
+                    : "Fill in the Blueprint fields above (title, purposes, emotion, summary) before writing the scene."
+                }
+              >
+                Start Writing →
+              </Button>
+            </div>
+          )}
+
+          {(stage === "write" || stage === "review" || stage === "approved") && (
+            <div className="scene-card-manuscript">
+              <h4 className="scene-card-title scene-card-manuscript-title">
+                {scene.title || "Untitled scene"}
+              </h4>
+              <div className="scene-card-meta-row">
+                <span className="scene-card-beat">{beatLabel}</span>
+                {scene.emotion && <span className="scene-card-emotion">{scene.emotion}</span>}
+              </div>
+
+              {stage === "write" && (
+                <>
+                  <TextArea
+                    className="scene-card-manuscript-textarea"
+                    value={scene.draft}
+                    rows={14}
+                    placeholder="Write this scene's real prose here -- as long as it needs to be."
+                    onChange={(event) => onUpdate({ draft: event.target.value })}
+                  />
+                  <p className="scene-card-manuscript-wordcount">
+                    {wordCount(scene.draft)} words
+                  </p>
+                  <div className="scene-card-stage-footer">
+                    <Button variant="secondary" onClick={() => onChangeStage("blueprint")}>
+                      ← Back to Blueprint
+                    </Button>
+                    <Button
+                      onClick={() => onChangeStage("review")}
+                      disabled={scene.draft.trim().length === 0}
+                    >
+                      Ready for Review →
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {stage === "review" && (
+                <>
+                  <TextArea
+                    className="scene-card-manuscript-textarea"
+                    value={scene.draft}
+                    rows={10}
+                    onChange={(event) => onUpdate({ draft: event.target.value })}
+                  />
+                  <p className="scene-card-manuscript-wordcount">
+                    {wordCount(scene.draft)} words
+                  </p>
+
+                  {reviewNotes.length > 0 && (
+                    <div className="scene-card-director-suggestions">
+                      <span className="scene-card-director-suggestions-label">Review Notes</span>
+                      <ul>
+                        {reviewNotes.map((note) => (
+                          <li key={note.id}>{note.message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="scene-card-stage-footer">
+                    <Button variant="secondary" onClick={() => onChangeStage("write")}>
+                      ← Back to Write
+                    </Button>
+                    <Button onClick={() => onChangeStage("approved")}>Approve Scene ✓</Button>
+                  </div>
+                </>
+              )}
+
+              {stage === "approved" && (
+                <>
+                  <p className="scene-card-manuscript-approved-text">{scene.draft}</p>
+                  <div className="scene-card-approved-banner">
+                    <span aria-hidden="true">✓</span> Approved -- this scene's writing is locked in.
+                  </div>
+                  <div className="scene-card-stage-footer">
+                    <Button variant="secondary" onClick={() => onChangeStage("write")}>
+                      Revise
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

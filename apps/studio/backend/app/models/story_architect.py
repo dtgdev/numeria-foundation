@@ -49,6 +49,17 @@ class StoryArchitectSceneDraft(BaseModel):
     characters: list[str] = Field(default_factory=list)
     location_id: str | None = None
     location_name: str | None = None
+    # v4.11.0 -- "Architect as Primary Workspace". The real manuscript
+    # prose for this scene, written by the author in the Write stage --
+    # always empty on a freshly-generated scene, since the AI Story
+    # Architect's own tool schema (`_tool_schema()` below) deliberately
+    # has no field for it: "AI is a collaborative architect, never the
+    # author" (see this module's own docstring). Distinct from
+    # `summary`, which stays a short structural synopsis used by the
+    # Blueprint stage and Story Preview/Filmstrip -- `draft` is the
+    # long-form reading text, never AI-authored, never truncated to
+    # `summary`'s length.
+    draft: str = ""
 
 
 class StoryBlueprintDraftRequest(BaseModel):
@@ -107,6 +118,14 @@ class StoryBlueprintSceneInput(BaseModel):
     narrative_beat: str = Field(min_length=2, max_length=40)
     emotion: str | None = Field(default=None, max_length=60)
     summary: str = Field(min_length=10, max_length=2000)
+    # v4.11.0 -- the Write stage's manuscript field. 20,000 chars
+    # matches `LivingStoryCanvas`'s own `SCENE_SUMMARY_MAX_LENGTH`
+    # precedent for "this field holds real prose," not `summary`'s
+    # 2000-char synopsis cap. Empty is valid -- an author may publish
+    # a Blueprint before writing every scene's prose; nothing about
+    # publishing today required manuscript text and this doesn't
+    # change that.
+    draft: str = Field(default="", max_length=20000)
     participants: list[str] = Field(default_factory=list)
     concepts: list[str] = Field(default_factory=list)
     # v4.8.1 -- optional real Location reference (`{id}`, matching

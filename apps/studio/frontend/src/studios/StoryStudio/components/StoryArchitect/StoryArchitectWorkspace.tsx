@@ -20,8 +20,10 @@ import {
   computeBlueprintProgress,
   computeCoPilotNotes,
   computeDirectorSuggestions,
+  computeInitialSceneStage,
   computeSceneCompleteness,
   computeSpeakingRoles,
+  computeStoryboardStageSummary,
   duplicateScene,
   listHeroOptions,
   listLocationOptions,
@@ -32,6 +34,7 @@ import {
   splitScene,
   updateScene,
 } from "../../storyArchitectProfile";
+import type { SceneLifecycleStage } from "../../storyArchitectProfile";
 
 import BlueprintProgress from "./components/BlueprintProgress/BlueprintProgress";
 import EducationalJourney from "./components/EducationalJourney/EducationalJourney";
@@ -81,7 +84,15 @@ type Stage = "vision" | "blueprint" | "publishing";
  * since there is now only ever one Scene Card on screen at a time
  * (Focus Mode dimming is no longer needed and was removed). Every
  * mutation still flows through the same `storyArchitectProfile.ts`
- * helpers, and `handleGenerate()`/`handleApprove()` are untouched. */
+ * helpers, and `handleGenerate()`/`handleApprove()` are untouched.
+ *
+ * v4.11.0 -- "Architect as Primary Workspace". Adds `sceneStageOverrides`
+ * (per-scene Blueprint/Write/Review/Approved state, index-keyed like
+ * `activeIndex` already was) so the whole Vision -> Blueprint -> Write
+ * -> Review -> Approve -> Publish flow happens without leaving this
+ * workspace. `handleApprove()`/"Approve Blueprint & Create Story" are
+ * still completely unchanged -- per-scene Approved status is a soft
+ * writing-progress signal only, never a publish gate. */
 export default function StoryArchitectWorkspace({
   entities,
   initialHeroId,
@@ -112,6 +123,25 @@ export default function StoryArchitectWorkspace({
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [canvasEditing, setCanvasEditing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // v4.11.0 -- "Architect as Primary Workspace". Each scene's real
+  // current lifecycle stage (Blueprint -> Write -> Review ->
+  // Approved), keyed by index -- the same convention `activeIndex`
+  // already uses, so reorder/duplicate/merge/split carry the same
+  // accepted index-drift caveat those already have. A scene not yet
+  // present in this map falls back to `computeInitialSceneStage()`,
+  // computed from real field state rather than defaulting blindly.
+  const [sceneStageOverrides, setSceneStageOverrides] = useState<
+    Record<number, SceneLifecycleStage>
+  >({});
+
+  function getSceneStage(sceneIndex: number, sceneDraft: StoryArchitectSceneDraft) {
+    return sceneStageOverrides[sceneIndex] ?? computeInitialSceneStage(sceneDraft);
+  }
+
+  function setSceneStage(sceneIndex: number, next: SceneLifecycleStage) {
+    setSceneStageOverrides((current) => ({ ...current, [sceneIndex]: next }));
+  }
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
   const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
@@ -165,6 +195,22 @@ export default function StoryArchitectWorkspace({
   const directorSuggestions = useMemo(
     () => (activeScene ? computeDirectorSuggestions(activeScene) : []),
     [activeScene],
+  );
+
+  const stageByIndex = useMemo(() => {
+    const map = new Map<number, SceneLifecycleStage>();
+    scenes.forEach((scene, index) => {
+      map.set(index, getSceneStage(index, scene));
+    });
+    return map;
+  }, [scenes, sceneStageOverrides]);
+
+  const activeStage: SceneLifecycleStage =
+    displayIndex !== null && activeScene ? getSceneStage(displayIndex, activeScene) : "blueprint";
+
+  const stageSummary = useMemo(
+    () => computeStoryboardStageSummary(Array.from(stageByIndex.values())),
+    [stageByIndex],
   );
 
   function handleSelectScene(index: number) {
@@ -374,7 +420,16 @@ export default function StoryArchitectWorkspace({
               activeIndex={displayIndex}
               onSelect={handleSelectScene}
               onAddScene={handleAddScene}
+              stageByIndex={stageByIndex}
             />
+
+            {stageSummary.length > 0 && (
+              <p className="story-architect-stage-summary">
+                {stageSummary
+                  .map((entry) => `${entry.count} ${entry.label}`)
+                  .join(" · ")}
+              </p>
+            )}
 
             <StoryArcRibbon scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
 
@@ -390,6 +445,8 @@ export default function StoryArchitectWorkspace({
                     displayIndex < scenes.length - 1 ? scenes[displayIndex + 1].title || null : null
                   }
                   completeness={computeSceneCompleteness(activeScene)}
+                  stage={activeStage}
+                  onChangeStage={(next) => setSceneStage(displayIndex, next)}
                   speakingRoleById={speakingRoleById}
                   directorSuggestions={directorSuggestions}
                   resolvedHeroId={resolvedHeroId}
@@ -446,6 +503,16 @@ export default function StoryArchitectWorkspace({
           )}
 
           {publishError && <div className="story-architect-error">{publishError}</div>}
+
+          {scenes.length > 0 && stageByIndex.size > 0 && (
+            Array.from(stageByIndex.values()).some((stage) => stage !== "approved")
+          ) && (
+            <p className="story-architect-approval-note">
+              Not every scene is marked Approved yet -- that's just a personal writing
+              checkpoint, not a Canon requirement, so you can still publish whenever
+              you're ready.
+            </p>
+          )}
 
           <div className="story-architect-footer">
             <Button variant="secondary" onClick={() => setStage("vision")} disabled={publishing}>

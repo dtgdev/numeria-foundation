@@ -1,5 +1,6 @@
 import type { StoryArchitectSceneDraft } from "../../../../../../api/storyArchitect";
 import { computeSceneCompleteness } from "../../../../storyArchitectProfile";
+import type { SceneLifecycleStage } from "../../../../storyArchitectProfile";
 
 import "./StoryboardFilmstrip.css";
 
@@ -8,6 +9,12 @@ interface StoryboardFilmstripProps {
   activeIndex: number | null;
   onSelect: (index: number) => void;
   onAddScene: () => void;
+  /** v4.11.0 -- "Architect as Primary Workspace". Each scene's real
+   * current lifecycle stage (falls back to Blueprint for any index
+   * the caller hasn't recorded yet), rendered as the thumbnail's
+   * status dot in place of the old Draft/Ready completeness dot --
+   * the stage strictly extends that signal (Approved implies Ready). */
+  stageByIndex: Map<number, SceneLifecycleStage>;
 }
 
 /** v4.10.1 -- "Living Storyboard". Supersedes `StoryFlowRail` (v4.10.0)
@@ -23,11 +30,13 @@ export default function StoryboardFilmstrip({
   activeIndex,
   onSelect,
   onAddScene,
+  stageByIndex,
 }: StoryboardFilmstripProps) {
   return (
     <div className="storyboard-filmstrip" role="tablist" aria-label="Storyboard">
       {scenes.map((scene, index) => {
         const completeness = computeSceneCompleteness(scene);
+        const stage = stageByIndex.get(index) ?? "blueprint";
 
         return (
           <button
@@ -47,8 +56,8 @@ export default function StoryboardFilmstrip({
               <div className="scene-thumbnail-header">
                 <span className="scene-thumbnail-index">{index + 1}</span>
                 <span
-                  className={`scene-thumbnail-status scene-thumbnail-status-${completeness}`}
-                  title={completeness === "ready" ? "Ready" : "Draft"}
+                  className={`scene-thumbnail-status scene-thumbnail-status-${stage}`}
+                  title={`${stage.charAt(0).toUpperCase()}${stage.slice(1)} (fields ${completeness})`}
                 />
               </div>
               <p className="scene-thumbnail-title">{scene.title || "Untitled scene"}</p>

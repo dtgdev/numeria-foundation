@@ -14,6 +14,12 @@
  * rule is removed since only one `SceneCard` ever renders now (the
  * canvas), so there's nothing left to dim. What remains here is the
  * canvas wrapper's own generous whitespace.
+ *
+ * v4.11.0 -- "Architect as Primary Workspace". Adds
+ * `.story-architect-stage-summary` (the "2 Approved · 1 Review · ..."
+ * rollup above the ribbons) and `.story-architect-approval-note` (the
+ * soft, non-blocking reminder near Publish that not every scene is
+ * Approved yet).
  */
 
 .story-architect-workspace {
@@ -119,4 +125,21 @@
   display: flex;
   justify-content: space-between;
   gap: var(--numeria-space-3);
+}
+
+
+.story-architect-stage-summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.story-architect-approval-note {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+  font-size: 13px;
 }

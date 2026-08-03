@@ -34,6 +34,20 @@
  * `computeCoPilotNotes()` below), and `computeSceneDisplayDurationMs()`
  * (Story Preview autoplay timing derived from each scene's own real
  * word count, never a fabricated fixed dwell time).
+ *
+ * v4.11.0 -- "Architect as Primary Workspace" adds the per-scene
+ * writing lifecycle (`SceneLifecycleStage`: Blueprint -> Write ->
+ * Review -> Approved) so the whole Vision -> Blueprint -> Write ->
+ * Review -> Approve -> Publish flow happens without ever leaving the
+ * Story Architect. `computeInitialSceneStage()` derives a scene's
+ * starting stage from real field state (never fabricated -- an empty
+ * `draft` starts at Blueprint, a non-empty one starts at Write);
+ * every stage transition after that is an explicit author action
+ * recorded as local UI state, the same convention `activeIndex`/
+ * `expandedIndex` already established in v4.10.0/v4.10.1.
+ * `computeSceneReviewNotes()` reuses `copilotProfile.ts`'s existing
+ * Story Coach heuristics (reading level, coaching notes) against the
+ * scene's own `draft` text rather than inventing a second engine.
  */
 
 import type { CanonEntity } from "../../api";
@@ -41,6 +55,11 @@ import type {
   StoryArchitectSceneDraft,
   StoryBlueprintSceneInput,
 } from "../../api/storyArchitect";
+import {
+  computeReadingGradeLevel,
+  computeStoryCoachNotes,
+  gradeLevelLabel,
+} from "../../components/creator/LivingStoryCanvas/copilotProfile";
 import { GRADE_BANDS } from "./storyGalaxyProfile";
 import { NARRATIVE_BEATS } from "./storyProfile";
 
@@ -109,6 +128,7 @@ export function addScene(
     characters: [],
     location_id: null,
     location_name: null,
+    draft: "",
   };
 
   const next = [...scenes];
@@ -156,6 +176,7 @@ export function mergeScenes(
     characters: Array.from(new Set([...first.characters, ...second.characters])),
     location_id: first.location_id ?? second.location_id,
     location_name: first.location_name ?? second.location_name,
+    draft: [first.draft, second.draft].filter(Boolean).join("\n\n"),
   };
 
   const next = [...scenes];
@@ -678,6 +699,99 @@ export function computeSceneDisplayDurationMs(scene: StoryArchitectSceneDraft): 
 }
 
 // ---------------------------------------------------------------------
+// Scene Lifecycle (v4.11.0 -- "Architect as Primary Workspace"). Every
+// Scene Card now moves through a real, explicit progression --
+// Blueprint (structural planning) -> Write (manuscript prose) ->
+// Review (coaching notes on that prose) -> Approved (author has
+// locked it in) -- so the whole Vision -> Blueprint -> Write ->
+// Review -> Approve -> Publish flow happens inside one workspace.
+// Only the *starting* stage is computed (from real field state);
+// every stage change after that is an explicit author action, stored
+// as local UI state by the caller (`StoryArchitectWorkspace.tsx`) --
+// never silently regressed or advanced by a field edit.
+// ---------------------------------------------------------------------
+
+export type SceneLifecycleStage = "blueprint" | "write" | "review" | "approved";
+
+export const SCENE_LIFECYCLE_STAGES: {
+  key: SceneLifecycleStage;
+  label: string;
+}[] = [
+  { key: "blueprint", label: "Blueprint" },
+  { key: "write", label: "Write" },
+  { key: "review", label: "Review" },
+  { key: "approved", label: "Approved" },
+];
+
+/** A scene with any manuscript text already written starts at Write
+ * (never regressed back to Blueprint just because this is the first
+ * time the workspace has rendered it this session); everything else
+ * starts at Blueprint. "Approved" is never a computed default -- it
+ * only ever happens when the author explicitly clicks "Approve
+ * Scene," so re-opening a Blueprint never silently shows scenes as
+ * already approved. */
+export function computeInitialSceneStage(
+  scene: StoryArchitectSceneDraft,
+): SceneLifecycleStage {
+  return scene.draft.trim().length > 0 ? "write" : "blueprint";
+}
+
+/** Review-stage coaching notes -- reuses `copilotProfile.ts`'s
+ * existing Story Coach heuristics (reading level + the same rule-
+ * based prose checks `LivingStoryCanvas` already shows while writing
+ * a Chapter) against this scene's own `draft` text, rather than
+ * building a second heuristic engine. Read-only: nothing here
+ * applies a suggestion the way the manuscript editor's Co-Pilot does
+ * (no `wordSwap`/`rangeReplace` targets exist for a Scene Card), so
+ * the richer `MarginSuggestion` shape is intentionally not reused --
+ * only its underlying note text, mapped onto the same
+ * `DirectorSuggestion` shape the canvas already renders. */
+export function computeSceneReviewNotes(draftText: string): DirectorSuggestion[] {
+  if (!draftText.trim()) {
+    return [
+      {
+        id: "no-draft-yet",
+        message: "Nothing written yet -- head back to Write to draft this scene's prose.",
+      },
+    ];
+  }
+
+  const notes = computeStoryCoachNotes(draftText).map((note) => ({
+    id: note.id,
+    message: note.note,
+  }));
+
+  const grade = computeReadingGradeLevel(draftText);
+  notes.push({
+    id: "reading-level",
+    message: `Estimated reading level: ${gradeLevelLabel(grade)}.`,
+  });
+
+  return notes;
+}
+
+export interface StoryboardStageSummary {
+  stage: SceneLifecycleStage;
+  label: string;
+  count: number;
+}
+
+/** A one-line "2 Approved, 1 Review, 3 Write, 2 Blueprint"-style
+ * rollup over every scene's real current stage -- for the Storyboard
+ * header, so the whole story's writing progress reads in a glance
+ * without opening each Scene Card (the same "5-10 second" bar
+ * v4.10.1's Filmstrip/ribbons already hold themselves to). */
+export function computeStoryboardStageSummary(
+  stages: SceneLifecycleStage[],
+): StoryboardStageSummary[] {
+  return SCENE_LIFECYCLE_STAGES.map(({ key, label }) => ({
+    stage: key,
+    label,
+    count: stages.filter((stage) => stage === key).length,
+  })).filter((entry) => entry.count > 0);
+}
+
+// ---------------------------------------------------------------------
 // Publish-request assembly
 // ---------------------------------------------------------------------
 
@@ -693,6 +807,7 @@ export function buildPublishScenes(
     narrative_beat: scene.narrative_beat,
     emotion: scene.emotion,
     summary: scene.summary,
+    draft: scene.draft,
     // v4.8.1 -- Hero first (always a participant), plus whichever
     // secondary Characters the author assigned to this scene,
     // deduplicated.

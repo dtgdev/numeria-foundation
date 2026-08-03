@@ -663,6 +663,22 @@ class StoryArchitectService:
             if scene.location_id:
                 scene_data["location"] = {"id": scene.location_id}
 
+            # v4.11.0 -- "Architect as Primary Workspace". The Write
+            # stage's manuscript text, published verbatim onto the
+            # real Scene entity as an extra optional field (Scene's
+            # own Canon schema has no fixed allowlist -- `summary`/
+            # `characters`/`location` were all added the same way in
+            # earlier releases). Omitted entirely when empty rather
+            # than writing an empty string, matching every other
+            # optional field's convention above. This does NOT feed
+            # the Book compiler's rendered prose -- that still comes
+            # from a separately-authored `Narration` entity (see
+            # `numeria_forge.books.composer`), which stays out of
+            # scope for this release; see docs/architecture/
+            # STORY_ARCHITECT.md's v4.11.0 "Declined" section.
+            if scene.draft:
+                scene_data["draft"] = scene.draft
+
             batch.append((scene_id, "Scene", scene_data, scene_path))
 
             rel_id = f"NUM-REL-{relationship_id_number:06d}"

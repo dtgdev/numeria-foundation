@@ -13,6 +13,11 @@ export interface StoryArchitectSceneDraft {
   characters: string[];
   location_id: string | null;
   location_name: string | null;
+  /** v4.11.0 -- "Architect as Primary Workspace". The real manuscript
+   * prose, written by the author in the Write stage -- always "" on a
+   * freshly-generated scene (the AI never authors it). Distinct from
+   * `summary`, which stays a short structural synopsis. */
+  draft: string;
 }
 
 export interface StoryBlueprintDraftRequest {
@@ -42,6 +47,10 @@ export interface StoryBlueprintSceneInput {
   narrative_beat: string;
   emotion?: string | null;
   summary: string;
+  /** v4.11.0 -- the Write stage's manuscript text (up to 20,000
+   * chars server-side, matching `LivingStoryCanvas`'s own manuscript
+   * field cap -- see app/models/story_architect.py). */
+  draft?: string;
   participants: string[];
   concepts: string[];
   /** v4.8.1 -- optional real Location reference. */

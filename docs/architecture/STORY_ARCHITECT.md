@@ -658,3 +658,207 @@ Modified:
   `publishStoryBlueprint()`, and the "vision" stage are unchanged from
   v4.10.0, satisfying the acceptance criterion that Story Architect
   generation/validation/publishing/Canon grounding remain unchanged.
+
+## v4.11.0 -- Architect as Primary Workspace
+
+### Vision
+
+The user's own framing, verbatim: "The AI Story Architect should become
+the primary creative workspace. I shouldn't have to leave it to write
+the story... Vision -> AI Blueprint -> Storyboard -> Write Scene 1 ->
+Refine -> Approve -> Write Scene 2 -> Review Book -> Publish. Not:
+Architect -> Generate -> Leave Architect -> Open Another Screen -> Find
+Scene -> Write." Before this release, real manuscript prose could only
+be written in a separate screen (`LivingStoryCanvas`, reached by
+publishing a Blueprint first, then finding the right Scene in a second
+creator flow). This release adds a real per-scene lifecycle --
+**Blueprint -> Write -> Review -> Approved** -- directly onto the same
+Scene Card canvas the Storyboard already renders, so planning, writing,
+reviewing, and locking in a scene never require leaving this workspace.
+
+### Research finding that shaped the design
+
+Before writing any code, this release traced where a Book's actual
+reader-facing prose comes from. `numeria_forge.books.composer.compose_book()`
+reads `narration_text=(narration.get("text") or "").strip()` from a
+separate, real `Narration` Canon entity (`NUM-NARR` prefix, its own
+`approval_status`/`reading_level` fields, resolved via `resolve_book()`
+in `numeria_forge/books/resolver.py`) -- **not** from `Scene.summary`.
+Narration has existed since v0.70.0 ("Book Composition Pipeline") as a
+deliberately separate, hand-authored entity with its own lifecycle, and
+today it is authored directly as Canon YAML, with no Studio UI at all.
+
+This meant `Scene.summary` was never the manuscript in the first place
+-- in the Story Architect's own publish pipeline it's a short synopsis
+capped at 2000 characters (`StoryBlueprintSceneInput.summary`,
+`app/models/story_architect.py`), while `LivingStoryCanvas`'s *separate*
+Scene-creator pipeline (`api/scenes.ts`) already treats a same-named
+`summary` field as up to 20,000 characters of real manuscript text.
+Rather than overload one field with two conflicting meanings and a
+mismatched length cap, this release adds a **new** `draft` field,
+distinct from `summary`, as the Write stage's manuscript target.
+
+### Design decisions
+
+- **New `draft: string` field on `StoryArchitectSceneDraft`** (frontend
+  `api/storyArchitect.ts`, backend `StoryArchitectSceneDraft`) and on
+  the publish-time `StoryBlueprintSceneInput` (`draft: str = Field(default="",
+  max_length=20000)`, matching `LivingStoryCanvas`'s own manuscript-length
+  precedent, not the 2000-char `summary` synopsis cap). Always `""` on a
+  freshly AI-generated scene -- the AI tool schema (`_tool_schema()`)
+  deliberately has no field for it, preserving this module's own
+  founding rule: "AI is a collaborative architect, never the author."
+  `summary` is untouched and keeps its role as the short structural
+  synopsis Blueprint stage, Story Preview, and the Filmstrip already
+  read.
+- **`SceneLifecycleStage` = `"blueprint" | "write" | "review" | "approved"`**,
+  stored as `sceneStageOverrides: Record<number, SceneLifecycleStage>`
+  in `StoryArchitectWorkspace.tsx` -- index-keyed, the same convention
+  `activeIndex`/`expandedIndex` already established in v4.10.0/v4.10.1
+  (and the same accepted reorder-drift caveat those already carry).
+  Every scene's *starting* stage is computed, never fabricated:
+  `computeInitialSceneStage()` returns `"write"` if `draft` already has
+  content, `"blueprint"` otherwise -- so re-opening a Blueprint never
+  silently resets progress. Every stage change after that is an
+  explicit author action (clicking a stepper pill or a stage-footer
+  button); nothing regresses or advances a scene's stage on its own.
+  `"approved"` in particular is *never* computed -- it only happens
+  when the author explicitly clicks "Approve Scene."
+- **`StageStepper`** (inside `SceneCard.tsx`) replaces the old Draft/
+  Ready `Badge` in the toolbar -- four clickable pills, current stage
+  highlighted, always reachable in either direction (an author who
+  wants to jump straight to Review, or back to Blueprint, always can;
+  nothing is hard-gated except the primary "Start Writing" CTA, which
+  stays disabled until `computeSceneCompleteness()` says the Blueprint
+  fields are actually filled in).
+- **Real estate reclaimed for writing** (the PRD's own phrase, from the
+  user's original question: "manage the real estate"): Write/Review/
+  Approved stages render a new `.scene-card-manuscript` view instead of
+  the Blueprint Overview -- the illustration placeholder and Director's
+  Notes box (both Blueprint-stage-only concerns) are replaced by a
+  large manuscript `TextArea` (Write/Review) or the approved read-only
+  text (Approved). Structural Blueprint fields stay reachable at every
+  stage via the same title-click-to-edit toggle this component already
+  had -- nothing about Blueprint editing was removed, only decluttered
+  from the Write/Review/Approved views.
+- **`computeSceneReviewNotes()`** (new, `storyArchitectProfile.ts`)
+  reuses `copilotProfile.ts`'s existing Story Coach heuristics
+  (`computeStoryCoachNotes()`, `computeReadingGradeLevel()`,
+  `gradeLevelLabel()`) against the scene's own `draft` text, rather
+  than building a second heuristic engine for the Review stage. Only
+  the note text is reused, mapped onto the existing `DirectorSuggestion`
+  shape -- the richer `MarginSuggestion` type (with its `wordSwap`/
+  `rangeReplace` apply-suggestion machinery) is intentionally not
+  pulled in, since a Scene Card has no click-to-apply target the way
+  `LivingStoryCanvas`'s manuscript editor does.
+- **`computeStoryboardStageSummary()`** (new) gives the Storyboard
+  header a one-line "2 Approved · 1 Review · 3 Write · 2 Blueprint"
+  rollup so the whole story's writing progress reads in a glance,
+  matching v4.10.1's own "5-10 second" bar for the rest of the
+  Storyboard.
+- **Filmstrip thumbnail status dot** now reflects real stage (Blueprint/
+  Write/Review/Approved -> muted/blue/amber/green) instead of the old
+  Draft/Ready 2-state dot, which the stage strictly extends.
+- **Publish stays a soft, non-blocking signal.** "Approve Blueprint &
+  Create Story" is completely unchanged -- `handleApprove()`,
+  `validateStoryBlueprint()`, and `publishStoryBlueprint()` were not
+  touched. If any scene isn't yet marked Approved, a plain informational
+  line appears near the publish button ("Not every scene is marked
+  Approved yet -- that's just a personal writing checkpoint, not a
+  Canon requirement") -- never a hard block, matching this session's
+  consistent "soft signal over hard gate" convention for anything that
+  isn't a real Canon constraint.
+- **`draft` publishes as a plain extra field on the real Scene entity**
+  (`_plan_batch()` in `story_architect_service.py`: `if scene.draft:
+  scene_data["draft"] = scene.draft`, mirroring how `emotional_beat`/
+  `location` are already conditionally added). Canon's `EntitySchemaValidator`
+  only checks for required fields being present (`REQUIRED_FIELDS_BY_TYPE`);
+  it has no "extra fields forbidden" rule, so this is safe without any
+  Canon schema change, exactly as `characters`/`location_id` were added
+  in v4.8.1.
+
+### Implementation
+
+New/changed pure helpers in `storyArchitectProfile.ts`:
+`SceneLifecycleStage`, `SCENE_LIFECYCLE_STAGES`, `computeInitialSceneStage()`,
+`computeSceneReviewNotes()`, `StoryboardStageSummary`,
+`computeStoryboardStageSummary()`. `addScene()`/`mergeScenes()`/
+`buildPublishScenes()` updated to carry the new `draft` field (`splitScene()`/
+`duplicateScene()` already spread `...scene`, so no change was needed there).
+
+`SceneCard.tsx` gained: `StageStepper` (inline sub-component), a
+`stage`/`onChangeStage` prop pair, a `.scene-card-manuscript` view for
+Write/Review/Approved (manuscript `TextArea`, word count, stage-footer
+buttons), and a `computeSceneReviewNotes()`-backed Review Notes list.
+The Blueprint Overview `<button>` became a `<div role="button"
+tabIndex={0}>` so a real nested "Start Writing" `<button>` can sit
+beside it without invalid HTML nesting.
+
+`StoryArchitectWorkspace.tsx` gained `sceneStageOverrides` state,
+`getSceneStage()`/`setSceneStage()` accessors, `stageByIndex`/
+`activeStage`/`stageSummary` derived values (all `useMemo`), and wires
+them into `SceneCard`, `StoryboardFilmstrip`, the new stage-summary
+line, and the new soft approval note.
+
+Backend: `app/models/story_architect.py` gained `draft` on both
+`StoryArchitectSceneDraft` and `StoryBlueprintSceneInput`.
+`app/services/story_architect_service.py`'s `_plan_batch()` gained the
+conditional `scene_data["draft"]` write.
+
+### Files changed
+
+New: none (all changes extend existing files).
+
+Modified:
+- `apps/studio/backend/app/models/story_architect.py`
+- `apps/studio/backend/app/services/story_architect_service.py`
+- `apps/studio/frontend/src/api/storyArchitect.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/storyArchitectProfile.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/SceneCard/{SceneCard.tsx,SceneCard.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryboardFilmstrip/{StoryboardFilmstrip.tsx,StoryboardFilmstrip.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.css`
+
+### Declined, with reasons
+
+- **Wiring `Scene.draft` into the Book compiler's rendered prose
+  (`Narration.text`)** -- declined for this release. The compiler's
+  reader-facing text is, and remains, a separately-authored `Narration`
+  entity with its own approval workflow (v0.70.0). Auto-flowing
+  `draft` into `Narration.text` would require the Write stage to also
+  own Narration's `approval_status`/`reading_level` fields and decide
+  how post-approval draft edits reconcile with an already-approved
+  Narration -- a materially different design problem from "let the
+  author write without leaving the Architect," and a reasonable next
+  release rather than part of this one.
+- **A dedicated Narration authoring UI inside the Story Architect** --
+  declined for the same reason; today Narration has no Studio UI
+  anywhere in the codebase, and building one is out of scope for a
+  release about removing context-switching in the Architect specifically.
+- **Hard-gating "Approve Blueprint & Create Story" on all scenes being
+  Approved** -- declined; per-scene Approved is a real, explicit author
+  action, but it is a writing-progress signal the author invented by
+  clicking a button, not a Canon-level constraint, so blocking publish
+  on it would contradict this session's "never fabricate a hard gate
+  from a soft signal" convention. A plain informational note near
+  Publish was used instead.
+- **A `reviewed` intermediate stage between Review and Approved** --
+  declined; the PRD's stated flow was "Write Scene 1 -> Refine ->
+  Approve," which maps cleanly onto Write -> Review -> Approved. A
+  fifth stage would add complexity without a corresponding real signal
+  to compute or record.
+
+### Verification
+
+- `npx tsc -b --force` (frontend) -- clean, zero errors.
+- `python3 -c "import ast; ast.parse(...)"` against both modified
+  backend files -- clean.
+- Confirmed `EntitySchemaValidator`/`REQUIRED_FIELDS_BY_TYPE` has no
+  "extra fields forbidden" rule before relying on that to publish
+  `draft` without a Canon schema change.
+- Confirmed `_tool_schema()` (the AI generation tool schema) has no
+  `draft` property, so the AI cannot author manuscript prose -- only a
+  human can, preserving this module's founding "AI never writes the
+  scene" rule.
+- Confirmed `handleApprove()`, `validateStoryBlueprint()`, and
+  `publishStoryBlueprint()` are byte-for-byte unchanged from v4.10.1.

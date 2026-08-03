@@ -81,6 +81,24 @@
   background: var(--numeria-success, #2f9e44);
 }
 
+/* v4.11.0 -- "Architect as Primary Workspace". Supersedes the old
+ * Draft/Ready 2-state dot with the real 4-stage lifecycle -- Blueprint
+ * keeps the same muted default (nothing written yet), Write/Review
+ * get their own tone so the Filmstrip reads the story's writing
+ * progress in one scan, and Approved reuses the same success color
+ * "ready" already used, since Approved is a strict superset of it. */
+.scene-thumbnail-status-write {
+  background: var(--numeria-canon-blue);
+}
+
+.scene-thumbnail-status-review {
+  background: var(--numeria-warning, #d9970a);
+}
+
+.scene-thumbnail-status-approved {
+  background: var(--numeria-success, #2f9e44);
+}
+
 .scene-thumbnail-title {
   margin: 0;
   font-size: 13px;
