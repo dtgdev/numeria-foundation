@@ -6,6 +6,7 @@
  * `generateArtwork` straight from `api/artwork-authoring.ts` (v0.65.0/
  * v0.67.0) instead, so this Studio can never drift from what the
  * existing Authoring panel already calls for the same actions. */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -17,11 +18,7 @@ async function get<TResponse>(path: string): Promise<TResponse> {
   const payload = (await response.json()) as TResponse | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

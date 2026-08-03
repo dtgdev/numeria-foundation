@@ -1,4 +1,5 @@
 import type { CanonDiagnostic } from "./canon-diagnostic";
+import { extractErrorMessage } from "./httpError";
 
 export interface StoryArchitectSceneDraft {
   title: string;
@@ -92,11 +93,7 @@ async function postJson<TResponse extends object>(
   const payload = (await response.json()) as TResponse | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      "detail" in payload && payload.detail
-        ? payload.detail
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

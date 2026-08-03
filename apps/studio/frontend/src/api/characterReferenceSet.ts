@@ -5,6 +5,7 @@
  * record needs that a flat-fields Bible doesn't -- they power the
  * Studio's role/take pickers, never hand-duplicated client-side
  * vocabulary. */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -22,11 +23,7 @@ async function request<TResponse>(
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

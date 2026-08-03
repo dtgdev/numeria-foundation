@@ -3,6 +3,7 @@
  * convention field-for-field. Every type here matches a real
  * `app.models.character_dna` Pydantic model -- never invents a shape
  * the backend doesn't actually return. */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -24,11 +25,7 @@ async function request<TResponse>(
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

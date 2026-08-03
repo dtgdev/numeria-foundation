@@ -8,6 +8,7 @@
  * v0.67.0 adds the ArtworkTake generate/approve/reject/publish
  * client functions, mirroring `api/voice-authoring.ts`'s own take
  * functions field-for-field. */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -25,11 +26,7 @@ async function request<TResponse>(
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;
@@ -287,11 +284,7 @@ export async function attachAsset(
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as AttachAssetResponse;
@@ -335,11 +328,7 @@ export async function uploadArtworkTake(
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as UploadTakeResponse;

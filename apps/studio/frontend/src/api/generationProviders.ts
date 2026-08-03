@@ -3,6 +3,7 @@
  * known generation domain's resolved default provider, plus every
  * registered provider's capabilities. Mirrors `api/bookStudio.ts`'s
  * fetch-wrapper convention. */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -16,11 +17,7 @@ async function request<TResponse>(path: string): Promise<TResponse> {
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      payload && typeof payload === "object" && "detail" in payload && payload.detail
-        ? String(payload.detail)
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

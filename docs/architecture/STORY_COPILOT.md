@@ -300,3 +300,27 @@ the AI's output `summary` field is a distinct, correct constraint
 confirmed no other live Co-Pilot panel embeds unbounded manuscript
 text into `brief` (Title/Opening/Dialogue/StoryCoPilot's "Ask
 directly" all pass only short instructions).
+
+
+## v4.8.4 -- Fix: "[object Object]" on Validate Chapter (and every
+other Studio API error)
+
+**Bug report:** a live screenshot of "Validate Chapter" showed a red
+error box reading "Something went wrong / [object Object]", while the
+backend logs showed a clean `POST /api/creator/scenes/validate` 422 --
+the backend had a real, specific reason for the rejection; the
+frontend just couldn't display it.
+
+**Root cause and fix:** this bug wasn't Story Co-Pilot-specific -- it
+lived in `apps/studio/frontend/src/api/scenes.ts`'s fetch wrapper (one
+of 27 near-identical, independently duplicated wrappers across
+`api/*.ts`), which passed FastAPI's array-shaped validation `detail`
+straight into `new Error()`. Full root cause, the new shared
+`httpError.ts` fix, and the 25-file sweep that applies it everywhere
+this pattern existed are documented in
+`docs/architecture/API_CLIENT_ERROR_HANDLING.md`, since the fix spans
+every Studio's API client, not just this one.
+
+With this fixed, the real validation message "Validate Chapter" was
+hiding is now visible -- see that message for whatever follow-up fix
+Bug 3 itself still needs.

@@ -10,6 +10,7 @@
  * This client covers only what the server genuinely needs to do:
  * author/patch a direction, compile a Reel, resolve a preview, and
  * render an MP4. */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -27,17 +28,7 @@ async function request<TResponse>(
     | { detail?: string | { message?: string } };
 
   if (!response.ok) {
-    const detail =
-      payload && typeof payload === "object" && "detail" in payload
-        ? payload.detail
-        : undefined;
-    const message =
-      detail && typeof detail === "object" ? detail.message : detail;
-    throw new Error(
-      typeof message === "string"
-        ? message
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

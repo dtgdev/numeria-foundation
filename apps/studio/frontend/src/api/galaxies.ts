@@ -11,6 +11,7 @@
  * (unused by the Cosmos view today) so a future Galaxy governance
  * panel can reuse this same client without a second one.
  */
+import { extractErrorMessage } from "./httpError";
 
 const API_BASE_URL = "http://127.0.0.1:8001";
 
@@ -28,17 +29,7 @@ async function request<TResponse>(
     | { detail?: string | { message?: string } };
 
   if (!response.ok) {
-    const detail =
-      payload && typeof payload === "object" && "detail" in payload
-        ? payload.detail
-        : undefined;
-    const message =
-      detail && typeof detail === "object" ? detail.message : detail;
-    throw new Error(
-      typeof message === "string"
-        ? message
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;

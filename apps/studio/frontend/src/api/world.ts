@@ -1,3 +1,5 @@
+import { extractErrorMessage } from "./httpError";
+
 export interface RegionDraft {
   name: string;
   world_id: string;
@@ -44,11 +46,7 @@ async function postJson<TResponse extends object>(
     | { detail?: string };
 
   if (!response.ok) {
-    throw new Error(
-      "detail" in payload && payload.detail
-        ? payload.detail
-        : `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as TResponse;
