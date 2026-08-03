@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 
 import "./FieldCoPilot.css";
@@ -64,11 +64,33 @@ export default function FieldCoPilot({
   renderPanel,
 }: FieldCoPilotProps) {
   const [open, setOpen] = useState(false);
+  // v4.12.1 -- the panel defaults to growing leftward from the
+  // trigger (`right: 0`). When the trigger sits near the left edge
+  // of the screen (e.g. Book Summary's "Refine" button, which lives
+  // just left of the Studio's navigation rail), that pushes the
+  // panel off-screen underneath the nav rail instead of over the
+  // form it's meant to sit beside. After the panel first paints,
+  // measure it and flip to growing rightward if it would spill past
+  // the left edge of the viewport.
+  const [growRight, setGrowRight] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const panelId = `${fieldId}-copilot-panel`;
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setGrowRight(false);
+      return;
+    }
+    const panel = panelRef.current;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    if (rect.left < 8) {
+      setGrowRight(true);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (forceClose && open) {
@@ -137,7 +159,7 @@ export default function FieldCoPilot({
         <div
           ref={panelRef}
           id={panelId}
-          className="field-copilot-panel"
+          className={`field-copilot-panel ${growRight ? "field-copilot-panel-grow-right" : ""}`}
           role="dialog"
           aria-label={panelAriaLabel}
           onKeyDown={handleKeyDown}

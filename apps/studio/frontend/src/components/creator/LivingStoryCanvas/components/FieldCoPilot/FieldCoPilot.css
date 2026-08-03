@@ -75,6 +75,17 @@
   animation: field-copilot-panel-in 0.18s ease-out;
 }
 
+/* v4.12.1 -- flips the panel to grow rightward from the trigger
+   instead of leftward, for triggers that sit close enough to the
+   left edge of the viewport that the default `right: 0` anchor
+   would push the panel off-screen underneath the Studio's
+   navigation rail. Set by FieldCoPilot after measuring the panel's
+   first paint. */
+.field-copilot-panel-grow-right {
+  right: auto;
+  left: 0;
+}
+
 /* -- v4.1.1: visible close affordance -- */
 
 .field-copilot-panel-header {

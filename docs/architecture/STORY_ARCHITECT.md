@@ -1354,3 +1354,46 @@ Modified:
 - Confirmed no field or capability was removed -- expanding the ribbon
   restores the identical, fully editable Grounded In + Book Blueprint
   Cards.
+
+## v4.12.1 -- FieldCoPilot Off-Screen Panel Fix
+
+### Bug
+
+Reported via screenshot: opening the Book Summary "✨ Refine" panel
+rendered it partially hidden behind the Studio's left navigation
+rail, with the leftmost ~150px of the panel's text clipped/unreadable
+("d in:" instead of "Grounded in:", etc.).
+
+### Root cause
+
+`FieldCoPilot`'s panel is `position: absolute; right: 0`, so it
+always grows *leftward* from its trigger button. That's fine for
+triggers positioned well inside the content column, but the Book
+Summary "Refine" button sits close to the left edge of the Book
+Blueprint Card, right next to the Studio's nav rail. Growing a
+360px-wide panel leftward from that position pushed most of it off
+the left edge of the viewport, underneath the (opaque, higher
+stacking) nav rail.
+
+### Fix
+
+`FieldCoPilot` now measures its own panel via `useLayoutEffect` right
+after it opens. If the panel's `getBoundingClientRect().left` would
+be less than 8px (i.e. it's about to spill off-screen), it flips to
+a `field-copilot-panel-grow-right` class (`left: 0` instead of
+`right: 0`), growing the panel rightward from the trigger instead.
+This is a shared component used by every Co-Pilot panel (Title,
+Opening, Dialogue, Refine, Book Summary), so the fix benefits all of
+them automatically -- no per-caller changes needed.
+
+### Files changed
+
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.tsx`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.css`
+
+### Verification
+
+- `npx tsc -b --force` -- clean.
+- Confirmed the flip only fires when the panel would actually clip
+  (left < 8px), so triggers with plenty of room keep the existing
+  grow-left behavior unchanged.
