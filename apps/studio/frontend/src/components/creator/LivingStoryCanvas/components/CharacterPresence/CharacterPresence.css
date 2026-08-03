@@ -1,0 +1,71 @@
+/**
+ * v4.9.0 -- "Living Story Companion" (Character Presence). Sits
+ * directly beneath `StoryContinuityPanel` in the left sidebar --
+ * matches its quiet card treatment (`.story-continuity-panel`) rather
+ * than introducing a new visual language for the sidebar.
+ */
+
+.character-presence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.character-presence-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+}
+
+.character-presence-mood {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-secondary);
+}
+
+.character-presence-status {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.character-presence-status li {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.character-presence-unused {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.character-presence-unused-label {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.character-presence-unused ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.character-presence-unused li {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-discovery-purple);
+  background: var(--numeria-discovery-purple-soft);
+  padding: 2px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+}

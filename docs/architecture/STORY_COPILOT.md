@@ -371,3 +371,154 @@ clean (0 errors); confirmed via grep no compiler stage or
 canonical-model schema enforces a `Scene.summary` length limit;
 confirmed the two `getFieldErrors()` copies are the only two
 `validateScene`/`publishScene` call sites in the frontend.
+
+
+## v4.9.0 -- Living Story Companion
+
+**Vision.** The user's own framing, quoted directly: "the writing
+canvas is still essentially an empty document with a title and text
+area" even though "the platform knows far more than it is helping the
+author use" -- Hero, Symbol, Reader Age, Learning Goal, Learning
+Journey, Story Readiness, Related Concepts, Canon Continuity are all
+tracked, but none of it participated in the writing surface itself.
+The user's proposal, "v4.9.0 -- Living Story Companion," listed ten
+mockup features. This release scopes that down to a Core Release of
+four: a Scene Frame that replaces the blank "Chapter title / Story"
+pair with a computed Goal/Math/Emotion banner and a self-ticking Scene
+Purpose checklist, a Story Pulse strip (Story Energy heartbeat +
+Ambient Observations) directly under the manuscript, a Character
+Presence sidebar card showing what the hero is doing in the words
+already on the page, and a Living Canon Timeline showing Yesterday /
+Today / Tomorrow for the hero's arc through this book.
+
+**Design.** `livingCompanionProfile.ts` is the pure-computation core,
+in this session's established `*Profile.ts` shape -- every function
+is a deterministic read over data `LivingStoryCanvas.tsx` already has
+in scope (`StoryMathGrounding`, `computeEmotionScores()`'s
+`EmotionScores`, the hero's `HeroMathematicalSignature`/
+`PowerSummary`/`CharacterBond`s, and the globally-loaded `entities`
+list), never a new fetch and never an AI call. Two design decisions
+carried over this codebase's existing conventions rather than the
+PRD's own worked examples:
+
+- **Ambient Observations are not `MarginSuggestion`s.** The existing
+  `MarginNotes`/`MarginSuggestion` system (v4.0.0) is built entirely
+  around actionable suggestions with Apply/Edit First/Ignore. The
+  PRD's own language for this feature is explicit -- "Not warnings.
+  Gentle observations." -- so `AmbientObservation` is a separate,
+  read-only type with no apply path, rendered as plain italic bullets
+  in `StoryPulse.tsx`, never conflated with the suggestion queue.
+- **"Tomorrow" is always literally "Not yet written."** The PRD's own
+  mockup invents a specific future beat ("Meets Captain Chain Rule").
+  Every heuristic in this codebase is documented as "honest computed,
+  never fabricated" (Emotion Meter, Story Health, Character Guardian,
+  Hero Timeline, and so on) -- inventing a future story beat that
+  hasn't been written would break that guarantee for the first time,
+  so `computeCanonTimeline()` hard-codes `tomorrow: "Not yet written"`
+  regardless of input, a deliberate divergence from the PRD's example.
+
+The Scene Frame's Goal/Math/Emotion fields are computed live rather
+than sourced from new `SceneDraft` fields: inspecting a real published
+Scene entity (`knowledge/scenes/NUM-SCN-000009.../entity.yaml`)
+confirmed the in-progress authoring model has no Goal/Math/Emotion
+concept to read -- so `computeSceneFrame()` derives Goal from the
+grounded concept name, Math from the grounded domain/symbol, and
+Emotion from the same `dominantEmotion()` the Emotion Meter already
+uses, keeping a single source of truth for "what emotion is this
+chapter" instead of a second, possibly-disagreeing meter. The Living
+Canon Timeline's "Yesterday" reads the same already-loaded `entities`
+array `LivingStoryCanvas.tsx`'s own `countScenesInBook()`/
+`getPriorSceneSummary()` helpers already scan (`entity.data.participants`
+as a plain string array, `entity.data.book.id`, `entity.data.narrative_beat`)
+rather than the formal `FEATURES_CHARACTER` relationship graph, which
+isn't fetched at this mount point.
+
+**Implementation.**
+
+- `livingCompanionProfile.ts` -- `computeSceneFrame()`,
+  `computeScenePurposeChecklist()`, `computeAmbientObservations()`,
+  `computeStoryEnergy()`, `computeCharacterPresence()`,
+  `computeCanonTimeline()`.
+- `components/SceneFrame/` -- replaces the blank title/story pair's
+  visual context with a Goal/Math/Emotion chip row and a Scene Purpose
+  pill list (✓/○, ticking itself off the manuscript's own text --
+  never an author-managed to-do list). Rendered directly above the
+  manuscript row.
+- `components/StoryPulse/` -- the Story Energy heartbeat bar (an
+  honestly-labeled composite of emotion intensity, dialogue presence,
+  and sentence-length variety) plus up to three Ambient Observations.
+  Rendered directly under the manuscript's undo button -- the one
+  panel meant to be glanced at mid-sentence, not buried at the bottom
+  of the page with the other Co-Pilot cards.
+- `components/CharacterPresence/` -- the hero's dominant emotion (the
+  same `EMOTION_META` glyphs as the Scene Frame, one shared vocabulary),
+  real "Holding the [artifact]" / "Thinking about [domain]" status
+  lines when the manuscript's own text mentions them, and a "Not yet
+  used" list (Signature Quote / Mathematical Power / Companion /
+  artifact) when it doesn't. Renders nothing without a resolved hero.
+- `components/CanonTimeline/` -- Yesterday (the hero's last recorded
+  scene in this book, resolved from real entity data), Today (this
+  chapter's own computed Goal), Tomorrow (always "Not yet written").
+  Both new sidebar cards sit directly after `StoryContinuityPanel`,
+  matching its quiet `dl`/`dt`/`dd` read-only-summary treatment.
+
+**Declined, with reasons:**
+
+- **Reader Reaction Simulation** (simulated reactions from a 6-, 8-,
+  10-year-old, a teacher, and a parent). This would require either a
+  new AI call per age band on every keystroke pause (expensive, and a
+  guess dressed up as four/five distinct opinions) or a hand-authored
+  simulation of how different readers react, which this codebase has
+  no data to ground honestly. Every existing "meter" in this app is a
+  real computation over real text (Emotion Meter, Reading Difficulty);
+  simulating what a specific 8-year-old would think crosses from
+  "honest computed" into "fabricated," which this session's own
+  convention rules out.
+- **Mathematical Discovery Meter** (a staged concept-mastery unlock
+  journey -- "Sees the Problem," "Discovers the Pattern," and so on,
+  each a checkbox that lights up). This needs a concept-mastery model
+  this codebase doesn't have: there's no per-concept pedagogical stage
+  taxonomy anywhere in Canon or the compiler to check a scene against,
+  and inventing one for a single UI meter would be exactly the kind of
+  fabricated progress indicator the "honest computed" convention
+  exists to prevent.
+- **Cinematic Scene Board** (a full storyboard strip above the
+  manuscript, one frame per beat, drag-to-reorder). This is a
+  substantial new authoring surface in its own right -- frame
+  composition, ordering, and persistence -- closer in scope to the
+  existing Animation Studio's storyboard than a Story Forge writing-
+  page addition. Out of scope for a companion release focused on
+  making existing knowledge participate in the *prose* writing
+  surface.
+- **Upgraded AI Director** (replacing "Analyze Story" with a
+  directorial dialogue box carrying Apply/Show Alternative/Explain
+  actions per suggestion). `StoryCoPilot.tsx`'s five rewrite
+  directions and `MarginNotes`' Apply/Edit First/Ignore actions
+  already cover this shape of interaction end to end; renaming and
+  re-skinning that existing, working system wasn't judged worth the
+  churn for this release. A future release could revisit the
+  directorial framing as a presentation-layer pass over the same
+  suggestion data, without new plumbing.
+
+**Files changed:**
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/livingCompanionProfile.ts` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/SceneFrame/SceneFrame.tsx` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/SceneFrame/SceneFrame.css` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/StoryPulse/StoryPulse.tsx` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/StoryPulse/StoryPulse.css` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/CharacterPresence/CharacterPresence.tsx` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/CharacterPresence/CharacterPresence.css` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/CanonTimeline/CanonTimeline.tsx` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/CanonTimeline/CanonTimeline.css` (new)
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx`
+
+**Verification:** `npx tsc -b --force` clean (0 errors) after fixing
+two real type errors surfaced by the new code (a `string | boolean`
+narrowing gap in `computeScenePurposeChecklist()`'s subject-match
+check, and an unused `heroName` destructure in
+`computeCharacterPresence()`); confirmed by reading a real published
+Scene entity that no authoring-model schema change was needed for the
+Scene Frame's Goal/Math/Emotion fields; confirmed the four new sidebar/
+manuscript components render nothing (return `null` or an empty
+fragment) when their inputs are empty, matching every other Co-Pilot
+component's empty-state discipline in this file.

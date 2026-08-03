@@ -24,6 +24,7 @@ import type {
 } from "../../../studios/CharacterStudio/characterProfile";
 import type { CharacterVoiceProfile } from "../../../studios/CharacterStudio/characterProfile";
 import {
+  computePowerSummary,
   getCharacterBonds,
   getHeroStories,
   readHeroMathematicalSignature,
@@ -55,6 +56,14 @@ import {
   computeStoryCoachNotes,
   computeStoryHealth,
 } from "./copilotProfile";
+import {
+  computeAmbientObservations,
+  computeCanonTimeline,
+  computeCharacterPresence,
+  computeScenePurposeChecklist,
+  computeSceneFrame,
+  computeStoryEnergy,
+} from "./livingCompanionProfile";
 
 import HeroStoryInvitation from "./components/HeroStoryInvitation/HeroStoryInvitation";
 import LivingBookOpening from "./components/LivingBookOpening/LivingBookOpening";
@@ -74,6 +83,11 @@ import DialogueCoPilotPanel from "./components/DialogueCoPilotPanel/DialogueCoPi
 import type { RefineContext } from "./refineCoPilot";
 import RefineCoPilotPanel from "./components/RefineCoPilotPanel/RefineCoPilotPanel";
 import VoiceCoPilotPanel from "./components/VoiceCoPilotPanel/VoiceCoPilotPanel";
+
+import SceneFrame from "./components/SceneFrame/SceneFrame";
+import StoryPulse from "./components/StoryPulse/StoryPulse";
+import CharacterPresence from "./components/CharacterPresence/CharacterPresence";
+import CanonTimeline from "./components/CanonTimeline/CanonTimeline";
 
 import "./LivingStoryCanvas.css";
 
@@ -607,6 +621,93 @@ export default function LivingStoryCanvas({
   const emotionScores = useMemo(
     () => computeEmotionScores(draft.summary),
     [draft.summary],
+  );
+
+  // v4.9.0 -- "Living Story Companion" (Scene Frame + Story Pulse +
+  // Character Presence + Living Canon Timeline). All four read from
+  // data this Canvas already resolves above (`grounding`,
+  // `emotionScores`, `heroArtifact`, `signatureQuote`, `entities`) --
+  // nothing here fetches anything new. See `livingCompanionProfile.ts`
+  // for the honest-computation rules each one follows.
+  const primaryConceptName = grounding.conceptNames[0] ?? "";
+
+  const sceneFrame = useMemo(
+    () =>
+      computeSceneFrame({
+        chapterLabel,
+        conceptName: primaryConceptName,
+        symbol: grounding.symbol,
+        domain: grounding.domain,
+        emotionScores,
+      }),
+    [chapterLabel, primaryConceptName, grounding.symbol, grounding.domain, emotionScores],
+  );
+
+  const scenePurposeGoals = useMemo(
+    () =>
+      computeScenePurposeChecklist({
+        summary: draft.summary,
+        heroName,
+        conceptName: primaryConceptName,
+        symbol: grounding.symbol,
+        domain: grounding.domain,
+      }),
+    [draft.summary, heroName, primaryConceptName, grounding.symbol, grounding.domain],
+  );
+
+  const ambientObservations = useMemo(
+    () =>
+      computeAmbientObservations({
+        summary: draft.summary,
+        heroName,
+        heroArtifact,
+        conceptName: primaryConceptName,
+      }),
+    [draft.summary, heroName, heroArtifact, primaryConceptName],
+  );
+
+  const storyEnergy = useMemo(
+    () => computeStoryEnergy(draft.summary, emotionScores),
+    [draft.summary, emotionScores],
+  );
+
+  const powerHeadline = character ? computePowerSummary(character).headline : "";
+  const companionName = relationshipNames[0] ?? "";
+
+  const characterPresence = useMemo(
+    () =>
+      computeCharacterPresence({
+        summary: draft.summary,
+        heroName,
+        emotionScores,
+        heroArtifact,
+        domain: grounding.domain,
+        signatureQuote,
+        powerHeadline,
+        companionName,
+      }),
+    [
+      draft.summary,
+      heroName,
+      emotionScores,
+      heroArtifact,
+      grounding.domain,
+      signatureQuote,
+      powerHeadline,
+      companionName,
+    ],
+  );
+
+  const canonTimeline = useMemo(
+    () =>
+      computeCanonTimeline({
+        bookId: targetBook?.id ?? null,
+        characterId: character?.id ?? "",
+        entities,
+        chapterLabel,
+        todayGoalLabel: sceneFrame.goalLabel,
+      }),
+    [targetBook, character, entities, chapterLabel, sceneFrame.goalLabel],
   );
 
   const readingGrade = useMemo(
@@ -1296,6 +1397,15 @@ export default function LivingStoryCanvas({
             locationName={bookLocations[0]?.name ?? ""}
             lessonName=""
           />
+
+          {/* v4.9.0 -- "Living Story Companion". Two more read-only
+              sidebar cards in the same family as `StoryContinuityPanel`
+              above -- "what is the hero doing right now" and "where
+              does this chapter sit in the story", both computed live
+              from the manuscript and Canon rather than authored. */}
+          <CharacterPresence heroName={heroName} presence={characterPresence} />
+
+          <CanonTimeline timeline={canonTimeline} />
         </section>
 
         <section className="living-story-canvas-page living-story-canvas-page-right">
@@ -1372,6 +1482,13 @@ export default function LivingStoryCanvas({
               </button>
             )}
           </div>
+
+          {/* v4.9.0 -- "Living Story Companion" (Scene Frame). Replaces
+              the blank "Chapter title / Story" pair the PRD calls out
+              directly with a real, computed banner: which chapter this
+              is, what it's really about, and a self-ticking Scene
+              Purpose checklist. */}
+          <SceneFrame frame={sceneFrame} goals={scenePurposeGoals} />
 
           <div
             className={`living-story-canvas-manuscript-row ${
@@ -1541,6 +1658,12 @@ export default function LivingStoryCanvas({
                 ↶ Undo last change
               </button>
             )}
+
+            {/* v4.9.0 -- "Living Story Companion" (Story Energy +
+                Ambient Observations). Meant to be glanced at while
+                writing, directly under the manuscript -- not buried
+                further down the page with the other Co-Pilot cards. */}
+            <StoryPulse energy={storyEnergy} observations={ambientObservations} />
           </div>
 
           <div className="living-story-canvas-illustration-placeholder">

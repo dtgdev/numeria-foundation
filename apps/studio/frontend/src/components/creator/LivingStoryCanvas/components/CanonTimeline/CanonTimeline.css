@@ -1,0 +1,56 @@
+/**
+ * v4.9.0 -- "Living Story Companion" (Living Canon Timeline). Reuses
+ * `story-continuity-panel`'s `dl`/`dt`/`dd` treatment -- this is the
+ * 3rd sidebar card in the same read-only-summary family.
+ */
+
+.canon-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.canon-timeline-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-primary);
+}
+
+.canon-timeline-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.canon-timeline-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.canon-timeline-row dt {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.canon-timeline-row dd {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.canon-timeline-row-today dd {
+  font-weight: var(--numeria-font-weight-medium);
+  color: var(--numeria-canon-blue);
+}
+
+.canon-timeline-empty {
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}

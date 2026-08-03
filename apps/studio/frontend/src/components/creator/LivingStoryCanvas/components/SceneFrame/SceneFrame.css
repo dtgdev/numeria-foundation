@@ -1,0 +1,87 @@
+/**
+ * v4.9.0 -- "Living Story Companion" (Scene Frame). A warm, quiet
+ * banner that replaces a blank "Chapter title / Story" pair --
+ * mirrors `emotion-meter`'s soft-card treatment rather than
+ * introducing a new visual language.
+ */
+
+.scene-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-discovery-purple-soft);
+  border: 1px solid var(--numeria-border);
+  margin-bottom: var(--numeria-space-3);
+}
+
+.scene-frame-header {
+  display: flex;
+  align-items: center;
+}
+
+.scene-frame-scene-label {
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--numeria-discovery-purple);
+}
+
+.scene-frame-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--numeria-space-2);
+}
+
+.scene-frame-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  border: 1px solid var(--numeria-border);
+}
+
+.scene-frame-chip-label {
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scene-frame-chip-value {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-frame-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene-frame-goal {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  border: 1px solid var(--numeria-border);
+}
+
+.scene-frame-goal-achieved {
+  color: var(--numeria-success-text);
+  background: var(--numeria-success-bg);
+  border-color: var(--numeria-success-border);
+}

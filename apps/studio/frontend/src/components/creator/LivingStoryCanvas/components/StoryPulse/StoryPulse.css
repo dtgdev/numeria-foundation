@@ -1,0 +1,72 @@
+/**
+ * v4.9.0 -- "Living Story Companion" (Story Energy + Ambient
+ * Observations). A quiet, low-contrast strip -- this is meant to be
+ * glanced at while writing, not to compete with the manuscript.
+ */
+
+.story-pulse {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  margin-top: var(--numeria-space-2);
+}
+
+.story-pulse-energy {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.story-pulse-energy-label {
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-muted);
+  white-space: nowrap;
+}
+
+.story-pulse-energy-track {
+  height: 6px;
+  border-radius: var(--numeria-radius-pill);
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.story-pulse-energy-fill {
+  height: 100%;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-danger);
+  transition: width 0.6s ease;
+}
+
+.story-pulse-energy-value {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-secondary);
+  white-space: nowrap;
+}
+
+.story-pulse-observations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-pulse-observation {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  font-style: italic;
+  padding-left: var(--numeria-space-3);
+  position: relative;
+}
+
+.story-pulse-observation::before {
+  content: "\2022";
+  position: absolute;
+  left: 4px;
+}
