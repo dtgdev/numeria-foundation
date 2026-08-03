@@ -180,10 +180,25 @@ class SceneDraft(BaseModel):
     `docs/architecture/FORGE_COMPILER.md`'s note on
     `GenerateMissingAssetsStage`) -- Scene is the real narrative unit
     this drives, matching how `forge compile` and `StoryStudio.tsx`
-    already treat Scene as the working type."""
+    already treat Scene as the working type.
+
+    v4.8.5 -- summary's max_length raised 2000 -> 20000. A live bug
+    report showed "Validate Chapter" 422ing on a real, dialogue-rich,
+    Voice-Refine-assisted manuscript with no client-side warning at
+    all (LivingStoryCanvas.tsx's own `getFieldErrors()` only checked a
+    *minimum* length). 2000 chars was sized for the short scene
+    summaries already published in `knowledge/scenes/` (the longest on
+    record is well under 800 chars), not for an in-progress Story
+    Co-Pilot draft -- a full two-page manuscript with dialogue can
+    exceed it easily. Confirmed via grep this cap is a Studio-only
+    authoring guardrail: no compiler stage or canonical-model schema
+    enforces any length limit on Scene.summary once published, so
+    raising it here has no blast radius beyond this one form. Mirrors
+    the identical fix already applied to `AiDraftRequest.brief` in
+    v4.8.3 for the same underlying reason."""
 
     name: str = Field(min_length=2, max_length=150)
-    summary: str = Field(min_length=10, max_length=2000)
+    summary: str = Field(min_length=10, max_length=20000)
     book: str | None = Field(default=None, max_length=100)
     participants: list[str] = Field(default_factory=list)
     concepts: list[str] = Field(default_factory=list)

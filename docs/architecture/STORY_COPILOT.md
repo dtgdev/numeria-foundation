@@ -324,3 +324,50 @@ every Studio's API client, not just this one.
 With this fixed, the real validation message "Validate Chapter" was
 hiding is now visible -- see that message for whatever follow-up fix
 Bug 3 itself still needs.
+
+
+## v4.8.5 -- Fix: real root cause of "Validate Chapter" 422 (SceneDraft.summary too small)
+
+**Bug report:** the same "Validate Chapter" flow from v4.8.4 -- a
+story with a full Emotion Meter and Story Health panel, "Educational
+Flow: Good" -- 422'd on `POST /api/creator/scenes/validate`. v4.8.4
+fixed the display bug that hid *why*; this release fixes the *why*
+itself.
+
+**Root cause.** `SceneDraft.summary` (`app/models/creator.py`) was
+`Field(min_length=10, max_length=2000)` -- sized for the scene
+summaries already published in `knowledge/scenes/` (the longest on
+record: 794 characters). It was never sized for an in-progress Story
+Co-Pilot manuscript: a real chapter with dialogue between characters,
+built up over several rounds of "Ask directly" requests and a Voice
+Refine pass (the exact prior bugs in this same session), can run well
+past 2000 characters. Worse, `LivingStoryCanvas.tsx`'s own
+`getFieldErrors()` had no upper bound at all -- only a `< 10` minimum
+-- so "Validate Chapter" was never disabled or warned against before
+submit; the only signal was the 422 itself.
+
+Confirmed by grep this cap is a Studio-only authoring guardrail: no
+compiler stage or `packages/canonical-model` schema enforces any
+length limit on `Scene.summary` once an entity is actually published,
+so raising it has no blast radius beyond this one form -- the same
+conclusion already reached for `AiDraftRequest.brief` in v4.8.3.
+
+**Fix.** Raised `SceneDraft.summary`'s `max_length` from 2000 to
+20000, matching `AiDraftRequest.brief`'s v4.8.3 precedent exactly.
+Also added the missing client-side upper-bound check to both
+`getFieldErrors()` implementations that build a `SceneDraft`
+(`LivingStoryCanvas.tsx` and the separate `SceneCreatorDialog.tsx`,
+which duplicates the same validation shape) -- an author now sees a
+plain-language "too long, trim it down" message inline while writing,
+instead of only after a failed submit.
+
+**Files changed:**
+- `apps/studio/backend/app/models/creator.py`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx`
+- `apps/studio/frontend/src/components/creator/SceneCreatorDialog/SceneCreatorDialog.tsx`
+
+**Verification:** `ast.parse` clean on `creator.py`; `npx tsc -b`
+clean (0 errors); confirmed via grep no compiler stage or
+canonical-model schema enforces a `Scene.summary` length limit;
+confirmed the two `getFieldErrors()` copies are the only two
+`validateScene`/`publishScene` call sites in the frontend.

@@ -61,6 +61,12 @@ function splitList(value: string): string[] {
     .filter(Boolean);
 }
 
+/** v4.8.5 -- mirrors `SceneDraft.summary`'s backend `max_length`
+ * (`app/models/creator.py`) and `LivingStoryCanvas.tsx`'s identical
+ * constant, so this form's own `validateScene`/`publishScene` caller
+ * warns an author before submit instead of only after a 422. */
+const SCENE_SUMMARY_MAX_LENGTH = 20000;
+
 function getFieldErrors(draft: SceneDraft): FieldErrors {
   const errors: FieldErrors = {};
 
@@ -70,6 +76,8 @@ function getFieldErrors(draft: SceneDraft): FieldErrors {
 
   if (draft.summary.trim().length < 10) {
     errors.summary = "Summary must contain at least 10 characters.";
+  } else if (draft.summary.trim().length > SCENE_SUMMARY_MAX_LENGTH) {
+    errors.summary = `Summary is too long (${draft.summary.trim().length.toLocaleString()} of ${SCENE_SUMMARY_MAX_LENGTH.toLocaleString()} characters max). Trim it down before validating.`;
   }
 
   return errors;

@@ -127,6 +127,17 @@ interface FieldErrors {
   summary?: string;
 }
 
+/** v4.8.5 -- mirrors `SceneDraft.summary`'s backend `max_length`
+ * (`app/models/creator.py`). Before this, "Validate Chapter" had no
+ * upper bound at all client-side (only the `< 10` minimum below), so
+ * an author writing a long, dialogue-rich manuscript got no warning
+ * until the backend rejected the request outright with a 422 --
+ * confusing even now that the real reason is visible (see
+ * `docs/architecture/API_CLIENT_ERROR_HANDLING.md`'s v4.8.4 fix).
+ * Catching it here means the author sees a plain-language nudge while
+ * still writing, not a failed validation after the fact. */
+const SCENE_SUMMARY_MAX_LENGTH = 20000;
+
 function getFieldErrors(draft: SceneDraft): FieldErrors {
   const errors: FieldErrors = {};
 
@@ -136,6 +147,8 @@ function getFieldErrors(draft: SceneDraft): FieldErrors {
 
   if (draft.summary.trim().length < 10) {
     errors.summary = "Chapter text must contain at least 10 characters.";
+  } else if (draft.summary.trim().length > SCENE_SUMMARY_MAX_LENGTH) {
+    errors.summary = `Chapter text is too long (${draft.summary.trim().length.toLocaleString()} of ${SCENE_SUMMARY_MAX_LENGTH.toLocaleString()} characters max). Trim it down before validating.`;
   }
 
   return errors;
