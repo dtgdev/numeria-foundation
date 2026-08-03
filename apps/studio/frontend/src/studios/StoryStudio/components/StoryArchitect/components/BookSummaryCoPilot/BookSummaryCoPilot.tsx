@@ -6,6 +6,7 @@ import FieldCoPilot from "../../../../../../components/creator/LivingStoryCanvas
 import type { RefineFocus } from "../../bookSummaryCoPilot";
 import {
   REFINE_FOCUSES,
+  buildBookSummaryCustomRefineBrief,
   buildBookSummaryGroundingLabel,
   buildBookSummaryRefineBrief,
   focusLabel,
@@ -44,11 +45,12 @@ function getRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
  * declared rather than inventing a second one. */
 export default function BookSummaryCoPilot({ context, onApply }: BookSummaryCoPilotProps) {
   const [focus, setFocus] = useState<RefineFocus>(REFINE_FOCUSES[0]);
-  const [idea, setIdea] = useState<{ text: string; focus: RefineFocus } | null>(null);
+  const [idea, setIdea] = useState<{ text: string; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const [editingText, setEditingText] = useState<string | null>(null);
+  const [customInstruction, setCustomInstruction] = useState("");
 
   const [listening, setListening] = useState(false);
   const [dictationError, setDictationError] = useState("");
@@ -95,7 +97,41 @@ export default function BookSummaryCoPilot({ context, onApply }: BookSummaryCoPi
         setError("The AI didn't return a rewrite -- try again or pick a different focus.");
         return;
       }
-      setIdea({ text: aiText, focus: activeFocus });
+      setIdea({ text: aiText, label: focusLabel(activeFocus) });
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Couldn't reach the AI backend to refine this -- try again shortly.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refineCustom(instruction: string) {
+    const trimmed = instruction.trim();
+    if (!trimmed) return;
+    if (!context.summaryText.trim()) {
+      setError("Write a summary first -- there's nothing to refine yet.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setIdea(null);
+    try {
+      const result = await generateAiDraft({
+        entity_type: "Scene",
+        brief: buildBookSummaryCustomRefineBrief(trimmed, context),
+        partial: {},
+      });
+      const aiText =
+        typeof result.draft.summary === "string" ? result.draft.summary.trim() : "";
+      if (!aiText) {
+        setError("The AI didn't return a rewrite -- try again or adjust your instruction.");
+        return;
+      }
+      setIdea({ text: aiText, label: `"${trimmed}"` });
     } catch (caughtError) {
       setError(
         caughtError instanceof Error
@@ -171,7 +207,7 @@ export default function BookSummaryCoPilot({ context, onApply }: BookSummaryCoPi
             return (
               <div className="book-summary-copilot-preview">
                 <p className="book-summary-copilot-preview-label">
-                  Refined ({focusLabel(idea.focus)})
+                  Refined ({idea.label})
                 </p>
                 {editingText !== null ? (
                   <>
@@ -257,6 +293,32 @@ export default function BookSummaryCoPilot({ context, onApply }: BookSummaryCoPi
               >
                 {busy ? "Refining…" : "✨ Refine This"}
               </Button>
+
+              <div className="book-summary-copilot-custom">
+                <p className="book-summary-copilot-custom-label">Or give your own direction</p>
+                <div className="book-summary-copilot-custom-row">
+                  <input
+                    type="text"
+                    className="book-summary-copilot-custom-input"
+                    placeholder="e.g. make it more dramatic, make it sad"
+                    value={customInstruction}
+                    disabled={busy || aiUnavailable}
+                    onChange={(event) => setCustomInstruction(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && customInstruction.trim()) {
+                        refineCustom(customInstruction);
+                      }
+                    }}
+                  />
+                  <Button
+                    variant="secondary"
+                    onClick={() => refineCustom(customInstruction)}
+                    disabled={busy || aiUnavailable || !context.summaryText.trim() || !customInstruction.trim()}
+                  >
+                    {busy ? "Refining…" : "Apply"}
+                  </Button>
+                </div>
+              </div>
             </div>
           );
         }}

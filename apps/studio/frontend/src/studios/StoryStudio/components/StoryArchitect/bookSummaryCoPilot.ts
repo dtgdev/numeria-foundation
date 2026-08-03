@@ -41,12 +41,9 @@ export interface BookSummaryContext {
   summaryText: string;
 }
 
-export function buildBookSummaryRefineBrief(
-  focus: RefineFocus,
-  context: BookSummaryContext,
-): string {
+function buildBriefParts(instructionSentence: string, context: BookSummaryContext): string {
   const parts = [
-    `Rewrite this book's short synopsis. ${focusInstruction(focus)} Respond with just the rewritten text in the "summary" field.`,
+    `Rewrite this book's short synopsis. ${instructionSentence} Respond with just the rewritten text in the "summary" field.`,
   ];
 
   if (context.heroName) parts.push(`Hero: ${context.heroName}.`);
@@ -56,6 +53,33 @@ export function buildBookSummaryRefineBrief(
   parts.push(`Text to rewrite: ${context.summaryText.trim()}`);
 
   return parts.join(" ");
+}
+
+export function buildBookSummaryRefineBrief(
+  focus: RefineFocus,
+  context: BookSummaryContext,
+): string {
+  return buildBriefParts(focusInstruction(focus), context);
+}
+
+/**
+ * v4.12.5 -- "Custom Refine instruction". The preset `RefineFocus`
+ * chips (Improve Clarity / Add Vivid Imagery / Tighten & Trim /
+ * Age-Appropriate Tone / Ground in the Symbol) don't cover every
+ * direction someone might want -- "make it more dramatic" or "make it
+ * sad" are tonal directions no preset captures. Rather than grow the
+ * preset taxonomy indefinitely, this lets the user type their own
+ * instruction, which is dropped into the same grounded brief shape as
+ * the preset path via the shared `buildBriefParts()` helper -- so a
+ * custom instruction is grounded in exactly the same real fields
+ * (Hero/Concept/Learning goal/Age) as every preset rewrite.
+ */
+export function buildBookSummaryCustomRefineBrief(
+  instruction: string,
+  context: BookSummaryContext,
+): string {
+  const trimmed = instruction.trim();
+  return buildBriefParts(`Apply this specific direction: "${trimmed}."`, context);
 }
 
 export function buildBookSummaryGroundingLabel(context: BookSummaryContext): string {

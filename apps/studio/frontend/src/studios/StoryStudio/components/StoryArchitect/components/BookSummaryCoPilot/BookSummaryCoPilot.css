@@ -74,6 +74,50 @@
   cursor: not-allowed;
 }
 
+.book-summary-copilot-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: var(--numeria-space-2);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.book-summary-copilot-custom-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-summary-copilot-custom-row {
+  display: flex;
+  gap: 4px;
+}
+
+.book-summary-copilot-custom-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-sm, 6px);
+  border: 1px solid var(--numeria-border);
+  font-size: 12px;
+  color: var(--numeria-text-primary);
+  background: var(--numeria-surface, #fff);
+}
+
+.book-summary-copilot-custom-input:focus {
+  outline: none;
+  border-color: var(--numeria-canon-blue);
+}
+
+.book-summary-copilot-custom-input:disabled {
+  color: var(--numeria-text-muted);
+  cursor: not-allowed;
+}
+
 .book-summary-dictation {
   display: flex;
   flex-direction: column;

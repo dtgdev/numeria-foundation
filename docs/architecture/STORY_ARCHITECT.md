@@ -1527,3 +1527,67 @@ inside a scrollable pane.
 - Confirmed `.genesis-canvas` (`StudioShell.css`) is exactly the kind
   of ancestor `findClipBoundaryLeft()` now detects (`overflow: auto`
   sets both `overflow-x`/`overflow-y` to `auto`).
+
+## v4.12.5 -- Custom Refine Instruction Box
+
+### Request
+
+User, on the Book Summary Refine panel: *"On refine summary - can you
+have a custom box where I can say make it dramatic or sad etc"* -- the
+5 preset `RefineFocus` chips (Improve Clarity / Add Vivid Imagery /
+Tighten & Trim / Age-Appropriate Tone / Ground in the Symbol) don't
+cover arbitrary tonal directions.
+
+### Design
+
+Added a free-text instruction input beneath the preset chip row,
+rather than growing the preset taxonomy indefinitely. The custom path
+reuses the exact same grounding shape as every preset rewrite -- both
+now flow through a shared `buildBriefParts()` helper in
+`bookSummaryCoPilot.ts`, so a custom instruction like "make it more
+dramatic" is grounded in the same real fields (Hero/Concept/Learning
+goal/Age) as a preset "Improve Clarity" rewrite, just with a different
+instruction sentence.
+
+### Implementation
+
+- `bookSummaryCoPilot.ts` -- extracted `buildBriefParts(instructionSentence, context)`
+  from `buildBookSummaryRefineBrief()`; added
+  `buildBookSummaryCustomRefineBrief(instruction, context)`, which
+  frames the free-text instruction as `Apply this specific direction:
+  "${trimmed}."` and reuses the same grounding lines.
+- `BookSummaryCoPilot.tsx` -- unified the preview state shape from
+  `{ text, focus }` to `{ text, label }` so both the preset-chip path
+  and the new custom path render through one preview UI (preset shows
+  `focusLabel(focus)`, custom shows the quoted instruction text). Added
+  `customInstruction` state, a text input + "Apply" button below the
+  focus chips, and a `refineCustom(instruction)` handler mirroring the
+  existing `refine(activeFocus)` handler (same busy/error/AI-status
+  gating, same `generateAiDraft()` call, just a different brief
+  builder). Enter key in the input triggers the same action as
+  clicking "Apply".
+- `BookSummaryCoPilot.css` -- added `.book-summary-copilot-custom`
+  (bordered-top section), `-label`, `-row`, `-input` rules, reusing
+  existing spacing/radius/border tokens.
+
+### Files changed
+
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/bookSummaryCoPilot.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BookSummaryCoPilot/BookSummaryCoPilot.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BookSummaryCoPilot/BookSummaryCoPilot.css`
+
+### Declined, with reasons
+
+- **Free-text instruction on other Co-Pilots** (Title/Opening/Dialogue/
+  Refine in `LivingStoryCanvas`) -- declined for this release; the
+  user's request was specific to Book Summary Refine. The same
+  `buildBriefParts()`-style pattern would generalize cleanly if
+  requested for the other panels later.
+
+### Verification
+
+- `npx tsc -b --force` (frontend) -- clean, zero errors.
+- Confirmed the preview state unification doesn't change preset-path
+  behavior: `focusLabel(activeFocus)` still renders for chip-triggered
+  refinements, only the state field name changed (`focus` -> `label`,
+  computed once at call time instead of stored as the raw enum).
