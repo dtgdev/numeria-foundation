@@ -44,6 +44,7 @@ import StoryboardFilmstrip from "./components/StoryboardFilmstrip/StoryboardFilm
 import StoryPreview from "./components/StoryPreview/StoryPreview";
 import WriteHeroCompanion from "./components/WriteHeroCompanion/WriteHeroCompanion";
 import BookSummaryCoPilot from "./components/BookSummaryCoPilot/BookSummaryCoPilot";
+import StoryDnaRibbon from "./components/StoryDnaRibbon/StoryDnaRibbon";
 
 import "./StoryArchitectWorkspace.css";
 
@@ -169,6 +170,15 @@ export default function StoryArchitectWorkspace({
   const [manualLayoutOverride, setManualLayoutOverride] = useState<
     "storyboard" | "focus" | null
   >(null);
+
+  // v4.12.0 -- "Living Story Workspace" (Story DNA Ribbon). Once a
+  // Blueprint exists, "Grounded In" + "Book Blueprint" collapse into
+  // a single-line ribbon by default -- the user's own "biggest
+  // recommendation." Starts collapsed (a Blueprint always exists by
+  // the time this component can render the storyboard at all, since
+  // this app generates grounding + scenes atomically in one AI
+  // call), and expands back to the full editable Cards on request.
+  const [blueprintDetailsExpanded, setBlueprintDetailsExpanded] = useState(false);
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
   const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
@@ -409,58 +419,78 @@ export default function StoryArchitectWorkspace({
       {(stage === "blueprint" || stage === "publishing") && (
         <div className={`story-architect-blueprint ${layoutMode === "focus" ? "story-architect-blueprint-focus" : ""}`}>
           {layoutMode === "storyboard" && (
-            <>
-              <Card title="Grounded In" padding="small">
-                <div className="story-architect-grounding-row">
-                  <Badge tone="brand">Hero: {resolvedHeroName}</Badge>
-                  <Badge tone="learning">Concept: {primaryConceptName}</Badge>
-                  <Badge tone="neutral">Audience: Ages {targetAgeMin}-{targetAgeMax} ({gradeBandName})</Badge>
-                </div>
-                {rationale && <p className="story-architect-rationale">{rationale}</p>}
-              </Card>
+            blueprintDetailsExpanded ? (
+              <>
+                <Card
+                  title="Grounded In"
+                  padding="small"
+                  action={
+                    <Button variant="ghost" onClick={() => setBlueprintDetailsExpanded(false)}>
+                      Collapse
+                    </Button>
+                  }
+                >
+                  <div className="story-architect-grounding-row">
+                    <Badge tone="brand">Hero: {resolvedHeroName}</Badge>
+                    <Badge tone="learning">Concept: {primaryConceptName}</Badge>
+                    <Badge tone="neutral">Audience: Ages {targetAgeMin}-{targetAgeMax} ({gradeBandName})</Badge>
+                  </div>
+                  {rationale && <p className="story-architect-rationale">{rationale}</p>}
+                </Card>
 
-              <Card title="Book Blueprint" description="Every field remains editable.">
-                <FormField label="Title">
-                  <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
-                </FormField>
-                <FormField label="Summary">
-                  <TextArea value={summary} rows={2} onChange={(event) => setSummary(event.target.value)} />
-                  <BookSummaryCoPilot
-                    context={{
-                      heroName: resolvedHeroName,
-                      conceptName: primaryConceptName,
-                      learningGoal,
-                      targetAgeLabel,
-                      summaryText: summary,
-                    }}
-                    onApply={setSummary}
-                  />
-                </FormField>
-                <FormField label="Learning Goal">
-                  <TextArea
-                    value={learningGoal}
-                    rows={2}
-                    onChange={(event) => setLearningGoal(event.target.value)}
-                  />
-                </FormField>
-                <div className="story-architect-age-row">
-                  <FormField label="Age min">
-                    <TextInput
-                      type="number"
-                      value={targetAgeMin}
-                      onChange={(event) => setTargetAgeMin(Number(event.target.value) || 0)}
+                <Card title="Book Blueprint" description="Every field remains editable.">
+                  <FormField label="Title">
+                    <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
+                  </FormField>
+                  <FormField label="Summary">
+                    <TextArea value={summary} rows={2} onChange={(event) => setSummary(event.target.value)} />
+                    <BookSummaryCoPilot
+                      context={{
+                        heroName: resolvedHeroName,
+                        conceptName: primaryConceptName,
+                        learningGoal,
+                        targetAgeLabel,
+                        summaryText: summary,
+                      }}
+                      onApply={setSummary}
                     />
                   </FormField>
-                  <FormField label="Age max">
-                    <TextInput
-                      type="number"
-                      value={targetAgeMax}
-                      onChange={(event) => setTargetAgeMax(Number(event.target.value) || 0)}
+                  <FormField label="Learning Goal">
+                    <TextArea
+                      value={learningGoal}
+                      rows={2}
+                      onChange={(event) => setLearningGoal(event.target.value)}
                     />
                   </FormField>
-                </div>
-              </Card>
-            </>
+                  <div className="story-architect-age-row">
+                    <FormField label="Age min">
+                      <TextInput
+                        type="number"
+                        value={targetAgeMin}
+                        onChange={(event) => setTargetAgeMin(Number(event.target.value) || 0)}
+                      />
+                    </FormField>
+                    <FormField label="Age max">
+                      <TextInput
+                        type="number"
+                        value={targetAgeMax}
+                        onChange={(event) => setTargetAgeMax(Number(event.target.value) || 0)}
+                      />
+                    </FormField>
+                  </div>
+                </Card>
+              </>
+            ) : (
+              <StoryDnaRibbon
+                heroName={resolvedHeroName}
+                conceptName={primaryConceptName}
+                gradeBandName={gradeBandName}
+                targetAgeMin={targetAgeMin}
+                targetAgeMax={targetAgeMax}
+                title={title}
+                onExpand={() => setBlueprintDetailsExpanded(true)}
+              />
+            )
           )}
 
           {layoutMode === "focus" && activeScene && displayIndex !== null ? (

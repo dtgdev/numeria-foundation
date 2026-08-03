@@ -1,0 +1,48 @@
+/**
+ * v4.12.0 -- "Living Story Workspace" (Story DNA Ribbon). A single
+ * calm line replacing two full Cards' worth of grounding chrome once
+ * a Blueprint exists.
+ */
+
+.story-dna-ribbon {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-soft);
+  border: 1px solid var(--numeria-border);
+  cursor: pointer;
+  text-align: left;
+}
+
+.story-dna-ribbon:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-dna-ribbon-item {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--numeria-text-primary);
+  white-space: nowrap;
+}
+
+.story-dna-ribbon-title {
+  font-weight: 500;
+  color: var(--numeria-text-secondary);
+  white-space: normal;
+}
+
+.story-dna-ribbon-divider {
+  color: var(--numeria-text-muted);
+}
+
+.story-dna-ribbon-spacer {
+  flex: 1;
+}
+
+.story-dna-ribbon-edit {
+  flex-shrink: 0;
+}

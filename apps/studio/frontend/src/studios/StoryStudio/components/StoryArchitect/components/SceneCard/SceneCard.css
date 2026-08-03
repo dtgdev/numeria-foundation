@@ -411,6 +411,24 @@
   min-height: 68vh;
 }
 
+/* v4.12.0 -- "Cinematic Writing Canvas". A light polish, not a redesign:
+   the widened Focus-mode manuscript textarea reads more like a page than
+   a form field, using only real, already-declared tokens (the serif
+   family and the existing shadow scale) -- no invented "warm paper"
+   background color, since no such token exists in tokens.css. */
+.scene-card-canvas-focus .scene-card-manuscript-textarea {
+  font-family: var(--numeria-font-family-serif);
+  font-size: 17px;
+  line-height: 1.75;
+  padding: var(--numeria-space-4);
+  border-radius: var(--numeria-radius-md);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.scene-card-canvas-focus .scene-card-manuscript-textarea:focus {
+  box-shadow: var(--numeria-shadow-focus);
+}
+
 .scene-card-manuscript-approved-text {
   margin: 0;
   padding: var(--numeria-space-3);

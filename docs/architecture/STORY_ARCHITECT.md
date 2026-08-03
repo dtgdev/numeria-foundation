@@ -1219,3 +1219,138 @@ Modified:
   stage's "Book Blueprint" Card (unaffected by v4.11.2's Focus
   layout, which hides that Card entirely during Write/Review/
   Approved).
+
+## v4.12.0 -- Living Story Workspace
+
+### Vision
+
+The user's PRD argued the Story Architect is "trying to be three
+products simultaneously" (AI Story Architect / Storyboard-Production
+Board / Manuscript Editor), citing a screenshot with Grounded In, Book
+Blueprint, Learning Goal, Storyboard, Filmstrip, Scene Card, Director's
+Notes, Illustration placeholder, and Blueprint status all visible at
+once. It proposed a full Progressive Disclosure redesign (5 stages, a
+floating "AI Companion," a redesigned Scene Card, quiet inspiration
+notes, a "Cinematic Writing Canvas," a meaning-coded color language,
+and a "Living Progress" emoji journey replacing percentages), but
+explicitly flagged one change as **"my biggest recommendation"**: once
+a Blueprint exists, "Grounded In" (and, by the same logic, "Book
+Blueprint"/"Learning Goal") should collapse into a compact "Story DNA"
+summary ribbon, expandable on request, to "reclaim a significant
+portion of the screen for the storyboard and manuscript without losing
+any capability."
+
+An attached `frontend.pdf` was fetched and text-extracted; it turned
+out to be screenshots of the already-shipped current app (the v4.11.3
+"✨ Refine / 🎙 Dictate" buttons and the v4.11.0 stage stepper), not a
+new visual mockup -- confirming the text PRD is the authoritative spec
+for this release.
+
+### Research findings
+
+- `BlueprintProgress.tsx` (shipped in v4.10.0) is already a compact,
+  collapsible single bar -- it is not one of the panels the user is
+  pointing at. The real space cost is the "Grounded In" Card and the
+  "Book Blueprint" Card (including its Learning Goal field), both of
+  which render in full every time the Blueprint stage/layout is
+  active.
+- Story Architect has no book-level "narrative direction" concept --
+  the PRD's own ribbon example (`🎯 Direction`) doesn't correspond to
+  any real field this app fetches or computes.
+- Story Architect has no data for post-Blueprint production milestones
+  (Directed/Illustrated/Narrated/Published) -- those live in separate
+  dedicated Studios (Artwork Studio, Animation Studio, Production
+  Studio), not in this component.
+
+### Design decisions (Core Release scope)
+
+Per this session's scoping convention, v4.12.0 ships only the
+explicitly-flagged "biggest recommendation" plus a light, token-only
+visual polish -- not the full 5-stage redesign:
+
+1. **Story DNA Ribbon** -- a new `StoryDnaRibbon` component. Once the
+   storyboard layout is active (a Blueprint always exists by then),
+   "Grounded In" + "Book Blueprint" collapse by default into a single
+   pill-shaped row: `🧭 Hero → Concept`, `👦 Ages X–Y (grade band)`,
+   `📖 Title`, plus an "Edit Blueprint" button. Clicking the ribbon (or
+   the button) expands back to the original, fully editable Cards,
+   which gain a "Collapse" action to return. No field or capability is
+   removed -- only deferred until asked for.
+2. **Cinematic Writing Canvas (light polish)** -- the Focus-mode
+   manuscript textarea (`.scene-card-canvas-focus
+   .scene-card-manuscript-textarea`) now uses the real
+   `--numeria-font-family-serif` token, slightly larger/looser line
+   height, and the existing `--numeria-shadow-small`/
+   `--numeria-shadow-focus` tokens for a page-like feel. No new colors
+   or background tokens were invented.
+
+### Implementation
+
+- `StoryDnaRibbon.tsx`/`.css` (new) -- grounded only in real fields
+  (heroName/conceptName/gradeBandName/targetAgeMin/targetAgeMax/
+  title). Outer element is `<div role="button" tabIndex={0}>` (not a
+  native `<button>`) so the real `Button` "Edit Blueprint" can legally
+  nest inside it, mirroring `SceneCard`'s v4.10.0 precedent for the
+  same HTML-nesting constraint.
+- `StoryArchitectWorkspace.tsx` -- added `blueprintDetailsExpanded`
+  state (default `false`). The storyboard-layout branch now renders
+  `StoryDnaRibbon` when collapsed, or the original "Grounded In" +
+  "Book Blueprint" Cards (each's existing `action` slot now carries a
+  "Collapse" button) when expanded.
+- `SceneCard.css` -- added the cinematic-canvas textarea rules scoped
+  to `.scene-card-canvas-focus` only, so the Blueprint-stage layout is
+  unaffected.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryDnaRibbon/{StoryDnaRibbon.tsx,StoryDnaRibbon.css}`
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/SceneCard/SceneCard.css`
+
+### Declined, with reasons
+
+- **Floating single "AI Companion" replacing all AI entry points** --
+  declined; `WriteCoPilotMenu` and `BookSummaryCoPilot` are each
+  scoped to a specific field/stage with grounded context particular to
+  that field. Merging them into one floating global control would
+  either lose that grounding specificity or require rebuilding both
+  from scratch for one release; kept as two focused entry points.
+- **Meaning-coded color language system** (blue/green/gold/purple/
+  red/cyan) -- declined; a systematic recolor of every status/tone
+  across the Story Architect is a larger, higher-risk visual pass than
+  this release's scope, and no such tokens exist today to build it on
+  honestly.
+- **"Living Progress" emoji journey** (🌱→📖→🎬→🎨→🎙→✨) replacing the
+  percentage/stage indicator -- declined; Story Architect has no real
+  computed data for Directed/Illustrated/Narrated/Published -- those
+  stages live in separate dedicated Studios (Artwork Studio, Animation
+  Studio, Production Studio). Fabricating those stages here would
+  violate the "honest computed, never fabricated" convention.
+- **Rebuilt Production stage inside Story Architect** -- declined;
+  duplicative of the existing dedicated Production Studio.
+- **`🎯 Direction` field in the Story DNA ribbon** -- declined; kept
+  the ribbon to Hero/Concept/Age/Title only, since Story Architect has
+  no book-level narrative-direction concept to draw an honest value
+  from.
+- **Full 5-stage Progressive Disclosure field visibility spec** --
+  declined for this release; the ribbon collapse addresses the
+  specific "biggest recommendation" the user called out, without
+  re-architecting per-field visibility across all 5 stages in one
+  pass.
+
+### Verification
+
+- `npx tsc -b --force` (frontend) -- clean, zero errors.
+- Confirmed the Story DNA Ribbon's outer `<div role="button">` +
+  nested `Button` avoids invalid `<button>`-in-`<button>` nesting
+  (caught before running tsc, same pattern as `SceneCard`'s v4.10.0
+  Blueprint overview).
+- Confirmed the cinematic-canvas CSS is scoped only to
+  `.scene-card-canvas-focus`, leaving the Blueprint-stage layout and
+  non-focus manuscript view unchanged.
+- Confirmed no field or capability was removed -- expanding the ribbon
+  restores the identical, fully editable Grounded In + Book Blueprint
+  Cards.
