@@ -20,6 +20,20 @@
  * `arcStageForBeat()` already does for the Story Arc rail), and
  * `computeBlueprintProgress()` (a percentage view over the existing,
  * unchanged `BlueprintHealthCheck[]` -- no new health logic).
+ *
+ * v4.10.1 -- "Living Storyboard" adds four more purely-derived helpers
+ * for the Filmstrip/Canvas redesign: `computeSpeakingRoles()` (Lead/
+ * Supporting/Cameo, computed from real per-scene participation
+ * frequency -- never authored or inferred from dialogue), 
+ * `computeSceneCompleteness()` (Draft/Ready, computed from real field
+ * fullness -- the PRD's literal Draft/Reviewed/Approved/Published
+ * workflow doesn't exist as real per-scene data at Blueprint stage,
+ * since publishing is atomic across the whole Blueprint, so this is
+ * intentionally a 2-state honest substitute), `computeDirectorSuggestions()`
+ * (rule-based, scene-scoped, same heuristic-engine discipline as
+ * `computeCoPilotNotes()` below), and `computeSceneDisplayDurationMs()`
+ * (Story Preview autoplay timing derived from each scene's own real
+ * word count, never a fabricated fixed dwell time).
  */
 
 import type { CanonEntity } from "../../api";
@@ -495,6 +509,172 @@ export function computeCoPilotNotes(
   }
 
   return notes;
+}
+
+// ---------------------------------------------------------------------
+// Hero Presence speaking roles (v4.10.1 -- "Living Storyboard"). A
+// Lead/Supporting/Cameo label per Character, computed from real
+// per-scene participation frequency -- never inferred from dialogue
+// content (no dialogue exists at Blueprint stage) and never authored
+// by hand. The Hero is always the Lead (the Story Architect always
+// includes them in every scene, per `buildPublishScenes()` above);
+// everyone else is Supporting if they appear in at least half the
+// Blueprint's scenes, Cameo otherwise. The 50% threshold is a design
+// choice, documented here rather than left implicit.
+// ---------------------------------------------------------------------
+
+export type SpeakingRole = "lead" | "supporting" | "cameo";
+
+export function computeSpeakingRoles(
+  scenes: StoryArchitectSceneDraft[],
+  heroId: string,
+): Map<string, SpeakingRole> {
+  const roles = new Map<string, SpeakingRole>();
+
+  if (heroId) {
+    roles.set(heroId, "lead");
+  }
+
+  if (scenes.length === 0) {
+    return roles;
+  }
+
+  const appearanceCount = new Map<string, number>();
+  for (const scene of scenes) {
+    for (const characterId of scene.characters) {
+      if (characterId === heroId) continue;
+      appearanceCount.set(characterId, (appearanceCount.get(characterId) ?? 0) + 1);
+    }
+  }
+
+  for (const [characterId, count] of appearanceCount) {
+    const frequency = count / scenes.length;
+    roles.set(characterId, frequency >= 0.5 ? "supporting" : "cameo");
+  }
+
+  return roles;
+}
+
+// ---------------------------------------------------------------------
+// Scene Status (v4.10.1 -- "Living Storyboard"). The PRD's mockup asks
+// for Draft/Reviewed/Approved/Published badges, but no real per-scene
+// review workflow exists at Blueprint stage -- the whole Blueprint
+// publishes atomically via "Approve Blueprint & Create Story," so
+// every scene is identically un-published until that single action
+// fires. Rather than fabricate Reviewed/Approved history that was
+// never recorded, this computes an honest 2-state signal from real
+// field completeness: a scene is "ready" once every field an author
+// would actually fill in (title, both purposes, emotion, summary) has
+// content, "draft" otherwise.
+// ---------------------------------------------------------------------
+
+export type SceneCompleteness = "draft" | "ready";
+
+export function computeSceneCompleteness(
+  scene: StoryArchitectSceneDraft,
+): SceneCompleteness {
+  const ready =
+    scene.title.trim().length > 0 &&
+    scene.narrative_purpose.trim().length > 0 &&
+    scene.educational_purpose.trim().length > 0 &&
+    Boolean(scene.emotion && scene.emotion.trim().length > 0) &&
+    scene.summary.trim().length > 0;
+
+  return ready ? "ready" : "draft";
+}
+
+// ---------------------------------------------------------------------
+// AI Director Suggestions (v4.10.1 -- "Living Storyboard"). Scene-
+// scoped, rule-based improvement ideas -- the same heuristic-engine
+// discipline `computeCoPilotNotes()` above already uses for whole-
+// Blueprint structure, narrowed to one scene at a time so the notes
+// stay "non-intrusive" (PRD) rather than surfacing the whole
+// Blueprint's issues while an author focuses on a single scene. Capped
+// at 3 so it never overwhelms the canvas.
+// ---------------------------------------------------------------------
+
+export interface DirectorSuggestion {
+  id: string;
+  message: string;
+}
+
+export function computeDirectorSuggestions(
+  scene: StoryArchitectSceneDraft,
+): DirectorSuggestion[] {
+  const suggestions: DirectorSuggestion[] = [];
+
+  if (!scene.emotion || !scene.emotion.trim()) {
+    suggestions.push({
+      id: "missing-emotion",
+      message: "Add an emotion so readers know how this scene should feel.",
+    });
+  }
+
+  if (!scene.educational_purpose.trim()) {
+    suggestions.push({
+      id: "missing-educational-purpose",
+      message: "No educational purpose set yet -- what math idea does this scene teach?",
+    });
+  }
+
+  if (scene.narrative_purpose.trim().length > 0 && scene.narrative_purpose.trim().length < 15) {
+    suggestions.push({
+      id: "brief-purpose",
+      message: "This scene's narrative purpose is very brief -- consider expanding it.",
+    });
+  }
+
+  if (!scene.summary.trim()) {
+    suggestions.push({
+      id: "missing-summary",
+      message: "This scene has no summary yet.",
+    });
+  }
+
+  if (!scene.location_id) {
+    suggestions.push({
+      id: "missing-location",
+      message: "No location chosen -- a setting can ground the scene visually.",
+    });
+  }
+
+  if (scene.characters.length === 0) {
+    suggestions.push({
+      id: "no-supporting-cast",
+      message: "Consider adding a supporting character to enrich this scene.",
+    });
+  }
+
+  return suggestions.slice(0, 3);
+}
+
+// ---------------------------------------------------------------------
+// Story Preview autoplay timing (v4.10.1 -- "Living Storyboard"). The
+// v4.10.0 Story Preview deliberately stayed manual-step-only because a
+// fixed per-scene dwell time would be a fabricated pacing number. Now
+// that "Play Storyboard" explicitly asks for autoplay, this computes
+// each scene's duration from its own real word count at a slow silent-
+// reading pace (140 wpm, slower than typical adult reading speed to
+// leave room for the illustration placeholder/beat to register),
+// clamped to a sane 4-15 second window so a wordless or very long
+// scene doesn't flash by or stall the storyboard.
+// ---------------------------------------------------------------------
+
+const AUTOPLAY_READING_WPM = 140;
+const AUTOPLAY_MIN_MS = 4000;
+const AUTOPLAY_MAX_MS = 15000;
+const AUTOPLAY_DEFAULT_MS = 5000;
+
+export function computeSceneDisplayDurationMs(scene: StoryArchitectSceneDraft): number {
+  const text = scene.summary.trim() || scene.narrative_purpose.trim();
+  const wordCount = text.length === 0 ? 0 : text.split(/\s+/).filter(Boolean).length;
+
+  if (wordCount === 0) {
+    return AUTOPLAY_DEFAULT_MS;
+  }
+
+  const rawMs = (wordCount / AUTOPLAY_READING_WPM) * 60000;
+  return Math.min(AUTOPLAY_MAX_MS, Math.max(AUTOPLAY_MIN_MS, Math.round(rawMs)));
 }
 
 // ---------------------------------------------------------------------

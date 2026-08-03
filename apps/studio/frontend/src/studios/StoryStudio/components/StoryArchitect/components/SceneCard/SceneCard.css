@@ -2,9 +2,15 @@
  * v4.10.0 -- "Visual Story Blueprint". A calm storyboard card:
  * Overview mode reads in under a glance (title, beat, one-line
  * purpose, emotion, cast, an inert illustration placeholder); Edit
- * mode reveals the full v4.8.0 form. Dimming/elevation for Focus Mode
- * is applied by the parent list (`.story-architect-scene-list`), not
- * here -- this file only owns the card's own look.
+ * mode reveals the full v4.8.0 form.
+ *
+ * v4.10.1 -- "Living Storyboard". Now the single large canvas panel
+ * below the Filmstrip (`.scene-card-canvas`) -- only the active scene
+ * ever renders this component, so the old Focus Mode dimming rule
+ * (previously owned by the parent list) is gone; there's nothing left
+ * to dim. Adds speaking-role badges, a Draft/Ready status badge, a
+ * "Leads to" line beside "Continues from", and a Director's Notes
+ * suggestions box.
  */
 
 .scene-card {
@@ -34,12 +40,31 @@
   border-bottom: 1px solid var(--numeria-border);
 }
 
+.scene-card-toolbar-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
 .scene-card-eyebrow {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--numeria-text-muted);
+}
+
+.scene-card-canvas {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.scene-card-canvas .scene-card-title {
+  font-size: 22px;
+}
+
+.scene-card-canvas .scene-card-illustration {
+  padding: var(--numeria-space-7);
 }
 
 .scene-card-toolbar-actions {
@@ -151,10 +176,20 @@
   color: var(--numeria-text-secondary);
 }
 
+.scene-card-role-badge {
+  font-size: 10px;
+}
+
 .scene-card-location {
   margin: 0;
   font-size: 13px;
   color: var(--numeria-text-muted);
+}
+
+.scene-card-dependencies {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .scene-card-dependency {
@@ -162,6 +197,36 @@
   font-size: 12px;
   color: var(--numeria-text-muted);
   font-style: italic;
+}
+
+.scene-card-director-suggestions {
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  border-left: 3px solid var(--numeria-canon-blue);
+}
+
+.scene-card-director-suggestions-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+  margin-bottom: 4px;
+}
+
+.scene-card-director-suggestions ul {
+  margin: 0;
+  padding: 0 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scene-card-director-suggestions li {
+  font-size: 12px;
+  color: var(--numeria-text-secondary);
 }
 
 .scene-card-illustration {

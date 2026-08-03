@@ -1,0 +1,62 @@
+/**
+ * v4.10.1 -- "Living Storyboard" (Story Arc Ribbon).
+ */
+
+.story-arc-ribbon {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-1, 4px);
+  padding: var(--numeria-space-2) 4px 0;
+  overflow-x: auto;
+}
+
+.story-arc-ribbon-line {
+  position: absolute;
+  top: calc(var(--numeria-space-2) + 5px);
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--numeria-border);
+}
+
+.story-arc-ribbon-tick {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.story-arc-ribbon-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--numeria-surface);
+  border: 2px solid var(--numeria-border-strong);
+}
+
+.story-arc-ribbon-tick-active .story-arc-ribbon-dot {
+  background: var(--numeria-canon-blue);
+  border-color: var(--numeria-canon-blue);
+}
+
+.story-arc-ribbon-label {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+  text-align: center;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-arc-ribbon-tick-active .story-arc-ribbon-label {
+  color: var(--numeria-text-primary);
+  font-weight: 600;
+}

@@ -5,12 +5,15 @@
  * already use rather than introducing a new visual language.
  *
  * v4.10.0 -- "Visual Story Blueprint". The old always-open scene-form
- * rules (`.story-architect-arc*`, `.story-architect-scene-card*`,
- * `.story-architect-scene-actions`, `.story-architect-scene-fields`,
- * `.story-architect-health-list`) are removed -- that presentation is
- * now owned by `SceneCard.css` / `StoryFlowRail.css` /
- * `BlueprintProgress.css` / `EducationalJourney.css`. What remains
- * here is the Focus Mode dimming rule for the Scene Card list.
+ * rules were removed in favor of `SceneCard.css` / `StoryFlowRail.css`
+ * / `BlueprintProgress.css` / `EducationalJourney.css`, plus a Focus
+ * Mode dimming rule for the vertical Scene Card list.
+ *
+ * v4.10.1 -- "Living Storyboard". `StoryFlowRail` is retired
+ * (superseded by `StoryboardFilmstrip.css`); the Focus Mode dimming
+ * rule is removed since only one `SceneCard` ever renders now (the
+ * canvas), so there's nothing left to dim. What remains here is the
+ * canvas wrapper's own generous whitespace.
  */
 
 .story-architect-workspace {
@@ -66,21 +69,14 @@
   gap: var(--numeria-space-3);
 }
 
-.story-architect-scene-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--numeria-space-3);
-  margin-bottom: var(--numeria-space-3);
-}
-
-/** Focus Mode (v4.10.0): while one Scene Card is expanded, every
- * other card in the list dims and shrinks slightly so the author's
- * attention stays on the one chapter they're editing. The active
- * card's own elevation (`.scene-card-active`) is handled by
- * `SceneCard.css`. */
-.story-architect-scene-list.has-active-scene .scene-card:not(.scene-card-active) {
-  opacity: 0.55;
-  transform: scale(0.99);
+/** Living Storyboard canvas (v4.10.1): generous whitespace around the
+ * single active Scene Card, separating it visually from the
+ * Filmstrip/ribbons above so it reads as the "one chapter in focus"
+ * the PRD's design principle asks for. */
+.story-architect-canvas {
+  padding-top: var(--numeria-space-4);
+  margin-top: var(--numeria-space-2);
+  border-top: 1px solid var(--numeria-border);
 }
 
 .story-architect-copilot-notes {
@@ -123,10 +119,4 @@
   display: flex;
   justify-content: space-between;
   gap: var(--numeria-space-3);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .story-architect-scene-list.has-active-scene .scene-card:not(.scene-card-active) {
-    transform: none !important;
-  }
 }

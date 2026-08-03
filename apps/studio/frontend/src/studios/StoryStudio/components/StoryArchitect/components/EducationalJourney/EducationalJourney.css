@@ -1,18 +1,21 @@
 /**
  * v4.10.0 -- "Visual Story Blueprint" (Educational Journey).
+ * v4.10.1 -- "Living Storyboard" (Learning Progress Ribbon): per-scene
+ * tick styling added below.
  */
 
 .educational-journey {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--numeria-space-2);
   flex-wrap: wrap;
 }
 
 .educational-journey-step {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--numeria-space-2);
+  gap: 6px;
 }
 
 .educational-journey-node {
@@ -44,6 +47,42 @@
 .educational-journey-arrow {
   color: var(--numeria-text-muted);
   font-size: 12px;
+  margin-top: 10px;
+}
+
+.educational-journey-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  max-width: 96px;
+}
+
+.educational-journey-tick {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  font-size: 10px;
+  color: var(--numeria-text-muted);
+  cursor: pointer;
+}
+
+.educational-journey-tick:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.educational-journey-tick-active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-canon-blue);
+  color: #fff;
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {

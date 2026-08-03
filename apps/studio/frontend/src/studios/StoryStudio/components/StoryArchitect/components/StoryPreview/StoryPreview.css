@@ -1,5 +1,7 @@
 /**
  * v4.10.0 -- "Visual Story Blueprint" (Story Preview).
+ * v4.10.1 -- "Living Storyboard" (Play Storyboard): autoplay Play/Pause
+ * button styling added below.
  */
 
 .story-preview-overlay {
@@ -106,7 +108,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: var(--numeria-space-5, 32px) var(--numeria-space-4);
+  padding: var(--numeria-space-5) var(--numeria-space-4);
   border: 1px dashed var(--numeria-border-strong);
   border-radius: var(--numeria-radius-md);
   background: var(--numeria-surface-soft);
@@ -162,6 +164,23 @@
 .story-preview-nav:disabled {
   color: var(--numeria-text-muted);
   cursor: not-allowed;
+}
+
+.story-preview-play {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: var(--numeria-space-2) var(--numeria-space-4);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-canon-blue);
+  background: var(--numeria-canon-blue);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.story-preview-play:hover {
+  opacity: 0.9;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,11 +2,17 @@ import { useState } from "react";
 
 import type { CanonEntity } from "../../../../../../api";
 import type { StoryArchitectSceneDraft } from "../../../../../../api/storyArchitect";
-import { Button, FormField, TextArea, TextInput } from "../../../../../../components/ui";
+import { Badge, Button, FormField, TextArea, TextInput } from "../../../../../../components/ui";
 import GeometricAvatar from "../../../../../../components/ui/GeometricAvatar/GeometricAvatar";
 import { getEntityAccent } from "../../../../../../theme/characterAccent";
 import { NARRATIVE_BEATS } from "../../../../storyProfile";
-import type { HeroOption, LocationOption } from "../../../../storyArchitectProfile";
+import type {
+  DirectorSuggestion,
+  HeroOption,
+  LocationOption,
+  SceneCompleteness,
+  SpeakingRole,
+} from "../../../../storyArchitectProfile";
 
 import "./SceneCard.css";
 
@@ -14,6 +20,10 @@ interface SceneCardProps {
   scene: StoryArchitectSceneDraft;
   index: number;
   previousSceneTitle: string | null;
+  nextSceneTitle: string | null;
+  completeness: SceneCompleteness;
+  speakingRoleById: Map<string, SpeakingRole>;
+  directorSuggestions: DirectorSuggestion[];
   resolvedHeroId: string;
   resolvedHeroName: string;
   heroOptions: HeroOption[];
@@ -38,17 +48,42 @@ const BEAT_LABEL_BY_KEY: Record<string, string> = Object.fromEntries(
   NARRATIVE_BEATS.map((beat) => [beat.key, beat.label]),
 );
 
+const ROLE_LABEL: Record<SpeakingRole, string> = {
+  lead: "Lead",
+  supporting: "Supporting",
+  cameo: "Cameo",
+};
+
+const ROLE_TONE: Record<SpeakingRole, "brand" | "learning" | "neutral"> = {
+  lead: "brand",
+  supporting: "learning",
+  cameo: "neutral",
+};
+
 /** v4.10.0 -- "Visual Story Blueprint". Replaces the old always-open
  * form block with a two-mode card: Overview (title, beat, one-line
  * purpose, emotion, hero avatars, location, an inert illustration
  * placeholder, "Continues from Scene N") and Edit (every field from
  * the v4.8.0 form, unchanged -- same `onUpdate()` -> `updateScene()`
  * call, same Canon-editable data). Nothing about *what* is editable
- * or *how* it's saved changed; only when the fields are visible. */
+ * or *how* it's saved changed; only when the fields are visible.
+ *
+ * v4.10.1 -- "Living Storyboard". Now doubles as the single large
+ * "canvas" panel below the Filmstrip (only the active scene ever
+ * renders this component). Adds: a speaking-role Badge per cast
+ * member (`computeSpeakingRoles()`), a "Leads to Scene N" line beside
+ * the existing "Continues from", a Draft/Ready status Badge
+ * (`computeSceneCompleteness()`), and a non-intrusive AI Director
+ * Suggestions list (`computeDirectorSuggestions()`, max 3) shown only
+ * in Overview mode so it never sits on top of the edit form. */
 export default function SceneCard({
   scene,
   index,
   previousSceneTitle,
+  nextSceneTitle,
+  completeness,
+  speakingRoleById,
+  directorSuggestions,
   resolvedHeroId,
   resolvedHeroName,
   heroOptions,
@@ -76,10 +111,15 @@ export default function SceneCard({
   return (
     <div
       id={`story-architect-scene-${index}`}
-      className={`scene-card ${expanded ? "scene-card-active" : ""}`}
+      className={`scene-card scene-card-canvas ${expanded ? "scene-card-active" : ""}`}
     >
       <div className="scene-card-toolbar">
-        <span className="scene-card-eyebrow">Scene {index + 1}</span>
+        <div className="scene-card-toolbar-lead">
+          <span className="scene-card-eyebrow">Scene {index + 1}</span>
+          <Badge tone={completeness === "ready" ? "success" : "neutral"}>
+            {completeness === "ready" ? "Ready" : "Draft"}
+          </Badge>
+        </div>
         <div className="scene-card-toolbar-actions">
           <Button variant="ghost" disabled={!canMoveUp} onClick={onMoveUp} title="Move up">
             ↑
@@ -165,6 +205,7 @@ export default function SceneCard({
             const entity = entitiesById.get(id);
             const name = entity?.name ?? heroOptions.find((h) => h.id === id)?.name ?? "";
             if (!name) return null;
+            const role = speakingRoleById.get(id);
             return (
               <span key={id} className="scene-card-cast-member">
                 <GeometricAvatar
@@ -172,6 +213,11 @@ export default function SceneCard({
                   accent={entity ? getEntityAccent(entity) : undefined}
                 />
                 {name}
+                {role && (
+                  <Badge tone={ROLE_TONE[role]} className="scene-card-role-badge">
+                    {ROLE_LABEL[role]}
+                  </Badge>
+                )}
               </span>
             );
           })}
@@ -181,10 +227,19 @@ export default function SceneCard({
           <p className="scene-card-location">📍 {scene.location_name}</p>
         )}
 
-        {previousSceneTitle && (
-          <p className="scene-card-dependency">
-            Continues from <strong>{previousSceneTitle}</strong>
-          </p>
+        {(previousSceneTitle || nextSceneTitle) && (
+          <div className="scene-card-dependencies">
+            {previousSceneTitle && (
+              <p className="scene-card-dependency">
+                Continues from <strong>{previousSceneTitle}</strong>
+              </p>
+            )}
+            {nextSceneTitle && (
+              <p className="scene-card-dependency">
+                Leads to <strong>{nextSceneTitle}</strong>
+              </p>
+            )}
+          </div>
         )}
 
         <div className="scene-card-illustration">
@@ -197,6 +252,17 @@ export default function SceneCard({
             Generate Concept Art
           </span>
         </div>
+
+        {directorSuggestions.length > 0 && (
+          <div className="scene-card-director-suggestions">
+            <span className="scene-card-director-suggestions-label">Director's Notes</span>
+            <ul>
+              {directorSuggestions.map((suggestion) => (
+                <li key={suggestion.id}>{suggestion.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <span className="scene-card-toggle-hint">
           {expanded ? "Tap to collapse" : "Tap to edit"}

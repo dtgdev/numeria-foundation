@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { StoryArchitectSceneDraft } from "../../../../../../api/storyArchitect";
-import { arcStageForBeat } from "../../../../storyArchitectProfile";
+import { arcStageForBeat, computeSceneDisplayDurationMs } from "../../../../storyArchitectProfile";
 
 import "./StoryPreview.css";
 
@@ -13,19 +13,43 @@ interface StoryPreviewProps {
 /** v4.10.0 -- "Visual Story Blueprint" (Story Preview). Plays the
  * Blueprint back like a storyboard: one Scene at a time, title +
  * one-line purpose + emotion + an inert illustration placeholder +
- * narration summary, no editing controls visible. Steps are
- * author-driven (Prev/Next) rather than a fixed auto-advance timer --
- * a fabricated fixed per-scene dwell time would either rush long
- * scenes or drag on short ones, which this codebase's "honest
- * computed, never fabricated" convention discourages. */
+ * narration summary, no editing controls visible.
+ *
+ * v4.10.1 -- "Living Storyboard" (Play Storyboard). Now autoplays by
+ * default -- each scene's dwell time is `computeSceneDisplayDurationMs()`,
+ * derived from that scene's own real word count, never a fabricated
+ * fixed timer (the v4.10.0 concern this superseded). Autoplay stops
+ * automatically at the last scene rather than looping silently, and
+ * any manual Prev/Next/Play-Pause action hands control back to the
+ * author -- the storyboard never fights the person watching it. */
 export default function StoryPreview({ scenes, onClose }: StoryPreviewProps) {
   const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(true);
 
-  if (scenes.length === 0) {
+  const scene = scenes[index];
+
+  useEffect(() => {
+    if (!playing || !scene) {
+      return undefined;
+    }
+
+    if (index >= scenes.length - 1) {
+      setPlaying(false);
+      return undefined;
+    }
+
+    const durationMs = computeSceneDisplayDurationMs(scene);
+    const timer = window.setTimeout(() => {
+      setIndex((value) => Math.min(scenes.length - 1, value + 1));
+    }, durationMs);
+
+    return () => window.clearTimeout(timer);
+  }, [playing, index, scene, scenes.length]);
+
+  if (scenes.length === 0 || !scene) {
     return null;
   }
 
-  const scene = scenes[index];
   const beatLabel = arcStageForBeat(scene.narrative_beat);
 
   return (
@@ -61,15 +85,33 @@ export default function StoryPreview({ scenes, onClose }: StoryPreviewProps) {
           <button
             type="button"
             className="story-preview-nav"
-            onClick={() => setIndex((value) => Math.max(0, value - 1))}
+            onClick={() => {
+              setPlaying(false);
+              setIndex((value) => Math.max(0, value - 1));
+            }}
             disabled={index === 0}
           >
             ← Previous
           </button>
           <button
             type="button"
+            className="story-preview-play"
+            onClick={() => {
+              if (!playing && index === scenes.length - 1) {
+                setIndex(0);
+              }
+              setPlaying((value) => !value);
+            }}
+          >
+            {playing ? "⏸ Pause" : "▶ Play"}
+          </button>
+          <button
+            type="button"
             className="story-preview-nav"
-            onClick={() => setIndex((value) => Math.min(scenes.length - 1, value + 1))}
+            onClick={() => {
+              setPlaying(false);
+              setIndex((value) => Math.min(scenes.length - 1, value + 1));
+            }}
             disabled={index === scenes.length - 1}
           >
             Next →

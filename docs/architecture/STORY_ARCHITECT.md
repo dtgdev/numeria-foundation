@@ -490,3 +490,171 @@ Modified:
   before this release -- confirmed by diff review, satisfying the
   acceptance criterion that "existing backend APIs and Canon model remain
   unchanged."
+
+
+## v4.10.1 -- Living Storyboard
+
+### Vision
+
+Building directly on v4.10.0's redesign, this PRD asked for the Blueprint
+to feel like "walking through Pixar's story room": scenes as a horizontal
+filmstrip with artwork placeholders, a single large scene "canvas" for the
+one being worked on, hero portraits with speaking-role indicators,
+emotional and educational progression ribbons across the whole story,
+lightweight scene-to-scene continuity badges, small contextual AI Director
+suggestions, an auto-playing storyboard, and per-scene status badges --
+all without adding editing controls.
+
+### Design -- scoped to a Core Release
+
+All ten features shipped, with data-honesty scoping on three of them:
+
+- **Hero Presence speaking-role indicators (Lead/Supporting/Cameo).**
+  Computed, not authored: the Hero is always Lead (the Story Architect
+  always includes them in every scene); every other Character is
+  "Supporting" if they appear in at least half the Blueprint's scenes,
+  "Cameo" otherwise. This 50% threshold is a documented design choice
+  (`computeSpeakingRoles()`), not an invented dramaturgical judgment --
+  there's no dialogue at Blueprint stage to analyze for actual prominence.
+- **Scene Status (Draft/Reviewed/Approved/Published badges).** The PRD's
+  mockup asks for a 4-state workflow badge, but no such workflow exists
+  as real per-scene data at Blueprint stage -- the whole Blueprint
+  publishes atomically via the single "Approve Blueprint & Create Story"
+  action, so every scene is identically un-published until that one
+  action fires. Implementing four distinct states would fabricate review/
+  approval history that was never recorded. Scoped instead to an honest
+  2-state **Draft/Ready** badge computed from real field completeness
+  (`computeSceneCompleteness()`): "Ready" once title, both purposes,
+  emotion, and summary are all filled in.
+- **Play Storyboard autoplay.** v4.10.0 deliberately kept Story Preview
+  manual-only because a fixed per-scene dwell time would be an invented
+  pacing number. This PRD explicitly asks for autoplay, so rather than
+  decline it again, `computeSceneDisplayDurationMs()` derives each
+  scene's dwell time from that scene's own real word count at a 140-wpm
+  silent-reading pace, clamped to 4-15 seconds. This resolves the earlier
+  concern honestly instead of overriding it: the timing is still real
+  data, just autoplay is now the default rather than opt-in. Any manual
+  Prev/Next/Play-Pause action hands control back to the viewer, and
+  autoplay stops (doesn't loop) at the last scene.
+
+Everything else -- the Filmstrip's thumbnails, the large single-scene
+canvas, the Story Arc Ribbon's real per-scene emotion display, the
+Learning Progress Ribbon's per-scene ticks, "Continues from"/"Leads to"
+badges, and the capped-at-3 Director's Notes -- shipped exactly as
+specified.
+
+### Implementation
+
+**New pure helpers** in `storyArchitectProfile.ts`:
+
+- `computeSpeakingRoles(scenes, heroId) -> Map<id, SpeakingRole>` --
+  Lead/Supporting/Cameo from real participation frequency (see above).
+- `computeSceneCompleteness(scene) -> "draft" | "ready"` -- the honest
+  2-state Scene Status substitute (see above).
+- `computeDirectorSuggestions(scene) -> DirectorSuggestion[]` (max 3) --
+  the same rule-based heuristic-engine discipline `computeCoPilotNotes()`
+  already established, narrowed to one scene: missing emotion, missing
+  educational purpose, a very short narrative purpose, no summary, no
+  location, no supporting cast. Returns the first three unmet checks.
+- `computeSceneDisplayDurationMs(scene) -> number` -- autoplay timing
+  from real word count (see above).
+
+**Two new components**, both under `StoryArchitect/components/`:
+
+- `StoryboardFilmstrip` -- supersedes `StoryFlowRail` (v4.10.0, now
+  retired and deleted). A horizontal scroll of thumbnail cards, each
+  showing the same inert illustration placeholder every Scene Card
+  shows, the real title, emotion, a truncated one-line purpose, and a
+  Draft/Ready status dot. A trailing "+ Add Scene" tile replaces the
+  standalone button that used to sit below the old vertical list.
+- `StoryArcRibbon` -- the emotional-progression ribbon. Deliberately
+  displays each scene's real, author-typed `emotion` text in sequence
+  rather than inventing a sentiment score or valence color scheme --
+  freeform emotion text has no governed vocabulary to map onto a
+  "positive/negative" scale honestly.
+
+**Enhanced existing components:**
+
+- `EducationalJourney` -- now takes `scenes`/`activeIndex`/`onSelect`
+  instead of a single `activeStageKey`, rendering a small numbered tick
+  per scene under its real, governed stage (same
+  `educationalJourneyStageForBeat()` remap as before), so the "across
+  scenes" distribution the PRD asks for is visible, not just the one
+  scene currently open.
+- `SceneCard` -- doubles as the large single-scene "canvas" now (only
+  the active scene ever renders it -- no more vertical list, so the old
+  Focus Mode dimming CSS was removed as dead code). Gained a speaking-
+  role `Badge` per cast member, a "Leads to Scene N" line alongside the
+  existing "Continues from," a Draft/Ready status `Badge` in the
+  toolbar, and a Director's Notes box (shown only in Overview mode, so
+  it never sits on top of the edit form).
+- `StoryPreview` -- gained autoplay (default on) with a Play/Pause
+  control; per-scene timing from `computeSceneDisplayDurationMs()`.
+
+**Workspace rewrite.** `StoryArchitectWorkspace.tsx`'s "Story Flow" +
+"Scene Outline" Cards were merged into one "Storyboard" Card:
+`StoryboardFilmstrip` -> `StoryArcRibbon` -> `EducationalJourney` -> the
+single `SceneCard` canvas. State changed from v4.10.0's single
+`expandedIndex` (which conflated "which scene is visible" with "is it
+being edited") to `activeIndex`/`canvasEditing`: a derived `displayIndex`
+clamps automatically to a valid scene (defaulting to Scene 1, falling
+back gracefully if the active scene is deleted/merged away) with no
+`useEffect` needed to keep it in sync. `speakingRoleById` is computed
+once via `useMemo`; `directorSuggestions` recomputes only for the active
+scene. `handleGenerate()`, `handleApprove()`, the "vision" stage, and the
+Story Architect Co-Pilot Card are untouched.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryboardFilmstrip/{StoryboardFilmstrip.tsx,StoryboardFilmstrip.css}`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryArcRibbon/{StoryArcRibbon.tsx,StoryArcRibbon.css}`
+
+Deleted (superseded):
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryFlowRail/{StoryFlowRail.tsx,StoryFlowRail.css}`
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/storyArchitectProfile.ts`
+  -- `computeSpeakingRoles()`, `computeSceneCompleteness()`,
+  `computeDirectorSuggestions()`, `computeSceneDisplayDurationMs()`.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/EducationalJourney/{EducationalJourney.tsx,EducationalJourney.css}`
+  -- per-scene ticks.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/SceneCard/{SceneCard.tsx,SceneCard.css}`
+  -- canvas mode, role badges, "Leads to," status badge, Director's Notes.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryPreview/{StoryPreview.tsx,StoryPreview.css}`
+  -- autoplay.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+  -- Filmstrip + Canvas layout; `activeIndex`/`canvasEditing` state.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.css`
+  -- Focus Mode dimming rule removed (dead code), canvas whitespace rule
+  added.
+
+### Declined, with reasons
+
+- **Literal Draft/Reviewed/Approved/Published per-scene workflow** --
+  declined; no such workflow persists at Blueprint stage (publishing is
+  atomic across the whole Blueprint). Implemented as an honest 2-state
+  Draft/Ready completeness badge instead of fabricating review history.
+- **Sentiment-colored Story Arc Ribbon** -- declined; freeform `emotion`
+  text has no governed vocabulary to map onto a positive/negative scale.
+  The ribbon shows each scene's real emotion text in sequence instead.
+- **Speaking-role inference from dialogue prominence** -- declined; no
+  dialogue exists at Blueprint stage. Roles are computed from real
+  scene-participation frequency instead.
+
+### Verification
+
+- `npx tsc -b --force` (frontend, `*.tsbuildinfo` cleared first) --
+  clean, zero errors, across the two new nested component directories
+  and the deleted `StoryFlowRail` directory.
+- Confirmed no remaining code references to `StoryFlowRail`,
+  `expandedIndex`, or the retired `.story-architect-scene-list`/
+  `.has-active-scene` classes anywhere under `apps/studio/frontend/src/`
+  (only explanatory doc-comment mentions of the retired names remain).
+- Confirmed no new CSS references a nonexistent design token (grepped
+  `--numeria-shadow-md`/`--numeria-brand` against every file this
+  release touched -- none found).
+- `handleGenerate()`, `handleApprove()`, `validateStoryBlueprint()`,
+  `publishStoryBlueprint()`, and the "vision" stage are unchanged from
+  v4.10.0, satisfying the acceptance criterion that Story Architect
+  generation/validation/publishing/Canon grounding remain unchanged.

@@ -19,8 +19,10 @@ import {
   computeBlueprintHealth,
   computeBlueprintProgress,
   computeCoPilotNotes,
+  computeDirectorSuggestions,
+  computeSceneCompleteness,
+  computeSpeakingRoles,
   duplicateScene,
-  educationalJourneyStageForBeat,
   listHeroOptions,
   listLocationOptions,
   mergeScenes,
@@ -34,7 +36,8 @@ import {
 import BlueprintProgress from "./components/BlueprintProgress/BlueprintProgress";
 import EducationalJourney from "./components/EducationalJourney/EducationalJourney";
 import SceneCard from "./components/SceneCard/SceneCard";
-import StoryFlowRail from "./components/StoryFlowRail/StoryFlowRail";
+import StoryArcRibbon from "./components/StoryArcRibbon/StoryArcRibbon";
+import StoryboardFilmstrip from "./components/StoryboardFilmstrip/StoryboardFilmstrip";
 import StoryPreview from "./components/StoryPreview/StoryPreview";
 
 import "./StoryArchitectWorkspace.css";
@@ -64,21 +67,21 @@ type Stage = "vision" | "blueprint" | "publishing";
  * (Task 3/4), nothing is written to Canon until "Approve Blueprint &
  * Create Story" (Task 11).
  *
- * v4.10.0 -- "Visual Story Blueprint". The Scene Outline is no longer
- * a wall of always-open forms: each Scene renders as a calm
- * `SceneCard` (Overview by default, Edit on demand -- Progressive
- * Disclosure, only one open at a time via `expandedIndex`), the old
- * "Story Arc" text list becomes a clickable `StoryFlowRail`, the
- * eight-line health checklist collapses into one `BlueprintProgress`
- * bar, an `EducationalJourney` strip shows Introduce/Practice/
- * Challenge/Master with the actively-edited Scene's stage
- * highlighted, and a "Preview Story" button steps through the
- * Blueprint like a storyboard via `StoryPreview`. This is a
- * presentation redesign only -- every mutation still flows through
- * the same `storyArchitectProfile.ts` helpers (`updateScene()`,
- * `reorderScenes()`, `mergeScenes()`, `splitScene()`, `removeScene()`,
- * now also `duplicateScene()`), and `handleGenerate()`/
- * `handleApprove()` are untouched. */
+ * v4.10.0 -- "Visual Story Blueprint". The Scene Outline became a
+ * vertical stack of calm `SceneCard`s (Overview by default, Edit on
+ * demand), navigated by a `StoryFlowRail`.
+ *
+ * v4.10.1 -- "Living Storyboard". Superseded the vertical stack with a
+ * film-production-board layout: a `StoryboardFilmstrip` of scene
+ * thumbnails across the top (replaces `StoryFlowRail`, now retired),
+ * a `StoryArcRibbon` (real per-scene emotion progression) and an
+ * enhanced `EducationalJourney` (per-scene ticks) beneath it, and a
+ * single large `SceneCard` "canvas" showing only the active scene --
+ * `activeIndex`/`canvasEditing` replace v4.10.0's `expandedIndex`,
+ * since there is now only ever one Scene Card on screen at a time
+ * (Focus Mode dimming is no longer needed and was removed). Every
+ * mutation still flows through the same `storyArchitectProfile.ts`
+ * helpers, and `handleGenerate()`/`handleApprove()` are untouched. */
 export default function StoryArchitectWorkspace({
   entities,
   initialHeroId,
@@ -106,7 +109,8 @@ export default function StoryArchitectWorkspace({
   const [publishError, setPublishError] = useState("");
   const [publishing, setPublishing] = useState(false);
 
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [canvasEditing, setCanvasEditing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
@@ -141,19 +145,38 @@ export default function StoryArchitectWorkspace({
 
   const coPilotNotes = useMemo(() => computeCoPilotNotes(scenes), [scenes]);
 
-  const activeStageKey = useMemo(() => {
-    if (expandedIndex === null) return null;
-    const scene = scenes[expandedIndex];
-    return scene ? educationalJourneyStageForBeat(scene.narrative_beat) : null;
-  }, [expandedIndex, scenes]);
+  const speakingRoleById = useMemo(
+    () => computeSpeakingRoles(scenes, resolvedHeroId),
+    [scenes, resolvedHeroId],
+  );
 
-  function handleSelectFlowNode(index: number) {
-    setExpandedIndex(index);
-    requestAnimationFrame(() => {
-      document
-        .getElementById(`story-architect-scene-${index}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
+  // Falls back to Scene 1 once scenes exist and clamps automatically if
+  // the active scene is deleted/merged out from under it -- no effect
+  // needed to keep this in sync with `scenes`.
+  const displayIndex =
+    activeIndex !== null && activeIndex < scenes.length
+      ? activeIndex
+      : scenes.length > 0
+        ? 0
+        : null;
+
+  const activeScene = displayIndex !== null ? scenes[displayIndex] : null;
+
+  const directorSuggestions = useMemo(
+    () => (activeScene ? computeDirectorSuggestions(activeScene) : []),
+    [activeScene],
+  );
+
+  function handleSelectScene(index: number) {
+    setActiveIndex(index);
+    setCanvasEditing(false);
+  }
+
+  function handleAddScene() {
+    const insertIndex = scenes.length;
+    setScenes(addScene(scenes, scenes.length - 1));
+    setActiveIndex(insertIndex);
+    setCanvasEditing(true);
   }
 
   async function handleGenerate() {
@@ -181,6 +204,8 @@ export default function StoryArchitectWorkspace({
       setPrimaryConceptName(draft.primary_concept_name);
       setRationale(draft.rationale);
       setScenes(draft.scenes);
+      setActiveIndex(null);
+      setCanvasEditing(false);
       setStage("blueprint");
     } catch (caughtError) {
       setGenerateError(
@@ -335,67 +360,72 @@ export default function StoryArchitectWorkspace({
             </div>
           </Card>
 
-          <Card title="Story Flow" description="The whole shape of the story, at a glance -- click any beat to jump to it.">
-            <StoryFlowRail scenes={scenes} activeIndex={expandedIndex} onSelect={handleSelectFlowNode} />
-            <EducationalJourney activeStageKey={activeStageKey} />
-          </Card>
-
           <Card
-            title="Scene Outline"
-            description="Tap a Scene to focus on it. Everything else stays out of the way."
+            title="Storyboard"
+            description="A film production board, not a form -- scan the Filmstrip, tap a scene to bring it into the canvas below."
             action={
               <Button variant="ghost" onClick={() => setPreviewOpen(true)} disabled={scenes.length === 0}>
-                ▶ Preview Story
+                ▶ Play Storyboard
               </Button>
             }
           >
-            <div
-              className={`story-architect-scene-list ${
-                expandedIndex !== null ? "has-active-scene" : ""
-              }`}
-            >
-              {scenes.map((scene, index) => (
+            <StoryboardFilmstrip
+              scenes={scenes}
+              activeIndex={displayIndex}
+              onSelect={handleSelectScene}
+              onAddScene={handleAddScene}
+            />
+
+            <StoryArcRibbon scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
+
+            <EducationalJourney scenes={scenes} activeIndex={displayIndex} onSelect={handleSelectScene} />
+
+            {activeScene && displayIndex !== null && (
+              <div className="story-architect-canvas">
                 <SceneCard
-                  key={index}
-                  scene={scene}
-                  index={index}
-                  previousSceneTitle={index > 0 ? scenes[index - 1].title || null : null}
+                  scene={activeScene}
+                  index={displayIndex}
+                  previousSceneTitle={displayIndex > 0 ? scenes[displayIndex - 1].title || null : null}
+                  nextSceneTitle={
+                    displayIndex < scenes.length - 1 ? scenes[displayIndex + 1].title || null : null
+                  }
+                  completeness={computeSceneCompleteness(activeScene)}
+                  speakingRoleById={speakingRoleById}
+                  directorSuggestions={directorSuggestions}
                   resolvedHeroId={resolvedHeroId}
                   resolvedHeroName={resolvedHeroName}
                   heroOptions={heroOptions}
                   locationOptions={locationOptions}
                   entitiesById={entitiesById}
-                  expanded={expandedIndex === index}
-                  onToggleExpand={() =>
-                    setExpandedIndex((current) => (current === index ? null : index))
-                  }
-                  onUpdate={(patch) => setScenes(updateScene(scenes, index, patch))}
-                  onMoveUp={() => setScenes(reorderScenes(scenes, index, index - 1))}
-                  onMoveDown={() => setScenes(reorderScenes(scenes, index, index + 1))}
-                  onDuplicate={() => setScenes(duplicateScene(scenes, index))}
+                  expanded={canvasEditing}
+                  onToggleExpand={() => setCanvasEditing((value) => !value)}
+                  onUpdate={(patch) => setScenes(updateScene(scenes, displayIndex, patch))}
+                  onMoveUp={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex - 1))}
+                  onMoveDown={() => setScenes(reorderScenes(scenes, displayIndex, displayIndex + 1))}
+                  onDuplicate={() => {
+                    setScenes(duplicateScene(scenes, displayIndex));
+                    setActiveIndex(displayIndex + 1);
+                    setCanvasEditing(false);
+                  }}
                   onDelete={() => {
-                    setScenes(removeScene(scenes, index));
-                    setExpandedIndex((current) => (current === index ? null : current));
+                    setScenes(removeScene(scenes, displayIndex));
+                    setCanvasEditing(false);
                   }}
                   onMerge={() => {
-                    setScenes(mergeScenes(scenes, index));
-                    setExpandedIndex(null);
+                    setScenes(mergeScenes(scenes, displayIndex));
+                    setCanvasEditing(false);
                   }}
                   onSplit={() => {
-                    setScenes(splitScene(scenes, index));
-                    setExpandedIndex(null);
+                    setScenes(splitScene(scenes, displayIndex));
+                    setCanvasEditing(false);
                   }}
-                  canMoveUp={index > 0}
-                  canMoveDown={index < scenes.length - 1}
-                  canMerge={index < scenes.length - 1}
+                  canMoveUp={displayIndex > 0}
+                  canMoveDown={displayIndex < scenes.length - 1}
+                  canMerge={displayIndex < scenes.length - 1}
                   canDelete={scenes.length > 1}
                 />
-              ))}
-            </div>
-
-            <Button variant="ghost" onClick={() => setScenes(addScene(scenes, scenes.length - 1))}>
-              + Add Scene
-            </Button>
+              </div>
+            )}
           </Card>
 
           <Card padding="small">
