@@ -1,0 +1,183 @@
+"""Models for the AI Story Architect (v4.8.0 -- "AI Story Architect").
+
+Two distinct operations live behind these models:
+
+- Drafting (`StoryBlueprintDraftRequest` -> `StoryBlueprintDraftResponse`):
+  the same "AI may recommend, humans approve" shape every other
+  AI-assist flow in this codebase already uses (see
+  `app.services.ai_assist_service`) -- nothing is written to disk,
+  every field stays editable, and every reference the model returns
+  is checked against real Canon IDs before it ever reaches the
+  frontend.
+- Publishing (`StoryBlueprintPublishRequest` -> `StoryBlueprintPublishResult`):
+  an author-approved blueprint becomes real Canon -- one Book, one
+  LearningObjective, N Scenes, and N `PART_OF_BOOK` Relationships (so
+  the Scenes are correctly ordered from the moment they're created,
+  closing a pre-existing gap where Scenes made through the standalone
+  Scene creator never got a `PART_OF_BOOK` edge at all -- see
+  `docs/architecture/CONTEXTUAL_STORY_COPILOT.md`'s v4.8.0 section).
+  Every entity in the batch is still validated against the real Canon
+  Validation Engine before anything is written -- see
+  `story_architect_service.py`'s `_validate_batch()`.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.models.creator import CanonDiagnostic
+
+
+class StoryArchitectSceneDraft(BaseModel):
+    """One scene proposed by the AI Story Architect, before the
+    author has edited anything (Task 4 -- "Intelligent Scene
+    Extraction")."""
+
+    title: str
+    narrative_purpose: str
+    educational_purpose: str
+    narrative_beat: str
+    emotion: str | None = None
+    summary: str
+
+
+class StoryBlueprintDraftRequest(BaseModel):
+    """The author's opening Story Vision prompt (Task 2), plus an
+    optional Hero pick if the author already knows who the story is
+    about."""
+
+    brief: str = Field(min_length=3, max_length=2000)
+    hero_id: str | None = None
+
+    @field_validator("brief")
+    @classmethod
+    def normalize_brief(cls, value: str) -> str:
+        normalized = value.strip()
+
+        if not normalized:
+            raise ValueError("Value cannot be blank.")
+
+        return normalized
+
+    @field_validator("hero_id")
+    @classmethod
+    def normalize_hero_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+
+        normalized = value.strip()
+        return normalized or None
+
+
+class StoryBlueprintDraftResponse(BaseModel):
+    """The AI's proposed Book Blueprint (Task 3), fully editable by
+    the author before anything is published."""
+
+    title: str
+    summary: str
+    learning_goal: str
+    target_age_min: int
+    target_age_max: int
+    hero_id: str
+    hero_name: str
+    primary_concept_id: str
+    primary_concept_name: str
+    scenes: list[StoryArchitectSceneDraft]
+    rationale: str
+    context_entities: list[str] = Field(default_factory=list)
+
+
+class StoryBlueprintSceneInput(BaseModel):
+    """One scene as the author has finalized it, right before
+    "Approve Blueprint & Create Story" (Task 11)."""
+
+    title: str = Field(min_length=2, max_length=150)
+    narrative_purpose: str = Field(min_length=2, max_length=200)
+    educational_purpose: str = Field(min_length=2, max_length=200)
+    narrative_beat: str = Field(min_length=2, max_length=40)
+    emotion: str | None = Field(default=None, max_length=60)
+    summary: str = Field(min_length=10, max_length=2000)
+    participants: list[str] = Field(default_factory=list)
+    concepts: list[str] = Field(default_factory=list)
+
+    @field_validator(
+        "title", "narrative_purpose", "educational_purpose", "narrative_beat", "summary"
+    )
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+
+        if not normalized:
+            raise ValueError("Value cannot be blank.")
+
+        return normalized
+
+    @field_validator("emotion")
+    @classmethod
+    def normalize_emotion(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+
+        normalized = value.strip()
+        return normalized or None
+
+
+class StoryBlueprintPublishRequest(BaseModel):
+    """The author-approved blueprint (Task 11 -- "Automatic Canon
+    Integration"). Publishing this creates real Canon: one Book, one
+    LearningObjective, and every Scene below (each correctly ordered
+    via a real `PART_OF_BOOK` relationship) -- all validated together
+    before anything is written, and nothing is written if any one
+    entity fails validation."""
+
+    title: str = Field(min_length=2, max_length=150)
+    summary: str = Field(min_length=10, max_length=2000)
+    learning_goal: str = Field(min_length=10, max_length=2000)
+    grade_band: str = Field(min_length=2, max_length=40)
+    target_age_min: int = Field(ge=3, le=18)
+    target_age_max: int = Field(ge=3, le=18)
+    hero_id: str = Field(min_length=3, max_length=100)
+    primary_concept_id: str = Field(min_length=3, max_length=100)
+    scenes: list[StoryBlueprintSceneInput] = Field(min_length=1, max_length=24)
+
+    @field_validator("title", "summary", "learning_goal", "grade_band")
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        normalized = value.strip()
+
+        if not normalized:
+            raise ValueError("Value cannot be blank.")
+
+        return normalized
+
+    @field_validator("hero_id", "primary_concept_id")
+    @classmethod
+    def normalize_required_id(cls, value: str) -> str:
+        normalized = value.strip()
+
+        if not normalized:
+            raise ValueError("Value cannot be blank.")
+
+        return normalized
+
+
+class StoryBlueprintPublishResult(BaseModel):
+    book_id: str
+    book_path: str
+    learning_objective_id: str
+    learning_objective_path: str
+    scene_ids: list[str]
+    relationship_ids: list[str]
+    message: str
+
+
+class StoryBlueprintValidationResult(BaseModel):
+    """Returned by the dry-run `/validate` endpoint so the frontend
+    can show real diagnostics on the Story Blueprint Health checklist
+    (Task 10) before the author commits to publishing."""
+
+    valid: bool
+    errors: list[str] = Field(default_factory=list)
+    diagnostics: list[CanonDiagnostic] = Field(default_factory=list)

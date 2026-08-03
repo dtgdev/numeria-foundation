@@ -37,6 +37,12 @@ import {
 import DirectorPanel from
   "../../intelligence/DirectorPanel/DirectorPanel";
 
+import StoryArchitectWorkspace from
+  "./components/StoryArchitect/StoryArchitectWorkspace";
+import LivingBookOpening from
+  "../../components/creator/LivingStoryCanvas/components/LivingBookOpening/LivingBookOpening";
+import type { StoryBlueprintPublishResult } from "../../api/storyArchitect";
+
 import {
   getBookCharacters,
   getBookLocations,
@@ -129,6 +135,7 @@ export default function StoryStudio({
     setActiveSection,
     activeBookId,
     setActiveBookId,
+    refreshStudio,
   } = useStudio();
 
   const [query, setQuery] = useState("");
@@ -146,6 +153,64 @@ export default function StoryStudio({
   const handleForgeStory = () => {
     onCreateStory?.(isBook && selectedStory ? selectedStory : undefined);
   };
+
+  // v4.8.0 -- "AI Story Architect". Authors begin here instead of a
+  // blank manuscript (acceptance criterion 1): a full-workspace
+  // takeover (mirrors LivingStoryCanvas's own stage-based full-screen
+  // pattern below) that walks Vision -> grounded Blueprint -> Scene
+  // Outline -> "Approve Blueprint & Create Story" before a single
+  // Scene entity exists. "+ Forge Story" (the existing direct Scene
+  // creator) stays as a secondary escape hatch, unchanged.
+  const [architectOpen, setArchitectOpen] = useState(false);
+  const [architectCinematic, setArchitectCinematic] = useState<{
+    hero: CanonEntity | null;
+    title: string;
+    firstSceneId: string | null;
+  } | null>(null);
+
+  function handleOpenStoryArchitect() {
+    setArchitectOpen(true);
+  }
+
+  async function handleBlueprintPublished(
+    result: StoryBlueprintPublishResult,
+    heroEntity: CanonEntity | null,
+    title: string,
+  ) {
+    setArchitectOpen(false);
+
+    // Task 11 -- "Automatic Canon Integration" just wrote a real
+    // Book, LearningObjective, N Scenes, and N PART_OF_BOOK
+    // relationships to disk. Refresh the shared entity graph before
+    // navigating anywhere, exactly like every other creator flow's
+    // `onChanged`/publish handler already does (see
+    // CharacterStudio.tsx's `refreshStudio()` call sites).
+    await refreshStudio(result.book_id);
+
+    try {
+      const refreshedStories = await Numeria.story.list();
+      setStories(refreshedStories);
+    } catch {
+      // Non-fatal -- refreshStudio() above already made the new Book
+      // and Scenes real; the local Story Forge library list will
+      // simply catch up on the next natural reload.
+    }
+
+    setArchitectCinematic({
+      hero: heroEntity,
+      title,
+      firstSceneId: result.scene_ids[0] ?? null,
+    });
+  }
+
+  function handleArchitectCinematicComplete() {
+    const firstSceneId = architectCinematic?.firstSceneId ?? null;
+    setArchitectCinematic(null);
+
+    if (firstSceneId) {
+      handleOpenChapter(firstSceneId);
+    }
+  }
 
   // v4.5.0 (Tasks 6/13/16, "Continue Writing" / "Story Resume").
   // `activeBookId` is already persisted to localStorage (v1.13.0) --
@@ -800,6 +865,10 @@ export default function StoryStudio({
             </Button>
           )}
 
+          <Button onClick={handleOpenStoryArchitect}>
+            + AI Story Architect
+          </Button>
+
           <Button
             onClick={handleForgeStory}
             disabled={!onCreateStory}
@@ -810,6 +879,28 @@ export default function StoryStudio({
       }
     />
   );
+
+  if (architectCinematic) {
+    return (
+      <LivingBookOpening
+        character={architectCinematic.hero}
+        bookTitle={architectCinematic.title || "A New Adventure"}
+        direction="opening"
+        onComplete={handleArchitectCinematicComplete}
+      />
+    );
+  }
+
+  if (architectOpen) {
+    return (
+      <StoryArchitectWorkspace
+        entities={entities}
+        initialHeroId={isBook && selectedStory ? null : selectedStory?.id ?? null}
+        onClose={() => setArchitectOpen(false)}
+        onPublished={handleBlueprintPublished}
+      />
+    );
+  }
 
   return (
     <ForgeLayout

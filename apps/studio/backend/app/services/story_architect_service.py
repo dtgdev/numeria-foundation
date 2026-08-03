@@ -1,0 +1,785 @@
+"""AI Story Architect (v4.8.0 -- "AI Story Architect: From Idea to
+Complete Story Blueprint").
+
+Two responsibilities, kept in one module because they share the same
+narrative-beat vocabulary and Canon-grounding conventions, but they
+never share code paths that matter for safety:
+
+- `generate_blueprint()` drafts a complete Book Blueprint (title,
+  learning goal, audience, and a full scene-by-scene outline) from a
+  short natural-language Story Vision brief. It never writes to disk.
+  It mirrors `ai_assist_service.generate_draft()`'s shape exactly --
+  same "AI is not the source of truth" grounding discipline, same
+  known-ID allow-list filtering on every reference field the model
+  returns. "AI is a collaborative architect, never the author" (the
+  PRD's own words) is enforced structurally here: the tool schema has
+  no field for manuscript prose, only structural/planning fields.
+
+- `publish_blueprint()` turns an author-*approved* blueprint into real
+  Canon: one Book, one LearningObjective, and N Scenes -- each Scene
+  correctly ordered via a real `PART_OF_BOOK` Relationship entity
+  (`relationship_properties: {chapter, scene_number, opening_scene}`),
+  closing a real, pre-existing gap where Scenes made through the
+  standalone Scene creator (`scene_creator_service.py`) only ever
+  wrote their inline `book: {id}` field and never created the
+  relationship `getBookScenes()` (`storyProfile.ts`) actually reads
+  order from -- meaning those Scenes are invisible to Book Outline
+  entirely. Every entity in the batch is validated together, against
+  each other and the real Canon, by `_validate_batch()` before a
+  single byte is written; if any one entity fails, nothing is
+  written -- see that function's docstring for why a bespoke merge
+  (rather than reusing `canon_validation.validate_draft()` once per
+  entity) is necessary here.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from numeria_forge.diagnostics import Diagnostic
+from numeria_forge.domain.canon.canon import Canon
+from numeria_forge.domain.canon.entity import CanonEntity as ForgeCanonEntity
+from numeria_forge.domain.canon.loader import CanonLoader
+from numeria_forge.domain.canon.validation import (
+    ValidationContext,
+    create_default_canon_validators,
+)
+from numeria_forge.infrastructure.foundation_loader import FoundationLoader
+
+from app.core import repository_root
+from app.services import graph_service
+from app.services.canon_validation import diagnostic_to_dict
+from app.services.creator_service import (
+    RelationshipCreatorService,
+    load_yaml_mapping,
+    slugify,
+)
+from app.services.scene_creator_service import SceneCreatorService
+
+
+DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+
+# The real, already-integrated narrative-beat vocabulary
+# (`storyProfile.ts`'s `NARRATIVE_BEATS`, authored across all 18 real
+# Scenes since v0.63.0). The Story Architect grounds every scene it
+# proposes in these same 8 keys rather than inventing the PRD's
+# literal 7-stage arc vocabulary (Beginning/Discovery/Challenge/
+# Failure/Breakthrough/Understanding/Resolution) -- Task 5's arc
+# visualization is a *display* concern the frontend maps these 8 real
+# beats onto, so the value actually stored on the Scene stays
+# consistent with every Book Outline / Story Timeline view that
+# already reads `narrative_beat` (v0.63.0, v4.3.0, v4.7.2).
+NARRATIVE_BEATS = [
+    "origin",
+    "call",
+    "first_failure",
+    "mentor",
+    "discovery",
+    "victory",
+    "lesson",
+    "next_adventure",
+]
+
+BOOK_ID_PATTERN = re.compile(r"^NUM-BOOK-(\d{6})$")
+LEARNING_OBJECTIVE_ID_PATTERN = re.compile(r"^NUM-LO-(\d{6})$")
+
+SYSTEM_PROMPT = """You are the AI Story Architect for Numeria, a \
+living Canon that teaches children mathematics through story. A \
+human author has given you a short Story Vision -- a spark of an \
+idea -- and wants your help turning it into a complete Book \
+Blueprint: a title, a learning goal, an audience, and a scene-by-\
+scene outline. You are a collaborative architect, never the author \
+-- you never write manuscript prose, only structure and purpose.
+
+Follow these rules without exception:
+
+1. You are not the source of truth -- the Canon is. Only reference an \
+existing Hero or Concept ID if it appears in the lists below. Never \
+invent an ID.
+2. A human will review, edit, reorder, merge, split, and approve \
+every part of your blueprint before any of it becomes real Canon. \
+You are proposing a plan, not deciding one.
+3. Every scene needs two distinct identities: a Narrative Purpose \
+(what happens in the story, e.g. "Meet Vector") and an Educational \
+Purpose (what math idea it introduces or reinforces, e.g. "Introduce \
+direction."). Never merge these into one sentence.
+4. Choose each scene's `narrative_beat` from the provided enum only \
+-- it must trace a coherent arc across the whole scene list (an \
+origin/setup beat first, discovery and challenge beats building \
+tension, a lesson/resolution beat near the end).
+5. Ground the mathematical progression in the chosen Concept: early \
+scenes should introduce the idea concretely, later scenes should let \
+the Hero (and the reader) apply or extend it.
+6. Write in a warm, curious, kid-friendly tone appropriate for the \
+given audience age range.
+7. Always respond by calling the provided tool. Do not respond in \
+plain text.
+8. Use the "rationale" field to briefly explain your structural \
+choices in 1-3 sentences.
+"""
+
+
+class StoryArchitectUnavailableError(RuntimeError):
+    """Mirrors `ai_assist_service.AiAssistUnavailableError` -- the
+    router maps this to 503 (feature not configured) and any other
+    RuntimeError to 502 (the call itself failed)."""
+
+
+def _model_name() -> str:
+    return os.environ.get("NUMERIA_AI_MODEL", DEFAULT_MODEL)
+
+
+def _truncate(value: Any, limit: int) -> str:
+    text = str(value or "").strip().replace("\n", " ")
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _entities_of_type(entity_type: str) -> list[Any]:
+    return [e for e in graph_service.get_entities() if e.type == entity_type]
+
+
+def _guarded_concepts_for_hero(hero_id: str) -> list[Any]:
+    """Concepts this Hero actually guards, via the real `GUARDED_BY`
+    relationship (Concept -> Character) -- the same edge
+    `storyLearningIdentity.ts` reads Symbol grounding from
+    (v4.7.2)."""
+
+    concept_ids = {
+        r.source
+        for r in graph_service.get_relationships()
+        if r.type == "GUARDED_BY" and r.target == hero_id
+    }
+
+    return [e for e in graph_service.get_entities() if e.id in concept_ids]
+
+
+def _build_context(
+    brief: str, hero_id: str | None
+) -> tuple[str, list[str], dict[str, set[str]]]:
+    characters = _entities_of_type("Character")
+    concepts = _entities_of_type("Concept")
+
+    sections: list[str] = []
+    context_entities: list[str] = []
+
+    if hero_id:
+        hero = graph_service.get_entity(hero_id)
+        guarded = _guarded_concepts_for_hero(hero_id)
+
+        if hero is not None:
+            sections.append(
+                f"The author has already chosen the Hero: {hero.id} "
+                f"({hero.name}) -- use this exact ID for `hero_id`."
+            )
+            context_entities.append(hero.id)
+
+        if guarded:
+            lines = [
+                f"- {c.id}: {c.name} — "
+                f"{_truncate(c.data.get('summary', ''), 140)}"
+                for c in guarded
+            ]
+            sections.append(
+                "Concepts this Hero guards (strongly prefer one of "
+                "these exact IDs for `primary_concept_id`):\n"
+                + "\n".join(lines)
+            )
+            context_entities += [c.id for c in guarded]
+    else:
+        char_lines = [
+            f"- {c.id}: {c.name} — {_truncate(c.data.get('role', ''), 100)}"
+            for c in characters[:20]
+        ]
+        sections.append(
+            "Available Heroes (use one of these exact IDs for "
+            "`hero_id`):\n" + "\n".join(char_lines)
+        )
+        context_entities += [c.id for c in characters[:20]]
+
+    concept_lines = [
+        f"- {c.id}: {c.name} — "
+        f"{_truncate(c.data.get('kid_friendly_definition', ''), 140)}"
+        for c in concepts[:30]
+    ]
+    sections.append(
+        "Available Concepts (use one of these exact IDs for "
+        "`primary_concept_id`):\n" + "\n".join(concept_lines)
+    )
+    context_entities += [c.id for c in concepts[:30]]
+
+    known_ids = {
+        "hero_id": {c.id for c in characters},
+        "primary_concept_id": {c.id for c in concepts},
+    }
+
+    return "\n\n".join(sections), context_entities, known_ids
+
+
+def _tool_schema() -> dict[str, Any]:
+    return {
+        "name": "draft_story_blueprint",
+        "description": (
+            "Draft a complete Book Blueprint: title, learning goal, "
+            "audience, and a scene-by-scene outline."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "minLength": 2, "maxLength": 150},
+                "summary": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000,
+                },
+                "learning_goal": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 400,
+                },
+                "target_age_min": {"type": "integer", "minimum": 3, "maximum": 18},
+                "target_age_max": {"type": "integer", "minimum": 3, "maximum": 18},
+                "hero_id": {"type": "string"},
+                "primary_concept_id": {"type": "string"},
+                "scenes": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 10,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 150,
+                            },
+                            "narrative_purpose": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 200,
+                            },
+                            "educational_purpose": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 200,
+                            },
+                            "narrative_beat": {
+                                "type": "string",
+                                "enum": NARRATIVE_BEATS,
+                            },
+                            "emotion": {"type": "string", "maxLength": 60},
+                            "summary": {
+                                "type": "string",
+                                "minLength": 10,
+                                "maxLength": 800,
+                            },
+                        },
+                        "required": [
+                            "title",
+                            "narrative_purpose",
+                            "educational_purpose",
+                            "narrative_beat",
+                            "summary",
+                        ],
+                    },
+                },
+                "rationale": {"type": "string", "maxLength": 600},
+            },
+            "required": [
+                "title",
+                "summary",
+                "learning_goal",
+                "target_age_min",
+                "target_age_max",
+                "hero_id",
+                "primary_concept_id",
+                "scenes",
+                "rationale",
+            ],
+        },
+    }
+
+
+class StoryArchitectService:
+    def __init__(self) -> None:
+        self._relationship_helper = RelationshipCreatorService()
+        self._scene_helper = SceneCreatorService()
+
+    # ------------------------------------------------------------------
+    # Drafting
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def is_configured() -> bool:
+        return bool(os.environ.get("ANTHROPIC_API_KEY"))
+
+    def generate_blueprint(
+        self, *, brief: str, hero_id: str | None
+    ) -> "StoryBlueprintDraftResponse":  # noqa: F821
+        from app.models.story_architect import (
+            StoryArchitectSceneDraft,
+            StoryBlueprintDraftResponse,
+        )
+
+        if not self.is_configured():
+            raise StoryArchitectUnavailableError(
+                "AI drafting is not configured: set ANTHROPIC_API_KEY "
+                "in the backend environment."
+            )
+
+        try:
+            import anthropic
+        except ImportError as exc:
+            raise StoryArchitectUnavailableError(
+                "The 'anthropic' package is not installed. Run `pip "
+                "install -r requirements.txt` in the backend's "
+                "virtual environment to enable AI-assisted drafting."
+            ) from exc
+
+        context_text, context_entities, known_ids = _build_context(
+            brief, hero_id
+        )
+        tool = _tool_schema()
+
+        user_message = f"Story Vision from the author: {brief}\n\n" + (
+            "Relevant existing Canon entities for grounding:\n"
+            + context_text
+        )
+
+        client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+
+        try:
+            response = client.messages.create(
+                model=_model_name(),
+                max_tokens=2200,
+                system=SYSTEM_PROMPT,
+                tools=[tool],
+                tool_choice={"type": "tool", "name": tool["name"]},
+                messages=[{"role": "user", "content": user_message}],
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"Story Blueprint generation failed: {exc}"
+            ) from exc
+
+        tool_use = next(
+            (b for b in response.content if b.type == "tool_use"), None
+        )
+
+        if tool_use is None:
+            raise RuntimeError(
+                "Story Blueprint generation failed: the model did "
+                "not return a structured blueprint."
+            )
+
+        draft = dict(tool_use.input)
+        rationale = str(draft.pop("rationale", "")).strip()
+
+        proposed_hero_id = hero_id or str(draft.get("hero_id", ""))
+        proposed_concept_id = str(draft.get("primary_concept_id", ""))
+
+        if proposed_hero_id not in known_ids["hero_id"]:
+            raise RuntimeError(
+                "The AI proposed a Hero that isn't real Canon. Try "
+                "rephrasing your Story Vision, or choose a Hero "
+                "first."
+            )
+
+        if proposed_concept_id not in known_ids["primary_concept_id"]:
+            raise RuntimeError(
+                "The AI proposed a Concept that isn't real Canon. "
+                "Try rephrasing your Story Vision to name a "
+                "mathematical idea more directly."
+            )
+
+        hero = graph_service.get_entity(proposed_hero_id)
+        concept = graph_service.get_entity(proposed_concept_id)
+
+        scenes = [
+            StoryArchitectSceneDraft(
+                title=str(s.get("title", "")).strip(),
+                narrative_purpose=str(s.get("narrative_purpose", "")).strip(),
+                educational_purpose=str(
+                    s.get("educational_purpose", "")
+                ).strip(),
+                narrative_beat=str(s.get("narrative_beat", "origin")).strip(),
+                emotion=(str(s.get("emotion")).strip() if s.get("emotion") else None),
+                summary=str(s.get("summary", "")).strip(),
+            )
+            for s in draft.get("scenes", [])
+        ]
+
+        age_min = int(draft.get("target_age_min", 6))
+        age_max = int(draft.get("target_age_max", max(age_min, 9)))
+
+        return StoryBlueprintDraftResponse(
+            title=str(draft.get("title", "")).strip(),
+            summary=str(draft.get("summary", "")).strip(),
+            learning_goal=str(draft.get("learning_goal", "")).strip(),
+            target_age_min=age_min,
+            target_age_max=max(age_min, age_max),
+            hero_id=proposed_hero_id,
+            hero_name=hero.name if hero is not None else proposed_hero_id,
+            primary_concept_id=proposed_concept_id,
+            primary_concept_name=(
+                concept.name if concept is not None else proposed_concept_id
+            ),
+            scenes=scenes,
+            rationale=rationale or "No rationale was provided.",
+            context_entities=context_entities,
+        )
+
+    # ------------------------------------------------------------------
+    # Publishing -- atomic batch: Book + LearningObjective + Scenes +
+    # PART_OF_BOOK Relationships.
+    # ------------------------------------------------------------------
+
+    def _next_book_id(self) -> str:
+        highest = 0
+
+        for path in (repository_root() / "knowledge" / "books").rglob(
+            "entity.yaml"
+        ):
+            data = load_yaml_mapping(path)
+            match = BOOK_ID_PATTERN.fullmatch(str(data.get("id", "")))
+
+            if match:
+                highest = max(highest, int(match.group(1)))
+
+        return f"NUM-BOOK-{highest + 1:06d}"
+
+    def _next_learning_objective_id(self) -> str:
+        highest = 0
+        root = repository_root() / "knowledge" / "learning-objectives"
+
+        if root.exists():
+            for path in root.rglob("entity.yaml"):
+                data = load_yaml_mapping(path)
+                match = LEARNING_OBJECTIVE_ID_PATTERN.fullmatch(
+                    str(data.get("id", ""))
+                )
+
+                if match:
+                    highest = max(highest, int(match.group(1)))
+
+        return f"NUM-LO-{highest + 1:06d}"
+
+    def _plan_batch(
+        self, request: "StoryBlueprintPublishRequest"  # noqa: F821
+    ) -> list[tuple[str, str, dict[str, Any], Path]]:
+        """Builds every entity this publish will create, as
+        (entity_id, entity_type, data, proposed_path) tuples -- fully
+        in-memory, nothing written yet. Order matters for the write
+        phase (Book and LearningObjective before Scenes, Scenes
+        before Relationships) but not for validation, which checks
+        the whole batch at once."""
+
+        root = Path("knowledge")
+        batch: list[tuple[str, str, dict[str, Any], Path]] = []
+
+        book_id = self._next_book_id()
+        book_slug = slugify(request.title)
+        book_path = root / "books" / f"{book_id}-{book_slug}" / "entity.yaml"
+
+        book_data = {
+            "id": book_id,
+            "title": request.title,
+            "status": "CANON",
+            "world": "Numeria",
+            "summary": request.summary,
+            "primary_characters": [request.hero_id],
+            "educational_concepts": [],
+            "target_age": {
+                "min": request.target_age_min,
+                "max": request.target_age_max,
+            },
+            "version": "1.0.0",
+            "type": "Book",
+        }
+
+        concept = graph_service.get_entity(request.primary_concept_id)
+
+        if concept is not None:
+            book_data["educational_concepts"] = [concept.name.lower()]
+
+        batch.append((book_id, "Book", book_data, book_path))
+
+        lo_id = self._next_learning_objective_id()
+        lo_slug = slugify(request.learning_goal[:60])
+        lo_path = (
+            root / "learning-objectives" / f"{lo_id}-{lo_slug}" / "entity.yaml"
+        )
+
+        hero = graph_service.get_entity(request.hero_id)
+
+        lo_data = {
+            "id": lo_id,
+            "name": request.learning_goal[:100],
+            "type": "LearningObjective",
+            "status": "CANON",
+            "version": "1.0.0",
+            "summary": request.learning_goal,
+            "objective": request.learning_goal,
+            "grade_band": request.grade_band,
+            "teaches": {
+                "concept": {
+                    "id": request.primary_concept_id,
+                    "name": concept.name if concept is not None else "",
+                }
+            },
+            "guardian": {
+                "id": request.hero_id,
+                "name": hero.name if hero is not None else "",
+            },
+            "introduced_in": {"work_id": book_id},
+        }
+
+        batch.append((lo_id, "LearningObjective", lo_data, lo_path))
+
+        scene_id_number = int(
+            re.fullmatch(r"NUM-SCN-(\d{6})", self._scene_helper.next_scene_id())
+            .group(1)
+        )
+        relationship_id_number = int(
+            re.fullmatch(
+                r"NUM-REL-(\d{6})",
+                self._relationship_helper.next_relationship_id(),
+            ).group(1)
+        )
+
+        scene_ids: list[str] = []
+
+        for index, scene in enumerate(request.scenes):
+            scene_id = f"NUM-SCN-{scene_id_number:06d}"
+            scene_id_number += 1
+            scene_ids.append(scene_id)
+
+            scene_slug = slugify(scene.title)
+            scene_path = (
+                root / "scenes" / f"{scene_id}-{scene_slug}" / "entity.yaml"
+            )
+
+            participants = list(
+                dict.fromkeys([request.hero_id, *scene.participants])
+            )
+            concepts = list(
+                dict.fromkeys(
+                    [request.primary_concept_id, *scene.concepts]
+                )
+            )
+
+            scene_data = {
+                "id": scene_id,
+                "name": scene.title,
+                "type": "Scene",
+                "status": "CANON",
+                "version": "1.0.0",
+                "summary": scene.summary,
+                "book": {"id": book_id, "type": "Book"},
+                "participants": participants,
+                "concepts": concepts,
+                "narrative_beat": scene.narrative_beat,
+            }
+
+            if scene.emotion:
+                scene_data["emotional_beat"] = scene.emotion
+
+            batch.append((scene_id, "Scene", scene_data, scene_path))
+
+            rel_id = f"NUM-REL-{relationship_id_number:06d}"
+            relationship_id_number += 1
+
+            rel_slug = slugify(f"{scene_id}-part-of-book-{book_id}")
+            rel_path = (
+                root / "relationships" / f"{rel_id}-{rel_slug}" / "entity.yaml"
+            )
+
+            rel_data = {
+                "id": rel_id,
+                "type": "PART_OF_BOOK",
+                "status": "CANON",
+                "version": "1.0.0",
+                "source": {"id": scene_id, "type": "Scene"},
+                "target": {"id": book_id, "type": "Book"},
+                "description": (
+                    f"The scene \"{scene.title}\" is part of "
+                    f"\"{request.title}\"."
+                ),
+                "relationship_properties": {
+                    "chapter": index + 1,
+                    "scene_number": index + 1,
+                    "opening_scene": index == 0,
+                },
+            }
+
+            batch.append((rel_id, "Relationship", rel_data, rel_path))
+
+        return batch
+
+    def _validate_batch(
+        self, batch: list[tuple[str, str, dict[str, Any], Path]]
+    ) -> list[dict[str, Any]]:
+        """Runs the real Canon Validation Engine's default validator
+        set against the whole batch at once -- not one entity at a
+        time like `canon_validation.validate_draft()` -- because
+        these entities reference *each other* (every Scene references
+        the not-yet-written Book; every Relationship references a
+        not-yet-written Scene and the not-yet-written Book).
+        Validating one at a time the way the single-entity creator
+        flows do would make every one of those references look
+        broken. Instead every phantom entity in the batch is merged
+        into one Canon snapshot together, so they can resolve each
+        other, and only the pre-existing, real Canon backs everything
+        else. Returns diagnostics whose location matches any of the
+        batch's proposed paths."""
+
+        root = repository_root()
+        manifest = FoundationLoader().load(root)
+        canon = CanonLoader().load(manifest.knowledge_root)
+
+        merged_entities = dict(canon.entities)
+        proposed_paths: set[Path] = set()
+
+        for entity_id, entity_type, data, proposed_path in batch:
+            source_path = root / proposed_path
+            proposed_paths.add(source_path)
+            merged_entities[entity_id] = ForgeCanonEntity(
+                id=entity_id,
+                type=entity_type,
+                source_path=source_path,
+                data=data,
+            )
+
+        merged_canon = Canon(
+            root=canon.root,
+            entities=merged_entities,
+            load_errors=canon.load_errors,
+        )
+
+        context = ValidationContext(canon=merged_canon)
+
+        all_diagnostics: list[Diagnostic] = [
+            diagnostic
+            for validator in create_default_canon_validators()
+            for diagnostic in validator.validate(context).diagnostics
+        ]
+
+        batch_diagnostics = [
+            d for d in all_diagnostics if d.location in proposed_paths
+        ]
+
+        return [diagnostic_to_dict(d, root) for d in batch_diagnostics]
+
+    def validate(
+        self, request: "StoryBlueprintPublishRequest"  # noqa: F821
+    ) -> "StoryBlueprintValidationResult":  # noqa: F821
+        from app.models.story_architect import StoryBlueprintValidationResult
+
+        errors: list[str] = []
+        known_ids = {e.id for e in graph_service.get_entities()}
+
+        if request.hero_id not in known_ids:
+            errors.append(f"Hero '{request.hero_id}' does not exist.")
+
+        if request.primary_concept_id not in known_ids:
+            errors.append(
+                f"Concept '{request.primary_concept_id}' does not exist."
+            )
+
+        for scene in request.scenes:
+            for participant in scene.participants:
+                if participant not in known_ids:
+                    errors.append(
+                        f"Unknown participant ID in scene "
+                        f"'{scene.title}': {participant}."
+                    )
+
+            for concept_id in scene.concepts:
+                if concept_id not in known_ids:
+                    errors.append(
+                        f"Unknown concept ID in scene "
+                        f"'{scene.title}': {concept_id}."
+                    )
+
+        diagnostics: list[dict[str, Any]] = []
+
+        if not errors:
+            batch = self._plan_batch(request)
+            diagnostics = self._validate_batch(batch)
+
+        has_error_diagnostic = any(
+            d["severity"] == "error" for d in diagnostics
+        )
+
+        return StoryBlueprintValidationResult(
+            valid=not errors and not has_error_diagnostic,
+            errors=errors,
+            diagnostics=diagnostics,
+        )
+
+    def publish(
+        self, request: "StoryBlueprintPublishRequest"  # noqa: F821
+    ) -> "StoryBlueprintPublishResult":  # noqa: F821
+        from app.models.story_architect import StoryBlueprintPublishResult
+
+        validation = self.validate(request)
+
+        if not validation.valid:
+            raise ValueError(
+                " ".join(validation.errors)
+                or "The blueprint failed real-time Canon validation."
+            )
+
+        batch = self._plan_batch(request)
+        written_paths: list[Path] = []
+
+        try:
+            for entity_id, entity_type, data, relative_path in batch:
+                full_path = repository_root() / relative_path
+                full_path.parent.mkdir(parents=True, exist_ok=False)
+                full_path.write_text(
+                    yaml.safe_dump(
+                        data, sort_keys=False, allow_unicode=True, width=88
+                    ),
+                    encoding="utf-8",
+                )
+                written_paths.append(full_path)
+        except Exception:
+            for path in written_paths:
+                if path.exists():
+                    path.unlink()
+
+                if path.parent.exists() and not any(path.parent.iterdir()):
+                    path.parent.rmdir()
+
+            raise
+
+        graph_service.refresh()
+
+        book_id, _, _, book_path = batch[0]
+        lo_id, _, _, lo_path = batch[1]
+        scene_ids = [eid for eid, etype, _, _ in batch if etype == "Scene"]
+        relationship_ids = [
+            eid for eid, etype, _, _ in batch if etype == "Relationship"
+        ]
+
+        return StoryBlueprintPublishResult(
+            book_id=book_id,
+            book_path=str(book_path),
+            learning_objective_id=lo_id,
+            learning_objective_path=str(lo_path),
+            scene_ids=scene_ids,
+            relationship_ids=relationship_ids,
+            message=(
+                f"Story Blueprint approved -- {len(scene_ids)} scenes "
+                "published to the Numeria canon, fully ordered."
+            ),
+        )
+
+
+story_architect_service = StoryArchitectService()
