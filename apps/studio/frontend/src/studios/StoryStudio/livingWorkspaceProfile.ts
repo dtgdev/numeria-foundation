@@ -1,5 +1,7 @@
-import type { CanonEntity } from "../../api";
+import type { CanonEntity, CanonRelationship } from "../../api";
 import type { BookSceneAppearance } from "./storyProfile";
+import { NARRATIVE_BEATS } from "./storyProfile";
+import { resolveChapterMathPurpose } from "./storyLearningIdentity";
 
 /**
  * v4.5.0 -- "Living Story Workspace". Pure, side-effect-free helpers
@@ -38,24 +40,54 @@ export interface ChapterOutlineNode {
   chapterNumber: number;
   status: ChapterOutlineStatus;
   narrativeBeat: string;
+  /** v4.7.2 -- "Story Learning Identity" (Task 3, "Chapter Learning
+   * Arc"). The real, already-governed beat label (e.g. "Origin",
+   * "Discovery") this chapter's `narrativeBeat` maps to -- the same
+   * label the Story Timeline already shows for this Scene, restated
+   * here as the chapter's honest "Story:" purpose rather than an
+   * invented one-line summary. `""` for a chapter with no real
+   * `narrative_beat` authored yet. */
+  storyPurpose: string;
+  /** The real, hand-authored `INTRODUCES_CONCEPT` relationship
+   * description for this chapter's Scene (see
+   * `resolveChapterMathPurpose()`) -- `null`, never fabricated, when
+   * no such relationship exists yet for this Scene. */
+  mathPurpose: string | null;
 }
+
+const BEAT_LABELS = new Map(
+  NARRATIVE_BEATS.map((beat) => [beat.key, beat.label]),
+);
 
 /** Real, already-authored ordering (`BookSceneAppearance.sceneNumber`)
  * -- chapters missing a real number sort last rather than crashing,
- * same defensive convention `getBookScenes()` itself already uses. */
+ * same defensive convention `getBookScenes()` itself already uses.
+ * `introducesConceptRelationships` is optional so every existing
+ * caller keeps compiling unchanged; when omitted, `mathPurpose` is
+ * honestly `null` for every chapter rather than silently guessing. */
 export function buildChapterOutline(
   scenes: BookSceneAppearance[],
+  introducesConceptRelationships: CanonRelationship[] = [],
 ): ChapterOutlineNode[] {
-  return scenes.map((appearance, index) => ({
-    sceneId: appearance.scene.id,
-    title: appearance.scene.name,
-    chapterNumber: appearance.sceneNumber ?? index + 1,
-    status: "written",
-    narrativeBeat:
+  return scenes.map((appearance, index) => {
+    const narrativeBeat =
       typeof appearance.scene.data.narrative_beat === "string"
         ? appearance.scene.data.narrative_beat
-        : "",
-  }));
+        : "";
+
+    return {
+      sceneId: appearance.scene.id,
+      title: appearance.scene.name,
+      chapterNumber: appearance.sceneNumber ?? index + 1,
+      status: "written",
+      narrativeBeat,
+      storyPurpose: narrativeBeat ? BEAT_LABELS.get(narrativeBeat) ?? "" : "",
+      mathPurpose: resolveChapterMathPurpose(
+        appearance.scene.id,
+        introducesConceptRelationships,
+      ),
+    };
+  });
 }
 
 /** The next real, honestly-unwritten chapter slot -- one number past

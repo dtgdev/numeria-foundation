@@ -571,3 +571,124 @@
     justify-content: center;
   }
 }
+
+/* v4.7.2 -- "Story Learning Identity" (Task 1). Replaces the old
+ * empty "Learning Goal" + "Concepts" cards with one prominent
+ * section: Primary Concept, Symbol, Learning Goal, Reader Level,
+ * plus a Related Concepts chip row. A 2-column field grid on wide
+ * viewports, stacking to 1 column on narrow ones (matches the Card
+ * component's own responsive convention elsewhere in this Studio). */
+.story-forge-learning-identity {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.story-forge-learning-identity-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.story-forge-learning-identity-field-wide {
+  grid-column: 1 / -1;
+}
+
+.story-forge-learning-identity-field p {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.story-forge-learning-identity-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.story-forge-learning-identity-field .story-forge-entity-list-button {
+  display: inline-flex;
+  width: auto;
+  padding: 2px 4px;
+}
+
+.story-forge-learning-identity-empty {
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}
+
+/* Deliberately not a <button> -- v4.7.2 has no backend write endpoint
+ * for Book fields yet (see docs/architecture/CONTEXTUAL_STORY_COPILOT.md,
+ * "Declined, with reasons"), so this renders the PRD's exact copy as
+ * a static badge rather than a dead or misleading control. */
+.story-forge-learning-identity-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  font-style: normal;
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+.story-forge-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.story-forge-chip {
+  padding: 4px var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast),
+    border-color var(--numeria-transition-fast);
+}
+
+.story-forge-chip:hover,
+.story-forge-chip:focus-visible {
+  border-color: var(--numeria-canon-blue);
+}
+
+/* v4.7.2 -- "Story Learning Identity" (Task 4, "Story Readiness"). A
+ * compact ✓/○ checklist -- deliberately plain (no progress bars,
+ * scores, or color-coded severity) per the PRD's explicit caution
+ * against turning this into a diagnostics dashboard. */
+.story-forge-readiness-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-forge-readiness-item {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.story-forge-readiness-item-met {
+  color: var(--numeria-text-primary);
+}
+
+.story-forge-readiness-glyph {
+  display: inline-flex;
+  width: 16px;
+  justify-content: center;
+  color: var(--numeria-text-muted);
+}
+
+.story-forge-readiness-item-met .story-forge-readiness-glyph {
+  color: var(--numeria-canon-blue);
+}

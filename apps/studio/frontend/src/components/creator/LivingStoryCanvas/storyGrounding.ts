@@ -2,6 +2,7 @@ import type { CanonEntity } from "../../../api";
 import type { HeroMathematicalSignature } from "../../../studios/CharacterStudio/characterProfile";
 import { readText } from "../../../studios/CharacterStudio/characterProfile";
 import { getBookCharacters } from "../../../studios/StoryStudio/storyProfile";
+import type { BookSceneAppearance } from "../../../studios/StoryStudio/storyProfile";
 
 /**
  * v4.3.0 -- "Mathematical Story Grounding". The one shared resolver
@@ -48,6 +49,7 @@ export interface ResolvedConcept {
 export function resolveBookConcepts(
   book: CanonEntity | null,
   entities: CanonEntity[],
+  bookScenes?: BookSceneAppearance[],
 ): ResolvedConcept[] {
   if (!book) {
     return [];
@@ -60,24 +62,120 @@ export function resolveBookConcepts(
       )
     : [];
 
-  if (names.length === 0) {
-    return [];
+  if (names.length > 0) {
+    const lowerNames = new Set(names.map((name) => name.toLowerCase().trim()));
+
+    const matched = entities
+      .filter(
+        (entity) =>
+          entity.type === "Concept" && lowerNames.has(entity.name.toLowerCase().trim()),
+      )
+      .map((concept) => ({
+        concept,
+        guardian: readConceptGuardian(concept, entities),
+      }));
+
+    if (matched.length > 0) {
+      return matched;
+    }
   }
 
-  const lowerNames = new Set(names.map((name) => name.toLowerCase().trim()));
+  // v4.7.2 -- "Story Learning Identity". `Book.educational_concepts`
+  // is free-text and frequently doesn't name-match any real Concept
+  // (confirmed for NUM-BOOK-000001 itself -- its labels are
+  // "change"/"observation"/"difference"/"curiosity"/"evidence",
+  // none of which match a real Concept name like "Delta" or
+  // "Derivative"). Every real Scene, though, carries its own real
+  // `concepts` id list (no name-matching needed), so fall back to
+  // the real, ID-precise union of every Scene's `concepts`,
+  // most-frequent first -- an honest, stronger signal than the
+  // free-text path, never a fabricated concept list. Prefer the
+  // caller's own precisely-ordered `bookScenes` (resolved from the
+  // real `PART_OF_BOOK` edge, e.g. StoryStudio's Book Outline) when
+  // given; otherwise derive the same Scene set directly from
+  // `entities` using each real Scene's own inline `book.id` field --
+  // so every caller of this shared resolver (Story Grounding Card,
+  // every Co-Pilot module, Galaxy classification, the Learning
+  // Identity Card) resolves the same Concepts even when it hasn't
+  // fetched the Book's neighbor graph itself.
+  const scenesForFallback =
+    bookScenes && bookScenes.length > 0
+      ? bookScenes
+      : deriveBookScenesFromEntities(book, entities);
 
+  if (scenesForFallback.length > 0) {
+    return resolveConceptsFromScenes(scenesForFallback, entities);
+  }
+
+  return [];
+}
+
+/** Same real inline `Scene.book.id` field every real Scene YAML
+ * already carries (independent of the graph `PART_OF_BOOK` edge) --
+ * lets this shared resolver work from a flat `entities` list alone,
+ * with no neighbor-graph fetch required. */
+function deriveBookScenesFromEntities(
+  book: CanonEntity,
+  entities: CanonEntity[],
+): BookSceneAppearance[] {
   return entities
-    .filter(
-      (entity) =>
-        entity.type === "Concept" && lowerNames.has(entity.name.toLowerCase().trim()),
-    )
+    .filter((entity) => entity.type === "Scene")
+    .filter((scene) => {
+      const raw = scene.data.book;
+      const id =
+        raw && typeof raw === "object" ? (raw as { id?: unknown }).id : undefined;
+      return id === book.id;
+    })
+    .map((scene) => ({
+      scene,
+      chapter: null,
+      sceneNumber: null,
+      openingScene: false,
+    }));
+}
+
+/** Real per-Scene `concepts` (id list) aggregated across a Book's
+ * Scenes, sorted by how many Scenes touch each Concept (most-taught
+ * first, ties broken by which Scene introduces it earliest) -- the
+ * same "most-emphasized concept wins" rule `resolveBookLearningIdentity()`
+ * (storyLearningIdentity.ts) uses for its own "Primary Concept". */
+function resolveConceptsFromScenes(
+  bookScenes: BookSceneAppearance[],
+  entities: CanonEntity[],
+): ResolvedConcept[] {
+  const entitiesById = new Map(entities.map((entity) => [entity.id, entity]));
+  const counts = new Map<string, number>();
+  const order: string[] = [];
+
+  for (const appearance of bookScenes) {
+    const raw = appearance.scene.data.concepts;
+    const ids = Array.isArray(raw)
+      ? raw.filter((item): item is string => typeof item === "string" && Boolean(item))
+      : [];
+
+    for (const id of ids) {
+      if (!counts.has(id)) {
+        counts.set(id, 0);
+        order.push(id);
+      }
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+
+  return order
+    .map((id) => entitiesById.get(id))
+    .filter((entity): entity is CanonEntity => entity !== undefined && entity.type === "Concept")
+    .sort((a, b) => {
+      const byCount = (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0);
+      return byCount !== 0 ? byCount : order.indexOf(a.id) - order.indexOf(b.id);
+    })
     .map((concept) => ({
       concept,
       guardian: readConceptGuardian(concept, entities),
     }));
 }
 
-function readConceptGuardian(
+export function readConceptGuardian(
   concept: CanonEntity,
   entities: CanonEntity[],
 ): CanonEntity | null {

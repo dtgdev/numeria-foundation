@@ -9,6 +9,7 @@ import {
 } from "../CharacterStudio/universeProfile";
 
 import { getBookCharacters, readText } from "./storyProfile";
+import type { BookSceneAppearance } from "./storyProfile";
 import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
 import { readStringList } from "../CharacterStudio/characterProfile";
 import { mediaUrl } from "../../api/media";
@@ -241,12 +242,13 @@ export function resolveBookClassification(
   book: CanonEntity,
   entitiesById: Map<string, CanonEntity>,
   allEntities: CanonEntity[],
+  bookScenes?: BookSceneAppearance[],
 ): BookClassification | null {
   const galaxy = resolveBookGalaxy(book, entitiesById);
   if (!galaxy) {
     return null;
   }
-  const concepts = resolveBookConcepts(book, allEntities);
+  const concepts = resolveBookConcepts(book, allEntities, bookScenes);
   return {
     galaxyLabel: GALAXY_TITLES[galaxy],
     conceptLabel: concepts[0]?.concept.name ?? null,

@@ -93,3 +93,17 @@
   font-size: var(--numeria-font-size-sm);
   color: var(--numeria-text-muted);
 }
+
+/* v4.7.2 -- "Story Learning Identity" (Task 3, "Chapter Learning
+   Arc"). Story/Math purpose lines under each chapter title. */
+.book-outline-purpose {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-outline-purpose-math {
+  color: var(--numeria-canon-blue);
+}

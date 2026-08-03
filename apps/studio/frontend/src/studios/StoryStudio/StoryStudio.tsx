@@ -5,7 +5,8 @@ import {
 } from "react";
 import type { CSSProperties } from "react";
 
-import type { CanonEntity } from "../../api";
+import type { CanonEntity, CanonRelationship } from "../../api";
+import { getRelationships } from "../../api";
 
 import { Numeria } from "../../engine";
 
@@ -55,7 +56,6 @@ import {
   nextChapterNumber,
   resolveResumeTarget,
 } from "./livingWorkspaceProfile";
-import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
 import {
   GALAXY_TITLES,
   learningJourneyForBook,
@@ -63,6 +63,11 @@ import {
   resolveBookClassification,
   type UniverseGalaxyKey,
 } from "./storyGalaxyProfile";
+import {
+  conceptDisplayName,
+  resolveBookLearningIdentity,
+  resolveStoryReadiness,
+} from "./storyLearningIdentity";
 import GalaxyLibrary from "./components/GalaxyLibrary/GalaxyLibrary";
 
 import {
@@ -215,6 +220,35 @@ export default function StoryStudio({
     };
   }, []);
 
+  // v4.7.2 -- "Story Learning Identity" (Task 3, "Chapter Learning
+  // Arc"). Every real `INTRODUCES_CONCEPT` relationship in the whole
+  // Canon (29 today, across 18 real Scenes) -- small enough to fetch
+  // once, globally, rather than per-Book. Each carries a real,
+  // hand-authored `description` this Book Outline reads directly
+  // (see `resolveChapterMathPurpose()`), never a fabricated summary.
+  const [introducesConceptRelationships, setIntroducesConceptRelationships] =
+    useState<CanonRelationship[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getRelationships("INTRODUCES_CONCEPT")
+      .then((result) => {
+        if (!cancelled) {
+          setIntroducesConceptRelationships(result);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIntroducesConceptRelationships([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const filteredStories = useMemo(() => {
     const normalized =
       query.trim().toLowerCase();
@@ -321,17 +355,6 @@ export default function StoryStudio({
     return map;
   }, [entities]);
 
-  // v4.7.1 -- "Galaxy Selection Integrity", Task 5. Galaxy · Concept
-  // classification for the open Book, shared with GalaxyBookCard's
-  // own use of the same resolver.
-  const bookClassification = useMemo(
-    () =>
-      isBook && selectedStory
-        ? resolveBookClassification(selectedStory, entitiesById, entities)
-        : null,
-    [isBook, selectedStory, entitiesById, entities],
-  );
-
   // v0.63.0 -- "Story Cinematics": a Book's real cast/setting/scene
   // sequence, resolved only when a Book is selected -- the Hero
   // Image, Story Timeline, and Story Atmosphere are all specifically
@@ -396,18 +419,6 @@ export default function StoryStudio({
     [isBook, selectedStory, entitiesById],
   );
 
-  // v4.5.0 (Task 11, "Story Relationships" -- Concepts). Reuses the
-  // same resolver `LivingStoryCanvas`'s Story Grounding Card already
-  // relies on -- a Book's real `educational_concepts` matched against
-  // real `Concept` entities, never raw IDs.
-  const bookConcepts = useMemo(
-    () =>
-      isBook && selectedStory
-        ? resolveBookConcepts(selectedStory, entities)
-        : [],
-    [isBook, selectedStory, entities],
-  );
-
   // v4.6.0 -- "Living Story Galaxy Library" (Tasks 12/13, "Recommendation
   // Engine" / "Story Relationships"). Every relationship here is a real,
   // deterministic Canon signal (shared heroes, shared resolved Concepts,
@@ -450,14 +461,112 @@ export default function StoryStudio({
   // directly from the real, already-authored Scene ordering -- no
   // second numbering scheme, no fabricated future chapters.
   const chapterOutline = useMemo(
-    () => buildChapterOutline(bookScenes),
-    [bookScenes],
+    () => buildChapterOutline(bookScenes, introducesConceptRelationships),
+    [bookScenes, introducesConceptRelationships],
   );
 
   const nextChapterOrdinal = useMemo(
     () => nextChapterNumber(chapterOutline),
     [chapterOutline],
   );
+
+  // v4.7.1 -- "Galaxy Selection Integrity", Task 5. Galaxy · Concept
+  // classification for the open Book, shared with GalaxyBookCard's
+  // own use of the same resolver. Moved below `bookScenes` in v4.7.2
+  // so it can pass the Book's real Scenes through to
+  // `resolveBookConcepts()`'s own real per-Scene fallback (see
+  // storyGrounding.ts) -- the same reason NUM-BOOK-000001 now
+  // resolves a real Concept here instead of "Unclassified".
+  const bookClassification = useMemo(
+    () =>
+      isBook && selectedStory
+        ? resolveBookClassification(selectedStory, entitiesById, entities, bookScenes)
+        : null,
+    [isBook, selectedStory, entitiesById, entities, bookScenes],
+  );
+
+  // v4.7.2 -- "Story Learning Identity" (Tasks 1/2). The one real
+  // resolved object the new Learning Identity Card, the readiness
+  // checklist, and (via `resolveBookConcepts()`'s shared fallback)
+  // the Story Grounding Card / Co-Pilot modules all agree with.
+  const bookLearningIdentity = useMemo(
+    () =>
+      isBook && selectedStory
+        ? resolveBookLearningIdentity(selectedStory, entities, bookScenes)
+        : null,
+    [isBook, selectedStory, entities, bookScenes],
+  );
+
+  // v4.7.2 -- "Story Learning Identity" (Task 1, "Symbol"). A second,
+  // independent DNA fetch -- deliberately not reusing `heroDna`
+  // above, which is always the Book's *primary/first* hero (for the
+  // Hero Image / Narration / Atmosphere) and may not be the same
+  // Character who actually guards the Primary Concept (confirmed for
+  // NUM-BOOK-000001 itself: primary hero Derivative, but Primary
+  // Concept "Delta" is guarded by the Delta character). Reuses the
+  // same `getDnaForCharacter()` + cancelled-guard pattern as the
+  // `heroDna` effect above. `null` (never a fabricated symbol) when
+  // the Primary Concept has no real `guardian`, or that guardian has
+  // no real `CharacterDna` record yet (true for most Characters
+  // today -- only 9 of 19+ have one).
+  const conceptGuardianId = bookLearningIdentity?.primaryConcept?.guardian?.id ?? null;
+
+  const [conceptGuardianDna, setConceptGuardianDna] =
+    useState<CharacterDnaDetail | null>(null);
+
+  useEffect(() => {
+    if (!conceptGuardianId) {
+      setConceptGuardianDna(null);
+      return;
+    }
+
+    let cancelled = false;
+    setConceptGuardianDna(null);
+
+    getDnaForCharacter(conceptGuardianId)
+      .then((detail) => {
+        if (!cancelled) {
+          setConceptGuardianDna(detail);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setConceptGuardianDna(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [conceptGuardianId]);
+
+  const conceptSymbols = useMemo(() => {
+    const signature = readHeroMathematicalSignature(conceptGuardianDna);
+    if (!signature) {
+      return [];
+    }
+    const all = [signature.mathematicalSymbol, ...signature.symbols].filter(
+      (symbol): symbol is string => Boolean(symbol && symbol.trim()),
+    );
+    return Array.from(new Set(all));
+  }, [conceptGuardianDna]);
+
+  // v4.7.2 -- "Story Learning Identity" (Task 4, "Story Readiness").
+  const storyReadiness = useMemo(() => {
+    if (!isBook || !selectedStory || !bookLearningIdentity) {
+      return [];
+    }
+    return resolveStoryReadiness({
+      hasGalaxy: Boolean(bookClassification),
+      hasPrimaryHero: bookCharacters.length > 0,
+      hasReaderAge: Boolean(bookLearningIdentity.readerLevel),
+      identity: bookLearningIdentity,
+      hasChapters: chapterOutline.length > 0,
+      chaptersComplete:
+        chapterOutline.length > 0 &&
+        chapterOutline.every((chapter) => Boolean(chapter.mathPurpose)),
+    });
+  }, [isBook, selectedStory, bookLearningIdentity, bookClassification, bookCharacters, chapterOutline]);
 
   function handleOpenChapter(sceneId: string) {
     const scene = entitiesById.get(sceneId);
@@ -936,18 +1045,140 @@ export default function StoryStudio({
               </Card>
             )}
 
-            <Card
-              title="Learning Goal"
-              description="The mathematical understanding this story develops."
-            >
-              <p>
-                {readText(
-                  selectedStory,
-                  "educational_mission",
-                  "No learning goal has been documented yet.",
+            {isBook && (
+              <Card
+                title="Learning Identity"
+                description="What this story teaches, and to whom."
+              >
+                {bookLearningIdentity ? (
+                  <div className="story-forge-learning-identity">
+                    <div className="story-forge-learning-identity-field">
+                      <span className="story-forge-learning-identity-label">
+                        Primary Concept
+                      </span>
+                      {bookLearningIdentity.primaryConcept ? (
+                        <button
+                          type="button"
+                          className="story-forge-entity-list-button"
+                          onClick={() =>
+                            onOpenEntity
+                              ? onOpenEntity(
+                                  toNumeriaEntity(
+                                    bookLearningIdentity.primaryConcept!.concept,
+                                  ),
+                                )
+                              : selectEntity(
+                                  bookLearningIdentity.primaryConcept!.concept.id,
+                                )
+                          }
+                        >
+                          {conceptDisplayName(
+                            bookLearningIdentity.primaryConcept.concept,
+                          )}
+                        </button>
+                      ) : (
+                        <p className="story-forge-learning-identity-empty">
+                          No primary concept resolved yet.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="story-forge-learning-identity-field">
+                      <span className="story-forge-learning-identity-label">
+                        Symbol
+                      </span>
+                      <p>
+                        {conceptSymbols.length > 0
+                          ? conceptSymbols.join(" · ")
+                          : "Symbol not yet documented"}
+                      </p>
+                    </div>
+
+                    <div className="story-forge-learning-identity-field">
+                      <span className="story-forge-learning-identity-label">
+                        Learning Goal
+                      </span>
+                      {bookLearningIdentity.learningGoal ? (
+                        <p>{bookLearningIdentity.learningGoal}</p>
+                      ) : (
+                        <p className="story-forge-learning-identity-empty">
+                          Learning identity is incomplete.{" "}
+                          <span className="story-forge-learning-identity-badge">
+                            [ Define Learning Goal ]
+                          </span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="story-forge-learning-identity-field">
+                      <span className="story-forge-learning-identity-label">
+                        Reader Level
+                      </span>
+                      <p>
+                        {bookLearningIdentity.readerLevel ??
+                          "Reader level not yet documented"}
+                      </p>
+                    </div>
+
+                    {bookLearningIdentity.relatedConcepts.length > 0 && (
+                      <div className="story-forge-learning-identity-field story-forge-learning-identity-field-wide">
+                        <span className="story-forge-learning-identity-label">
+                          Related Concepts
+                        </span>
+                        <div className="story-forge-chip-row">
+                          {bookLearningIdentity.relatedConcepts.map(
+                            ({ concept }) => (
+                              <button
+                                type="button"
+                                key={concept.id}
+                                className="story-forge-chip"
+                                onClick={() =>
+                                  onOpenEntity
+                                    ? onOpenEntity(toNumeriaEntity(concept))
+                                    : selectEntity(concept.id)
+                                }
+                              >
+                                {conceptDisplayName(concept)}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p>No learning identity resolved from this story's Canon data yet.</p>
                 )}
-              </p>
-            </Card>
+              </Card>
+            )}
+
+            {isBook && (
+              <Card
+                title="Story Readiness"
+                description="What this story still needs before it's complete."
+              >
+                <ul className="story-forge-readiness-list">
+                  {storyReadiness.map((item) => (
+                    <li
+                      key={item.key}
+                      className={
+                        item.met
+                          ? "story-forge-readiness-item story-forge-readiness-item-met"
+                          : "story-forge-readiness-item"
+                      }
+                    >
+                      <span
+                        className="story-forge-readiness-glyph"
+                        aria-hidden="true"
+                      >
+                        {item.met ? "\u2713" : "\u25CB"}
+                      </span>
+                      {item.label}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
 
             <Card
               title="Story Status"
@@ -1023,37 +1254,6 @@ export default function StoryStudio({
                   {isBook
                     ? "No location resolved from this story's Canon data yet."
                     : "World and region connections will appear here."}
-                </p>
-              )}
-            </Card>
-
-            <Card
-              title="Concepts"
-              description="Mathematical ideas this story brings to life."
-            >
-              {isBook && bookConcepts.length > 0 ? (
-                <ul className="story-forge-entity-list">
-                  {bookConcepts.map(({ concept }) => (
-                    <li key={concept.id}>
-                      <button
-                        type="button"
-                        className="story-forge-entity-list-button"
-                        onClick={() =>
-                          onOpenEntity
-                            ? onOpenEntity(toNumeriaEntity(concept))
-                            : selectEntity(concept.id)
-                        }
-                      >
-                        {concept.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>
-                  {isBook
-                    ? "No concepts resolved from this story's Canon data yet."
-                    : "Mathematical concept connections will appear here."}
                 </p>
               )}
             </Card>

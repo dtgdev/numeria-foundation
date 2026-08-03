@@ -50,9 +50,18 @@ export default function BookOutline({
               </span>
               <span className="book-outline-text">
                 <strong>
-                  Chapter {chapter.chapterNumber}
+                  Chapter {chapter.chapterNumber} &mdash; {chapter.title}
                 </strong>
-                <span className="book-outline-title">{chapter.title}</span>
+                {chapter.storyPurpose && (
+                  <span className="book-outline-purpose">
+                    Story: {chapter.storyPurpose}
+                  </span>
+                )}
+                <span className="book-outline-purpose book-outline-purpose-math">
+                  {chapter.mathPurpose
+                    ? `Math: ${chapter.mathPurpose}`
+                    : "Math focus not yet defined"}
+                </span>
               </span>
             </button>
           </li>

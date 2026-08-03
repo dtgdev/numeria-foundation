@@ -1546,3 +1546,194 @@ Modified:
   unconditionally at the top of the component across all three view
   modes, preserving Rules-of-Hooks discipline through the new
   `useRef`/`useEffect` additions.
+
+## v4.7.2 -- "Story Learning Identity" (2026-08-03)
+
+### Problem
+
+The Galaxy selection was consistent (v4.7.1), and the open Book
+clearly showed its home (`Calculus -> Calculus Made Easy -> The
+Adventures of Detective Derivative`). But the story page itself still
+reported:
+
+- Learning Goal: not documented
+- Concepts: none resolved
+- Book Outline: chapters with no stated learning purpose
+- Story Timeline: present, but not connected to the mathematical
+  progression
+
+The story had a home; its educational identity was still incomplete.
+
+### Root causes (confirmed against real Canon data before writing
+any UI)
+
+1. **Concepts: none resolved.** `resolveBookConcepts()`'s only path
+   was a free-text match of `Book.educational_concepts` against real
+   `Concept` names. For NUM-BOOK-000001 those labels are
+   "change"/"observation"/"difference"/"curiosity"/"evidence" -- none
+   of which name-match a real Concept ("Delta", "Derivative", ...).
+   Zero matches, every time, for this Book.
+2. **Learning Goal: not documented.** The old card read
+   `Book.educational_mission`, a field this Canon doesn't populate for
+   any of the 4 real Books.
+3. **Book Outline: no learning purpose per chapter.** The Outline
+   already resolved real chapters correctly; it just had no
+   "Math:"/"Story:" line at all.
+
+Two real, previously-unused Canon signals resolved all three
+honestly:
+
+- Every real **Scene** already carries a real `concepts: [id, ...]`
+  list (ID-precise, unlike the Book's free-text labels), plus an
+  inline `book: {id}` pointer back to its Book -- independent of the
+  graph `PART_OF_BOOK` edge.
+- Every real **LearningObjective** entity (4 total, one per real
+  Book) carries a real `objective` sentence and an
+  `introduced_in.work_id` pointing at exactly the Book it belongs to
+  -- a genuine, already-authored 1:1 mapping, not a fabricated
+  pairing.
+- Every real Scene -> Concept `INTRODUCES_CONCEPT` relationship (29
+  total) carries a real hand-authored `description` sentence -- the
+  honest source for a chapter's "Math:" purpose line.
+
+### Fix 1 -- shared resolver gets a real fallback (Task 1/2)
+
+`resolveBookConcepts()` (`storyGrounding.ts`) keeps its original
+free-text path first (still wins when it matches), then falls back to
+aggregating every Scene's real `concepts` list, most-frequent concept
+first, ties broken by earliest introduction. The Scene set comes from
+whichever the caller has: a precise, already-resolved `bookScenes`
+list (StoryStudio's `PART_OF_BOOK`-based `getBookScenes()`) when
+given, or -- when the caller has only a flat `entities` array, as
+`LivingStoryCanvas`'s Story Grounding Card and every Co-Pilot module
+do -- a new `deriveBookScenesFromEntities()` helper that filters
+`entities` for real Scenes whose own inline `book.id` matches, no
+neighbor-graph fetch required. Because this lives in the one shared
+resolver, every consumer (Story Grounding Card, all 4 Co-Pilot
+modules, Galaxy classification, and the new Learning Identity Card)
+agrees on the same resolved Concepts without duplicating logic --
+directly satisfying the PRD's "same learning identity everywhere"
+acceptance criterion.
+
+For NUM-BOOK-000001 this now resolves "Delta" (6/6 Scenes) as Primary
+Concept, with "Derivative" as a Related Concept (1/6 Scenes) -- real,
+verified against the actual Scene YAML.
+
+### Fix 2 -- Learning Identity Card (Task 1)
+
+New `storyLearningIdentity.ts` (`resolveBookLearningIdentity()`)
+composes, per Book: Primary Concept + Related Concepts (from Fix 1),
+Learning Goal (the real `LearningObjective.objective` where
+`introduced_in.work_id === book.id`), and Reader Level (the Book's
+real `target_age` range mapped onto the existing v4.7.0 grade-band
+resolver, formatted "{Band} - Ages {min}-{max}"). Symbol comes from a
+second, independent `getDnaForCharacter()` fetch keyed on the Primary
+Concept's real `guardian` -- deliberately not the Book's primary hero
+DNA fetch, since the Concept's guardian and the Book's lead Character
+are frequently different people (confirmed for Book 1: primary hero
+is Derivative, but Primary Concept "Delta" is guarded by the Delta
+Character).
+
+The old "Learning Goal" and "Concepts" Cards on the story page are
+replaced by one "Learning Identity" Card (Primary Concept, Symbol,
+Learning Goal, Reader Level, plus a read-only Related Concepts chip
+row) -- per the PRD's explicit "replace ... with one prominent
+section." When the Learning Goal is genuinely absent, the Card shows
+the PRD's exact copy, "Learning identity is incomplete. [ Define
+Learning Goal ]", rendered as a static badge rather than a
+clickable button (see Declined, below).
+
+### Fix 3 -- Chapter Learning Arc (Task 3)
+
+`buildChapterOutline()` (`livingWorkspaceProfile.ts`) now takes the
+Book's real `INTRODUCES_CONCEPT` relationships and resolves, per
+chapter: a "Story:" line from the Scene's real `narrative_beat` (the
+same 8-beat vocabulary the Story Timeline already uses), and a
+"Math:" line from `resolveChapterMathPurpose()` -- the real
+`description` of the Scene's `introductory: true` `INTRODUCES_CONCEPT`
+edge (falling back to any edge for that Scene, `reinforcement`
+included, when no `introductory` edge exists). Chapters with no real
+`INTRODUCES_CONCEPT` edge yet show "Math focus not yet defined"
+rather than inventing a purpose.
+
+### Fix 4 -- Story Readiness checklist (Task 4)
+
+New `resolveStoryReadiness()` returns a fixed six-item ✓/○ list
+(Galaxy assigned, Primary hero assigned, Reader age assigned, Primary
+concept assigned, Learning goal assigned, Chapter learning arc
+complete) -- every item a fact already resolved elsewhere on the page,
+restated as a compact glance rather than a new diagnostics surface,
+per the PRD's explicit caution against turning this into a dashboard.
+
+### Declined, with reasons
+
+- **Live Concept/Symbol/Related-Concept editing (Task 2's "lightweight
+  editor").** Confirmed via `book_studio.py`/`creator.py`/
+  `world_creator.py` that no PUT/PATCH endpoint exists for editing an
+  existing Book's fields -- only POST (create) and Book-compile
+  actions. Building live classification editing would require new
+  backend write infrastructure outside this release's scope. The
+  Related Concepts chip row and Primary Concept field are read-only,
+  resolved from real data.
+- **A functional "[ Define Learning Goal ]" button.** Same reason --
+  there is no write endpoint to target. The PRD's exact copy is
+  rendered as a static badge (not a `<button>`) so it reads as an
+  honest status marker, not a dead control.
+- **A live "Add Focus" action on chapters with no Math purpose.** Same
+  constraint -- `INTRODUCES_CONCEPT` relationships are authored Canon
+  data with no Studio write path today.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/storyLearningIdentity.ts`
+  -- `BookLearningIdentity`, `conceptDisplayName()`,
+  `resolveBookLearningIdentity()`, `ReadinessItem`,
+  `resolveStoryReadiness()`, `resolveChapterMathPurpose()`.
+
+Modified:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/storyGrounding.ts`
+  -- `resolveBookConcepts()` real-Scene fallback,
+  `deriveBookScenesFromEntities()`, `readConceptGuardian()` exported.
+- `apps/studio/frontend/src/studios/StoryStudio/storyGalaxyProfile.ts`
+  -- `resolveBookClassification()` forwards `bookScenes`.
+- `apps/studio/frontend/src/studios/StoryStudio/livingWorkspaceProfile.ts`
+  -- `ChapterOutlineNode.storyPurpose`/`mathPurpose`,
+  `buildChapterOutline()` takes `introducesConceptRelationships`.
+- `apps/studio/frontend/src/studios/StoryStudio/components/BookOutline/BookOutline.tsx`
+  -- Story:/Math: chapter lines.
+- `apps/studio/frontend/src/studios/StoryStudio/components/BookOutline/BookOutline.css`
+  -- `.book-outline-purpose`, `.book-outline-purpose-math`.
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.tsx`
+  -- `introducesConceptRelationships` fetch, `bookClassification`
+  moved below `bookScenes`, `bookLearningIdentity` memo, concept
+  guardian DNA fetch, `conceptSymbols`, `storyReadiness` memo,
+  Learning Identity + Story Readiness Cards replacing the old
+  Learning Goal + Concepts Cards, removal of the now-superseded
+  `bookConcepts` memo.
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.css`
+  -- `.story-forge-learning-identity*`, `.story-forge-chip*`,
+  `.story-forge-readiness*`.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean,
+  zero errors.
+- Confirmed against real Canon YAML: NUM-BOOK-000001 has exactly 6
+  real Scenes (via inline `book.id`), each with a real `concepts` id
+  list; Primary Concept resolves to "Delta" (title "Difference", 6/6
+  Scenes), Related Concepts to "Derivative" (1/6 Scenes).
+- Confirmed `NUM-LO-000001` ("Recognize Change") is the one real
+  LearningObjective with `introduced_in.work_id: NUM-BOOK-000001`,
+  giving a real Learning Goal sentence ("Identify whether something
+  has changed and describe the difference.") and real `grade_band:
+  Early`.
+- Confirmed Delta (`NUM-CHR-000002`) has no `CharacterDna` record --
+  Symbol honestly resolves to "Symbol not yet documented" rather than
+  a fabricated value, exactly the kind of gap the PRD's "do not invent
+  a learning goal silently" principle extends to.
+- Confirmed the same `resolveBookConcepts()` call now agrees whether
+  invoked with a precise `bookScenes` list (StoryStudio) or from a
+  flat `entities` array alone (`LivingStoryCanvas`'s Story Grounding
+  Card and Co-Pilot briefs) -- both resolve the same "Delta" primary
+  concept for Book 1.
