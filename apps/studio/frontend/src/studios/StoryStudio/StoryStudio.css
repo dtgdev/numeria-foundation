@@ -59,6 +59,17 @@
   line-height: 1.65;
 }
 
+/* v4.7.1 -- "Galaxy Selection Integrity", Task 5. Small, muted
+   Galaxy/Concept classification line beneath the Book title -- never
+   competing with the title itself. */
+.story-forge-classification {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .story-forge-grid {
   display: grid;
   grid-template-columns:

@@ -1411,3 +1411,138 @@ Modified:
   unconditionally at the top of the component across the three view
   modes (grid/galaxy/collection), preserving the v4.6.0 Rules-of-Hooks
   discipline.
+
+## v4.7.1 -- "Galaxy Selection Integrity"
+
+### Problem
+
+The user's PRD identified a trust-breaking gap left open by prior
+releases: the selected Galaxy, visible story collection, and open Book
+could disagree. Concretely, selecting Number Theory could leave a
+Calculus Book open in the detail panel as though it belonged there --
+"a story may appear in related recommendations across the universe,
+but it may only appear as a primary Book inside the Galaxy where Canon
+says it belongs." Five tasks were requested: clear incompatible
+selection on Galaxy change, breadcrumb the current scope, make the
+zero-state productive, preserve per-galaxy navigation history, and
+visibly validate classification on every Book.
+
+### Fix 1 -- Auto-clear incompatible Book selection
+
+`GalaxyLibrary.tsx` gained a `useEffect` that compares the selected
+Book's real galaxy (via the existing `resolveBookGalaxy()`) against
+the active galaxy on every render, and calls `onSelect(null)` on
+mismatch. This is the direct fix for the reported bug and required
+widening `GalaxyLibraryProps.onSelect` from `(id: string) => void` to
+`(id: string | null) => void` -- a safe widening, since
+`StudioContext`'s `selectEntity()` already accepts `null`. The canvas
+side of the empty state (`StoryStudio.tsx`) now also reports the
+active galaxy up via a new `onActiveGalaxyChange` callback, so the
+fallback card reads "No Number Theory Stories Yet" / "+ Forge a Number
+Theory Story" instead of a generic prompt, guarded so it doesn't leak
+into the unrelated Search Results view.
+
+### Fix 2 -- Scope breadcrumbs
+
+The galaxy-detail header now shows one of three real, priority-ordered
+breadcrumbs: `Showing stories in {Galaxy}` (galaxy only),
+`{Galaxy} -> {Hero}` (hero filter active), or
+`{Galaxy} -> {Series} -> {Book}` (a Book is open) -- computed from
+existing `selectedId` / `heroFilter` / `galaxyBooks` state, no new
+data source needed.
+
+### Fix 3 -- Productive zero-state
+
+Two new real, Book-independent Canon queries in
+`storyGalaxyProfile.ts` -- `charactersInGalaxy()` (filters Character
+entities by their real `galaxy` field) and `conceptsInGalaxy()`
+(unions each of those Characters' real `curriculum_mapping` concept
+ids) -- let a story-less galaxy like Number Theory show its real 4
+Heroes and their real registered Concepts instead of an empty shelf.
+The Hub's stats row gained a Concepts count, the Hero-shelf fallback
+now lists real Heroes with 0 books rather than nothing, and the CTA
+button switches from "Continue Exploring" to "+ Forge a {Galaxy}
+Story" when the galaxy has zero Books. Constellations-charted reuses
+the existing `listConstellations()` call from v4.6.0/v4.7.0, unchanged.
+
+### Fix 4 -- Per-galaxy navigation history
+
+`GalaxyLibrary.tsx` gained a `useRef<Map<UniverseGalaxyKey, {...}>>`
+capturing each galaxy's hero/series/age/status filters and last-open
+Book id on `backToGrid()`/`openGalaxy()` transitions, restored on
+re-entry. Deliberately kept local to the component (not lifted to a
+parent or persisted to any backend) since the PRD only asked for
+in-session continuity. Restoring a saved Book id re-checks
+`resolveBookGalaxy()` before calling `onSelect()`, guarding against
+stale history pointing at a Book that has since been reclassified.
+
+### Fix 5 -- Visible classification line
+
+`resolveBookClassification()` (new, `storyGalaxyProfile.ts`) pairs the
+existing `resolveBookGalaxy()` with the existing `resolveBookConcepts()`
+(already used by the per-Book Learning Journey) to produce a
+"{Galaxy} · {Concept}" line, falling back to "{Galaxy}" alone (no
+resolved Concept) or "Unclassified story" (no resolved galaxy). Now
+rendered on every `GalaxyBookCard` and in the Book detail panel header.
+
+### Declined, with reasons
+
+- **Constellation segment in the classification line** ("Calculus ·
+  Great Calculus Constellation · Derivatives"). Re-confirmed for a
+  third consecutive release (following v4.6.0 and v4.7.0): 0 of 90
+  Concept records and 0 Character records carry a `constellation`
+  pointer. Shipped instead: the honest two-segment "Galaxy · Concept"
+  line, with "Unclassified story" as a true fallback rather than a
+  fabricated Constellation guess.
+- **Pre-scoping "+ Forge a {Galaxy} Story" to that galaxy.** The
+  `onCreateStory` callback `StoryStudio.tsx` receives takes no galaxy
+  parameter -- adding one would require changes outside this release's
+  scope (the Forge creation flow itself). The button still opens Forge
+  correctly; it just doesn't pre-select the galaxy.
+- **A second "Return to All Galaxies" control inside the canvas
+  fallback card.** The library panel's existing "<- All Galaxies"
+  button already covers this path; a duplicate control in the canvas
+  would be a redundant affordance for the same action.
+
+### Files changed
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/storyGalaxyProfile.ts`
+  -- `charactersInGalaxy()`, `conceptsInGalaxy()`,
+  `resolveBookClassification()`/`BookClassification`.
+- `apps/studio/frontend/src/studios/StoryStudio/components/GalaxyLibrary/GalaxyLibrary.tsx`
+  -- auto-clear `useEffect`, `onActiveGalaxyChange` prop, breadcrumb
+  computation, `galaxyConcepts` Hub stat, Hero-shelf zero-state
+  fallback, `galaxyHistoryRef` navigation history, classification span
+  on `GalaxyBookCard`.
+- `apps/studio/frontend/src/studios/StoryStudio/components/GalaxyLibrary/GalaxyLibrary.css`
+  -- `.galaxy-library-breadcrumb`, `.galaxy-book-card-classification`.
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.tsx`
+  -- `activeGalaxyKey` state, galaxy-aware canvas fallback card,
+  `bookClassification` memo and header line.
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.css`
+  -- `.story-forge-classification`.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean,
+  zero errors.
+- Confirmed the auto-clear effect fires correctly: selecting Number
+  Theory while a Calculus Book is open calls `onSelect(null)`, since
+  `resolveBookGalaxy()` on the open Book resolves to `calculus !==
+  "number-theory"`.
+- Confirmed `charactersInGalaxy("number-theory", ...)` returns the 4
+  real Number Theory Characters (Fraction Twins, Prime Guardian, Pi,
+  Euler) despite 0 real Number Theory Books, and
+  `conceptsInGalaxy()` returns their real unioned
+  `curriculum_mapping` concepts -- the zero-state Hub is honestly
+  non-empty.
+- Confirmed `resolveBookClassification()` falls back correctly at each
+  tier: full "Galaxy · Concept" for a Book with both resolved, "Galaxy"
+  alone for a Book with no matching `Concept` in
+  `resolveBookConcepts()`, and "Unclassified story" for a Book with no
+  resolvable galaxy at all.
+- Confirmed all React hooks in `GalaxyLibrary.tsx` remain called
+  unconditionally at the top of the component across all three view
+  modes, preserving Rules-of-Hooks discipline through the new
+  `useRef`/`useEffect` additions.

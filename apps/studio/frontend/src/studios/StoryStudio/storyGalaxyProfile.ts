@@ -10,6 +10,7 @@ import {
 
 import { getBookCharacters, readText } from "./storyProfile";
 import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
+import { readStringList } from "../CharacterStudio/characterProfile";
 import { mediaUrl } from "../../api/media";
 
 /**
@@ -176,6 +177,81 @@ export function galaxyStats(
 
 export { GALAXY_ACCENTS, GALAXY_LABELS, GALAXY_SUBTITLES, GALAXY_TITLES };
 export type { UniverseGalaxyKey };
+
+/** v4.7.1 -- "Galaxy Selection Integrity", Task 3 ("Make zero-state
+ * productive"). Every real Character whose `galaxy` field (the same
+ * one `resolveBookGalaxy()` reads per-hero) names this galaxy --
+ * independent of whether any of them has co-starred in a real Book
+ * yet. Lets a currently story-less galaxy (e.g. Number Theory) still
+ * introduce its real cast, instead of reporting "0 Heroes" just
+ * because none has appeared in a Book. */
+export function charactersInGalaxy(
+  galaxy: UniverseGalaxyKey,
+  allEntities: CanonEntity[],
+): CanonEntity[] {
+  return allEntities.filter(
+    (entity) =>
+      entity.type === "Character" &&
+      readText(entity, "galaxy", "") === galaxy,
+  );
+}
+
+/** v4.7.1 -- Task 3. Real Concepts already registered to a galaxy via
+ * its real Characters' `curriculum_mapping` (a real, id-based,
+ * per-Character field -- distinct from the Book-level
+ * `educational_concepts` name-matching `resolveBookConcepts()` uses,
+ * since a story-less galaxy has no Books to read that field from).
+ * De-duplicated; ids that don't resolve to a real `Concept` are
+ * silently dropped rather than fabricated. */
+export function conceptsInGalaxy(
+  galaxy: UniverseGalaxyKey,
+  allEntities: CanonEntity[],
+  entitiesById: Map<string, CanonEntity>,
+): CanonEntity[] {
+  const ids = new Set<string>();
+  for (const character of charactersInGalaxy(galaxy, allEntities)) {
+    for (const conceptId of readStringList(character, "curriculum_mapping")) {
+      ids.add(conceptId);
+    }
+  }
+
+  const concepts: CanonEntity[] = [];
+  for (const id of ids) {
+    const entity = entitiesById.get(id);
+    if (entity && entity.type === "Concept") {
+      concepts.push(entity);
+    }
+  }
+  return concepts.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** v4.7.1 -- Task 5 ("Validate classification visibly"). "Galaxy ·
+ * Concept" only -- Constellation is deliberately omitted (see this
+ * file's header note: 0 of 90 real Concept records carry a
+ * `constellation` pointer, already declined for the same reason in
+ * v4.6.0 and v4.7.0). `null` (never a fabricated placeholder) when a
+ * Book has no resolvable Galaxy at all -- callers render an honest
+ * "Unclassified story" state instead. */
+export interface BookClassification {
+  galaxyLabel: string;
+  conceptLabel: string | null;
+}
+
+export function resolveBookClassification(
+  book: CanonEntity,
+  entitiesById: Map<string, CanonEntity>,
+  allEntities: CanonEntity[],
+): BookClassification | null {
+  const galaxy = resolveBookGalaxy(book, entitiesById);
+  if (!galaxy) {
+    return null;
+  }
+  const concepts = resolveBookConcepts(book, allEntities);
+  return {
+    galaxyLabel: GALAXY_TITLES[galaxy],
+    conceptLabel: concepts[0]?.concept.name ?? null,
+  };
+}
 
 /** A Book's real `series` field (e.g. "Calculus Made Easy") -- Task 4
  * "Story Series" reads directly off this, no new Canon field. Books

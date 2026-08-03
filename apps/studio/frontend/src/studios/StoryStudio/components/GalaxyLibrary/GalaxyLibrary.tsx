@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { CSSProperties } from "react";
@@ -16,6 +17,8 @@ import { Badge, Button, GeometricAvatar } from "../../../../components/ui";
 import { getBookCharacters, readText } from "../../storyProfile";
 import {
   bookSeries,
+  charactersInGalaxy,
+  conceptsInGalaxy,
   galaxyAgeRange,
   galaxyStats,
   GALAXY_ACCENTS,
@@ -29,6 +32,7 @@ import {
   learningRoadForGalaxy,
   originStoryBooks,
   readBookNumber,
+  resolveBookClassification,
   resolveBookGalaxy,
   resolveGradeBand,
   resolveHeroPortrait,
@@ -76,9 +80,15 @@ interface GalaxyLibraryProps {
   entitiesById: Map<string, CanonEntity>;
   allEntities: CanonEntity[];
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
   actionLabel?: string;
   onAction?: () => void;
+  /** v4.7.1 -- "Galaxy Selection Integrity", Task 1. Notifies the
+   * parent which Galaxy (if any) is currently open, so the canvas can
+   * render Galaxy-aware content (an honest "No {Galaxy} Stories Yet"
+   * empty state) instead of a generic fallback when no Book is
+   * selected. */
+  onActiveGalaxyChange?: (galaxy: UniverseGalaxyKey | null) => void;
 }
 
 function bookStatusLabel(book: CanonEntity): { label: string; canon: boolean } {
@@ -149,6 +159,7 @@ function GalaxyBookCard({
   const heroes = getBookCharacters(book, entitiesById);
   const band = GRADE_BANDS.find((entry) => entry.key === resolveGradeBand(book));
   const status = bookStatusLabel(book);
+  const classification = resolveBookClassification(book, entitiesById, allEntities);
 
   return (
     <button
@@ -174,6 +185,14 @@ function GalaxyBookCard({
             {heroes.map((hero) => hero.name).join(" & ")}
           </span>
         )}
+        {/* v4.7.1 -- Task 5, "Validate classification visibly". */}
+        <span className="galaxy-book-card-classification">
+          {classification
+            ? classification.conceptLabel
+              ? `${classification.galaxyLabel} · ${classification.conceptLabel}`
+              : classification.galaxyLabel
+            : "Unclassified story"}
+        </span>
         <span className="galaxy-book-card-meta">
           {band && (
             <span
@@ -328,6 +347,7 @@ export default function GalaxyLibrary({
   onSelect,
   actionLabel,
   onAction,
+  onActiveGalaxyChange,
 }: GalaxyLibraryProps) {
   const [view, setView] = useState<ViewState>({ mode: "grid" });
   const [seriesFilter, setSeriesFilter] = useState<string | null>(null);
@@ -355,19 +375,43 @@ export default function GalaxyLibrary({
   );
 
   const heroesInGalaxy = useMemo(() => {
-    const counts = new Map<string, { hero: CanonEntity; count: number }>();
-    for (const book of galaxyBooks) {
-      for (const hero of getBookCharacters(book, entitiesById)) {
-        const existing = counts.get(hero.id);
-        if (existing) {
-          existing.count += 1;
-        } else {
-          counts.set(hero.id, { hero, count: 1 });
+    if (galaxyBooks.length > 0) {
+      const counts = new Map<string, { hero: CanonEntity; count: number }>();
+      for (const book of galaxyBooks) {
+        for (const hero of getBookCharacters(book, entitiesById)) {
+          const existing = counts.get(hero.id);
+          if (existing) {
+            existing.count += 1;
+          } else {
+            counts.set(hero.id, { hero, count: 1 });
+          }
         }
       }
+      return Array.from(counts.values()).sort((a, b) => b.count - a.count);
     }
-    return Array.from(counts.values()).sort((a, b) => b.count - a.count);
-  }, [galaxyBooks, entitiesById]);
+    // v4.7.1 -- "Galaxy Selection Integrity", Task 3 ("Make zero-state
+    // productive"). A galaxy with 0 real Books can still have real
+    // Characters registered to it (`Character.galaxy`) -- show them
+    // honestly (0 Books each) rather than reporting "0 Heroes" just
+    // because none has co-starred in a Book yet.
+    if (!activeGalaxy) {
+      return [];
+    }
+    return charactersInGalaxy(activeGalaxy, allEntities)
+      .map((hero) => ({ hero, count: 0 }))
+      .sort((a, b) => a.hero.name.localeCompare(b.hero.name));
+  }, [galaxyBooks, entitiesById, activeGalaxy, allEntities]);
+
+  // v4.7.1 -- Task 3. Real Concepts registered to this galaxy via its
+  // real Characters' `curriculum_mapping` -- independent of Books, so
+  // a story-less galaxy still shows real curriculum coverage.
+  const galaxyConcepts = useMemo(
+    () =>
+      activeGalaxy
+        ? conceptsInGalaxy(activeGalaxy, allEntities, entitiesById)
+        : [],
+    [activeGalaxy, allEntities, entitiesById],
+  );
 
   const seriesInGalaxy = useMemo(
     () => Array.from(groupBooksBySeries(galaxyBooks).keys()),
@@ -494,15 +538,82 @@ export default function GalaxyLibrary({
     return books.filter((book) => resolveGradeBand(book) === view.key);
   }, [view, newestBooks, originBooks, books]);
 
+  // v4.7.1 -- "Galaxy Selection Integrity", Task 4 ("Preserve
+  // navigation history"). Per-galaxy, not global: each galaxy
+  // remembers its own filters and last-open Book, restored on
+  // re-entry, saved when leaving. A plain ref (not state) since this
+  // is UI memory, not something that should trigger a re-render or
+  // Canon fetch on its own.
+  const galaxyHistoryRef = useRef<
+    Map<
+      UniverseGalaxyKey,
+      {
+        seriesFilter: string | null;
+        heroFilter: string | null;
+        ageFilter: string | null;
+        statusFilter: "all" | "canon" | "draft";
+        selectedBookId: string | null;
+      }
+    >
+  >(new Map());
+
+  function saveGalaxyHistory(galaxy: UniverseGalaxyKey) {
+    galaxyHistoryRef.current.set(galaxy, {
+      seriesFilter,
+      heroFilter,
+      ageFilter,
+      statusFilter,
+      selectedBookId: selectedId,
+    });
+  }
+
+  // v4.7.1 -- "Galaxy Selection Integrity", Task 1 ("Clear
+  // incompatible book selection"). The guiding rule: "A story may
+  // appear in related recommendations across the universe, but it
+  // may only appear as a primary Book inside the Galaxy where Canon
+  // says it belongs." Whenever the open Galaxy changes and the
+  // currently selected Book does not resolve to it, the selection is
+  // cleared -- the direct fix for the reported bug (a Calculus Book
+  // staying visible after selecting Number Theory).
+  useEffect(() => {
+    if (!activeGalaxy || !selectedId) {
+      return;
+    }
+    const selectedBook = entitiesById.get(selectedId);
+    if (!selectedBook) {
+      return;
+    }
+    if (resolveBookGalaxy(selectedBook, entitiesById) !== activeGalaxy) {
+      onSelect(null);
+    }
+  }, [activeGalaxy, selectedId, entitiesById, onSelect]);
+
+  useEffect(() => {
+    onActiveGalaxyChange?.(activeGalaxy);
+  }, [activeGalaxy, onActiveGalaxyChange]);
+
   function openGalaxy(galaxy: UniverseGalaxyKey) {
-    setSeriesFilter(null);
-    setHeroFilter(null);
-    setAgeFilter(null);
-    setStatusFilter("all");
+    if (activeGalaxy && activeGalaxy !== galaxy) {
+      saveGalaxyHistory(activeGalaxy);
+    }
+    const saved = galaxyHistoryRef.current.get(galaxy);
+    setSeriesFilter(saved?.seriesFilter ?? null);
+    setHeroFilter(saved?.heroFilter ?? null);
+    setAgeFilter(saved?.ageFilter ?? null);
+    setStatusFilter(saved?.statusFilter ?? "all");
     setView({ mode: "galaxy", galaxy });
+    if (saved?.selectedBookId) {
+      const book = entitiesById.get(saved.selectedBookId);
+      if (book && resolveBookGalaxy(book, entitiesById) === galaxy) {
+        onSelect(saved.selectedBookId);
+      }
+    }
   }
 
   function backToGrid() {
+    if (activeGalaxy) {
+      saveGalaxyHistory(activeGalaxy);
+    }
     setView({ mode: "grid" });
   }
 
@@ -692,6 +803,27 @@ export default function GalaxyLibrary({
   const galaxy = view.galaxy;
   const accent = GALAXY_ACCENTS[galaxy];
 
+  // v4.7.1 -- "Galaxy Selection Integrity", Task 2 ("Explain current
+  // scope"). Three real states, in priority order: a Book is open
+  // ("{Galaxy} -> {Series} -> {Book}"), a Hero filter is active
+  // ("{Galaxy} -> {Hero}"), or neither ("Showing stories in
+  // {Galaxy}"). Never invents a Constellation segment here -- see
+  // `resolveBookClassification()`'s own note on why.
+  const openGalaxyBook = selectedId
+    ? galaxyBooks.find((book) => book.id === selectedId) ?? null
+    : null;
+  const activeHero = heroFilter
+    ? heroesInGalaxy.find((entry) => entry.hero.id === heroFilter)?.hero ??
+      null
+    : null;
+  const galaxyBreadcrumb = openGalaxyBook
+    ? `${GALAXY_TITLES[galaxy]} → ${
+        bookSeries(openGalaxyBook) || "Story"
+      } → ${openGalaxyBook.name}`
+    : activeHero
+      ? `${GALAXY_TITLES[galaxy]} → ${activeHero.name}`
+      : `Showing stories in ${GALAXY_TITLES[galaxy]}`;
+
   return (
     <div className="galaxy-library">
       <button
@@ -713,6 +845,7 @@ export default function GalaxyLibrary({
         <p className="galaxy-library-eyebrow">GALAXY</p>
         <h2>{GALAXY_TITLES[galaxy]}</h2>
         {GALAXY_SUBTITLES[galaxy] && <p>{GALAXY_SUBTITLES[galaxy]}</p>}
+        <p className="galaxy-library-breadcrumb">{galaxyBreadcrumb}</p>
       </header>
 
       {/* v4.7.0 -- "Galaxy Hub". Direct fix for the user's "Where are
@@ -738,6 +871,16 @@ export default function GalaxyLibrary({
               Ages <strong>{galaxyHubAgeRange.min}-{galaxyHubAgeRange.max}</strong>
             </span>
           )}
+          {/* v4.7.1 -- Task 3, real Concepts already registered to
+              this galaxy via its real Characters' `curriculum_mapping`
+              -- independent of Books, so a story-less galaxy still
+              shows real curriculum coverage instead of "0". */}
+          {galaxyConcepts.length > 0 && (
+            <span>
+              <strong>{galaxyConcepts.length}</strong>{" "}
+              {galaxyConcepts.length === 1 ? "Concept" : "Concepts"}
+            </span>
+          )}
         </div>
 
         {heroesInGalaxy.length > 0 && (
@@ -751,10 +894,20 @@ export default function GalaxyLibrary({
           </div>
         )}
 
-        {galaxyBooks.length > 0 && (
+        {galaxyBooks.length > 0 ? (
           <Button variant="secondary" onClick={scrollToCollections}>
             Continue Exploring
           </Button>
+        ) : (
+          // v4.7.1 -- Task 3, "one primary action: create the first
+          // story here". A story-less galaxy still gets a real,
+          // Galaxy-named call to action rather than a dead end.
+          onAction &&
+          actionLabel && (
+            <Button onClick={onAction}>
+              + Forge a {GALAXY_TITLES[galaxy]} Story
+            </Button>
+          )
         )}
       </div>
 
@@ -937,7 +1090,13 @@ export default function GalaxyLibrary({
 
       {filteredGalaxyBooks.length === 0 && (
         <div className="galaxy-library-empty-shelf">
-          No stories match these filters yet.
+          {/* v4.7.1 -- Task 3. Distinguishes a truly story-less galaxy
+              (Number Theory today) from a real galaxy narrowed to 0 by
+              the filters above -- two different situations, two
+              different honest messages. */}
+          {galaxyBooks.length === 0
+            ? `This galaxy is ready for its first adventure. No ${GALAXY_TITLES[galaxy]} stories yet.`
+            : "No stories match these filters yet."}
         </div>
       )}
     </div>

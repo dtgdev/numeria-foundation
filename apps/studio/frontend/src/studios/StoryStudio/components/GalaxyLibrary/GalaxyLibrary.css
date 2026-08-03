@@ -479,3 +479,21 @@
   font-size: 11px;
   letter-spacing: 1px;
 }
+
+/* v4.7.1 -- "Galaxy Selection Integrity". Task 2's breadcrumb (below
+   the Galaxy title/subtitle) and Task 5's classification line (on
+   every book card) -- small, muted, never competing with the primary
+   content they annotate. */
+.galaxy-library-breadcrumb {
+  margin: var(--numeria-space-1) 0 0;
+  color: var(--galaxy-accent, var(--numeria-canon-blue));
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+}
+
+.galaxy-book-card-classification {
+  font-size: 10px;
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

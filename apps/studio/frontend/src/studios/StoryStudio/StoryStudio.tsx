@@ -57,8 +57,11 @@ import {
 } from "./livingWorkspaceProfile";
 import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
 import {
+  GALAXY_TITLES,
   learningJourneyForBook,
   relatedBooks,
+  resolveBookClassification,
+  type UniverseGalaxyKey,
 } from "./storyGalaxyProfile";
 import GalaxyLibrary from "./components/GalaxyLibrary/GalaxyLibrary";
 
@@ -124,6 +127,11 @@ export default function StoryStudio({
   } = useStudio();
 
   const [query, setQuery] = useState("");
+  // v4.7.1 -- "Galaxy Selection Integrity", Task 1. Which Galaxy (if
+  // any) GalaxyLibrary currently has open, so the canvas fallback can
+  // render Galaxy-aware content instead of a generic message.
+  const [activeGalaxyKey, setActiveGalaxyKey] =
+    useState<UniverseGalaxyKey | null>(null);
 
   // v4.3.0 -- "Mathematical Story Grounding" (Task 3, real plumbing
   // fix). When "+ Forge Story" is clicked while a real Book is
@@ -312,6 +320,17 @@ export default function StoryStudio({
 
     return map;
   }, [entities]);
+
+  // v4.7.1 -- "Galaxy Selection Integrity", Task 5. Galaxy · Concept
+  // classification for the open Book, shared with GalaxyBookCard's
+  // own use of the same resolver.
+  const bookClassification = useMemo(
+    () =>
+      isBook && selectedStory
+        ? resolveBookClassification(selectedStory, entitiesById, entities)
+        : null,
+    [isBook, selectedStory, entitiesById, entities],
+  );
 
   // v0.63.0 -- "Story Cinematics": a Book's real cast/setting/scene
   // sequence, resolved only when a Book is selected -- the Hero
@@ -618,10 +637,16 @@ export default function StoryStudio({
       onSelect={selectEntity}
       actionLabel="+ Forge Story"
       onAction={handleForgeStory}
+      onActiveGalaxyChange={setActiveGalaxyKey}
     />
   );
 
   const library = query.trim() ? searchResultsLibrary : galaxyLibrary;
+
+  // v4.7.1 -- Task 1. Only meaningful while actually browsing the
+  // Galaxy Library (not while searching, which shows a different,
+  // Galaxy-agnostic panel) -- see the canvas fallback below.
+  const effectiveGalaxyKey = query.trim() ? null : activeGalaxyKey;
 
   const toolbar = (
     <ForgeToolbar
@@ -806,6 +831,22 @@ export default function StoryStudio({
               </Badge>
 
               <h2>{selectedStory.name}</h2>
+
+              {/* v4.7.1 -- "Galaxy Selection Integrity", Task 5
+                  ("Validate classification visibly"). Galaxy · Concept
+                  only -- no Constellation segment, since no real Book
+                  has one to show (see resolveBookClassification()'s
+                  own note). An honest "Unclassified story" fallback
+                  when even the Galaxy can't be resolved. */}
+              {isBook && (
+                <p className="story-forge-classification">
+                  {bookClassification
+                    ? bookClassification.conceptLabel
+                      ? `${bookClassification.galaxyLabel} · ${bookClassification.conceptLabel}`
+                      : bookClassification.galaxyLabel
+                    : "Unclassified story"}
+                </p>
+              )}
 
               <p>
                 {readText(
@@ -1209,15 +1250,32 @@ export default function StoryStudio({
           </Card>
         </>
       ) : (
+        // v4.7.1 -- "Galaxy Selection Integrity", Task 1 ("Clear
+        // incompatible book selection"). This is the direct fix for
+        // the reported bug: GalaxyLibrary now clears an incompatible
+        // Book selection whenever the open Galaxy changes, so this
+        // fallback -- not a stale Book from a different Galaxy -- is
+        // what actually renders. When a Galaxy is open, it names that
+        // Galaxy honestly rather than a generic message.
         <Card
-          title="Forge the First Story"
-          description="Create an adventure that transforms a mathematical idea into a memorable experience."
+          title={
+            effectiveGalaxyKey
+              ? `No ${GALAXY_TITLES[effectiveGalaxyKey]} Stories Yet`
+              : "Forge the First Story"
+          }
+          description={
+            effectiveGalaxyKey
+              ? "This galaxy is ready for its first adventure."
+              : "Create an adventure that transforms a mathematical idea into a memorable experience."
+          }
         >
           <Button
             onClick={() => onCreateStory?.()}
             disabled={!onCreateStory}
           >
-            + Forge Story
+            {effectiveGalaxyKey
+              ? `+ Forge a ${GALAXY_TITLES[effectiveGalaxyKey]} Story`
+              : "+ Forge Story"}
           </Button>
         </Card>
       )}
