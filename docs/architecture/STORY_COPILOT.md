@@ -222,3 +222,81 @@ behavior) -- confirmed by grep before scoping the fix to this one box.
 **Verification:** `npx tsc -b` clean (0 errors); confirmed via grep
 that no other live, user-reachable "ask"-style textarea in
 `LivingStoryCanvas/components` has the same gap.
+
+## v4.8.3 -- Fix: Voice/Refine Co-Pilot 422 on real manuscript length
+
+**Bug report:** a live screenshot showed "Refine Voice Story" failing
+with "Couldn't reach the AI backend to refine this -- try again
+shortly," while the backend's own logs told a different story:
+
+```
+INFO: "GET /api/ai/status HTTP/1.1" 200 OK
+INFO: "POST /api/ai/draft HTTP/1.1" 422 Unprocessable Entity
+INFO: "POST /api/ai/draft HTTP/1.1" 422 Unprocessable Entity
+INFO: "POST /api/ai/draft HTTP/1.1" 422 Unprocessable Entity
+```
+
+The status check succeeded (the backend was reachable and AI was
+configured); the draft request itself was rejected as malformed --
+the opposite of what the on-screen message claimed.
+
+**Root cause.** `AiDraftRequest.brief` (`app/models/ai.py`) was
+`Field(min_length=3, max_length=2000)` -- sized for the short,
+single-sentence rewrite instructions every other Co-Pilot sends
+(Title/Opening/Dialogue briefs run well under 500 chars; the
+manuscript/context those need travels separately, in `partial`).
+`VoiceCoPilotPanel`'s "Refine Voice Story" and `RefineCoPilotPanel`
+don't follow that pattern: both concatenate the *entire* dictated
+transcript or manuscript text straight into `brief`
+(`buildVoiceRefineBrief()`'s `` `Transcript to rewrite: ...` ``,
+`buildRefineBrief()`'s `` `Text to rewrite: ...` ``). Any transcript
+or scene manuscript longer than roughly 1800 characters -- a few
+paragraphs -- pushed `brief` over the 2000-char cap and FastAPI
+rejected the request outright with a 422, before it ever reached the
+AI. This is deterministic: every focus button in the Refine dialog
+fails identically for the same overlong transcript, matching the
+three back-to-back 422s in the log.
+
+Moving the manuscript text into `partial` instead (the pattern every
+other panel uses) was considered and declined: `partial`'s documented
+contract is "whatever the person already typed into a *new entity's*
+form -- fill the gaps, don't overwrite deliberate choices." A refine/
+rewrite task is the opposite instruction ("rewrite this existing
+text"), so `brief` -- a natural-language instruction to the assistant
+-- is the semantically correct field; it was just sized too small for
+this legitimate use.
+
+**Fix.** Raised `AiDraftRequest.brief`'s `max_length` from 2000 to
+20000 -- comfortably covers a full picture-book scene or a lengthy
+dictated transcript with headroom, while still bounding pathological
+input. The AI's *response* is unaffected and unchanged: the tool
+schema's `summary` field the model drafts into is still capped at
+2000 chars in `ai_assist_service.py`, because that mirrors the real,
+separate `SceneDraft.summary` limit (`app/models/creator.py`) the
+written entity itself must satisfy -- asking the assistant to
+condense a long transcript into a proper Scene summary is exactly the
+intended use, not something this release touches.
+
+**Compounding UX bug, fixed alongside:** `VoiceCoPilotPanel.runRefine()`
+and `RefineCoPilotPanel.runRefine()` both had a bare `catch {}` that
+discarded the real thrown error and always displayed the same
+hardcoded "Couldn't reach the AI backend" string -- true only for a
+genuine network failure, misleading for everything else (a validation
+422, a 500, anything). `StoryCoPilot.tsx`'s `requestSuggestion()`
+already does this correctly (`caughtError instanceof Error ?
+caughtError.message : ...`); both panels now match that pattern, so a
+future validation error (or any other real backend error) surfaces
+its actual message instead of a guess.
+
+**Files changed:**
+- `apps/studio/backend/app/models/ai.py`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/VoiceCoPilotPanel/VoiceCoPilotPanel.tsx`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/RefineCoPilotPanel/RefineCoPilotPanel.tsx`
+
+**Verification:** `ast.parse` clean on `ai.py`; `npx tsc -b` clean (0
+errors); confirmed via grep that the tool-schema `maxLength: 2000` on
+the AI's output `summary` field is a distinct, correct constraint
+(mirrors `SceneDraft.summary`'s real limit) and was left untouched;
+confirmed no other live Co-Pilot panel embeds unbounded manuscript
+text into `brief` (Title/Opening/Dialogue/StoryCoPilot's "Ask
+directly" all pass only short instructions).

@@ -14,10 +14,25 @@ class AiDraftRequest(BaseModel):
     whatever the person has already typed into the form -- keyed by
     the same field names as `CharacterDraft`/`ConceptDraft`/
     `SceneDraft`/`RelationshipDraft` -- so the assistant fills gaps
-    rather than overwriting deliberate choices."""
+    rather than overwriting deliberate choices.
+
+    v4.8.3 -- `max_length` raised from 2000 to 20000. `brief` was
+    originally sized for short rewrite instructions (Title/Opening/
+    Dialogue Co-Pilot briefs run well under 500 chars), but
+    `VoiceCoPilotPanel`'s "Refine Voice Story" and `RefineCoPilotPanel`
+    both legitimately concatenate the *entire* manuscript/transcript
+    text into `brief` ("Text/Transcript to rewrite: ..."), since that's
+    a natural-language rewrite instruction, not a partially-filled
+    entity field -- `partial`'s "fill the gaps, don't overwrite"
+    semantics don't fit a "rewrite this text" task. Any manuscript or
+    dictated transcript beyond ~1800 characters (a few paragraphs) hit
+    this cap and 422'd with no usable error surfaced to the person
+    beyond "Couldn't reach the AI backend." 20000 chars comfortably
+    covers a full picture-book scene or chapter with headroom, while
+    still bounding pathological input."""
 
     entity_type: AiEntityType
-    brief: str = Field(min_length=3, max_length=2000)
+    brief: str = Field(min_length=3, max_length=20000)
     partial: dict[str, Any] = Field(default_factory=dict)
 
 

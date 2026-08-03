@@ -478,8 +478,16 @@ export default function VoiceCoPilotPanel({
       }
 
       setRefineIdea(buildAiVoiceRefineIdea(aiText, refineContext, focus));
-    } catch {
-      setRefineError("Couldn't reach the AI backend to refine this -- try again shortly.");
+    } catch (caughtError) {
+      // v4.8.3 -- surface the real error (e.g. a validation message
+      // from the backend) instead of a hardcoded "unreachable" string
+      // that's wrong whenever the backend *did* respond, just
+      // rejected the request -- matches `StoryCoPilot.tsx`'s pattern.
+      setRefineError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Couldn't reach the AI backend to refine this -- try again shortly.",
+      );
     } finally {
       setRefineBusy(false);
     }

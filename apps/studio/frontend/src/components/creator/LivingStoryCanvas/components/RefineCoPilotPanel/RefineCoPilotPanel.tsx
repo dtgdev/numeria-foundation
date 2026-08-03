@@ -121,8 +121,16 @@ export default function RefineCoPilotPanel({
       const nextIdea = buildAiRefineIdea(aiText, context, activeFocus);
       setIdea(nextIdea);
       onResultsReady(`Refined version ready (${focusLabel(activeFocus)}).`);
-    } catch {
-      setError("Couldn't reach the AI backend to refine this text -- try again shortly.");
+    } catch (caughtError) {
+      // v4.8.3 -- same fix as VoiceCoPilotPanel: surface the real
+      // error instead of a hardcoded "unreachable" string that's
+      // wrong whenever the backend responded but rejected the
+      // request (e.g. a validation error).
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Couldn't reach the AI backend to refine this text -- try again shortly.",
+      );
     } finally {
       setBusy(false);
     }
