@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { KeyboardEvent } from "react";
 
 import { generateAiDraft, getAiStatus } from "../../../../../api/ai";
 import type { MarginSuggestion } from "../../copilotProfile";
@@ -173,6 +174,24 @@ export default function StoryCoPilot({ partial, onSuggest }: StoryCoPilotProps) 
 
   const isDisabled = busy || status?.configured === false;
 
+  function handleBriefKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey) {
+      return;
+    }
+    // v4.8.2 -- "Ask directly" reads like a chat box, so Enter should
+    // submit the same way it does everywhere else in the app. A bare
+    // <textarea> only inserts a newline on Enter -- without this handler,
+    // a person who types their request and hits Enter (instead of
+    // reaching for the "Ask the Co-Pilot" button) sees nothing happen at
+    // all: no request, no suggestion, no error. Shift+Enter still inserts
+    // a newline for anyone drafting a longer, multi-line ask.
+    event.preventDefault();
+    if (isDisabled || brief.trim().length < 3) {
+      return;
+    }
+    requestSuggestion("Story Co-Pilot", brief, "ask");
+  }
+
   return (
     <div className="story-copilot">
       <button
@@ -240,7 +259,8 @@ export default function StoryCoPilot({ partial, onSuggest }: StoryCoPilotProps) 
             <TextArea
               value={brief}
               onChange={(event) => setBrief(event.target.value)}
-              placeholder="Describe what you'd like help with..."
+              onKeyDown={handleBriefKeyDown}
+              placeholder="Describe what you'd like help with... (Enter to ask, Shift+Enter for a new line)"
               rows={2}
               disabled={isDisabled}
             />

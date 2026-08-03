@@ -158,3 +158,67 @@ Unmodified, reused as-is:
 - Traced every Story Health row and every margin suggestion back to a
   real computed signal or a real backend call -- no fabricated
   critique or invented dialogue anywhere in the new surface.
+
+## v4.8.2 -- Fix: "Ask directly" swallowed Enter key
+
+**Bug report:** a user typed a real request into "Ask directly"
+("I love the story but i need include dialogue between the bird and
+boy make the Educational Flow better as well") and reported that "the
+update is not reflected after the revision."
+
+**Investigation.** Every apply path in this system was already
+confirmed working as designed: `applySuggestion()`/
+`applySuggestedValue()` in `LivingStoryCanvas.tsx` write straight to
+local `draft.summary` state the instant a margin suggestion is
+applied, and `storyHealth` (Story Health card, including Educational
+Flow) is a `useMemo` computed live from `draft.summary` -- no publish
+step is required for either to update. So if a suggestion had been
+generated and applied, both the manuscript text and the Educational
+Flow badge would have changed immediately, in-editor.
+
+The user's own screenshot (`frontend.pdf`) settled it: the automatic
+"Story Coach" margin note still read "There's no dialogue yet," and
+no second, `ask`-sourced suggestion box was present at all --
+meaning no suggestion had ever been generated, let alone applied.
+
+Reading `StoryCoPilot.tsx`'s "Ask directly" box found the actual
+defect: the `<TextArea>` had no `onKeyDown` handler. A bare
+`<textarea>` does nothing on Enter except insert a newline -- the
+request only ever fires from a separate "Ask the Co-Pilot" button
+click. Every other free-text box that behaves like a chat input in
+this app has the same shape of surface (a prompt + a clearly labeled
+button), but "Ask directly" is the one box in `LivingStoryCanvas`
+genuinely likely to be mistaken for a chat box, since the user is
+typing a conversational request ("I love the story but...") rather
+than editing prose. Pressing Enter there -- the natural instinct --
+silently did nothing: no request, no suggestion, no error message.
+
+**Fix.** `StoryCoPilot.tsx`'s "Ask directly" `<TextArea>` now submits
+on Enter (mirrors `requestSuggestion("Story Co-Pilot", brief, "ask")`,
+the same call the button makes) and lets Shift+Enter insert a newline
+for anyone drafting a longer, multi-line ask. The placeholder text
+now says so explicitly. No other free-text box in this codebase has
+this shape (the other `<TextArea>` usages in `DialogueCoPilotPanel`/
+`RefineCoPilotPanel`/`OpeningCoPilotPanel` are "Edit First" prose
+editors, where Enter inserting a newline is the correct, expected
+behavior) -- confirmed by grep before scoping the fix to this one box.
+
+**Declined, with reasons:**
+- A toast/banner nudging the user toward the "Apply, Edit First, or
+  Ignore" controls after a suggestion lands. Declined because that
+  banner already exists (`"Suggestion added to the margin ... Look
+  for it under Margin notes"`) and rendered correctly in the
+  screenshot's UI copy -- the actual defect was upstream of it (the
+  request never fired), not a discoverability gap in that banner.
+- Wiring the purpose-built `DialogueCoPilotPanel` (v4.1.0) as the
+  default surface for dialogue requests instead of "Ask directly."
+  Declined as out of scope for a bug-fix release -- the user reached
+  for the general Co-Pilot box, which is a legitimate, supported path
+  that simply needed to work correctly, not be replaced.
+
+**Files changed:**
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/StoryCoPilot/StoryCoPilot.tsx`
+
+**Verification:** `npx tsc -b` clean (0 errors); confirmed via grep
+that no other live, user-reachable "ask"-style textarea in
+`LivingStoryCanvas/components` has the same gap.
