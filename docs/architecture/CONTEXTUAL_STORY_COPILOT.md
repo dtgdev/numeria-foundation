@@ -900,3 +900,172 @@ Modified:
 - Confirmed the trigger sits in the toolbar beside Suggest Openings/Refine Writing, reuses `dialogueSelection`/`manuscriptRef` (no new selection-tracking code), and every insert path is a single `applySuggestedValue()` call (confirmed the existing `previousManuscript` undo slot covers it -- no new undo state added).
 - Confirmed `SpeechRecognition`/`AnalyserNode`/`getUserMedia` are all real, standard or shim-typed browser APIs with no backend dependency -- Voice Storytelling works entirely client-side.
 - Confirmed the component's `useEffect` cleanup stops any live `MediaStream`/`SpeechRecognition`/`AudioContext` on unmount, so closing the Living Story Canvas mid-recording never leaves the microphone open.
+
+## v4.5.0 -- "Living Story Workspace"
+
+### Problem
+
+The user delivered an 18-task PRD asking Story Forge to feel like "opening
+and writing a living book" instead of navigating database records: a real
+chapter-by-chapter Book Outline, a Book -> Chapter -> Scene header always
+visible, a "Current Story" context card, richer Book cards in the library,
+"Continue Writing" as the primary action, a Story Resume prompt, Concepts
+surfaced alongside Heroes/Locations, and developer terminology replaced
+throughout.
+
+### Scoping note -- why this release stays inside Story Studio's own surfaces
+
+Two of the PRD's literal asks (Task 1's "replace Project Navigator", Task
+15's "Project -> Story" global rename) name components this Foundation
+already ships as **shared, cross-Studio chrome with real, unrelated
+meaning**: `NavigatorRail`/`NavigatorPanel` (mounted globally in
+`StudioShell.tsx`, tracks a Book -> Scene -> Animation -> Short Video
+*production* pipeline every Studio uses, not just Story Forge) and
+`ContextBanner` (also global; "Project" is a real, distinct Canon entity
+type from v0.78.0 Workspace/Project Studio -- an organizational folder,
+unrelated to "the story being written"). Renaming or replacing either
+globally would degrade or mislabel functionality Character/Artwork/
+Production Studios depend on. This release instead builds Story Studio's
+own "Book Outline" as a new, Story-Forge-scoped component
+(`BookOutline.tsx`) living inside `StoryStudio.tsx` -- the PRD's actual
+intent (a writer-friendly table of contents for the book being authored)
+without breaking the unrelated global systems that happen to share
+similar names.
+
+### Fix 1 -- `livingWorkspaceProfile.ts`: pure helpers (Tasks 1, 6, 9, 13, 15, 16)
+
+New file, same "pure, honest about what Canon actually carries" convention
+as every other `*Profile.ts` in this codebase. `buildChapterOutline()`
+turns a Book's real, already-ordered Scene sequence
+(`storyProfile.getBookScenes()`, backed by the real `PART_OF_BOOK`
+relationship) into a literal chapter list -- there is no separate Chapter
+entity, so this is the one honest source, not a second parallel numbering
+scheme. `nextChapterNumber()` returns the one real, un-fabricated next
+slot. `friendlyStoryStatus()` relabels the real governed `status` field
+(Task 15) without inventing new workflow states. `resolveResumeTarget()`
+(Tasks 6/13/16) resolves the already-persisted `activeBookId`
+(`localStorage`-backed since v1.13.0) to a real, still-loaded Book --
+`null`, honestly, when there's nothing to resume.
+
+### Fix 2 -- `BookOutline` component (Task 1, folding in Tasks 8/9/10/17)
+
+New component + CSS under `StoryStudio/components/BookOutline/`. Renders
+the PRD's own worked example almost verbatim: written chapters get a
+filled checkmark glyph and are clickable (opens that Scene); one "+ Write
+Chapter N" row (open circle glyph) offers the single honest next slot when
+a Book is selected. Deliberately one component instead of four
+near-duplicate widgets (Living Chapter Timeline / Story Progress Journey /
+Chapter Cards / Story Journey Map all reduce to the same real chapter
+list at Core Release scope -- see "Declined, with reasons").
+
+### Fix 3 -- `StoryStudio.tsx` wiring (Tasks 1, 3, 4, 5, 6, 11, 13, 15, 16)
+
+- **Book Outline** mounted as the first card in the Story Forge grid,
+  fed by `buildChapterOutline(bookScenes)` -- real data already resolved
+  by this screen's existing `neighborData`.
+- **Concepts card** (Task 11) added beside the existing Characters/
+  Location cards, reusing `resolveBookConcepts()` from
+  `LivingStoryCanvas/storyGrounding.ts` (the same resolver the Story
+  Grounding Card already relies on) -- no new resolution logic.
+- **Story Status** (Task 15) now renders through `friendlyStoryStatus()`
+  instead of the raw Canon value.
+- **Story Library cards** (Tasks 4/5, partial) now show a real hero count
+  per Book (`getBookCharacters()` is cheap -- no relationship fetch, just
+  the Book's own embedded `primary_characters` list). Chapter/Scene
+  counts are deliberately **not** added here -- see "Declined, with
+  reasons".
+- **"Continue Writing" toolbar action + Story Resume banner** (Tasks 6,
+  13, 16): `resolveResumeTarget(entities, activeBookId)` drives both a
+  toolbar quick-jump button and a one-time "Continue where you left off?"
+  banner when the persisted last-visited Book differs from what's
+  currently on screen. A new `useEffect` also keeps `activeBookId` in
+  sync with whichever Book the writer is looking at inside Story Studio
+  itself (previously only Dashboard/Navigator/Scene Planning Studio wrote
+  to it), so "Continue Writing" from anywhere in the app now resumes the
+  right Book.
+
+### Fix 4 -- `LivingStoryCanvas.tsx` Living Book Header (Tasks 2, 12)
+
+The topbar's plain `"{book} · Chapter N"` string became an explicit
+Book -> Chapter -> Scene hierarchy strip (`living-story-canvas-orientation`
+and children), staying visible for the entire writing session -- this
+doubles as Task 12's "Persistent Orientation." The Scene segment reads the
+live chapter-title field (`draft.name`) so it reflects whatever the author
+is actually naming this scene as they type, falling back to "Untitled
+scene" rather than a fabricated title.
+
+### Declined, with reasons
+
+- **Tasks 1 (literal) / 15 (literal), global "Project Navigator" /
+  "Project" rename.** See the scoping note above -- these are shared,
+  cross-Studio components with real unrelated meaning. Declined globally;
+  Story Studio gets its own honestly-scoped "Book Outline" instead.
+- **Task 4/5, "Last edited N minutes ago."** `CanonEntity` carries no
+  modification timestamp anywhere in this Foundation's schema (confirmed
+  by reading `api.ts`) -- there is no honest data to compute this from.
+  Declined outright rather than fabricated.
+- **Task 4/5, per-Book chapter/scene counts in the Story Library list.**
+  A Book's real chapter count only resolves from the `PART_OF_BOOK`
+  relationship graph, which this screen only fetches (`neighborData`) for
+  whichever single Book is currently selected/expanded -- not for every
+  Book in the library list simultaneously. Adding that would mean one
+  relationship fetch per library row. Declined for this release; the real
+  hero count (cheap, no relationship fetch) ships instead, and the real
+  chapter list is one click away via the Book Outline once a Book is
+  open.
+- **Task 6/13/16, literal cursor-position resume ("last cursor
+  position").** `LivingStoryCanvas`'s `draft` state always resets to an
+  empty draft on open (confirmed by reading its own `useEffect`) -- there
+  is no capability anywhere in this Foundation to reopen an existing
+  Scene's prose mid-edit. "Continue Writing" here honestly means "resume
+  the Book you were last authoring in, ready to write its next new
+  chapter," never "reopen my exact unfinished paragraph."
+- **Task 7, "Cinematic Book Opening."** Already substantially shipped by
+  v3.9.0's `StorybookCover` (Book closes -> cover appears -> opens ->
+  dashboard reveals, 1-2s, `hasStorybookBeenOpened()` skips it on repeat
+  visits within a session). Not re-triggered on every Story Library
+  reselection this release -- that would fight v3.9.1's deliberate
+  "widened past the cover gate" fix for direct-entry flows.
+  Re-architecting it into a full slide/turn-pages sequence is a separate,
+  larger animation project, not folded into this wiring-focused release.
+- **Task 8, "Living Chapter Timeline" / Task 9, "Story Progress as a
+  Journey" / Task 10, "Chapter Cards" / Task 17, "Story Journey Map."**
+  All four describe a different presentation of the exact same real
+  chapter data `BookOutline` already renders (see Fix 2). Shipping four
+  separately-styled widgets over one data source this release would be
+  redundant chrome, not more honesty or more real functionality. The
+  existing "Story Journey" (six-stage reading-arc lens, v3.9.0) and
+  "Story Timeline" (eight-beat narrative-arc lens, v0.63.0) already cover
+  the "journey, not workflow states" framing from a different angle and
+  are left untouched.
+- **Task 14, "Writer's Desk Atmosphere."** v3.9.2 already shipped subtle
+  immersive writing-environment effects (warm paper, gentle motion) for
+  `LivingStoryCanvas`. Adding a further particle/dust-motion system this
+  release, on top of the real wiring work above, was descoped for effort
+  reasons -- no new visual regression, but no expansion either.
+- **Task 18, "Canon Without Distraction" audit.** Confirmed, not
+  implemented: raw IDs, validators, and relationship internals were
+  already absent from Story Studio's and Living Story Canvas's normal
+  authoring views before this release (Story Grounding / Story
+  Intelligence panels are the only places Canon internals surface, and
+  both are explicitly opt-in). No code change was needed; this task is
+  closed by inspection.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/livingWorkspaceProfile.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/BookOutline/BookOutline.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.tsx` -- imports `BookOutline`/`livingWorkspaceProfile`/`resolveBookConcepts`; destructures `activeBookId`/`setActiveBookId` from `useStudio()`; adds chapter-outline, concepts, and resume-target computations; adds a `useEffect` keeping `activeBookId` in sync with the Book currently open here; mounts the Book Outline and Concepts cards; swaps in `friendlyStoryStatus()`; enriches Story Library descriptions with real hero counts; adds a "Continue Writing" toolbar action and a one-time Story Resume banner.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx` -- topbar rebuilt into an explicit Book -> Chapter -> Scene orientation strip.
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.css` -- `.living-story-canvas-orientation` + child classes for the new header.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero errors.
+- Confirmed `BookOutline` reads real `PART_OF_BOOK`-ordered scene data (`storyProfile.getBookScenes()`), not a fabricated outline.
+- Confirmed the Story Resume banner and "Continue Writing" toolbar button both resolve through the same `resolveResumeTarget()`, and both no-op honestly (render nothing) when `activeBookId` is unset or points at a Book that no longer exists.
+- Confirmed the new `activeBookId`-sync `useEffect` in `StoryStudio.tsx` doesn't fight the pre-existing writers in `DashboardStudio.tsx`/`NavigatorRail.tsx`/`ScenePlanningStudio.tsx` -- all write the same real Book id, no conflicting values possible.
+- Confirmed no changes were made to `NavigatorRail`/`NavigatorPanel`/`ContextBanner` (the shared, cross-Studio chrome) -- grep-verified zero diff outside Story Studio's own files.

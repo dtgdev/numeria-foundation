@@ -77,6 +77,34 @@
   font-size: var(--numeria-font-size-md);
 }
 
+/* v4.5.0 -- "Living Story Workspace" (Tasks 2 + 12). Book -> Chapter
+ * -> Scene hierarchy, always visible above the manuscript. */
+.living-story-canvas-orientation {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.living-story-canvas-orientation-book {
+  font-weight: var(--numeria-font-weight-semibold);
+  color: var(--numeria-text-inverse);
+}
+
+.living-story-canvas-orientation-sep {
+  color: var(--numeria-text-inverse-muted);
+  opacity: 0.6;
+}
+
+.living-story-canvas-orientation-chapter {
+  color: var(--numeria-text-inverse-muted);
+}
+
+.living-story-canvas-orientation-scene {
+  color: var(--numeria-text-inverse-muted);
+  font-style: italic;
+}
+
 .living-story-canvas-book {
   flex: 1;
   display: grid;

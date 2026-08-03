@@ -50,12 +50,21 @@ import {
 } from "./storyProfile";
 
 import {
+  buildChapterOutline,
+  friendlyStoryStatus,
+  nextChapterNumber,
+  resolveResumeTarget,
+} from "./livingWorkspaceProfile";
+import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
+
+import {
   getStorybookReturnHero,
   hasStorybookBeenOpened,
   markStorybookOpened,
 } from "./storybookSession";
 
 import StorybookCover from "./components/StorybookCover/StorybookCover";
+import BookOutline from "./components/BookOutline/BookOutline";
 
 import { getDnaForCharacter } from "../../api/characterDna";
 import type { CharacterDnaDetail } from "../../api/characterDna";
@@ -105,6 +114,8 @@ export default function StoryStudio({
     selectedId,
     selectEntity,
     setActiveSection,
+    activeBookId,
+    setActiveBookId,
   } = useStudio();
 
   const [query, setQuery] = useState("");
@@ -117,6 +128,17 @@ export default function StoryStudio({
   const handleForgeStory = () => {
     onCreateStory?.(isBook && selectedStory ? selectedStory : undefined);
   };
+
+  // v4.5.0 (Tasks 6/13/16, "Continue Writing" / "Story Resume").
+  // `activeBookId` is already persisted to localStorage (v1.13.0) --
+  // this just resolves it to a real, still-existing Book, an honest
+  // `null` when there's nothing to resume.
+  const [resumeDismissed, setResumeDismissed] = useState(false);
+
+  const resumeTarget = useMemo(
+    () => resolveResumeTarget(entities, activeBookId),
+    [entities, activeBookId],
+  );
 
   const [analysis, setAnalysis] =
     useState<StoryAnalysis | null>(null);
@@ -350,6 +372,18 @@ export default function StoryStudio({
     [isBook, selectedStory, entitiesById],
   );
 
+  // v4.5.0 (Task 11, "Story Relationships" -- Concepts). Reuses the
+  // same resolver `LivingStoryCanvas`'s Story Grounding Card already
+  // relies on -- a Book's real `educational_concepts` matched against
+  // real `Concept` entities, never raw IDs.
+  const bookConcepts = useMemo(
+    () =>
+      isBook && selectedStory
+        ? resolveBookConcepts(selectedStory, entities)
+        : [],
+    [isBook, selectedStory, entities],
+  );
+
   const bookScenes = useMemo(() => {
     if (!isBook || !selectedStory || !neighborData) {
       return [];
@@ -365,6 +399,44 @@ export default function StoryStudio({
       neighborData.neighbors,
     );
   }, [isBook, selectedStory, neighborData]);
+
+  // v4.5.0 -- "Living Story Workspace" (Task 1, "Book Outline"). Built
+  // directly from the real, already-authored Scene ordering -- no
+  // second numbering scheme, no fabricated future chapters.
+  const chapterOutline = useMemo(
+    () => buildChapterOutline(bookScenes),
+    [bookScenes],
+  );
+
+  const nextChapterOrdinal = useMemo(
+    () => nextChapterNumber(chapterOutline),
+    [chapterOutline],
+  );
+
+  function handleOpenChapter(sceneId: string) {
+    const scene = entitiesById.get(sceneId);
+    if (onOpenEntity && scene) {
+      onOpenEntity(toNumeriaEntity(scene));
+    } else {
+      selectEntity(sceneId);
+    }
+  }
+
+  function handleWriteNextChapter() {
+    onCreateStory?.(isBook && selectedStory ? selectedStory : undefined);
+  }
+
+  // v4.5.0 (Task 16, "Intelligent Navigation"). Keeps the globally
+  // persisted `activeBookId` (already refresh-safe since v1.13.0) in
+  // sync with whichever Book the writer is actually looking at here,
+  // not just the ones set from the Dashboard/Navigator/Scene Planning
+  // Studio -- so "Continue Writing" from anywhere else in the app
+  // resumes the right Book.
+  useEffect(() => {
+    if (isBook && selectedStory) {
+      setActiveBookId(selectedStory.id);
+    }
+  }, [isBook, selectedStory, setActiveBookId]);
 
   const openingScene = useMemo(
     () => resolveOpeningScene(bookScenes),
@@ -447,18 +519,34 @@ export default function StoryStudio({
     [openingScene, entitiesById],
   );
 
-  const libraryItems = filteredStories.map(
-    (story) => ({
+  // v4.5.0 (Tasks 4/5, "Living Book Library" -- partial). Real hero
+  // counts are cheap here (`primary_characters` is an embedded list,
+  // no relationship fetch needed per book). Chapter/Scene counts are
+  // deliberately NOT added to this list -- those live on the real
+  // `PART_OF_BOOK` graph edge, only resolved for whichever Book is
+  // currently selected (`neighborData`), not for every book in this
+  // list at once. See the release doc's "Declined, with reasons".
+  const libraryItems = filteredStories.map((story) => {
+    const summary = readText(
+      story,
+      "summary",
+      "A story from the living Numeria canon.",
+    );
+    const heroCount =
+      story.type === "Book"
+        ? getBookCharacters(story, entitiesById).length
+        : 0;
+
+    return {
       id: story.id,
       name: story.name,
       type: story.type,
-      description: readText(
-        story,
-        "summary",
-        "A story from the living Numeria canon.",
-      ),
-    }),
-  );
+      description:
+        heroCount > 0
+          ? `${summary} · ${heroCount} ${heroCount === 1 ? "Hero" : "Heroes"}`
+          : summary,
+    };
+  });
 
   const library = (
     <EntityLibrary
@@ -498,6 +586,21 @@ export default function StoryStudio({
       }
       actions={
         <>
+          {/* v4.5.0 (Task 6, "Continue Writing"). A real quick-jump
+           * back to the last Book the writer was authoring in --
+           * hidden once that's already what's on screen. */}
+          {resumeTarget && (!isBook || selectedStory?.id !== resumeTarget.book.id) && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                selectEntity(resumeTarget.book.id);
+                setResumeDismissed(true);
+              }}
+            >
+              Continue Writing: {resumeTarget.book.name}
+            </Button>
+          )}
+
           {/* v3.9.0 -- "Hero Storybook Entry" (Task 7, "Smooth
            * Return"). Only appears once inside an opened Book that a
            * Story Invitation actually carried the learner into --
@@ -554,6 +657,34 @@ export default function StoryStudio({
         />
       ) : selectedStory ? (
         <>
+          {!resumeDismissed &&
+            resumeTarget &&
+            resumeTarget.book.id !== selectedStory.id && (
+              <section className="story-forge-greeting" style={accentStyle}>
+                <p>
+                  Continue where you left off? You were last writing{" "}
+                  <strong>{resumeTarget.book.name}</strong>.
+                </p>
+                <button
+                  type="button"
+                  className="story-forge-greeting-dismiss"
+                  onClick={() => {
+                    selectEntity(resumeTarget.book.id);
+                    setResumeDismissed(true);
+                  }}
+                >
+                  Continue
+                </button>
+                <button
+                  type="button"
+                  className="story-forge-greeting-dismiss"
+                  onClick={() => setResumeDismissed(true)}
+                >
+                  Choose Another Chapter
+                </button>
+              </section>
+            )}
+
           {showGreeting && (
             <section className="story-forge-greeting" style={accentStyle}>
               <p>{heroNarrative.greeting}</p>
@@ -701,6 +832,21 @@ export default function StoryStudio({
           )}
 
           <section className="story-forge-grid">
+            {isBook && (
+              <Card
+                title="Book Outline"
+                description="Chapters written so far, and what comes next."
+              >
+                <BookOutline
+                  chapters={chapterOutline}
+                  nextChapterNumber={nextChapterOrdinal}
+                  onOpenChapter={handleOpenChapter}
+                  onWriteNext={handleWriteNextChapter}
+                  canWriteNext={Boolean(onCreateStory)}
+                />
+              </Card>
+            )}
+
             <Card
               title="Learning Goal"
               description="The mathematical understanding this story develops."
@@ -719,10 +865,8 @@ export default function StoryStudio({
               description="Current position in the canon workflow."
             >
               <p>
-                {readText(
-                  selectedStory,
-                  "status",
-                  "CANON",
+                {friendlyStoryStatus(
+                  readText(selectedStory, "status", "CANON"),
                 )}
               </p>
             </Card>
@@ -790,6 +934,37 @@ export default function StoryStudio({
                   {isBook
                     ? "No location resolved from this story's Canon data yet."
                     : "World and region connections will appear here."}
+                </p>
+              )}
+            </Card>
+
+            <Card
+              title="Concepts"
+              description="Mathematical ideas this story brings to life."
+            >
+              {isBook && bookConcepts.length > 0 ? (
+                <ul className="story-forge-entity-list">
+                  {bookConcepts.map(({ concept }) => (
+                    <li key={concept.id}>
+                      <button
+                        type="button"
+                        className="story-forge-entity-list-button"
+                        onClick={() =>
+                          onOpenEntity
+                            ? onOpenEntity(toNumeriaEntity(concept))
+                            : selectEntity(concept.id)
+                        }
+                      >
+                        {concept.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  {isBook
+                    ? "No concepts resolved from this story's Canon data yet."
+                    : "Mathematical concept connections will appear here."}
                 </p>
               )}
             </Card>

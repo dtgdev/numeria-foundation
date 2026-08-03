@@ -1,0 +1,95 @@
+/**
+ * v4.5.0 -- "Living Story Workspace" (Task 1). Mirrors
+ * `.story-forge-entity-list`/`.story-forge-entity-list-button`'s own
+ * quiet row conventions in `StoryStudio.css` -- the current chapter
+ * (Task 1's "always visually obvious") gets a filled accent glyph,
+ * everything else stays plain.
+ */
+
+.book-outline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.book-outline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.book-outline-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: var(--numeria-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--numeria-radius-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast),
+    background var(--numeria-transition-fast);
+}
+
+.book-outline-row:hover,
+.book-outline-row:focus-visible {
+  border-color: var(--numeria-border);
+  background: var(--numeria-surface-soft);
+}
+
+.book-outline-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.book-outline-glyph-written {
+  background: var(--numeria-success-bg);
+  color: var(--numeria-success-text);
+}
+
+.book-outline-glyph-empty {
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-muted);
+  border: 1px dashed var(--numeria-border-strong);
+}
+
+.book-outline-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.book-outline-text strong {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.book-outline-title {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-outline-row-next .book-outline-text strong {
+  color: var(--numeria-discovery-purple);
+}
+
+.book-outline-empty {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}

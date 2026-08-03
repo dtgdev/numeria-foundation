@@ -1206,9 +1206,27 @@ export default function LivingStoryCanvas({
       className="living-story-canvas-overlay living-story-canvas-writing"
       style={accentStyle}
     >
+      {/* v4.5.0 -- "Living Story Workspace" (Tasks 2 + 12, "Living Book
+       * Header" / "Persistent Orientation"). The Book -> Chapter ->
+       * Scene hierarchy the writer is inside, always visible -- the
+       * Scene segment reads the live chapter-title field so it stays
+       * true to whatever the author is actually naming this scene,
+       * never a fabricated placeholder once they've started typing. */}
       <header className="living-story-canvas-topbar">
-        <span className="living-story-canvas-topbar-title">
-          {targetBook?.name ?? "New Story"} &middot; {chapterLabel}
+        <span className="living-story-canvas-topbar-title living-story-canvas-orientation">
+          <span className="living-story-canvas-orientation-book">
+            {targetBook?.name ?? "New Story"}
+          </span>
+          <span className="living-story-canvas-orientation-sep" aria-hidden="true">
+            &rsaquo;
+          </span>
+          <span className="living-story-canvas-orientation-chapter">{chapterLabel}</span>
+          <span className="living-story-canvas-orientation-sep" aria-hidden="true">
+            &rsaquo;
+          </span>
+          <span className="living-story-canvas-orientation-scene">
+            {draft.name.trim() || "Untitled scene"}
+          </span>
         </span>
         <Button variant="secondary" onClick={handleClose} disabled={busy}>
           Close
