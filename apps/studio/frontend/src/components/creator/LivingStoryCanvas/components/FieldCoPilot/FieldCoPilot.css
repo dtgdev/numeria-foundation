@@ -86,6 +86,43 @@
   left: 0;
 }
 
+/* v4.12.6 -- opt-in centered variant (see `FieldCoPilot`'s `centered`
+ * prop). A dim backdrop plus a fixed, screen-centered card that sizes
+ * itself to its content (`width: fit-content`, capped at a generous
+ * viewport-relative max) instead of the small anchored popover's
+ * fixed 360px/420px box -- meant for panels showing content whose
+ * length varies a lot, like a full refined book summary, so the
+ * reader isn't stuck scrolling a tiny window. */
+.field-copilot-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: rgba(20, 18, 12, 0.35);
+  animation: field-copilot-backdrop-in 0.18s ease-out;
+}
+
+.field-copilot-panel-centered {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  z-index: 21;
+  width: fit-content;
+  min-width: min(360px, 88vw);
+  max-width: min(640px, 92vw);
+  max-height: 85vh;
+}
+
+@keyframes field-copilot-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* -- v4.1.1: visible close affordance -- */
 
 .field-copilot-panel-header {
@@ -172,6 +209,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .field-copilot-panel {
+    animation: none !important;
+  }
+
+  .field-copilot-backdrop {
     animation: none !important;
   }
 

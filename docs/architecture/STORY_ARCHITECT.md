@@ -1591,3 +1591,63 @@ instruction sentence.
   behavior: `focusLabel(activeFocus)` still renders for chip-triggered
   refinements, only the state field name changed (`focus` -> `label`,
   computed once at call time instead of stored as the raw enum).
+
+## v4.12.6 -- Centered, Content-Sized Refine Panel
+
+### Request
+
+Screenshot of the Book Summary Refine preview showing a long refined
+paragraph clipped inside the small anchored popover, requiring an
+internal scroll to read, with the message: *"Make the summary card
+centered and dynamically fit to the summary so the user can read it
+comfortably."*
+
+### Root cause
+
+`FieldCoPilot`'s panel (shared by every field-level Co-Pilot) is a
+small popover anchored beside its trigger: fixed `width: min(360px,
+88vw)` and `max-height: 420px`. That's a reasonable size for the
+preset focus chips or a short title suggestion, but a full refined
+book synopsis is a paragraph or more of prose -- it doesn't fit, and
+being pinned beside a trigger near the left edge of the writing column
+leaves little room to grow anyway.
+
+### Fix
+
+Added an opt-in `centered` prop to `FieldCoPilot` rather than
+resizing the shared popover for every consumer (which would change
+Title/Opening/Dialogue/Refine's proven anchored feel for no reason).
+When `centered`, the panel renders over a dim backdrop, fixed and
+centered on screen (`position: fixed; top/left: 50%; transform:
+translate(-50%, -50%)`), sized with `width: fit-content` capped at
+`min(640px, 92vw)` / `max-height: 85vh` -- so it grows with the actual
+refined text instead of a fixed small box, while still guarding
+against overflowing the viewport on unusually long content (falls
+back to the existing `overflow-y: auto` in that case). Clicking the
+backdrop closes the panel, mirroring the existing click-outside
+behavior. Wired `centered` onto the Book Summary Co-Pilot's
+`FieldCoPilot` call only.
+
+### Files changed
+
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.tsx`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.css`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BookSummaryCoPilot/BookSummaryCoPilot.tsx`
+
+### Declined, with reasons
+
+- **Making `centered` the default for all `FieldCoPilot` consumers**
+  -- declined; Title/Opening/Dialogue/Refine's suggestions are short
+  and read fine in the existing anchored popover next to the field
+  they affect -- switching those to a centered modal would lose that
+  spatial context for no benefit, so `centered` stays opt-in.
+
+### Verification
+
+- `npx tsc -b --force` (frontend) -- clean, zero errors.
+- Confirmed the `centered` branch skips the `growRight`/clip-boundary
+  measurement entirely (irrelevant once the panel is screen-centered
+  via `position: fixed`, not anchored to the trigger).
+- Confirmed the v4.12.1/v4.12.4 anchored-popover path (used by every
+  other `FieldCoPilot` consumer) is unchanged when `centered` is
+  omitted (defaults to `false`).

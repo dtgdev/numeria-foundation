@@ -197,6 +197,7 @@ export default function BookSummaryCoPilot({ context, onApply }: BookSummaryCoPi
         fieldId="book-summary"
         actionLabel="✨ Refine"
         visible
+        centered
         panelAriaLabel="Refine Book Summary"
         groundedInLabel={buildBookSummaryGroundingLabel(context)}
         renderPanel={({ close }) => {

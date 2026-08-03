@@ -36,6 +36,18 @@ interface FieldCoPilotProps {
    * can see why a suggestion turned out the way it did before reading
    * a single idea. */
   groundedInLabel?: string;
+  /** v4.12.6 -- opt-in. Instead of the default small popover anchored
+   * beside the trigger (fixed `width: min(360px, 88vw)` /
+   * `max-height: 420px`, prone to the left/right clipping the
+   * v4.12.1/v4.12.4 fixes worked around), renders the panel centered
+   * on screen over a dim backdrop, sized to fit its content up to a
+   * generous viewport-relative cap. Meant for panels whose content
+   * length varies a lot and benefits from a comfortable, undistracted
+   * reading area -- e.g. a full refined book summary -- rather than
+   * every FieldCoPilot consumer, so it defaults to `false` and leaves
+   * Title/Opening/Dialogue/Refine's existing anchored-popover feel
+   * unchanged. */
+  centered?: boolean;
   renderPanel: (helpers: { close: () => void }) => ReactNode;
 }
 
@@ -89,6 +101,7 @@ export default function FieldCoPilot({
   disabled,
   disabledReason,
   groundedInLabel,
+  centered = false,
   renderPanel,
 }: FieldCoPilotProps) {
   const [open, setOpen] = useState(false);
@@ -108,7 +121,7 @@ export default function FieldCoPilot({
   const panelId = `${fieldId}-copilot-panel`;
 
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open || centered) {
       setGrowRight(false);
       return;
     }
@@ -119,7 +132,7 @@ export default function FieldCoPilot({
     if (rect.left < clipBoundary + 8) {
       setGrowRight(true);
     }
-  }, [open]);
+  }, [open, centered]);
 
   useEffect(() => {
     if (forceClose && open) {
@@ -184,11 +197,15 @@ export default function FieldCoPilot({
         {actionLabel}
       </button>
 
+      {open && centered && (
+        <div className="field-copilot-backdrop" onClick={close} aria-hidden="true" />
+      )}
+
       {open && (
         <div
           ref={panelRef}
           id={panelId}
-          className={`field-copilot-panel ${growRight ? "field-copilot-panel-grow-right" : ""}`}
+          className={`field-copilot-panel ${growRight ? "field-copilot-panel-grow-right" : ""} ${centered ? "field-copilot-panel-centered" : ""}`}
           role="dialog"
           aria-label={panelAriaLabel}
           onKeyDown={handleKeyDown}
