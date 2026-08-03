@@ -21,7 +21,18 @@ interface StoryPreviewProps {
  * fixed timer (the v4.10.0 concern this superseded). Autoplay stops
  * automatically at the last scene rather than looping silently, and
  * any manual Prev/Next/Play-Pause action hands control back to the
- * author -- the storyboard never fights the person watching it. */
+ * author -- the storyboard never fights the person watching it.
+ *
+ * v4.12.2 -- a user reported "no sound" while watching this preview,
+ * reasonably expecting narration. There is nothing to honestly play:
+ * these are unpublished Blueprint scenes -- plain in-memory drafts,
+ * not Canon Scene entities -- so none of them can have a Narration/
+ * VoiceLine/VoiceTake chain yet (that chain only exists for a
+ * *published* Book's composed pages, see StoryReel's real audio
+ * playback in PlayMode.tsx). Faking audio, or silently saying
+ * nothing, both fail the "honest computed, never fabricated"
+ * convention -- so this preview now says outright that it's a silent
+ * read-through, and that narration comes after publishing. */
 export default function StoryPreview({ scenes, onClose }: StoryPreviewProps) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -56,9 +67,14 @@ export default function StoryPreview({ scenes, onClose }: StoryPreviewProps) {
     <div className="story-preview-overlay" role="dialog" aria-modal="true" aria-label="Story preview">
       <div className="story-preview">
         <div className="story-preview-header">
-          <span className="story-preview-eyebrow">
-            Scene {index + 1} of {scenes.length} · {beatLabel}
-          </span>
+          <div className="story-preview-header-labels">
+            <span className="story-preview-eyebrow">
+              Scene {index + 1} of {scenes.length} · {beatLabel}
+            </span>
+            <span className="story-preview-silent-note" title="Narration audio is recorded once this story is published -- these are still unpublished draft scenes.">
+              🔇 Silent read-through -- narration comes after publishing
+            </span>
+          </div>
           <button type="button" className="story-preview-close" onClick={onClose} aria-label="Close preview">
             ✕
           </button>

@@ -1397,3 +1397,52 @@ them automatically -- no per-caller changes needed.
 - Confirmed the flip only fires when the panel would actually clip
   (left < 8px), so triggers with plenty of room keep the existing
   grow-left behavior unchanged.
+
+## v4.12.2 -- Honest "Silent Preview" Note on Play Storyboard
+
+### Report
+
+User watched "Play Storyboard" (the Story Preview autoplay overlay)
+and reported "no sound" -- a reasonable expectation, since narrated
+playback exists elsewhere in the app (StoryReel's `PlayMode.tsx`,
+v0.73.0/v1.21.0).
+
+### Why there's no audio to play
+
+Story Preview plays back `StoryArchitectSceneDraft[]` -- plain
+in-memory Blueprint objects (see `api/storyArchitect.ts`), not
+published Canon `Scene` entities. The real narration chain
+(`Scene`/`BookPage` -> `Narration` -> `VoiceLine` -> published
+`VoiceTake`, resolved in `storyReelProfile.ts`) only exists once a
+Book has been published and pages composed. Draft scenes being
+storyboarded in the Story Architect haven't been published yet, so
+there is no VoiceTake to honestly attach -- wiring up an `<audio>`
+element here would either silently do nothing (the exact confusion
+already reported) or require fabricating audio that doesn't exist for
+a draft. Per this project's "honest computed, never fabricated"
+convention, neither is acceptable.
+
+### Fix
+
+`StoryPreview`'s header now says outright: "🔇 Silent read-through --
+narration comes after publishing", with a tooltip explaining why.
+Silence is now a stated, understood property of the preview instead
+of an unexplained gap.
+
+### Declined
+
+- **Wiring real narration audio into Story Preview** -- declined for
+  this fix; it would require either publishing the Blueprint first
+  (a bigger workflow change) or generating narration for unpublished
+  drafts (a new, unscoped pipeline). Flagged as a natural follow-up
+  once/if "preview narration for draft scenes" becomes its own
+  request.
+
+### Files changed
+
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryPreview/StoryPreview.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/StoryPreview/StoryPreview.css`
+
+### Verification
+
+- `npx tsc -b --force` -- clean.

@@ -50,16 +50,31 @@
 
 .story-preview-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: var(--numeria-space-3);
   padding: var(--numeria-space-3) var(--numeria-space-4);
   border-bottom: 1px solid var(--numeria-border);
   background: var(--numeria-surface-soft);
 }
 
+.story-preview-header-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .story-preview-eyebrow {
   font-size: 12px;
   font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+/* v4.12.2 -- honest "this preview has no audio yet" note, so silence
+   reads as a deliberate, explained state rather than a bug. */
+.story-preview-silent-note {
+  font-size: 11px;
   color: var(--numeria-text-muted);
 }
 
