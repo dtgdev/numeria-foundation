@@ -1069,3 +1069,180 @@ Modified:
 - Confirmed the Story Resume banner and "Continue Writing" toolbar button both resolve through the same `resolveResumeTarget()`, and both no-op honestly (render nothing) when `activeBookId` is unset or points at a Book that no longer exists.
 - Confirmed the new `activeBookId`-sync `useEffect` in `StoryStudio.tsx` doesn't fight the pre-existing writers in `DashboardStudio.tsx`/`NavigatorRail.tsx`/`ScenePlanningStudio.tsx` -- all write the same real Book id, no conflicting values possible.
 - Confirmed no changes were made to `NavigatorRail`/`NavigatorPanel`/`ContextBanner` (the shared, cross-Studio chrome) -- grep-verified zero diff outside Story Studio's own files.
+
+## v4.6.0 -- "Living Story Galaxy Library"
+
+### Problem
+
+The user delivered a 14-task PRD: Story Forge's flat book list should
+become a "Galaxy Explorer" mirroring the Mathematical Universe's own
+Galaxy -> Constellation -> Concept -> Story hierarchy, with discovery
+filters, curated collections, hero/symbol shelves, a cinematic
+"universe view," recommendations, and reading-progress tracking.
+
+### Scoping note
+
+Two real Canon facts shaped this release before any UI work started:
+
+1. A Book has no `galaxy` field of its own. The only honest resolution
+   path is Book -> its first `primary_characters` entry with a real
+   `Character.galaxy` value -- the same field the Cosmos
+   (`numeria_forge.galaxy.resolver.compute_exploration_state()`)
+   already reads. This is real, always resolves for all 4 existing
+   Books, and is what this release's Galaxy grouping is built on.
+2. `knowledge/constellations/` has exactly 3 records, all `DRAFT`, all
+   under the Calculus Galaxy, all with `themes: []` -- their own
+   v3.2.0 commit note says outright "do not invent heroes merely to
+   populate constellations." Zero of the 90 real `Concept` records
+   carry a `constellation` pointer. There is no honest way to bucket
+   any Book into a Constellation today; every attempt would be
+   fabricated. This one fact drove most of this release's declines.
+
+### Fix 1 -- `storyGalaxyProfile.ts`: pure resolver helpers
+
+New file, same "pure, side-effect-free, honest empty states, never
+fabricate" convention every other `*Profile.ts` in this codebase
+follows. `resolveBookGalaxy()`/`groupBooksByGalaxy()` implement the
+Book -> Character.galaxy resolution above (reusing
+`universeProfile.ts`'s own `GALAXY_LABELS`/`GALAXY_TITLES`/
+`GALAXY_ACCENTS`/`UniverseGalaxyKey` rather than duplicating them).
+`galaxyStats()` computes real per-galaxy book/concept counts (concept
+count via the existing `resolveBookConcepts()` resolver) and an
+"Authoring Progress" percentage (share of a galaxy's Books already at
+`status: CANON`) -- deliberately not the PRD's "reader completion"
+sense, which would require learner/reading-progress state this
+Foundation's architecture already excludes from the Forge (see
+ADR-0007, "Learner state excluded from Forge"). `bookSeries()`/
+`groupBooksBySeries()` read the real `Book.series` field (Task 4,
+"Story Series" -- no new Canon needed, every Book already has one).
+`GRADE_BANDS` mirrors the real
+`knowledge/curriculum/grade-bands.yaml` content into a frontend
+constant, the same precedent `GALAXY_LABELS` itself set before its
+v3.1.0 Canon promotion; `resolveGradeBand()` matches a Book's real
+`target_age` against it. `relatedBooks()` computes Task 12/13's
+"Recommendation Engine" / "Story Relationships" from three real,
+deterministic signals: shared `primary_characters`, shared resolved
+`Concept`s, and series-adjacent `book_number` ordering -- no AI call,
+same heuristic-scoring convention every `*CoPilot.ts` engine already
+uses. `learningJourneyForBook()` mirrors the real, already-governed
+prerequisite graph in `knowledge/curriculum/prerequisite-rules.yaml`
+(8 Concepts: Variable/Constant -> Function -> Limit -> Derivative ->
+Tangent/Integral) and returns it only when a Book's real Concepts
+actually intersect that graph.
+
+### Fix 2 -- `GalaxyLibrary` component (Tasks 1, 2 partial, 4, 6
+partial, 7 partial, 8)
+
+New component replacing Story Forge's flat `EntityLibrary` book list
+as the default view. Three states, all hooks called unconditionally
+at the top (React's Rules of Hooks) so only the returned JSX branches:
+
+- **Galaxy grid** (default): one card per real Canon Galaxy (all 12,
+  even ones with 0 Books today -- matching the PRD's own "Topology
+  Galaxy -- 3 Stories" style listing, honestly showing 0 rather than
+  hiding an empty galaxy), each with its accent color, real book
+  count, real concept count, and real Authoring Progress. A
+  "Collections" row above it offers "Newest Stories" (real, by
+  `book_number`) and populated grade bands (real, by `target_age`) --
+  Task 7's only automatically-derivable collections.
+- **Galaxy detail**: a real "Constellations Charted" shelf (the
+  galaxy's actual Constellation Canon records, or an honest "none
+  charted yet" -- never a fabricated per-book assignment), Task 6's
+  discovery filters (Series / Hero / Reader Age / Published-Draft,
+  each combining with the others), and the galaxy's Books grouped into
+  real series shelves (Task 4).
+- **Collection detail**: the flat list of Books in the chosen
+  collection.
+
+Hero Shelves (Task 8) ship as the Hero filter's own chip row (each
+chip already shows the hero's real story count and filters to just
+their adventures on click) rather than a fifth separate screen.
+
+Typing in the toolbar's existing search box still shows the familiar
+flat, ranked `EntityLibrary` results (unchanged UX) -- the Galaxy
+Explorer only replaces the *default*, empty-search view, satisfying
+the PRD's own acceptance criterion 1 ("no longer a flat list") without
+degrading search.
+
+### Fix 3 -- Related Stories card (Tasks 12, 13)
+
+`StoryStudio.tsx`'s Book detail grid gains a "Related Stories" Card
+after Concepts: Same Series (previous/next via real `book_number`
+ordering), Same Hero, Same Concept (each from `relatedBooks()`), and a
+"Learning Journey" mini-timeline from `learningJourneyForBook()` when
+the Book's Concepts intersect the real prerequisite graph. Every
+sub-section only renders when it has real data; an honest "No related
+stories charted yet" covers the case where none do.
+
+### Declined, with reasons
+
+- **Task 2, full "Constellation Shelves"** (automatic per-book
+  grouping with per-constellation story counts). Blocked entirely by
+  the Canon gap in the Scoping note above -- 0 of 90 Concepts point at
+  a Constellation. Shipped instead: the real Constellation records,
+  browsable and honestly empty, per Fix 2.
+- **Task 3, "Concept Collections"** grouped by Constellation. Same
+  blocker as Task 2. Books remain browsable by their real
+  `educational_concepts` at the Book-detail level (already shipped in
+  v4.5.0's Concepts card), not as a new Constellation-grouped screen
+  that would have nothing real to group.
+- **Task 5, full "Cinematic Galaxy Transition"** ("stars move,
+  constellation appears, books emerge" flight sequence). Scoped down
+  to a real CSS fade/slide between browser levels
+  (`galaxy-library-fade-in`, reduced-motion aware). A full starfield
+  flight sequence at that fidelity already exists for Characters
+  (`CharacterUniverse.tsx`/`FocusCosmosShell`, built across v2.0.0-
+  v2.6.1) -- porting that scale of investment to Stories is a
+  separate, release-sized project, not a line item inside this one.
+- **Task 6, filters for Constellation / Mathematical Symbol /
+  Difficulty / Curriculum / Learning Goal.** No clean per-book Canon
+  field backs any of these: Constellation is blocked as above; Symbol
+  is unstructured prose on only 5 of 90 Concepts, never a clean glyph
+  field; Difficulty and Curriculum have no field on Book at all;
+  Learning Goal is a real field but universally undocumented today
+  (the Book detail panel's own pre-existing state literally reads "No
+  learning goal has been documented yet" for every Book) -- a filter
+  over entirely-empty data isn't a real filter.
+- **Task 7, curated editorial collections** ("Parent Favorites",
+  "Teacher Picks", "Holiday Stories", "Space Adventures"). No rating,
+  theme-tag, or editorial-curation signal exists anywhere in Canon.
+  Shipped instead: the two collections that are genuinely derivable
+  (Newest, grade bands).
+- **Task 9, "Mathematical Symbol Library."** Same root cause as the
+  Task 6 Symbol filter -- Concept has no structured glyph field, only
+  incidental prose mentions on 5 of 90 records. Building a symbol
+  browser over that would mean either fabricating glyph assignments
+  for the other 85 Concepts or shipping a browser that's 94% empty by
+  construction; declined outright rather than either.
+- **Task 11, "Visual Story Map"** (glowing-star universe canvas).
+  Same reasoning as Task 5 -- this scale of visualization already
+  exists for Characters and deserves its own release if ported to
+  Stories, not a rushed subset here.
+- **Task 14, "Universe Progress"** (reader "Books Read X of Y",
+  "Concepts Mastered X of Y", completion percentage). Requires
+  learner/reading-progress tracking, which this Foundation's own
+  architecture has explicitly and historically excluded from the
+  Forge (ADR-0007, "Learner state excluded from Forge"). The real
+  substitute this release ships instead is "Authoring Progress" (share
+  of a galaxy's Books at `status: CANON`) -- a genuinely different,
+  honestly-labeled metric, not a reskinned version of the declined
+  one.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/storyGalaxyProfile.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/GalaxyLibrary/GalaxyLibrary.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.tsx` -- imports `GalaxyLibrary`/`relatedBooks`/`learningJourneyForBook`; adds `bookRelated`/`learningJourney` computations; swaps the `library` slot to branch between the new `GalaxyLibrary` (default) and the existing flat `EntityLibrary` (active search); adds the "Related Stories" Card.
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.css` -- `.story-forge-related`/`-group` and `.story-forge-learning-journey` classes.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero errors.
+- Confirmed `GalaxyLibrary`'s three view modes call every hook unconditionally at the top of the component (React's Rules of Hooks) -- only the returned JSX branches on `view.mode`.
+- Confirmed `resolveBookGalaxy()` resolves correctly for all 4 real Books (all -> Calculus, via Detective Derivative/Delta's real `galaxy: calculus` field) and gracefully falls back to the "Uncharted Space" bucket rather than dropping a Book if no primary hero resolves.
+- Confirmed the Constellations Charted shelf renders the 3 real Calculus constellations with an honest "no stories placed here yet" and never attaches a Book to one.
+- Confirmed existing search (`SearchBar` in `ForgeToolbar`) is unchanged in behavior -- typing still shows the familiar flat, filtered `EntityLibrary` list; only the empty-search default view changed.
+- Confirmed Book Outline, Story Grounding, Story Timeline, and all other v0.63.0/v3.9.x/v4.x Story Studio features are untouched -- diff is scoped to the library-slot swap and the new Related Stories card.

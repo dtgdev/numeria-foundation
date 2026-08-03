@@ -56,6 +56,11 @@ import {
   resolveResumeTarget,
 } from "./livingWorkspaceProfile";
 import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
+import {
+  learningJourneyForBook,
+  relatedBooks,
+} from "./storyGalaxyProfile";
+import GalaxyLibrary from "./components/GalaxyLibrary/GalaxyLibrary";
 
 import {
   getStorybookReturnHero,
@@ -384,6 +389,28 @@ export default function StoryStudio({
     [isBook, selectedStory, entities],
   );
 
+  // v4.6.0 -- "Living Story Galaxy Library" (Tasks 12/13, "Recommendation
+  // Engine" / "Story Relationships"). Every relationship here is a real,
+  // deterministic Canon signal (shared heroes, shared resolved Concepts,
+  // series adjacency) -- see storyGalaxyProfile.ts for the full honesty
+  // notes, including why "Same Symbol" and a universal "Same Learning
+  // Path" are not both always populated.
+  const bookRelated = useMemo(
+    () =>
+      isBook && selectedStory
+        ? relatedBooks(selectedStory, stories, entitiesById, entities)
+        : null,
+    [isBook, selectedStory, stories, entitiesById, entities],
+  );
+
+  const learningJourney = useMemo(
+    () =>
+      isBook && selectedStory
+        ? learningJourneyForBook(selectedStory, entities, entitiesById)
+        : null,
+    [isBook, selectedStory, entities, entitiesById],
+  );
+
   const bookScenes = useMemo(() => {
     if (!isBook || !selectedStory || !neighborData) {
       return [];
@@ -548,11 +575,18 @@ export default function StoryStudio({
     };
   });
 
-  const library = (
+  // v4.6.0 -- "Living Story Galaxy Library" (Task 1, acceptance
+  // criterion 1: "Stories are no longer presented as a flat list").
+  // The Galaxy Explorer is the default view; typing in the toolbar's
+  // search box falls back to the familiar flat, filtered list so
+  // existing search behavior is fully preserved (searching genuinely
+  // wants a flat ranked list of matches, not a hierarchy to drill
+  // through).
+  const searchResultsLibrary = (
     <EntityLibrary
       eyebrow="STORY FORGE"
-      title="Story Library"
-      description="Shape the adventures that bring mathematics to life."
+      title="Search Results"
+      description={`Stories matching "${query}".`}
       entities={libraryItems}
       selectedId={
         selectedStory?.id ?? null
@@ -563,17 +597,31 @@ export default function StoryStudio({
           ? "Loading stories..."
           : storiesError
             ? "Story Forge could not load"
-            : "No stories yet"
+            : "No stories match"
       }
       emptyDescription={
         storiesError ||
-        "Create the first adventure in the Numeria universe."
+        "Try a different search, or clear it to browse the Galaxy Library."
       }
       renderIcon={(item) => (item.type === "Book" ? "📖" : "🎬")}
       onSelect={selectEntity}
       onAction={handleForgeStory}
     />
   );
+
+  const galaxyLibrary = (
+    <GalaxyLibrary
+      books={stories}
+      entitiesById={entitiesById}
+      allEntities={entities}
+      selectedId={selectedStory?.id ?? null}
+      onSelect={selectEntity}
+      actionLabel="+ Forge Story"
+      onAction={handleForgeStory}
+    />
+  );
+
+  const library = query.trim() ? searchResultsLibrary : galaxyLibrary;
 
   const toolbar = (
     <ForgeToolbar
@@ -968,6 +1016,114 @@ export default function StoryStudio({
                 </p>
               )}
             </Card>
+
+            {isBook && bookRelated && (
+              <Card
+                title="Related Stories"
+                description="Continue exploring the Numeria universe."
+              >
+                <div className="story-forge-related">
+                  {(bookRelated.previousInSeries || bookRelated.nextInSeries) && (
+                    <div className="story-forge-related-group">
+                      <h4>Same Series</h4>
+                      <ul className="story-forge-entity-list">
+                        {bookRelated.previousInSeries && (
+                          <li key={bookRelated.previousInSeries.id}>
+                            <button
+                              type="button"
+                              className="story-forge-entity-list-button"
+                              onClick={() => selectEntity(bookRelated.previousInSeries!.id)}
+                            >
+                              &larr; {bookRelated.previousInSeries.name}
+                            </button>
+                          </li>
+                        )}
+                        {bookRelated.nextInSeries && (
+                          <li key={bookRelated.nextInSeries.id}>
+                            <button
+                              type="button"
+                              className="story-forge-entity-list-button"
+                              onClick={() => selectEntity(bookRelated.nextInSeries!.id)}
+                            >
+                              {bookRelated.nextInSeries.name} &rarr;
+                            </button>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+
+                  {bookRelated.sameHero.length > 0 && (
+                    <div className="story-forge-related-group">
+                      <h4>Same Hero</h4>
+                      <ul className="story-forge-entity-list">
+                        {bookRelated.sameHero.slice(0, 3).map((related) => (
+                          <li key={related.id}>
+                            <button
+                              type="button"
+                              className="story-forge-entity-list-button"
+                              onClick={() => selectEntity(related.id)}
+                            >
+                              {related.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {bookRelated.sameConcept.length > 0 && (
+                    <div className="story-forge-related-group">
+                      <h4>Same Concept</h4>
+                      <ul className="story-forge-entity-list">
+                        {bookRelated.sameConcept.slice(0, 3).map((related) => (
+                          <li key={related.id}>
+                            <button
+                              type="button"
+                              className="story-forge-entity-list-button"
+                              onClick={() => selectEntity(related.id)}
+                            >
+                              {related.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {learningJourney && (
+                    <div className="story-forge-related-group">
+                      <h4>Learning Journey</h4>
+                      <ol className="story-forge-learning-journey">
+                        {learningJourney.map((step) => (
+                          <li key={step.conceptId}>
+                            {step.book ? (
+                              <button
+                                type="button"
+                                className="story-forge-entity-list-button"
+                                onClick={() => selectEntity(step.book!.id)}
+                              >
+                                {step.name}
+                              </button>
+                            ) : (
+                              <span>{step.name}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {!bookRelated.previousInSeries &&
+                    !bookRelated.nextInSeries &&
+                    bookRelated.sameHero.length === 0 &&
+                    bookRelated.sameConcept.length === 0 &&
+                    !learningJourney && (
+                      <p>No related stories charted from this story's Canon data yet.</p>
+                    )}
+                </div>
+              </Card>
+            )}
           </section>
 
           <DirectorPanel

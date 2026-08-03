@@ -1,0 +1,286 @@
+/**
+ * v4.6.0 -- "Living Story Galaxy Library". Mirrors
+ * `entity-library`'s own spacing/eyebrow/header conventions from
+ * `EntityLibrary.css` so the Galaxy browser reads as the same family
+ * of surface, not a bespoke one-off. Level transitions (grid <->
+ * galaxy <-> collection) use a real, tasteful CSS fade/slide -- Task
+ * 5's "Cinematic Galaxy Transition" scoped down from a full starfield
+ * flight sequence (that scale of investment already exists for
+ * Characters in CharacterUniverse.tsx/FocusCosmosShell; porting it
+ * here is a separate release, see the release doc).
+ */
+
+.galaxy-library {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-4);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: var(--numeria-space-4);
+  overflow-y: auto;
+  animation: galaxy-library-fade-in 220ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+@keyframes galaxy-library-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-library {
+    animation: none;
+  }
+}
+
+.galaxy-library-header h2 {
+  margin: var(--numeria-space-1) 0 var(--numeria-space-2);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xl);
+}
+
+.galaxy-library-header > p:last-child {
+  margin: 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  line-height: 1.5;
+}
+
+.galaxy-library-detail-header h2 {
+  color: var(--galaxy-accent, var(--numeria-text-primary));
+}
+
+.galaxy-library-eyebrow {
+  margin: 0;
+  color: var(--numeria-canon-blue);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.galaxy-library-back {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.galaxy-library-back:hover,
+.galaxy-library-back:focus-visible {
+  color: var(--numeria-text-primary);
+}
+
+/* -- Collections row (Task 7, partial) -- */
+
+.galaxy-library-collections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.galaxy-library-collection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast),
+    background var(--numeria-transition-fast);
+}
+
+.galaxy-library-collection-chip:hover,
+.galaxy-library-collection-chip:focus-visible {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-soft);
+}
+
+/* -- Galaxy grid (Task 1) -- */
+
+.galaxy-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.galaxy-library-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--numeria-transition-fast),
+    border-color var(--numeria-transition-fast),
+    box-shadow var(--numeria-transition-fast);
+}
+
+.galaxy-library-card:hover,
+.galaxy-library-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--galaxy-accent, var(--numeria-canon-blue));
+  box-shadow: var(--numeria-shadow-hero);
+}
+
+.galaxy-library-card-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--galaxy-accent, var(--numeria-text-muted));
+}
+
+.galaxy-library-card strong {
+  font-size: var(--numeria-font-size-md);
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-card-subtitle {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.galaxy-library-card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-library-card-uncharted {
+  border-style: dashed;
+}
+
+/* -- Galaxy detail: constellations, filters, shelves -- */
+
+.galaxy-library-constellations {
+  padding: var(--numeria-space-3);
+  border: 1px dashed var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+}
+
+.galaxy-library-constellations h3 {
+  margin: 0 0 6px;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-constellations-empty {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-library-constellations ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.galaxy-library-constellations li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--numeria-font-size-xs);
+}
+
+.galaxy-library-constellations li strong {
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-constellations li span {
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-library-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.galaxy-library-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.galaxy-library-filter-group > span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-library-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.galaxy-library-chip {
+  padding: 4px var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast),
+    border-color var(--numeria-transition-fast);
+}
+
+.galaxy-library-chip:hover,
+.galaxy-library-chip:focus-visible {
+  border-color: var(--numeria-canon-blue);
+}
+
+.galaxy-library-chip-active {
+  background: var(--numeria-canon-blue);
+  border-color: var(--numeria-canon-blue);
+  color: #ffffff;
+}
+
+.galaxy-library-shelf h3 {
+  margin: 0 0 8px;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-book-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.galaxy-library-empty-shelf {
+  padding: var(--numeria-space-3);
+  border: 1px dashed var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+  text-align: center;
+}
