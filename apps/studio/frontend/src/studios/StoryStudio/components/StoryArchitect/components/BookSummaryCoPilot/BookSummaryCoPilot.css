@@ -1,0 +1,104 @@
+/**
+ * v4.11.3 -- "Book Summary Co-Pilot". Small toolbar row beneath the
+ * Book Blueprint Summary field: a `FieldCoPilot`-shelled Refine
+ * trigger + a plain dictation button.
+ */
+
+.book-summary-copilot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-2);
+}
+
+.book-summary-copilot-body,
+.book-summary-copilot-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  min-width: 260px;
+}
+
+.book-summary-copilot-preview-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-summary-copilot-preview-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--numeria-text-secondary);
+}
+
+.book-summary-copilot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.book-summary-copilot-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.book-summary-copilot-focus-chip {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-secondary);
+}
+
+.book-summary-copilot-focus-chip:hover:not(:disabled) {
+  border-color: var(--numeria-border-strong);
+}
+
+.book-summary-copilot-focus-chip-active {
+  color: var(--numeria-text-primary);
+  background: var(--numeria-surface-soft);
+  border-color: var(--numeria-canon-blue);
+}
+
+.book-summary-copilot-focus-chip:disabled {
+  color: var(--numeria-text-muted);
+  cursor: not-allowed;
+}
+
+.book-summary-dictation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.book-summary-dictation-error {
+  font-size: 12px;
+  color: var(--numeria-danger-text, #b3261e);
+}
+
+.book-summary-dictation-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  border: 1px solid var(--numeria-border);
+  max-width: 320px;
+}
+
+.book-summary-dictation-preview-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--numeria-text-secondary);
+}

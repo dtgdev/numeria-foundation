@@ -43,6 +43,7 @@ import StoryArcRibbon from "./components/StoryArcRibbon/StoryArcRibbon";
 import StoryboardFilmstrip from "./components/StoryboardFilmstrip/StoryboardFilmstrip";
 import StoryPreview from "./components/StoryPreview/StoryPreview";
 import WriteHeroCompanion from "./components/WriteHeroCompanion/WriteHeroCompanion";
+import BookSummaryCoPilot from "./components/BookSummaryCoPilot/BookSummaryCoPilot";
 
 import "./StoryArchitectWorkspace.css";
 
@@ -424,6 +425,16 @@ export default function StoryArchitectWorkspace({
                 </FormField>
                 <FormField label="Summary">
                   <TextArea value={summary} rows={2} onChange={(event) => setSummary(event.target.value)} />
+                  <BookSummaryCoPilot
+                    context={{
+                      heroName: resolvedHeroName,
+                      conceptName: primaryConceptName,
+                      learningGoal,
+                      targetAgeLabel,
+                      summaryText: summary,
+                    }}
+                    onApply={setSummary}
+                  />
                 </FormField>
                 <FormField label="Learning Goal">
                   <TextArea

@@ -1086,3 +1086,136 @@ Modified:
   reset points (`handleSelectScene`, both `onChangeStage` call sites)
   to confirm a scene never gets stuck in the wrong layout after a
   reorder/duplicate/merge/split.
+
+## v4.11.3 -- Book Summary Co-Pilot
+
+### Vision
+
+User feedback on v4.11.2's build: the Book Blueprint's `Summary` field
+(the whole-book synopsis shown alongside "Grounded In: Hero/Concept/
+Audience") had no AI assist at all -- no dictation, no AI refine --
+even though every comparable text field elsewhere in the Story
+Architect/Living Story Canvas family (Title, Opening, Dialogue,
+Scene manuscript) already has one or both. Ask: add dictation and an
+AI refiner to the Summary field, grounded in the same real fields the
+"Grounded In" card already shows.
+
+### Research findings
+
+- `refineCoPilot.ts` (v4.2.0, lives under `LivingStoryCanvas/`) already
+  defines a real, reusable `RefineFocus` taxonomy (clarity/vivid/
+  tighten/age-appropriate/grounded) with honest `focusLabel()`/
+  `focusInstruction()` functions -- pure, no React, trivially
+  reusable from Story Architect. `storyArchitectProfile.ts` already
+  imports across this same module boundary (from `LivingStoryCanvas/
+  copilotProfile.ts`), so doing the same here follows precedent.
+- `refineCoPilot.ts`'s own `RefineContext`, however, expects deep Hero
+  DNA fields (`mathematicalSymbol`, `signatureArtifact`,
+  `signatureQuote`) that Story Architect doesn't fetch -- it only has
+  what the Blueprint's "Grounded In" card already shows (hero name,
+  concept name, learning goal, target age). Reusing `RefineContext`
+  as-is would mean fabricating those fields.
+- `RefineCoPilotPanel.tsx` and `VoiceCoPilotPanel.tsx` are both wired
+  tightly to `LivingStoryCanvas`'s `MarginSuggestion`/undo-stack
+  machinery and (for voice) a full cinematic recording overlay with
+  waveform, voice commands, and session history -- built for a
+  many-paragraph manuscript, not a one-paragraph book synopsis.
+  Reusing them wholesale would drag in an apply path Story Architect
+  doesn't have (it just calls `setSummary()` directly) and UI
+  complexity disproportionate to a single short field.
+- `FieldCoPilot.tsx` (the trigger + anchored-panel shell) is generic
+  and had no Story-Architect consumer yet -- a clean reuse point for
+  the Refine trigger's chrome (open/close, keyboard, focus
+  management, "Grounded in: ..." header) without any of the
+  margin-suggestion machinery.
+- `speech-recognition-shim.d.ts` (v4.4.0) already declares the
+  `SpeechRecognitionLike` ambient type Voice Storytelling uses --
+  reusable as-is for a second, simpler dictation control.
+
+### Design decisions
+
+- **Reuse `RefineFocus`/`focusLabel()`/`focusInstruction()` verbatim,
+  new context type**: `bookSummaryCoPilot.ts` imports the real focus
+  taxonomy from `refineCoPilot.ts` rather than redefining "Improve
+  Clarity" a second time, but defines its own `BookSummaryContext`
+  (heroName/conceptName/learningGoal/targetAgeLabel/summaryText) and
+  `buildBookSummaryRefineBrief()` grounded only in fields Story
+  Architect actually has.
+- **`FieldCoPilot` shell, bespoke panel content**: `BookSummaryCoPilot`
+  wraps `FieldCoPilot` for the Refine trigger (free "Grounded in: ..."
+  header, close button, keyboard handling) but writes its own simple
+  panel body -- focus chips, a real `generateAiDraft()` call, and a
+  preview with Use This / Edit First / Discard -- rather than
+  `RefineCoPilotPanel`'s `MarginSuggestion` apply path, since Story
+  Architect's `onUpdate`-style `setSummary()` needs no suggestion
+  queue or undo slot of its own.
+- **Dictation as a plain start/stop button, not a cinematic overlay**:
+  reuses the real `SpeechRecognitionLike` browser API (same shim
+  Voice Storytelling declared) but skips the waveform, voice
+  commands, storytelling-mode cleanup, and session history -- those
+  exist to support dictating an entire multi-paragraph scene over
+  several minutes; a one-paragraph synopsis just needs "record, show
+  the transcript, let me choose Replace/Append/Discard."
+- **Every result previewed, never silently applied**: both Refine and
+  Dictate show their output and require an explicit click (Use This /
+  Replace Summary / Append) before `onApply()` ever touches
+  `summary` state -- consistent with every other Co-Pilot in this
+  codebase.
+
+### Implementation
+
+New pure helpers: `bookSummaryCoPilot.ts` -- re-exports `RefineFocus`/
+`REFINE_FOCUSES`/`focusLabel`/`focusInstruction` from
+`LivingStoryCanvas/refineCoPilot.ts`; adds `BookSummaryContext`,
+`buildBookSummaryRefineBrief()`, `buildBookSummaryGroundingLabel()`.
+
+New component: `BookSummaryCoPilot` -- a small toolbar rendered
+directly beneath the Summary `TextArea` in the "Book Blueprint" Card.
+Left side: a `FieldCoPilot`-shelled "✨ Refine" trigger. Right side: a
+"🎙 Dictate" button using the existing `SpeechRecognitionLike` shim,
+with a transcript preview offering Replace Summary / Append / Discard.
+
+`StoryArchitectWorkspace.tsx`: wired `<BookSummaryCoPilot>` into the
+Summary `FormField`, passing `resolvedHeroName`/`primaryConceptName`/
+`learningGoal`/the existing `targetAgeLabel`/`summary`, with `onApply`
+wired straight to `setSummary()`.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/bookSummaryCoPilot.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BookSummaryCoPilot/{BookSummaryCoPilot.tsx,BookSummaryCoPilot.css}`
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+
+### Declined, with reasons
+
+- **Reusing `RefineCoPilotPanel`/`VoiceCoPilotPanel` directly** --
+  declined; both are built around `LivingStoryCanvas`'s
+  `MarginSuggestion`/undo-stack apply path and (for voice) a
+  many-minute cinematic recording experience, neither of which fits
+  a single short synopsis field with a plain `setSummary()` apply
+  path. Reused their pure logic (`RefineFocus` taxonomy, the
+  `SpeechRecognitionLike` shim) instead of their heavier components.
+- **A full cinematic dictation overlay for this field** -- declined;
+  proportionate scope for a one-paragraph synopsis is a plain
+  start/stop control with a transcript preview, not a waveform/
+  voice-commands/session-history experience built for a manuscript.
+- **Fabricating `mathematicalSymbol`/`signatureArtifact` grounding for
+  the Refine brief** -- declined; Story Architect doesn't fetch Hero
+  DNA today, so the "Ground in the Symbol" focus is grounded honestly
+  in the concept name only, not an invented symbol string.
+
+### Verification
+
+- `npx tsc -b --force` (frontend) -- clean, zero errors (after fixing
+  a wrong relative-import depth in `bookSummaryCoPilot.ts` caught by
+  the same build).
+- Confirmed both Refine and Dictate require an explicit user action
+  (Use This / Replace Summary / Append) before `summary` state
+  changes -- no silent AI or transcript writes.
+- Confirmed `BookSummaryCoPilot` only renders inside the Blueprint
+  stage's "Book Blueprint" Card (unaffected by v4.11.2's Focus
+  layout, which hides that Card entirely during Write/Review/
+  Approved).
