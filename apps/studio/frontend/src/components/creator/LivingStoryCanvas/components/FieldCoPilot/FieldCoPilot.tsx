@@ -39,6 +39,34 @@ interface FieldCoPilotProps {
   renderPanel: (helpers: { close: () => void }) => ReactNode;
 }
 
+/** v4.12.4 -- the v4.12.1 off-screen check compared the panel's
+ * position against the browser viewport's left edge (x < 8), on the
+ * assumption a panel that isn't literally off the physical window is
+ * safe. It isn't: the Studio's main content column sits inside its
+ * own scrollable pane with `overflow` set, and a panel that overhangs
+ * *that* pane's left edge gets silently clipped there, well before it
+ * would ever reach the real viewport edge -- exactly the "panel is
+ * missing its left half" bug this was meant to fix in the first
+ * place. This walks up from the panel to find the nearest ancestor
+ * that actually clips overflow (the real boundary that matters) and
+ * measures against its edge instead of the window's. */
+function findClipBoundaryLeft(node: HTMLElement | null): number {
+  let current = node?.parentElement ?? null;
+  while (current && current !== document.body) {
+    const style = window.getComputedStyle(current);
+    if (
+      style.overflowX === "hidden" ||
+      style.overflowX === "clip" ||
+      style.overflowX === "auto" ||
+      style.overflowX === "scroll"
+    ) {
+      return current.getBoundingClientRect().left;
+    }
+    current = current.parentElement;
+  }
+  return 0;
+}
+
 /** v4.0.1 -- "Contextual Story Co-Pilot" (Task 2 + Task 10). A
  * reusable field-level trigger + anchored panel: a small "✨
  * Suggest..." button that expands into a compact panel positioned
@@ -64,14 +92,14 @@ export default function FieldCoPilot({
   renderPanel,
 }: FieldCoPilotProps) {
   const [open, setOpen] = useState(false);
-  // v4.12.1 -- the panel defaults to growing leftward from the
-  // trigger (`right: 0`). When the trigger sits near the left edge
-  // of the screen (e.g. Book Summary's "Refine" button, which lives
-  // just left of the Studio's navigation rail), that pushes the
-  // panel off-screen underneath the nav rail instead of over the
-  // form it's meant to sit beside. After the panel first paints,
-  // measure it and flip to growing rightward if it would spill past
-  // the left edge of the viewport.
+  // v4.12.1/v4.12.4 -- the panel defaults to growing leftward from
+  // the trigger (`right: 0`). When the trigger sits near the left
+  // edge of the Studio's main content column (e.g. Book Summary's
+  // "Refine" button), that pushes the panel past the edge of the
+  // scrollable content pane it lives in and gets clipped there --
+  // see `findClipBoundaryLeft()` above. After the panel first
+  // paints, measure it and flip to growing rightward if it would
+  // clip.
   const [growRight, setGrowRight] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -87,7 +115,8 @@ export default function FieldCoPilot({
     const panel = panelRef.current;
     if (!panel) return;
     const rect = panel.getBoundingClientRect();
-    if (rect.left < 8) {
+    const clipBoundary = findClipBoundaryLeft(panel);
+    if (rect.left < clipBoundary + 8) {
       setGrowRight(true);
     }
   }, [open]);

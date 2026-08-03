@@ -1485,3 +1485,45 @@ issue -- the field now grows to fit whatever the author writes.
 - `npx tsc -b --force` -- clean.
 - Confirmed `autoGrow` is opt-in only -- no other `TextArea` caller
   in the app passes it, so this change has zero effect anywhere else.
+
+## v4.12.4 -- Fix v4.12.1's Off-Screen Check Against the Wrong Boundary
+
+### Report
+
+Follow-up screenshot showed the same Refine panel still cut off on
+the left ("d in:" instead of "Grounded in:") even after v4.12.1's
+fix, still hiding half the panel's content.
+
+### Root cause
+
+v4.12.1's flip check compared the panel's position against the
+*browser viewport's* left edge (`rect.left < 8`). But the panel isn't
+clipped by the viewport -- it's clipped by `.genesis-canvas`, the
+Studio's main content pane (`StudioShell.css`), which has
+`overflow: auto` and sits to the right of the navigation rail. A
+panel growing left from a trigger near that pane's own left edge
+overhangs *the pane*, not the window, and gets clipped there --
+comfortably inside the actual viewport (`rect.left` was ~330px, well
+past the `< 8` viewport check, but still past the content pane's own
+left edge around x=380).
+
+### Fix
+
+Replaced the raw viewport check with `findClipBoundaryLeft()`, which
+walks up from the panel to the nearest ancestor whose computed
+`overflow-x` is `hidden`/`clip`/`auto`/`scroll` (i.e. the real
+clipping boundary) and measures against *that* element's edge instead
+of the window's. Falls back to the viewport edge (0) if no clipping
+ancestor is found, preserving the original behavior for panels not
+inside a scrollable pane.
+
+### Files changed
+
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/FieldCoPilot/FieldCoPilot.tsx`
+
+### Verification
+
+- `npx tsc -b --force` -- clean.
+- Confirmed `.genesis-canvas` (`StudioShell.css`) is exactly the kind
+  of ancestor `findClipBoundaryLeft()` now detects (`overflow: auto`
+  sets both `overflow-x`/`overflow-y` to `auto`).
