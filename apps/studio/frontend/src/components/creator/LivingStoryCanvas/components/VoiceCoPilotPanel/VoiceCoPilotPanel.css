@@ -1,0 +1,405 @@
+/**
+ * v4.4.0 -- "Voice Storytelling". A bespoke trigger + full cinematic
+ * overlay, not `FieldCoPilot`'s small anchored dropdown (Task 2 asks
+ * the manuscript to fade behind an immersive, calm recording screen
+ * -- a different shape of UI entirely). Reuses this component set's
+ * existing warm "parchment" panel palette (`#fbf8f0`/`#2a271f`/
+ * `#6b6650`/`#8a8468`) from `FieldCoPilot.css`/`RefineCoPilotPanel.css`
+ * so Voice reads as part of the same Co-Pilot family, just full-screen.
+ */
+
+.voice-copilot {
+  display: inline-flex;
+}
+
+.voice-copilot-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--numeria-discovery-purple);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.voice-copilot-trigger:hover,
+.voice-copilot-trigger:focus-visible {
+  border-color: var(--numeria-discovery-purple);
+  background: var(--numeria-discovery-purple-soft);
+}
+
+/* Task 1 -- the trigger's own state indicator, visible even while
+   the full overlay isn't open. */
+.voice-copilot-trigger-listening {
+  color: var(--numeria-danger);
+  animation: voice-copilot-trigger-pulse 1.6s ease-in-out infinite;
+}
+
+.voice-copilot-trigger-paused {
+  color: var(--numeria-warning);
+}
+
+.voice-copilot-trigger-processing {
+  color: var(--numeria-text-muted);
+}
+
+.voice-copilot-trigger-finished {
+  color: var(--numeria-success);
+}
+
+@keyframes voice-copilot-trigger-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* -- Task 2: Cinematic Recording Experience -- the full overlay. -- */
+
+.voice-copilot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-5) var(--numeria-space-4);
+  background: rgba(23, 20, 12, 0.86);
+  backdrop-filter: blur(6px);
+  color: #f6f1e4;
+  text-align: center;
+  animation: voice-copilot-overlay-in 0.3s ease-out;
+}
+
+@keyframes voice-copilot-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.voice-copilot-overlay-close {
+  position: absolute;
+  top: var(--numeria-space-4);
+  right: var(--numeria-space-4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 241, 228, 0.3);
+  background: transparent;
+  color: #f6f1e4;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.voice-copilot-overlay-close:hover,
+.voice-copilot-overlay-close:focus-visible {
+  background: rgba(246, 241, 228, 0.12);
+  border-color: #f6f1e4;
+}
+
+.voice-copilot-grounding {
+  position: absolute;
+  top: var(--numeria-space-4);
+  left: var(--numeria-space-4);
+  margin: 0;
+  font-size: 11px;
+  color: rgba(246, 241, 228, 0.7);
+  max-width: 50vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-copilot-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  max-width: 480px;
+}
+
+.voice-copilot-mode-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--numeria-radius-pill);
+  background: rgba(246, 241, 228, 0.1);
+}
+
+.voice-copilot-mode-option {
+  padding: 4px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: none;
+  background: transparent;
+  color: rgba(246, 241, 228, 0.75);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), color var(--numeria-transition-fast);
+}
+
+.voice-copilot-mode-option-active {
+  background: #f6f1e4;
+  color: #2a271f;
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.voice-copilot-status-line {
+  margin: 0;
+  font-size: var(--numeria-font-size-lg);
+  font-weight: var(--numeria-font-weight-medium);
+  color: #f6f1e4;
+}
+
+.voice-copilot-command-flash {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-aurora-cyan);
+  letter-spacing: 0.02em;
+}
+
+.voice-copilot-timer {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--numeria-font-size-md);
+  color: rgba(246, 241, 228, 0.7);
+}
+
+/* -- Task 11: Living Voice Waveform -- subtle, not podcast-style. -- */
+
+.voice-copilot-waveform {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 36px;
+}
+
+.voice-copilot-waveform-bar {
+  width: 3px;
+  min-height: 4px;
+  border-radius: 2px;
+  background: var(--numeria-aurora-cyan);
+  transition: height 0.08s linear;
+}
+
+.voice-copilot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* -- Task 4: Transcript Preview -- */
+
+.voice-copilot-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  max-width: 560px;
+  width: 100%;
+}
+
+.voice-copilot-preview-title {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(246, 241, 228, 0.6);
+}
+
+.voice-copilot-preview-text {
+  margin: 0;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  background: rgba(246, 241, 228, 0.08);
+  border: 1px solid rgba(246, 241, 228, 0.2);
+  color: #f6f1e4;
+  font-size: var(--numeria-font-size-sm);
+  line-height: var(--numeria-line-height-relaxed);
+  text-align: left;
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.voice-copilot-paragraph-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--numeria-font-size-xs);
+  color: rgba(246, 241, 228, 0.75);
+}
+
+/* -- Task 7: Voice Refinement -- reuses Refine Co-Pilot's own
+   parchment card treatment so the focus-picking experience reads
+   consistently even though this one sits inside a dark overlay. -- */
+
+.voice-copilot-refine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  max-width: 560px;
+  width: 100%;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  background: #fbf8f0;
+  color: #2a271f;
+  text-align: left;
+}
+
+.voice-copilot-refine-intro {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #6b6650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.voice-copilot-focus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.voice-copilot-focus-chip {
+  padding: 3px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  background: #ffffff;
+  color: #2a271f;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background var(--numeria-transition-fast), border-color var(--numeria-transition-fast);
+}
+
+.voice-copilot-focus-chip:hover:not(:disabled) {
+  border-color: var(--numeria-discovery-purple);
+}
+
+.voice-copilot-focus-chip-active {
+  background: var(--numeria-discovery-purple);
+  border-color: var(--numeria-discovery-purple);
+  color: #ffffff;
+}
+
+.voice-copilot-focus-chip:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.voice-copilot-refine-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.voice-copilot-refine-label {
+  font-size: 10px;
+  font-weight: var(--numeria-font-weight-semibold);
+  color: #8a8468;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.voice-copilot-refine-value {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm);
+  color: #6b6650;
+  line-height: var(--numeria-line-height-relaxed);
+}
+
+.voice-copilot-refine-value-new {
+  color: #2a271f;
+  font-weight: var(--numeria-font-weight-semibold);
+}
+
+.voice-copilot-refine-why {
+  margin: 0;
+  font-size: 11px;
+  color: #6b6650;
+}
+
+/* -- Task 15: Voice Session History -- */
+
+.voice-copilot-history {
+  width: 100%;
+  max-width: 360px;
+}
+
+.voice-copilot-history-title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(246, 241, 228, 0.55);
+}
+
+.voice-copilot-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.voice-copilot-history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-copilot-history-open {
+  flex: 1;
+  text-align: left;
+  padding: 6px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-md);
+  border: 1px solid rgba(246, 241, 228, 0.2);
+  background: rgba(246, 241, 228, 0.06);
+  color: #f6f1e4;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.voice-copilot-history-open:hover,
+.voice-copilot-history-open:focus-visible {
+  border-color: rgba(246, 241, 228, 0.5);
+}
+
+.voice-copilot-history-discard {
+  border: none;
+  background: transparent;
+  color: rgba(246, 241, 228, 0.5);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.voice-copilot-history-discard:hover,
+.voice-copilot-history-discard:focus-visible {
+  color: var(--numeria-danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-copilot-overlay {
+    animation: none !important;
+  }
+
+  .voice-copilot-trigger-listening {
+    animation: none !important;
+  }
+
+  .voice-copilot-waveform-bar {
+    transition: none !important;
+  }
+}

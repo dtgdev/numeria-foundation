@@ -771,3 +771,132 @@ Modified:
 - Confirmed `NUM-CON-000006` ("Limit")'s real `guardian: {id: NUM-CHR-000006, name: Lady Limit}` and Book III's `educational_concepts: [limit, tangent, approaching, direction]` name-match `NUM-CON-000006`/`NUM-CON-000007` case-insensitively.
 - Confirmed the `character` prop-to-local-variable shadow compiles and typechecks with zero changes needed at any of the ~30 pre-existing internal `character` usages.
 - Confirmed disabled `FieldCoPilot` triggers stay in the tab order (never `display: none`) per this component's existing accessibility convention.
+
+## v4.4.0 -- "Voice Storytelling"
+
+### Problem
+
+The user delivered an 18-task PRD: authors should be able to speak a
+Scene into the manuscript editor via a new "🎙 Dictate Story" action
+beside the existing Suggest Openings / Refine Writing triggers, review a
+transcript before anything touches the manuscript, optionally refine it
+through the existing margin-suggestion-style workflow, and never have
+speech silently overwrite what they already wrote.
+
+### Fix 1 -- `voiceCoPilot.ts`: pure helpers (Tasks 3, 5, 7, 9, 10, 15)
+
+New file, same "pure, side-effect-free, honest about heuristic-vs-AI
+origin" convention as `titleCoPilot.ts`/`openingCoPilot.ts`/
+`dialogueCoPilot.ts`/`refineCoPilot.ts`. `detectVoiceCommand()` matches a
+*whole* final speech-recognition utterance against a fixed six-phrase
+command vocabulary (Task 10) -- never a substring inside a longer
+dictated sentence, so "let's pause and think" while dictating a story is
+never intercepted. `cleanupStorytellingTranscript()` is Storytelling
+mode's real, deterministic cleanup (filler-word strip, sentence-start
+capitalization, terminal punctuation) -- never an AI rewrite, never adds
+or reorders content. `formatSpokenNarration()` is Task 9's block-parser:
+a paragraph whose first line is `Name:` becomes `"spoken text" said
+Name.` -- attributed prose, never forced screenplay syntax.
+`composeVoiceInsert()` mirrors `openingCoPilot.ts`'s
+`composeInsertBelow()`/`dialogueCoPilot.ts`'s `composeRangeReplace()`:
+pure composition for each of Task 5's four cursor-aware operations
+(insert / append / replace-selection / new-paragraph). The 8-focus Voice
+Refine builder (Task 7) mirrors `refineCoPilot.ts` exactly: AI-only, no
+deterministic fallback, because there's no honest non-fabricating way to
+make spoken prose "more cinematic" from a template.
+
+### Fix 2 -- SpeechRecognition ambient type shim
+
+`src/types/speech-recognition-shim.d.ts` -- this repo's `lib: ["ES2023",
+"DOM"]` already types the standard Web Audio (`AudioContext`,
+`AnalyserNode`) and Media Capture (`getUserMedia`) APIs Tasks 11/13 use;
+only `SpeechRecognition` itself is still non-standard/vendor-prefixed and
+needed its own minimal declaration (just the members
+`VoiceCoPilotPanel.tsx` actually calls).
+
+### Fix 3 -- `VoiceCoPilotPanel`: bespoke trigger + cinematic overlay (Tasks
+1, 2, 4, 6, 8/9, 11, 12, 13, 14, 15)
+
+Deliberately *not* built on `FieldCoPilot` -- Task 2 asks the manuscript
+to fade behind a full immersive recording screen, a different shape of
+UI than `FieldCoPilot`'s small anchored dropdown every other Co-Pilot
+uses. The trigger button's own label/color reflects all five states
+(Task 1: Ready/Listening/Paused/Processing/Finished) even when the
+overlay is closed. Recording uses the real `SpeechRecognition` API with
+`continuous: true`/`interimResults: true`; a real `AnalyserNode` reading
+the live `MediaStream` drives Task 11's waveform (24 bars, real
+frequency data, not a canned animation); a `setInterval` timer drives
+Task 12's elapsed-time display with real Pause/Resume/Stop. Task 13:
+`getUserMedia` permission denial (or no `SpeechRecognition` support at
+all) shows "Microphone access is disabled. Continue writing normally." --
+this component never touches global keyboard handling or the manuscript
+`<TextArea>`, so typing was never at risk regardless. Stopping never
+inserts directly (Task 4): it always lands on a five-action transcript
+preview (Insert / Refine First / Append / Replace Selection / Discard),
+with a small "Start on a new paragraph" checkbox covering Task 5's
+fourth cursor operation without inventing a sixth preview button. Every
+insert path funnels through the existing `applySuggestedValue()` (Task
+14) -- one voice insertion is just one more `setDraft` call through the
+same `previousManuscript` undo slot every other Co-Pilot already uses, no
+new undo plumbing. Task 6: `grounding.heroName`/`.domain`/`.symbol` and
+the same "Grounded in: ..." label `FieldCoPilot` already shows are passed
+straight through -- Voice reuses v4.3.0's shared resolver, it doesn't
+reconstruct its own. Task 15: a React-state-only, in-session list of
+finished recordings (title, transcript, mode), reopenable back into the
+preview or individually discardable via a small 🗑 control.
+
+### Declined, with reasons
+
+- **Task 8, full "Character Voice Awareness"** (AI dialogue rewrite
+  matched to *each detected speaker's own* Character DNA/Voice Canon,
+  e.g. Vector's suggestion differing from Detective Derivative's). This
+  release's DNA/Voice Canon fetch (`heroDna`/`readVoiceProfile`) only
+  runs for the single resolved grounding hero, not for arbitrary names a
+  transcript's speaker-formatter detects -- building per-detected-speaker
+  DNA resolution plus a per-character AI rewrite prompt is a real,
+  separate feature, not a small addition here. Shipped instead: Task 9's
+  honest deterministic speaker-line formatting (`Name:` blocks become
+  attributed prose), which covers the PRD's own worked example
+  ("Vector:\nWelcome, explorers.") without fabricating a voice-matched
+  rewrite no DNA data backs yet.
+- **Task 16, "Read Aloud Preview" using "the current narrator voice."**
+  This Foundation's real "narrator voice" concept is prerecorded,
+  human/TTS-produced `VoiceTake`/Voice Canon audio for specific,
+  already-approved lines -- not a live synthesis of arbitrary
+  just-dictated manuscript prose. Wiring a generic browser
+  `speechSynthesis` voice to a manuscript preview and calling it "the
+  current narrator voice" would misrepresent a device TTS voice as the
+  governed, approved Voice Canon system this Foundation otherwise takes
+  seriously. Declined outright this release rather than shipped under a
+  misleading label.
+- **Task 17, "Co-Pilot Conversation"** (free natural-language requests
+  during recording, automatically classified and routed to margin
+  suggestions). Automatically telling apart "this utterance is dictated
+  story content" from "this utterance is a request *to* Co-Pilot" from
+  raw speech has no honest, reliable mechanism in this codebase -- a
+  wrong classification would silently swallow story content the author
+  meant to keep. Declined the automatic/implicit version; Voice
+  Refinement's explicit 8-focus picker (Task 7) and the pre-existing
+  Story Coach "ask" panel already cover the equivalent *explicit* request
+  without guessing at intent.
+- **Task 18, "Corporate Training Mode."** A full non-mathematics content
+  domain (leadership/sales/compliance/onboarding/SOP terminology) is a
+  separate initiative, not a manuscript-editor UI feature -- out of scope
+  for this release.
+
+### Files changed
+
+New:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/voiceCoPilot.ts`
+- `apps/studio/frontend/src/types/speech-recognition-shim.d.ts`
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/components/VoiceCoPilotPanel/VoiceCoPilotPanel.tsx` (+ `.css`)
+
+Modified:
+- `apps/studio/frontend/src/components/creator/LivingStoryCanvas/LivingStoryCanvas.tsx` -- imports and mounts `VoiceCoPilotPanel` beside the Refine Co-Pilot trigger, passing `draft.summary`, `dialogueSelection` (reused for cursor awareness), the shared `grounding` object's hero/symbol/domain/label, and an `onInsert` callback that funnels into the existing `applySuggestedValue()`.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero errors.
+- Confirmed the trigger sits in the toolbar beside Suggest Openings/Refine Writing, reuses `dialogueSelection`/`manuscriptRef` (no new selection-tracking code), and every insert path is a single `applySuggestedValue()` call (confirmed the existing `previousManuscript` undo slot covers it -- no new undo state added).
+- Confirmed `SpeechRecognition`/`AnalyserNode`/`getUserMedia` are all real, standard or shim-typed browser APIs with no backend dependency -- Voice Storytelling works entirely client-side.
+- Confirmed the component's `useEffect` cleanup stops any live `MediaStream`/`SpeechRecognition`/`AudioContext` on unmount, so closing the Living Story Canvas mid-recording never leaves the microphone open.

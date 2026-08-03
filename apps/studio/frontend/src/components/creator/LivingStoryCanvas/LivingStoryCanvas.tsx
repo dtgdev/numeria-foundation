@@ -73,6 +73,7 @@ import DialogueCoPilotPanel from "./components/DialogueCoPilotPanel/DialogueCoPi
 
 import type { RefineContext } from "./refineCoPilot";
 import RefineCoPilotPanel from "./components/RefineCoPilotPanel/RefineCoPilotPanel";
+import VoiceCoPilotPanel from "./components/VoiceCoPilotPanel/VoiceCoPilotPanel";
 
 import "./LivingStoryCanvas.css";
 
@@ -1447,6 +1448,30 @@ export default function LivingStoryCanvas({
                     close={close}
                   />
                 )}
+              />
+
+              {/* v4.4.0 -- "Voice Storytelling" (Task 1). A bespoke
+                  trigger + full cinematic overlay, not another
+                  `FieldCoPilot` -- Task 2 asks the manuscript to fade
+                  behind an immersive recording screen, a different
+                  shape of UI than the anchored dropdown every other
+                  Co-Pilot above uses. Reuses this same
+                  `dialogueSelection` for cursor awareness (Task 5)
+                  and `applySuggestedValue()` for undo (Task 14) --
+                  no new selection tracking or undo plumbing. */}
+              <VoiceCoPilotPanel
+                manuscriptText={draft.summary}
+                cursorSelection={
+                  dialogueSelection
+                    ? { start: dialogueSelection.start, end: dialogueSelection.end }
+                    : null
+                }
+                heroName={heroName}
+                mathematicalDomain={grounding.domain}
+                mathematicalSymbol={grounding.symbol}
+                targetAgeLabel={bookMeta?.ageGroupLabel ?? ""}
+                groundedInLabel={groundedInLabel}
+                onInsert={(composed) => applySuggestedValue("voice-insert", composed, "summary")}
               />
             </div>
 
