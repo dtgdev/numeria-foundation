@@ -1446,3 +1446,42 @@ of an unexplained gap.
 ### Verification
 
 - `npx tsc -b --force` -- clean.
+
+## v4.12.3 -- Auto-Growing Book Summary Field
+
+### Report
+
+Screenshot showed the Book Blueprint Summary textarea clipping its
+own text mid-sentence ("...rescued by a mysterious bird with an
+arrow-shaped head, but the ordeal leaves Vector confused and his--")
+inside its fixed 2-row box, with no visual cue more text existed
+below the fold besides a small manual resize handle.
+
+### Fix
+
+Added an opt-in `autoGrow` prop to the shared `TextArea` component
+(`components/ui/TextArea/TextArea.tsx`) -- off by default, so every
+other caller (Learning Goal, Co-Pilot preview panels, Dictation
+preview, etc.) keeps its existing fixed-height behavior unchanged.
+When `autoGrow` is set, a `useLayoutEffect` resets the textarea's
+height to its `scrollHeight` on every value change (and on mount, so
+a field that already holds a long value opens at full height instead
+of starting truncated) -- no flash, since it runs before paint. The
+manual resize handle and internal scrollbar are turned off in this
+mode (`resize: none; overflow-y: hidden`), since a JS-driven height
+makes both the wrong affordance.
+
+Wired onto the Book Blueprint's Summary field only, per the reported
+issue -- the field now grows to fit whatever the author writes.
+
+### Files changed
+
+- `apps/studio/frontend/src/components/ui/TextArea/TextArea.tsx`
+- `apps/studio/frontend/src/components/ui/TextArea/TextArea.css`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+
+### Verification
+
+- `npx tsc -b --force` -- clean.
+- Confirmed `autoGrow` is opt-in only -- no other `TextArea` caller
+  in the app passes it, so this change has zero effect anywhere else.

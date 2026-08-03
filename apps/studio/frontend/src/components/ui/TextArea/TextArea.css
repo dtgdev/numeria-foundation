@@ -26,6 +26,15 @@
   border-color: var(--numeria-danger);
 }
 
+/* v4.12.3 -- opt-in auto-grow: height is driven by JS (see
+   TextArea.tsx's useLayoutEffect), so the manual drag-handle and
+   internal scrollbar both become the wrong affordance here -- the
+   box itself grows instead. */
+.numeria-text-area-autogrow {
+  resize: none;
+  overflow-y: hidden;
+}
+
 .numeria-text-area:disabled {
   cursor: not-allowed;
   background: var(--numeria-surface-soft);

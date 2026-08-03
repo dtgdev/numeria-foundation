@@ -443,7 +443,12 @@ export default function StoryArchitectWorkspace({
                     <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
                   </FormField>
                   <FormField label="Summary">
-                    <TextArea value={summary} rows={2} onChange={(event) => setSummary(event.target.value)} />
+                    <TextArea
+                    value={summary}
+                    rows={2}
+                    autoGrow
+                    onChange={(event) => setSummary(event.target.value)}
+                  />
                     <BookSummaryCoPilot
                       context={{
                         heroName: resolvedHeroName,
