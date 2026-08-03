@@ -271,8 +271,8 @@
 }
 
 .galaxy-library-book-grid {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
 }
 
@@ -283,4 +283,199 @@
   color: var(--numeria-text-muted);
   font-size: var(--numeria-font-size-sm);
   text-align: center;
+}
+
+/* -- v4.7.0: Galaxy Hub -- */
+
+.galaxy-library-hub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--galaxy-accent, var(--numeria-canon-blue)) 10%, var(--numeria-surface)),
+    var(--numeria-surface)
+  );
+}
+
+.galaxy-library-hub-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-4);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-library-hub-stats strong {
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md);
+}
+
+.galaxy-library-hub-heroes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.galaxy-library-hub-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  border: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-hub > button {
+  align-self: flex-start;
+}
+
+/* -- v4.7.0: Learning Road -- */
+
+.galaxy-library-learning-road {
+  padding: var(--numeria-space-3);
+  border: 1px dashed var(--numeria-border-strong);
+  border-radius: var(--numeria-radius-md);
+}
+
+.galaxy-library-learning-road h3 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-learning-road ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.galaxy-library-learning-road li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.galaxy-library-learning-road-node {
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-canon-blue);
+  background: var(--numeria-surface);
+  color: var(--numeria-canon-blue);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.galaxy-library-learning-road-node-pending {
+  border-style: dashed;
+  border-color: var(--numeria-border-strong);
+  color: var(--numeria-text-muted);
+  cursor: default;
+}
+
+.galaxy-library-learning-road-arrow {
+  color: var(--numeria-text-muted);
+  font-size: 11px;
+}
+
+/* -- v4.7.0: Hero Collection shelves -- */
+
+.galaxy-library-hero-shelf h3 {
+  margin: 0 0 2px;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.galaxy-library-hero-shelf-series {
+  margin: 0 0 8px;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+/* -- v4.7.0: Book cards with real cover art -- */
+
+.galaxy-book-card {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast),
+    box-shadow var(--numeria-transition-fast);
+}
+
+.galaxy-book-card:hover,
+.galaxy-book-card:focus-visible {
+  border-color: var(--galaxy-accent, var(--numeria-canon-blue));
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.galaxy-book-card-selected {
+  border-color: var(--galaxy-accent, var(--numeria-canon-blue));
+  box-shadow: var(--numeria-shadow-hero);
+}
+
+.galaxy-book-card-cover {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--numeria-radius-md);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--galaxy-accent, var(--numeria-text-muted)) 16%, var(--numeria-surface-soft));
+}
+
+.galaxy-book-card-cover-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.galaxy-book-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.galaxy-book-card-body strong {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.galaxy-book-card-hero {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-book-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.galaxy-book-card-stars {
+  color: var(--galaxy-accent, var(--numeria-canon-blue));
+  font-size: 11px;
+  letter-spacing: 1px;
 }

@@ -10,6 +10,7 @@ import {
 
 import { getBookCharacters, readText } from "./storyProfile";
 import { resolveBookConcepts } from "../../components/creator/LivingStoryCanvas/storyGrounding";
+import { mediaUrl } from "../../api/media";
 
 /**
  * v4.6.0 -- "Living Story Galaxy Library". Pure, side-effect-free
@@ -91,6 +92,48 @@ export function groupBooksByGalaxy(
   return grouped;
 }
 
+/** v4.7.0 -- "Hero Collections & Living Galaxy Hub". A hero's real,
+ * live portrait -- reusing the exact same `Artwork.character` embedded
+ * pointer + `portrait_slot: true` + `approval_status: approved` bar
+ * `resolvePortraitArtwork()` (CharacterStudio/characterProfile.ts)
+ * already established, just scanning the global `allEntities` list
+ * directly instead of a per-character neighbor-relationship fetch
+ * (StudioContext never loads a global relationship list, only
+ * per-character 1-hop neighbors on demand -- but `Artwork.character`
+ * is a real embedded `{id: ...}` pointer field on every Artwork
+ * record, the same "no relationship fetch needed" shape every other
+ * resolver in this file already relies on). Returns `null` (never a
+ * fabricated image) when no qualifying Artwork exists for this hero
+ * yet -- callers fall back to the honest `GeometricAvatar` silhouette
+ * treatment, exactly the tiered fallback the user's own feedback
+ * described ("Hero silhouette / Galaxy colors / Hero symbol"). */
+export interface HeroPortrait {
+  imageUrl: string;
+}
+
+export function resolveHeroPortrait(
+  characterId: string,
+  allEntities: CanonEntity[],
+): HeroPortrait | null {
+  const artwork = allEntities.find((entity) => {
+    if (entity.type !== "Artwork") {
+      return false;
+    }
+    const pointer = entity.data.character;
+    const pointerId =
+      pointer && typeof pointer === "object"
+        ? (pointer as { id?: unknown }).id
+        : null;
+    return (
+      pointerId === characterId &&
+      Boolean(entity.data.portrait_slot) &&
+      readText(entity, "approval_status", "") === "approved"
+    );
+  });
+
+  return artwork ? { imageUrl: mediaUrl("artwork", artwork.id) } : null;
+}
+
 export interface GalaxyStats {
   bookCount: number;
   conceptCount: number;
@@ -166,7 +209,7 @@ export function groupBooksBySeries(
   return grouped;
 }
 
-function readBookNumber(book: CanonEntity): number {
+export function readBookNumber(book: CanonEntity): number {
   const value = book.data.book_number;
   return typeof value === "number" ? value : Number.MAX_SAFE_INTEGER;
 }
@@ -177,13 +220,24 @@ function readBookNumber(book: CanonEntity): number {
  * way `universeProfile.ts`'s `GALAXY_LABELS` mirrored Galaxy Canon
  * data before its own v3.1.0 promotion: a frontend copy of real
  * backend Canon facts, not an invented taxonomy. */
-export const GRADE_BANDS: { key: string; label: string; min: number; max: number }[] = [
-  { key: "early", label: "Early (Ages 5-7)", min: 5, max: 7 },
-  { key: "explorer", label: "Explorer (Ages 7-9)", min: 7, max: 9 },
-  { key: "adventurer", label: "Adventurer (Ages 9-11)", min: 9, max: 11 },
-  { key: "investigator", label: "Investigator (Ages 11-13)", min: 11, max: 13 },
-  { key: "scholar", label: "Scholar (Ages 13-15)", min: 13, max: 15 },
-  { key: "master", label: "Master (Ages 15+)", min: 15, max: 99 },
+export const GRADE_BANDS: {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  /** v4.7.0 -- "difficulty visual" (the user's own "Explorer star,
+   * Adventurer star-star..." ask). Purely a visual encoding of the
+   * band's already-real ordinal position in this real, governed
+   * `grade-bands.yaml` sequence -- not a new fabricated difficulty
+   * score. */
+  stars: number;
+}[] = [
+  { key: "early", label: "Early (Ages 5-7)", min: 5, max: 7, stars: 1 },
+  { key: "explorer", label: "Explorer (Ages 7-9)", min: 7, max: 9, stars: 2 },
+  { key: "adventurer", label: "Adventurer (Ages 9-11)", min: 9, max: 11, stars: 3 },
+  { key: "investigator", label: "Investigator (Ages 11-13)", min: 11, max: 13, stars: 4 },
+  { key: "scholar", label: "Scholar (Ages 13-15)", min: 13, max: 15, stars: 5 },
+  { key: "master", label: "Master (Ages 15+)", min: 15, max: 99, stars: 6 },
 ];
 
 export function bookAgeRange(
@@ -223,6 +277,91 @@ export function resolveGradeBand(book: CanonEntity): string | null {
   }
 
   return best?.key ?? null;
+}
+
+/** v4.7.0 -- "Hero Collections" (the user's own "biggest missing
+ * piece" feedback: "Galaxy -> Hero -> Series -> Books"). Every real
+ * co-starring hero on a Book (the full `primary_characters` list,
+ * not just the first entry `resolveBookGalaxy()` uses for galaxy
+ * placement) gets its own shelf -- so a 4-book series where Detective
+ * Derivative co-stars in every book but Lady Limit and Captain
+ * Integral only co-star in one each produces exactly that asymmetric
+ * shape (4 books / 1 book / 1 book), not a fabricated even split.
+ * Sorted by real book count descending, then hero name -- the same
+ * "no invented affinity score" discipline `relatedBooks()` below
+ * already follows. */
+export interface HeroCollection {
+  hero: CanonEntity;
+  books: CanonEntity[];
+  /** Every distinct real `series` name across this hero's books --
+   * shown as a sub-caption only when a hero spans more than one
+   * series (today, every hero's real books share a single series, so
+   * this stays a single-entry array; the field exists so a future
+   * multi-series hero renders honestly rather than needing new code). */
+  seriesNames: string[];
+}
+
+export function groupBooksByHero(
+  books: CanonEntity[],
+  entitiesById: Map<string, CanonEntity>,
+): HeroCollection[] {
+  const collections = new Map<string, HeroCollection>();
+
+  for (const book of books) {
+    for (const hero of getBookCharacters(book, entitiesById)) {
+      let collection = collections.get(hero.id);
+      if (!collection) {
+        collection = { hero, books: [], seriesNames: [] };
+        collections.set(hero.id, collection);
+      }
+      collection.books.push(book);
+    }
+  }
+
+  for (const collection of collections.values()) {
+    collection.books.sort(
+      (a, b) => readBookNumber(a) - readBookNumber(b),
+    );
+    collection.seriesNames = Array.from(
+      new Set(collection.books.map((book) => bookSeries(book))),
+    );
+  }
+
+  return Array.from(collections.values()).sort((a, b) => {
+    if (b.books.length !== a.books.length) {
+      return b.books.length - a.books.length;
+    }
+    return a.hero.name.localeCompare(b.hero.name);
+  });
+}
+
+/** v4.7.0 -- "Origin Stories" collection (Task 7 extension). Real and
+ * cross-galaxy: every Book whose real `book_number` is 1, i.e. the
+ * first chapter of whatever series it belongs to -- no editorial
+ * curation signal needed, `book_number` already carries this. */
+export function originStoryBooks(books: CanonEntity[]): CanonEntity[] {
+  return books.filter((book) => readBookNumber(book) === 1);
+}
+
+/** v4.7.0 -- Galaxy Hub stats: the real reader age span across a
+ * galaxy's Books (min of all mins, max of all maxes) -- `null` when
+ * no Book in the galaxy has a real `target_age` yet. */
+export function galaxyAgeRange(
+  galaxyBooks: CanonEntity[],
+): { min: number; max: number } | null {
+  let min: number | null = null;
+  let max: number | null = null;
+
+  for (const book of galaxyBooks) {
+    const range = bookAgeRange(book);
+    if (!range) {
+      continue;
+    }
+    min = min === null ? range.min : Math.min(min, range.min);
+    max = max === null ? range.max : Math.max(max, range.max);
+  }
+
+  return min !== null && max !== null ? { min, max } : null;
 }
 
 /** Task 12/13 -- "Recommendation Engine" / "Story Relationships".
@@ -370,6 +509,17 @@ export interface LearningJourneyStep extends LearningStep {
   book: CanonEntity | null;
 }
 
+function materializeProgression(
+  entitiesById: Map<string, CanonEntity>,
+): LearningJourneyStep[] {
+  return LEARNING_PROGRESSION.map((step) => ({
+    ...step,
+    book: step.introducedInBookId
+      ? entitiesById.get(step.introducedInBookId) ?? null
+      : null,
+  }));
+}
+
 /** The ordered real prerequisite chain (parents before children,
  * topologically) for whichever `LEARNING_PROGRESSION` concepts this
  * Book's real, resolved Concepts touch -- `null` when the Book's
@@ -393,10 +543,37 @@ export function learningJourneyForBook(
     return null;
   }
 
-  return LEARNING_PROGRESSION.map((step) => ({
-    ...step,
-    book: step.introducedInBookId
-      ? entitiesById.get(step.introducedInBookId) ?? null
-      : null,
-  }));
+  return materializeProgression(entitiesById);
+}
+
+/** v4.7.0 -- "Learning Road" (the user's own "Whole Numbers -> ... ->
+ * Calculus" ask). Scoped down to the one real prerequisite chain this
+ * Canon actually has (`knowledge/curriculum/prerequisite-rules.yaml`
+ * covers 8 Calculus concepts only -- no other domain has authored
+ * prerequisite edges yet), rendered for a whole Galaxy rather than a
+ * single Book: `null` when none of the galaxy's real Books touch the
+ * known graph at all, so galaxies with no prerequisite data (every
+ * galaxy except Calculus, today) honestly show nothing rather than a
+ * fabricated cross-domain road. See the release doc's "Declined, with
+ * reasons" for why the full curriculum-wide road is out of scope. */
+export function learningRoadForGalaxy(
+  galaxyBooks: CanonEntity[],
+  allEntities: CanonEntity[],
+  entitiesById: Map<string, CanonEntity>,
+): LearningJourneyStep[] | null {
+  const galaxyConceptIds = new Set<string>();
+  for (const book of galaxyBooks) {
+    for (const resolved of resolveBookConcepts(book, allEntities)) {
+      galaxyConceptIds.add(resolved.concept.id);
+    }
+  }
+
+  const touchesGraph = LEARNING_PROGRESSION.some((step) =>
+    galaxyConceptIds.has(step.conceptId),
+  );
+  if (!touchesGraph) {
+    return null;
+  }
+
+  return materializeProgression(entitiesById);
 }

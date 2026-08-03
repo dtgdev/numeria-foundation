@@ -1246,3 +1246,168 @@ Modified:
 - Confirmed the Constellations Charted shelf renders the 3 real Calculus constellations with an honest "no stories placed here yet" and never attaches a Book to one.
 - Confirmed existing search (`SearchBar` in `ForgeToolbar`) is unchanged in behavior -- typing still shows the familiar flat, filtered `EntityLibrary` list; only the empty-search default view changed.
 - Confirmed Book Outline, Story Grounding, Story Timeline, and all other v0.63.0/v3.9.x/v4.x Story Studio features are untouched -- diff is scoped to the library-slot swap and the new Related Stories card.
+
+## v4.7.0 -- "Hero Collections & Living Galaxy Hub"
+
+### Problem
+
+The user reviewed v4.6.0 in detail (rating it 9/10) and identified one
+concrete gap: opening a Galaxy jumped straight to Constellation/filter
+UI with no sense of place -- "the left panel shows the world, the
+center still shows books -- the relationship between those isn't
+obvious." Their feedback asked for, in order of stated priority: a
+Netflix/Disney+-style Hero Collection browse ("Galaxy -> Hero ->
+Series -> Books"), real cover art with an honest fallback ladder
+(hero silhouette / galaxy color / hero symbol), a Galaxy landing hub
+(heroes, stats, "Continue Exploring"), difficulty stars, a Learning
+Road, reading progress, and themed cross-galaxy Story Collections.
+
+### Fix 1 -- `storyGalaxyProfile.ts` additions
+
+- `resolveHeroPortrait(characterId, allEntities)`: a hero's real, live
+  portrait -- scans the same `Artwork.character` embedded pointer +
+  `portrait_slot: true` + `approval_status: approved` bar
+  `resolvePortraitArtwork()` (CharacterStudio) already established,
+  just against the global entity list instead of a per-character
+  neighbor-relationship fetch (StudioContext never loads a global
+  relationship list). Returns `null` -- never a fabricated image --
+  when no qualifying Artwork exists yet.
+- `groupBooksByHero(books, entitiesById)`: the real Hero Collection
+  grouping. Uses every co-starring hero on a Book (the full
+  `primary_characters` list), not just the first entry
+  `resolveBookGalaxy()` uses for placement -- so a book where
+  Detective Derivative co-stars with Lady Limit produces a real,
+  asymmetric shelf shape (some heroes with many books, some with one),
+  never a fabricated even split.
+- `GRADE_BANDS` gains a `stars` field (1-6, matching the band's
+  already-real ordinal position in `grade-bands.yaml`) -- the
+  difficulty-star visual the user asked for, without inventing a new
+  difficulty score.
+- `originStoryBooks(books)`: real, cross-galaxy "Origin Stories"
+  collection -- every Book with `book_number === 1`.
+- `galaxyAgeRange(galaxyBooks)`: real min/max reader age span across a
+  galaxy's Books, for the new Hub.
+- `learningRoadForGalaxy(galaxyBooks, allEntities, entitiesById)`:
+  the same real 7-concept `LEARNING_PROGRESSION` chain
+  `learningJourneyForBook()` already used, now scoped to a whole
+  galaxy rather than a single Book (shared via a new
+  `materializeProgression()` helper both functions call).
+
+### Fix 2 -- Hero Collections replace series-only shelves
+
+`GalaxyLibrary.tsx`'s galaxy-detail view now renders one shelf per
+real co-starring hero ("&#9733; Detective Derivative Collection"),
+each with a real series sub-caption when the hero spans more than one
+series, directly addressing the user's "biggest missing piece"
+feedback. The existing Series/Hero/Reader Age/Status filters still
+apply -- narrowing the filtered book set narrows which hero shelves
+appear (a hero with 0 books after filtering simply has no shelf,
+never an empty one).
+
+### Fix 3 -- Real cover art, 3-tier fallback
+
+Every Book card (`GalaxyBookCard`) now carries a `BookCover`: a hero's
+live published portrait when one resolves, otherwise the existing
+`GeometricAvatar` silhouette tinted with the book's real galaxy accent
+color -- exactly the fallback ladder the user's own feedback
+described ("Hero silhouette / Galaxy colors / Hero symbol"), reusing
+a component that already exists elsewhere in this codebase rather
+than inventing new iconography. Cards also show a difficulty-star
+badge (from `GRADE_BANDS.stars`) and a Published/Draft status badge.
+
+### Fix 4 -- Galaxy Hub
+
+Opening a Galaxy now shows a real Hub before any book list: story
+count, hero count, real reader age span, a chip row of the galaxy's
+real heroes (each showing their real book count), and a "Continue
+Exploring" button that scrolls to the collections below. This is the
+direct fix for "Where are the stories?" -- the galaxy now introduces
+its real inhabitants before asking the user to browse.
+
+### Fix 5 -- Learning Road
+
+A galaxy whose real Books touch the known prerequisite graph (today,
+only Calculus) shows a "Learning Road": the same real 7-concept chain
+as the Book-level Learning Journey, rendered as a connected sequence
+of nodes, each linking to the real Book that introduces it (or an
+honest "not yet in a story" label when none does yet).
+
+### Fix 6 -- Origin Stories collection
+
+Added to the grid view's Collections row alongside Newest Stories and
+the grade bands: every Book with a real `book_number` of 1, across
+every series and galaxy -- no editorial curation needed, `book_number`
+already carries this signal.
+
+### Declined, with reasons
+
+- **Reading Progress** ("Stories Read 12/22", "Heroes Met 5/8"). Same
+  blocker as v4.6.0: this Foundation's architecture explicitly
+  excludes learner/reading-progress state from the Forge (ADR-0007,
+  "Learner state excluded from Forge"). "Authoring Progress" (share
+  of a galaxy's Books at `status: CANON`, shipped in v4.6.0) remains
+  the honest substitute -- a genuinely different metric, not a
+  reskin of the declined one.
+- **Full curriculum-wide Learning Road** ("Whole Numbers -> Addition
+  -> ... -> Calculus"). `knowledge/curriculum/prerequisite-rules.yaml`
+  only defines prerequisite edges for 8 Calculus concepts -- no other
+  domain (Arithmetic, Fractions, Algebra, Geometry, etc.) has authored
+  prerequisite data yet. Shipped instead: the one real chain this
+  Canon has, scoped per-galaxy so it only appears where real data
+  backs it.
+- **Themed cross-galaxy Story Collections** ("Holiday Adventures",
+  "Geometry Mysteries", "Space Missions", "Parent Favorites", "Teacher
+  Classroom Pack"). Same blocker as v4.6.0 -- no rating, theme-tag, or
+  editorial-curation signal exists anywhere in Canon. "Detective
+  Derivative Saga"-style hero collections now ship for real via Fix 2
+  above; "Origin Stories" ships via Fix 6; the rest remain declined.
+- **"Beginner Algebra"-style domain+difficulty collections.** The
+  Algebra galaxy has 0 real Books today (every real Book resolves to
+  Calculus via its primary hero's `galaxy` field) -- a named
+  collection with nothing in it isn't a real collection. The existing
+  Galaxy + Reader Age filter combination already reaches this same
+  narrowing honestly once Algebra has real stories.
+- **Mathematical Symbol as cover art / hero symbol tier.** Concept has
+  no structured glyph field (only incidental prose mentions on 5 of
+  90 records, per v4.6.0's own finding) -- the fallback ladder ships
+  as hero-portrait-or-`GeometricAvatar`, not a third symbol tier that
+  would have to be invented.
+
+### Files changed
+
+Modified:
+- `apps/studio/frontend/src/studios/StoryStudio/storyGalaxyProfile.ts`
+  -- `resolveHeroPortrait()`, `groupBooksByHero()`/`HeroCollection`,
+  `originStoryBooks()`, `galaxyAgeRange()`, `learningRoadForGalaxy()`,
+  `GRADE_BANDS.stars`, exported `readBookNumber()`.
+- `apps/studio/frontend/src/studios/StoryStudio/components/GalaxyLibrary/GalaxyLibrary.tsx`
+  -- `BookCover`/`GalaxyBookCard`/`BookCardGrid` (replacing the old
+  `EntityCard`-based `BookCardList`), `HeroCollectionShelf`,
+  `LearningRoad`, Galaxy Hub section, Origin Stories collection chip.
+- `apps/studio/frontend/src/studios/StoryStudio/components/GalaxyLibrary/GalaxyLibrary.css`
+  -- Hub/Learning Road/Hero Collection/`galaxy-book-card` classes;
+  `.galaxy-library-book-grid` changed from a vertical stack to a
+  responsive card grid.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean,
+  zero errors.
+- Confirmed `groupBooksByHero()` produces the real, asymmetric shelf
+  shape against live data: Detective Derivative and Delta each
+  co-star in all 4 real Books, Lady Limit in 1, Captain Integral in 1,
+  Function in 1 -- exactly the "some heroes have many stories, some
+  have one" shape real co-starring data produces, never an invented
+  even split.
+- Confirmed `resolveHeroPortrait()` returns `null` (triggering the
+  `GeometricAvatar` fallback) for any hero without a real, approved,
+  portrait-slot Artwork record, and a real `mediaUrl("artwork", id)`
+  for any hero who has one.
+- Confirmed `learningRoadForGalaxy()` returns `null` for every galaxy
+  except Calculus (the only one whose real Books' Concepts touch the
+  known prerequisite graph), so no other galaxy shows a fabricated
+  road.
+- Confirmed all React hooks in `GalaxyLibrary.tsx` remain called
+  unconditionally at the top of the component across the three view
+  modes (grid/galaxy/collection), preserving the v4.6.0 Rules-of-Hooks
+  discipline.

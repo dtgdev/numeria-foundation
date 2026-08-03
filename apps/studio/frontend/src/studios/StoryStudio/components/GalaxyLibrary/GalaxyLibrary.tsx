@@ -11,12 +11,12 @@ import {
   type ConstellationSummary,
 } from "../../../../api/constellations";
 
-import { Badge, Button } from "../../../../components/ui";
-import EntityCard from "../../../../shared/library/EntityLibrary/EntityCard";
+import { Badge, Button, GeometricAvatar } from "../../../../components/ui";
 
 import { getBookCharacters, readText } from "../../storyProfile";
 import {
   bookSeries,
+  galaxyAgeRange,
   galaxyStats,
   GALAXY_ACCENTS,
   GALAXY_LABELS,
@@ -24,8 +24,16 @@ import {
   GALAXY_TITLES,
   GRADE_BANDS,
   groupBooksByGalaxy,
+  groupBooksByHero,
   groupBooksBySeries,
+  learningRoadForGalaxy,
+  originStoryBooks,
+  readBookNumber,
+  resolveBookGalaxy,
   resolveGradeBand,
+  resolveHeroPortrait,
+  type HeroCollection,
+  type LearningJourneyStep,
   type UniverseGalaxyKey,
 } from "../../storyGalaxyProfile";
 
@@ -39,6 +47,18 @@ import "./GalaxyLibrary.css";
  * `storyGalaxyProfile.ts` for the full data-honesty notes -- every
  * count here is real; galaxies/constellations with 0 stories say so
  * rather than hiding.
+ *
+ * v4.7.0 -- "Hero Collections & Living Galaxy Hub". Direct response
+ * to the user's own critique of v4.6.0: "the left panel shows the
+ * world, the center still shows books -- the relationship between
+ * those isn't obvious." A Galaxy now opens onto a real Hub (heroes,
+ * stats, reader age span) and browses primarily by Hero Collection
+ * ("Netflix meets Disney+"), not a flat series shelf -- see
+ * `storyGalaxyProfile.ts`'s `groupBooksByHero()` for the real,
+ * co-starring-based grouping this replaces the old series-only view
+ * with. Every Book card now carries real cover art (a hero's live
+ * published portrait) or an honest `GeometricAvatar` silhouette in
+ * the galaxy's accent color -- never a generic blue placeholder.
  *
  * All hooks are called unconditionally at the top of the component
  * (React's Rules of Hooks) -- the three view modes (`grid` /
@@ -61,34 +81,130 @@ interface GalaxyLibraryProps {
   onAction?: () => void;
 }
 
-function bookDescription(
-  book: CanonEntity,
-  entitiesById: Map<string, CanonEntity>,
-): string {
-  const summary = readText(
-    book,
-    "summary",
-    "A story from the living Numeria canon.",
+function bookStatusLabel(book: CanonEntity): { label: string; canon: boolean } {
+  const status = readText(book, "status", "").toUpperCase();
+  return status === "CANON"
+    ? { label: "Published", canon: true }
+    : { label: "Draft", canon: false };
+}
+
+/** v4.7.0 -- real 3-tier cover art fallback, exactly the ladder the
+ * user's own feedback described: a hero's live published portrait
+ * first, then an honest geometric silhouette tinted with the book's
+ * real galaxy accent (or a neutral tone when no galaxy resolves) --
+ * never a generic blue book icon. */
+function BookCover({
+  book,
+  entitiesById,
+  allEntities,
+  accent,
+}: {
+  book: CanonEntity;
+  entitiesById: Map<string, CanonEntity>;
+  allEntities: CanonEntity[];
+  accent: string;
+}) {
+  const heroes = getBookCharacters(book, entitiesById);
+  const primaryHero = heroes[0] ?? null;
+  const portrait = primaryHero
+    ? resolveHeroPortrait(primaryHero.id, allEntities)
+    : null;
+
+  if (portrait) {
+    return (
+      <span className="galaxy-book-card-cover galaxy-book-card-cover-photo">
+        <img
+          src={portrait.imageUrl}
+          alt={`${primaryHero!.name}, hero of ${book.name}`}
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span className="galaxy-book-card-cover galaxy-book-card-cover-silhouette">
+      <GeometricAvatar size={48} accent={accent} />
+    </span>
   );
-  const heroCount = getBookCharacters(book, entitiesById).length;
-  return heroCount > 0
-    ? `${summary} · ${heroCount} ${heroCount === 1 ? "Hero" : "Heroes"}`
-    : summary;
 }
 
-function bookNumber(book: CanonEntity): number {
-  const value = book.data.book_number;
-  return typeof value === "number" ? value : 0;
+function GalaxyBookCard({
+  book,
+  entitiesById,
+  allEntities,
+  accent,
+  selected,
+  onSelect,
+}: {
+  book: CanonEntity;
+  entitiesById: Map<string, CanonEntity>;
+  allEntities: CanonEntity[];
+  accent?: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const resolvedGalaxy = resolveBookGalaxy(book, entitiesById);
+  const cardAccent =
+    accent ?? (resolvedGalaxy ? GALAXY_ACCENTS[resolvedGalaxy] : "#8b93a7");
+  const heroes = getBookCharacters(book, entitiesById);
+  const band = GRADE_BANDS.find((entry) => entry.key === resolveGradeBand(book));
+  const status = bookStatusLabel(book);
+
+  return (
+    <button
+      type="button"
+      className={
+        selected
+          ? "galaxy-book-card galaxy-book-card-selected"
+          : "galaxy-book-card"
+      }
+      style={{ "--galaxy-accent": cardAccent } as CSSProperties}
+      onClick={onSelect}
+    >
+      <BookCover
+        book={book}
+        entitiesById={entitiesById}
+        allEntities={allEntities}
+        accent={cardAccent}
+      />
+      <span className="galaxy-book-card-body">
+        <strong>{book.name}</strong>
+        {heroes.length > 0 && (
+          <span className="galaxy-book-card-hero">
+            {heroes.map((hero) => hero.name).join(" & ")}
+          </span>
+        )}
+        <span className="galaxy-book-card-meta">
+          {band && (
+            <span
+              className="galaxy-book-card-stars"
+              title={band.label}
+              aria-label={band.label}
+            >
+              {"★".repeat(band.stars)}
+            </span>
+          )}
+          <Badge tone={status.canon ? "success" : "warning"}>
+            {status.label}
+          </Badge>
+        </span>
+      </span>
+    </button>
+  );
 }
 
-function BookCardList({
+function BookCardGrid({
   books,
   entitiesById,
+  allEntities,
+  accent,
   selectedId,
   onSelect,
 }: {
   books: CanonEntity[];
   entitiesById: Map<string, CanonEntity>;
+  allEntities: CanonEntity[];
+  accent?: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -103,17 +219,103 @@ function BookCardList({
   return (
     <div className="galaxy-library-book-grid">
       {books.map((book) => (
-        <EntityCard
+        <GalaxyBookCard
           key={book.id}
-          id={book.id}
-          name={book.name}
-          type={book.type}
+          book={book}
+          entitiesById={entitiesById}
+          allEntities={allEntities}
+          accent={accent}
           selected={selectedId === book.id}
-          description={bookDescription(book, entitiesById)}
-          icon={book.type === "Book" ? "📖" : "🎬"}
           onSelect={() => onSelect(book.id)}
         />
       ))}
+    </div>
+  );
+}
+
+/** v4.7.0 -- "Hero Collections", the user's own "biggest missing
+ * piece" ask: "Galaxy -> Hero -> Series -> Books". One shelf per real
+ * co-starring hero, sub-captioned with the hero's real series
+ * name(s) when they have more than one. */
+function HeroCollectionShelf({
+  collection,
+  entitiesById,
+  allEntities,
+  accent,
+  selectedId,
+  onSelect,
+}: {
+  collection: HeroCollection;
+  entitiesById: Map<string, CanonEntity>;
+  allEntities: CanonEntity[];
+  accent: string;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="galaxy-library-hero-shelf">
+      <h3>
+        <span aria-hidden="true">&#9733;</span> {collection.hero.name}{" "}
+        Collection
+      </h3>
+      {collection.seriesNames.length > 0 && (
+        <p className="galaxy-library-hero-shelf-series">
+          {collection.seriesNames.join(" · ")}
+        </p>
+      )}
+      <BookCardGrid
+        books={collection.books}
+        entitiesById={entitiesById}
+        allEntities={allEntities}
+        accent={accent}
+        selectedId={selectedId}
+        onSelect={onSelect}
+      />
+    </div>
+  );
+}
+
+/** v4.7.0 -- "Learning Road" (scoped to the one real prerequisite
+ * chain this Canon has). Purely presentational; every step links to
+ * the real Book that introduces it, or shows an honest "not yet in a
+ * story" label when `step.book` is `null`. */
+function LearningRoad({
+  steps,
+  onSelectBook,
+}: {
+  steps: LearningJourneyStep[];
+  onSelectBook: (id: string) => void;
+}) {
+  return (
+    <div className="galaxy-library-learning-road">
+      <h3>Learning Road</h3>
+      <ol>
+        {steps.map((step, index) => (
+          <li key={step.conceptId}>
+            {step.book ? (
+              <button
+                type="button"
+                className="galaxy-library-learning-road-node"
+                onClick={() => onSelectBook(step.book!.id)}
+              >
+                {step.name}
+              </button>
+            ) : (
+              <span className="galaxy-library-learning-road-node galaxy-library-learning-road-node-pending">
+                {step.name}
+              </span>
+            )}
+            {index < steps.length - 1 && (
+              <span
+                className="galaxy-library-learning-road-arrow"
+                aria-hidden="true"
+              >
+                &rarr;
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -172,6 +374,19 @@ export default function GalaxyLibrary({
     [galaxyBooks],
   );
 
+  const galaxyHubAgeRange = useMemo(
+    () => galaxyAgeRange(galaxyBooks),
+    [galaxyBooks],
+  );
+
+  const galaxyLearningRoad = useMemo(
+    () =>
+      activeGalaxy
+        ? learningRoadForGalaxy(galaxyBooks, allEntities, entitiesById)
+        : null,
+    [activeGalaxy, galaxyBooks, allEntities, entitiesById],
+  );
+
   const filteredGalaxyBooks = useMemo(
     () =>
       galaxyBooks.filter((book) => {
@@ -210,9 +425,9 @@ export default function GalaxyLibrary({
     ],
   );
 
-  const shelves = useMemo(
-    () => groupBooksBySeries(filteredGalaxyBooks),
-    [filteredGalaxyBooks],
+  const heroCollections = useMemo(
+    () => groupBooksByHero(filteredGalaxyBooks, entitiesById),
+    [filteredGalaxyBooks, entitiesById],
   );
 
   useEffect(() => {
@@ -242,14 +457,18 @@ export default function GalaxyLibrary({
 
   // Task 7 (partial) -- "Story Collections". Only automatically
   // derivable collections ship: "Newest Stories" (real, by
-  // `book_number`) and the real curriculum grade bands (real, by
-  // `target_age`). Editorial collections the PRD lists ("Parent
-  // Favorites", "Teacher Picks", "Holiday Stories") have no signal
-  // anywhere in Canon and are declined -- see the release doc.
+  // `book_number`), "Origin Stories" (real, `book_number === 1`
+  // across every series/galaxy -- v4.7.0), and the real curriculum
+  // grade bands (real, by `target_age`). Editorial collections the
+  // PRD lists ("Parent Favorites", "Teacher Picks", "Holiday
+  // Stories") have no signal anywhere in Canon and are declined --
+  // see the release doc.
   const newestBooks = useMemo(
-    () => [...books].sort((a, b) => bookNumber(b) - bookNumber(a)),
+    () => [...books].sort((a, b) => readBookNumber(b) - readBookNumber(a)),
     [books],
   );
+
+  const originBooks = useMemo(() => originStoryBooks(books), [books]);
 
   const gradeBandCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -266,10 +485,14 @@ export default function GalaxyLibrary({
     if (view.mode !== "collection") {
       return [];
     }
-    return view.key === "newest"
-      ? newestBooks
-      : books.filter((book) => resolveGradeBand(book) === view.key);
-  }, [view, newestBooks, books]);
+    if (view.key === "newest") {
+      return newestBooks;
+    }
+    if (view.key === "origin") {
+      return originBooks;
+    }
+    return books.filter((book) => resolveGradeBand(book) === view.key);
+  }, [view, newestBooks, originBooks, books]);
 
   function openGalaxy(galaxy: UniverseGalaxyKey) {
     setSeriesFilter(null);
@@ -285,6 +508,12 @@ export default function GalaxyLibrary({
 
   function openCollection(key: string, label: string) {
     setView({ mode: "collection", key, label });
+  }
+
+  function scrollToCollections() {
+    document
+      .getElementById("galaxy-library-collections-anchor")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   if (view.mode === "grid") {
@@ -328,6 +557,17 @@ export default function GalaxyLibrary({
             Newest Stories
             <Badge tone="neutral">{newestBooks.length}</Badge>
           </button>
+
+          {originBooks.length > 0 && (
+            <button
+              type="button"
+              className="galaxy-library-collection-chip"
+              onClick={() => openCollection("origin", "Origin Stories")}
+            >
+              Origin Stories
+              <Badge tone="neutral">{originBooks.length}</Badge>
+            </button>
+          )}
 
           {GRADE_BANDS.map((band) => {
             const count = gradeBandCounts.get(band.key) ?? 0;
@@ -437,9 +677,10 @@ export default function GalaxyLibrary({
           <h2>{view.label}</h2>
         </header>
 
-        <BookCardList
+        <BookCardGrid
           books={collectionBooks}
           entitiesById={entitiesById}
+          allEntities={allEntities}
           selectedId={selectedId}
           onSelect={onSelect}
         />
@@ -449,6 +690,7 @@ export default function GalaxyLibrary({
 
   // view.mode === "galaxy"
   const galaxy = view.galaxy;
+  const accent = GALAXY_ACCENTS[galaxy];
 
   return (
     <div className="galaxy-library">
@@ -464,7 +706,7 @@ export default function GalaxyLibrary({
         className="galaxy-library-header galaxy-library-detail-header"
         style={
           {
-            "--galaxy-accent": GALAXY_ACCENTS[galaxy],
+            "--galaxy-accent": accent,
           } as CSSProperties
         }
       >
@@ -472,6 +714,53 @@ export default function GalaxyLibrary({
         <h2>{GALAXY_TITLES[galaxy]}</h2>
         {GALAXY_SUBTITLES[galaxy] && <p>{GALAXY_SUBTITLES[galaxy]}</p>}
       </header>
+
+      {/* v4.7.0 -- "Galaxy Hub". Direct fix for the user's "Where are
+          the stories?" critique: real Heroes/Stories/Concepts/Reader
+          Age stats plus a "Continue Exploring" jump, before any book
+          list, so the galaxy feels like a place with real inhabitants
+          rather than an empty label above a shelf. */}
+      <div
+        className="galaxy-library-hub"
+        style={{ "--galaxy-accent": accent } as CSSProperties}
+      >
+        <div className="galaxy-library-hub-stats">
+          <span>
+            <strong>{galaxyBooks.length}</strong>{" "}
+            {galaxyBooks.length === 1 ? "Story" : "Stories"}
+          </span>
+          <span>
+            <strong>{heroesInGalaxy.length}</strong>{" "}
+            {heroesInGalaxy.length === 1 ? "Hero" : "Heroes"}
+          </span>
+          {galaxyHubAgeRange && (
+            <span>
+              Ages <strong>{galaxyHubAgeRange.min}-{galaxyHubAgeRange.max}</strong>
+            </span>
+          )}
+        </div>
+
+        {heroesInGalaxy.length > 0 && (
+          <div className="galaxy-library-hub-heroes">
+            {heroesInGalaxy.map(({ hero, count }) => (
+              <span key={hero.id} className="galaxy-library-hub-hero-chip">
+                {hero.name}
+                <Badge tone="neutral">{count}</Badge>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {galaxyBooks.length > 0 && (
+          <Button variant="secondary" onClick={scrollToCollections}>
+            Continue Exploring
+          </Button>
+        )}
+      </div>
+
+      {galaxyLearningRoad && (
+        <LearningRoad steps={galaxyLearningRoad} onSelectBook={onSelect} />
+      )}
 
       {/* Task 2 (partial) -- real Constellation Canon records for this
           galaxy, shown honestly. No Book is ever bucketed into one of
@@ -494,6 +783,8 @@ export default function GalaxyLibrary({
           </ul>
         )}
       </div>
+
+      <div id="galaxy-library-collections-anchor" />
 
       {/* Task 6 (partial) -- Story Discovery filters: only facets with
           a real, per-book Canon field ship (Series, Hero, Reader Age,
@@ -627,16 +918,21 @@ export default function GalaxyLibrary({
         </div>
       </div>
 
-      {Array.from(shelves.entries()).map(([series, seriesBooks]) => (
-        <div className="galaxy-library-shelf" key={series}>
-          <h3>{series}</h3>
-          <BookCardList
-            books={seriesBooks}
-            entitiesById={entitiesById}
-            selectedId={selectedId}
-            onSelect={onSelect}
-          />
-        </div>
+      {/* v4.7.0 -- Hero Collections replace the old series-only
+          shelves as the primary browse axis (the user's own "biggest
+          missing piece" ask). Every real co-starring hero on a
+          filtered book gets a shelf; a hero with 0 books after
+          filtering simply doesn't appear (no empty shelves). */}
+      {heroCollections.map((collection) => (
+        <HeroCollectionShelf
+          key={collection.hero.id}
+          collection={collection}
+          entitiesById={entitiesById}
+          allEntities={allEntities}
+          accent={accent}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
       ))}
 
       {filteredGalaxyBooks.length === 0 && (
