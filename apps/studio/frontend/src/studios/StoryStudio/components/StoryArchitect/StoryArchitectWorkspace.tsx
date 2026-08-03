@@ -21,6 +21,7 @@ import {
   computeBlueprintHealth,
   computeCoPilotNotes,
   listHeroOptions,
+  listLocationOptions,
   mergeScenes,
   removeScene,
   reorderScenes,
@@ -83,6 +84,7 @@ export default function StoryArchitectWorkspace({
   const [publishing, setPublishing] = useState(false);
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
+  const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
 
   const gradeBandName = useMemo(
     () => resolveGradeBandName(targetAgeMin, targetAgeMax),
@@ -398,6 +400,61 @@ export default function StoryArchitectWorkspace({
                           )
                         }
                       />
+                    </FormField>
+                  </div>
+
+                  <div className="story-architect-scene-fields">
+                    <FormField
+                      label="Characters"
+                      description={`${resolvedHeroName || "Hero"} is always included.`}
+                    >
+                      <select
+                        className="numeria-text-input"
+                        multiple
+                        value={scene.characters}
+                        onChange={(event) =>
+                          setScenes(
+                            updateScene(scenes, index, {
+                              characters: Array.from(event.target.selectedOptions)
+                                .map((option) => option.value)
+                                .filter((id) => id !== resolvedHeroId),
+                            }),
+                          )
+                        }
+                      >
+                        {heroOptions
+                          .filter((hero) => hero.id !== resolvedHeroId)
+                          .map((hero) => (
+                            <option key={hero.id} value={hero.id}>
+                              {hero.name}
+                            </option>
+                          ))}
+                      </select>
+                    </FormField>
+                    <FormField label="Location">
+                      <select
+                        className="numeria-text-input"
+                        value={scene.location_id ?? ""}
+                        onChange={(event) => {
+                          const selectedId = event.target.value || null;
+                          const selected = locationOptions.find(
+                            (location) => location.id === selectedId,
+                          );
+                          setScenes(
+                            updateScene(scenes, index, {
+                              location_id: selectedId,
+                              location_name: selected?.name ?? null,
+                            }),
+                          );
+                        }}
+                      >
+                        <option value="">No location set</option>
+                        {locationOptions.map((location) => (
+                          <option key={location.id} value={location.id}>
+                            {location.name}
+                          </option>
+                        ))}
+                      </select>
                     </FormField>
                   </div>
 

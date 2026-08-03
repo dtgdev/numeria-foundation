@@ -41,6 +41,14 @@ class StoryArchitectSceneDraft(BaseModel):
     narrative_beat: str
     emotion: str | None = None
     summary: str
+    # v4.8.1 -- secondary Characters (beyond the Hero, who is always a
+    # participant) and an optional Location, both real Canon
+    # references the AI may propose and the author may edit -- mirrors
+    # the real Scene schema's own `participants`/`location` fields
+    # (see `knowledge/scenes/*/entity.yaml`).
+    characters: list[str] = Field(default_factory=list)
+    location_id: str | None = None
+    location_name: str | None = None
 
 
 class StoryBlueprintDraftRequest(BaseModel):
@@ -101,6 +109,10 @@ class StoryBlueprintSceneInput(BaseModel):
     summary: str = Field(min_length=10, max_length=2000)
     participants: list[str] = Field(default_factory=list)
     concepts: list[str] = Field(default_factory=list)
+    # v4.8.1 -- optional real Location reference (`{id}`, matching
+    # the real Scene schema's own `location.id` field -- no `type`
+    # key, since no existing real Scene carries one for this field).
+    location_id: str | None = Field(default=None, max_length=100)
 
     @field_validator(
         "title", "narrative_purpose", "educational_purpose", "narrative_beat", "summary"
@@ -117,6 +129,15 @@ class StoryBlueprintSceneInput(BaseModel):
     @field_validator("emotion")
     @classmethod
     def normalize_emotion(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("location_id")
+    @classmethod
+    def normalize_location_id(cls, value: str | None) -> str | None:
         if value is None:
             return None
 

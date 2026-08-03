@@ -7,6 +7,11 @@ export interface StoryArchitectSceneDraft {
   narrative_beat: string;
   emotion: string | null;
   summary: string;
+  /** v4.8.1 -- secondary Characters (beyond the Hero) and an
+   * optional Location, both real Canon references. */
+  characters: string[];
+  location_id: string | null;
+  location_name: string | null;
 }
 
 export interface StoryBlueprintDraftRequest {
@@ -38,6 +43,8 @@ export interface StoryBlueprintSceneInput {
   summary: string;
   participants: string[];
   concepts: string[];
+  /** v4.8.1 -- optional real Location reference. */
+  location_id?: string | null;
 }
 
 export interface StoryBlueprintPublishRequest {

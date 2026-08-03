@@ -122,6 +122,12 @@ given audience age range.
 plain text.
 8. Use the "rationale" field to briefly explain your structural \
 choices in 1-3 sentences.
+9. For each scene, you may optionally propose up to 3 secondary \
+Characters (beyond the Hero, who is already a participant in every \
+scene) from the provided Character list, and optionally one Location \
+from the provided Location list -- only when a specific one actually \
+fits the scene. Never invent a Character or Location that isn't in \
+the lists below; leave it out entirely if none fits.
 """
 
 
@@ -213,9 +219,40 @@ def _build_context(
     )
     context_entities += [c.id for c in concepts[:30]]
 
+    # v4.8.1 -- secondary per-scene Characters + Location, both
+    # optional. Every real Character is a legitimate secondary cast
+    # member (not just Heroes), so this list is deliberately broader
+    # than the Hero-only list above.
+    all_character_lines = [
+        f"- {c.id}: {c.name} — {_truncate(c.data.get('role', ''), 100)}"
+        for c in characters[:30]
+    ]
+    sections.append(
+        "Available Characters for a scene's optional secondary cast "
+        "(use exact IDs for each scene's `character_ids`):\n"
+        + "\n".join(all_character_lines)
+    )
+    context_entities += [c.id for c in characters[:30]]
+
+    locations = _entities_of_type("Location")
+    location_lines = [
+        f"- {loc.id}: {loc.name} — "
+        f"{_truncate(loc.data.get('description', ''), 140)}"
+        for loc in locations[:20]
+    ]
+
+    if location_lines:
+        sections.append(
+            "Available Locations (use one of these exact IDs for a "
+            "scene's optional `location_id`):\n" + "\n".join(location_lines)
+        )
+        context_entities += [loc.id for loc in locations[:20]]
+
     known_ids = {
         "hero_id": {c.id for c in characters},
         "primary_concept_id": {c.id for c in concepts},
+        "character_id": {c.id for c in characters},
+        "location_id": {loc.id for loc in locations},
     }
 
     return "\n\n".join(sections), context_entities, known_ids
@@ -278,6 +315,12 @@ def _tool_schema() -> dict[str, Any]:
                                 "minLength": 10,
                                 "maxLength": 800,
                             },
+                            "character_ids": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                                "maxItems": 3,
+                            },
+                            "location_id": {"type": "string"},
                         },
                         "required": [
                             "title",
@@ -400,19 +443,42 @@ class StoryArchitectService:
         hero = graph_service.get_entity(proposed_hero_id)
         concept = graph_service.get_entity(proposed_concept_id)
 
-        scenes = [
-            StoryArchitectSceneDraft(
-                title=str(s.get("title", "")).strip(),
-                narrative_purpose=str(s.get("narrative_purpose", "")).strip(),
-                educational_purpose=str(
-                    s.get("educational_purpose", "")
-                ).strip(),
-                narrative_beat=str(s.get("narrative_beat", "origin")).strip(),
-                emotion=(str(s.get("emotion")).strip() if s.get("emotion") else None),
-                summary=str(s.get("summary", "")).strip(),
+        known_character_ids = known_ids.get("character_id", set())
+        known_location_ids = known_ids.get("location_id", set())
+
+        scenes = []
+
+        for s in draft.get("scenes", []):
+            character_ids = [
+                cid
+                for cid in s.get("character_ids", []) or []
+                if str(cid) in known_character_ids
+                and str(cid) != proposed_hero_id
+            ]
+
+            raw_location_id = str(s.get("location_id", "") or "").strip()
+            location_id = (
+                raw_location_id if raw_location_id in known_location_ids else None
             )
-            for s in draft.get("scenes", [])
-        ]
+            location = (
+                graph_service.get_entity(location_id) if location_id else None
+            )
+
+            scenes.append(
+                StoryArchitectSceneDraft(
+                    title=str(s.get("title", "")).strip(),
+                    narrative_purpose=str(s.get("narrative_purpose", "")).strip(),
+                    educational_purpose=str(
+                        s.get("educational_purpose", "")
+                    ).strip(),
+                    narrative_beat=str(s.get("narrative_beat", "origin")).strip(),
+                    emotion=(str(s.get("emotion")).strip() if s.get("emotion") else None),
+                    summary=str(s.get("summary", "")).strip(),
+                    characters=[str(cid) for cid in character_ids],
+                    location_id=location_id,
+                    location_name=location.name if location is not None else None,
+                )
+            )
 
         age_min = int(draft.get("target_age_min", 6))
         age_max = int(draft.get("target_age_max", max(age_min, 9)))
@@ -589,6 +655,14 @@ class StoryArchitectService:
             if scene.emotion:
                 scene_data["emotional_beat"] = scene.emotion
 
+            # v4.8.1 -- matches the real Scene schema's own
+            # `location: {id: ...}` shape (see e.g.
+            # knowledge/scenes/NUM-SCN-000001-.../entity.yaml) -- no
+            # `type` key, since no existing real Scene carries one for
+            # this field.
+            if scene.location_id:
+                scene_data["location"] = {"id": scene.location_id}
+
             batch.append((scene_id, "Scene", scene_data, scene_path))
 
             rel_id = f"NUM-REL-{relationship_id_number:06d}"
@@ -705,6 +779,12 @@ class StoryArchitectService:
                         f"Unknown concept ID in scene "
                         f"'{scene.title}': {concept_id}."
                     )
+
+            if scene.location_id and scene.location_id not in known_ids:
+                errors.append(
+                    f"Unknown location ID in scene "
+                    f"'{scene.title}': {scene.location_id}."
+                )
 
         diagnostics: list[dict[str, Any]] = []
 

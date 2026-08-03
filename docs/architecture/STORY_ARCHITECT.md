@@ -239,3 +239,74 @@ Modified:
   against real files in `knowledge/books/`, `knowledge/learning-
   objectives/`, and `knowledge/curriculum/grade-bands.yaml` before
   writing `_plan_batch()`/`resolveGradeBandName()`.
+
+
+## v4.8.1 -- Per-Scene Characters + Location
+
+A closer re-read of the PRD's Task 7 Scene Card mockup (`Characters: Vector,
+Gradient` / `Location: Compass Forest`) found a real, non-fabrication gap in
+the v4.8.0 Core Release: every scene's `participants` list was hardcoded to
+just `[hero_id]`, and there was no field at all for a Scene's `location` --
+even though both are real, already-governed Canon fields (`Scene.participants`
+is a flat Character-id list; `Scene.location` is a real `{id}` reference to a
+`Location` entity, confirmed against `knowledge/scenes/*/entity.yaml` and
+`knowledge/locations/*/entity.yaml`). This patch closes that gap.
+
+### What changed
+
+- **AI drafting.** `generate_blueprint()`'s tool schema now lets the AI
+  optionally propose up to 3 secondary Characters (beyond the Hero) and one
+  Location per scene, grounded in the real Character/Location lists already
+  assembled for context (`_build_context()`). Exactly the same "real ID or
+  nothing" discipline as `hero_id`/`primary_concept_id`: any character or
+  location ID the model returns that isn't in the known-ID set is silently
+  dropped (not surfaced as fact), since these are optional supplementary
+  fields rather than the required grounding fields.
+- **Editable Scene Cards.** Each Scene Card now has a "Characters" multi-select
+  (every real Character except the Hero, who is always included and shown as
+  a fixed note) and a "Location" single-select ("No location set" plus every
+  real Location), both fully editable regardless of what the AI proposed.
+- **Publishing.** `buildPublishScenes()` now sends `participants: [hero_id,
+  ...scene.characters]` (deduplicated) instead of always just `[hero_id]`,
+  and a `location_id` per scene. `_plan_batch()` writes `location: {id:
+  ...}` onto the Scene entity exactly matching the real Scene schema's shape
+  (no `type` key, matching every existing real Scene) when a Location was
+  set. `validate()` checks every scene's `location_id` against real Canon
+  the same way it already checked `participants`/`concepts`.
+- **Merge/Split/Add scene editing** (Task 4) extended: `mergeScenes()` unions
+  both scenes' Characters and keeps whichever scene had a Location set;
+  `addScene()`'s blank scene starts with no secondary Characters and no
+  Location, same as it always started with no title/summary.
+
+### Files changed
+
+Modified:
+- `apps/studio/backend/app/models/story_architect.py` -- `characters`,
+  `location_id`, `location_name` on `StoryArchitectSceneDraft`; `location_id`
+  on `StoryBlueprintSceneInput`.
+- `apps/studio/backend/app/services/story_architect_service.py` -- system
+  prompt rule 9; `_build_context()` Characters/Locations sections and
+  `character_id`/`location_id` known-ID sets; `_tool_schema()` scene item
+  `character_ids`/`location_id` properties; `generate_blueprint()` per-scene
+  filtering against known IDs; `_plan_batch()` writes `location` onto the
+  Scene entity; `validate()` checks `location_id` existence.
+- `apps/studio/frontend/src/api/storyArchitect.ts` -- `characters`,
+  `location_id`, `location_name` on `StoryArchitectSceneDraft`; `location_id`
+  on `StoryBlueprintSceneInput`.
+- `apps/studio/frontend/src/studios/StoryStudio/storyArchitectProfile.ts` --
+  `listLocationOptions()`; `addScene()`/`mergeScenes()` carry the new fields;
+  `buildPublishScenes()` sends real per-scene participants and location.
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+  -- per-scene Characters multi-select and Location select in the Scene Card.
+
+### Verification
+
+- `npx tsc -b --force` (all `*.tsbuildinfo` cleared first) -- clean, zero
+  errors, including `noUnusedLocals`/`noUnusedParameters` strict checks
+  against the new `locationOptions` variable and select handlers.
+- `ast.parse()` on both modified backend files -- clean.
+- Confirmed the real Scene `location` field shape (`{id: NUM-LOC-...}`, no
+  `type` key) against 10 real Scene entities in `knowledge/scenes/`, and the
+  real `Location` prefix (`NUM-LOC`) and required fields
+  (`id, name, type, status, version`) in
+  `packages/numeria-forge/src/numeria_forge/domain/canon/prefixes.py`.

@@ -54,6 +54,20 @@ export function listHeroOptions(entities: CanonEntity[]): HeroOption[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export interface LocationOption {
+  id: string;
+  name: string;
+}
+
+/** v4.8.1 -- every real Location, for a Scene Card's optional
+ * per-scene Location pick (PRD Task 7's "Location" field). */
+export function listLocationOptions(entities: CanonEntity[]): LocationOption[] {
+  return entities
+    .filter((entity) => entity.type === "Location")
+    .map((entity) => ({ id: entity.id, name: entity.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 // ---------------------------------------------------------------------
 // Scene outline editing (Task 4 -- add/remove/merge/split/rename/reorder)
 // ---------------------------------------------------------------------
@@ -69,6 +83,9 @@ export function addScene(
     narrative_beat: NARRATIVE_BEATS[Math.min(afterIndex + 1, NARRATIVE_BEATS.length - 1)].key,
     emotion: null,
     summary: "",
+    characters: [],
+    location_id: null,
+    location_name: null,
   };
 
   const next = [...scenes];
@@ -113,6 +130,9 @@ export function mergeScenes(
     narrative_beat: first.narrative_beat,
     emotion: first.emotion ?? second.emotion,
     summary: [first.summary, second.summary].filter(Boolean).join(" "),
+    characters: Array.from(new Set([...first.characters, ...second.characters])),
+    location_id: first.location_id ?? second.location_id,
+    location_name: first.location_name ?? second.location_name,
   };
 
   const next = [...scenes];
@@ -394,7 +414,11 @@ export function buildPublishScenes(
     narrative_beat: scene.narrative_beat,
     emotion: scene.emotion,
     summary: scene.summary,
-    participants: [heroId],
+    // v4.8.1 -- Hero first (always a participant), plus whichever
+    // secondary Characters the author assigned to this scene,
+    // deduplicated.
+    participants: Array.from(new Set([heroId, ...scene.characters])),
     concepts: [primaryConceptId],
+    location_id: scene.location_id,
   }));
 }
