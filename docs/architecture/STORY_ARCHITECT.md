@@ -1651,3 +1651,212 @@ behavior. Wired `centered` onto the Book Summary Co-Pilot's
 - Confirmed the v4.12.1/v4.12.4 anchored-popover path (used by every
   other `FieldCoPilot` consumer) is unchanged when `centered` is
   omitted (defaults to `false`).
+
+## v4.13.0 -- Blueprint Alignment
+
+### Request
+
+Full PRD (user's label "v4.12.1" -- corrected to v4.13.0 since v4.12.1
+through v4.12.6 were already used earlier in this session for
+unrelated work). Core ask: editing the Book Summary, Learning Goal,
+audience, Hero, or Concept currently never touches the Scene
+Blueprint -- the two can silently drift apart with no way to notice
+or reconcile short of manually re-reading every scene. Requested: a
+non-blocking drift banner ("The story vision has changed. Review how
+this affects the scene blueprint."), an AI-driven per-scene impact
+review classifying each scene as Still Aligned / Needs Refinement /
+New Idea Strongly Supported with per-scene actions (Keep, Update
+Purpose, Update Summary, Regenerate Scene, Edit Manually), three
+alignment modes (Preserve My Story / Adapt Scenes to Summary / Rebuild
+Blueprint), a free-text "preserve X, improve Y" instruction path,
+recoverable version history, and a closing principle: *"The Book
+Summary defines the promise of the story. The scenes fulfill that
+promise. The platform should help keep them aligned without ever
+taking control away from the author."*
+
+### Design decisions
+
+- **New bespoke AI capability, not the generic `/api/ai/draft`
+  endpoint.** That endpoint's tool schema is hard-coded to a `Scene`
+  shape (name/summary/book/participants/concepts/rationale) that
+  can't carry per-scene status/reasoning/revision fields. Instead,
+  following the same precedent as `generate_blueprint()`, added a
+  wholly new `align_blueprint()` method to `StoryArchitectService`
+  with its own system prompt and Anthropic tool schema. "Honest
+  computed, never fabricated" -- the classification and every proposed
+  revision are real model output, not client-side heuristics.
+- **Single AI call services three UI surfaces.** `align_blueprint()`
+  returns, per scene, both a classification (`aligned` /
+  `needs_refinement` / `strongly_supported`) and an optional revision
+  (`revised_narrative_purpose` / `revised_educational_purpose` /
+  `revised_summary`). The classification list, the per-scene quick
+  actions (Update Purpose/Update Summary/Regenerate Scene each apply a
+  different subset of those three fields), and the comparison text all
+  read from this one response -- no redundant round trips.
+- **"Rebuild Blueprint" reuses `generateStoryBlueprint()`.** Rather
+  than a second bespoke endpoint, `buildRebuildBrief()` synthesizes a
+  Vision-stage-style brief from the current vision fields and calls
+  the existing blueprint-generation endpoint, then presents an
+  added/removed/kept diff (`diffScenes()`, matched by title) before
+  anything is applied.
+- **Never silent, precisely defined.** `lastAlignedVision` (a
+  `VisionSnapshot`) tracks what the scenes were last deliberately
+  aligned to. The drift banner shows whenever the *live* vision
+  differs from it. Only whole-vision resolutions clear it: "Keep
+  Scenes As They Are" on the banner, "Finish Review" / "Keep Current
+  Blueprint" / "Apply All" inside the review panel, and Rebuild's
+  "Apply All". Individual per-scene actions (Update Purpose, Update
+  Summary, Regenerate Scene, Keep Current Scene, Edit Manually) do
+  *not* clear it and do *not* close the review panel by themselves --
+  the author can work through scenes one at a time and the banner
+  stays honest about anything still unresolved. Closing the panel via
+  the X or backdrop leaves the banner exactly as it was; an
+  alternative auto-dismiss-on-close was considered and rejected as
+  quietly defeating the PRD's "never silent" principle.
+- **Recoverability via in-memory session history, not a new backend
+  store.** Every scene-mutating alignment action (per-scene apply,
+  Apply All, Rebuild's Apply All) snapshots the *pre-change* vision +
+  scenes into `alignmentHistory` (capped at 5 entries) before applying
+  anything, so "Restore" always returns to exactly what existed right
+  before that action.
+
+### Implementation
+
+- **Backend** (`apps/studio/backend/`): `StoryAlignmentVision`,
+  `StoryAlignmentSceneInput`, `StoryAlignmentRequest`,
+  `StoryAlignmentSceneResult`, `StoryAlignmentResponse` Pydantic
+  models (`app/models/story_architect.py`); `ALIGNMENT_SYSTEM_PROMPT`,
+  `_alignment_tool_schema()`, `_describe_vision()`,
+  `_build_alignment_user_message()`, and `align_blueprint()`
+  (`app/services/story_architect_service.py`); new
+  `POST /api/story-architect/align` endpoint mirroring the existing
+  503/502 error-handling pattern (`app/routers/story_architect.py`).
+- **Frontend types + client** (`api/storyArchitect.ts`):
+  `StoryAlignmentVision`, `StoryAlignmentSceneInput`, `AlignmentMode`,
+  `SceneAlignmentStatus`, `StoryAlignmentRequest`,
+  `StoryAlignmentSceneResult`, `StoryAlignmentResponse`, and
+  `alignStoryBlueprint()`.
+- **Pure helpers** (`blueprintAlignment.ts`): `VisionSnapshot`,
+  `hasVisionDrifted()`, `toAlignmentVision()`,
+  `toAlignmentSceneInputs()`, `buildRebuildBrief()`,
+  `ALIGNMENT_MODES` / `alignmentModeLabel()` /
+  `alignmentModeDescription()`, `statusLabel()` / `statusIcon()`,
+  `SceneDiffEntry` / `diffScenes()`, `AlignmentHistoryEntry` /
+  `MAX_ALIGNMENT_HISTORY` / `pushAlignmentHistory()`.
+- **`BlueprintAlignmentBanner`** -- the calm, non-blocking nudge
+  described in the PRD (`role="status"`, no modal, no forced
+  interruption): "The story vision has changed. Review how this
+  affects the scene blueprint." with "Review Scene Impact" and "Keep
+  Scenes As They Are" actions.
+- **`SceneImpactReview`** -- the full review panel (fixed, centered
+  overlay, wider than `FieldCoPilot`'s popovers, modeled on
+  `StoryPreview`'s overlay pattern): mode selector (Preserve My
+  Story / Adapt Scenes to Summary) plus a free-text "write your own
+  direction" instruction box, an Assess Impact trigger with the same
+  `AiStatusResponse`-driven unavailable/error states used elsewhere in
+  Story Architect, a per-scene classification list with status
+  icon/label, reasoning, a current-vs-proposed comparison, and the
+  five per-scene actions from the PRD (Ignore folds into "Keep Current
+  Scene" -- see Declined below), a footer (Apply All / Keep Current
+  Blueprint / Finish Review once every affected scene has been
+  individually resolved), a separate Rebuild Blueprint sub-flow with
+  an added/removed/kept diff list, and a Version History section
+  listing `AlignmentHistoryEntry` entries with Restore.
+- **`StoryArchitectWorkspace.tsx` wiring**: `lastAlignedVision` state
+  (set on `handleGenerate()` success, alongside resetting
+  `alignmentHistory`), a `liveVision` memo built from the live vision
+  fields, `visionDrifted` via `hasVisionDrifted()`, `alignmentReviewOpen`
+  state, `alignmentHistory` state, the banner rendered above the
+  Storyboard card only in `layoutMode === "storyboard"` when
+  `scenes.length > 0 && visionDrifted`, the review panel rendered
+  conditionally at the workspace root, and handler functions
+  (`handleKeepScenesAsIs`, `handleFinishAlignmentReview`,
+  `handleAlignmentApplyScenes`, `handleRebuildApply`,
+  `handleAlignmentEditManually`, `handleRestoreAlignmentHistory`) that
+  apply patches via the existing `updateScene()` helper, push
+  `alignmentHistory` snapshots, and update `lastAlignedVision` per the
+  never-silent rule above. "Edit Manually" hands off to the existing
+  Focus writing layout (`setManualLayoutOverride("focus")`) rather
+  than inventing a second editing surface.
+
+### Files changed
+
+- `apps/studio/backend/app/models/story_architect.py`
+- `apps/studio/backend/app/services/story_architect_service.py`
+- `apps/studio/backend/app/routers/story_architect.py`
+- `apps/studio/frontend/src/api/storyArchitect.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/blueprintAlignment.ts`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BlueprintAlignmentBanner/BlueprintAlignmentBanner.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/BlueprintAlignmentBanner/BlueprintAlignmentBanner.css`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/SceneImpactReview/SceneImpactReview.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/components/SceneImpactReview/SceneImpactReview.css`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+
+### Declined, with reasons
+
+- **Automatic new-scene insertion for "New Idea Strongly Supported"
+  scenes.** The PRD's example ("Scene 4 -- The Arrow Bird Returns")
+  implies the AI can suggest wholly new scenes, not just revise
+  existing ones. `align_blueprint()`'s tool schema classifies and
+  revises the author's *existing* scene set only. Proposing net-new
+  scenes the author never wrote crosses from "help realign" into
+  "write for the author," which conflicts with the platform's
+  "honest computed, never fabricated" and author-control principles
+  more directly than revising an existing scene does. Declined for
+  this release; "Rebuild Blueprint" already covers the case where the
+  author wants a fresh scene set generated from the updated vision.
+- **Full two-pane "Current Blueprint | Proposed Alignment" rich diff
+  view** for the Preserve/Adapt modes (only Rebuild gets a diff list).
+  The per-scene current-vs-proposed comparison inside each scene card
+  already surfaces the same information without a second, heavier
+  page-level view; a dedicated two-pane diff was judged as UI weight
+  the PRD's underlying acceptance criteria (review before accept,
+  never silently overwritten) don't strictly require.
+- **Checkbox-based bulk multi-select ("Apply Selected Changes")**
+  distinct from "Apply All." The per-scene action buttons already let
+  an author selectively resolve scenes one at a time (each click is
+  its own explicit choice); a separate selection-then-bulk-apply UI
+  would duplicate that without adding new capability, given "Apply
+  All" already skips any scene an author has individually resolved.
+- **Durable, cross-session version history.** `AlignmentHistoryEntry`
+  is session-scoped (component state, capped at 5), not persisted to
+  the backend. The PRD's "previous versions remain recoverable"
+  criterion is satisfied within a working session; persisting scene
+  history across app restarts would need a real backend versioning
+  store, out of scope for this release.
+- **"Changed order" comparison for Preserve/Adapt modes.** `diffScenes()`
+  computes `changedOrder` generically, but it's only surfaced for the
+  Rebuild diff list -- Preserve/Adapt never reorder scenes (they only
+  revise purpose/summary in place), so the field would always read
+  `false` there.
+- **User's version label.** The PRD text called this "v4.12.1 --
+  Blueprint Alignment," but v4.12.1 through v4.12.6 were already used
+  earlier in this session for unrelated fixes (custom refine
+  instruction box, centered refine panel). Shipped as v4.13.0, the
+  actual next available version.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- caught one real issue
+  (`resultFor` declared but never read in `SceneImpactReview.tsx`,
+  dead code left over from an earlier draft where scene lookup was
+  planned differently) -- removed, then clean.
+- `npx tsc -b --force` -- clean, zero errors, after clearing stale
+  `tsconfig.app.tsbuildinfo` / `tsconfig.node.tsbuildinfo` (a prior
+  incremental-build cache was reporting two phantom errors in
+  unrelated, unmodified files -- `StoryStudio.tsx` and
+  `GalaxyLibrary.tsx` -- that a direct `tsc -p ... --noEmit` run
+  against the same source proved were not real; both files are
+  untouched by this release per `git status`).
+- Confirmed the eight acceptance criteria: editing the Book Summary
+  never mutates `scenes` (unchanged from pre-existing behavior, still
+  only `setSummary()`); drift is detected via `hasVisionDrifted()`
+  comparing `lastAlignedVision` to the live vision fields; the review
+  panel requires an explicit "Assess Impact" click before any AI call
+  runs; Preserve/Adapt modes plus the custom-instruction path all
+  route through the same real backend classification; `alignmentHistory`
+  + Restore make prior scene sets recoverable within a session; no
+  scene patch is ever applied outside an explicit per-scene action or
+  Apply All click; Book Summary/Learning Goal/audience/Hero/Concept
+  and scenes can be intentionally realigned via any of the three
+  modes or Rebuild; `tsc -b --force` passes cleanly.

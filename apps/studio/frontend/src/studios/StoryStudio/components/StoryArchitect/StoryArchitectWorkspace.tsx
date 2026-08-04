@@ -8,6 +8,7 @@ import {
 } from "../../../../api/storyArchitect";
 import type {
   StoryArchitectSceneDraft,
+  StoryBlueprintDraftResponse,
   StoryBlueprintPublishResult,
 } from "../../../../api/storyArchitect";
 
@@ -36,9 +37,14 @@ import {
 } from "../../storyArchitectProfile";
 import type { SceneLifecycleStage } from "../../storyArchitectProfile";
 
+import { hasVisionDrifted, pushAlignmentHistory } from "./blueprintAlignment";
+import type { AlignmentHistoryEntry, VisionSnapshot } from "./blueprintAlignment";
+
+import BlueprintAlignmentBanner from "./components/BlueprintAlignmentBanner/BlueprintAlignmentBanner";
 import BlueprintProgress from "./components/BlueprintProgress/BlueprintProgress";
 import EducationalJourney from "./components/EducationalJourney/EducationalJourney";
 import SceneCard from "./components/SceneCard/SceneCard";
+import SceneImpactReview from "./components/SceneImpactReview/SceneImpactReview";
 import StoryArcRibbon from "./components/StoryArcRibbon/StoryArcRibbon";
 import StoryboardFilmstrip from "./components/StoryboardFilmstrip/StoryboardFilmstrip";
 import StoryPreview from "./components/StoryPreview/StoryPreview";
@@ -180,6 +186,19 @@ export default function StoryArchitectWorkspace({
   // call), and expands back to the full editable Cards on request.
   const [blueprintDetailsExpanded, setBlueprintDetailsExpanded] = useState(false);
 
+  // v4.13.0 -- "Blueprint Alignment". The story vision the scenes were
+  // last deliberately aligned to -- set on a fresh `handleGenerate()`,
+  // and again whenever the author explicitly resolves a drift (Finish
+  // Review / Keep Scenes As They Are / Rebuild's Apply All / restoring
+  // history). Never updated by editing Book Summary/Learning Goal/
+  // audience/Hero/Concept themselves -- that's exactly the drift this
+  // feature exists to surface, never silently absorb.
+  const [lastAlignedVision, setLastAlignedVision] = useState<VisionSnapshot | null>(
+    null,
+  );
+  const [alignmentReviewOpen, setAlignmentReviewOpen] = useState(false);
+  const [alignmentHistory, setAlignmentHistory] = useState<AlignmentHistoryEntry[]>([]);
+
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
   const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
   const entitiesById = useMemo(
@@ -252,6 +271,117 @@ export default function StoryArchitectWorkspace({
 
   const targetAgeLabel = `Ages ${targetAgeMin}-${targetAgeMax}`;
 
+  // v4.13.0 -- "Blueprint Alignment". A snapshot of the live story
+  // vision, compared each render against `lastAlignedVision` to decide
+  // whether the drift banner should show.
+  const liveVision: VisionSnapshot = useMemo(
+    () => ({
+      title,
+      summary,
+      learningGoal,
+      targetAgeMin,
+      targetAgeMax,
+      heroId: resolvedHeroId,
+      heroName: resolvedHeroName,
+      conceptId: primaryConceptId,
+      conceptName: primaryConceptName,
+    }),
+    [
+      title,
+      summary,
+      learningGoal,
+      targetAgeMin,
+      targetAgeMax,
+      resolvedHeroId,
+      resolvedHeroName,
+      primaryConceptId,
+      primaryConceptName,
+    ],
+  );
+
+  const visionDrifted = useMemo(
+    () => hasVisionDrifted(lastAlignedVision, liveVision),
+    [lastAlignedVision, liveVision],
+  );
+
+  function pushCurrentAlignmentSnapshot(label: string) {
+    setAlignmentHistory((history) =>
+      pushAlignmentHistory(history, {
+        id: `align-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        label,
+        timestamp: Date.now(),
+        title,
+        summary,
+        learningGoal,
+        targetAgeMin,
+        targetAgeMax,
+        scenes,
+      }),
+    );
+  }
+
+  function handleKeepScenesAsIs() {
+    setLastAlignedVision(liveVision);
+  }
+
+  function handleFinishAlignmentReview() {
+    setLastAlignedVision(liveVision);
+    setAlignmentReviewOpen(false);
+  }
+
+  function handleAlignmentApplyScenes(
+    updates: { index: number; patch: Partial<StoryArchitectSceneDraft> }[],
+    label: string,
+  ) {
+    pushCurrentAlignmentSnapshot(label);
+    setScenes((current) =>
+      updates.reduce(
+        (acc, update) => updateScene(acc, update.index, update.patch),
+        current,
+      ),
+    );
+  }
+
+  function handleRebuildApply(draft: StoryBlueprintDraftResponse, label: string) {
+    pushCurrentAlignmentSnapshot(label);
+    setScenes(draft.scenes);
+    setLastAlignedVision(liveVision);
+    setAlignmentReviewOpen(false);
+    setActiveIndex(null);
+    setCanvasEditing(false);
+  }
+
+  function handleAlignmentEditManually(index: number) {
+    setActiveIndex(index);
+    setCanvasEditing(true);
+    setManualLayoutOverride("focus");
+    setAlignmentReviewOpen(false);
+  }
+
+  function handleRestoreAlignmentHistory(entryId: string) {
+    const entry = alignmentHistory.find((item) => item.id === entryId);
+    if (!entry) return;
+
+    setTitle(entry.title);
+    setSummary(entry.summary);
+    setLearningGoal(entry.learningGoal);
+    setTargetAgeMin(entry.targetAgeMin);
+    setTargetAgeMax(entry.targetAgeMax);
+    setScenes(entry.scenes);
+    setLastAlignedVision({
+      title: entry.title,
+      summary: entry.summary,
+      learningGoal: entry.learningGoal,
+      targetAgeMin: entry.targetAgeMin,
+      targetAgeMax: entry.targetAgeMax,
+      heroId: resolvedHeroId,
+      heroName: resolvedHeroName,
+      conceptId: primaryConceptId,
+      conceptName: primaryConceptName,
+    });
+    setAlignmentReviewOpen(false);
+  }
+
   // v4.11.2 -- "Living Writing Experience". Blueprint -> full
   // Storyboard; Write/Review/Approved -> Focus. `manualLayoutOverride`
   // (set by the "Back to Storyboard" / "Focus writing" controls) wins
@@ -300,6 +430,23 @@ export default function StoryArchitectWorkspace({
       setActiveIndex(null);
       setCanvasEditing(false);
       setStage("blueprint");
+
+      // v4.13.0 -- "Blueprint Alignment". A fresh generation always
+      // starts scenes and vision perfectly aligned; any prior alignment
+      // history belonged to a now-superseded blueprint.
+      setLastAlignedVision({
+        title: draft.title,
+        summary: draft.summary,
+        learningGoal: draft.learning_goal,
+        targetAgeMin: draft.target_age_min,
+        targetAgeMax: draft.target_age_max,
+        heroId: draft.hero_id,
+        heroName: draft.hero_name,
+        conceptId: draft.primary_concept_id,
+        conceptName: draft.primary_concept_name,
+      });
+      setAlignmentHistory([]);
+      setAlignmentReviewOpen(false);
     } catch (caughtError) {
       setGenerateError(
         caughtError instanceof Error
@@ -496,6 +643,13 @@ export default function StoryArchitectWorkspace({
                 onExpand={() => setBlueprintDetailsExpanded(true)}
               />
             )
+          )}
+
+          {layoutMode === "storyboard" && scenes.length > 0 && visionDrifted && (
+            <BlueprintAlignmentBanner
+              onReview={() => setAlignmentReviewOpen(true)}
+              onKeep={handleKeepScenesAsIs}
+            />
           )}
 
           {layoutMode === "focus" && activeScene && displayIndex !== null ? (
@@ -701,6 +855,22 @@ export default function StoryArchitectWorkspace({
       )}
 
       {previewOpen && <StoryPreview scenes={scenes} onClose={() => setPreviewOpen(false)} />}
+
+      {alignmentReviewOpen && lastAlignedVision && (
+        <SceneImpactReview
+          previousVision={lastAlignedVision}
+          currentVision={liveVision}
+          scenes={scenes}
+          resolvedHeroId={resolvedHeroId}
+          history={alignmentHistory}
+          onClose={() => setAlignmentReviewOpen(false)}
+          onApplyScenes={handleAlignmentApplyScenes}
+          onFinishReview={handleFinishAlignmentReview}
+          onRebuildApply={handleRebuildApply}
+          onEditManually={handleAlignmentEditManually}
+          onRestoreHistory={handleRestoreAlignmentHistory}
+        />
+      )}
     </div>
   );
 }

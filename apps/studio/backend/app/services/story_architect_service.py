@@ -348,6 +348,145 @@ def _tool_schema() -> dict[str, Any]:
     }
 
 
+# v4.13.0 -- "Blueprint Alignment". A distinct system prompt/tool
+# schema from Blueprint generation above: this call never invents new
+# Canon references (no Hero/Concept/Character/Location IDs involved
+# at all) -- it only judges whether *existing* scenes still serve a
+# story vision that may have changed, and proposes revisions an
+# author reviews one at a time. Kept in this module (not
+# `ai_assist_service.py`) because it shares the same narrative/
+# educational-purpose vocabulary and needs the full
+# `StoryArchitectSceneDraft`-shaped scene fields that module's fixed,
+# generic `draft_scene` tool schema doesn't carry.
+ALIGNMENT_SYSTEM_PROMPT = """You are the AI Story Architect for Numeria, reviewing an existing scene-by-scene Book Blueprint after the author changed the story's vision (its Summary, Learning Goal, audience, Hero, or Concept). Your job is to judge how well each EXISTING scene still serves the CURRENT vision -- never to silently rewrite anything.
+
+Follow these rules without exception:
+
+1. Classify every scene given to you, using its index, into exactly one status:
+   - "aligned": the scene still serves the current vision well as-is.
+   - "needs_refinement": the scene's purpose or summary should change to better serve the current vision.
+   - "strongly_supported": the scene turns out to support the current vision unusually well -- call this out explicitly.
+2. When status is "needs_refinement" or "strongly_supported" and you have a concrete improvement to propose, fill in `revised_narrative_purpose`, `revised_educational_purpose`, and/or `revised_summary` with your proposed replacement text. Leave any field you are not proposing to change as an empty string. Never fill these in for an "aligned" scene.
+3. A human will review every proposal individually before anything is applied -- you are recommending, not deciding.
+4. Follow the alignment mode instruction given to you exactly:
+   - "preserve" mode: keep the author's existing plot, characters, and events. Only propose refinements for clarity, pacing, educational grounding, or age-appropriate language -- never change what happens in the story.
+   - "adapt" mode: propose revisions so each scene's purpose and summary become consistent with the updated vision below, even if that means changing plot specifics -- but keep the same overall scene structure.
+   - A custom instruction, when given, overrides the mode's default philosophy -- follow it precisely.
+5. Write in a warm, curious, kid-friendly tone appropriate for the given audience age range.
+6. Always respond by calling the provided tool. Do not respond in plain text.
+7. Use `overall_note` for a 1-2 sentence summary of what changed about the vision and how that shaped your review.
+"""
+
+
+def _alignment_tool_schema() -> dict[str, Any]:
+    return {
+        "name": "align_scene_blueprint",
+        "description": (
+            "Classify each existing scene against a (possibly "
+            "changed) story vision and optionally propose a revision."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "scenes": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "index": {"type": "integer", "minimum": 0},
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "aligned",
+                                    "needs_refinement",
+                                    "strongly_supported",
+                                ],
+                            },
+                            "reasoning": {
+                                "type": "string",
+                                "maxLength": 300,
+                            },
+                            "revised_narrative_purpose": {
+                                "type": "string",
+                                "maxLength": 200,
+                            },
+                            "revised_educational_purpose": {
+                                "type": "string",
+                                "maxLength": 200,
+                            },
+                            "revised_summary": {
+                                "type": "string",
+                                "maxLength": 800,
+                            },
+                        },
+                        "required": ["index", "status", "reasoning"],
+                    },
+                },
+                "overall_note": {"type": "string", "maxLength": 400},
+            },
+            "required": ["scenes", "overall_note"],
+        },
+    }
+
+
+def _describe_vision(vision: Any, *, label: str) -> str:
+    lines = [
+        f"{label} vision:",
+        f"- Title: {vision.title or '(none)'}",
+        f"- Summary: {vision.summary or '(none)'}",
+        f"- Learning goal: {vision.learning_goal or '(none)'}",
+        f"- Audience: ages {vision.target_age_min}-{vision.target_age_max}",
+        f"- Hero: {vision.hero_name or '(none)'}",
+        f"- Concept: {vision.concept_name or '(none)'}",
+    ]
+    return "\n".join(lines)
+
+
+def _build_alignment_user_message(request: Any) -> str:
+    mode_instructions = {
+        "preserve": (
+            'Alignment mode: "preserve" -- keep the plot, characters, '
+            "and events; only refine clarity, pacing, educational "
+            "grounding, and age-appropriate language."
+        ),
+        "adapt": (
+            'Alignment mode: "adapt" -- revise each scene so its '
+            "purpose and summary become consistent with the current "
+            "vision below, changing plot specifics where needed."
+        ),
+    }
+
+    parts = [
+        _describe_vision(request.previous_vision, label="Previous"),
+        _describe_vision(request.current_vision, label="Current"),
+        mode_instructions.get(request.alignment_mode, ""),
+    ]
+
+    custom = (request.custom_instruction or "").strip()
+
+    if custom:
+        parts.append(
+            f'The author gave this specific direction, which overrides '
+            f'the mode above: "{custom}"'
+        )
+
+    scene_lines = []
+
+    for scene in request.scenes:
+        scene_lines.append(
+            f"Scene {scene.index}: \"{scene.title}\"\n"
+            f"  Narrative purpose: {scene.narrative_purpose}\n"
+            f"  Educational purpose: {scene.educational_purpose}\n"
+            f"  Narrative beat: {scene.narrative_beat}\n"
+            f"  Emotion: {scene.emotion or '(none)'}\n"
+            f"  Summary: {scene.summary}"
+        )
+
+    parts.append("Existing scenes to review:\n\n" + "\n\n".join(scene_lines))
+
+    return "\n\n".join(parts)
+
+
 class StoryArchitectService:
     def __init__(self) -> None:
         self._relationship_helper = RelationshipCreatorService()
@@ -498,6 +637,103 @@ class StoryArchitectService:
             scenes=scenes,
             rationale=rationale or "No rationale was provided.",
             context_entities=context_entities,
+        )
+
+    # ------------------------------------------------------------------
+    # Alignment -- v4.13.0 "Blueprint Alignment". Classifies existing
+    # scenes against a changed vision; proposes revisions; never
+    # writes anything itself.
+    # ------------------------------------------------------------------
+
+    def align_blueprint(
+        self, request: "StoryAlignmentRequest"  # noqa: F821
+    ) -> "StoryAlignmentResponse":  # noqa: F821
+        from app.models.story_architect import (
+            StoryAlignmentResponse,
+            StoryAlignmentSceneResult,
+        )
+
+        if not self.is_configured():
+            raise StoryArchitectUnavailableError(
+                "AI drafting is not configured: set ANTHROPIC_API_KEY "
+                "in the backend environment."
+            )
+
+        try:
+            import anthropic
+        except ImportError as exc:
+            raise StoryArchitectUnavailableError(
+                "The 'anthropic' package is not installed. Run `pip "
+                "install -r requirements.txt` in the backend's "
+                "virtual environment to enable AI-assisted drafting."
+            ) from exc
+
+        tool = _alignment_tool_schema()
+        user_message = _build_alignment_user_message(request)
+
+        client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+
+        try:
+            response = client.messages.create(
+                model=_model_name(),
+                max_tokens=2200,
+                system=ALIGNMENT_SYSTEM_PROMPT,
+                tools=[tool],
+                tool_choice={"type": "tool", "name": tool["name"]},
+                messages=[{"role": "user", "content": user_message}],
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"Blueprint Alignment review failed: {exc}"
+            ) from exc
+
+        tool_use = next(
+            (b for b in response.content if b.type == "tool_use"), None
+        )
+
+        if tool_use is None:
+            raise RuntimeError(
+                "Blueprint Alignment review failed: the model did not "
+                "return a structured review."
+            )
+
+        draft = dict(tool_use.input)
+        valid_indices = {s.index for s in request.scenes}
+        results: list[StoryAlignmentSceneResult] = []
+
+        for item in draft.get("scenes", []):
+            index = int(item.get("index", -1))
+
+            # A scene index the model invented isn't real Canon (or
+            # even real Blueprint) data -- drop it, don't trust it.
+            if index not in valid_indices:
+                continue
+
+            status = str(item.get("status", "")).strip()
+
+            if status not in ("aligned", "needs_refinement", "strongly_supported"):
+                status = "needs_refinement"
+
+            results.append(
+                StoryAlignmentSceneResult(
+                    index=index,
+                    status=status,
+                    reasoning=str(item.get("reasoning", "")).strip(),
+                    revised_narrative_purpose=str(
+                        item.get("revised_narrative_purpose", "") or ""
+                    ).strip(),
+                    revised_educational_purpose=str(
+                        item.get("revised_educational_purpose", "") or ""
+                    ).strip(),
+                    revised_summary=str(
+                        item.get("revised_summary", "") or ""
+                    ).strip(),
+                )
+            )
+
+        return StoryAlignmentResponse(
+            scenes=results,
+            overall_note=str(draft.get("overall_note", "")).strip(),
         )
 
     # ------------------------------------------------------------------

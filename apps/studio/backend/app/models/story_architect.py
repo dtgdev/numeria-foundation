@@ -221,3 +221,68 @@ class StoryBlueprintValidationResult(BaseModel):
     valid: bool
     errors: list[str] = Field(default_factory=list)
     diagnostics: list[CanonDiagnostic] = Field(default_factory=list)
+
+
+class StoryAlignmentVision(BaseModel):
+    """A snapshot of the book-level "story vision" fields at a point
+    in time -- either what the scenes were last aligned to, or what
+    they are now. Used only for comparison/grounding; never written
+    to disk (v4.13.0 -- "Blueprint Alignment")."""
+
+    title: str = ""
+    summary: str = ""
+    learning_goal: str = ""
+    target_age_min: int = 0
+    target_age_max: int = 0
+    hero_name: str = ""
+    concept_name: str = ""
+
+
+class StoryAlignmentSceneInput(BaseModel):
+    """One current scene, trimmed to the fields relevant for judging
+    alignment against a (possibly changed) story vision -- no
+    characters/location/manuscript draft, to keep the prompt focused
+    on narrative and educational purpose rather than production
+    detail."""
+
+    index: int = Field(ge=0)
+    title: str = ""
+    narrative_purpose: str = ""
+    educational_purpose: str = ""
+    narrative_beat: str = ""
+    emotion: str | None = None
+    summary: str = ""
+
+
+class StoryAlignmentRequest(BaseModel):
+    """v4.13.0 -- "Blueprint Alignment". Asks the AI to compare the
+    author's *current* story vision against the vision the scenes
+    were last aligned to, and classify each existing scene rather
+    than silently rewriting anything -- see
+    `docs/architecture/STORY_ARCHITECT.md`'s v4.13.0 section for the
+    full design rationale."""
+
+    previous_vision: StoryAlignmentVision
+    current_vision: StoryAlignmentVision
+    alignment_mode: str = Field(pattern="^(preserve|adapt)$")
+    custom_instruction: str | None = Field(default=None, max_length=1000)
+    scenes: list[StoryAlignmentSceneInput] = Field(min_length=1, max_length=24)
+
+
+class StoryAlignmentSceneResult(BaseModel):
+    """The AI's classification of one existing scene against the
+    current vision, plus an optional proposed revision -- never
+    applied automatically. `revised_*` fields are empty strings when
+    the model judged the scene already `aligned`."""
+
+    index: int
+    status: str = Field(pattern="^(aligned|needs_refinement|strongly_supported)$")
+    reasoning: str = ""
+    revised_narrative_purpose: str = ""
+    revised_educational_purpose: str = ""
+    revised_summary: str = ""
+
+
+class StoryAlignmentResponse(BaseModel):
+    scenes: list[StoryAlignmentSceneResult] = Field(default_factory=list)
+    overall_note: str = ""

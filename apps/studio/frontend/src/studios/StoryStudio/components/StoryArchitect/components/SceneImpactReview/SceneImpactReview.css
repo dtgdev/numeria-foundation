@@ -1,0 +1,352 @@
+/**
+ * v4.13.0 -- "Blueprint Alignment". A fixed, centered overlay panel
+ * for reviewing scene-level impact of a diverged story vision --
+ * wider than `FieldCoPilot`'s popover shells (this holds a
+ * per-scene list, comparisons, and a diff view), modeled on
+ * `StoryPreview.css`'s overlay pattern.
+ */
+
+.scene-impact-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: var(--numeria-space-4);
+}
+
+.scene-impact-review {
+  width: min(720px, 100%);
+  max-height: min(85vh, 780px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--numeria-radius-xl);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+  overflow: hidden;
+}
+
+.scene-impact-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border-bottom: 1px solid var(--numeria-border);
+  flex-shrink: 0;
+}
+
+.scene-impact-eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-impact-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.scene-impact-close {
+  all: unset;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--numeria-text-muted);
+  padding: 4px 8px;
+  border-radius: var(--numeria-radius-sm, 6px);
+}
+
+.scene-impact-close:hover {
+  color: var(--numeria-text-primary);
+  background: var(--numeria-surface-soft);
+}
+
+.scene-impact-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--numeria-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.scene-impact-history-toggle {
+  all: unset;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-canon-blue);
+}
+
+.scene-impact-history-list {
+  list-style: none;
+  margin: var(--numeria-space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-impact-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-2);
+  padding: 6px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-sm, 6px);
+  background: var(--numeria-surface-soft);
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-impact-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.scene-impact-vision-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--numeria-text-muted);
+}
+
+.scene-impact-vision-note-current {
+  color: var(--numeria-text-secondary);
+  font-weight: 600;
+}
+
+.scene-impact-mode-row {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.scene-impact-mode-chip {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: 1 1 220px;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  border: 1px solid var(--numeria-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-impact-mode-chip:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.scene-impact-mode-chip-active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-soft);
+}
+
+.scene-impact-mode-chip-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.scene-impact-mode-chip-description {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-impact-custom-toggle {
+  all: unset;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-canon-blue);
+}
+
+.scene-impact-setup-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.scene-impact-overall-note {
+  margin: 0;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-impact-scene-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.scene-impact-scene-card {
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  padding: var(--numeria-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.scene-impact-scene-header {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.scene-impact-status-icon {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.scene-impact-status-aligned {
+  color: var(--numeria-success-text, #1a7f37);
+}
+
+.scene-impact-status-needs_refinement {
+  color: var(--numeria-warning-text, #9a6700);
+}
+
+.scene-impact-status-strongly_supported {
+  color: var(--numeria-canon-blue);
+}
+
+.scene-impact-scene-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.scene-impact-status-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.scene-impact-reasoning {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-impact-compare {
+  display: flex;
+  gap: var(--numeria-space-3);
+}
+
+.scene-impact-compare-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scene-impact-compare-label {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-impact-compare-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-impact-handled-note {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-success-text, #1a7f37);
+}
+
+.scene-impact-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.scene-impact-footer {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.scene-impact-diff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-impact-diff-row {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  font-size: 13px;
+}
+
+.scene-impact-diff-added {
+  background: var(--numeria-success-soft, #e6f4ea);
+}
+
+.scene-impact-diff-removed {
+  background: var(--numeria-danger-soft, #fbe9e7);
+}
+
+.scene-impact-diff-kept {
+  background: var(--numeria-surface-soft);
+}
+
+.scene-impact-diff-kind {
+  font-weight: 700;
+  min-width: 70px;
+}
+
+.scene-impact-diff-title {
+  flex: 1;
+  color: var(--numeria-text-primary);
+}
+
+.scene-impact-diff-tags {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-impact-review {
+    transition: none;
+  }
+}

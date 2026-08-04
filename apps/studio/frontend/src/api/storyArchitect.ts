@@ -85,6 +85,58 @@ export interface StoryBlueprintValidationResult {
   diagnostics: CanonDiagnostic[];
 }
 
+/** v4.13.0 -- "Blueprint Alignment". A snapshot of the book-level
+ * story vision at a point in time -- either what the scenes were
+ * last aligned to, or what it is right now. */
+export interface StoryAlignmentVision {
+  title: string;
+  summary: string;
+  learning_goal: string;
+  target_age_min: number;
+  target_age_max: number;
+  hero_name: string;
+  concept_name: string;
+}
+
+export interface StoryAlignmentSceneInput {
+  index: number;
+  title: string;
+  narrative_purpose: string;
+  educational_purpose: string;
+  narrative_beat: string;
+  emotion?: string | null;
+  summary: string;
+}
+
+export type AlignmentMode = "preserve" | "adapt";
+
+export interface StoryAlignmentRequest {
+  previous_vision: StoryAlignmentVision;
+  current_vision: StoryAlignmentVision;
+  alignment_mode: AlignmentMode;
+  custom_instruction?: string | null;
+  scenes: StoryAlignmentSceneInput[];
+}
+
+export type SceneAlignmentStatus =
+  | "aligned"
+  | "needs_refinement"
+  | "strongly_supported";
+
+export interface StoryAlignmentSceneResult {
+  index: number;
+  status: SceneAlignmentStatus;
+  reasoning: string;
+  revised_narrative_purpose: string;
+  revised_educational_purpose: string;
+  revised_summary: string;
+}
+
+export interface StoryAlignmentResponse {
+  scenes: StoryAlignmentSceneResult[];
+  overall_note: string;
+}
+
 const API_BASE_URL = "http://127.0.0.1:8001";
 
 async function postJson<TResponse extends object>(
@@ -131,6 +183,15 @@ export function publishStoryBlueprint(
 ): Promise<StoryBlueprintPublishResult> {
   return postJson<StoryBlueprintPublishResult>(
     "/api/story-architect/publish",
+    request,
+  );
+}
+
+export function alignStoryBlueprint(
+  request: StoryAlignmentRequest,
+): Promise<StoryAlignmentResponse> {
+  return postJson<StoryAlignmentResponse>(
+    "/api/story-architect/align",
     request,
   );
 }

@@ -1,0 +1,44 @@
+/**
+ * v4.13.0 -- "Blueprint Alignment". A calm, non-blocking nudge --
+ * never a modal, never a forced interruption -- shown when the live
+ * story vision has diverged from what the scenes were last aligned
+ * to.
+ */
+
+.blueprint-alignment-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-discovery-purple-soft, var(--numeria-surface-soft));
+  border: 1px solid var(--numeria-discovery-purple, var(--numeria-border));
+}
+
+.blueprint-alignment-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.blueprint-alignment-banner-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.blueprint-alignment-banner-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+}
+
+.blueprint-alignment-banner-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}

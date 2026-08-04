@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.story_architect import (
+    StoryAlignmentRequest,
+    StoryAlignmentResponse,
     StoryBlueprintDraftRequest,
     StoryBlueprintDraftResponse,
     StoryBlueprintPublishRequest,
@@ -68,4 +70,22 @@ def publish_story_blueprint(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Story Blueprint publication failed: {exc}",
+        ) from exc
+
+
+@router.post("/align", response_model=StoryAlignmentResponse)
+def align_story_blueprint(
+    request: StoryAlignmentRequest,
+) -> StoryAlignmentResponse:
+    try:
+        return story_architect_service.align_blueprint(request)
+    except StoryArchitectUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Blueprint Alignment review failed: {exc}",
         ) from exc
