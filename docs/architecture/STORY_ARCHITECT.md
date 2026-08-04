@@ -3463,3 +3463,94 @@ Write My Story", since the button no longer opens the Storyboard.
   "AI Writes First Draft"/"Review Full Story" button
   (`handleOpenReviewStudio()`) and manually-built blueprints (no AI
   proposal accepted) never touch it, so both remain unaffected.
+
+## v4.18.1 -- Empty Blueprint Guard (bugfix)
+
+### Request
+
+The user reported, with a screenshot, that Story Review Studio opened
+completely empty right after accepting an AI blueprint: "0 scenes",
+"0 words", "~0 min read", "Not enough prose yet", and a red warning
+that there was no manuscript text to refine. They diagnosed it as a
+state-handoff bug -- the manuscript/scene drafts not being carried into
+Review Studio alongside the book metadata -- and asked for a fix
+ensuring the full generated story reaches Review Studio with no loss
+of content.
+
+### Root cause (confirmed against the real code, not the user's
+### hypothesis)
+
+This app already uses a single canonical scene representation
+(`StoryArchitectSceneDraft[]`, each with its own `draft: string`
+field) shared end-to-end between the Storyboard, Story Review Studio,
+and the publish path -- there is no second, disconnected
+"whole-manuscript string" anywhere to fall out of sync, so the
+handoff architecture the user described does not apply to this
+codebase.
+
+The real bug: `generate_blueprint()`'s tool schema declares
+`"scenes": {"minItems": 3, "maxItems": 10, ...}`, but Anthropic's
+tool-use JSON Schema validation does not strictly enforce array-length
+keywords like `minItems` -- only `type` and `required` are reliably
+enforced. Nothing in the backend re-checked that the model actually
+honored `minItems: 3`, and nothing in the frontend's Blueprint
+Proposal review card (`blueprintProposal.scenes.map(...)`) blocked
+acceptance of a blueprint with fewer scenes, down to zero. A
+generation that returned `scenes: []` was accepted as a normal
+success all the way through, and (as of v4.18.0's flow-reorder)
+landed the author directly in Story Review Studio with `scenes = []`
+-- `buildManuscript([])` returns zero chapters, `scenesNeedingFirstDraft([])`
+returns nothing so the auto-draft banner never renders either, and
+the reading-level/word-count/audience readouts all had nothing to
+compute from. Every visual detail in the screenshot (0 scenes, 0
+words, no draft banner, no error, populated Hero/Concept/Goal badges)
+is consistent with `scenes.length === 0`, not a lost-manuscript
+handoff.
+
+### Fix
+
+- **Backend** (`story_architect_service.py::generate_blueprint()`) --
+  added a check right after the scenes list is built: `if
+  len(scenes) < 3: raise RuntimeError(...)`, enforcing the tool
+  schema's own declared minimum instead of just hoping the model
+  honors it. This mirrors the two existing validation checks just
+  above it (invalid Hero id / invalid Concept id) and surfaces through
+  the same `/api/story-architect/blueprint` router's generic
+  `except Exception` handler as a 502 with an honest message -- no new
+  error-handling path was needed.
+- **Frontend** (`StoryArchitectWorkspace.tsx`), defense in depth --
+  the Blueprint Proposal review card now shows a `StatusMessage`
+  warning and disables "Looks Good -- Write My Story" when
+  `blueprintProposal.scenes.length === 0`; `handleAcceptBlueprintProposal()`
+  itself also refuses to commit and navigate for a scene-less draft,
+  regardless of how it's invoked. With the backend fix in place this
+  should be unreachable via the normal AI path, but it means the one
+  function that jumps straight into Story Review Studio (v4.18.0)
+  never does so for an empty blueprint, full stop.
+
+### Declined, with reasons
+
+- **Rearchitecting scene/manuscript state into the user's proposed
+  `StorySceneDraft`/manuscript-join model** -- this app already has
+  exactly that architecture (`StoryArchitectSceneDraft[]` with a
+  `draft` field, joined into a manuscript by `buildManuscript()`); it
+  was not the source of the bug, so there was nothing to rebuild.
+- **A generic "block navigation if no scene has draft text" guard on
+  entering Review Studio** -- the user's own acceptance criteria
+  effectively asked for this, but it would directly break v4.18.0's
+  intended behavior: scenes legitimately have no draft text yet the
+  moment Review Studio mounts and starts auto-writing them. The guard
+  implemented instead targets the actual defect (`scenes.length ===
+  0`, i.e. no scenes at all), not the normal empty-then-being-written
+  transient state.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean.
+- `npx tsc -b --force` -- clean.
+- `python3 -c "import ast; ast.parse(...)"` on
+  `story_architect_service.py` -- clean.
+- Confirmed the new `RuntimeError` is caught by the same generic
+  `except Exception` clause in `routers/story_architect.py` that
+  already surfaces the Hero/Concept validation errors, so no router
+  changes were needed.

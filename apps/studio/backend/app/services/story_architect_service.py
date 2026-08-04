@@ -619,6 +619,25 @@ class StoryArchitectService:
                 )
             )
 
+        # v4.18.1 -- "Empty Blueprint Guard". The tool schema above
+        # declares `"scenes": {"minItems": 3, ...}`, but Anthropic's
+        # tool-use JSON Schema validation does not strictly enforce
+        # array-length keywords like `minItems` -- only `type` and
+        # `required` are reliably enforced. That gap let a blueprint
+        # with zero (or too few) scenes come back as if it were a
+        # normal success: the Storyboard/Story Review Studio would
+        # then render with no scenes and no clear way forward. Fail
+        # loudly here instead, exactly like the existing Hero/Concept
+        # validation just above, so the author sees an honest
+        # generation error and can regenerate -- never a broken, empty
+        # screen.
+        if len(scenes) < 3:
+            raise RuntimeError(
+                "Story Blueprint generation failed: the model proposed "
+                f"too few scenes ({len(scenes)}, need at least 3). Try "
+                "Regenerate, or rephrase your Story Vision."
+            )
+
         age_min = int(draft.get("target_age_min", 6))
         age_max = int(draft.get("target_age_max", max(age_min, 9)))
 

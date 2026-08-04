@@ -12,7 +12,7 @@ import type {
   StoryBlueprintPublishResult,
 } from "../../../../api/storyArchitect";
 
-import { Badge, Button, Card, FormField, TextArea, TextInput } from "../../../../components/ui";
+import { Badge, Button, Card, FormField, StatusMessage, TextArea, TextInput } from "../../../../components/ui";
 
 import {
   addScene,
@@ -603,6 +603,20 @@ export default function StoryArchitectWorkspace({
     const draft = blueprintProposal;
     if (!draft) return;
 
+    // v4.18.1 -- "Empty Blueprint Guard", second layer. The button that
+    // calls this is already disabled when `draft.scenes.length === 0`
+    // (and the backend now refuses to hand back a sub-3-scene blueprint
+    // as a "success" in the first place), but this function is the one
+    // place that actually commits a blueprint into live state and jumps
+    // straight into Story Review Studio (v4.18.0) -- it must never do
+    // that for a scene-less draft, regardless of how it got called.
+    if (draft.scenes.length === 0) {
+      setGenerateError(
+        "This blueprint has no scenes to write. Try Regenerate, or go back and rephrase your Story Vision.",
+      );
+      return;
+    }
+
     setTitle(draft.title);
     setSummary(draft.summary);
     setLearningGoal(draft.learning_goal);
@@ -811,6 +825,22 @@ export default function StoryArchitectWorkspace({
             ))}
           </ol>
 
+          {/* v4.18.1 -- "Empty Blueprint Guard". The backend now rejects a
+           * blueprint with fewer than 3 scenes outright (see
+           * generate_blueprint()'s own new validation), so this should be
+           * unreachable via the normal AI path -- kept as a second,
+           * honest layer of defense rather than trusting that invariant
+           * silently. Without this, an empty blueprint could be accepted
+           * and land directly in an empty-looking Story Review Studio
+           * with 0 scenes and no way back, which is exactly the bug this
+           * guard exists to prevent. */}
+          {blueprintProposal.scenes.length === 0 && (
+            <StatusMessage tone="danger">
+              This blueprint came back with no scenes -- there's nothing to write yet. Try
+              Regenerate, or go back and rephrase your Story Vision.
+            </StatusMessage>
+          )}
+
           {generateError && (
             <div className="story-architect-error">{generateError}</div>
           )}
@@ -822,7 +852,10 @@ export default function StoryArchitectWorkspace({
             <Button variant="secondary" onClick={handleGenerate} disabled={generating}>
               {generating ? "Regenerating…" : "🔄 Regenerate"}
             </Button>
-            <Button onClick={handleAcceptBlueprintProposal}>
+            <Button
+              onClick={handleAcceptBlueprintProposal}
+              disabled={blueprintProposal.scenes.length === 0}
+            >
               Looks Good -- Write My Story
             </Button>
           </div>
