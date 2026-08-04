@@ -218,3 +218,51 @@
   display: flex;
   gap: var(--numeria-space-2, 8px);
 }
+
+/* v4.16.1 -- "Review Before Building". The AI Story Blueprint proposal
+   card shown between "Ground & Propose Blueprint" and the Storyboard
+   -- the pause the author asked for before anything is committed. */
+.story-architect-proposal-title {
+  margin: var(--numeria-space-3) 0 var(--numeria-space-2);
+}
+
+.story-architect-proposal-summary {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-secondary);
+}
+
+.story-architect-proposal-goal {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: 13px;
+}
+
+.story-architect-proposal-scenes {
+  margin: var(--numeria-space-3) 0;
+  padding-left: 1.25em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-architect-proposal-scenes li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-architect-proposal-scene-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.story-architect-proposal-scene-summary {
+  font-size: 13px;
+  color: var(--numeria-text-muted);
+}
+
+.story-architect-proposal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-3);
+}

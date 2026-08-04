@@ -150,6 +150,17 @@ export default function StoryArchitectWorkspace({
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState("");
 
+  // v4.16.1 -- "Review Before Building". `handleGenerate()` used to
+  // apply the AI's proposal straight into live state and jump to the
+  // Storyboard in the same tick -- an author who'd just typed a brief
+  // had no moment to actually look at what the AI proposed before
+  // being swept into the full editing workspace. The proposal now
+  // lands here first, stage stays "vision", and nothing is committed
+  // until `handleAcceptBlueprintProposal()` runs.
+  const [blueprintProposal, setBlueprintProposal] = useState<StoryBlueprintDraftResponse | null>(
+    null,
+  );
+
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [learningGoal, setLearningGoal] = useState("");
@@ -542,37 +553,13 @@ export default function StoryArchitectWorkspace({
         hero_id: heroId || null,
       });
 
-      setTitle(draft.title);
-      setSummary(draft.summary);
-      setLearningGoal(draft.learning_goal);
-      setTargetAgeMin(draft.target_age_min);
-      setTargetAgeMax(draft.target_age_max);
-      setResolvedHeroId(draft.hero_id);
-      setResolvedHeroName(draft.hero_name);
-      setPrimaryConceptId(draft.primary_concept_id);
-      setPrimaryConceptName(draft.primary_concept_name);
-      setRationale(draft.rationale);
-      setScenes(draft.scenes);
-      setActiveIndex(null);
-      setCanvasEditing(false);
-      setStage("blueprint");
-
-      // v4.13.0 -- "Blueprint Alignment". A fresh generation always
-      // starts scenes and vision perfectly aligned; any prior alignment
-      // history belonged to a now-superseded blueprint.
-      setLastAlignedVision({
-        title: draft.title,
-        summary: draft.summary,
-        learningGoal: draft.learning_goal,
-        targetAgeMin: draft.target_age_min,
-        targetAgeMax: draft.target_age_max,
-        heroId: draft.hero_id,
-        heroName: draft.hero_name,
-        conceptId: draft.primary_concept_id,
-        conceptName: draft.primary_concept_name,
-      });
-      setAlignmentHistory([]);
-      setAlignmentReviewOpen(false);
+      // v4.16.1 -- park the proposal for review instead of committing
+      // it immediately; `handleAcceptBlueprintProposal()` does the
+      // actual commit + navigation once the author has looked at it.
+      // Not cleared before the call so "Regenerate" keeps showing the
+      // previous proposal (with a disabled/loading button) rather than
+      // flashing back to the blank brief form while the new one loads.
+      setBlueprintProposal(draft);
     } catch (caughtError) {
       setGenerateError(
         caughtError instanceof Error
@@ -582,6 +569,54 @@ export default function StoryArchitectWorkspace({
     } finally {
       setGenerating(false);
     }
+  }
+
+  // v4.16.1 -- "Review Before Building". Commits a reviewed proposal
+  // into live state and only now moves to the Storyboard -- the exact
+  // body `handleGenerate()` used to run unconditionally.
+  function handleAcceptBlueprintProposal() {
+    const draft = blueprintProposal;
+    if (!draft) return;
+
+    setTitle(draft.title);
+    setSummary(draft.summary);
+    setLearningGoal(draft.learning_goal);
+    setTargetAgeMin(draft.target_age_min);
+    setTargetAgeMax(draft.target_age_max);
+    setResolvedHeroId(draft.hero_id);
+    setResolvedHeroName(draft.hero_name);
+    setPrimaryConceptId(draft.primary_concept_id);
+    setPrimaryConceptName(draft.primary_concept_name);
+    setRationale(draft.rationale);
+    setScenes(draft.scenes);
+    setActiveIndex(null);
+    setCanvasEditing(false);
+    setStage("blueprint");
+
+    // v4.13.0 -- "Blueprint Alignment". A fresh generation always
+    // starts scenes and vision perfectly aligned; any prior alignment
+    // history belonged to a now-superseded blueprint.
+    setLastAlignedVision({
+      title: draft.title,
+      summary: draft.summary,
+      learningGoal: draft.learning_goal,
+      targetAgeMin: draft.target_age_min,
+      targetAgeMax: draft.target_age_max,
+      heroId: draft.hero_id,
+      heroName: draft.hero_name,
+      conceptId: draft.primary_concept_id,
+      conceptName: draft.primary_concept_name,
+    });
+    setAlignmentHistory([]);
+    setAlignmentReviewOpen(false);
+    setBlueprintProposal(null);
+  }
+
+  // v4.16.1 -- discards the proposal and returns to the editable brief
+  // form (the brief text itself is left alone so the author can tweak
+  // it rather than retype from scratch).
+  function handleDiscardBlueprintProposal() {
+    setBlueprintProposal(null);
   }
 
   async function handleApprove() {
@@ -650,7 +685,7 @@ export default function StoryArchitectWorkspace({
         </Button>
       </div>
 
-      {stage === "vision" && (
+      {stage === "vision" && !blueprintProposal && (
         <Card title="Story Vision" description="Begin with a simple prompt -- the Story Architect grounds itself in real Canon before proposing anything.">
           <FormField label="What's this story about?">
             <TextArea
@@ -697,6 +732,64 @@ export default function StoryArchitectWorkspace({
           >
             {generating ? "Grounding in Canon…" : "Ground & Propose Blueprint"}
           </Button>
+        </Card>
+      )}
+
+      {/* v4.16.1 -- "Review Before Building". The proposal lands here
+          first -- stage is still "vision", nothing has been committed
+          to live state yet. This is the missing pause the user asked
+          for: a real moment to read what the AI made before stepping
+          into the full editing workspace. */}
+      {stage === "vision" && blueprintProposal && (
+        <Card
+          title="AI Story Blueprint"
+          description="Nothing has been created yet -- review the proposal below, then open it in the Storyboard to start editing."
+        >
+          <div className="story-architect-grounding-row">
+            <Badge tone="brand">Hero: {blueprintProposal.hero_name}</Badge>
+            <Badge tone="learning">Concept: {blueprintProposal.primary_concept_name}</Badge>
+            <Badge tone="neutral">
+              Audience: Ages {blueprintProposal.target_age_min}-{blueprintProposal.target_age_max}
+            </Badge>
+          </div>
+
+          <h3 className="story-architect-proposal-title">{blueprintProposal.title || "Untitled Story"}</h3>
+          <p className="story-architect-proposal-summary">{blueprintProposal.summary}</p>
+          {blueprintProposal.learning_goal && (
+            <p className="story-architect-proposal-goal">
+              <strong>Learning goal:</strong> {blueprintProposal.learning_goal}
+            </p>
+          )}
+          {blueprintProposal.rationale && (
+            <p className="story-architect-rationale">{blueprintProposal.rationale}</p>
+          )}
+
+          <ol className="story-architect-proposal-scenes">
+            {blueprintProposal.scenes.map((scene, index) => (
+              <li key={index}>
+                <span className="story-architect-proposal-scene-title">
+                  {index + 1}. {scene.title || `Scene ${index + 1}`}
+                </span>
+                <span className="story-architect-proposal-scene-summary">{scene.summary}</span>
+              </li>
+            ))}
+          </ol>
+
+          {generateError && (
+            <div className="story-architect-error">{generateError}</div>
+          )}
+
+          <div className="story-architect-proposal-actions">
+            <Button variant="ghost" onClick={handleDiscardBlueprintProposal} disabled={generating}>
+              ← Try a Different Idea
+            </Button>
+            <Button variant="secondary" onClick={handleGenerate} disabled={generating}>
+              {generating ? "Regenerating…" : "🔄 Regenerate"}
+            </Button>
+            <Button onClick={handleAcceptBlueprintProposal}>
+              Looks Good -- Open in Storyboard
+            </Button>
+          </div>
         </Card>
       )}
 

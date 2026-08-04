@@ -3043,3 +3043,65 @@ Guided Story Journey, it feeds it a running start.
 - className cross-reference between `StoryReviewStudio.tsx` and
   `StoryReviewStudio.css` -- no gaps; every `story-review-*` class
   referenced in the component is defined in the stylesheet.
+
+## v4.16.1 -- Review Before Building (bugfix)
+
+### Request
+
+User report, verbatim: "it still goes to next page right after I put
+somthing in the summary and AI generated the complete story - I don't
+even have a chance to review it or change and update if needed."
+
+### Root cause
+
+`handleGenerate()` (the "Ground & Propose Blueprint" handler) called
+`generateStoryBlueprint()`, then committed every field of the response
+straight into live state (`setTitle`, `setSummary`, `setScenes`, ...)
+and called `setStage("blueprint")` in the same function, before the
+next render. There was no intervening moment where the author could
+actually look at what the AI proposed -- the brief form and the fully
+populated Storyboard were, from the user's perspective, the same
+screen transition with nothing in between.
+
+This is a different, earlier gap than the one v4.16.0 (Story Review
+Studio) closed. v4.16.0 added a review stop for the *manuscript*
+(after scenes have prose); this fixes the *blueprint proposal* itself
+(title/summary/scene list), which had no review stop at all -- it was
+applied unconditionally the instant the AI responded.
+
+### Fix
+
+`handleGenerate()` no longer commits its result. The response is
+parked in a new `blueprintProposal` state while `stage` stays
+`"vision"`. A new proposal card renders in its place: hero/concept/age
+badges, title, summary, learning goal, rationale, and the full
+numbered scene list (title + synopsis) exactly as the AI proposed it
+-- still nothing written to any of the workspace's real state. Three
+actions:
+
+- **"Looks Good -- Open in Storyboard"** (`handleAcceptBlueprintProposal()`)
+  -- runs the exact commit body `handleGenerate()` used to run
+  unconditionally, then moves to `"blueprint"`. This is the only path
+  that ever touches live state now.
+- **"Regenerate"** -- calls `handleGenerate()` again with the same
+  brief; the previous proposal stays visible (disabled buttons) while
+  the new one loads, rather than flashing back to a blank form.
+- **"Try a Different Idea"** (`handleDiscardBlueprintProposal()`) --
+  discards the proposal and returns to the editable brief form. The
+  brief text itself is left untouched so the author can tweak it
+  instead of retyping.
+
+Once inside the Storyboard, nothing else changes -- every field was
+already editable there (title, summary, learning goal, age range, and
+every scene via `SceneCard`), which was true before this fix and
+remains true after it. The gap being closed here is specifically the
+*moment before* that screen, not its editability.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean.
+- `npx tsc -b --force` -- clean.
+- CSS brace-balance check on `StoryArchitectWorkspace.css` -- 34 open
+  / 34 close.
+- className cross-reference for the new `story-architect-proposal-*`
+  classes between `.tsx` and `.css` -- no gaps in either direction.
