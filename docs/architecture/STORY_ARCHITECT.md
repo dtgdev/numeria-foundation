@@ -2500,3 +2500,153 @@ request's own "avoid adding more sections").
   produced `"Vector · -> · Linear Algebra · Ages 8-10 · Adventure"`
   -- an exact match for the PRD's own worked example, confirming the
   ribbon's domain-label path is real and correct end to end.
+
+## v4.14.3 -- Living Story Mission Control: Usability Pass
+
+### Request
+
+User feedback on the shipped v4.14.2 hierarchy/density pass, delivered
+against a `frontend.pdf` screenshot of the live v4.14.2 state (not a
+new mockup): "This is noticeably cleaner and closer to the right
+balance ... A few refinements would make it feel even more polished,"
+followed by 7 named items -- (1) the hero-selection dropdown still
+said "No hero selected" even with the 4-card grid visible and a hero
+already active, a redundant/contradictory pair of selection UIs; (2)
+Featured Hero and Continue Writing both showed the same hero
+(Detective Derivative), reading as a bug; (3) "Recently Created"
+wasn't clearly labeled as heroes and didn't read as clickable; (4)
+"Browse Story Library" needed a small affordance (icon/underline) to
+read as an action rather than plain text; (5) the collapsed "Story
+Setup" drawer showed no summary of what had already been chosen; (6)
+hero cards needed a stronger selected state (accent border, glow,
+checkmark); (7) the idea placeholder should adapt to the active hero's
+name once one is chosen. Closing instruction, explicit and binding on
+scope: "The next release should be a small usability pass, not another
+redesign."
+
+### Design decisions
+
+- **Consolidate, don't add.** All 7 items are fixes to existing
+  elements (the hero picker, the Featured Hero source, two labels, one
+  toggle's text, one card's box-shadow, one placeholder string) -- no
+  new sections, no new cards, matching the user's explicit scope
+  constraint. The diff is confined to `storyMissionControl.ts` (two
+  small additions), `StoryMissionControl.tsx` (targeted edits to
+  existing JSX blocks), and `StoryMissionControl.css` (new rules
+  layered onto existing selectors).
+- **Item 1 -- ribbon *replaces* the picker, not alongside it.** The
+  root confusion wasn't the dropdown or the grid individually; it was
+  having both an empty-looking "No hero selected" `<select>` and a
+  populated hero grid on screen at once, plus a *third*,
+  always-rendered ribbon paragraph lower on the card repeating the
+  same information a third way. Fixed by collapsing all of this to one
+  rule: when `activeHeroId` is set, the hero section shows the ribbon
+  (`buildHeroSummaryRibbon()`, reused unchanged from v4.14.2) plus a
+  small "Change" link that clears `selectedHeroId` and reopens
+  `showAllHeroes`; when nothing is active, the "More Heroes"/`<select>`
+  pair is shown exactly as before. The previously-standalone
+  `heroSummaryRibbon` paragraph below the hero section is removed --
+  there is now exactly one place on the card that shows "who is
+  selected."
+- **Item 2 -- exclude, don't randomize.** The repetition traces
+  directly to v4.14.1's original design choice: `resolveFeaturedHeroOfTheDay()`
+  deliberately preferred the Continue Writing hero as an honest
+  "recent activity" signal (see the v4.14.1 section above). That
+  choice was right when Continue Writing didn't exist yet on screen,
+  but wrong now that it sits a few inches below and shows the exact
+  same hero. Rather than switching to a random/unrelated pick (which
+  would lose the deterministic, explainable "featured hero of the
+  day" property), the date-rotated candidate pool now explicitly
+  *excludes* the Continue Writing hero when one exists and there's a
+  real alternative -- so the two sections always disagree on hero when
+  there's more than one Character in the Foundation, and a
+  single-Character Foundation still gets a Featured Hero rather than
+  an empty spotlight (verified against real data below).
+- **Item 5 -- summary text, not a new field.** `buildStorySetupSummary()`
+  composes the closed-drawer label purely from the author's own
+  `selectedAudience`/`selectedStoryType`/`selectedGoals` state --
+  `null` when nothing is chosen (the plain "Story Setup" label is
+  enough on its own then), never a fabricated default.
+- **Item 6 -- CSS only, no new markup beyond one conditional span.**
+  The glow is a `box-shadow` ring in the hero's own accent color
+  (`--hero-accent`, already threaded through from v4.14.0); the
+  checkmark is a small absolutely-positioned badge rendered only when
+  `selected` is true, requiring `position: relative` on the card
+  itself (previously implicit, now explicit).
+
+### Fix
+
+- `storyMissionControl.ts`: `resolveFeaturedHeroOfTheDay()` rewritten
+  to compute `continueHeroId` from `resumeBook` and exclude it from
+  the date-rotated candidate pool (falling back to the full pool when
+  there's only one Character total); new `buildStorySetupSummary(audience,
+  storyType, goals)` helper appended, composing a `" · "`-joined
+  summary string or `null`.
+- `StoryMissionControl.tsx`: imported `buildStorySetupSummary`; added
+  a conditional checkmark badge (`story-mission-control-hero-card-check`)
+  to `HeroGridCard` when `selected`; made the idea `TextArea`'s
+  `placeholder` adapt to `` `Describe ${activeHeroEntity.name}'s next
+  adventure...` `` once a hero is active, falling back to the original
+  generic copy otherwise; replaced the unconditional "More
+  Heroes"/`<select>` block with a conditional: ribbon + "Change" link
+  when `activeHeroId` is set, the original picker otherwise; removed
+  the now-redundant standalone ribbon paragraph; computed `setupSummary`
+  via `buildStorySetupSummary()` and appended it to the Story Setup
+  toggle's closed-state label; renamed "Recently Created" to "Recently
+  Created Heroes" and added a `title="Write a story with {name}"`
+  attribute to each tile; added a book emoji prefix to "Browse Story
+  Library".
+- `StoryMissionControl.css`: `.story-mission-control-hero-card` gained
+  `position: relative`; `.story-mission-control-hero-card-selected`
+  gained a `box-shadow` glow in the hero's accent color; new
+  `.story-mission-control-hero-card-check` badge styles; new
+  `.story-mission-control-hero-selected-row` / `-hero-change` styles
+  for the ribbon+Change pairing; `.story-mission-control-browse-link`
+  gained `display: inline-flex` (icon spacing) and `text-decoration:
+  underline` on hover; `.story-mission-control-recent-tile` gained
+  padding, border-radius, and a `background` hover tint (previously
+  only the avatar's border color changed on hover).
+
+### Declined, with reasons
+
+- **A full redesign of the hero-selection UX** (e.g. a modal picker,
+  search box, or grid-only selection with no `<select>` fallback at
+  all) -- out of scope per the user's own explicit instruction ("a
+  small usability pass, not another redesign"); the existing
+  `<select>` fallback for heroes beyond the initial 4 is left
+  structurally unchanged, only its *coexistence* with the ribbon was
+  fixed.
+- **Randomizing or session-seeding the Featured Hero pick** -- would
+  lose the honest, explainable "today's featured hero, deterministic
+  by calendar date" property established in v4.14.1 for no benefit;
+  excluding the Continue Writing hero from the existing date-rotated
+  pool fully resolves the reported repetition without discarding that
+  property.
+- **A dedicated "hero of the day" badge or timestamp UI** -- not
+  requested, and would require either a fabricated "featured until"
+  time or new backend state; the fix is definitional (which hero gets
+  picked), not presentational.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean, zero errors.
+- CSS brace-balance check (87 open / 87 close).
+- className cross-reference between the `.tsx` and `.css` -- the only
+  4 apparent gaps are template-literal prefixes
+  (`story-mission-control-atmosphere-${family}`,
+  `story-mission-control-hero-card-${size}`) and base `Card`
+  classNames with no own rule (`story-mission-control-continue`,
+  `story-mission-control-spotlight`), the same pattern already present
+  in v4.14.0/v4.14.1/v4.14.2; no orphaned dead CSS classes found.
+- Real-data check: a Python reimplementation of the exact
+  `resolveFeaturedHeroOfTheDay()` exclusion + date-rotation logic
+  against all 19 real `knowledge/characters/*/entity.yaml` files, with
+  a simulated Continue Writing hero (`NUM-CHR-000001`), produced a
+  Featured Hero pick (`NUM-CHR-000006`, Lady Limit) that is
+  confirmed different from the Continue Writing hero -- the exact
+  repetition reported in item 2 no longer reproduces. The same script's
+  reimplementation of `buildStorySetupSummary()` produced
+  `"Ages 8-10 · Adventure · Curiosity, Courage"` for a fully-chosen
+  Story Setup and `None` (rendered as no summary suffix) for an
+  unchosen one, matching the PRD's own worked example and the
+  no-fabricated-default requirement.

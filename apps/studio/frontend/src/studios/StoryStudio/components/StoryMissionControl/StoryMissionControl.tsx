@@ -17,6 +17,7 @@ import {
   STORY_TYPE_OPTIONS,
   buildEnrichedPrompt,
   buildHeroSummaryRibbon,
+  buildStorySetupSummary,
   familyDisplayLabel,
   parseStoryIdea,
   resolveContinueWritingCard,
@@ -98,6 +99,11 @@ function HeroGridCard({
           <span className="story-mission-control-hero-card-tagline">{tagline}</span>
         )}
       </span>
+      {selected && (
+        <span className="story-mission-control-hero-card-check" aria-hidden="true">
+          ✓
+        </span>
+      )}
     </button>
   );
 }
@@ -247,6 +253,14 @@ export default function StoryMissionControl({
     [activeHeroEntity, selectedAudience, selectedStoryType],
   );
 
+  // v4.14.3 -- Task 5: the collapsed "Story Setup" drawer should say
+  // what's already been chosen instead of just "Story Setup", so
+  // closing it doesn't hide the author's own selections from them.
+  const setupSummary = useMemo(
+    () => buildStorySetupSummary(selectedAudience, selectedStoryType, selectedGoals),
+    [selectedAudience, selectedStoryType, selectedGoals],
+  );
+
   const recentlyCreatedHeroes = useMemo(() => resolveRecentlyCreatedHeroes(entities), [entities]);
 
   const refinements: StoryRefinements = {
@@ -387,7 +401,9 @@ export default function StoryMissionControl({
             <TextArea
               value={idea}
               placeholder={
-                'e.g. "I want to write an adventure about Vector." or "Teach fractions through baking."'
+                activeHeroEntity
+                  ? `Describe ${activeHeroEntity.name}'s next adventure...`
+                  : 'e.g. "I want to write an adventure about Vector." or "Teach fractions through baking."'
               }
               onChange={(event) => setIdea(event.target.value)}
               rows={3}
@@ -436,29 +452,52 @@ export default function StoryMissionControl({
               })}
             </div>
 
-            {!showAllHeroes && allHeroes.length > featuredHeroes.length && (
-              <button
-                type="button"
-                className="story-mission-control-hero-more"
-                onClick={() => setShowAllHeroes(true)}
-              >
-                More Heroes
-              </button>
-            )}
+            {/* v4.14.3 -- Task 1: once a hero is active, the ribbon
+                itself *is* the selection UI at this spot -- showing
+                both a "No hero selected" dropdown and a hero grid at
+                once was the confusing part, not the grid or the
+                dropdown individually. */}
+            {activeHeroId && heroSummaryRibbon ? (
+              <div className="story-mission-control-hero-selected-row">
+                <p className="story-mission-control-ribbon">{heroSummaryRibbon}</p>
+                <button
+                  type="button"
+                  className="story-mission-control-hero-change"
+                  onClick={() => {
+                    setSelectedHeroId(null);
+                    setShowAllHeroes(true);
+                  }}
+                >
+                  Change
+                </button>
+              </div>
+            ) : (
+              <>
+                {!showAllHeroes && allHeroes.length > featuredHeroes.length && (
+                  <button
+                    type="button"
+                    className="story-mission-control-hero-more"
+                    onClick={() => setShowAllHeroes(true)}
+                  >
+                    More Heroes
+                  </button>
+                )}
 
-            {showAllHeroes && (
-              <select
-                className="story-mission-control-hero-select"
-                value={selectedHeroId ?? ""}
-                onChange={(event) => setSelectedHeroId(event.target.value || null)}
-              >
-                <option value="">No hero selected</option>
-                {allHeroes.map((hero) => (
-                  <option key={hero.id} value={hero.id}>
-                    {hero.name}
-                  </option>
-                ))}
-              </select>
+                {showAllHeroes && (
+                  <select
+                    className="story-mission-control-hero-select"
+                    value={selectedHeroId ?? ""}
+                    onChange={(event) => setSelectedHeroId(event.target.value || null)}
+                  >
+                    <option value="">No hero selected</option>
+                    {allHeroes.map((hero) => (
+                      <option key={hero.id} value={hero.id}>
+                        {hero.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </>
             )}
 
             {activeHeroName && !selectedHeroId && parsed.heroId && (
@@ -468,10 +507,6 @@ export default function StoryMissionControl({
             )}
           </div>
 
-          {heroSummaryRibbon && (
-            <p className="story-mission-control-ribbon">{heroSummaryRibbon}</p>
-          )}
-
           <div className="story-mission-control-setup">
             <button
               type="button"
@@ -479,7 +514,8 @@ export default function StoryMissionControl({
               onClick={() => setSetupOpen((open) => !open)}
               aria-expanded={setupOpen}
             >
-              🎛 Story Setup {setupOpen ? "▾" : "▸"}
+              🎛 Story Setup
+              {!setupOpen && setupSummary ? ` · ${setupSummary}` : ""} {setupOpen ? "▾" : "▸"}
             </button>
 
             {setupOpen && (
@@ -609,7 +645,7 @@ export default function StoryMissionControl({
 
       {recentlyCreatedHeroes.length > 0 && (
         <div className="story-mission-control-recent">
-          <p className="story-mission-control-section-label">Recently Created</p>
+          <p className="story-mission-control-section-label">Recently Created Heroes</p>
           <div className="story-mission-control-recent-strip">
             {recentlyCreatedHeroes.map((hero) => {
               const entity = entitiesById.get(hero.id);
@@ -620,6 +656,7 @@ export default function StoryMissionControl({
                   key={hero.id}
                   type="button"
                   className="story-mission-control-recent-tile"
+                  title={`Write a story with ${hero.name}`}
                   onClick={() => onIntent({ type: "new-with-ai", heroId: hero.id })}
                 >
                   <span className="story-mission-control-recent-avatar">
@@ -643,7 +680,7 @@ export default function StoryMissionControl({
           className="story-mission-control-browse-link"
           onClick={() => onIntent({ type: "browse-library" })}
         >
-          Browse Story Library
+          📖 Browse Story Library
         </button>
       </div>
 

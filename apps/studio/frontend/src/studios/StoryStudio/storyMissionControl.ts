@@ -250,26 +250,30 @@ export interface FeaturedHeroOfTheDay {
   name: string;
 }
 
-/** Task 2 -- "Featured Hero of the Day". Prefers the real hero
- * behind whatever Book the author is already mid-way through
- * (honest "recent activity," same `resumeBook` Mission Control
- * already resolves for Continue Writing) -- otherwise a real
- * Character, deterministically chosen by real calendar date (not
- * random, not "trending" -- this Canon carries no popularity
- * signal), so the spotlight actually rotates day to day instead of
- * always landing on the same hero. */
+/** Task 2 -- "Featured Hero of the Day". A real Character,
+ * deterministically chosen by real calendar date (not random, not
+ * "trending" -- this Canon carries no popularity signal), so the
+ * spotlight actually rotates day to day instead of always landing on
+ * the same hero.
+ *
+ * v4.14.3 -- earlier versions preferred the hero behind whatever Book
+ * the author was already resuming, as an honest "recent activity"
+ * signal. Real usage showed that backfires visually: when a
+ * `resumeBook` exists, Continue Writing already shows that exact
+ * hero a few inches below, so featuring them a second time reads as
+ * a bug ("why does this screen only know one hero?") rather than
+ * personalization. The date-rotated pick now explicitly excludes
+ * that hero when one exists, so Featured Hero and Continue Writing
+ * always show two different heroes when both are present. */
 export function resolveFeaturedHeroOfTheDay(
   entities: CanonEntity[],
   resumeBook: CanonEntity | null,
   entitiesById: Map<string, CanonEntity>,
   now: Date = new Date(),
 ): FeaturedHeroOfTheDay | null {
-  if (resumeBook) {
-    const resumeHeroes = getBookCharacters(resumeBook, entitiesById);
-    if (resumeHeroes[0]) {
-      return { id: resumeHeroes[0].id, name: resumeHeroes[0].name };
-    }
-  }
+  const continueHeroId = resumeBook
+    ? getBookCharacters(resumeBook, entitiesById)[0]?.id ?? null
+    : null;
 
   const allHeroes = entities
     .filter((entity) => entity.type === "Character")
@@ -280,8 +284,16 @@ export function resolveFeaturedHeroOfTheDay(
     return null;
   }
 
+  // Only exclude the Continue Writing hero when there's a real
+  // alternative -- a Foundation with exactly one Character should
+  // still feature them rather than show an empty spotlight.
+  const candidates =
+    continueHeroId && allHeroes.length > 1
+      ? allHeroes.filter((hero) => hero.id !== continueHeroId)
+      : allHeroes;
+
   const dayIndex = Math.floor(now.getTime() / 86400000);
-  return allHeroes[dayIndex % allHeroes.length];
+  return candidates[dayIndex % candidates.length];
 }
 
 /** Task 6 -- "Story Goals." Real, fixed vocabulary from the PRD --
@@ -508,4 +520,32 @@ export function buildHeroSummaryRibbon(
   if (input.storyType) parts.push(input.storyType);
 
   return parts.join(" · ");
+}
+
+
+// ---------------------------------------------------------------
+// v4.14.3 -- "Living Story Mission Control" usability pass. Small,
+// targeted fixes on top of v4.14.2's hierarchy work: the hero
+// selection dropdown could disagree with the card grid, Featured
+// Hero could repeat Continue Writing's own hero (fixed above), and
+// the collapsed "Story Setup" drawer showed nothing about what had
+// already been chosen.
+// ---------------------------------------------------------------
+
+/** A short summary line for the closed "Story Setup" drawer (e.g.
+ * "Ages 8-10 · Adventure · Curiosity, Courage") -- exactly the
+ * author's own real selections, never a fabricated default, and
+ * `null` when nothing has been chosen yet (the drawer's plain
+ * "Story Setup" label is enough on its own then). */
+export function buildStorySetupSummary(
+  audience: string | null,
+  storyType: string | null,
+  goals: string[],
+): string | null {
+  const parts: string[] = [];
+  if (audience) parts.push(audience);
+  if (storyType) parts.push(storyType);
+  if (goals.length > 0) parts.push(goals.join(", "));
+
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
