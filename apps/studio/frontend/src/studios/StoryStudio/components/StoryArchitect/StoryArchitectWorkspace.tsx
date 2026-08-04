@@ -67,6 +67,12 @@ interface StoryArchitectWorkspaceProps {
 
 type Stage = "vision" | "blueprint" | "publishing";
 
+// v4.13.1 -- must match `StoryBlueprintDraftRequest.brief`'s
+// `max_length` in `app/models/story_architect.py` (backend previously
+// capped this at 2000, too small for a pasted multi-paragraph vision
+// -- raised to 8000 alongside this frontend guard/counter).
+const BRIEF_MAX_LENGTH = 8000;
+
 /** v4.8.0 -- "AI Story Architect". The Story Development Pipeline's
  * first stage: Idea -> AI Story Architect -> Book Blueprint -> Scene
  * Breakdown, all inside one workspace, before a single Scene entity
@@ -532,7 +538,15 @@ export default function StoryArchitectWorkspace({
               placeholder="Teach vectors to children. / Create Detective Derivative's origin story. / Explain fractions using baking."
               onChange={(event) => setBrief(event.target.value)}
               rows={3}
+              autoGrow
             />
+            <p
+              className={`story-architect-brief-counter ${
+                brief.length > BRIEF_MAX_LENGTH ? "story-architect-brief-counter-over" : ""
+              }`}
+            >
+              {brief.length.toLocaleString()} / {BRIEF_MAX_LENGTH.toLocaleString()}
+            </p>
           </FormField>
 
           <FormField
@@ -557,7 +571,10 @@ export default function StoryArchitectWorkspace({
             <div className="story-architect-error">{generateError}</div>
           )}
 
-          <Button onClick={handleGenerate} disabled={generating || !brief.trim()}>
+          <Button
+            onClick={handleGenerate}
+            disabled={generating || !brief.trim() || brief.length > BRIEF_MAX_LENGTH}
+          >
             {generating ? "Grounding in Canon…" : "Ground & Propose Blueprint"}
           </Button>
         </Card>

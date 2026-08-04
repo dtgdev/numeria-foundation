@@ -1860,3 +1860,78 @@ taking control away from the author."*
   Apply All click; Book Summary/Learning Goal/audience/Hero/Concept
   and scenes can be intentionally realigned via any of the three
   modes or Rebuild; `tsc -b --force` passes cleanly.
+
+## v4.13.1 -- Story Vision Brief Field Fixes
+
+### Request
+
+User-reported bug via screenshot of `/stories`, AI Story Architect
+Story Vision stage: (1) a raw backend validation error rendered
+inline -- "brief: String should have at most 2000 characters" -- and
+(2) explicit text, "still issue - the box is not dynamically
+expanding to fit the text," referring to the "What's this story
+about?" textarea not growing to fit pasted/typed content (forcing an
+internal scroll instead). The "still" implies this was previously
+flagged and remained unresolved.
+
+### Root cause
+
+Two independent causes behind the same field:
+
+1. The Story Vision brief `TextArea` never had the shared component's
+   existing `autoGrow` prop set (`apps/studio/frontend/src/components/ui/TextArea/TextArea.tsx`
+   already supports it, and it's already used elsewhere in this same
+   codebase -- the Book Summary field, since v4.11.3). It simply
+   defaulted to `false` here, so the field stayed fixed-height with
+   an internal scrollbar instead of growing.
+2. `StoryBlueprintDraftRequest.brief` (the model backing
+   `POST /api/story-architect/blueprint`) had `Field(max_length=2000)`
+   -- too small for a pasted multi-paragraph vision -- and a
+   too-long paste surfaced only as a raw Pydantic validation-error
+   string in the UI after clicking "Ground & Propose Blueprint,"
+   rather than as a client-side guard visible before submit.
+
+### Fix
+
+- Set `autoGrow` on the brief `TextArea` so it grows with its
+  content, matching the Book Summary field's existing behavior.
+- Raised `StoryBlueprintDraftRequest.brief`'s `max_length` from 2000
+  to 8000, and added a matching frontend `BRIEF_MAX_LENGTH = 8000`
+  constant (with a code comment cross-referencing the backend field
+  so future changes to one prompt updating the other).
+- Added a live character counter beneath the field
+  (`N / 8,000`, switching to a danger color past the limit) and
+  gated the "Ground & Propose Blueprint" button's `disabled` state
+  on `brief.length > BRIEF_MAX_LENGTH`, so an over-limit paste is
+  visible and blocked before submit instead of surfacing only as a
+  backend error afterward.
+
+### Files changed
+
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.css`
+- `apps/studio/backend/app/models/story_architect.py`
+
+### Declined, with reasons
+
+- **Raising the cap further than 8000, or removing it entirely.** A
+  hard ceiling still protects the AI grounding call from unbounded
+  input; 8000 characters is roughly 4x the old cap and comfortably
+  covers a pasted multi-paragraph vision without inviting unbounded
+  prompt sizes.
+- **Applying the same `autoGrow` + counter treatment to other fields
+  on this screen.** Only the brief field was reported and shown in
+  the screenshot; other Story Vision fields (Hero, Concept, audience
+  selectors) aren't free-text paragraphs and don't share this
+  failure mode.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean, zero errors
+  (stale `.tsbuildinfo` cleared first).
+- `python3 -c "import ast; ast.parse(...)"` against
+  `story_architect.py` -- confirms the edited backend file is still
+  syntactically valid (the real backend venv is unusable in this
+  sandbox, per the session's established backend-verification-limits
+  workaround); confirmed `max_length=8000` is present via regex
+  match on the `Field(...)` call.

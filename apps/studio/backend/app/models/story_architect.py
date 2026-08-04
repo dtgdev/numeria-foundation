@@ -67,7 +67,7 @@ class StoryBlueprintDraftRequest(BaseModel):
     optional Hero pick if the author already knows who the story is
     about."""
 
-    brief: str = Field(min_length=3, max_length=2000)
+    brief: str = Field(min_length=3, max_length=8000)
     hero_id: str | None = None
 
     @field_validator("brief")

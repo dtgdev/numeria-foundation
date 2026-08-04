@@ -144,6 +144,23 @@
   font-size: 13px;
 }
 
+/* v4.13.1 -- the Story Vision brief field grew an `autoGrow` textarea
+   (was fixed-height, forcing an internal scroll on long pasted
+   visions) plus a live character counter, so a too-long paste is
+   visible before submit rather than surfacing only as a backend
+   validation error after clicking Ground & Propose Blueprint. */
+.story-architect-brief-counter {
+  margin: 4px 0 0;
+  font-size: 11px;
+  text-align: right;
+  color: var(--numeria-text-muted);
+}
+
+.story-architect-brief-counter-over {
+  color: var(--numeria-danger-text, #b3261e);
+  font-weight: 600;
+}
+
 .story-architect-footer {
   display: flex;
   justify-content: space-between;
