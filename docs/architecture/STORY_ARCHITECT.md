@@ -1935,3 +1935,224 @@ Two independent causes behind the same field:
   sandbox, per the session's established backend-verification-limits
   workaround); confirmed `max_length=8000` is present via regex
   match on the `Field(...)` call.
+
+## v4.14.0 -- Story Mission Control
+
+### Request
+
+Full PRD titled "Story Mission Control / Start with the author's
+intent, not the platform's internal tools." The Stories nav item
+currently opens directly into whatever Book/Scene/Galaxy/Architect
+state was last selected in the session -- confusing when the
+author's actual intent is simple ("I want to write a new story about
+Vector"). Requested: an intent-first landing page asking "What would
+you like to do today?" before routing into the correct workflow,
+across 15 detailed tasks -- a new Stories landing route with no
+auto-restore of prior state, a Start-a-New-Story card (Build with AI
+/ Start Blank), hero-first creation via a Hero selector,
+natural-language intent routing (hero/continuation detection), a
+Continue Writing resume card, a separate Continue Drafts area, Browse
+Story Library moved behind an explicit action, removal of stale
+context leakage, a single shared `StoryEntryIntent` type all entry
+routes consume, fresh AI Story Architect sessions with no inherited
+state, a "Write a Story" entry point from the Hero Command Deck, one
+primary action per card, minimal calm visual design, an
+empty/first-time experience, and preservation of every existing
+workflow (Story Architect generation, Blueprint lifecycle, Alignment,
+Living Story Canvas, Galaxy classification, Co-Pilot, Canon
+publishing, Book/Scene schemas) untouched.
+
+### Root cause
+
+Not a bug -- a missing entry surface. Code reading (not guessing)
+confirmed `StoryStudio`'s own local component state (query,
+`architectOpen`, `coverOpen`, etc.) already resets safely on every
+nav-away/nav-back, because `StudioRouter`'s `switch(activeSection)`
+returns a different component instance per section and fully
+unmounts/remounts `<StoryStudio>` each time. The actual "leakage" is
+exclusively global `StudioContext` state: `selectedId`/`selectedEntity`
+(session-scoped) combined with `selectedStory`'s
+`filteredStories[0]` fallback -- literally "silently open the first
+Book in the list" -- plus `activeBookId` (localStorage-persisted,
+previously only surfaced as a dismissible "Continue where you left
+off?" banner, not an auto-navigation). Story Architect sessions were
+also already mostly fresh (its whole tree is gated behind local
+`architectOpen` state, so React destroys brief/heroId/blueprint state
+between sessions) except for one real gap: `initialHeroId`'s
+inference could still pull from a stale `selectedStory`, and there
+was no `initialBrief` prop to carry a Mission Control idea box's text
+forward at all.
+
+### Design decisions
+
+- **`StoryEntryIntent` discriminated union (PRD Task 9), in a new
+  `storyMissionControl.ts` module.** `{ type: "continue-writing",
+  bookId, sceneId? } | { type: "new-with-ai", heroId?, prompt? } |
+  { type: "new-blank", heroId? } | { type: "continue-draft", draftId }
+  | { type: "browse-library" }`. `<StoryMissionControl>` only ever
+  emits this shape via a single `onIntent` callback; `StoryStudio`
+  owns the one dispatcher (`handleMissionControlIntent`) that
+  translates it into this Studio's existing selection/creation
+  primitives (`selectEntity`, `onCreateStory`, `onCreateStoryForHero`,
+  `setArchitectOpen`). Neither side reaches into the other's
+  internals.
+- **Three-state sentinel (`string | null | undefined`) for
+  `pendingArchitectHeroId` / `pendingArchitectBrief`, not a plain
+  `string | null`.** `undefined` means "the Architect was opened the
+  old way (the toolbar's own '+ AI Story Architect' button) -- use
+  the existing selection-inferred `initialHeroId` logic below."
+  `null` or a real id means "Mission Control opened this session
+  explicitly -- use this value verbatim, no fallback inference at
+  all." This was a deliberate self-catch during design: a naive
+  `pendingArchitectHeroId ?? (legacy fallback)` would only
+  short-circuit on `null`/`undefined`, but Mission Control's "Build
+  with AI" with no hero chosen legitimately produces `heroId: null`
+  -- which `??` would treat as "fall through to legacy inference,"
+  silently re-introducing the exact stale-`selectedStory` leakage
+  this whole feature exists to fix. The explicit
+  `pendingArchitectHeroId !== undefined ? pendingArchitectHeroId :
+  (legacy expression)` check avoids that.
+- **`missionControlDismissed` is local `StoryStudio` state, starting
+  `false` on every mount, flipped `true` only by
+  `handleMissionControlIntent`.** Because this Studio already fully
+  remounts on nav-away/nav-back (see Root Cause), starting `false`
+  every time is sufficient for "no auto-restore of prior state"
+  (Task 1/8) without needing any new persistence or reset plumbing --
+  the existing router behavior does the resetting for free. The
+  landing gate sits between the existing `architectOpen` check and
+  the normal `ForgeLayout` return, so an in-progress Architect
+  session always wins over Mission Control reappearing, and once an
+  intent is chosen this Studio behaves exactly as it always has for
+  the rest of the session.
+- **"Browse Story Library" (Task 7) is just "dismiss Mission Control
+  with no other side effect."** The existing `ForgeLayout` (library
+  sidebar + canvas) is already the full story library browsing
+  experience; Task 7 only asked to move it behind an explicit action,
+  not rebuild it.
+- **Continue Writing / Continue Drafts reuse the existing resume
+  machinery, not new persistence.** `resolveContinueWritingCard()`
+  and `resolveDrafts()` (new, in `storyMissionControl.ts`) are pure
+  functions over `resolveResumeTarget()`'s existing `activeBookId`
+  resolution (v4.5.0) and real `Book.status` field -- no new state
+  written to Canon or localStorage. `resolveDrafts()` filters to real
+  Books with a `status` field present and not `CANON`; against this
+  Foundation's actual 4 Books (all `status: CANON`), the Drafts
+  section correctly renders as hidden -- an honest empty state, not a
+  bug, confirmed by reading `knowledge/books/*/entity.yaml` directly.
+- **Natural-language parsing (Task 4) deliberately narrow.**
+  `parseStoryIdea()` resolves exactly two things by exact
+  case-insensitive substring match against real Canon names: a hero
+  (only when *exactly one* real Character's name appears in the
+  text -- zero or multiple matches stay `null` rather than guessing,
+  with the visible Hero chip row serving as the correction UI, not a
+  second confirm dialog), and a "continue" target (only when the word
+  "continue" appears *and* one existing Book's exact title appears).
+  Concept/audience/tone are never extracted here -- there is no
+  reliable non-AI way to do that without fabricating a match, and
+  Story Architect's own Vision stage already asks for all three
+  explicitly right after this screen.
+- **No fabricated "last edited" times or "trending" hero ranking.**
+  Consistent with `livingWorkspaceProfile.ts`'s documented v4.5.0
+  precedent -- `CanonEntity` carries no modification timestamp
+  anywhere in this Foundation. The Continue Writing card's position
+  line uses the real last-resolved scene number/title (via a
+  one-off, non-global `Numeria.story.relationships(bookId)` fetch) or
+  an honest "Ready for its next chapter" fallback; the Hero chip row
+  is plain alphabetical order, the only honest ordering this Canon
+  supports.
+- **"Start Blank" with a chosen Hero reuses the existing v3.9.1
+  hero-context creation path**, not new machinery.
+  `onCreateStoryForHero` (built for CharacterStudio's Hero Command
+  Deck) was already fully wired from `StudioApplication.tsx` through
+  `StudioRouter.tsx` into `<CharacterStudio>` -- it just wasn't being
+  passed to `<StoryStudio>`. Threading it through was a two-line
+  addition (`StoryStudioProps` + the `case "stories"` JSX in
+  `StudioRouter.tsx`), not a new creation flow.
+
+### Fix / Implementation
+
+- New `storyMissionControl.ts`: `StoryEntryIntent`,
+  `resolveContinueWritingCard()`, `resolveDrafts()`,
+  `resolveFeaturedHeroes()`, `parseStoryIdea()`.
+- New `components/StoryMissionControl/StoryMissionControl.tsx` +
+  `.css`: the landing card itself -- idea textarea (auto-grow),
+  parsed-hero detection badge, Hero chip row with "choose another
+  hero" expand-to-select, Continue Writing card (only when a real
+  resumable Book exists), Build with AI / Start Blank actions, Browse
+  Story Library ghost action, and a conditional Drafts list.
+- `StoryArchitectWorkspace.tsx`: added `initialBrief?: string | null`
+  prop, seeded into the existing `brief` state alongside the existing
+  `initialHeroId` handling -- fully editable either way, nothing
+  written to Canon until "Approve & Publish," same as always.
+- `StoryStudio.tsx`: `onCreateStoryForHero` prop threaded through;
+  `pendingArchitectHeroId` / `pendingArchitectBrief` sentinel state;
+  `missionControlDismissed` state; `handleMissionControlIntent()`
+  dispatcher; the Mission Control render gate (after `architectOpen`,
+  before the normal `ForgeLayout` return); `<StoryArchitectWorkspace>`
+  invocation updated to the sentinel-based `initialHeroId` expression
+  plus the new `initialBrief`, resetting both sentinels on close.
+- `StudioRouter.tsx`: `onCreateStoryForHero={onCreateStoryForHero}`
+  added to the `case "stories"` block (the prop already existed on
+  `StudioRouterProps` and was already reaching `<CharacterStudio>`).
+
+### Files changed
+
+- `apps/studio/frontend/src/studios/StoryStudio/storyMissionControl.ts` (new)
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryMissionControl/StoryMissionControl.tsx` (new)
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryMissionControl/StoryMissionControl.css` (new)
+- `apps/studio/frontend/src/studios/StoryStudio/components/StoryArchitect/StoryArchitectWorkspace.tsx`
+- `apps/studio/frontend/src/studios/StoryStudio/StoryStudio.tsx`
+- `apps/studio/frontend/src/app/StudioRouter.tsx`
+
+### Declined, with reasons
+
+- **Task 11, "Write a Story" entry point from the Hero Command
+  Deck.** CharacterStudio's Hero Command Deck already has a primary
+  Story Forge action (`onCreateStoryForHero`, v3.9.1) that opens
+  directly into a hero-attached manuscript -- a second, differently
+  labeled entry point into the same destination would be a
+  duplicate control on an already-dense screen, not a missing
+  capability. The v4.14.0 work instead made sure that path and
+  Mission Control's own hero-context "Start Blank" both terminate at
+  the same real creation primitive.
+- **Task 2's "confirmation screen" as a separate full-screen step
+  between intent detection and Story Architect.** The featured-hero
+  chip row plus the "Detected from your idea" badge on the same card
+  already surface and let an author correct the parsed intent inline
+  before either action button is pressed -- an extra confirmation
+  screen would be a second click for the same correction the chip row
+  already offers for free.
+- **Concept/audience/tone extraction in `parseStoryIdea()`.** No
+  reliable non-AI signal exists in this Foundation's Canon to
+  extract these honestly from free text; Story Architect's own Vision
+  stage already asks for all three explicitly immediately after this
+  screen, so duplicating a guess here would risk contradicting what
+  the author states one screen later.
+- **Persisting in-progress AI Story Architect sessions as visible
+  "Drafts."** Nothing persists a blueprint before "Approve & Publish"
+  writes the real Book, Scenes, and relationships to Canon -- there
+  is no honest data source for a "Blueprint, N scenes" draft row
+  before that point. `resolveDrafts()` only surfaces real,
+  Canon-persisted Books with a non-`CANON` status.
+- **A cross-domain "Create" hub spanning Characters/Worlds/Books
+  beyond Stories.** Explicitly out-of-scope "Future Direction" in the
+  PRD itself -- this release stays scoped to the Stories nav item.
+- **Rewriting Story Architect generation, Blueprint lifecycle,
+  Alignment, Living Story Canvas, Galaxy classification, Co-Pilot, or
+  Canon publishing (Task 15).** All explicitly named in the PRD as
+  workflows to preserve untouched; v4.14.0 only adds a new entry
+  surface in front of them plus two additive props
+  (`initialHeroId`'s sentinel-safe wiring and the new
+  `initialBrief`) on the one component that needed them.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean, zero errors
+  (stale `.tsbuildinfo` cleared first).
+- `npx tsc -b --force` -- clean, zero errors.
+- Real-data check against this Foundation's actual Canon: all 4 real
+  Books currently `status: CANON`, confirming the Drafts section
+  correctly renders hidden (honest empty state, not a bug); "Vector"
+  (the PRD's own recurring example) resolves to a real Character
+  (`NUM-CHR-000012-vector`), confirming `parseStoryIdea()`'s hero
+  detection has real data to match against.

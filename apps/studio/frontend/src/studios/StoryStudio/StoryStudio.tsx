@@ -75,6 +75,8 @@ import {
   resolveStoryReadiness,
 } from "./storyLearningIdentity";
 import GalaxyLibrary from "./components/GalaxyLibrary/GalaxyLibrary";
+import StoryMissionControl from "./components/StoryMissionControl/StoryMissionControl";
+import type { StoryEntryIntent } from "./storyMissionControl";
 
 import {
   getStorybookReturnHero,
@@ -97,6 +99,12 @@ import "./StoryStudio.css";
 interface StoryStudioProps {
   onCreateStory?: (bookContext?: CanonEntity) => void;
   onOpenEntity?: (entity: NumeriaEntity) => void;
+  /** v4.14.0 -- "Story Mission Control". Same hero-context creation
+   * path CharacterStudio's own Hero Command Deck already uses
+   * (v3.9.1) -- threaded here too so Mission Control's "Start Blank"
+   * with a chosen Hero opens the manuscript editor with that Hero
+   * already attached, instead of a hero-less generic Scene. */
+  onCreateStoryForHero?: (character: NumeriaEntity) => void;
 }
 
 function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
@@ -124,6 +132,7 @@ function readText(
 export default function StoryStudio({
   onCreateStory,
   onOpenEntity,
+  onCreateStoryForHero,
 }: StoryStudioProps) {
   const {
     entities,
@@ -168,8 +177,85 @@ export default function StoryStudio({
     firstSceneId: string | null;
   } | null>(null);
 
+  // v4.14.0 -- "Story Mission Control" (Task 4/9/10). Three-state
+  // sentinels, deliberately `string | null | undefined` rather than
+  // just `string | null`: `undefined` means "the Architect was opened
+  // the old way (the toolbar's own '+ AI Story Architect' button), use
+  // the existing inferred-from-selection logic below" -- `null` or a
+  // real id means "Mission Control opened this session explicitly,
+  // use this value verbatim, no fallback inference at all". A plain
+  // `?? fallback` here would silently reintroduce the exact stale-
+  // selection leakage this whole feature exists to fix (a Mission
+  // Control "Build with AI" with no hero chosen must open hero-less,
+  // not fall back to whatever Book happened to be selected before).
+  const [pendingArchitectHeroId, setPendingArchitectHeroId] = useState<
+    string | null | undefined
+  >(undefined);
+  const [pendingArchitectBrief, setPendingArchitectBrief] = useState<
+    string | null | undefined
+  >(undefined);
+
   function handleOpenStoryArchitect() {
+    setPendingArchitectHeroId(undefined);
+    setPendingArchitectBrief(undefined);
     setArchitectOpen(true);
+  }
+
+  // v4.14.0 -- "Story Mission Control" (Task 1). No auto-restore: this
+  // starts `false` on every mount of this Studio (its own local state,
+  // which -- per StudioRouter's switch-based rendering -- fully resets
+  // every time an author navigates away from Stories and back), so the
+  // neutral "What would you like to do today?" landing is what an
+  // author sees every single time, never whatever Book/Scene happened
+  // to be selected in a previous visit.
+  const [missionControlDismissed, setMissionControlDismissed] = useState(false);
+
+  // v4.14.0 -- "Story Mission Control" (Task 4/5/6/7). The single
+  // dispatcher every Mission Control action funnels through --
+  // translates the neutral `StoryEntryIntent` into this Studio's own
+  // existing selection/creation primitives, and is the only place
+  // that ever sets `missionControlDismissed` true (so the landing page
+  // never reappears mid-session once an author has actually chosen
+  // what to do).
+  function handleMissionControlIntent(intent: StoryEntryIntent) {
+    switch (intent.type) {
+      case "continue-writing": {
+        selectEntity(intent.bookId);
+        setMissionControlDismissed(true);
+        if (intent.sceneId) {
+          handleOpenChapter(intent.sceneId);
+        }
+        break;
+      }
+      case "continue-draft": {
+        selectEntity(intent.draftId);
+        setMissionControlDismissed(true);
+        break;
+      }
+      case "new-with-ai": {
+        setPendingArchitectHeroId(intent.heroId ?? null);
+        setPendingArchitectBrief(intent.prompt ?? null);
+        setMissionControlDismissed(true);
+        setArchitectOpen(true);
+        break;
+      }
+      case "new-blank": {
+        setMissionControlDismissed(true);
+        const heroEntity = intent.heroId ? entitiesById.get(intent.heroId) : undefined;
+        if (heroEntity && onCreateStoryForHero) {
+          onCreateStoryForHero(toNumeriaEntity(heroEntity));
+        } else {
+          onCreateStory?.();
+        }
+        break;
+      }
+      case "browse-library": {
+        setMissionControlDismissed(true);
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   async function handleBlueprintPublished(
@@ -895,9 +981,40 @@ export default function StoryStudio({
     return (
       <StoryArchitectWorkspace
         entities={entities}
-        initialHeroId={isBook && selectedStory ? null : selectedStory?.id ?? null}
-        onClose={() => setArchitectOpen(false)}
+        initialHeroId={
+          pendingArchitectHeroId !== undefined
+            ? pendingArchitectHeroId
+            : isBook && selectedStory
+              ? null
+              : selectedStory?.id ?? null
+        }
+        initialBrief={pendingArchitectBrief ?? undefined}
+        onClose={() => {
+          setArchitectOpen(false);
+          setPendingArchitectHeroId(undefined);
+          setPendingArchitectBrief(undefined);
+        }}
         onPublished={handleBlueprintPublished}
+      />
+    );
+  }
+
+  // v4.14.0 -- "Story Mission Control" (Tasks 1-8). The new neutral,
+  // intent-first landing state for this Studio -- "What would you
+  // like to do today?" instead of silently reopening whatever
+  // Book/Scene happened to be selected last. Deliberately gated after
+  // the `architectOpen` check above (an in-progress Architect session
+  // always wins) and before the normal `ForgeLayout` return below (so
+  // once an author picks an intent, `missionControlDismissed` flips
+  // true and this Studio behaves exactly as it always has for the
+  // rest of the session).
+  if (!missionControlDismissed) {
+    return (
+      <StoryMissionControl
+        entities={entities}
+        entitiesById={entitiesById}
+        resumeBook={resumeTarget?.book ?? null}
+        onIntent={handleMissionControlIntent}
       />
     );
   }

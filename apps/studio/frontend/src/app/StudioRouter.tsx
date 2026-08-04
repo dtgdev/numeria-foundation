@@ -98,6 +98,7 @@ export default function StudioRouter({
         <StoryStudio
           onCreateStory={onCreateStory}
           onOpenEntity={onOpenEntity}
+          onCreateStoryForHero={onCreateStoryForHero}
         />
       );
 

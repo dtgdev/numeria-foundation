@@ -57,6 +57,13 @@ import "./StoryArchitectWorkspace.css";
 interface StoryArchitectWorkspaceProps {
   entities: CanonEntity[];
   initialHeroId?: string | null;
+  /** v4.14.0 -- "Story Mission Control". The free-text idea an author
+   * typed into the new Stories landing page's "Describe your idea"
+   * box before choosing "Build with AI" -- prefills the Vision
+   * stage's brief field so that text isn't lost, but every field
+   * (including this one) stays fully editable; nothing is written to
+   * Canon until Approve & Publish, same as always. */
+  initialBrief?: string | null;
   onClose: () => void;
   onPublished: (
     result: StoryBlueprintPublishResult,
@@ -123,11 +130,12 @@ const BRIEF_MAX_LENGTH = 8000;
 export default function StoryArchitectWorkspace({
   entities,
   initialHeroId,
+  initialBrief,
   onClose,
   onPublished,
 }: StoryArchitectWorkspaceProps) {
   const [stage, setStage] = useState<Stage>("vision");
-  const [brief, setBrief] = useState("");
+  const [brief, setBrief] = useState(initialBrief ?? "");
   const [heroId, setHeroId] = useState(initialHeroId ?? "");
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState("");

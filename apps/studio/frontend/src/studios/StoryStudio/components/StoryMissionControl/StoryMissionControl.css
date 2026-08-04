@@ -1,0 +1,186 @@
+/**
+ * v4.14.0 -- "Story Mission Control". The new neutral, intent-first
+ * Stories landing page -- generous whitespace, one dominant action
+ * per card, no Galaxy grid or Book preview until the author
+ * explicitly asks for one (Browse Story Library).
+ */
+
+.story-mission-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-5, var(--numeria-space-4));
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--numeria-space-8, var(--numeria-space-6)) 0 var(--numeria-space-8);
+}
+
+.story-mission-control-header {
+  text-align: center;
+}
+
+.story-mission-control-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-header h2 {
+  margin: 0;
+}
+
+.story-mission-control-continue-title {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.story-mission-control-continue-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-new {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.story-mission-control-continue-hint {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-text-secondary);
+  font-size: 13px;
+}
+
+.story-mission-control-hero-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-hero-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-hero-chip {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 6px var(--numeria-space-3);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--numeria-text-secondary);
+}
+
+.story-mission-control-hero-chip:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-mission-control-hero-chip-active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-canon-blue);
+}
+
+.story-mission-control-hero-chip-more {
+  color: var(--numeria-canon-blue);
+}
+
+.story-mission-control-hero-select {
+  align-self: flex-start;
+  padding: 6px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-md);
+  border: 1px solid var(--numeria-border);
+  font-size: 13px;
+  color: var(--numeria-text-primary);
+  background: var(--numeria-surface);
+}
+
+.story-mission-control-hero-detected {
+  margin: 0;
+  font-size: 12px;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-new-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.story-mission-control-browse {
+  display: flex;
+  justify-content: center;
+}
+
+.story-mission-control-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-drafts-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-drafts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface);
+}
+
+.story-mission-control-draft-title {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.story-mission-control-draft-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--numeria-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-mission-control-hero-chip,
+  .story-mission-control-draft-row {
+    transition: none;
+  }
+}
