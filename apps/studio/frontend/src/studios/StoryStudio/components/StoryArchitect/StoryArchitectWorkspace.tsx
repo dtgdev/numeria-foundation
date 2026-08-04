@@ -255,6 +255,28 @@ export default function StoryArchitectWorkspace({
   const [alignmentHistory, setAlignmentHistory] = useState<AlignmentHistoryEntry[]>([]);
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
+
+  // v4.19.0 -- Hero/Vision mismatch check. Deterministic and
+  // advisory-only: if the author selected a Hero whose name never
+  // appears in their Story Vision text, but another known Hero's name
+  // does (case-sensitive, word-boundary -- character names are
+  // capitalized, which keeps common words like "function"/"constant"
+  // in lowercase prose from false-positiving), surface a warning with
+  // a one-click switch. Never blocks generation -- naming a different
+  // character than the story's hero is unusual but legitimate.
+  const heroMismatch = useMemo(() => {
+    if (!heroId || !brief.trim()) return null;
+    const selected = heroOptions.find((hero) => hero.id === heroId);
+    if (!selected) return null;
+    const mentions = (name: string) =>
+      new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(brief);
+    if (mentions(selected.name)) return null;
+    const mentioned = heroOptions.filter(
+      (hero) => hero.id !== heroId && mentions(hero.name),
+    );
+    if (mentioned.length === 0) return null;
+    return { selected, mentioned };
+  }, [heroId, brief, heroOptions]);
   const locationOptions = useMemo(() => listLocationOptions(entities), [entities]);
   const entitiesById = useMemo(
     () => new Map(entities.map((entity) => [entity.id, entity])),
@@ -771,6 +793,21 @@ export default function StoryArchitectWorkspace({
               ))}
             </select>
           </FormField>
+
+          {heroMismatch && (
+            <StatusMessage tone="warning">
+              Your Story Vision mentions{" "}
+              <strong>{heroMismatch.mentioned.map((hero) => hero.name).join(", ")}</strong>{" "}
+              but the selected Hero is <strong>{heroMismatch.selected.name}</strong>.
+              That's allowed -- but if it's a mistake:{" "}
+              <Button
+                variant="ghost"
+                onClick={() => setHeroId(heroMismatch.mentioned[0].id)}
+              >
+                Use {heroMismatch.mentioned[0].name} instead
+              </Button>
+            </StatusMessage>
+          )}
 
           {generateError && (
             <div className="story-architect-error">{generateError}</div>

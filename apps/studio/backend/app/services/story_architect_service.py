@@ -542,51 +542,73 @@ class StoryArchitectService:
 
         client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
-        try:
-            # v4.18.3 -- 2200 max_tokens proved too small when the
-            # author's Story Vision is long (e.g. a pasted full
-            # manuscript): the model's blueprint (title + summary +
-            # learning goal + up to 10 scenes with two purposes and a
-            # summary each) got truncated mid-tool-call, and a
-            # truncated tool_use input typically comes back with the
-            # `scenes` array missing entirely -- which read as "the
-            # model proposed 0 scenes" every single time for that
-            # vision. 6000 gives the full schema comfortable room.
-            response = client.messages.create(
-                model=_model_name(),
-                max_tokens=6000,
-                system=SYSTEM_PROMPT,
-                tools=[tool],
-                tool_choice={"type": "tool", "name": tool["name"]},
-                messages=[{"role": "user", "content": user_message}],
-            )
-        except Exception as exc:
-            raise RuntimeError(
-                f"Story Blueprint generation failed: {exc}"
-            ) from exc
+        def _call_model(content: str) -> dict[str, Any]:
+            try:
+                # v4.18.3 -- 2200 max_tokens proved too small when the
+                # author's Story Vision is long (e.g. a pasted full
+                # manuscript): the model's blueprint got truncated
+                # mid-tool-call, and a truncated tool_use input
+                # typically comes back with the `scenes` array missing
+                # entirely -- which read as "the model proposed 0
+                # scenes" every single time for that vision. 6000
+                # gives the full schema comfortable room.
+                response = client.messages.create(
+                    model=_model_name(),
+                    max_tokens=6000,
+                    system=SYSTEM_PROMPT,
+                    tools=[tool],
+                    tool_choice={"type": "tool", "name": tool["name"]},
+                    messages=[{"role": "user", "content": content}],
+                )
+            except Exception as exc:
+                raise RuntimeError(f"The AI request failed: {exc}") from exc
 
-        # v4.18.3 -- a response cut off by the max_tokens limit has a
-        # truncated (often scenes-less) tool input; without this check
-        # that surfaced as the misleading "proposed too few scenes (0)"
-        # error. Name the real cause instead.
-        if getattr(response, "stop_reason", None) == "max_tokens":
-            raise RuntimeError(
-                "The blueprint response was cut off before it "
-                "finished (output limit reached). Try a shorter "
-                "Story Vision, or Regenerate."
-            )
+            # v4.18.3 -- a response cut off by the max_tokens limit
+            # has a truncated (often scenes-less) tool input; without
+            # this check that surfaced as the misleading "proposed too
+            # few scenes (0)" error. Name the real cause instead.
+            if getattr(response, "stop_reason", None) == "max_tokens":
+                raise RuntimeError(
+                    "The blueprint response was cut off before it "
+                    "finished (output limit reached). Try a shorter "
+                    "Story Vision, or Regenerate."
+                )
 
-        tool_use = next(
-            (b for b in response.content if b.type == "tool_use"), None
-        )
-
-        if tool_use is None:
-            raise RuntimeError(
-                "The model did not return a structured blueprint. "
-                "Try Regenerate."
+            tool_use = next(
+                (b for b in response.content if b.type == "tool_use"), None
             )
 
-        draft = dict(tool_use.input)
+            if tool_use is None:
+                raise RuntimeError(
+                    "The model did not return a structured blueprint. "
+                    "Try Regenerate."
+                )
+
+            return dict(tool_use.input)
+
+        draft = _call_model(user_message)
+
+        # v4.19.0 -- single automatic repair retry. If the model
+        # ignored the schema's own scene minimum (Anthropic tool-use
+        # doesn't strictly enforce `minItems` -- see v4.18.1), retry
+        # once with an explicit corrective instruction before giving
+        # up, so the author isn't left to manually resolve a pure
+        # AI-formatting failure. Exactly one retry: unbounded loops
+        # against a paid model on a malformed-output path would be
+        # worse than an honest error.
+        raw_scene_count = len(draft.get("scenes", []) or [])
+        if raw_scene_count < 3:
+            repair_message = user_message + (
+                "\n\nIMPORTANT: A previous attempt returned "
+                f"{raw_scene_count} scenes, which is invalid. You MUST "
+                "return between 3 and 10 scene objects in the `scenes` "
+                "array, each with title, narrative_purpose, "
+                "educational_purpose, narrative_beat, and summary. If "
+                "the Story Vision above is a complete story, segment "
+                "its actual events, in order, into those scenes."
+            )
+            draft = _call_model(repair_message)
+
         rationale = str(draft.pop("rationale", "")).strip()
 
         proposed_hero_id = hero_id or str(draft.get("hero_id", ""))
@@ -667,8 +689,8 @@ class StoryArchitectService:
             # message the author actually sees.
             raise RuntimeError(
                 f"The model proposed too few scenes ({len(scenes)}, need "
-                "at least 3). Try Regenerate, or rephrase your Story "
-                "Vision."
+                "at least 3), even after an automatic retry. Try "
+                "Regenerate, or rephrase your Story Vision."
             )
 
         age_min = int(draft.get("target_age_min", 6))

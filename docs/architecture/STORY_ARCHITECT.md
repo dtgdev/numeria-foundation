@@ -3640,3 +3640,75 @@ a short premise.
   `story_architect_service.py` -- clean.
 - Confirmed only the blueprint call's `max_tokens` changed; the
   v4.13.0 alignment call is untouched.
+
+## v4.19.0 -- Blueprint Generation Resilience
+
+### Request
+
+Follow-up to the v4.18.x empty-blueprint incident. The user asked for
+five things: (1) validate at least 3 scenes, (2) automatically retry
+malformed AI responses once with a repair prompt, (3) detect
+full-manuscript input and offer "Break This Story into Scenes",
+(4) detect hero mismatch (they had selected Tangent while the pasted
+story was about Vector), (5) preserve the original text so nothing is
+lost.
+
+### Design decisions
+
+- **(1) and (5) were already true.** The 3-scene minimum shipped in
+  v4.18.1; the brief text has always been left untouched on failure
+  (generation errors never clear the form).
+- **(3) is now the default behavior, not a dialog.** v4.18.3's system
+  prompt rule 10 instructs the model to segment a full/partial
+  manuscript into ordered scenes -- so "Break This Story into Scenes"
+  is simply what Ground & Propose Blueprint does with manuscript
+  input. (And the deterministic 0-scene failure the user was actually
+  hitting was v4.18.3's max_tokens truncation, not the model
+  "treating" the manuscript as unbreakable.)
+- **(2) Auto-retry: exactly once.** `generate_blueprint()` now checks
+  the raw scene count immediately after the first model call; if
+  under 3, it re-calls once with the original message plus an
+  explicit corrective instruction (state the invalid count, restate
+  the 3-10 requirement and per-scene fields, restate the
+  segment-a-full-story rule). Only then does the v4.18.1 hard gate
+  fire, with its message updated to say "even after an automatic
+  retry". Exactly one retry -- unbounded loops against a paid model on
+  a malformed-output path would be worse than an honest error. The
+  call/truncation-check/tool-use-check logic was factored into a
+  local `_call_model()` closure so the retry reuses it verbatim.
+- **(4) Hero/Vision mismatch: deterministic, advisory, one-click
+  fix.** A `useMemo` in the Vision form checks -- case-sensitive,
+  word-boundary, so capitalized character names like "Vector" match
+  but common lowercase words like "function"/"constant" in prose
+  don't false-positive -- whether the selected Hero's name appears in
+  the brief. If it doesn't, but another known Hero's name does, a
+  warning names both and offers a "Use <name> instead" button that
+  switches the dropdown. Never blocks generation: naming a different
+  character than the story's protagonist is unusual but legitimate,
+  so this stays advisory (consistent with this app's advisory-only
+  convention for anything heuristic).
+- Also fixed in passing: the API-error path's own message had the
+  same doubled "Story Blueprint generation failed:" prefix class as
+  v4.18.2 (service prefix + router prefix); the service-side prefix
+  is now "The AI request failed:".
+
+### Declined, with reasons
+
+- **A three-option manuscript-detection dialog ("Break This Story
+  into Scenes / Use as Story Vision / Shorten with AI")** -- the first
+  two options now collapse into one (segmenting IS how a manuscript
+  is used as a vision, per rule 10), and "Shorten with AI" is a new
+  generation capability with its own review/consent questions, not a
+  recovery mechanism for this bug. A modal fork before every long
+  paste would add friction to a path that now just works.
+- **More than one automatic retry** -- per the reasoning above.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` + `npx tsc -b --force` --
+  clean.
+- `python3 -c "import ast; ast.parse(...)"` on
+  `story_architect_service.py` -- clean.
+- Confirmed the retry consumes the raw pre-parse scene count (the
+  later Canon-filtering of scene characters/locations never drops
+  whole scenes, so raw and parsed counts agree).
