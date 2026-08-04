@@ -3105,3 +3105,198 @@ remains true after it. The gap being closed here is specifically the
   / 34 close.
 - className cross-reference for the new `story-architect-proposal-*`
   classes between `.tsx` and `.css` -- no gaps in either direction.
+
+## v4.17.0 -- Audience & Refinement Controls
+
+### Request
+
+User PRD, verbatim (attached a manuscript excerpt as `frontend.pdf`):
+
+> "Yes--absolutely. Age group and refinement should be first-class
+> controls on this screen. The attached manuscript is long, heavily
+> line-broken, and stylistically closer to an early-reader picture
+> book, while the workflow may also target older readers. Without a
+> visible audience control, the author cannot easily tell whether the
+> language, pacing, vocabulary, and mathematical depth match the
+> intended reader.
+>
+> The review screen should show a compact control bar above the
+> manuscript: Audience / Reading level / Tone / Math depth, plus
+> [ Refine for Audience ] and [ More Refinement Options ] buttons. The
+> Refine menu should include 12 actions (Simplify for younger readers,
+> Make suitable for middle/high school, Increase mathematical depth,
+> Make more cinematic, Add emotion, Improve pacing, Strengthen
+> dialogue, Shorten, Expand, Improve ending, Check Canon and
+> mathematical accuracy). The system should always preview changes
+> first: Current Version | Refined Version, then offer Apply / Edit
+> First / Keep Current / Undo, and explain the impact (Changed /
+> Preserved). The important rule: changing the age group must not
+> silently rewrite the story -- it must generate a reviewable
+> alternative while preserving the author's plot, characters, and
+> intent."
+
+### Design decisions
+
+**Every control-bar readout is real and deterministic, not AI-guessed
+or hardcoded to the mockup's literal example values.** This app's
+long-standing convention (every v4.x Co-Pilot, v4.16.0's AI Review
+Panel) is that anything presented as a fact about the manuscript must
+be computed from real data, never fabricated to match a mockup:
+
+- **Audience** -- the book's own real `targetAgeMin`/`targetAgeMax`
+  (already a prop; no new field).
+- **Reading level** -- the exact same Flesch-Kincaid grade the
+  Vocabulary/Age Fit metric already computes
+  (`computeAverageReadingGrade()`, pulled out of
+  `computeStoryReviewScores()` so both consumers share one number),
+  bucketed into friendlier labels (`readingLevelBand()`: Early
+  Reader/Middle Grade/Middle School/Young Adult/Advanced) rather than
+  reusing `gradeLevelLabel()`'s "Grade N" wording verbatim.
+- **Tone** -- `toneFromEmotions()`, a fixed keyword-bucket heuristic
+  over every scene's own real, author-typed `emotion` field (per
+  `StoryArcRibbon`'s own doc comment, this field has "no governed
+  vocabulary to map onto... precisely" -- a keyword bucket is the
+  honest approach, not a fabricated governed vocabulary).
+- **Math depth** -- `mathDepthForDomain()`, a fixed tier table over
+  the book's primary concept's own real Canon `mathematicalDomain`
+  field (Concepts are modeled as `Character` entities carrying
+  concept-specific fields -- confirmed against
+  `knowledge/concepts/NUM-CON-000001-detective-derivative/entity.yaml`).
+  Resolved once in `StoryArchitectWorkspace.tsx` from the existing
+  `entitiesById` map and passed down as `conceptMathematicalDomain`.
+
+**Refinement never silently rewrites.** Every one of the 12 Refine
+actions (`STORY_REFINEMENT_ACTIONS`) runs through
+`buildWholeSceneRefinementBrief()`, which explicitly instructs the AI
+to keep the same plot, characters, and intent, and to preserve a
+concrete list of named terms (see below) -- then the result always
+lands in a review-only proposal (`refinementProposal` state) that the
+author must explicitly **Apply**. Nothing is ever written to a scene's
+`draft` except through that one commit path, mirroring v4.16.1's
+"buffered proposal before commit" pattern.
+
+**Sequential, one-chapter-at-a-time refinement queue.** No
+batch/multi-scene `generateAiDraft()` call exists in this app (v4.16.0
+Declined already ruled out true simultaneous multi-chapter rewriting).
+Picking a Refine action starts a `RefinementQueueState` over every
+chapter with real written prose (`scenesWithDraft()` -- chapters that
+are still bare structural synopses are skipped, since refining a
+synopsis the author never actually wrote as prose isn't a genuine
+"revision"). The Dialog title reads "chapter X of N"; **Apply** commits
+and advances, **Keep Current** skips and advances, **Stop Refining**
+exits the queue early.
+
+**"Edit First" is a toggle, not a separate flow.** The After panel
+starts as read-only rendered text; clicking **Edit First** swaps it for
+a `<textarea>` seeded with the AI's proposed text, and **Apply** then
+commits whichever text is currently in that panel (edited or not).
+
+**Undo lives in the existing sidebar revision log, not as a fourth
+queue button.** Every accepted refinement (from the queue or the
+original highlight-to-rewrite popup) already lands in `acceptedDiffs`
+with its own real `before` text. `undoAcceptedDiff()` reverts a scene
+to that stored `before` text and removes the entry -- no new undo
+stack needed, and this also means Undo now works for v4.16.0's
+existing selection-rewrites, not just the new whole-chapter ones.
+
+**"Explain the impact" is real stats + the AI's own real rationale,
+never fabricated categorized bullets.** The PRD's mockup shows a
+literal example ("Changed: shorter sentences, clearer vocabulary...
+Preserved: Vector, silver bird, golden arrow..."). Inventing
+categorized "Changed:" claims the AI never actually made would be
+fabricated UI copy. Instead:
+
+- **Changed** is shown as real, computed deltas: word count
+  before/after and reading-level band before/after
+  (`computeRefinementImpact()`), plus the AI's own genuine `rationale`
+  field (the same mechanism v4.16.0's Editor's Note already
+  established as real, requested commentary) shown as a labeled
+  editorial note -- never invented "changed" bullet categories.
+- **Preserved** is a real, deterministic containment check:
+  `extractPreservedTerms()` pulls capitalized-word runs (a plain
+  proper-noun heuristic, not an NLP model) out of the *original*
+  chapter text, plus the hero and concept names unconditionally, then
+  `checkPreservedTerms()` verifies each term's presence in the
+  *refined* text via case-insensitive string containment after the
+  rewrite comes back. A term that didn't survive is flagged with a
+  warning icon rather than silently dropped from the list -- an honest
+  negative result, not hidden.
+
+**"Check Canon and mathematical accuracy" stays advisory-only.**
+Reuses the exact Editor's-Note pattern v4.16.0 already established
+(`buildCanonAccuracyCheckBrief()`, mirroring `buildEditorNoteBrief()`):
+one real AI finding per chapter with prose, shown in a read-only
+report Dialog with an explicit "advisory only, not a certified
+accuracy verification" description. Per v4.16.0's own Declined
+section, there is no honest deterministic way to verify a prose
+scene's mathematical *correctness* from text alone -- this was already
+decided and is simply extended to the new whole-story surface rather
+than re-litigated or quietly downgraded into a fabricated pass/fail.
+
+### Declined, with reasons
+
+- **College / corporate-training audience tiers** -- the PRD's closing
+  line mentions "ages 5-7, 8-10, middle school, high school, college,
+  or even corporate training" as future editions. Only the three tiers
+  the PRD's own Refine menu actually lists (younger/middle
+  school/high school) are implemented as one-click presets; college
+  and corporate training have no defined vocabulary, tone, or math
+  depth target anywhere in this app's data model, so building presets
+  for them now would mean inventing requirements never specified.
+  "More Refinement Options" already covers ad hoc adjustment via the
+  other 9 actions.
+- **Simultaneous multi-chapter refinement in one AI call** -- reaffirms
+  v4.16.0's existing Declined precedent. The sequential one-at-a-time
+  queue is the honest implementation given the real
+  `generateAiDraft()` contract.
+- **A governed "Changed:" bullet taxonomy** (e.g. always exactly
+  "shorter sentences / clearer vocabulary / stronger dialogue")  --
+  would require either a fabricated classifier or a hardcoded template
+  that doesn't reflect what the AI actually did to a given chapter.
+  Real word-count/reading-level deltas plus the AI's own rationale text
+  is the honest substitute.
+- **A green-checkmark "math verified" state for Canon check** -- stays
+  advisory-only per the reasoning above; a checkmark would overstate
+  what a language model reading prose can actually certify.
+- **Age-group control also rewriting the Blueprint's stored
+  `targetAgeMin`/`targetAgeMax`** -- Refine actions only ever produce
+  reviewable manuscript-prose alternatives; they never touch the
+  book's actual target-age fields. Changing the *book's* declared
+  audience (as opposed to trying an audience-shifted rewrite) remains
+  the existing age-range fields on the Blueprint stage, unchanged by
+  this release.
+
+### Implementation
+
+- `storyReview.ts` -- `scenesWithDraft()`, `computeAverageReadingGrade()`
+  (shared with `computeStoryReviewScores()`), `readingLevelBand()`,
+  `toneFromEmotions()` + `TONE_KEYWORDS`, `mathDepthForDomain()` +
+  `MATH_DEPTH_TIER`, 8 new `ReviewRewriteAction` values,
+  `STORY_REFINEMENT_ACTIONS` (12-item menu) and
+  `AUDIENCE_REFINEMENT_ACTIONS` (3-item quick-action subset),
+  `buildWholeSceneRefinementBrief()`, `buildCanonAccuracyCheckBrief()`,
+  `extractPreservedTerms()` / `checkPreservedTerms()` /
+  `computeRefinementImpact()`.
+- `StoryReviewStudio.tsx` -- control bar (4 readouts + 2 buttons + 2
+  popovers), sequential refinement queue Dialog (Before/After compare,
+  impact stats, preserved-terms checklist, AI rationale, Apply/Edit
+  First/Keep Current/Stop Refining), Canon-check advisory report
+  Dialog, per-entry Undo button in the "Revisions this session" list
+  (now also covers v4.16.0's existing selection rewrites).
+- `StoryReviewStudio.css` -- `.story-review-control-*`,
+  `.story-review-refinement-*`, `.story-review-canon-check-*`,
+  `.story-review-revision-log-item`/`-undo`.
+- `StoryArchitectWorkspace.tsx` -- resolves `conceptMathematicalDomain`
+  from the existing `entitiesById` map and passes it into
+  `StoryReviewStudio`.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean.
+- `npx tsc -b --force` -- clean.
+- CSS brace-balance check on `StoryReviewStudio.css` -- 82 open / 82
+  close.
+- className cross-reference between `StoryReviewStudio.tsx` and
+  `StoryReviewStudio.css` -- no gaps (one apparent miss,
+  `story-review-chapter-`, is the `id={...}` scroll-anchor template
+  literal, not a className).

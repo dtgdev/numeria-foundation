@@ -5,25 +5,38 @@ import { generateAiDraft, getAiStatus } from "../../../../../../api/ai";
 import type { StoryArchitectSceneDraft } from "../../../../../../api/storyArchitect";
 import { Badge, Button, Dialog, StatusMessage } from "../../../../../../components/ui";
 import {
+  AUDIENCE_REFINEMENT_ACTIONS,
   buildBookConsistencyChecklist,
+  buildCanonAccuracyCheckBrief,
   buildEditorNoteBrief,
   buildFirstDraftBrief,
   buildManuscript,
   buildSelectionRewriteBrief,
+  buildWholeSceneRefinementBrief,
+  computeAverageReadingGrade,
+  computeRefinementImpact,
   computeStoryReviewScores,
   draftVersionLabel,
+  extractPreservedTerms,
   manuscriptTotalWords,
+  mathDepthForDomain,
   nextDiffId,
+  readingLevelBand,
   REVIEW_REWRITE_ACTIONS,
   REVIEW_REWRITE_LABEL,
   scenesNeedingFirstDraft,
+  scenesWithDraft,
+  STORY_REFINEMENT_ACTIONS,
   storyScoreStars,
+  toneFromEmotions,
 } from "../../storyReview";
 import type {
   FirstDraftContext,
   ManuscriptChapter,
+  RefinementImpactStats,
   ReviewRewriteAction,
   RewriteDiffEntry,
+  WholeSceneRefinementContext,
 } from "../../storyReview";
 import { estimateReadingMinutes } from "../../storyJourney";
 
@@ -35,6 +48,12 @@ interface StoryReviewStudioProps {
   heroId: string;
   heroName: string;
   conceptName: string;
+  /** v4.17.0 -- the book's primary concept's own real Canon
+   * `mathematicalDomain` field (e.g. "Calculus"), resolved by
+   * `StoryArchitectWorkspace` from `entitiesById`. `undefined`/`null`
+   * when the concept can't be resolved -- `mathDepthForDomain()` turns
+   * that into an honest "Not available" rather than a guess. */
+  conceptMathematicalDomain?: string | null;
   learningGoal: string;
   targetAgeMin: number;
   targetAgeMax: number;
@@ -43,6 +62,32 @@ interface StoryReviewStudioProps {
   onClose: () => void;
   onUpdateSceneDraft: (sceneIndex: number, nextDraftText: string) => void;
   onApprove: () => void;
+}
+
+/** v4.17.0 -- sequential whole-story refinement queue state. One
+ * chapter at a time, reusing the single-Scene `generateAiDraft()`
+ * contract (no batch/multi-scene AI call exists in this app -- see
+ * v4.16.0's Declined section). */
+interface RefinementQueueState {
+  action: ReviewRewriteAction;
+  chapterIndices: number[];
+  position: number;
+}
+
+interface RefinementProposalState {
+  chapterIndex: number;
+  before: string;
+  after: string;
+  editedAfter: string;
+  editing: boolean;
+  impact: RefinementImpactStats;
+  rationale: string;
+}
+
+interface CanonCheckFinding {
+  chapterIndex: number;
+  chapterTitle: string;
+  finding: string;
 }
 
 interface SelectionMenuState {
@@ -83,6 +128,7 @@ export default function StoryReviewStudio({
   heroId,
   heroName,
   conceptName,
+  conceptMathematicalDomain,
   learningGoal,
   targetAgeMin,
   targetAgeMax,
@@ -128,6 +174,30 @@ export default function StoryReviewStudio({
   const [acceptedDiffs, setAcceptedDiffs] = useState<RewriteDiffEntry[]>([]);
 
   const [editorNotes, setEditorNotes] = useState<Record<number, EditorNoteState>>({});
+
+  // v4.17.0 -- Audience & Refinement Controls. Every readout below is a
+  // real, deterministic derivation (see storyReview.ts's module doc):
+  // reading level from the same Flesch-Kincaid grade the Vocabulary Fit
+  // metric already computes, tone from a fixed keyword bucket over the
+  // scenes' own real `emotion` text, math depth from the concept's own
+  // real Canon `mathematicalDomain` field. None are AI-fabricated.
+  const averageGrade = useMemo(() => computeAverageReadingGrade(chapters), [chapters]);
+  const readingLevel = useMemo(() => readingLevelBand(averageGrade), [averageGrade]);
+  const tone = useMemo(() => toneFromEmotions(scenes), [scenes]);
+  const mathDepth = useMemo(
+    () => mathDepthForDomain(conceptMathematicalDomain),
+    [conceptMathematicalDomain],
+  );
+
+  const [audienceMenuOpen, setAudienceMenuOpen] = useState(false);
+  const [refineMenuOpen, setRefineMenuOpen] = useState(false);
+  const [refinementQueue, setRefinementQueue] = useState<RefinementQueueState | null>(null);
+  const [refinementProposal, setRefinementProposal] = useState<RefinementProposalState | null>(null);
+  const [refinementBusy, setRefinementBusy] = useState(false);
+  const [refinementError, setRefinementError] = useState("");
+  const [canonCheckReport, setCanonCheckReport] = useState<CanonCheckFinding[] | null>(null);
+  const [canonCheckBusy, setCanonCheckBusy] = useState(false);
+  const [canonCheckError, setCanonCheckError] = useState("");
 
   async function handleDraftAll() {
     if (emptyDraftIndices.length === 0) return;
@@ -304,6 +374,187 @@ export default function StoryReviewStudio({
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // -------------------------------------------------------------------
+  // v4.17.0 -- whole-story refinement queue. One chapter at a time
+  // (see storyReview.ts's module doc: no batch/multi-scene AI call
+  // exists). Every rewrite must be explicitly Applied -- nothing here
+  // ever writes to a scene's `draft` on its own, matching the PRD's
+  // central rule that changing audience/refinement goal "must not
+  // silently rewrite the story."
+  // -------------------------------------------------------------------
+
+  async function runRefinementForChapter(action: ReviewRewriteAction, chapterIndex: number) {
+    setRefinementBusy(true);
+    setRefinementError("");
+
+    try {
+      const status = await getAiStatus();
+      if (!status.configured) {
+        setRefinementError(status.detail || "AI refinement isn't configured yet.");
+        return;
+      }
+
+      const chapter = chapters[chapterIndex];
+      const preserveTerms = extractPreservedTerms(chapter.text, heroName, conceptName);
+      const context: WholeSceneRefinementContext = {
+        heroName,
+        conceptName,
+        learningGoal,
+        targetAgeLabel,
+        preserveTerms,
+      };
+      const result = await generateAiDraft({
+        entity_type: "Scene",
+        brief: buildWholeSceneRefinementBrief(action, chapter, context),
+        partial: {},
+      });
+      const rewritten = typeof result.draft.summary === "string" ? result.draft.summary.trim() : "";
+
+      if (!rewritten) {
+        setRefinementError(
+          "The AI didn't return a rewrite for this chapter -- try Keep Current or try again.",
+        );
+        return;
+      }
+
+      setRefinementProposal({
+        chapterIndex,
+        before: chapter.text,
+        after: rewritten,
+        editedAfter: rewritten,
+        editing: false,
+        impact: computeRefinementImpact(chapter.text, rewritten, preserveTerms),
+        rationale: result.rationale || "",
+      });
+    } catch (caughtError) {
+      setRefinementError(
+        caughtError instanceof Error ? caughtError.message : "The refinement request failed.",
+      );
+    } finally {
+      setRefinementBusy(false);
+    }
+  }
+
+  function startRefinement(action: ReviewRewriteAction) {
+    setAudienceMenuOpen(false);
+    setRefineMenuOpen(false);
+
+    if (action === "canon_check") {
+      void runCanonCheck();
+      return;
+    }
+
+    const indices = scenesWithDraft(scenes);
+    if (indices.length === 0) {
+      setRefinementError(
+        "Write at least one chapter's prose first -- there's no manuscript text to refine yet.",
+      );
+      return;
+    }
+
+    setRefinementQueue({ action, chapterIndices: indices, position: 0 });
+    void runRefinementForChapter(action, indices[0]);
+  }
+
+  function advanceRefinementQueue() {
+    setRefinementProposal(null);
+    setRefinementQueue((current) => {
+      if (!current) return null;
+      const nextPosition = current.position + 1;
+      if (nextPosition >= current.chapterIndices.length) return null;
+      void runRefinementForChapter(current.action, current.chapterIndices[nextPosition]);
+      return { ...current, position: nextPosition };
+    });
+  }
+
+  function applyRefinementProposal() {
+    if (!refinementProposal || !refinementQueue) return;
+    const finalText = refinementProposal.editing
+      ? refinementProposal.editedAfter
+      : refinementProposal.after;
+    const scene = scenes[refinementProposal.chapterIndex];
+
+    onUpdateSceneDraft(refinementProposal.chapterIndex, finalText);
+    setAcceptedDiffs((current) => [
+      ...current,
+      {
+        id: nextDiffId(),
+        sceneIndex: refinementProposal.chapterIndex,
+        sceneTitle: scene.title || `Scene ${refinementProposal.chapterIndex + 1}`,
+        action: refinementQueue.action,
+        before: refinementProposal.before,
+        after: finalText,
+        timestamp: Date.now(),
+      },
+    ]);
+    advanceRefinementQueue();
+  }
+
+  function toggleEditRefinement() {
+    setRefinementProposal((current) => (current ? { ...current, editing: true } : current));
+  }
+
+  function cancelRefinementQueue() {
+    setRefinementQueue(null);
+    setRefinementProposal(null);
+    setRefinementError("");
+  }
+
+  async function runCanonCheck() {
+    const indices = scenesWithDraft(scenes);
+    if (indices.length === 0) {
+      setCanonCheckError(
+        "Write at least one chapter's prose first -- there's nothing to check yet.",
+      );
+      return;
+    }
+
+    setCanonCheckBusy(true);
+    setCanonCheckError("");
+    setCanonCheckReport(null);
+
+    try {
+      const status = await getAiStatus();
+      if (!status.configured) {
+        setCanonCheckError(status.detail || "AI review isn't configured yet.");
+        return;
+      }
+
+      const findings: CanonCheckFinding[] = [];
+      for (const index of indices) {
+        const chapter = chapters[index];
+        const result = await generateAiDraft({
+          entity_type: "Scene",
+          brief: buildCanonAccuracyCheckBrief(chapter, firstDraftContext),
+          partial: {},
+        });
+        findings.push({
+          chapterIndex: index,
+          chapterTitle: chapter.title,
+          finding: result.rationale || "No specific concerns noted.",
+        });
+      }
+
+      setCanonCheckReport(findings);
+    } catch (caughtError) {
+      setCanonCheckError(
+        caughtError instanceof Error ? caughtError.message : "The Canon check failed partway through.",
+      );
+    } finally {
+      setCanonCheckBusy(false);
+    }
+  }
+
+  /** Reuses each `RewriteDiffEntry`'s own stored `before` text -- no
+   * separate undo stack needed, matching this app's existing
+   * revision-log precedent. */
+  function undoAcceptedDiff(diffId: string) {
+    const diff = acceptedDiffs.find((entry) => entry.id === diffId);
+    if (!diff) return;
+    onUpdateSceneDraft(diff.sceneIndex, diff.before);
+    setAcceptedDiffs((current) => current.filter((entry) => entry.id !== diffId));
+  }
+
   return (
     <div className="story-review-overlay" role="dialog" aria-modal="true" aria-label="Story Review Studio">
       <div className="story-review-studio">
@@ -327,6 +578,82 @@ export default function StoryReviewStudio({
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
+        </div>
+
+        {/* v4.17.0 -- "Audience & Refinement Controls." Every readout is
+            real and deterministic (see storyReview.ts's module doc);
+            nothing here is AI-guessed. */}
+        <div className="story-review-control-bar">
+          <div className="story-review-control-readouts">
+            <span className="story-review-control-chip">
+              <span className="story-review-control-chip-label">Audience</span>
+              <span className="story-review-control-chip-value">
+                {targetAgeLabel || `Ages ${targetAgeMin}–${targetAgeMax}`}
+              </span>
+            </span>
+            <span className="story-review-control-chip">
+              <span className="story-review-control-chip-label">Reading level</span>
+              <span className="story-review-control-chip-value">{readingLevel}</span>
+            </span>
+            <span className="story-review-control-chip">
+              <span className="story-review-control-chip-label">Tone</span>
+              <span className="story-review-control-chip-value">{tone}</span>
+            </span>
+            <span className="story-review-control-chip">
+              <span className="story-review-control-chip-label">Math depth</span>
+              <span className="story-review-control-chip-value">{mathDepth}</span>
+            </span>
+          </div>
+
+          <div className="story-review-control-actions">
+            <div className="story-review-control-menu-wrap">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setAudienceMenuOpen((open) => !open);
+                  setRefineMenuOpen(false);
+                }}
+              >
+                Refine for Audience
+              </Button>
+              {audienceMenuOpen && (
+                <div className="story-review-control-menu" role="menu">
+                  {AUDIENCE_REFINEMENT_ACTIONS.map((action) => (
+                    <button key={action} type="button" onClick={() => startRefinement(action)}>
+                      {REVIEW_REWRITE_LABEL[action]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="story-review-control-menu-wrap">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setRefineMenuOpen((open) => !open);
+                  setAudienceMenuOpen(false);
+                }}
+              >
+                More Refinement Options
+              </Button>
+              {refineMenuOpen && (
+                <div className="story-review-control-menu" role="menu">
+                  {STORY_REFINEMENT_ACTIONS.map((action) => (
+                    <button key={action} type="button" onClick={() => startRefinement(action)}>
+                      {REVIEW_REWRITE_LABEL[action]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {refinementError && <StatusMessage tone="danger">{refinementError}</StatusMessage>}
+          {canonCheckError && <StatusMessage tone="danger">{canonCheckError}</StatusMessage>}
+          {canonCheckBusy && (
+            <StatusMessage tone="info">Checking Canon and mathematical accuracy…</StatusMessage>
+          )}
         </div>
 
         <div className="story-review-body">
@@ -465,8 +792,17 @@ export default function StoryReviewStudio({
                 <h3>Revisions this session</h3>
                 <ul className="story-review-revision-log">
                   {acceptedDiffs.map((diff) => (
-                    <li key={diff.id}>
-                      {REVIEW_REWRITE_LABEL[diff.action]} -- {diff.sceneTitle}
+                    <li key={diff.id} className="story-review-revision-log-item">
+                      <span>
+                        {REVIEW_REWRITE_LABEL[diff.action]} -- {diff.sceneTitle}
+                      </span>
+                      <button
+                        type="button"
+                        className="story-review-revision-undo"
+                        onClick={() => undoAcceptedDiff(diff.id)}
+                      >
+                        Undo
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -533,6 +869,133 @@ export default function StoryReviewStudio({
               <p className="story-review-diff-text story-review-diff-after">{pendingDiff.after}</p>
             </div>
           </div>
+        )}
+      </Dialog>
+
+      {/* v4.17.0 -- whole-story refinement queue. "The system should
+          always preview changes first... Then offer Apply / Edit First
+          / Keep Current / Undo" -- Undo lives in the sidebar revision
+          log (reuses each accepted diff's own `before` text) rather
+          than duplicating a fourth button here. */}
+      <Dialog
+        open={refinementQueue !== null}
+        title={
+          refinementQueue
+            ? `${REVIEW_REWRITE_LABEL[refinementQueue.action]} -- chapter ${refinementQueue.position + 1} of ${refinementQueue.chapterIndices.length}`
+            : ""
+        }
+        onClose={cancelRefinementQueue}
+        width="large"
+        footer={
+          <>
+            <Button variant="ghost" onClick={cancelRefinementQueue}>
+              Stop Refining
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={advanceRefinementQueue}
+              disabled={!refinementProposal || refinementBusy}
+            >
+              Keep Current
+            </Button>
+            {refinementProposal && !refinementProposal.editing && (
+              <Button variant="secondary" onClick={toggleEditRefinement}>
+                Edit First
+              </Button>
+            )}
+            <Button onClick={applyRefinementProposal} disabled={!refinementProposal || refinementBusy}>
+              Apply
+            </Button>
+          </>
+        }
+      >
+        {refinementBusy && !refinementProposal && (
+          <StatusMessage tone="info">Writing a reviewable alternative…</StatusMessage>
+        )}
+
+        {refinementProposal && (
+          <div className="story-review-refinement">
+            <div className="story-review-diff">
+              <div>
+                <p className="story-review-diff-label">Current Version</p>
+                <p className="story-review-diff-text story-review-diff-before">
+                  {refinementProposal.before}
+                </p>
+              </div>
+              <div>
+                <p className="story-review-diff-label">Refined Version</p>
+                {refinementProposal.editing ? (
+                  <textarea
+                    className="story-review-refinement-editor"
+                    value={refinementProposal.editedAfter}
+                    onChange={(event) =>
+                      setRefinementProposal((current) =>
+                        current ? { ...current, editedAfter: event.target.value } : current,
+                      )
+                    }
+                    rows={10}
+                  />
+                ) : (
+                  <p className="story-review-diff-text story-review-diff-after">
+                    {refinementProposal.after}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="story-review-refinement-impact">
+              <h4>Impact</h4>
+              <p className="story-review-refinement-impact-line">
+                {refinementProposal.impact.beforeWordCount.toLocaleString()} →{" "}
+                {refinementProposal.impact.afterWordCount.toLocaleString()} words · reading level{" "}
+                {readingLevelBand(refinementProposal.impact.beforeGrade)} →{" "}
+                {readingLevelBand(refinementProposal.impact.afterGrade)}
+              </p>
+
+              {refinementProposal.impact.preserved.length > 0 && (
+                <ul className="story-review-refinement-preserved">
+                  {refinementProposal.impact.preserved.map((check) => (
+                    <li key={check.term} className={check.preserved ? "preserved" : "dropped"}>
+                      <span aria-hidden="true">{check.preserved ? "✓" : "⚠"}</span> {check.term}
+                      {!check.preserved && " -- not found in the refined version"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {refinementProposal.rationale && (
+                <p className="story-review-refinement-rationale">
+                  <span aria-hidden="true">💡</span> {refinementProposal.rationale}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </Dialog>
+
+      {/* v4.17.0 -- "Check Canon and mathematical accuracy." Advisory
+          only (see storyReview.ts's `buildCanonAccuracyCheckBrief()`
+          doc comment) -- one real editorial finding per chapter, never
+          a fabricated pass/fail check, and it never rewrites anything. */}
+      <Dialog
+        open={canonCheckReport !== null}
+        title="Canon & Mathematical Accuracy Check"
+        description="Advisory only -- one editor's read per chapter, not a certified accuracy verification."
+        onClose={() => setCanonCheckReport(null)}
+        width="large"
+        footer={
+          <Button onClick={() => setCanonCheckReport(null)}>Close</Button>
+        }
+      >
+        {canonCheckReport && (
+          <ul className="story-review-canon-check-list">
+            {canonCheckReport.map((finding) => (
+              <li key={finding.chapterIndex}>
+                <p className="story-review-canon-check-chapter">{finding.chapterTitle}</p>
+                <p className="story-review-canon-check-finding">{finding.finding}</p>
+              </li>
+            ))}
+          </ul>
         )}
       </Dialog>
     </div>

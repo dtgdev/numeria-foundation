@@ -249,6 +249,19 @@ export default function StoryArchitectWorkspace({
     [entities],
   );
 
+  /** v4.17.0 -- "Audience & Refinement Controls." The Story Review
+   * Studio's Math Depth readout needs the book's primary concept's own
+   * real Canon `mathematicalDomain` field (Concepts are modeled as
+   * `Character` entities carrying concept-specific fields -- see
+   * `knowledge/concepts/*\/entity.yaml`). Resolved here, once, from the
+   * same `entitiesById` map the rest of this workspace already uses,
+   * rather than duplicating entity lookup inside the Review Studio. */
+  const conceptMathematicalDomain = useMemo(() => {
+    const conceptEntity = entitiesById.get(primaryConceptId);
+    const domain = conceptEntity?.data?.mathematicalDomain;
+    return typeof domain === "string" ? domain : null;
+  }, [entitiesById, primaryConceptId]);
+
   const gradeBandName = useMemo(
     () => resolveGradeBandName(targetAgeMin, targetAgeMax),
     [targetAgeMin, targetAgeMax],
@@ -1127,6 +1140,7 @@ export default function StoryArchitectWorkspace({
           heroId={resolvedHeroId}
           heroName={resolvedHeroName}
           conceptName={primaryConceptName}
+          conceptMathematicalDomain={conceptMathematicalDomain}
           learningGoal={learningGoal}
           targetAgeMin={targetAgeMin}
           targetAgeMax={targetAgeMax}

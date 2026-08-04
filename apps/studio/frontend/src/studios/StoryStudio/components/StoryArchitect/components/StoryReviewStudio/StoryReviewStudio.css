@@ -373,6 +373,189 @@
   background: #e9f8ed;
 }
 
+/* v4.17.0 -- "Audience & Refinement Controls." Compact control bar
+   above the manuscript, popovers for the two refine actions, the
+   sequential refinement queue's Before/After+Impact panel, the
+   Canon-check advisory report, and per-entry Undo in the revision log. */
+
+.story-review-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--numeria-border, #e4e4e0);
+  background: var(--numeria-surface-alt, #f1f1ec);
+}
+
+.story-review-control-readouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.story-review-control-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+}
+
+.story-review-control-chip-label {
+  color: var(--numeria-text-muted, #8a8a82);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.story-review-control-chip-value {
+  font-weight: 600;
+}
+
+.story-review-control-actions {
+  display: flex;
+  gap: 8px;
+  position: relative;
+}
+
+.story-review-control-menu-wrap {
+  position: relative;
+}
+
+.story-review-control-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 70;
+  min-width: 240px;
+  background: var(--numeria-surface, #fff);
+  border: 1px solid var(--numeria-border, #e4e4e0);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-review-control-menu button {
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.story-review-control-menu button:hover {
+  background: var(--numeria-surface-alt, #f1f1ec);
+}
+
+.story-review-revision-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.story-review-revision-undo {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--numeria-canon-blue, #3a6ff7);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.story-review-refinement {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.story-review-refinement-editor {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--numeria-border, #e4e4e0);
+  background: #e9f8ed;
+  resize: vertical;
+}
+
+.story-review-refinement-impact {
+  border-top: 1px solid var(--numeria-border, #e4e4e0);
+  padding-top: 14px;
+}
+
+.story-review-refinement-impact h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-refinement-impact-line {
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+
+.story-review-refinement-preserved {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.story-review-refinement-preserved li.preserved {
+  color: var(--numeria-text, #1c1c1c);
+}
+
+.story-review-refinement-preserved li.dropped {
+  color: var(--numeria-warning, #b3261e);
+}
+
+.story-review-refinement-rationale {
+  background: var(--numeria-learning-tint, #fff7e6);
+  border-left: 3px solid var(--numeria-warning, #d9a52a);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 0;
+}
+
+.story-review-canon-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.story-review-canon-check-chapter {
+  margin: 0 0 4px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.story-review-canon-check-finding {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--numeria-text-secondary, #444);
+}
+
 @media (max-width: 900px) {
   .story-review-body {
     grid-template-columns: 1fr;
