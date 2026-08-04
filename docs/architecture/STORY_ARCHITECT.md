@@ -2373,3 +2373,130 @@ doesn't include (full list below).
   `resolveFeaturedHeroOfTheDay()`'s date-seeded pick resolved to a
   real Character id for today's date, confirming the rotation logic
   has real data to select from.
+
+## v4.14.2 -- Living Story Mission Control: Hierarchy & Density
+
+### Request
+
+Follow-up feedback on v4.14.1: "This is a strong improvement... the
+screen now feels like a real creative front door." The next polish
+should focus on hierarchy and density -- make Start a New Story the
+dominant area; shrink the Featured Hero card ~20-25%; keep Continue
+Writing visually secondary; collapse Audience/Story Type/Story Goals
+into a compact "Story Setup" drawer after selection; show the
+selected hero in one stronger summary ribbon ("Vector · -> · Linear
+Algebra · Ages 8-10 · Adventure"); cap the hero grid at 4 cards with
+"More Heroes" behind the rest; turn Recently Created into a compact
+horizontal strip with labels below the portraits; demote Browse
+Story Library to a small secondary link; keep the cinematic accents
+without adding more sections. Target reading order: "1. What do you
+want to create? 2. Who is it about? 3. Who is it for? 4. Build with
+AI or start blank."
+
+### Design decisions
+
+Pure reprioritization of already-shipped v4.14.1 sections -- no new
+data, no new backend calls, no new top-level sections (per the
+request's own "avoid adding more sections").
+
+- **Start a New Story becomes the one `emphasis="featured"` Card on
+  the screen.** Every other Card (Featured Hero, Continue Writing)
+  uses the default `emphasis="standard"` plus `padding="small"` --
+  Card.tsx's own emphasis system already renders a featured Card with
+  a larger title, roomier padding, and a firmer border/shadow than a
+  standard one, so the hierarchy falls out of an existing, already-
+  tested design-token contrast rather than a new one-off style.
+- **Featured Hero shrunk via a real ~28% portrait reduction (72px ->
+  52px) plus the removal of the separate "Featured Hero" eyebrow
+  line**, not a fake CSS `transform: scale()` -- the card's real
+  content footprint is smaller, not just visually compressed.
+- **The hero summary ribbon reads its domain label off the *actively
+  selected* hero, not the Featured Hero of the Day** -- it's meant to
+  summarize what the author has chosen for *their* new story, which
+  can (and often will) differ from today's spotlighted hero.
+  `familyDisplayLabel()` is a small, honest label map over the
+  already-real `signatureEffectFamily()` classification (itself
+  derived from the Character's real `mathematical_domain` Canon
+  field) -- not a new data source, just a human-readable spelling of
+  one that already exists.
+- **Story Setup starts collapsed.** Audience/Story Type/Story Goals
+  are still exactly the same pill rows from v4.14.1, now behind a
+  `🎛 Story Setup` toggle closed by default -- the ribbon line already
+  surfaces the audience/story-type choice once made, so the drawer
+  doesn't need to duplicate that as a permanently-visible summary.
+- **Hero grid capped to 4 (`resolveFeaturedHeroes(entities, 4)`),
+  "More Heroes" replaces "Choose another hero."** Same underlying
+  `<select>` fallback from v4.14.1, just a lower initial card count
+  and the requested label.
+- **Recently Created restyled portrait-above/label-below** in a
+  horizontal strip (`story-mission-control-recent-strip`/`-tile`),
+  same 3 real heroes and the same honest id-order proxy from v4.14.1
+  -- only the visual arrangement changed.
+- **Browse Story Library demoted from a full-width ghost `Button` to
+  a small plain-text link** at the very bottom of the screen, below
+  Recently Created and above Drafts.
+- **Continue Writing's reordering relative to Inspiration was
+  already correct** in the shipped v4.14.1 code (Continue Writing
+  already sits above "Need Inspiration"); this pass only reduces its
+  visual weight (`padding="small"`, `variant="secondary"` on its
+  Continue button) so the contrast with the now-featured New Story
+  card reads clearly.
+
+### Fix
+
+- `storyMissionControl.ts` -- `FAMILY_DISPLAY_LABELS` +
+  `familyDisplayLabel()` (human-readable spelling of the existing
+  `SignatureEffectFamily` classification) and
+  `buildHeroSummaryRibbon()` (composes the "Hero · -> · Domain ·
+  Audience · Story Type" line, returning `null` until a hero is
+  chosen).
+- `StoryMissionControl.tsx` -- `HeroGridCard`'s `size` prop renamed
+  `spotlight` -> `compact` (52px portrait, no card chrome); New
+  Story Card given `emphasis="featured"`; Featured Hero and Continue
+  Writing Cards given `padding="small"`; hero grid limit lowered to 4
+  with "More Heroes" label; new hero summary ribbon rendered under
+  the hero grid; Audience/Story Type/Story Goals wrapped in a
+  `setupOpen`-gated `🎛 Story Setup` drawer; Recently Created markup
+  restructured to portrait-above/label-below tiles; Browse Story
+  Library changed from a `Button` to a small link-styled `<button>`.
+- `StoryMissionControl.css` -- compact hero-card styles (borderless,
+  smaller portrait); `.story-mission-control-ribbon` pill; Story
+  Setup toggle + drawer spacing; recent-strip/-tile styles replacing
+  the old recent-list/-chip styles; footer link styles replacing the
+  old centered-Button browse styles.
+
+### Declined, with reasons
+
+- **A distinct "icon row" visual language for Audience/Story
+  Type/Story Goals** (the request's "compact icon rows or a...
+  drawer" -- alternative A) -- built the drawer (alternative B)
+  instead, since inventing a new icon per pill option (18 total
+  options across the three rows) would mean either fabricating icons
+  with no real semantic backing or a large new icon-design pass out
+  of scope for a density polish.
+- **Reworking `parseStoryIdea()`'s hero-detection UI** (the
+  "Detected from your idea" badge) -- left untouched; it already
+  serves a different moment (before an explicit click) than the new
+  ribbon (after one), and the two don't currently overlap in
+  practice since the ribbon requires `activeHeroId`, which the
+  detected-badge path also sets.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean, zero errors.
+- `npx tsc -b --force` -- clean, zero errors.
+- CSS brace-balance check (82 open / 82 close) and className
+  cross-reference between the `.tsx` and `.css` -- the only 4
+  apparent gaps are template-literal prefixes
+  (`story-mission-control-atmosphere-${family}`,
+  `story-mission-control-hero-card-${size}`) and base `Card`
+  classNames with no own rule, the same pattern already present in
+  v4.14.0/v4.14.1; no orphaned dead CSS classes found.
+- Real-data check: a Python reimplementation of
+  `familyDisplayLabel(resolveHeroAtmosphereFamily(...))` and
+  `buildHeroSummaryRibbon()` against Vector's real
+  `knowledge/characters/NUM-CHR-000012-vector/entity.yaml` (real
+  `mathematical_domain: [vectors, direction, magnitude, physics]`)
+  produced `"Vector · -> · Linear Algebra · Ages 8-10 · Adventure"`
+  -- an exact match for the PRD's own worked example, confirming the
+  ribbon's domain-label path is real and correct end to end.

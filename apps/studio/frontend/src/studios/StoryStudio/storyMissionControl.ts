@@ -450,3 +450,62 @@ export function resolveHeroTagline(entity: CanonEntity): string {
     ? `${firstSentence.slice(0, 89).trimEnd()}...`
     : firstSentence;
 }
+
+
+// ---------------------------------------------------------------
+// v4.14.2 -- "Living Story Mission Control" hierarchy/density pass.
+// User feedback on v4.14.1: make Start a New Story the dominant
+// area, shrink the Featured Hero card, collapse Audience/Story
+// Type/Story Goals behind a "Story Setup" drawer, and surface a
+// single summary ribbon once choices are made -- fewer visible
+// choices, stronger focus, no new sections.
+// ---------------------------------------------------------------
+
+/** A short, honest human label for each `SignatureEffectFamily` --
+ * the same real, Canon-derived domain classification
+ * `signatureEffectFamily()` already computes, just spelled out for
+ * display in the hero summary ribbon (e.g. "linear-algebra" ->
+ * "Linear Algebra"). `default` reads as the honest generic fallback
+ * ("Mathematics") for the small number of heroes with no real
+ * `mathematical_domain` tag on file, not a fabricated specific
+ * domain. */
+const FAMILY_DISPLAY_LABELS: Record<SignatureEffectFamily, string> = {
+  calculus: "Calculus",
+  algebra: "Algebra",
+  geometry: "Geometry",
+  trigonometry: "Trigonometry",
+  "statistics-probability": "Statistics & Probability",
+  "linear-algebra": "Linear Algebra",
+  "arithmetic-fractions": "Arithmetic & Fractions",
+  default: "Mathematics",
+};
+
+export function familyDisplayLabel(family: SignatureEffectFamily): string {
+  return FAMILY_DISPLAY_LABELS[family];
+}
+
+export interface HeroSummaryRibbonInput {
+  heroName: string | null;
+  domainFamilyLabel: string | null;
+  audience: string | null;
+  storyType: string | null;
+}
+
+/** Task 5 -- a single stronger summary ribbon ("Vector · -> · Linear
+ * Algebra · Ages 8-10 · Adventure") replacing several scattered
+ * "Detected from your idea" / pill-active states with one line.
+ * Renders `null` (nothing) until at least a hero is chosen -- an
+ * empty ribbon with just an arrow and no content would be worse than
+ * no ribbon at all. */
+export function buildHeroSummaryRibbon(
+  input: HeroSummaryRibbonInput,
+): string | null {
+  if (!input.heroName) return null;
+
+  const parts = [input.heroName, "→"];
+  if (input.domainFamilyLabel) parts.push(input.domainFamilyLabel);
+  if (input.audience) parts.push(input.audience);
+  if (input.storyType) parts.push(input.storyType);
+
+  return parts.join(" · ");
+}
