@@ -1,0 +1,389 @@
+.story-review-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--numeria-canvas, #f7f7f5);
+  display: flex;
+  flex-direction: column;
+}
+
+.story-review-studio {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+.story-review-topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--numeria-border, #e4e4e0);
+  background: var(--numeria-surface, #ffffff);
+}
+
+.story-review-topbar-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+}
+
+.story-review-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-version {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.story-review-filmstrip {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.story-review-filmstrip-item {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--numeria-border, #e4e4e0);
+  background: var(--numeria-surface, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.story-review-filmstrip-item:hover {
+  border-color: var(--numeria-canon-blue, #3a6ff7);
+}
+
+.story-review-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  overflow: hidden;
+}
+
+.story-review-manuscript {
+  overflow-y: auto;
+  padding: 48px 64px 120px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.story-review-titlepage {
+  text-align: center;
+  padding-bottom: 48px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--numeria-border, #e4e4e0);
+}
+
+.story-review-titlepage h1 {
+  font-size: 34px;
+  margin: 0 0 8px;
+}
+
+.story-review-titlepage-byline {
+  color: var(--numeria-text-muted, #8a8a82);
+  font-style: italic;
+  margin: 0 0 12px;
+}
+
+.story-review-titlepage-meta {
+  font-size: 13px;
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--numeria-surface-alt, #f1f1ec);
+  margin-bottom: 32px;
+}
+
+.story-review-chapter {
+  margin-bottom: 48px;
+}
+
+.story-review-chapter-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.story-review-chapter-number {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--numeria-text-muted, #8a8a82);
+  text-transform: uppercase;
+}
+
+.story-review-chapter-header h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.story-review-paragraph {
+  font-size: 17px;
+  line-height: 1.7;
+  margin: 0 0 16px;
+}
+
+.story-review-paragraph-empty {
+  color: var(--numeria-text-muted, #8a8a82);
+  font-style: italic;
+}
+
+.story-review-editor-note {
+  background: var(--numeria-learning-tint, #fff7e6);
+  border-left: 3px solid var(--numeria-warning, #d9a52a);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.story-review-editor-note-trigger {
+  border: none;
+  background: none;
+  color: var(--numeria-canon-blue, #3a6ff7);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.story-review-sidebar {
+  overflow-y: auto;
+  border-left: 1px solid var(--numeria-border, #e4e4e0);
+  background: var(--numeria-surface, #fff);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.story-review-sidebar-card {
+  border: 1px solid var(--numeria-border, #e4e4e0);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.story-review-sidebar-card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-sidebar-note {
+  font-size: 12px;
+  color: var(--numeria-text-muted, #8a8a82);
+  margin: 0 0 10px;
+}
+
+.story-review-score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.story-review-score-stars {
+  color: #d9a52a;
+  font-size: 18px;
+}
+
+.story-review-score-number {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.story-review-facts {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.story-review-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.story-review-facts dt {
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.story-review-metrics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.story-review-metric-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.story-review-metric-bar {
+  height: 6px;
+  border-radius: 4px;
+  background: var(--numeria-surface-alt, #f1f1ec);
+  overflow: hidden;
+}
+
+.story-review-metric-bar-fill {
+  height: 100%;
+  background: var(--numeria-canon-blue, #3a6ff7);
+}
+
+.story-review-metric-detail {
+  font-size: 12px;
+  color: var(--numeria-text-muted, #8a8a82);
+  margin: 4px 0 0;
+}
+
+.story-review-consistency {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.story-review-revision-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-approve {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.story-review-approve-note {
+  font-size: 12px;
+  color: var(--numeria-text-muted, #8a8a82);
+  margin: 0 0 10px;
+}
+
+.story-review-selection-menu {
+  position: absolute;
+  transform: translate(-50%, -110%);
+  background: #1c1c1c;
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 320px;
+  z-index: 80;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.story-review-selection-menu button {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.story-review-selection-menu button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.story-review-selection-dismiss {
+  margin-left: auto;
+}
+
+.story-review-selection-error {
+  width: 100%;
+  color: #ff9f9f;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
+.story-review-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.story-review-diff-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted, #8a8a82);
+  margin: 0 0 6px;
+}
+
+.story-review-diff-text {
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.story-review-diff-before {
+  background: #fdecec;
+}
+
+.story-review-diff-after {
+  background: #e9f8ed;
+}
+
+@media (max-width: 900px) {
+  .story-review-body {
+    grid-template-columns: 1fr;
+  }
+
+  .story-review-sidebar {
+    border-left: none;
+    border-top: 1px solid var(--numeria-border, #e4e4e0);
+  }
+
+  .story-review-manuscript {
+    padding: 32px 20px 80px;
+  }
+}

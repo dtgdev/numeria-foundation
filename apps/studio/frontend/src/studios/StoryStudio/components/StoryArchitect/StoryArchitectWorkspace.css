@@ -210,3 +210,11 @@
   justify-content: flex-end;
   padding-bottom: var(--numeria-space-2);
 }
+
+/* v4.16.0 -- "AI Story Review & Refinement Studio". Two-button action
+   row (Review Full Story / Play Storyboard) in the Storyboard Card
+   header. */
+.story-architect-storyboard-actions {
+  display: flex;
+  gap: var(--numeria-space-2, 8px);
+}

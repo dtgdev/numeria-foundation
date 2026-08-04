@@ -56,9 +56,11 @@ import SceneImpactReview from "./components/SceneImpactReview/SceneImpactReview"
 import StoryArcRibbon from "./components/StoryArcRibbon/StoryArcRibbon";
 import StoryboardFilmstrip from "./components/StoryboardFilmstrip/StoryboardFilmstrip";
 import StoryPreview from "./components/StoryPreview/StoryPreview";
+import StoryReviewStudio from "./components/StoryReviewStudio/StoryReviewStudio";
 import WriteHeroCompanion from "./components/WriteHeroCompanion/WriteHeroCompanion";
 import BookSummaryCoPilot from "./components/BookSummaryCoPilot/BookSummaryCoPilot";
 import StoryDnaRibbon from "./components/StoryDnaRibbon/StoryDnaRibbon";
+import { scenesNeedingFirstDraft } from "./storyReview";
 
 import "./StoryArchitectWorkspace.css";
 
@@ -80,7 +82,7 @@ interface StoryArchitectWorkspaceProps {
   ) => void;
 }
 
-type Stage = "vision" | "blueprint" | "publishing";
+type Stage = "vision" | "blueprint" | "review-studio" | "publishing";
 
 // v4.13.1 -- must match `StoryBlueprintDraftRequest.brief`'s
 // `max_length` in `app/models/story_architect.py` (backend previously
@@ -166,6 +168,14 @@ export default function StoryArchitectWorkspace({
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [canvasEditing, setCanvasEditing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // v4.16.0 -- "AI Story Review & Refinement Studio". A session-local
+  // draft-version counter ("Draft 1", "Draft 2", ...) -- there is no
+  // backend persistence for Story Architect drafts (consistent with
+  // v4.14.0's precedent that re-opening the Architect starts fresh),
+  // so this only means something within one open workspace session.
+  // Starts at 1 the first time Review Studio is opened.
+  const [reviewDraftVersion, setReviewDraftVersion] = useState(0);
 
   // v4.11.0 -- "Architect as Primary Workspace". Each scene's real
   // current lifecycle stage (Blueprint -> Write -> Review ->
@@ -477,6 +487,45 @@ export default function StoryArchitectWorkspace({
     setScenes(addScene(scenes, scenes.length - 1));
     setActiveIndex(insertIndex);
     setCanvasEditing(true);
+  }
+
+  // v4.16.0 -- "AI Story Review & Refinement Studio". Opens the new
+  // manuscript-first review screen -- an *optional* stop between
+  // Blueprint (scene planning) and per-scene Write, reachable any
+  // time scenes exist. Never overwrites manuscript text an author
+  // already wrote; scenes still missing a `draft` are offered an
+  // "AI Writes the Rest" action inside Review Studio itself.
+  function handleOpenReviewStudio() {
+    setReviewDraftVersion((value) => Math.max(1, value));
+    setStage("review-studio");
+  }
+
+  function handleUpdateSceneDraft(sceneIndex: number, nextDraftText: string) {
+    setScenes((current) => updateScene(current, sceneIndex, { draft: nextDraftText }));
+  }
+
+  // v4.16.0 -- "Approve Story -> Lock Draft -> Begin Guided Scene
+  // Journey" (the PRD's own words). Deliberately NOT the real Canon
+  // publish gate -- `handleApprove()` below is unchanged and still the
+  // only thing that ever writes to Canon. This just moves every scene
+  // that hasn't been started yet out of Blueprint into Write (the same
+  // transition `handleAdvanceToNextScene()` already performs one scene
+  // at a time), pre-loaded with whatever draft prose now exists, and
+  // returns to the Storyboard so the existing per-scene Guided Story
+  // Journey (v4.11.0/v4.15.0) takes over from here.
+  function handleApproveReview() {
+    setSceneStageOverrides((current) => {
+      const next = { ...current };
+      scenes.forEach((scene, index) => {
+        const stage = current[index] ?? computeInitialSceneStage(scene);
+        if (stage === "blueprint" && scene.draft.trim().length > 0) {
+          next[index] = "write";
+        }
+      });
+      return next;
+    });
+    setReviewDraftVersion((value) => value + 1);
+    setStage("blueprint");
   }
 
   async function handleGenerate() {
@@ -826,9 +875,20 @@ export default function StoryArchitectWorkspace({
               title="Storyboard"
               description="A film production board, not a form -- scan the Filmstrip, tap a scene to bring it into the canvas below."
               action={
-                <Button variant="ghost" onClick={() => setPreviewOpen(true)} disabled={scenes.length === 0}>
-                  ▶ Play Storyboard
-                </Button>
+                <div className="story-architect-storyboard-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={handleOpenReviewStudio}
+                    disabled={scenes.length === 0}
+                  >
+                    {scenesNeedingFirstDraft(scenes).length === scenes.length
+                      ? "✨ AI Writes First Draft"
+                      : "📖 Review Full Story"}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setPreviewOpen(true)} disabled={scenes.length === 0}>
+                    ▶ Play Storyboard
+                  </Button>
+                </div>
               }
             >
               <StoryboardFilmstrip
@@ -965,6 +1025,24 @@ export default function StoryArchitectWorkspace({
             </Button>
           </div>
         </div>
+      )}
+
+      {stage === "review-studio" && (
+        <StoryReviewStudio
+          scenes={scenes}
+          title={title}
+          heroId={resolvedHeroId}
+          heroName={resolvedHeroName}
+          conceptName={primaryConceptName}
+          learningGoal={learningGoal}
+          targetAgeMin={targetAgeMin}
+          targetAgeMax={targetAgeMax}
+          targetAgeLabel={targetAgeLabel}
+          draftVersion={Math.max(1, reviewDraftVersion)}
+          onClose={() => setStage("blueprint")}
+          onUpdateSceneDraft={handleUpdateSceneDraft}
+          onApprove={handleApproveReview}
+        />
       )}
 
       {previewOpen && <StoryPreview scenes={scenes} onClose={() => setPreviewOpen(false)} />}

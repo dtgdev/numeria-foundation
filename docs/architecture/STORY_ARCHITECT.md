@@ -2827,3 +2827,219 @@ already exists in the Blueprint.
   and Book Progress correctly reports 1 scene approved, 31 words
   written, a 1-minute reading estimate, and 2 of 3 scenes with a
   learning purpose.
+
+## v4.16.0 -- AI Story Review & Refinement Studio
+
+### Request
+
+"I actually think this is the next major leap for Numeria." The
+author's complaint: after "Approve Blueprint & Create Story," the
+author is dropped straight into another authoring screen without ever
+seeing what the AI actually produced -- "it feels like the AI
+disappears." The requested fix reframes the flow as `Idea -> AI
+Blueprint -> AI writes First Draft -> Author reviews entire story ->
+Refine with AI -> Approve Story -> Begin Scene Writing`: a new
+"Story Review Studio" full-manuscript read-through with a Story Score,
+an AI Review Panel ("not fake -- grounded in deterministic review plus
+AI commentary"), inline AI comments, highlight-to-rewrite editing with
+a Before/After diff, an always-visible Story Consistency checklist,
+and a "Story Evolution" draft-version history -- all before the author
+enters scene-by-scene writing.
+
+### Reconciling the PRD with what this app already ships
+
+The attached `frontend.pdf` (a screenshot of the *current* Story
+Vision entry screen followed by a raw, unstyled AI-generated
+manuscript dump) captures the "before" state honestly, but the PRD's
+imagined "before" flow (`Idea -> Blueprint -> Scene cards -> Start
+writing`) undersells this app's real state: v4.11.0 and v4.15.0
+already built a full per-scene Write/Review/Approved lifecycle (the
+"Guided Story Journey") with real manuscript authoring, coaching
+notes, and an end-of-book celebration -- none of that was the actual
+gap. The real, narrower gap is exactly what the PRD's own complaint
+describes: there was no way to have the AI draft a *whole* manuscript
+in one pass and read it end-to-end, formatted, before diving into
+scene-by-scene writing. Story Review Studio fills that one gap as a
+new, optional stage inserted between Blueprint (scene planning) and
+the existing Write stage -- it does not replace or duplicate the
+Guided Story Journey, it feeds it a running start.
+
+### Design decisions
+
+- **"AI writes First Draft" reuses the existing `/api/ai/draft`
+  contract for `entity_type: "Scene"` verbatim -- no backend changes.**
+  Research read `ai_assist_service.py`'s `draft_scene` tool schema in
+  full: it returns `name`/`summary`/`book`/`participants`/`concepts`/
+  `rationale`, where `summary` (up to 2000 chars) is already the exact
+  field `writeCoPilot.ts`'s "Continue Writing"/"Make More Cinematic"/
+  etc. actions read as manuscript prose (see `WriteCoPilotMenu.tsx`,
+  shipped in v4.11.2). This confirms the backend's Scene-draft
+  machinery is already dual-purpose -- blueprint metadata *and* prose
+  generation/rewriting -- so "AI writes First Draft" and "Highlight ->
+  Rewrite" both reuse `generateAiDraft({entity_type: "Scene", ...})`
+  and read `result.draft.summary`, exactly like the existing Write
+  Co-Pilot.
+- **Story Review Studio is opt-in, not a forced gate.** An author who
+  writes scenes manually via the existing Storyboard -> Write flow
+  never needs to visit it -- there's no AI-authored content to review
+  in that path, and forcing a review screen on an author's own typed
+  prose would be nonsensical. The Storyboard's action row shows
+  "✨ AI Writes First Draft" when no scene has any manuscript text yet,
+  or "📖 Review Full Story" once at least one scene does (AI-drafted or
+  human-written) -- either way it never overwrites text an author
+  already wrote; scenes still missing a `draft` get an "AI Writes the
+  Rest" action inside Review Studio itself.
+- **"Approve Story" (inside Review Studio) is deliberately NOT the
+  real Canon publish gate.** `handleApprove()` -- validate, publish,
+  `onPublished()` -- is completely unchanged and still the only thing
+  that ever writes to Canon, at the bottom of the Storyboard, same as
+  every prior release. Review Studio's own "Approve Story -> Lock
+  Draft -> Begin Guided Scene Journey" button only moves scenes with
+  written prose out of Blueprint into Write (the identical transition
+  `handleAdvanceToNextScene()` already performs one scene at a time),
+  pre-loaded with whatever draft text now exists, then returns to the
+  Storyboard so the existing v4.11.0/v4.15.0 Guided Story Journey takes
+  over. This satisfies the PRD's own "Only after approval does Scene
+  Journey begin" without touching the Canon-write path at all.
+- **The AI Review Panel is entirely deterministic, computed from the
+  Blueprint's own real fields (`storyReview.ts`'s `computeStoryReviewScores()`),
+  never an AI-fabricated percentage.** Educational Quality (does each
+  scene's `educational_purpose` and prose share real words with the
+  book's `learningGoal`?), Character Consistency (does the Hero appear
+  in each scene, by participant list or by name in the prose?),
+  Emotional Arc Coverage (does each scene have a stated `emotion`?),
+  and Vocabulary/Age Fit (Flesch-Kincaid grade level, the same formula
+  `computeSceneReviewNotes()` already uses for Review-stage coaching,
+  compared against the target age band) are all real, inspectable
+  numbers with a one-line "why" attached.
+- **"Math Accuracy: 100%" declined and replaced with "Concept
+  Grounding."** There is no honest, deterministic way to verify a
+  prose scene's mathematical *correctness* from text alone -- this
+  ships as whether the book's real mathematical concept name actually
+  appears in each scene's prose, explicitly labeled "not a
+  math-correctness check" in its own detail line, rather than
+  fabricating an accuracy claim this app cannot back up.
+- **"Story Consistency" (Character/Canon/Concept/Learning Goal/
+  Continuity) is a new book-wide rollup** (`buildBookConsistencyChecklist()`),
+  distinct from `storyJourney.ts`'s existing `buildContinuityChecklist()`
+  (scoped to one scene's transition from its immediate predecessor).
+  "Canon" checks real structural completeness (every scene has a title
+  and summary); "Continuity" checks for back-to-back scenes both
+  missing an emotional beat -- both real, checkable signals, not
+  literary-motif detection.
+- **"The AI reads its own work" (Editor's Note) is a real, on-demand
+  `generateAiDraft()` call per chapter, not automatic.** A "💡 Ask the
+  Editor about this chapter" button under each chapter fires one real
+  advisory call (mirroring `StoryEditorChat.tsx`'s honesty discipline:
+  the response's `rationale` is the comment, nothing is ever silently
+  applied). Firing this automatically for every scene on open was
+  declined -- unbounded AI cost the author never asked for, and it
+  would compete with the manuscript for the reader's first impression,
+  against the PRD's own "the story is the hero" principle.
+- **Inline AI Comments scoped from "any paragraph" to "per chapter."**
+  The existing backend tool schema returns one `rationale` string per
+  call and has no mechanism to anchor structured comments to arbitrary
+  paragraphs; building true per-paragraph AI commentary would require
+  a new backend response schema (out of scope for this release). The
+  Editor's Note above is the honest, shippable substitute -- genuinely
+  AI-backed, just coarser-grained.
+- **"Highlight Anything" ships as a real selection-to-rewrite menu**
+  (mouse-up selection detection inside the manuscript, anchored to the
+  scene it falls within via `data-scene-index`), offering Rewrite /
+  Simplify / More funny / More emotional / More cinematic / More
+  mystery / Shorter / Longer / Different ending -- each a real
+  `generateAiDraft()` call scoped to just the highlighted excerpt
+  (`buildSelectionRewriteBrief()`), with the full scene passed as
+  context so the rewrite fits without repeating text outside the
+  selection.
+- **Rewrite Scope narrowed to "this selection" only** (no separate
+  sentence/paragraph/chapter/story-wide scope picker). "Entire scene"
+  is already covered by the existing per-scene Write Co-Pilot
+  (`WriteCoPilotMenu.tsx`, v4.11.2); a story-wide rewrite scope was
+  declined -- it would require chaining N AI calls and presenting N
+  diffs at once, conflicting with the PRD's own "Like Git. Nothing
+  lost" requirement without materially more UI than this release's
+  scope allows.
+- **Story Diff ships as a real Before/After confirm dialog** (reusing
+  the shared `Dialog` component) shown before any rewrite is applied --
+  the author must explicitly "Accept Rewrite" or "Discard," matching
+  `WriteCoPilotMenu.tsx`'s existing preview-then-accept pattern exactly.
+  A running "Revisions this session" log lists every accepted rewrite
+  in the sidebar.
+- **"Story Evolution" (Draft 1/2/3/Final) scoped to in-memory,
+  session-local state.** No backend persistence exists for Story
+  Architect drafts (consistent with v4.14.0's precedent that
+  re-opening the Architect starts fresh) -- `draftVersionLabel()`
+  only means something within one open workspace session, incrementing
+  each time "Approve Story" is clicked. Cross-session persisted
+  version history is declined for this release.
+- **"Future Expansion" (other domains -- compliance training, medical
+  education, university courses, etc.) treated as pure, non-binding
+  vision, per the PRD's own framing.** Not a build requirement.
+
+### Declined, with reasons
+
+- Fabricated AI Review Panel percentages ("92%", "95%", "Ending: needs
+  stronger payoff" as a literal claim) -- every score here is real and
+  inspectable; qualitative notes only ever come from a real
+  `generateAiDraft()` call, never invented.
+- "Math Accuracy: 100%" -- no honest deterministic way to verify
+  mathematical correctness from prose text; replaced with "Concept
+  Grounding" (concept presence, explicitly not a correctness check).
+- True per-paragraph, hover-to-reveal inline AI comments -- the
+  backend's Scene-draft tool schema has no structured, paragraph-
+  anchored response shape; would require new backend work. Shipped as
+  a per-chapter, on-demand "Ask the Editor" note instead.
+- Story-wide ("entire story") rewrite scope -- would require chaining
+  N AI calls and reconciling N diffs against "nothing lost"; declined
+  in favor of "this selection" (new) and "entire scene" (already
+  covered by the existing Write Co-Pilot).
+- Cross-session persisted "Story Evolution" version history -- no
+  backend persistence infrastructure exists for Story Architect
+  drafts; scoped to in-memory, session-local draft numbering.
+- Forcing Story Review Studio on every author -- an author writing
+  scenes manually never has AI-authored content to review, so the
+  Storyboard offers it as an optional, clearly-labeled action rather
+  than a mandatory gate.
+
+### Implementation
+
+- `storyReview.ts` (new) -- pure helpers: `buildManuscript()`
+  (title-page + chapter assembly, falling back to `summary` when
+  `draft` is empty), `computeStoryReviewScores()` (the deterministic
+  AI Review Panel), `buildBookConsistencyChecklist()` (book-wide Story
+  Consistency), `buildFirstDraftBrief()`/`buildEditorNoteBrief()`/
+  `buildSelectionRewriteBrief()` (real `generateAiDraft()` brief
+  builders, mirroring `writeCoPilot.ts`'s brief/component split), and
+  `RewriteDiffEntry`/`draftVersionLabel()` for the session-local Story
+  Diff/Evolution log.
+- `components/StoryReviewStudio/StoryReviewStudio.tsx` (new) -- the
+  full-screen manuscript read-through: title page, per-chapter prose
+  with an on-demand Editor's Note, a scene-number filmstrip for
+  navigation, a right sidebar (Story Score/Age/Hero/Concept/Goal, the
+  AI Review Panel, the Story Consistency checklist, a revisions log,
+  and the Approve Story action), a selection-to-rewrite floating menu,
+  and a Before/After `Dialog` for confirming each rewrite.
+- `StoryArchitectWorkspace.tsx` -- adds `"review-studio"` to the
+  `Stage` type, a session-local `reviewDraftVersion` counter,
+  `handleOpenReviewStudio()`, `handleUpdateSceneDraft()`, and
+  `handleApproveReview()` (bumps every scene with written prose from
+  Blueprint to Write, then returns to the Storyboard); the Storyboard
+  Card's action row gains the dynamic "AI Writes First Draft" /
+  "Review Full Story" button.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean (fixed three
+  unused-variable errors caught on the first pass: an unused
+  `estimateReadingMinutes` import, an unused `chapter` destructure in
+  `buildBookConsistencyChecklist`, and an unused `context` parameter
+  in `buildEditorNoteBrief`, which now genuinely uses
+  `context.targetAgeLabel`).
+- `npx tsc -b --force` -- clean, per this project's own acceptance
+  criterion for cross-package type safety.
+- CSS brace-balance check on `StoryReviewStudio.css` -- 58 open / 58
+  close.
+- className cross-reference between `StoryReviewStudio.tsx` and
+  `StoryReviewStudio.css` -- no gaps; every `story-review-*` class
+  referenced in the component is defined in the stylesheet.
