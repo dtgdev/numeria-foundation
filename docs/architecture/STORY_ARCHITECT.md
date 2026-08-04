@@ -3591,3 +3591,52 @@ validation errors, with the router adding its one prefix as before.
   touched, re-run for completeness).
 - `python3 -c "import ast; ast.parse(...)"` on
   `story_architect_service.py` -- clean.
+
+## v4.18.3 -- Long Story Vision Support (bugfix)
+
+### Request
+
+Even with v4.18.1's guard reporting honestly, the same Story Vision (a
+complete ~4,700-character pasted manuscript, "Vector: Finding the Way
+Home") failed with "the model proposed too few scenes (0)" on every
+attempt -- deterministic failure, not model randomness.
+
+### Root cause
+
+`generate_blueprint()` called the API with `max_tokens=2200`. Given a
+long full-manuscript vision, the model writes a long summary and
+detailed per-scene outlines and hits that output limit mid-tool-call;
+a response truncated by `max_tokens` returns a partial `tool_use`
+input, typically with the (last, largest) `scenes` array missing
+entirely. `draft.get("scenes", [])` then read as zero scenes -- every
+time, for this vision. Nothing checked `response.stop_reason`, so the
+truncation was invisible. Secondarily, the system prompt never told
+the model what to do when the vision IS a finished story rather than
+a short premise.
+
+### Fix
+
+- `max_tokens` raised 2200 -> 6000 for blueprint generation (the
+  alignment call keeps 2200 -- its output is per-scene status labels
+  plus optional revisions, a much smaller shape).
+- Explicit `stop_reason == "max_tokens"` check that raises an honest
+  "response was cut off (output limit reached)" error instead of the
+  misleading zero-scenes message, in the unlikely case 6000 is ever
+  hit.
+- New system prompt rule 10: a Story Vision may be anything from a
+  one-line idea to a complete manuscript; if it's a full/partial
+  story, derive the blueprint FROM it (segment its actual events into
+  3-10 ordered scenes, preserve title/characters/plot, infer learning
+  goal and audience) rather than rejecting it or returning an empty
+  scene list.
+- Consistency: the pre-existing "did not return a structured
+  blueprint" error also dropped its redundant "Story Blueprint
+  generation failed:" prefix (the router adds that once -- same
+  doubled-prefix class as v4.18.2).
+
+### Verification
+
+- `python3 -c "import ast; ast.parse(...)"` on
+  `story_architect_service.py` -- clean.
+- Confirmed only the blueprint call's `max_tokens` changed; the
+  v4.13.0 alignment call is untouched.

@@ -128,6 +128,13 @@ scene) from the provided Character list, and optionally one Location \
 from the provided Location list -- only when a specific one actually \
 fits the scene. Never invent a Character or Location that isn't in \
 the lists below; leave it out entirely if none fits.
+10. The author's Story Vision may be anything from a one-line idea \
+to a complete, already-written manuscript. If it is a full or \
+partial story, do not reject it or return an empty scene list -- \
+derive the blueprint FROM it: segment the story's actual events \
+into 3-10 scenes in order, preserve its title, characters, and plot \
+in your scene summaries, and infer the learning goal and audience \
+from its content. Every rule above still applies.
 """
 
 
@@ -536,9 +543,18 @@ class StoryArchitectService:
         client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
         try:
+            # v4.18.3 -- 2200 max_tokens proved too small when the
+            # author's Story Vision is long (e.g. a pasted full
+            # manuscript): the model's blueprint (title + summary +
+            # learning goal + up to 10 scenes with two purposes and a
+            # summary each) got truncated mid-tool-call, and a
+            # truncated tool_use input typically comes back with the
+            # `scenes` array missing entirely -- which read as "the
+            # model proposed 0 scenes" every single time for that
+            # vision. 6000 gives the full schema comfortable room.
             response = client.messages.create(
                 model=_model_name(),
-                max_tokens=2200,
+                max_tokens=6000,
                 system=SYSTEM_PROMPT,
                 tools=[tool],
                 tool_choice={"type": "tool", "name": tool["name"]},
@@ -549,14 +565,25 @@ class StoryArchitectService:
                 f"Story Blueprint generation failed: {exc}"
             ) from exc
 
+        # v4.18.3 -- a response cut off by the max_tokens limit has a
+        # truncated (often scenes-less) tool input; without this check
+        # that surfaced as the misleading "proposed too few scenes (0)"
+        # error. Name the real cause instead.
+        if getattr(response, "stop_reason", None) == "max_tokens":
+            raise RuntimeError(
+                "The blueprint response was cut off before it "
+                "finished (output limit reached). Try a shorter "
+                "Story Vision, or Regenerate."
+            )
+
         tool_use = next(
             (b for b in response.content if b.type == "tool_use"), None
         )
 
         if tool_use is None:
             raise RuntimeError(
-                "Story Blueprint generation failed: the model did "
-                "not return a structured blueprint."
+                "The model did not return a structured blueprint. "
+                "Try Regenerate."
             )
 
         draft = dict(tool_use.input)
