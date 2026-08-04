@@ -2,6 +2,12 @@ import type { CanonEntity } from "../../api";
 import type { BookSceneAppearance } from "./storyProfile";
 import { getBookCharacters } from "./storyProfile";
 import { friendlyStoryStatus } from "./livingWorkspaceProfile";
+import {
+  readStringList,
+  readText,
+  signatureEffectFamily,
+} from "../CharacterStudio/characterProfile";
+import type { SignatureEffectFamily } from "../CharacterStudio/characterProfile";
 
 /**
  * v4.14.0 -- "Story Mission Control". Pure, side-effect-free helpers
@@ -164,4 +170,283 @@ export function parseStoryIdea(idea: string, entities: CanonEntity[]): ParsedSto
     continueBookId,
     continueBookName,
   };
+}
+
+
+// ---------------------------------------------------------------
+// v4.14.1 -- "Living Story Mission Control". Transforms the neutral
+// v4.14.0 landing page into an inspirational one -- a rotating
+// welcome, a Featured Hero of the Day, curated idea prompts, and
+// quick Audience/Story Type/Goal refinements that fold into the same
+// free-text `brief` Story Architect's Vision stage already accepts
+// (confirmed: `StoryBlueprintDraftRequest` has no separate
+// audience/goal/genre field to bind to -- see the release doc).
+// Same honesty rules as the rest of this module: no fabricated
+// hero quotes (real `role`/`summary` Canon text instead), no
+// fabricated "last modified" timestamps, and -- newly confirmed for
+// this release -- no fabricated "% complete" for Continue Writing
+// either: not one real, compiled Scene in this Foundation's Canon
+// carries a draft/manuscript-progress field (a persisted Scene only
+// ever exists here as an already-published, complete Scene), so
+// there is no honest ratio to compute. The Continue Writing card is
+// enriched visually (hero portrait) in this release, not numerically.
+// ---------------------------------------------------------------
+
+export interface WelcomeGreeting {
+  eyebrow: string;
+  headline: string;
+  subline: string;
+}
+
+const TIME_OF_DAY_GREETING: Record<"morning" | "afternoon" | "evening", string> = {
+  morning: "Good morning",
+  afternoon: "Good afternoon",
+  evening: "Good evening",
+};
+
+/** A curated, honestly-labeled rotation -- not AI-generated, not
+ * per-user personalized beyond the real signed-in display name. One
+ * new line per real calendar day (deterministic, so a page refresh
+ * mid-session doesn't jitter), cycling through the list. */
+const INSPIRATIONAL_SUBLINES: readonly string[] = [
+  "What shall we create today?",
+  "Every mathematical idea is waiting for its story.",
+  "Where shall we begin?",
+  "A hero is ready. So is a blank page.",
+  "What will Numeria discover next?",
+];
+
+function timeOfDayGreeting(now: Date): string {
+  const hour = now.getHours();
+  if (hour < 12) return TIME_OF_DAY_GREETING.morning;
+  if (hour < 18) return TIME_OF_DAY_GREETING.afternoon;
+  return TIME_OF_DAY_GREETING.evening;
+}
+
+/** Task 1 -- "Living Welcome". Real time-of-day (the visitor's own
+ * clock) + the real signed-in `display_name` (via `useAuth()`,
+ * first name only -- "Good evening, Dawit." matches the PRD's own
+ * worked example) when signed in, an honest name-less greeting when
+ * not. The inspirational subline rotates by real calendar date, not
+ * randomly on every render (a refresh mid-session should show the
+ * same line it just showed). */
+export function resolveWelcomeGreeting(
+  displayName: string | null,
+  now: Date = new Date(),
+): WelcomeGreeting {
+  const dayIndex = Math.floor(now.getTime() / 86400000);
+  const subline =
+    INSPIRATIONAL_SUBLINES[dayIndex % INSPIRATIONAL_SUBLINES.length];
+  const firstName = displayName?.trim().split(/\s+/)[0] || null;
+  const headline = firstName
+    ? `${timeOfDayGreeting(now)}, ${firstName}.`
+    : `${timeOfDayGreeting(now)}.`;
+
+  return { eyebrow: "STORIES", headline, subline };
+}
+
+export interface FeaturedHeroOfTheDay {
+  id: string;
+  name: string;
+}
+
+/** Task 2 -- "Featured Hero of the Day". Prefers the real hero
+ * behind whatever Book the author is already mid-way through
+ * (honest "recent activity," same `resumeBook` Mission Control
+ * already resolves for Continue Writing) -- otherwise a real
+ * Character, deterministically chosen by real calendar date (not
+ * random, not "trending" -- this Canon carries no popularity
+ * signal), so the spotlight actually rotates day to day instead of
+ * always landing on the same hero. */
+export function resolveFeaturedHeroOfTheDay(
+  entities: CanonEntity[],
+  resumeBook: CanonEntity | null,
+  entitiesById: Map<string, CanonEntity>,
+  now: Date = new Date(),
+): FeaturedHeroOfTheDay | null {
+  if (resumeBook) {
+    const resumeHeroes = getBookCharacters(resumeBook, entitiesById);
+    if (resumeHeroes[0]) {
+      return { id: resumeHeroes[0].id, name: resumeHeroes[0].name };
+    }
+  }
+
+  const allHeroes = entities
+    .filter((entity) => entity.type === "Character")
+    .map((entity) => ({ id: entity.id, name: entity.name }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  if (allHeroes.length === 0) {
+    return null;
+  }
+
+  const dayIndex = Math.floor(now.getTime() / 86400000);
+  return allHeroes[dayIndex % allHeroes.length];
+}
+
+/** Task 6 -- "Story Goals." Real, fixed vocabulary from the PRD --
+ * no AI-suggested or per-hero-customized list, so every author sees
+ * the same honest set every time. */
+export const STORY_GOAL_OPTIONS: readonly string[] = [
+  "Curiosity",
+  "Courage",
+  "Persistence",
+  "Mathematical Thinking",
+  "Problem Solving",
+  "Creativity",
+];
+
+/** Task 7 -- "Audience First." Deliberately only the age/grade bands
+ * this Foundation's own math-storytelling Canon already serves --
+ * the PRD's enterprise tiers ("Corporate Training") are declined
+ * (see the release doc's "Declined, with reasons"). */
+export const AUDIENCE_OPTIONS: readonly string[] = [
+  "Ages 5-7",
+  "Ages 8-10",
+  "Middle School",
+  "High School",
+  "College",
+];
+
+/** Task 8 -- "Story Type," scoped down to the six genre choices that
+ * fit this Foundation's real Canon -- the PRD's enterprise-domain
+ * half of this list (Corporate Training/Healthcare/Leadership/
+ * Ethics/Safety/Compliance) is declined alongside Task 14 (see the
+ * release doc). */
+export const STORY_TYPE_OPTIONS: readonly string[] = [
+  "Adventure",
+  "Mystery",
+  "Comedy",
+  "Fantasy",
+  "Sci-Fi",
+  "Historical",
+];
+
+export interface StoryRefinements {
+  goals: string[];
+  audience: string | null;
+  storyType: string | null;
+}
+
+/** No real request field exists for audience/goal/genre on
+ * `StoryBlueprintDraftRequest` (confirmed against `api/storyArchitect.ts`
+ * -- it's just `{ brief, hero_id }`), so Mission Control's quick
+ * selectors fold honestly into the same free-text `brief` string
+ * Story Architect's own Vision stage already reads and lets an
+ * author edit further -- never silently attached as hidden metadata
+ * the author can't see or change. */
+export function buildEnrichedPrompt(
+  idea: string,
+  refinements: StoryRefinements,
+): string {
+  const lines: string[] = [];
+
+  if (refinements.audience) {
+    lines.push(`Audience: ${refinements.audience}.`);
+  }
+  if (refinements.storyType) {
+    lines.push(`Story type: ${refinements.storyType}.`);
+  }
+  if (refinements.goals.length > 0) {
+    lines.push(`Emphasize: ${refinements.goals.join(", ")}.`);
+  }
+
+  const trimmedIdea = idea.trim();
+  if (trimmedIdea) {
+    lines.push(trimmedIdea);
+  }
+
+  return lines.join(" ");
+}
+
+export interface InspirationPrompt {
+  text: string;
+}
+
+/** Task 3 -- "AI Inspiration Carousel." Curated, hand-written prompt
+ * text -- some naming real Canon heroes (Detective Derivative,
+ * Euler) as illustrative suggestions for a *new* story idea, which
+ * is exactly what the free-text brief box is for, not a claim about
+ * an existing Book. Static list, not AI-generated -- the PRD asks
+ * for inspiration *before* the AI call, not a second AI call just to
+ * produce examples. */
+export const INSPIRATION_PROMPTS: readonly InspirationPrompt[] = [
+  { text: "Explain vectors using birds finding their way home." },
+  { text: "Detective Derivative solves a mystery about a shrinking shadow." },
+  { text: "Fractions inside a bakery, one slice at a time." },
+  { text: "Euler visits the Bridge Kingdom and counts every crossing." },
+  { text: "Teach limits through a runner who never quite reaches the finish line." },
+];
+
+export interface RecentlyCreatedHero {
+  id: string;
+  name: string;
+}
+
+/** Task 10 -- "Recent Creative Momentum," honestly scoped down to
+ * heroes only (a mixed Character/Book/Scene feed would need a real
+ * shared ordering across types this Canon doesn't carry). No
+ * `created_at`/`modified_at` exists anywhere on `CanonEntity` -- this
+ * module's own `resolveDrafts()` above already documents that same
+ * gap. Character ids in this Foundation are assigned sequentially at
+ * creation time (`NUM-CHR-000001`, `NUM-CHR-000002`, ...), so the
+ * numeric id suffix, descending, is the one real signal this Canon
+ * actually carries toward "recently created" -- an honest
+ * approximation (a small number of legacy/migration ids can collide
+ * or reorder slightly), never a fabricated date. */
+export function resolveRecentlyCreatedHeroes(
+  entities: CanonEntity[],
+  limit = 3,
+): RecentlyCreatedHero[] {
+  return entities
+    .filter((entity) => entity.type === "Character")
+    .map((entity) => {
+      const match = entity.id.match(/(\d+)(?!.*\d)/);
+      return {
+        id: entity.id,
+        name: entity.name,
+        numericSuffix: match ? parseInt(match[1], 10) : 0,
+      };
+    })
+    .sort((a, b) => b.numericSuffix - a.numericSuffix)
+    .slice(0, limit)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+
+/** Task 11 -- "Living Universe," scoped down per the release doc to
+ * the same 8 domain-family flat-wash treatment `StoryStudio.css`
+ * already established (v3.9.0) -- reused here rather than 19 bespoke
+ * per-hero animated backgrounds. A Character's own real
+ * `mathematical_domain` field (a list of plain tag strings on the
+ * Canon record itself, e.g. Vector's `[vectors, direction, magnitude,
+ * physics]`) is joined and run through the same keyword classifier
+ * `signatureEffectFamily()` already uses for DNA-sourced domain
+ * strings elsewhere -- no separate DNA fetch needed just to tint the
+ * page background. */
+export function resolveHeroAtmosphereFamily(
+  entity: CanonEntity | null,
+): SignatureEffectFamily {
+  if (!entity) return "default";
+  const domainTags = readStringList(entity, "mathematical_domain").join(" ");
+  return signatureEffectFamily(domainTags);
+}
+
+/** Tasks 2 + 4 -- Featured Hero / Rich Hero Card one-line description.
+ * Never a fabricated first-person quote (see release doc) -- the
+ * real Canon `role` field already reads like the PRD's own worked
+ * example ("Guardian of Direction"), so it's used verbatim when
+ * present; a truncated first sentence of the real `summary` field is
+ * the honest fallback for the few characters without a `role`. */
+export function resolveHeroTagline(entity: CanonEntity): string {
+  const role = readText(entity, "role", "");
+  if (role) return role;
+
+  const summary = readText(entity, "summary", "");
+  if (!summary) return "";
+
+  const firstSentence = summary.split(/(?<=[.!?])\s/)[0] ?? summary;
+  return firstSentence.length > 92
+    ? `${firstSentence.slice(0, 89).trimEnd()}...`
+    : firstSentence;
 }

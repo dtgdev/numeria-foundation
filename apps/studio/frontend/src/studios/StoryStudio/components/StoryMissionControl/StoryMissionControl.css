@@ -1,15 +1,18 @@
 /**
- * v4.14.0 -- "Story Mission Control". The new neutral, intent-first
- * Stories landing page -- generous whitespace, one dominant action
- * per card, no Galaxy grid or Book preview until the author
- * explicitly asks for one (Browse Story Library).
+ * v4.14.0 -- "Story Mission Control", now living (v4.14.1). Generous
+ * whitespace, one dominant action per card -- no Galaxy grid or Book
+ * preview until the author explicitly asks for one (Browse Story
+ * Library) -- plus a real ambient atmosphere tint (the same
+ * `signatureEffectFamily()` 8-family palette `StoryStudio.css`
+ * already established) and inspirational, non-form-like framing.
  */
 
 .story-mission-control {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--numeria-space-5, var(--numeria-space-4));
-  max-width: 640px;
+  max-width: 720px;
   margin: 0 auto;
   padding: var(--numeria-space-8, var(--numeria-space-6)) 0 var(--numeria-space-8);
 }
@@ -30,6 +33,72 @@
   margin: 0;
 }
 
+.story-mission-control-subline {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--numeria-text-muted);
+}
+
+/* v4.14.1 -- "Living Universe" (Task 11), scoped to a quiet flat
+ * radial wash per domain family, mirroring `StoryStudio.css`'s own
+ * `.story-atmosphere-*` rules (v3.9.0) -- family, not 19 bespoke
+ * per-hero backgrounds. */
+.story-mission-control-atmosphere-calculus {
+  background: radial-gradient(circle at 50% 0%, rgba(123, 97, 255, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-algebra {
+  background: radial-gradient(circle at 50% 0%, rgba(66, 133, 244, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-geometry {
+  background: radial-gradient(circle at 50% 0%, rgba(52, 168, 83, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-trigonometry {
+  background: radial-gradient(circle at 50% 0%, rgba(244, 180, 0, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-statistics-probability {
+  background: radial-gradient(circle at 50% 0%, rgba(234, 67, 53, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-linear-algebra {
+  background: radial-gradient(circle at 50% 0%, rgba(103, 58, 183, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-arithmetic-fractions {
+  background: radial-gradient(circle at 50% 0%, rgba(255, 138, 0, 0.06), transparent 60%);
+}
+
+.story-mission-control-atmosphere-default {
+  background: radial-gradient(circle at 50% 0%, rgba(123, 97, 255, 0.04), transparent 60%);
+}
+
+/* Task 2 -- Featured Hero of the Day spotlight card. */
+.story-mission-control-spotlight-body {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-4);
+  flex-wrap: wrap;
+}
+
+.story-mission-control-spotlight-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+  align-items: flex-start;
+}
+
+.story-mission-control-spotlight-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
 .story-mission-control-continue-title {
   margin: 0 0 2px;
   font-size: 15px;
@@ -43,10 +112,83 @@
   color: var(--numeria-text-muted);
 }
 
+/* v4.14.1 -- Continue Writing enriched visually with the hero's
+ * portrait/avatar (never a fabricated numeric "% complete" -- see
+ * the release doc). */
+.story-mission-control-continue-body {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.story-mission-control-continue-portrait {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--numeria-radius-pill);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-mission-control-continue-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .story-mission-control-new {
   display: flex;
   flex-direction: column;
   gap: var(--numeria-space-3);
+}
+
+.story-mission-control-idea-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-idea-row .numeria-text-area {
+  flex: 1;
+}
+
+/* Task 9 -- "Talk to the Story Architect," scoped to plain dictation
+ * (see the component's own doc comment). */
+.story-mission-control-mic {
+  all: unset;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: var(--numeria-surface);
+}
+
+.story-mission-control-mic:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-mission-control-mic-active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-soft);
+  animation: story-mission-control-mic-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes story-mission-control-mic-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(66, 133, 244, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(66, 133, 244, 0);
+  }
 }
 
 .story-mission-control-continue-hint {
@@ -71,35 +213,95 @@
   color: var(--numeria-text-muted);
 }
 
-.story-mission-control-hero-chips {
-  display: flex;
-  flex-wrap: wrap;
+/* Task 4 -- "Rich Hero Selection". Visual cards (portrait + domain
+ * accent + one-line description) replacing the old plain chip row. */
+.story-mission-control-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--numeria-space-2);
 }
 
-.story-mission-control-hero-chip {
+.story-mission-control-hero-card {
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
-  padding: 6px var(--numeria-space-3);
-  border-radius: var(--numeria-radius-pill);
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2);
+  border-radius: var(--numeria-radius-lg);
   border: 1px solid var(--numeria-border);
+  background: color-mix(in srgb, var(--hero-accent, var(--numeria-canon-blue)) 5%, var(--numeria-surface));
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.story-mission-control-hero-card:hover {
+  border-color: var(--hero-accent, var(--numeria-border-strong));
+  transform: translateY(-1px);
+}
+
+.story-mission-control-hero-card-selected {
+  border-color: var(--hero-accent, var(--numeria-canon-blue));
+  background: color-mix(in srgb, var(--hero-accent, var(--numeria-canon-blue)) 12%, var(--numeria-surface));
+}
+
+.story-mission-control-hero-card-portrait {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--numeria-radius-pill);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-mission-control-hero-card-spotlight .story-mission-control-hero-card-portrait {
+  width: 72px;
+  height: 72px;
+}
+
+.story-mission-control-hero-card-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-mission-control-hero-card-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.story-mission-control-hero-card-name {
   font-size: 13px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-mission-control-hero-card-tagline {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-mission-control-hero-card-spotlight .story-mission-control-hero-card-tagline {
+  white-space: normal;
+}
+
+.story-mission-control-hero-more {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  align-self: flex-start;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--numeria-text-secondary);
-}
-
-.story-mission-control-hero-chip:hover {
-  border-color: var(--numeria-border-strong);
-}
-
-.story-mission-control-hero-chip-active {
-  border-color: var(--numeria-canon-blue);
-  background: var(--numeria-surface-soft);
-  color: var(--numeria-canon-blue);
-}
-
-.story-mission-control-hero-chip-more {
   color: var(--numeria-canon-blue);
 }
 
@@ -178,9 +380,161 @@
   color: var(--numeria-text-muted);
 }
 
+/* Tasks 6, 7, 8 -- Story Goals / Audience / Story Type. Compact pill
+ * rows, shown upfront (not hidden behind a later step -- PRD Task 7)
+ * -- selections fold into the free-text brief via
+ * `buildEnrichedPrompt()` rather than a fabricated backend field. */
+.story-mission-control-refine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-pill-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-mission-control-pill-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.story-mission-control-pill {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 4px var(--numeria-space-2);
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-secondary);
+}
+
+.story-mission-control-pill:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-mission-control-pill-active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-soft);
+  color: var(--numeria-canon-blue);
+}
+
+/* Task 3 -- AI Inspiration Carousel. Compact horizontal cards; each
+ * click launches Story Architect directly (`onIntent("new-with-ai")`),
+ * one tap from idea to writing. */
+.story-mission-control-inspiration {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-section-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-inspiration-track {
+  display: flex;
+  gap: var(--numeria-space-2);
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.story-mission-control-inspiration-card {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: 0 0 auto;
+  width: 200px;
+  padding: var(--numeria-space-3);
+  border-radius: var(--numeria-radius-lg);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+  line-height: 1.4;
+}
+
+.story-mission-control-inspiration-card:hover {
+  border-color: var(--numeria-canon-blue);
+  color: var(--numeria-text-primary);
+}
+
+/* Task 10 -- Recent Creative Momentum. A compact hero strip, each
+ * chip a one-click "Write with this hero" -- not fabricated
+ * timestamps (see `resolveRecentlyCreatedHeroes()`'s own doc
+ * comment for the honest id-order proxy used instead). */
+.story-mission-control-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-recent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.story-mission-control-recent-chip {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--numeria-space-3) 4px 4px;
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-secondary);
+  background: var(--numeria-surface);
+}
+
+.story-mission-control-recent-chip:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.story-mission-control-recent-avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--numeria-radius-pill);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-mission-control-recent-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .story-mission-control-hero-chip,
-  .story-mission-control-draft-row {
+  .story-mission-control-hero-card,
+  .story-mission-control-draft-row,
+  .story-mission-control-mic-active {
     transition: none;
+    animation: none;
   }
 }

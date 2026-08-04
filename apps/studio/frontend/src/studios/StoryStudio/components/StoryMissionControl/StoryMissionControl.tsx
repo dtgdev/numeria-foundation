@@ -1,17 +1,34 @@
-import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanonEntity } from "../../../../api";
 import { Numeria } from "../../../../engine";
-import { Badge, Button, Card, TextArea } from "../../../../components/ui";
-import { getBookScenes } from "../../storyProfile";
+import { Badge, Button, Card, GeometricAvatar, TextArea } from "../../../../components/ui";
+import { getBookCharacters, getBookScenes } from "../../storyProfile";
 import type { BookSceneAppearance } from "../../storyProfile";
 import {
+  buildLibraryEntityIndex,
+  resolveLibraryPortrait,
+} from "../../../CharacterStudio/characterProfile";
+import {
+  AUDIENCE_OPTIONS,
+  INSPIRATION_PROMPTS,
+  STORY_GOAL_OPTIONS,
+  STORY_TYPE_OPTIONS,
+  buildEnrichedPrompt,
   parseStoryIdea,
   resolveContinueWritingCard,
   resolveDrafts,
+  resolveFeaturedHeroOfTheDay,
   resolveFeaturedHeroes,
+  resolveHeroAtmosphereFamily,
+  resolveHeroTagline,
+  resolveRecentlyCreatedHeroes,
+  resolveWelcomeGreeting,
 } from "../../storyMissionControl";
-import type { StoryEntryIntent } from "../../storyMissionControl";
+import type { StoryEntryIntent, StoryRefinements } from "../../storyMissionControl";
+import { getEntityAccent } from "../../../../theme/characterAccent";
+import { useAuth } from "../../../../hooks";
 
 import "./StoryMissionControl.css";
 
@@ -27,15 +44,77 @@ interface StoryMissionControlProps {
   onIntent: (intent: StoryEntryIntent) => void;
 }
 
-/** v4.14.0 -- "Story Mission Control". The new neutral landing state
- * for the Stories nav item: "What would you like to do today?"
- * instead of silently reopening whatever Book/Scene/Galaxy state
- * happened to be selected last. See the release doc for the full
- * scope + declined-with-reasons list -- most notably, no fabricated
- * "last edited" times (this Foundation's Canon carries no
- * modification timestamp anywhere), and natural-language parsing
- * limited to hero-name + "continue"+book-title matching (concept/
- * audience/tone stay Story Architect's own Vision stage's job).
+interface HeroGridCardProps {
+  name: string;
+  tagline: string;
+  accent: string;
+  portraitUrl: string | null;
+  selected: boolean;
+  onClick: () => void;
+  size?: "standard" | "spotlight";
+}
+
+/** Tasks 2 + 4 -- shared rich hero card: a real portrait (or the
+ * honest `GeometricAvatar` fallback), the hero's own accent color,
+ * and a real one-line description (`resolveHeroTagline()` -- never a
+ * fabricated quote). Used for both the Featured Hero spotlight and
+ * the "Who is this story about?" selection grid so the two visually
+ * agree with each other. */
+function HeroGridCard({
+  name,
+  tagline,
+  accent,
+  portraitUrl,
+  selected,
+  onClick,
+  size = "standard",
+}: HeroGridCardProps) {
+  const portraitSize = size === "spotlight" ? 72 : 40;
+
+  return (
+    <button
+      type="button"
+      className={`story-mission-control-hero-card story-mission-control-hero-card-${size} ${
+        selected ? "story-mission-control-hero-card-selected" : ""
+      }`}
+      style={{ "--hero-accent": accent } as CSSProperties}
+      onClick={onClick}
+    >
+      <span className="story-mission-control-hero-card-portrait">
+        {portraitUrl ? (
+          <img src={portraitUrl} alt="" />
+        ) : (
+          <GeometricAvatar size={portraitSize} accent={accent} />
+        )}
+      </span>
+      <span className="story-mission-control-hero-card-copy">
+        <span className="story-mission-control-hero-card-name">{name}</span>
+        {tagline && (
+          <span className="story-mission-control-hero-card-tagline">{tagline}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** v4.14.0 -- "Story Mission Control", now living (v4.14.1). The
+ * neutral, form-like "What would you like to do today?" landing has
+ * become an inspirational one: a rotating Living Welcome, a real
+ * Featured Hero of the Day, curated Inspiration prompts that launch
+ * Story Architect in one click, and rich visual hero selection --
+ * "before asking the author to write, inspire them to create," per
+ * the v4.14.1 PRD. See the release doc for the full scope and
+ * declined-with-reasons list -- most notably: no fabricated hero
+ * quotes or "last edited"/"% complete" data (this Foundation's Canon
+ * carries neither), the Audience/Story Type/Goal PRD tasks fold into
+ * the same free-text `brief` Story Architect's own Vision stage
+ * already accepts (no separate backend field exists to bind to), the
+ * enterprise-learning half of Story Type/Audience is out of scope
+ * (this remains a math-storytelling tool), "AI Conversation Mode" is
+ * scoped down to plain voice dictation (no conversational-AI backend
+ * exists), and "One Screen" is interpreted as one calm scrollable
+ * column rather than a hard zero-scroll clamp (enforcing that across
+ * arbitrary viewport sizes would mean hiding real functionality).
  */
 export default function StoryMissionControl({
   entities,
@@ -43,9 +122,15 @@ export default function StoryMissionControl({
   resumeBook,
   onIntent,
 }: StoryMissionControlProps) {
+  const { user } = useAuth();
+
   const [idea, setIdea] = useState("");
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [showAllHeroes, setShowAllHeroes] = useState(false);
+  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
+  const [selectedAudience, setSelectedAudience] = useState<string | null>(null);
+  const [selectedStoryType, setSelectedStoryType] = useState<string | null>(null);
+  const [isDictating, setIsDictating] = useState(false);
 
   const [resumeScenes, setResumeScenes] = useState<BookSceneAppearance[]>([]);
 
@@ -77,6 +162,11 @@ export default function StoryMissionControl({
     [resumeBook, entitiesById, resumeScenes],
   );
 
+  const continueHero = useMemo(
+    () => (resumeBook ? getBookCharacters(resumeBook, entitiesById)[0] ?? null : null),
+    [resumeBook, entitiesById],
+  );
+
   const drafts = useMemo(
     () => resolveDrafts(entities, entitiesById, resumeBook?.id ?? null),
     [entities, entitiesById, resumeBook],
@@ -105,6 +195,109 @@ export default function StoryMissionControl({
   const hasAnyBook = entities.some((entity) => entity.type === "Book");
   const newStoryTitle = hasAnyBook ? "Start a New Story" : "Create your first story";
 
+  // ---------------------------------------------------------------
+  // v4.14.1 -- "Living Story Mission Control".
+  // ---------------------------------------------------------------
+
+  const welcome = useMemo(() => resolveWelcomeGreeting(user?.display_name ?? null), [user]);
+
+  const featuredHero = useMemo(
+    () => resolveFeaturedHeroOfTheDay(entities, resumeBook, entitiesById),
+    [entities, resumeBook, entitiesById],
+  );
+  const featuredHeroEntity = featuredHero ? entitiesById.get(featuredHero.id) ?? null : null;
+
+  const libraryIndex = useMemo(() => buildLibraryEntityIndex(entities), [entities]);
+
+  function resolveHeroPortrait(heroId: string) {
+    return resolveLibraryPortrait(
+      libraryIndex.artworksByCharacterId.get(heroId) ?? [],
+      libraryIndex.publishedTakeArtworkIds,
+    );
+  }
+
+  const atmosphereEntity =
+    featuredHeroEntity ?? (activeHeroId ? entitiesById.get(activeHeroId) ?? null : null);
+  const atmosphereFamily = resolveHeroAtmosphereFamily(atmosphereEntity);
+
+  const recentlyCreatedHeroes = useMemo(() => resolveRecentlyCreatedHeroes(entities), [entities]);
+
+  const refinements: StoryRefinements = {
+    goals: selectedGoals,
+    audience: selectedAudience,
+    storyType: selectedStoryType,
+  };
+
+  function toggleGoal(goal: string) {
+    setSelectedGoals((current) =>
+      current.includes(goal) ? current.filter((entry) => entry !== goal) : [...current, goal],
+    );
+  }
+
+  function handlePromptFromCarousel(text: string) {
+    onIntent({ type: "new-with-ai", heroId: activeHeroId, prompt: text });
+  }
+
+  // Task 9 -- "Talk to the Story Architect," scoped down to plain
+  // dictation (see the release doc: a real conversational-AI
+  // brainstorming loop needs backend infrastructure this release
+  // doesn't build). Reuses the same ambient `SpeechRecognition` shim
+  // v4.4.0 already declares, but -- deliberately -- not the
+  // manuscript editor's full `VoiceCoPilotPanel`, which is built
+  // around cursor/selection state and an AI-refine step this plain
+  // idea textarea has neither of.
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const dictationBaseRef = useRef("");
+  const dictationSupported =
+    typeof window !== "undefined" &&
+    Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition);
+
+  useEffect(
+    () => () => {
+      recognitionRef.current?.stop();
+    },
+    [],
+  );
+
+  function startDictation() {
+    const RecognitionCtor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+    if (!RecognitionCtor) return;
+
+    dictationBaseRef.current = idea.trim();
+    const recognition = new RecognitionCtor();
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    let finalTranscript = "";
+
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal) {
+          finalTranscript += `${result[0].transcript} `;
+        } else {
+          interim += result[0].transcript;
+        }
+      }
+      const spoken = (finalTranscript + interim).trim();
+      setIdea([dictationBaseRef.current, spoken].filter(Boolean).join(" "));
+    };
+
+    recognition.onerror = () => setIsDictating(false);
+    recognition.onend = () => setIsDictating(false);
+
+    recognitionRef.current = recognition;
+    setIsDictating(true);
+    recognition.start();
+  }
+
+  function stopDictation() {
+    recognitionRef.current?.stop();
+    setIsDictating(false);
+  }
+
   function handleBuildWithAi() {
     if (parsed.continueBookId) {
       onIntent({ type: "continue-writing", bookId: parsed.continueBookId });
@@ -113,7 +306,7 @@ export default function StoryMissionControl({
     onIntent({
       type: "new-with-ai",
       heroId: activeHeroId,
-      prompt: idea.trim() || undefined,
+      prompt: buildEnrichedPrompt(idea, refinements) || undefined,
     });
   }
 
@@ -126,37 +319,66 @@ export default function StoryMissionControl({
   }
 
   return (
-    <div className="story-mission-control">
+    <div
+      className={`story-mission-control story-mission-control-atmosphere-${atmosphereFamily}`}
+    >
       <div className="story-mission-control-header">
-        <p className="story-mission-control-eyebrow">STORIES</p>
-        <h2>What would you like to do today?</h2>
+        <p className="story-mission-control-eyebrow">{welcome.eyebrow}</p>
+        <h2>{welcome.headline}</h2>
+        <p className="story-mission-control-subline">{welcome.subline}</p>
       </div>
 
-      {continueCard && (
-        <Card
-          title="Continue Writing"
-          className="story-mission-control-continue"
-          action={<Button onClick={() => onIntent({ type: "continue-writing", bookId: continueCard.book.id })}>Continue</Button>}
-        >
-          <p className="story-mission-control-continue-title">{continueCard.book.name}</p>
-          <p className="story-mission-control-continue-meta">
-            {continueCard.positionLabel}
-            {continueCard.heroName ? ` · ${continueCard.heroName}` : ""}
-          </p>
+      {featuredHeroEntity && (
+        <Card emphasis="featured" className="story-mission-control-spotlight">
+          <div className="story-mission-control-spotlight-body">
+            <HeroGridCard
+              name={featuredHeroEntity.name}
+              tagline={resolveHeroTagline(featuredHeroEntity)}
+              accent={getEntityAccent(featuredHeroEntity)}
+              portraitUrl={resolveHeroPortrait(featuredHeroEntity.id).imageUrl}
+              selected={false}
+              onClick={() => setSelectedHeroId(featuredHeroEntity.id)}
+              size="spotlight"
+            />
+            <div className="story-mission-control-spotlight-actions">
+              <p className="story-mission-control-spotlight-label">Featured Hero</p>
+              <Button
+                variant="primary"
+                onClick={() => onIntent({ type: "new-with-ai", heroId: featuredHeroEntity.id })}
+              >
+                Write a Story with {featuredHeroEntity.name}
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 
       <Card title={newStoryTitle} description="Describe your idea, or choose a hero to begin with.">
         <div className="story-mission-control-new">
-          <TextArea
-            value={idea}
-            placeholder={
-              'e.g. "I want to write an adventure about Vector." or "Teach fractions through baking."'
-            }
-            onChange={(event) => setIdea(event.target.value)}
-            rows={3}
-            autoGrow
-          />
+          <div className="story-mission-control-idea-row">
+            <TextArea
+              value={idea}
+              placeholder={
+                'e.g. "I want to write an adventure about Vector." or "Teach fractions through baking."'
+              }
+              onChange={(event) => setIdea(event.target.value)}
+              rows={3}
+              autoGrow
+            />
+            {dictationSupported && (
+              <button
+                type="button"
+                className={`story-mission-control-mic ${
+                  isDictating ? "story-mission-control-mic-active" : ""
+                }`}
+                onClick={isDictating ? stopDictation : startDictation}
+                aria-label={isDictating ? "Stop dictating" : "Dictate your idea"}
+                title={isDictating ? "Stop dictating" : "Dictate your idea"}
+              >
+                🎙
+              </button>
+            )}
+          </div>
 
           {parsed.continueBookId && (
             <p className="story-mission-control-continue-hint">
@@ -168,30 +390,33 @@ export default function StoryMissionControl({
 
           <div className="story-mission-control-hero-section">
             <p className="story-mission-control-hero-label">Who is this story about?</p>
-            <div className="story-mission-control-hero-chips">
-              {featuredHeroes.map((hero) => (
-                <button
-                  key={hero.id}
-                  type="button"
-                  className={`story-mission-control-hero-chip ${
-                    activeHeroId === hero.id ? "story-mission-control-hero-chip-active" : ""
-                  }`}
-                  onClick={() => setSelectedHeroId(hero.id)}
-                >
-                  {hero.name}
-                </button>
-              ))}
-
-              {!showAllHeroes && allHeroes.length > featuredHeroes.length && (
-                <button
-                  type="button"
-                  className="story-mission-control-hero-chip story-mission-control-hero-chip-more"
-                  onClick={() => setShowAllHeroes(true)}
-                >
-                  Choose another hero
-                </button>
-              )}
+            <div className="story-mission-control-hero-grid">
+              {featuredHeroes.map((hero) => {
+                const entity = entitiesById.get(hero.id);
+                if (!entity) return null;
+                return (
+                  <HeroGridCard
+                    key={hero.id}
+                    name={hero.name}
+                    tagline={resolveHeroTagline(entity)}
+                    accent={getEntityAccent(entity)}
+                    portraitUrl={resolveHeroPortrait(hero.id).imageUrl}
+                    selected={activeHeroId === hero.id}
+                    onClick={() => setSelectedHeroId(hero.id)}
+                  />
+                );
+              })}
             </div>
+
+            {!showAllHeroes && allHeroes.length > featuredHeroes.length && (
+              <button
+                type="button"
+                className="story-mission-control-hero-more"
+                onClick={() => setShowAllHeroes(true)}
+              >
+                Choose another hero
+              </button>
+            )}
 
             {showAllHeroes && (
               <select
@@ -215,6 +440,66 @@ export default function StoryMissionControl({
             )}
           </div>
 
+          <div className="story-mission-control-refine">
+            <div className="story-mission-control-pill-row">
+              <p className="story-mission-control-pill-label">Audience</p>
+              <div className="story-mission-control-pills">
+                {AUDIENCE_OPTIONS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`story-mission-control-pill ${
+                      selectedAudience === option ? "story-mission-control-pill-active" : ""
+                    }`}
+                    onClick={() =>
+                      setSelectedAudience(selectedAudience === option ? null : option)
+                    }
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="story-mission-control-pill-row">
+              <p className="story-mission-control-pill-label">Story Type</p>
+              <div className="story-mission-control-pills">
+                {STORY_TYPE_OPTIONS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`story-mission-control-pill ${
+                      selectedStoryType === option ? "story-mission-control-pill-active" : ""
+                    }`}
+                    onClick={() =>
+                      setSelectedStoryType(selectedStoryType === option ? null : option)
+                    }
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="story-mission-control-pill-row">
+              <p className="story-mission-control-pill-label">Story Goals</p>
+              <div className="story-mission-control-pills">
+                {STORY_GOAL_OPTIONS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`story-mission-control-pill ${
+                      selectedGoals.includes(option) ? "story-mission-control-pill-active" : ""
+                    }`}
+                    onClick={() => toggleGoal(option)}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="story-mission-control-new-actions">
             <Button variant="primary" onClick={handleBuildWithAi}>
               ✨ Build with AI
@@ -225,6 +510,83 @@ export default function StoryMissionControl({
           </div>
         </div>
       </Card>
+
+      {continueCard && (
+        <Card
+          title="Continue Writing"
+          className="story-mission-control-continue"
+          action={
+            <Button onClick={() => onIntent({ type: "continue-writing", bookId: continueCard.book.id })}>
+              Continue
+            </Button>
+          }
+        >
+          <div className="story-mission-control-continue-body">
+            <span className="story-mission-control-continue-portrait">
+              {continueHero ? (
+                resolveHeroPortrait(continueHero.id).imageUrl ? (
+                  <img src={resolveHeroPortrait(continueHero.id).imageUrl ?? ""} alt="" />
+                ) : (
+                  <GeometricAvatar size={40} accent={getEntityAccent(continueHero)} />
+                )
+              ) : null}
+            </span>
+            <div>
+              <p className="story-mission-control-continue-title">{continueCard.book.name}</p>
+              <p className="story-mission-control-continue-meta">
+                {continueCard.positionLabel}
+                {continueCard.heroName ? ` · ${continueCard.heroName}` : ""}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <div className="story-mission-control-inspiration">
+        <p className="story-mission-control-section-label">Need inspiration?</p>
+        <div className="story-mission-control-inspiration-track">
+          {INSPIRATION_PROMPTS.map((prompt) => (
+            <button
+              key={prompt.text}
+              type="button"
+              className="story-mission-control-inspiration-card"
+              onClick={() => handlePromptFromCarousel(prompt.text)}
+            >
+              {prompt.text}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {recentlyCreatedHeroes.length > 0 && (
+        <div className="story-mission-control-recent">
+          <p className="story-mission-control-section-label">Recently Created</p>
+          <div className="story-mission-control-recent-list">
+            {recentlyCreatedHeroes.map((hero) => {
+              const entity = entitiesById.get(hero.id);
+              if (!entity) return null;
+              const portrait = resolveHeroPortrait(hero.id);
+              return (
+                <button
+                  key={hero.id}
+                  type="button"
+                  className="story-mission-control-recent-chip"
+                  onClick={() => onIntent({ type: "new-with-ai", heroId: hero.id })}
+                >
+                  <span className="story-mission-control-recent-avatar">
+                    {portrait.imageUrl ? (
+                      <img src={portrait.imageUrl} alt="" />
+                    ) : (
+                      <GeometricAvatar size={28} accent={getEntityAccent(entity)} />
+                    )}
+                  </span>
+                  {hero.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="story-mission-control-browse">
         <Button variant="ghost" onClick={() => onIntent({ type: "browse-library" })}>

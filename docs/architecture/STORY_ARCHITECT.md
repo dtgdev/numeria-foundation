@@ -2156,3 +2156,220 @@ forward at all.
   (the PRD's own recurring example) resolves to a real Character
   (`NUM-CHR-000012-vector`), confirming `parseStoryIdea()`'s hero
   detection has real data to match against.
+
+## v4.14.1 -- Living Story Mission Control
+
+### Request
+
+Full PRD titled "v4.14.1 -- Living Story Mission Control," posted
+alongside a screenshot of the just-shipped v4.14.0 landing page. The
+user praised v4.14.0's intent-first direction but said the screen
+"doesn't yet inspire" and "still feels like a form" -- the stated
+vision: Numeria should feel like "Apple, Pixar, and ChatGPT combined,"
+and "before asking the author to write, inspire them to create." 15
+tasks: a rotating Living Welcome greeting; a Featured Hero of the Day
+spotlight with a one-click "Write a Story" action; an AI Inspiration
+Carousel of curated idea prompts; Rich Hero Selection (visual cards
+with portrait/symbol/domain color/description, replacing plain
+chips); an enriched Continue Writing card; Story Goals (checkbox
+selector); Audience shown upfront instead of hidden; Story Type
+(creative genres + enterprise categories); an "AI Conversation Mode"
+mic control; a Recently Created heroes strip; a "Living Universe"
+ambient background reflecting the selected hero; a one-screen layout
+with a specified section order; Smart Intent Recognition spanning
+both bedtime-story and corporate-compliance examples; an Enterprise
+Learning Expansion (Learning Domains: Education/Corporate/
+Healthcare/Finance/Legal/Manufacturing/Energy/Government); and small
+delight touches (hero smiles, AI "thinking" copy, book-opening
+transition). Closing "Future Vision": this screen should become the
+creative front door for every future platform built on Numeria
+Forge, spanning children's math stories through FDA compliance
+training and AI coaching simulations.
+
+### Design decisions
+
+Scoped to a Core Release, per this session's standing convention.
+Kept every task that has a real, honest data source in this
+Foundation's Canon and fits the existing math-storytelling
+architecture; declined or narrowed everything that would require
+fabricating data or building new backend infrastructure this release
+doesn't include (full list below).
+
+- **No fabricated hero quotes.** Real Character `role`/`summary`
+  Canon fields already read like the PRD's own worked example
+  (Vector's real `role: Guardian of Direction and Magnitude` nearly
+  matches the PRD's "Guardian of Direction") --
+  `resolveHeroTagline()` uses them verbatim instead of inventing
+  first-person dialogue. Real-data check: all 19 real Characters have
+  a non-empty `role`; 18 of 19 also have `summary` as a fallback.
+- **No fabricated "% complete" for Continue Writing.** Confirmed
+  (again) that no persisted Scene in this Canon carries a
+  draft/progress field -- a Scene is only ever written to Canon at
+  publish time, so it is always 100% "complete" by definition. The
+  card is enriched visually (hero portrait) instead of numerically.
+- **Featured Hero of the Day, deterministic by real calendar date.**
+  This Canon carries no popularity/"trending" signal, so the daily
+  rotation is a deterministic `Math.floor(now/86400000) % heroes.length`
+  pick over all real Characters (sorted by id for stability) --
+  never `Math.random()`, so a page refresh mid-session shows the same
+  hero it just showed. Prefers the real hero behind whatever Book the
+  author is already resuming (the same `resumeBook` Continue Writing
+  already resolves) as an honest "recent activity" signal first.
+- **Story Goals / Audience / Story Type fold into the free-text
+  brief, not a new backend field.** Confirmed
+  `StoryBlueprintDraftRequest` is only `{brief, hero_id}` -- no
+  structured field exists to bind these selections to. A new
+  `buildEnrichedPrompt()` helper composes a visible prefix ("Audience:
+  ...", "Story type: ...", "Emphasize: ...") ahead of the author's own
+  idea text, so the selections are never hidden metadata -- they're
+  right there in the same brief Story Architect's Vision stage reads
+  and the author can edit further.
+- **Story Type and Audience scoped to this Foundation's actual
+  domain.** Kept the PRD's math-storytelling genres (Adventure/
+  Mystery/Comedy/Fantasy/Sci-Fi/Historical) and age/grade bands
+  (Ages 5-7 through College). Declined the PRD's enterprise half of
+  each list (Corporate Training/Healthcare/Leadership/Ethics/Safety/
+  Compliance as a Story Type; Corporate Training as an Audience) --
+  see Enterprise Learning Expansion below.
+- **"Living Universe" scoped to the existing 8-domain-family flat
+  wash, not 19 bespoke per-hero animations.** Reused
+  `signatureEffectFamily()` (v3.8.0/v3.9.0's own precedent) driven off
+  a Character's real `mathematical_domain` field (a plain tag list on
+  the Canon record itself, e.g. Vector's `[vectors, direction,
+  magnitude, physics]`) -- no new DNA fetch needed just to tint the
+  page background. New `resolveHeroAtmosphereFamily()` helper.
+- **"AI Conversation Mode" scoped to plain voice dictation.** A real
+  conversational-AI brainstorming loop ("Should Vector already know
+  direction, or discover it during the story?") needs stateful
+  multi-turn backend infrastructure this release doesn't build.
+  Implemented instead: a "🎙" dictate button using the same ambient
+  `SpeechRecognition` shim v4.4.0 already declares, appending spoken
+  text to the idea box -- honest plain dictation, not claimed as
+  conversational AI.
+- **Recently Created uses id-order, not fabricated timestamps.** No
+  `created_at`/`modified_at` exists anywhere on `CanonEntity` (a gap
+  this module already documented for v4.14.0's Drafts section).
+  Character ids in this Foundation are assigned sequentially at
+  creation (`NUM-CHR-000001`, `NUM-CHR-000002`, ...), so the numeric
+  id suffix, descending, is the one real signal this Canon carries
+  toward "recently created" -- documented in code as an honest
+  approximation, not a real timestamp.
+- **Declined: Enterprise Learning Expansion (Task 14) and the
+  enterprise half of Story Type/Audience (Task 8/part of Task 7).**
+  Building real Learning Domains (Corporate/Healthcare/Finance/
+  Legal/Manufacturing/Energy/Government) that adapt terminology,
+  assessment style, and learning objectives is a genuine new content
+  domain this Foundation's Canon has zero data for today (every real
+  Character, Concept, and Scene is math-education content) -- adding
+  UI for domains with no real backing content would be the exact
+  fabrication this codebase's conventions forbid. The PRD's own
+  "Future Vision" section frames this as where the platform is
+  *headed*, not a claim about today's Canon.
+- **Declined: literal AI "I'm thinking..." copy while grounding
+  Canon, and the "opens a book" loading transition (Task 15, partial).**
+  Mission Control itself makes no AI calls -- those loading states
+  belong to Story Architect's own generation flow (already covered by
+  its existing loading UI) or the Living Story Canvas's book-opening
+  transition (already shipped in v3.9.0's "Cinematic Book Transition").
+  Duplicating them here would either be dishonest (claiming an AI call
+  that hasn't started) or inconsistent (a second, different transition
+  animation for the same conceptual moment).
+- **"One Screen Experience" interpreted as one calm scrollable
+  column, not a hard zero-scroll clamp.** Enforcing a literal
+  never-scrolls guarantee across arbitrary viewport sizes and DPI
+  would mean either hiding real functionality (Drafts, Recently
+  Created) behind extra clicks or shrinking content until it's
+  unreadable on smaller screens. Keeping the PRD's specified section
+  order (Welcome -> Featured Hero -> New Story -> Continue Writing ->
+  Need Inspiration -> Browse Library) does the honest version of the
+  same goal: everything the PRD names appears in that priority order,
+  in one column, with no forced multi-panel layout.
+- **Hero smiles / symbol glows on selection (part of Task 15).**
+  Declined as a distinct micro-interaction -- the existing
+  `.story-mission-control-hero-card-selected` accent-tinted border/
+  background state (this release) already gives the same "you picked
+  this hero" feedback `HeroGridCard` provides everywhere else in
+  Studio; a second, hero-specific animation would be a third visual
+  language for the same fact.
+
+### Fix
+
+- `storyMissionControl.ts` -- new pure helpers: `resolveWelcomeGreeting()`
+  (real time-of-day + real signed-in first name + a calendar-date-
+  rotated inspirational subline), `resolveFeaturedHeroOfTheDay()`,
+  `STORY_GOAL_OPTIONS`/`AUDIENCE_OPTIONS`/`STORY_TYPE_OPTIONS`,
+  `buildEnrichedPrompt()`, `INSPIRATION_PROMPTS`,
+  `resolveRecentlyCreatedHeroes()`, `resolveHeroAtmosphereFamily()`,
+  `resolveHeroTagline()`.
+- `StoryMissionControl.tsx` -- full redesign: a `HeroGridCard` shared
+  component (real portrait via `resolveLibraryPortrait()` + real
+  accent via `getEntityAccent()` + real tagline); a Living Welcome
+  header wired to `useAuth()`; a Featured Hero spotlight `Card`; the
+  hero chip row replaced by a rich `HeroGridCard` grid (one
+  `buildLibraryEntityIndex()` scan, not a fetch per card); Continue
+  Writing enriched with the hero's own portrait; Audience/Story
+  Type/Story Goals compact pill rows; an AI Inspiration Carousel; a
+  Recently Created hero strip; a "🎙" dictate button using the
+  ambient `SpeechRecognition` shim; a per-domain-family ambient
+  atmosphere class on the root element.
+- `StoryMissionControl.css` -- new selectors for all of the above,
+  including 8 `.story-mission-control-atmosphere-*` rules mirroring
+  `StoryStudio.css`'s own atmosphere palette, a mic pulse animation,
+  and reduced-motion overrides for both.
+
+### Declined, with reasons
+
+(See "Design decisions" above for the full reasoning behind each.)
+
+- Enterprise Learning Expansion (Task 14) and the enterprise half of
+  Story Type/Audience (Task 8, part of Task 7) -- no real Canon
+  content exists for any non-math domain yet.
+- Full conversational-AI "Talk to the Story Architect" brainstorming
+  (Task 9) -- scoped to plain voice dictation; no stateful multi-turn
+  AI backend exists in this release.
+- Fabricated hero quotes/dialogue (Tasks 2, 4) -- real `role`/
+  `summary` Canon text used instead.
+- Numeric "% complete" for Continue Writing (Task 5) -- no persisted
+  Scene ever carries a draft/progress field; enriched visually
+  instead.
+- Fabricated "last created" timestamps for Recently Created (Task 10)
+  -- `CanonEntity` carries no `created_at`/`modified_at` anywhere;
+  numeric id-order used as an honest, documented approximation.
+- 19 bespoke per-hero "Living Universe" animations (Task 11) -- the
+  existing 8-domain-family flat wash reused instead.
+- Literal AI "I'm thinking..." copy and a second book-opening
+  transition inside Mission Control itself (Task 15, partial) --
+  Mission Control makes no AI calls of its own; those states already
+  exist on the flows they belong to (Story Architect generation,
+  Living Story Canvas).
+- A hard zero-scroll "One Screen" clamp (Task 12) -- interpreted as
+  one calm scrollable column in the PRD's specified section order
+  instead, to avoid hiding real functionality on smaller viewports.
+- A distinct hero-smile/symbol-glow selection animation (Task 15,
+  partial) -- the existing accent-tinted selected-card state already
+  covers the same feedback.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean, zero errors
+  (stale `.tsbuildinfo` cleared first).
+- `npx tsc -b --force` -- clean, zero errors.
+- Brace-balance check on the new CSS (75 open / 75 close).
+- className cross-check: every `story-mission-control-*` class used
+  in the `.tsx` has a corresponding rule in the `.css` (the 4
+  apparent gaps found by the automated diff are template-literal
+  prefixes like `story-mission-control-atmosphere-${family}` and base
+  `Card` className hooks with no own rule -- the same pattern the
+  pre-existing v4.14.0 code already used for `.story-mission-control-continue`).
+- Real-data check against this Foundation's actual Canon (19 real
+  Characters): all 19 have a real `role` field (`resolveHeroTagline()`
+  never falls through to an empty string in practice today); 17 of 19
+  carry `mathematical_domain` as a real list (the other 2 correctly
+  resolve to the `default` atmosphere family); a Python
+  reimplementation of `resolveRecentlyCreatedHeroes()`'s id-suffix
+  sort against the real `knowledge/characters/*/entity.yaml` files
+  produced a stable, correctly-ordered top-3 (`NUM-CHR-000019`,
+  `-000018`, `-000017`); the same reimplementation of
+  `resolveFeaturedHeroOfTheDay()`'s date-seeded pick resolved to a
+  real Character id for today's date, confirming the rotation logic
+  has real data to select from.
