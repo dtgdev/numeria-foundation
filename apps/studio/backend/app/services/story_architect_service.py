@@ -632,10 +632,16 @@ class StoryArchitectService:
         # generation error and can regenerate -- never a broken, empty
         # screen.
         if len(scenes) < 3:
+            # Note: no "Story Blueprint generation failed:" prefix here --
+            # the router's generic exception handler already adds that
+            # prefix once when it converts this into an HTTPException
+            # (see routers/story_architect.py). Including it here too
+            # (an earlier v4.18.1 draft did) doubled the prefix in the
+            # message the author actually sees.
             raise RuntimeError(
-                "Story Blueprint generation failed: the model proposed "
-                f"too few scenes ({len(scenes)}, need at least 3). Try "
-                "Regenerate, or rephrase your Story Vision."
+                f"The model proposed too few scenes ({len(scenes)}, need "
+                "at least 3). Try Regenerate, or rephrase your Story "
+                "Vision."
             )
 
         age_min = int(draft.get("target_age_min", 6))

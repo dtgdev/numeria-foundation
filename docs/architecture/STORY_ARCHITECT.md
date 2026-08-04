@@ -3554,3 +3554,40 @@ handoff.
   `except Exception` clause in `routers/story_architect.py` that
   already surfaces the Hero/Concept validation errors, so no router
   changes were needed.
+
+## v4.18.2 -- Doubled Error Message (bugfix)
+
+### Request
+
+Live smoke test of v4.18.1's own fix (screenshot) showed the guard
+working -- an honest error now appears instead of an empty Review
+Studio -- but the message itself read: "Story Blueprint generation
+failed: Story Blueprint generation failed: the model proposed too few
+scenes (0, need at least 3). Try Regenerate, or rephrase your Story
+Vision." -- doubled.
+
+### Root cause
+
+`routers/story_architect.py`'s generic `except Exception as exc:`
+handler already prepends `f"Story Blueprint generation failed:
+{exc}"` when converting any exception from `generate_blueprint()` into
+an `HTTPException`. v4.18.1's new `RuntimeError` message included that
+exact same prefix itself, so it appeared twice once the router added
+its own copy. The two pre-existing validation errors right above it
+(invalid Hero id / invalid Concept id) don't have this problem because
+their message text never included the prefix in the first place.
+
+### Fix
+
+Removed the redundant prefix from the v4.18.1 `RuntimeError` message
+in `story_architect_service.py` so it now reads simply "The model
+proposed too few scenes (N, need at least 3). Try Regenerate, or
+rephrase your Story Vision." -- matching the style of the two existing
+validation errors, with the router adding its one prefix as before.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean (no frontend files
+  touched, re-run for completeness).
+- `python3 -c "import ast; ast.parse(...)"` on
+  `story_architect_service.py` -- clean.
