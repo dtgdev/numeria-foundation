@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { generateAiDraft, getAiStatus } from "../../../../../../api/ai";
@@ -59,6 +59,15 @@ interface StoryReviewStudioProps {
   targetAgeMax: number;
   targetAgeLabel: string;
   draftVersion: number;
+  /** v4.18.0 -- "Direct to Draft". When true, Review Studio writes the
+   * entire first draft itself the moment it mounts (calling the exact
+   * same `handleDraftAll()` the "✨ AI Writes the Rest" button already
+   * triggers), so an author who just accepted an AI blueprint lands on
+   * a real story instead of an empty manuscript. One-shot: consumed
+   * via `onAutoDraftConsumed` as soon as the run starts, so re-opening
+   * Review Studio later (e.g. after Close) never re-triggers it. */
+  autoDraftAll?: boolean;
+  onAutoDraftConsumed?: () => void;
   onClose: () => void;
   onUpdateSceneDraft: (sceneIndex: number, nextDraftText: string) => void;
   onApprove: () => void;
@@ -134,11 +143,17 @@ export default function StoryReviewStudio({
   targetAgeMax,
   targetAgeLabel,
   draftVersion,
+  autoDraftAll = false,
+  onAutoDraftConsumed,
   onClose,
   onUpdateSceneDraft,
   onApprove,
 }: StoryReviewStudioProps) {
   const manuscriptRef = useRef<HTMLDivElement>(null);
+  // v4.18.0 -- guards the auto-draft effect against React 18 Strict
+  // Mode's development-only double-invocation of effects (which would
+  // otherwise fire two overlapping `handleDraftAll()` runs).
+  const autoDraftStartedRef = useRef(false);
 
   const chapters = useMemo(() => buildManuscript(scenes), [scenes]);
   const totalWords = useMemo(() => manuscriptTotalWords(chapters), [chapters]);
@@ -231,6 +246,21 @@ export default function StoryReviewStudio({
       setDraftingAll(false);
     }
   }
+
+  // v4.18.0 -- "Direct to Draft" auto-fire. Reuses `handleDraftAll()`
+  // wholesale (same AI status check, same per-scene brief, same error
+  // handling) rather than duplicating any drafting logic -- the only
+  // difference from the manual "✨ AI Writes the Rest" button is *when*
+  // it's called. Consumes the one-shot flag immediately so this can
+  // never re-run for the same mount (Strict Mode double-invoke) or a
+  // later re-open of Review Studio.
+  useEffect(() => {
+    if (!autoDraftAll || autoDraftStartedRef.current) return;
+    autoDraftStartedRef.current = true;
+    onAutoDraftConsumed?.();
+    void handleDraftAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoDraftAll]);
 
   function handleManuscriptMouseUp(event: ReactMouseEvent<HTMLDivElement>) {
     const selection = window.getSelection();

@@ -188,6 +188,18 @@ export default function StoryArchitectWorkspace({
   // Starts at 1 the first time Review Studio is opened.
   const [reviewDraftVersion, setReviewDraftVersion] = useState(0);
 
+  // v4.18.0 -- "Direct to Draft." The author's own complaint: after
+  // generating a blueprint, the app was still asking them to be a
+  // project manager (Narrative Purpose, Educational Purpose,
+  // Characters, Location, Summary...) before ever experiencing the
+  // story. This one-shot flag tells the freshly-opened Review Studio
+  // to immediately write the whole first draft itself, so the very
+  // next thing the author sees after accepting a blueprint is the
+  // actual story -- not an empty Storyboard full of forms. Consumed
+  // (set back to false) by Review Studio once the auto-draft run
+  // starts, so re-opening Review Studio later never re-triggers it.
+  const [autoDraftPending, setAutoDraftPending] = useState(false);
+
   // v4.11.0 -- "Architect as Primary Workspace". Each scene's real
   // current lifecycle stage (Blueprint -> Write -> Review ->
   // Approved), keyed by index -- the same convention `activeIndex`
@@ -604,7 +616,18 @@ export default function StoryArchitectWorkspace({
     setScenes(draft.scenes);
     setActiveIndex(null);
     setCanvasEditing(false);
-    setStage("blueprint");
+
+    // v4.18.0 -- go straight to the story, not the forms. Accepting a
+    // blueprint used to drop the author on the Storyboard, where the
+    // first thing they saw was empty per-scene fields (Narrative
+    // Purpose, Educational Purpose, Characters, Location, Summary).
+    // Now it jumps directly to Story Review Studio and asks it to
+    // auto-write the entire first draft, so the author's very next
+    // moment is reading a real story. The Storyboard and its fields
+    // are still there afterward for anyone who wants them.
+    setReviewDraftVersion((value) => Math.max(1, value));
+    setAutoDraftPending(true);
+    setStage("review-studio");
 
     // v4.13.0 -- "Blueprint Alignment". A fresh generation always
     // starts scenes and vision perfectly aligned; any prior alignment
@@ -800,7 +823,7 @@ export default function StoryArchitectWorkspace({
               {generating ? "Regenerating…" : "🔄 Regenerate"}
             </Button>
             <Button onClick={handleAcceptBlueprintProposal}>
-              Looks Good -- Open in Storyboard
+              Looks Good -- Write My Story
             </Button>
           </div>
         </Card>
@@ -1146,6 +1169,8 @@ export default function StoryArchitectWorkspace({
           targetAgeMax={targetAgeMax}
           targetAgeLabel={targetAgeLabel}
           draftVersion={Math.max(1, reviewDraftVersion)}
+          autoDraftAll={autoDraftPending}
+          onAutoDraftConsumed={() => setAutoDraftPending(false)}
           onClose={() => setStage("blueprint")}
           onUpdateSceneDraft={handleUpdateSceneDraft}
           onApprove={handleApproveReview}
