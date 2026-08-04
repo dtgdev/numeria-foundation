@@ -19,7 +19,20 @@ import type {
   SpeakingRole,
 } from "../../../../storyArchitectProfile";
 
+import {
+  buildContinuityChecklist,
+  buildNextScenePreview,
+  buildPreviousSceneRecap,
+  buildSceneCompletionSummary,
+  buildWritingMission,
+  computeSceneReadiness,
+} from "../../storyJourney";
+import type { JourneyStep } from "../../storyJourney";
+
+import SceneCompletionPanel from "../SceneCompletionPanel/SceneCompletionPanel";
+import SceneOpeningBriefing from "../SceneOpeningBriefing/SceneOpeningBriefing";
 import SceneReadingMode from "../SceneReadingMode/SceneReadingMode";
+import StoryEditorChat from "../StoryEditorChat/StoryEditorChat";
 import WriteCoPilotMenu from "../WriteCoPilotMenu/WriteCoPilotMenu";
 
 import "./SceneCard.css";
@@ -45,6 +58,22 @@ interface SceneCardProps {
   heroOptions: HeroOption[];
   locationOptions: LocationOption[];
   entitiesById: Map<string, CanonEntity>;
+  /** v4.15.0 -- "Guided Story Journey". The full scene list (so this
+   * card can build its own real previous-recap/next-preview/
+   * continuity without a second data layer), the audience band, a
+   * resolved id->name map for continuity/completion-summary cast
+   * mentions, the shared per-scene journey state for the embedded
+   * compact timeline, whether the previous scene is Approved (Scene
+   * Readiness's "Previous Scene" check), and the callbacks a
+   * completed scene's forward action needs. */
+  scenes: StoryArchitectSceneDraft[];
+  targetAgeMin: number;
+  targetAgeMax: number;
+  castNameById: Map<string, string>;
+  journeySteps: JourneyStep[];
+  previousSceneApproved: boolean;
+  onSelectScene: (index: number) => void;
+  onAdvanceToNextScene: () => void;
   expanded: boolean;
   /** v4.11.2 -- when true, this SceneCard is rendered inside the
    * Focus Writing layout (wider canvas, taller manuscript textarea).
@@ -177,6 +206,14 @@ export default function SceneCard({
   heroOptions,
   locationOptions,
   entitiesById,
+  scenes,
+  targetAgeMin,
+  targetAgeMax,
+  castNameById,
+  journeySteps,
+  previousSceneApproved,
+  onSelectScene,
+  onAdvanceToNextScene,
   expanded,
   focusMode = false,
   onToggleExpand,
@@ -203,6 +240,49 @@ export default function SceneCard({
     () => computeSceneReviewNotes(scene.draft),
     [scene.draft],
   );
+
+  // v4.15.0 -- "Guided Story Journey". Every value below traces back
+  // to a real field on `scenes`/`scene` (or an author's own stage
+  // clicks) -- see `storyJourney.ts`'s own doc comment for the "no
+  // fabricated observations" discipline this follows.
+  const nextScenePreview = useMemo(
+    () => buildNextScenePreview(scenes, index),
+    [scenes, index],
+  );
+
+  const previousRecap = useMemo(
+    () => buildPreviousSceneRecap(scenes, index),
+    [scenes, index],
+  );
+
+  const writingMission = useMemo(() => buildWritingMission(scene), [scene]);
+
+  const continuityItems = useMemo(
+    () =>
+      buildContinuityChecklist(
+        scenes,
+        index,
+        resolvedHeroName,
+        targetAgeMin,
+        targetAgeMax,
+        castNameById,
+      ),
+    [scenes, index, resolvedHeroName, targetAgeMin, targetAgeMax, castNameById],
+  );
+
+  const readiness = useMemo(
+    () =>
+      computeSceneReadiness(scene, resolvedHeroId, index, previousSceneApproved, continuityItems),
+    [scene, resolvedHeroId, index, previousSceneApproved, continuityItems],
+  );
+
+  const completionSummary = useMemo(() => {
+    const castNames = scene.characters
+      .filter((id) => id !== resolvedHeroId)
+      .map((id) => castNameById.get(id))
+      .filter((name): name is string => Boolean(name));
+    return buildSceneCompletionSummary(scene, resolvedHeroName, castNames);
+  }, [scene, resolvedHeroId, resolvedHeroName, castNameById]);
 
   return (
     <div
@@ -561,6 +641,22 @@ export default function SceneCard({
 
               {stage === "write" && (
                 <>
+                  <SceneOpeningBriefing
+                    sceneNumber={index + 1}
+                    previousRecap={previousRecap}
+                    mission={writingMission}
+                    continuityItems={continuityItems}
+                    readiness={readiness}
+                  />
+                  <StoryEditorChat
+                    context={{
+                      heroName: resolvedHeroName,
+                      sceneTitle: scene.title,
+                      narrativePurpose: scene.narrative_purpose,
+                      educationalPurpose: scene.educational_purpose,
+                      emotion: scene.emotion ?? "",
+                    }}
+                  />
                   <TextArea
                     className="scene-card-manuscript-textarea"
                     value={scene.draft}
@@ -631,17 +727,16 @@ export default function SceneCard({
               )}
 
               {stage === "approved" && (
-                <>
-                  <p className="scene-card-manuscript-approved-text">{scene.draft}</p>
-                  <div className="scene-card-approved-banner">
-                    <span aria-hidden="true">✓</span> Approved -- this scene's writing is locked in.
-                  </div>
-                  <div className="scene-card-stage-footer">
-                    <Button variant="secondary" onClick={() => onChangeStage("write")}>
-                      Revise
-                    </Button>
-                  </div>
-                </>
+                <SceneCompletionPanel
+                  sceneNumber={index + 1}
+                  totalScenes={totalScenes}
+                  summary={completionSummary}
+                  nextScene={nextScenePreview}
+                  journeySteps={journeySteps}
+                  onSelectScene={onSelectScene}
+                  onContinueNext={onAdvanceToNextScene}
+                  onRevise={() => onChangeStage("write")}
+                />
               )}
             </div>
           )}

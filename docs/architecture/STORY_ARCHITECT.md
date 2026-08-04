@@ -2650,3 +2650,180 @@ redesign."
   Story Setup and `None` (rendered as no summary suffix) for an
   unchosen one, matching the PRD's own worked example and the
   no-fabricated-default requirement.
+
+## v4.15.0 -- Guided Story Journey
+
+### Request
+
+A 15-task PRD asking Story Architect to become "a creative editor that
+guides the author from Scene 1 to a finished book," with the guiding
+principle "an author should never wonder what comes next." Today,
+approving a scene leaves the author on the same screen with no
+guidance toward the next creative step, even though the next scene
+already exists in the Blueprint.
+
+### Design decisions
+
+- **Tasks 4 (Story Journey Timeline) + 10 (Scene Progress) + 15
+  (Persistent Creative Momentum) consolidated into one
+  `StoryJourneyTimeline` component.** All three describe the same real
+  per-scene lifecycle signal (`stageByIndex`, already computed by the
+  Workspace) at different sizes: a `"compact"` chip row with an "X of
+  Y scenes complete" caption, and a `"chain"` vertical connector list
+  with per-step titles. A separate always-on "Continue Writing" card
+  for Task 15 was judged redundant with the timeline's own glowing
+  "current" state and was not built separately.
+- **Task 2's "AI Editor Transition" summary is a rule-based template
+  (`buildSceneCompletionSummary()`), not a live AI call.** This
+  guarantees "a real completion summary grounded in the manuscript and
+  blueprint... no fabricated observations" deterministically, whether
+  or not the optional AI backend is configured -- the same discipline
+  `storyArchitectProfile.ts`'s `computeCoPilotNotes()`/
+  `computeDirectorSuggestions()` already hold themselves to.
+- **Task 9's "AI Conversation Before Writing" is the one genuinely
+  AI-backed piece** (`StoryEditorChat.tsx`), reusing
+  `generateAiDraft()`/`getAiStatus()` exactly as `StoryCoPilot.tsx`
+  does. Strictly advisory per the PRD: the response's `rationale` is
+  shown as the editor's answer in a running Q&A history; there is no
+  "apply" action, since a spoken answer to "should the river feel
+  dangerous?" isn't a text edit to accept or reject.
+- **Task 7's Continuity Checklist is built only from concrete
+  structural signals this Canon actually has** -- a recurring
+  Location, a recurring supporting Character, an emotion transition
+  between two real scenes, and the Book's own audience band. No
+  literary-motif detection ("the golden arrow returns") is attempted,
+  since that would require inventing meaning the Blueprint doesn't
+  encode.
+- **Task 11's Book Progress omits the PRD mockup's fabricated
+  word-count target** ("420 / 3,000") -- no such target exists
+  anywhere in the real Blueprint schema -- and **relabels "Learning
+  Goals Covered" as "Scenes with a Learning Purpose."** Scenes don't
+  carry distinct `LearningObjective` entities of their own in this
+  Canon, only the Book-level `learningGoal` plus each Scene's own
+  `educational_purpose` text; the relabel names the real, honest proxy
+  this app actually has instead of implying a metric that doesn't
+  exist.
+- **Task 12/13's Celebration + Production Pipeline reuse existing real
+  actions.** "Read Book" reuses the already-built `StoryPreview`
+  overlay as-is; "Publish to Canon" reuses the already-built
+  `handleApprove()` / "Approve Blueprint & Create Story" action as-is
+  -- `BookCompletionCelebration` doesn't duplicate either, it gives
+  them a celebratory home. The other four production stages
+  (Illustrations, Voice, Animation, Lesson) are shown as an
+  **informational, non-clickable roadmap**: no real Scene/Book Canon
+  entities exist for those Studios to operate on until *after*
+  publish, and linking to them pre-publish would either 404 or require
+  fabricating ids that don't exist yet.
+- **"Assessment," present in the PRD's own mockup, is declined
+  outright.** No real entity type or Studio exists anywhere in this
+  app for an Assessment stage, unlike Illustrations/Voice/Animation/
+  Lesson/Publication, which all have real, working Studios already.
+- **Task 14's Cinematic Transitions scoped to tasteful CSS fade/
+  slide-in animations**, all respecting `prefers-reduced-motion`,
+  rather than literal page-turn/notebook-closing skeuomorphism or
+  audio cues -- unfounded scope creep beyond what the guided-journey
+  goal actually requires, and this app already has a dedicated
+  post-publish cinematic system (`architectCinematic` in
+  `StoryStudio.tsx`) that this release does not duplicate.
+- **`allScenesApproved` gates the entire canvas, not just the last
+  scene.** When every scene in the Blueprint is Approved,
+  `BookCompletionCelebration` replaces the Storyboard/Focus canvas
+  entirely (in both `layoutMode`s) rather than being just another
+  per-scene state -- matching the PRD's "completing the final scene
+  transitions into production instead of ending the workflow."
+
+### Fix
+
+- `storyJourney.ts` (new) -- pure helpers, all grounded in real
+  `StoryArchitectSceneDraft` fields or a scene's own real lifecycle
+  stage: `buildSceneCompletionSummary()`, `buildNextScenePreview()`,
+  `buildPreviousSceneRecap()`, `buildWritingMission()`,
+  `buildContinuityChecklist()`, `computeSceneReadiness()`,
+  `buildJourneySteps()`/`countApprovedScenes()`,
+  `computeBookProgress()`, `qualityBandForHealthPercent()` (reuses
+  `computeBlueprintHealth()`'s existing percent, not a second
+  metric), and `PRODUCTION_ROADMAP_STAGES`.
+- `StoryJourneyTimeline` (new) -- compact chip row / vertical chain
+  connector, shared by both the Completion Panel and (implicitly, via
+  the same `buildJourneySteps()` data) the rest of the journey UI.
+- `SceneCompletionPanel` (new) -- replaces the old static "Approved --
+  locked in" banner as the entire content of an Approved scene's
+  canvas: achievements list, embedded compact timeline, and (when a
+  next scene exists) its Goal/Emotion/Est. Length plus a "Continue
+  Writing Scene N+1 ->" primary action and a small "Revise this scene"
+  secondary link.
+- `SceneOpeningBriefing` (new) -- a collapsible "Previously" / "Today's
+  Mission" / "Carry Forward" / "Scene Ready" panel shown at the top of
+  a scene's Write stage, before the manuscript textarea.
+- `StoryEditorChat` (new) -- the advisory AI conversation panel,
+  inserted directly beneath `SceneOpeningBriefing`.
+- `BookProgressPanel` (new) -- a small always-visible 4-stat grid
+  (unused by this release's wiring pass, kept alongside
+  `BookCompletionCelebration` for the same real `BookProgress` shape).
+- `BookCompletionCelebration` (new) -- the end-of-book screen: stats,
+  Read Book / Publish to Canon actions, and the informational
+  production roadmap.
+- `StoryArchitectWorkspace.tsx` -- computes `castNameById` (from the
+  existing `heroOptions`), `journeySteps`/`bookProgress`
+  (`buildJourneySteps()`/`computeBookProgress()` over the existing
+  `scenes`/`stageByIndex`), `continuityQuality`
+  (`qualityBandForHealthPercent(blueprintProgress.percent)`),
+  `allScenesApproved`, and `previousSceneApproved`; gates the canvas
+  with `allScenesApproved` in front of both the Focus and Storyboard
+  branches; adds `handleAdvanceToNextScene()` (advances `activeIndex`
+  and moves an unstarted next scene from Blueprint into Write, exactly
+  `handleApprove`'s existing `Start Writing ->` transition); threads
+  the new props into both existing `<SceneCard>` invocations.
+- `SceneCard.tsx` -- the `stage === "approved"` block now renders
+  `<SceneCompletionPanel>` instead of the old static banner; the
+  `stage === "write"` block now renders `<SceneOpeningBriefing>` and
+  `<StoryEditorChat>` immediately above the manuscript textarea.
+
+### Declined, with reasons
+
+- **A separate always-on "Continue Writing" card** (Task 15) -- the
+  `StoryJourneyTimeline`'s own "current" glow already carries this
+  signal; a second component would duplicate the same real data.
+- **A live-AI "AI Editor Transition" summary** (Task 2) -- deliberately
+  rule-based so it's always available and never risks an LLM inventing
+  an observation the manuscript doesn't support.
+- **A fabricated word-count target for Book Progress** (Task 11) --
+  no such target exists in the real Blueprint schema; showing one
+  would violate this session's "no fabricated data" convention.
+- **"Assessment" as a production-roadmap stage** (Task 12/13) -- no
+  real entity type or Studio exists for it anywhere in this app.
+- **Cross-session draft persistence** -- no backend persistence infra
+  exists for in-progress Blueprint drafts, and v4.14.0 deliberately
+  made re-opening Story Architect start fresh; out of scope here.
+- **Literal page-turn/notebook-closing skeuomorphism and audio cues**
+  (Task 14) -- scoped down to CSS fade/slide-in transitions that
+  respect `prefers-reduced-motion`; this app already has a dedicated
+  post-publish cinematic system (`architectCinematic`) this release
+  does not duplicate.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` -- clean, zero errors.
+- `npx tsc -b --force` -- clean, zero errors (the PRD's own explicit
+  acceptance criterion).
+- CSS brace-balance check across all 6 new `.css` files -- every file
+  balanced (20/20, 21/21, 20/20, 8/8, 6/6, 19/19).
+- className cross-reference between each new `.tsx`/`.css` pair -- no
+  real gaps; the only apparent misses were template-literal state
+  suffixes (`story-journey-dot-${step.state}`,
+  `story-journey-chain-node-${step.state}`) that do exist as literal
+  CSS classes once expanded.
+- Real-data-derived logic check: a standalone Python reimplementation
+  of `buildContinuityChecklist()`, `computeSceneReadiness()`,
+  `buildNextScenePreview()`, `buildPreviousSceneRecap()`, and
+  `computeBookProgress()` against three scene drafts built from real
+  Detective Derivative Canon content (`NUM-SCN-000001`
+  "Derivative Meets Delta," `NUM-SCN-000002`, `NUM-SCN-000003`)
+  confirmed: the continuity checklist correctly detects the recurring
+  location and cast member and the Curious -> Wonder emotion
+  transition between scenes 1 and 2, and correctly resets when scene 3
+  changes location and cast; Scene Readiness correctly gates on the
+  missing learning goal and un-approved previous scene for scene 3;
+  and Book Progress correctly reports 1 scene approved, 31 words
+  written, a 1-minute reading estimate, and 2 of 3 scenes with a
+  learning purpose.

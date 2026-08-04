@@ -1,0 +1,37 @@
+.book-progress-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.book-progress-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.book-progress-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.book-progress-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.book-progress-label {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}

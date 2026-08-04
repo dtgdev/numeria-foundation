@@ -1,0 +1,121 @@
+.book-completion-celebration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-7, var(--numeria-space-4)) var(--numeria-space-4);
+  border-radius: var(--numeria-radius-lg);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  text-align: center;
+  animation: book-completion-fade-in 0.4s ease;
+}
+
+@keyframes book-completion-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.book-completion-eyebrow {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--numeria-canon-blue);
+}
+
+.book-completion-title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.book-completion-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--numeria-space-5, var(--numeria-space-4));
+  margin: var(--numeria-space-2) 0;
+}
+
+.book-completion-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.book-completion-stat-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.book-completion-stat-label {
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+}
+
+.book-completion-actions {
+  display: flex;
+  gap: var(--numeria-space-3);
+}
+
+.book-completion-roadmap {
+  margin-top: var(--numeria-space-3);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.book-completion-roadmap-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-completion-roadmap-stages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.book-completion-roadmap-stage {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  color: var(--numeria-text-muted);
+}
+
+.book-completion-roadmap-stage-done {
+  border-color: var(--numeria-success-text, var(--numeria-canon-blue));
+  color: var(--numeria-success-text, var(--numeria-canon-blue));
+  background: var(--numeria-success-bg, var(--numeria-surface-soft));
+}
+
+.book-completion-roadmap-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--numeria-text-muted);
+  max-width: 420px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-completion-celebration {
+    animation: none;
+  }
+}

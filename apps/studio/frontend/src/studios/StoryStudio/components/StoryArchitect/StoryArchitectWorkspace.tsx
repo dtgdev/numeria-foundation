@@ -40,8 +40,16 @@ import type { SceneLifecycleStage } from "../../storyArchitectProfile";
 import { hasVisionDrifted, pushAlignmentHistory } from "./blueprintAlignment";
 import type { AlignmentHistoryEntry, VisionSnapshot } from "./blueprintAlignment";
 
+import {
+  buildJourneySteps,
+  computeBookProgress,
+  countApprovedScenes,
+  qualityBandForHealthPercent,
+} from "./storyJourney";
+
 import BlueprintAlignmentBanner from "./components/BlueprintAlignmentBanner/BlueprintAlignmentBanner";
 import BlueprintProgress from "./components/BlueprintProgress/BlueprintProgress";
+import BookCompletionCelebration from "./components/BookCompletionCelebration/BookCompletionCelebration";
 import EducationalJourney from "./components/EducationalJourney/EducationalJourney";
 import SceneCard from "./components/SceneCard/SceneCard";
 import SceneImpactReview from "./components/SceneImpactReview/SceneImpactReview";
@@ -284,6 +292,61 @@ export default function StoryArchitectWorkspace({
   );
 
   const targetAgeLabel = `Ages ${targetAgeMin}-${targetAgeMax}`;
+
+  // v4.15.0 -- "Guided Story Journey". `castNameById` resolves cast
+  // member ids to names for the Continuity Checklist/Completion
+  // Summary -- reuses `heroOptions` (already every castable Character
+  // in this Canon) rather than re-deriving a second id->name map.
+  // `journeySteps`/`bookProgress` are the same real per-scene stage
+  // signal `stageByIndex` already computes, just reshaped for the
+  // Timeline/Progress/Celebration components. `allScenesApproved`
+  // gates the Celebration screen -- see `BookCompletionCelebration`'s
+  // own doc comment for why it replaces the canvas entirely rather
+  // than being just another scene state.
+  const castNameById = useMemo(
+    () => new Map(heroOptions.map((hero) => [hero.id, hero.name])),
+    [heroOptions],
+  );
+
+  const journeySteps = useMemo(
+    () => buildJourneySteps(scenes, stageByIndex, displayIndex),
+    [scenes, stageByIndex, displayIndex],
+  );
+
+  const bookProgress = useMemo(
+    () => computeBookProgress(scenes, stageByIndex),
+    [scenes, stageByIndex],
+  );
+
+  const continuityQuality = qualityBandForHealthPercent(blueprintProgress.percent);
+
+  const allScenesApproved =
+    scenes.length > 0 && countApprovedScenes(stageByIndex, scenes.length) === scenes.length;
+
+  const previousSceneApproved =
+    displayIndex === null || displayIndex === 0
+      ? true
+      : stageByIndex.get(displayIndex - 1) === "approved";
+
+  // v4.15.0 -- "Guided Story Journey" (Task 1, the forward action out
+  // of a completed scene). Advances to the next scene, and -- only if
+  // that scene hasn't been started yet -- moves it out of Blueprint
+  // into Write, exactly the same transition the "Start Writing ->"
+  // button already performs; a scene an author already progressed
+  // further (e.g. jumped ahead and wrote it) is left exactly as it
+  // was.
+  function handleAdvanceToNextScene() {
+    if (displayIndex === null) return;
+    const nextIndex = displayIndex + 1;
+    if (nextIndex >= scenes.length) return;
+
+    setActiveIndex(nextIndex);
+    if (getSceneStage(nextIndex, scenes[nextIndex]) === "blueprint") {
+      setSceneStage(nextIndex, "write");
+    }
+    setManualLayoutOverride(null);
+    setCanvasEditing(false);
+  }
 
   // v4.13.0 -- "Blueprint Alignment". A snapshot of the live story
   // vision, compared each render against `lastAlignedVision` to decide
@@ -677,7 +740,16 @@ export default function StoryArchitectWorkspace({
             />
           )}
 
-          {layoutMode === "focus" && activeScene && displayIndex !== null ? (
+          {allScenesApproved ? (
+            <BookCompletionCelebration
+              title={title}
+              progress={bookProgress}
+              continuityQuality={continuityQuality}
+              onReadBook={() => setPreviewOpen(true)}
+              onPublish={handleApprove}
+              publishing={publishing}
+            />
+          ) : layoutMode === "focus" && activeScene && displayIndex !== null ? (
             <div className="story-architect-focus">
               <div className="story-architect-focus-header">
                 <Button variant="ghost" onClick={() => setManualLayoutOverride("storyboard")}>
@@ -712,6 +784,14 @@ export default function StoryArchitectWorkspace({
                 heroOptions={heroOptions}
                 locationOptions={locationOptions}
                 entitiesById={entitiesById}
+                scenes={scenes}
+                targetAgeMin={targetAgeMin}
+                targetAgeMax={targetAgeMax}
+                castNameById={castNameById}
+                journeySteps={journeySteps}
+                previousSceneApproved={previousSceneApproved}
+                onSelectScene={handleSelectScene}
+                onAdvanceToNextScene={handleAdvanceToNextScene}
                 expanded={canvasEditing}
                 focusMode
                 onToggleExpand={() => setCanvasEditing((value) => !value)}
@@ -803,6 +883,14 @@ export default function StoryArchitectWorkspace({
                     heroOptions={heroOptions}
                     locationOptions={locationOptions}
                     entitiesById={entitiesById}
+                    scenes={scenes}
+                    targetAgeMin={targetAgeMin}
+                    targetAgeMax={targetAgeMax}
+                    castNameById={castNameById}
+                    journeySteps={journeySteps}
+                    previousSceneApproved={previousSceneApproved}
+                    onSelectScene={handleSelectScene}
+                    onAdvanceToNextScene={handleAdvanceToNextScene}
                     expanded={canvasEditing}
                     onToggleExpand={() => setCanvasEditing((value) => !value)}
                     onUpdate={(patch) => setScenes(updateScene(scenes, displayIndex, patch))}

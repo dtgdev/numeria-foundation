@@ -1,0 +1,139 @@
+.scene-opening-briefing {
+  border-radius: var(--numeria-radius-lg);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface-soft);
+  overflow: hidden;
+}
+
+.scene-opening-briefing-toggle {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: var(--numeria-space-3);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.scene-opening-briefing-toggle-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.scene-opening-briefing-toggle span[aria-hidden] {
+  margin-left: auto;
+  color: var(--numeria-text-muted);
+}
+
+.scene-opening-briefing-body {
+  padding: 0 var(--numeria-space-3) var(--numeria-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.scene-opening-briefing-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-opening-briefing-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-opening-briefing-recap {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-opening-briefing-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}
+
+.scene-opening-briefing-quote {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--numeria-text-primary);
+}
+
+.scene-opening-briefing-mission-headline {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--numeria-text-primary);
+}
+
+.scene-opening-briefing-mission-field {
+  margin: 0;
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-opening-briefing-mission-field span {
+  font-weight: 700;
+  color: var(--numeria-text-muted);
+}
+
+.scene-opening-briefing-mission-synopsis {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+  line-height: 1.4;
+}
+
+.scene-opening-briefing-continuity {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scene-opening-briefing-continuity li {
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+}
+
+.scene-opening-briefing-continuity li span {
+  color: var(--numeria-success-text, var(--numeria-canon-blue));
+  font-weight: 700;
+}
+
+.scene-opening-briefing-readiness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scene-opening-briefing-readiness-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--numeria-radius-pill);
+  border: 1px solid var(--numeria-border);
+  color: var(--numeria-text-muted);
+}
+
+.scene-opening-briefing-readiness-chip-met {
+  border-color: var(--numeria-success-text, var(--numeria-canon-blue));
+  color: var(--numeria-success-text, var(--numeria-canon-blue));
+  background: var(--numeria-success-bg, var(--numeria-surface));
+}

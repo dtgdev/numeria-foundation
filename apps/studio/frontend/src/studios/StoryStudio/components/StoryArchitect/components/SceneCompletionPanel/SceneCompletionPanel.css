@@ -1,0 +1,137 @@
+.scene-completion-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border-radius: var(--numeria-radius-lg);
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  animation: scene-completion-fade-in 0.35s ease;
+}
+
+@keyframes scene-completion-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.scene-completion-header {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.scene-completion-check {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--numeria-radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--numeria-success-text, var(--numeria-canon-blue));
+  background: var(--numeria-success-bg, var(--numeria-surface-soft));
+}
+
+.scene-completion-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-completion-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+}
+
+.scene-completion-achievements {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-completion-achievements li {
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+  display: flex;
+  gap: 6px;
+}
+
+.scene-completion-achievements li span {
+  color: var(--numeria-success-text, var(--numeria-canon-blue));
+  font-weight: 700;
+}
+
+.scene-completion-next {
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-completion-next-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.scene-completion-next-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.scene-completion-next-field {
+  margin: 0;
+  font-size: 13px;
+  color: var(--numeria-text-secondary);
+  display: flex;
+  gap: 6px;
+}
+
+.scene-completion-next-field span {
+  font-weight: 700;
+  color: var(--numeria-text-muted);
+  min-width: 78px;
+}
+
+.scene-completion-actions {
+  margin-top: var(--numeria-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.scene-completion-revise {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--numeria-text-muted);
+}
+
+.scene-completion-revise:hover {
+  color: var(--numeria-canon-blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-completion-panel {
+    animation: none;
+  }
+}
