@@ -3712,3 +3712,105 @@ lost.
 - Confirmed the retry consumes the raw pre-parse scene count (the
   later Canon-filtering of scene characters/locations never drops
   whole scenes, so raw and parsed counts agree).
+
+## v4.20.0 -- Living Story Editor
+
+### Request
+
+User PRD (10 items), after confirming the v4.18.x/v4.19.0 pipeline now
+works end-to-end: "The screen still feels like a document reviewer,
+not a creative writing studio... make the story occupy almost the full
+screen." Items: (1) manuscript as the hero (~70-80% of workspace),
+(2) floating AI writing toolbar on selection, (3) AI margin
+suggestions with Apply/Ignore, (4) Writing/Reading/Side-by-Side modes,
+(5) descriptive scene navigation instead of numbered circles, (6)
+educational insights that explain rather than score, (7) a Character
+Coach card, (8) a Story Flow beat ribbon whose active beat glows while
+reading, (9) one-click audience preview regenerating only a passage,
+(10) cinematic polish (clean typography, whitespace, minimal chrome,
+translucent toolbars).
+
+### Design decisions
+
+- **(4) Writing / Reading modes.** New `viewMode` toggle in the
+  topbar. Writing keeps the working chrome; Reading strips the
+  control bar, sidebar, draft banner, synopsis badges, editor-note
+  triggers, and selection interactions -- leaving only the manuscript,
+  full-width and centered at book-scale type (20px/1.9 serif). This
+  is also what delivers (1): in Reading mode the manuscript IS the
+  workspace, and in Writing mode the chrome around it got lighter.
+- **(5) Story Journey nav.** The topbar's numbered filmstrip is
+  replaced by a descriptive chapter list at the top of the sidebar:
+  real chapter titles, a real has-prose ✓/○ mark, click to scroll,
+  and the in-view chapter highlighted.
+- **(8) Story Flow ribbon.** A slim ribbon under the topbar showing
+  the arc the blueprint actually declares -- each scene's own real,
+  authored `narrative_beat`, consecutive duplicates collapsed -- with
+  the in-view chapter's beat softly glowing. No invented qualitative
+  grades (that was already declined in v4.18.0's Director Timeline
+  decision); this ribbon only surfaces real authored data.
+- **In-view tracking is real.** One `IntersectionObserver` over the
+  chapter sections drives both the Journey highlight and the ribbon
+  glow.
+- **(2) was already shipped** (v4.16.0's selection popup with 9
+  rewrite actions, non-destructive Before/After review) and is
+  untouched. **(3)'s core demand -- "the manuscript remains under
+  author control" -- has been the architecture since v4.0.0/v4.16.0:
+  nothing ever auto-replaces text.
+- **(10) Cinematic polish, scoped.** Serif book typography for the
+  manuscript (Georgia stack, 18px/1.8 writing, 20px/1.9 reading),
+  generous chapter separation with hairline rules instead of boxes,
+  translucent blurred topbar and ribbon, softened sidebar card
+  borders, smooth scroll.
+
+### Declined, with reasons
+
+- **Proactive AI margin suggestions** ("Consider introducing the
+  golden arrow earlier") -- reaffirms v4.18.0's AI-Director decline and
+  the app-wide convention: AI commentary is author-requested (the
+  per-chapter Editor's Note, Refine, Canon check), never unsolicited
+  running commentary, because proactive suggestions need a fabricated
+  "when is this worth saying" heuristic. The requested Apply/Ignore
+  mechanics already exist on every requested rewrite.
+- **Side-by-Side as a third view mode** -- the v4.17.0 refinement
+  queue already shows Current vs Refined side-by-side for every
+  proposal; a permanent third mode would duplicate it with nothing to
+  compare against outside a refinement.
+- **Character Coach card** ("Appears confident. Missing: Magnitude,
+  Displacement...") -- "appears confident" is an unverifiable AI mood
+  claim, and "missing vocabulary" requires a governed per-concept
+  vocabulary list that does not exist in Canon. Shipping it would
+  mean fabricating both. The sidebar's real Hero/Concept/Goal facts
+  and deterministic consistency checklist remain.
+- **Explanatory educational insights (6) as AI prose** -- the AI
+  Review Panel's metrics each already carry a real `detail` sentence
+  computed from the actual text; replacing percentages with generated
+  natural-language claims about educational quality would trade
+  honest arithmetic for fabricated pedagogy. Unchanged.
+- **One-click audience preview regenerating a single passage (9)** --
+  v4.17.0's audience actions already do reviewable audience-shifted
+  rewrites chapter-by-chapter, and the selection popup already covers
+  passage-scoped rewrites. A parallel per-passage audience preview
+  would be a third copy of the same machinery.
+
+### Implementation
+
+- `StoryReviewStudio.tsx` -- `viewMode` state + topbar toggle;
+  `activeChapterIndex` via `IntersectionObserver`; `beatFlow` memo
+  from scenes' real `narrative_beat`s; Story Flow ribbon; Story
+  Journey sidebar card (replaces numbered filmstrip); Reading-mode
+  conditionals on control bar, sidebar, draft banner, badges,
+  editor-note triggers, and the selection `onMouseUp`.
+- `StoryReviewStudio.css` -- mode toggle, beat ribbon (+active glow),
+  Story Journey list, serif manuscript typography, chapter hairline
+  separation, translucent topbar/ribbon, reading-mode full-width
+  rules.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` + `npx tsc -b --force` --
+  clean.
+- CSS brace balance -- 106 open / 106 close.
+- className cross-reference TSX->CSS -- no gaps (the one apparent
+  miss, `story-review-chapter-`, is the id scroll-anchor template
+  literal, same as v4.17.0's check).

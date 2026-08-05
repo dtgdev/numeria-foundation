@@ -182,6 +182,59 @@ export default function StoryReviewStudio({
     targetAgeLabel,
   };
 
+  // v4.20.0 -- "Living Story Editor". Writing mode keeps the working
+  // chrome (control bar, sidebar, AI triggers); Reading mode strips
+  // everything back to just the manuscript, full-width, for an
+  // uninterrupted read-through. No third "side-by-side" mode -- the
+  // v4.17.0 refinement queue already shows Before/After compare.
+  const [viewMode, setViewMode] = useState<"writing" | "reading">("writing");
+
+  // v4.20.0 -- which chapter is currently in view, tracked with a real
+  // IntersectionObserver over the chapter sections. Drives the Story
+  // Journey nav highlight and the Story Flow beat ribbon's glow.
+  const [activeChapterIndex, setActiveChapterIndex] = useState(0);
+
+  useEffect(() => {
+    const sections = Array.from(
+      document.querySelectorAll<HTMLElement>(".story-review-chapter[data-scene-index]"),
+    );
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const index = Number((visible.target as HTMLElement).dataset.sceneIndex);
+        if (!Number.isNaN(index)) setActiveChapterIndex(index);
+      },
+      { root: manuscriptRef.current, threshold: [0.15, 0.5] },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [chapters.length, viewMode]);
+
+  // v4.20.0 -- Story Flow ribbon segments, derived from each scene's
+  // own real, authored `narrative_beat` field (consecutive scenes
+  // sharing a beat collapse into one segment). No invented qualitative
+  // grades -- just the arc the blueprint actually declares.
+  const beatFlow = useMemo(() => {
+    const flow: { beat: string; chapterIndexes: number[] }[] = [];
+    scenes.forEach((scene, index) => {
+      const raw = (scene.narrative_beat || "").trim() || "scene";
+      const beat = raw.replace(/[_-]+/g, " ");
+      const last = flow[flow.length - 1];
+      if (last && last.beat === beat) {
+        last.chapterIndexes.push(index);
+      } else {
+        flow.push({ beat, chapterIndexes: [index] });
+      }
+    });
+    return flow;
+  }, [scenes]);
+
   const [selectionMenu, setSelectionMenu] = useState<SelectionMenuState | null>(null);
   const [rewriteBusy, setRewriteBusy] = useState<ReviewRewriteAction | null>(null);
   const [rewriteError, setRewriteError] = useState("");
@@ -587,32 +640,65 @@ export default function StoryReviewStudio({
 
   return (
     <div className="story-review-overlay" role="dialog" aria-modal="true" aria-label="Story Review Studio">
-      <div className="story-review-studio">
+      <div className={`story-review-studio ${viewMode === "reading" ? "story-review-mode-reading" : ""}`}>
         <div className="story-review-topbar">
           <div className="story-review-topbar-left">
             <span className="story-review-eyebrow">STORY REVIEW STUDIO</span>
             <span className="story-review-version">{draftVersionLabel(draftVersion, false)}</span>
           </div>
-          <div className="story-review-filmstrip">
-            {chapters.map((chapter) => (
-              <button
-                key={chapter.index}
-                type="button"
-                className="story-review-filmstrip-item"
-                onClick={() => scrollToChapter(chapter.index)}
-              >
-                {chapter.chapterNumber}
-              </button>
-            ))}
+          {/* v4.20.0 -- Writing/Reading mode toggle replaces the old
+              numbered filmstrip (chapter navigation moved to the
+              descriptive Story Journey list in the sidebar). */}
+          <div className="story-review-mode-toggle" role="tablist" aria-label="View mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "writing"}
+              className={viewMode === "writing" ? "story-review-mode-active" : ""}
+              onClick={() => setViewMode("writing")}
+            >
+              ✍ Writing
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "reading"}
+              className={viewMode === "reading" ? "story-review-mode-active" : ""}
+              onClick={() => setViewMode("reading")}
+            >
+              📖 Reading
+            </button>
           </div>
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
         </div>
 
+        {/* v4.20.0 -- Story Flow ribbon: the arc the blueprint actually
+            declares (each scene's real `narrative_beat`), with the
+            in-view chapter's beat glowing. Visible in both modes -- it
+            reads as part of the book, not the chrome. */}
+        {beatFlow.length > 0 && (
+          <div className="story-review-beat-ribbon" aria-label="Story flow">
+            {beatFlow.map((segment) => (
+              <span
+                key={`${segment.beat}-${segment.chapterIndexes[0]}`}
+                className={
+                  segment.chapterIndexes.includes(activeChapterIndex)
+                    ? "story-review-beat story-review-beat-active"
+                    : "story-review-beat"
+                }
+              >
+                {segment.beat}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* v4.17.0 -- "Audience & Refinement Controls." Every readout is
             real and deterministic (see storyReview.ts's module doc);
-            nothing here is AI-guessed. */}
+            nothing here is AI-guessed. Hidden entirely in Reading mode. */}
+        {viewMode === "writing" && (
         <div className="story-review-control-bar">
           <div className="story-review-control-readouts">
             <span className="story-review-control-chip">
@@ -685,9 +771,14 @@ export default function StoryReviewStudio({
             <StatusMessage tone="info">Checking Canon and mathematical accuracy…</StatusMessage>
           )}
         </div>
+        )}
 
         <div className="story-review-body">
-          <div className="story-review-manuscript" ref={manuscriptRef} onMouseUp={handleManuscriptMouseUp}>
+          <div
+            className="story-review-manuscript"
+            ref={manuscriptRef}
+            onMouseUp={viewMode === "writing" ? handleManuscriptMouseUp : undefined}
+          >
             <div className="story-review-titlepage">
               <h1>{title || "Untitled Story"}</h1>
               <p className="story-review-titlepage-byline">Generated by Story Architect</p>
@@ -696,7 +787,7 @@ export default function StoryReviewStudio({
               </p>
             </div>
 
-            {emptyDraftIndices.length > 0 && (
+            {viewMode === "writing" && emptyDraftIndices.length > 0 && (
               <div className="story-review-draft-banner">
                 <p>
                   {emptyDraftIndices.length} scene{emptyDraftIndices.length === 1 ? "" : "s"} still only
@@ -721,7 +812,7 @@ export default function StoryReviewStudio({
                   <div className="story-review-chapter-header">
                     <span className="story-review-chapter-number">Chapter {chapter.chapterNumber}</span>
                     <h2>{chapter.title}</h2>
-                    {!chapter.hasDraft && (
+                    {viewMode === "writing" && !chapter.hasDraft && (
                       <Badge tone="neutral">Synopsis only -- no prose written yet</Badge>
                     )}
                   </div>
@@ -745,20 +836,59 @@ export default function StoryReviewStudio({
                     </p>
                   )}
 
-                  <button
-                    type="button"
-                    className="story-review-editor-note-trigger"
-                    onClick={() => handleEditorNote(chapter)}
-                    disabled={noteState?.loading}
-                  >
-                    {noteState?.loading ? "Asking the editor…" : "💡 Ask the Editor about this chapter"}
-                  </button>
+                  {viewMode === "writing" && (
+                    <button
+                      type="button"
+                      className="story-review-editor-note-trigger"
+                      onClick={() => handleEditorNote(chapter)}
+                      disabled={noteState?.loading}
+                    >
+                      {noteState?.loading ? "Asking the editor…" : "💡 Ask the Editor about this chapter"}
+                    </button>
+                  )}
                 </section>
               );
             })}
           </div>
 
+          {viewMode === "writing" && (
           <aside className="story-review-sidebar">
+            {/* v4.20.0 -- "Story Journey": descriptive chapter navigation
+                (replaces the old numbered filmstrip). Real titles, a real
+                has-prose checkmark, and the in-view chapter highlighted
+                from the same IntersectionObserver that drives the beat
+                ribbon. */}
+            <div className="story-review-sidebar-card story-review-journey">
+              <h3>📖 Story Journey</h3>
+              <ul>
+                {chapters.map((chapter) => (
+                  <li key={chapter.index}>
+                    <button
+                      type="button"
+                      className={
+                        chapter.index === activeChapterIndex
+                          ? "story-review-journey-item story-review-journey-active"
+                          : "story-review-journey-item"
+                      }
+                      onClick={() => scrollToChapter(chapter.index)}
+                    >
+                      <span
+                        className={
+                          chapter.hasDraft
+                            ? "story-review-journey-mark story-review-journey-mark-done"
+                            : "story-review-journey-mark"
+                        }
+                        aria-hidden="true"
+                      >
+                        {chapter.hasDraft ? "✓" : "○"}
+                      </span>
+                      <span className="story-review-journey-title">{chapter.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
             <div className="story-review-sidebar-card">
               <div className="story-review-score">
                 <span className="story-review-score-stars" aria-hidden="true">
@@ -849,6 +979,7 @@ export default function StoryReviewStudio({
               </Button>
             </div>
           </aside>
+          )}
         </div>
       </div>
 

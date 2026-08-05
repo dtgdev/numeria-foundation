@@ -570,3 +570,182 @@
     padding: 32px 20px 80px;
   }
 }
+
+/* ==================================================================
+   v4.20.0 -- "Living Story Editor". The manuscript is the hero:
+   book-first typography, a calm Writing/Reading mode split, the
+   descriptive Story Journey nav, and the Story Flow beat ribbon.
+   ================================================================== */
+
+/* --- Mode toggle (topbar) --- */
+
+.story-review-mode-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--numeria-surface-sunken, #f0f0ec);
+  border: 1px solid var(--numeria-border, #e4e4e0);
+}
+
+.story-review-mode-toggle button {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--numeria-text-muted, #8a8a82);
+  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.story-review-mode-toggle button.story-review-mode-active {
+  background: var(--numeria-surface, #fff);
+  color: var(--numeria-text, #1f1f1c);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* --- Story Flow beat ribbon --- */
+
+.story-review-beat-ribbon {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 24px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--numeria-border, #e4e4e0);
+  background: color-mix(in srgb, var(--numeria-surface, #fff) 82%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+.story-review-beat {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted, #8a8a82);
+  padding: 3px 10px;
+  border-radius: 999px;
+  transition: color 260ms ease, background 260ms ease, box-shadow 260ms ease;
+}
+
+.story-review-beat + .story-review-beat::before {
+  content: "→";
+  margin-right: 6px;
+  color: var(--numeria-border, #e4e4e0);
+}
+
+.story-review-beat-active {
+  color: var(--numeria-brand, #2f6df6);
+  background: color-mix(in srgb, var(--numeria-brand, #2f6df6) 10%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--numeria-brand, #2f6df6) 22%, transparent);
+}
+
+/* --- Story Journey nav (sidebar) --- */
+
+.story-review-journey ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-review-journey-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--numeria-text, #1f1f1c);
+  transition: background 160ms ease;
+}
+
+.story-review-journey-item:hover {
+  background: var(--numeria-surface-sunken, #f0f0ec);
+}
+
+.story-review-journey-active {
+  background: color-mix(in srgb, var(--numeria-brand, #2f6df6) 8%, transparent);
+  font-weight: 600;
+}
+
+.story-review-journey-mark {
+  flex-shrink: 0;
+  color: var(--numeria-text-muted, #8a8a82);
+}
+
+.story-review-journey-mark-done {
+  color: var(--numeria-success, #2e9e5b);
+}
+
+.story-review-journey-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Manuscript-first typography (both modes) --- */
+
+.story-review-manuscript {
+  scroll-behavior: smooth;
+}
+
+.story-review-paragraph {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  font-size: 18px;
+  line-height: 1.8;
+  margin: 0 0 18px;
+}
+
+.story-review-chapter {
+  border: none;
+  padding-top: 8px;
+}
+
+.story-review-chapter + .story-review-chapter {
+  margin-top: 40px;
+  border-top: 1px solid var(--numeria-border, #e4e4e0);
+  padding-top: 40px;
+}
+
+/* --- Calmer chrome --- */
+
+.story-review-topbar {
+  background: color-mix(in srgb, var(--numeria-surface, #fff) 88%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.story-review-sidebar-card {
+  border-color: color-mix(in srgb, var(--numeria-border, #e4e4e0) 70%, transparent);
+  box-shadow: none;
+}
+
+/* --- Reading mode: just the book --- */
+
+.story-review-mode-reading .story-review-body {
+  grid-template-columns: 1fr;
+}
+
+.story-review-mode-reading .story-review-manuscript {
+  max-width: 720px;
+  padding-top: 64px;
+}
+
+.story-review-mode-reading .story-review-paragraph {
+  font-size: 20px;
+  line-height: 1.9;
+}
+
+.story-review-mode-reading .story-review-chapter-header h2 {
+  font-size: 26px;
+}
