@@ -11,6 +11,7 @@ import {
   buildEditorNoteBrief,
   buildFirstDraftBrief,
   buildManuscript,
+  chaptersMissingConcept,
   buildSelectionRewriteBrief,
   buildWholeSceneRefinementBrief,
   computeAverageReadingGrade,
@@ -255,6 +256,16 @@ export default function StoryReviewStudio({
   const mathDepth = useMemo(
     () => mathDepthForDomain(conceptMathematicalDomain),
     [conceptMathematicalDomain],
+  );
+
+  // v4.21.0 -- "Concept Grounding Coach". Deterministic: the chapters
+  // (with prose) whose text never mentions the concept by name -- the
+  // same honest containment idea the Concept Grounding metric already
+  // reports as "X shows up in N/M scenes". Drives the drift panel and
+  // the per-chapter "Ground <concept> here" quick action.
+  const missingConceptIndices = useMemo(
+    () => chaptersMissingConcept(chapters, conceptName || ""),
+    [chapters, conceptName],
   );
 
   const [audienceMenuOpen, setAudienceMenuOpen] = useState(false);
@@ -518,7 +529,12 @@ export default function StoryReviewStudio({
     }
   }
 
-  function startRefinement(action: ReviewRewriteAction) {
+  // v4.21.0 -- `onlyIndices` lets the Concept Grounding Coach target
+  // exactly the chapters whose prose never mentions the concept (or a
+  // single chapter, from the per-chapter quick action) instead of the
+  // whole manuscript. Same queue, same Before/After review, same
+  // explicit Apply -- only the chapter list changes.
+  function startRefinement(action: ReviewRewriteAction, onlyIndices?: number[]) {
     setAudienceMenuOpen(false);
     setRefineMenuOpen(false);
 
@@ -527,7 +543,7 @@ export default function StoryReviewStudio({
       return;
     }
 
-    const indices = scenesWithDraft(scenes);
+    const indices = onlyIndices ?? scenesWithDraft(scenes);
     if (indices.length === 0) {
       setRefinementError(
         "Write at least one chapter's prose first -- there's no manuscript text to refine yet.",
@@ -837,14 +853,27 @@ export default function StoryReviewStudio({
                   )}
 
                   {viewMode === "writing" && (
-                    <button
-                      type="button"
-                      className="story-review-editor-note-trigger"
-                      onClick={() => handleEditorNote(chapter)}
-                      disabled={noteState?.loading}
-                    >
-                      {noteState?.loading ? "Asking the editor…" : "💡 Ask the Editor about this chapter"}
-                    </button>
+                    <div className="story-review-chapter-actions">
+                      <button
+                        type="button"
+                        className="story-review-editor-note-trigger"
+                        onClick={() => handleEditorNote(chapter)}
+                        disabled={noteState?.loading}
+                      >
+                        {noteState?.loading ? "Asking the editor…" : "💡 Ask the Editor about this chapter"}
+                      </button>
+                      {/* v4.21.0 -- per-chapter grounding quick action, only
+                          on chapters whose prose never mentions the concept. */}
+                      {conceptName && missingConceptIndices.includes(chapter.index) && (
+                        <button
+                          type="button"
+                          className="story-review-editor-note-trigger story-review-ground-trigger"
+                          onClick={() => startRefinement("concept_grounding", [chapter.index])}
+                        >
+                          📚 Ground {conceptName} here
+                        </button>
+                      )}
+                    </div>
                   )}
                 </section>
               );
@@ -916,6 +945,48 @@ export default function StoryReviewStudio({
                 </div>
               </dl>
             </div>
+
+            {/* v4.21.0 -- Concept Grounding Coach. Every fact shown is
+                deterministic (learning goal is the book's own field; the
+                chapter list is a real name-mention check); the only AI
+                involvement is the explicitly-launched, per-chapter
+                reviewable rewrite through the existing v4.17.0 queue --
+                nothing applies without the author's Apply. */}
+            {conceptName && missingConceptIndices.length > 0 && (
+              <div className="story-review-sidebar-card story-review-coach">
+                <h3>⚠ Concept Grounding Coach</h3>
+                <p className="story-review-coach-goal">
+                  <strong>Learning goal:</strong> {learningGoal || "Not set"}
+                </p>
+                <p className="story-review-coach-finding">
+                  <strong>{conceptName}</strong> is never mentioned in{" "}
+                  {missingConceptIndices.length} of {chapters.filter((c) => c.hasDraft).length}{" "}
+                  written chapter{missingConceptIndices.length === 1 ? "" : "s"}:
+                </p>
+                <ul className="story-review-coach-list">
+                  {missingConceptIndices.map((index) => (
+                    <li key={index}>
+                      <button type="button" onClick={() => scrollToChapter(index)}>
+                        ○ {chapters[index]?.title ?? `Scene ${index + 1}`}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  fullWidth
+                  onClick={() => startRefinement("concept_grounding", missingConceptIndices)}
+                >
+                  ✨ Ground {conceptName} in{" "}
+                  {missingConceptIndices.length === 1
+                    ? "this chapter"
+                    : `${missingConceptIndices.length} chapters`}
+                </Button>
+                <p className="story-review-coach-note">
+                  Name-mention check only -- not a measure of teaching quality. Each rewrite is
+                  reviewed chapter-by-chapter before anything is applied.
+                </p>
+              </div>
+            )}
 
             <div className="story-review-sidebar-card">
               <h3>AI Review Panel</h3>

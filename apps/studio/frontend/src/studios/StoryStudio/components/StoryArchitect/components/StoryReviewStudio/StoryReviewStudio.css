@@ -749,3 +749,61 @@
 .story-review-mode-reading .story-review-chapter-header h2 {
   font-size: 26px;
 }
+
+/* ==================================================================
+   v4.21.0 -- "Concept Grounding Coach"
+   ================================================================== */
+
+.story-review-coach {
+  border-color: color-mix(in srgb, var(--numeria-warning, #d9a52a) 45%, transparent);
+  background: color-mix(in srgb, var(--numeria-learning-tint, #fff7e6) 55%, transparent);
+}
+
+.story-review-coach-goal,
+.story-review-coach-finding {
+  font-size: 13px;
+  margin: 6px 0;
+}
+
+.story-review-coach-list {
+  list-style: none;
+  margin: 4px 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-review-coach-list button {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--numeria-text, #1f1f1c);
+  width: 100%;
+}
+
+.story-review-coach-list button:hover {
+  background: color-mix(in srgb, var(--numeria-warning, #d9a52a) 12%, transparent);
+}
+
+.story-review-coach-note {
+  font-size: 11px;
+  color: var(--numeria-text-muted, #8a8a82);
+  margin: 8px 0 0;
+}
+
+.story-review-chapter-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.story-review-ground-trigger {
+  color: var(--numeria-warning, #d9a52a);
+}

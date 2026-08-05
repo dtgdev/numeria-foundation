@@ -496,6 +496,12 @@ export type ReviewRewriteAction =
   | "pacing"
   | "dialogue"
   | "ending"
+  // v4.21.0 -- "Concept Grounding Coach". Launched from the sidebar's
+  // Concept Drift panel (and per-chapter quick action), never from the
+  // refinement menus -- it targets exactly the chapters whose prose
+  // never mentions the book's concept, so a generic menu entry would
+  // mislead.
+  | "concept_grounding"
   | "canon_check";
 
 export const REVIEW_REWRITE_ACTIONS: ReviewRewriteAction[] = [
@@ -527,6 +533,7 @@ export const REVIEW_REWRITE_LABEL: Record<ReviewRewriteAction, string> = {
   pacing: "Improve pacing",
   dialogue: "Strengthen dialogue",
   ending: "Improve ending",
+  concept_grounding: "Ground the math concept",
   canon_check: "Check Canon and mathematical accuracy",
 };
 
@@ -644,6 +651,8 @@ const WHOLE_SCENE_INSTRUCTION: Record<ReviewRewriteAction, string> = {
   pacing: "Rewrite this entire chapter to improve its pacing -- tighten slow stretches, give key beats room to land.",
   dialogue: "Rewrite this entire chapter to strengthen its dialogue -- more distinct character voices, less flat exposition.",
   ending: "Rewrite this entire chapter's ending to land with more impact, keeping the same overall outcome.",
+  concept_grounding:
+    "Rewrite this entire chapter so it genuinely engages with the story's mathematical concept: name the concept, show it at work inside the events that already happen in this chapter, and let the hero actually use it -- without turning the chapter into a textbook passage.",
   canon_check: "", // canon_check never rewrites; see buildCanonAccuracyCheckBrief() below.
 };
 
@@ -675,6 +684,29 @@ export function buildWholeSceneRefinementBrief(
     (context.targetAgeLabel ? `Current target reader: ${context.targetAgeLabel}. ` : "") +
     `Chapter "${chapter.title}" to rewrite: ${chapter.text.trim()}`
   );
+}
+
+/** v4.21.0 -- "Concept Grounding Coach". The chapters (with real
+ * prose) whose text never mentions the book's concept by name --
+ * word-boundary, case-insensitive, the same honest containment idea
+ * the Concept Grounding metric already reports ("Subtraction shows up
+ * in 1/7 scenes"). Deliberately deterministic: this detects *absence
+ * of the concept's name*, nothing more -- it makes no claim about
+ * teaching quality (that would need judgment this check doesn't have),
+ * which is why the panel that consumes it says exactly that. */
+export function chaptersMissingConcept(
+  chapters: ManuscriptChapter[],
+  conceptName: string,
+): number[] {
+  const name = conceptName.trim();
+  if (!name) return [];
+  const pattern = new RegExp(
+    `\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`,
+    "i",
+  );
+  return chapters
+    .filter((chapter) => chapter.hasDraft && !pattern.test(chapter.text))
+    .map((chapter) => chapter.index);
 }
 
 /** "Check Canon and mathematical accuracy" -- deliberately reuses the

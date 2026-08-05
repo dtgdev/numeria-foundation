@@ -3814,3 +3814,86 @@ translucent toolbars).
 - className cross-reference TSX->CSS -- no gaps (the one apparent
   miss, `story-review-chapter-`, is the id scroll-anchor template
   literal, same as v4.17.0's check).
+
+## v4.21.0 -- Concept Grounding Coach
+
+### Request
+
+After confirming the v4.18-v4.20 pipeline works end-to-end, the user
+identified the Concept Grounding readout ("14% -- Subtraction shows up
+in 1/7 scenes") as "one of the most valuable pieces of feedback on the
+page" -- the AI has effectively discovered the educational objective is
+drifting -- and asked that it become coaching rather than grading: a
+drift warning naming the learning goal, per-scene suggestions for
+where to weave the concept in, and an apply path. They also sketched
+two further ideas: per-scene review blocks for every chapter, and a
+click-any-paragraph Story Coach with missing-vocabulary lists.
+
+### Design decisions
+
+- **The coach is the metric made actionable, with the same honesty
+  rules.** A new sidebar "⚠ Concept Grounding Coach" card appears only
+  when at least one written chapter never mentions the concept by name
+  (`chaptersMissingConcept()` -- word-boundary, case-insensitive, the
+  same containment idea the metric's "1/7 scenes" detail already
+  uses). It shows the book's real `learningGoal`, lists the exact
+  chapters missing the concept (click scrolls to them), and carries an
+  explicit caveat: "Name-mention check only -- not a measure of
+  teaching quality."
+- **"Apply Suggestions" = the existing reviewable queue, scoped.** One
+  new whole-chapter refinement action, `concept_grounding` ("weave the
+  concept into the events already in this chapter, let the hero use
+  it, don't become a textbook"), launched by the coach's "✨ Ground
+  <Concept> in N chapters" button over exactly the missing chapters.
+  `startRefinement()` gained an optional `onlyIndices` parameter --
+  everything else is the v4.17.0 queue verbatim: Before/After compare,
+  real impact stats, preserved-terms checklist, AI rationale, and an
+  explicit Apply per chapter. Nothing applies in bulk without review.
+- **Per-chapter quick action.** Chapters missing the concept also get
+  a "📚 Ground <Concept> here" button beside the existing Editor's
+  Note trigger -- the same action with a single-chapter queue. This
+  delivers the useful core of the user's "each scene could have its
+  own refine button" idea without duplicating the whole review UI per
+  chapter.
+- The action is deliberately *not* added to the "More Refinement
+  Options" menu -- run against every chapter it would be misleading;
+  it only ever targets chapters the deterministic check flags.
+
+### Declined, with reasons
+
+- **AI-authored per-scene suggestion text in the panel itself**
+  ("Scene 2: Introduce subtracting distances") -- would require an
+  extra speculative AI call just to render the sidebar, and its
+  output would sit as unsolicited standing commentary (the proactive-
+  AI pattern declined in v4.18.0/v4.20.0). Instead the author gets the
+  real thing one click later: the actual proposed rewrite, reviewable.
+- **"Show Examples"** -- unspecified semantics; the Before/After
+  compare already shows the concrete example that matters.
+- **Full per-scene review blocks (per-scene metrics/consistency
+  panels)** -- the AI Review Panel's metrics are book-level by design;
+  per-chapter Editor's Note + the new grounding action already cover
+  per-chapter needs without seven copies of the sidebar.
+- **Click-any-paragraph Story Coach with missing-vocabulary lists** --
+  re-affirms v4.20.0's decline: "missing: magnitude, displacement"
+  requires a governed per-concept vocabulary that doesn't exist in
+  Canon, and "this paragraph establishes curiosity" is an unverifiable
+  mood claim. The selection popup already provides paragraph-scoped
+  actions on real selections.
+
+### Implementation
+
+- `storyReview.ts` -- `concept_grounding` added to
+  `ReviewRewriteAction` (+label, +whole-scene instruction; kept out of
+  `STORY_REFINEMENT_ACTIONS`); new `chaptersMissingConcept()`.
+- `StoryReviewStudio.tsx` -- `missingConceptIndices` memo;
+  `startRefinement(action, onlyIndices?)`; Concept Grounding Coach
+  sidebar card; per-chapter "Ground <Concept> here" quick action
+  (Writing mode only, chapter-actions row wraps both triggers).
+- `StoryReviewStudio.css` -- `.story-review-coach*`,
+  `.story-review-chapter-actions`, `.story-review-ground-trigger`.
+
+### Verification
+
+- `npx tsc -p tsconfig.app.json --noEmit` + `npx tsc -b --force` --
+  clean.
+- CSS brace balance -- 114/114.
