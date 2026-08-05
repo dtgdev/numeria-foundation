@@ -1050,7 +1050,17 @@ class StoryArchitectService:
             proposed_paths.add(source_path)
             merged_entities[entity_id] = ForgeCanonEntity(
                 id=entity_id,
-                type=entity_type,
+                # v4.21.1 -- must mirror the real CanonLoader, which sets
+                # an entity's type from its OWN data["type"] field. For a
+                # relationship entity that's the ontology relationship id
+                # (e.g. "PART_OF_BOOK"), NOT the batch tuple's entity
+                # *kind* label ("Relationship"). Using the kind label here
+                # made every phantom relationship fail ontology validation
+                # with "unknown relationship type 'Relationship'" -- once
+                # per scene -- blocking Approve Blueprint & Create Story,
+                # even though the YAML this batch actually writes to disk
+                # was always correct.
+                type=str(data.get("type") or entity_type),
                 source_path=source_path,
                 data=data,
             )

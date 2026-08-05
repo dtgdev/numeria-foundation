@@ -3897,3 +3897,51 @@ click-any-paragraph Story Coach with missing-vocabulary lists.
 - `npx tsc -p tsconfig.app.json --noEmit` + `npx tsc -b --force` --
   clean.
 - CSS brace balance -- 114/114.
+
+## v4.21.1 -- Approve Blueprint Phantom-Type Fix (bugfix)
+
+### Request
+
+Clicking "Approve Blueprint & Create Story" failed with "unknown
+relationship type 'Relationship'" repeated once per scene. The user
+diagnosed it as story creation emitting relationships with
+`type: Relationship` instead of registered ontology ids, and proposed
+checking the relationship factory in the publish path.
+
+### Root cause (close to, but not exactly, the hypothesis)
+
+The emitted relationship YAML was always correct -- `_build_batch()`
+writes `type: "PART_OF_BOOK"`, which is registered in
+`knowledge/ontology/relationship-types.yaml`. The bug was in
+`_validate_batch()`: when it merges the not-yet-written batch entities
+into a phantom Canon snapshot for pre-publish validation, it
+constructed each `CanonEntity` with `type=entity_type` -- the batch
+tuple's entity *kind* label ("Relationship", used for directory
+routing) -- instead of the entity's own `data["type"]` field the way
+the real `CanonLoader` does (`loader.py: entity_type =
+data.get("type")`). Since `CanonEntity.is_relationship` is path-based
+("relationships" in `source_path.parts`), every phantom relationship
+still reached `RelationshipValidator`, which then read `.type ==
+"Relationship"` and failed with "unknown relationship type" -- one
+diagnostic per scene's PART_OF_BOOK relationship, blocking the
+publish. So: right error, wrong suspect -- validation-snapshot
+construction, not serialization. Latent since v4.8.0; surfaced now
+because the v4.18-v4.19 fixes made this the first Approve run to
+reach batch validation with a full AI-generated blueprint.
+
+### Fix
+
+`_validate_batch()` now constructs phantoms with
+`type=str(data.get("type") or entity_type)` -- mirroring the real
+loader exactly. Every batch entry (Book, LearningObjective, Scene,
+Relationship) carries its own `"type"` in data, so the fallback is
+purely defensive.
+
+### Verification
+
+- In-process reproduction against the real `RelationshipValidator`:
+  a phantom PART_OF_BOOK relationship built the OLD way produces
+  exactly 1 "unknown relationship type 'Relationship'" diagnostic;
+  built the NEW way produces 0.
+- `python3 -c "import ast; ast.parse(...)"` on
+  `story_architect_service.py` -- clean.
