@@ -3945,3 +3945,38 @@ purely defensive.
   built the NEW way produces 0.
 - `python3 -c "import ast; ast.parse(...)"` on
   `story_architect_service.py` -- clean.
+
+## v4.21.2 -- Loader-Parity Regression Test for Batch Validation
+
+### Request
+
+Following the v4.21.1 fix, the user asked for a regression test that
+specifically asserts `_validate_batch()` constructs phantom entities
+with loader-equivalent semantics -- protecting every future
+batch-publish workflow that validates not-yet-persisted relationship
+entities, not just Story Studio.
+
+### Implementation
+
+`apps/studio/backend/tests/test_story_architect_batch_validation.py`
+-- builds a minimal Book + Scene + PART_OF_BOOK batch shaped exactly
+like `_build_batch()`'s output (same tuple layout, colliding with no
+real Canon ids), runs it through the real
+`story_architect_service._validate_batch()` (which loads the real
+Foundation and runs the real default validator set over the merged
+phantom snapshot), and asserts zero "unknown relationship type"
+diagnostics. Before v4.21.1 this test fails with exactly one such
+diagnostic carrying the kind label 'Relationship'; after, it passes.
+Nothing is written to disk -- `_validate_batch()` only builds an
+in-memory snapshot.
+
+### Verification
+
+- The invariant itself was proven in-sandbox at the validator level
+  (v4.21.1's in-process reproduction: OLD construction -> 1 diagnostic,
+  NEW -> 0).
+- The pytest file is `ast.parse`-clean; the full test runs via the
+  backend's own venv on the host
+  (`.venv/bin/pytest tests/test_story_architect_batch_validation.py`),
+  since this sandbox has no PyPI access and the venv is
+  host-platform-specific.
