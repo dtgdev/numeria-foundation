@@ -469,6 +469,27 @@ export function resolveMilestones(
     detail: `${experience.illustratedChapterCount}/${total}`,
   });
 
+  // v4.31.0 -- Story Readiness expansion: the Educational milestone,
+  // from the same governed learning blocks resolveBookIntelligence()
+  // reads. Real counts, never a percentage.
+  {
+    const authored = experience.chapters.filter((chapter) => {
+      const learning = chapter.scene.data.learning;
+      return (
+        Boolean(learning) &&
+        typeof learning === "object" &&
+        typeof (learning as Record<string, unknown>).mathematical_focus ===
+          "string" &&
+        ((learning as Record<string, unknown>).mathematical_focus as string).trim() !== ""
+      );
+    }).length;
+    milestones.push({
+      label: "Learning model authored",
+      done: total > 0 && authored === total,
+      detail: `${authored}/${total} chapters`,
+    });
+  }
+
   if (experience.narrationTrack) {
     milestones.push({
       label: "Narration approved",
@@ -511,3 +532,177 @@ export function resolveJourneyStage(
 
 /** v4.28.0 workspace memory: the last book opened in Book Studio. */
 export const LAST_OPENED_BOOK_KEY = "numeria.books.lastOpened";
+
+// ---------------------------------------------------------------
+// v4.31.0 -- "Story Intelligence & Educational Authoring". The
+// Chapter Learning Model, read from each Scene's governed `learning`
+// block (authored Canon, never inferred), plus the deterministic
+// educational-completeness scan -- the client-side mirror of the
+// backend EducationalCompletenessValidator. Structured, not
+// generated; explainable, never critique.
+// ---------------------------------------------------------------
+
+export interface ChapterVocabulary {
+  term: string;
+  definition: string;
+}
+
+export interface ChapterLearning {
+  mathematicalFocus: string;
+  learningObjective: string;
+  misconception: string;
+  discoveryMoment: string;
+  keyTakeaway: string;
+  realWorldConnection: string;
+  vocabulary: ChapterVocabulary[];
+}
+
+function readLearning(scene: CanonEntity): ChapterLearning | null {
+  const raw = scene.data.learning;
+  if (!raw || typeof raw !== "object") return null;
+  const block = raw as Record<string, unknown>;
+  const str = (key: string) =>
+    typeof block[key] === "string" ? (block[key] as string).trim() : "";
+
+  const vocabulary: ChapterVocabulary[] = Array.isArray(block.vocabulary)
+    ? (block.vocabulary as unknown[])
+        .filter(
+          (entry): entry is Record<string, unknown> =>
+            Boolean(entry) && typeof entry === "object",
+        )
+        .map((entry) => ({
+          term: typeof entry.term === "string" ? entry.term.trim() : "",
+          definition:
+            typeof entry.definition === "string"
+              ? entry.definition.trim()
+              : "",
+        }))
+        .filter((entry) => entry.term && entry.definition)
+    : [];
+
+  return {
+    mathematicalFocus: str("mathematical_focus"),
+    learningObjective: str("learning_objective"),
+    misconception: str("misconception"),
+    discoveryMoment: str("discovery_moment"),
+    keyTakeaway: str("key_takeaway"),
+    realWorldConnection: str("real_world_connection"),
+    vocabulary,
+  };
+}
+
+/** Per-chapter learning + atmosphere + location, resolved from real
+ * governed fields. Missing pieces stay null/"" -- the completeness
+ * scan below names them; the UI invites rather than fabricates. */
+export interface ChapterIntelligence {
+  sceneId: string;
+  number: number;
+  title: string;
+  learning: ChapterLearning | null;
+  atmosphere: { timeOfDay: string; weather: string; mood: string[] } | null;
+  locationName: string | null;
+}
+
+export interface EducationalFinding {
+  /** Chapter the field is missing from. */
+  chapterNumber: number;
+  sceneId: string;
+  /** Exactly which governed Canon field is missing. */
+  field: string;
+}
+
+export interface BookIntelligence {
+  chapters: ChapterIntelligence[];
+  /** Chapters whose learning block carries a mathematical_focus. */
+  learningAuthoredCount: number;
+  findings: EducationalFinding[];
+  /** Every vocabulary entry across the book, deduped by term --
+   * the book's real glossary. */
+  glossary: ChapterVocabulary[];
+}
+
+export function resolveBookIntelligence(
+  book: CanonEntity,
+  entities: CanonEntity[],
+): BookIntelligence {
+  const entitiesById = new Map(entities.map((e) => [e.id, e]));
+
+  const scenes = entities
+    .filter(
+      (entity) =>
+        entity.type === "Scene" && pointerId(entity.data.book) === book.id,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const chapters: ChapterIntelligence[] = [];
+  const findings: EducationalFinding[] = [];
+  const glossary = new Map<string, ChapterVocabulary>();
+
+  scenes.forEach((scene, index) => {
+    const number = index + 1;
+    const learning = readLearning(scene);
+
+    const atmosphereRaw = scene.data.atmosphere;
+    let atmosphere: ChapterIntelligence["atmosphere"] = null;
+    if (atmosphereRaw && typeof atmosphereRaw === "object") {
+      const block = atmosphereRaw as Record<string, unknown>;
+      atmosphere = {
+        timeOfDay:
+          typeof block.time_of_day === "string" ? block.time_of_day : "",
+        weather: typeof block.weather === "string" ? block.weather : "",
+        mood: Array.isArray(block.mood)
+          ? (block.mood as unknown[]).filter(
+              (m): m is string => typeof m === "string",
+            )
+          : [],
+      };
+    }
+
+    const locationId = pointerId(scene.data.location);
+    const locationName = locationId
+      ? entitiesById.get(locationId)?.name ?? null
+      : null;
+
+    // The same checks the backend EducationalCompletenessValidator
+    // performs -- one finding per missing governed field.
+    if (!learning) {
+      findings.push({ chapterNumber: number, sceneId: scene.id, field: "learning" });
+    } else {
+      if (!learning.mathematicalFocus)
+        findings.push({ chapterNumber: number, sceneId: scene.id, field: "learning.mathematical_focus" });
+      if (!learning.misconception)
+        findings.push({ chapterNumber: number, sceneId: scene.id, field: "learning.misconception" });
+      if (learning.vocabulary.length === 0)
+        findings.push({ chapterNumber: number, sceneId: scene.id, field: "learning.vocabulary" });
+      for (const entry of learning.vocabulary) {
+        if (!glossary.has(entry.term.toLowerCase())) {
+          glossary.set(entry.term.toLowerCase(), entry);
+        }
+      }
+    }
+    if (!atmosphere) {
+      findings.push({ chapterNumber: number, sceneId: scene.id, field: "atmosphere" });
+    }
+    if (!locationName) {
+      findings.push({ chapterNumber: number, sceneId: scene.id, field: "location" });
+    }
+
+    chapters.push({
+      sceneId: scene.id,
+      number,
+      title: scene.name,
+      learning,
+      atmosphere,
+      locationName,
+    });
+  });
+
+  return {
+    chapters,
+    learningAuthoredCount: chapters.filter(
+      (c) => c.learning?.mathematicalFocus,
+    ).length,
+    findings,
+    glossary: Array.from(glossary.values()),
+  };
+}

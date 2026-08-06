@@ -1,0 +1,72 @@
+id: NUM-SCN-000024
+name: Three Arrows in the Clearing
+type: Scene
+status: CANON
+version: 1.0.0
+summary: The bird leads Vector to a wide clearing and scratches three glowing arrows into
+  the soft earth. All three point toward home, but one is short, one is longer, and one stretches
+  almost across the clearing. Vector frowns, saying 'They all point the same way,' and the
+  bird nods—then shakes its head and taps the middle arrow, showing that something else distinguishes
+  them.
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: discovery
+emotional_beat: Confusion turning to insight
+draft: "The bird led Vector to a wide clearing where sunlight pooled on soft earth, then scratched\
+  \ three glowing arrows into the ground with careful precision. All three pointed toward\
+  \ home—Vector recognized the direction instantly—but one arrow was short, barely the length\
+  \ of her forearm; the second stretched twice as long; and the third ran almost all the way\
+  \ across the clearing.\n\n\"They all point the same way,\" Vector said, frowning. The bird\
+  \ nodded its small head in agreement—then immediately shook it side to side and tapped the\
+  \ middle arrow with one claw.\n\nVector knelt and studied the three marks. Same direction,\
+  \ yes—but each promised a different journey, a different distance. She was a vector herself,\
+  \ after all: direction and magnitude together, inseparable. These three arrows shared her\
+  \ heading home, but their magnitudes told completely different stories.\n\nShe traced the\
+  \ longest arrow with her fingertip, feeling its pull. If she followed it, she'd overshoot\
+  \ home entirely. By how much? She closed her eyes and pictured the true distance to her\
+  \ door, then held that length in her mind like a measuring cord. The longest arrow stretched\
+  \ farther. The difference between them—that gap, that excess—was Subtraction at work. Take\
+  \ away the true distance from this exaggerated one, and what remained? The amount she'd\
+  \ overshoot. Too much.\n\nShe opened her eyes and turned to the shortest arrow. If she walked\
+  \ only this far, she'd fall short. Again, Subtraction revealed the problem: her true path\
+  \ home minus this tiny arrow left a remainder, a deficit—the distance she'd still need to\
+  \ cover, stranded and alone in the woods.\n\nBut the middle arrow...\n\nVector stood and\
+  \ paced its length, heel to toe, counting her steps. Then she paced the invisible line to\
+  \ home that she carried in her heart. The same. Or near enough.\n\nUnderstanding bloomed\
+  \ quietly in her chest. She'd spent so long thinking of herself as direction—'which way'—that\
+  \ she'd almost forgotten magnitude was just as essential. But here, Subtraction had shown\
+  \ her both. By comparing each arrow's length to the true distance, by finding what remained\
+  \ or what exceeded, she'd isolated magnitude as its own question. \n\nSubtract the middle\
+  \ arrow from her true path home, and the difference was nearly zero. That was the one. That\
+  \ was her vector.\n\nShe looked up at the bird, and it chirped once, bright and approving.\n\
+  \n\"All right,\" Vector said, smiling for the first time since she'd lost her way. \"I understand\
+  \ now. It's not enough to know which way. I have to know how far—and Subtraction lets me\
+  \ test each choice, find the difference, and see what's left.\" \n\nShe set her foot at\
+  \ the base of the middle arrow, aligned herself with its tip, and began to walk home."
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Evening
+  weather: Soft glowing light in the clearing
+  mood:
+  - Curiosity
+  - Puzzlement
+learning:
+  mathematical_focus: Three arrows can share one direction and still be different, because
+    each has its own length -- direction and magnitude are separate pieces of information.
+  learning_objective: Distinguish between the direction of an arrow and its magnitude (length).
+  misconception: An arrow only indicates direction. The three arrows in the earth all point
+    home, yet only one has the right length -- so length must matter too.
+  discovery_moment: 'Vector frowns: ''They all point the same way.'' The bird taps the middle
+    one -- same direction, different lengths.'
+  key_takeaway: Two arrows with the same direction are not the same arrow.
+  vocabulary:
+  - term: magnitude
+    definition: How much, or how long -- the size of a measurement, like an arrow's length.
+  real_world_connection: '''Walk that way'' is different from ''walk that way for two hundred
+    paces.'''

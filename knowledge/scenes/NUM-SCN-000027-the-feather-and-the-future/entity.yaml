@@ -1,0 +1,78 @@
+id: NUM-SCN-000027
+name: The Feather and the Future
+type: Scene
+status: CANON
+version: 1.0.0
+summary: 'High above the house, the silver bird circles once and a glowing feather drifts
+  into Vector''s hands, marked with the symbol →. The bird calls out as if speaking to his
+  heart: ''A true path is more than knowing where to go. It knows where it begins, where it
+  ends, and exactly how far the journey must be.'' The bird disappears into the clouds. From
+  that day forward, Vector no longer sees ordinary arrows—he sees vectors, and every journey
+  becomes an adventure waiting to be understood.'
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: lesson
+emotional_beat: Gratitude and transformation
+draft: 'High above the house, the silver bird circles once, and a glowing feather drifts down
+  into Vector''s outstretched hands, marked with the symbol →. The bird''s voice echoes as
+  if speaking directly to his heart: "A true path is more than knowing where to go—it knows
+  where it begins, where it ends, and exactly how far the journey must be."
+
+
+  Vector stands motionless, turning the feather between his fingers. He thinks of his morning
+  walk—he''d left home at position 3 on the lane and reached the market at position 11. Eight
+  steps forward, he''d thought at the time. But that wasn''t quite right, was it? The journey
+  itself wasn''t made of eight individual steps added together. It was the *difference* between
+  where he started and where he finished. Subtraction, he realizes—11 minus 3. The journey
+  was defined by what remained when you took away the beginning from the end.
+
+
+  He looks up at the fading silhouette of the bird in the clouds. Every vector he''s ever
+  drawn, every arrow on every map, suddenly makes deeper sense. It''s not just "go this way
+  for this long." It''s "here is where you start, here is where you must arrive, and the path
+  between them is the difference."
+
+
+  Vector watches as the bird disappears into the clouds, understanding now that every journey
+  isn''t just added together from steps, but defined by what remains when you subtract the
+  starting point from the destination. He tests it in his mind: if he wanted to travel from
+  position 15 back to position 6, the vector wouldn''t be a simple count—it would be 6 − 15,
+  yielding −9, a path of nine units in the opposite direction. The negative sign itself told
+  a story: not just distance, but which way to face.
+
+
+  From that day forward, Vector no longer sees ordinary arrows scattered across maps and diagrams—he
+  sees vectors, complete paths that hold within them the story of origin, direction, and distance.
+  Each one a subtraction problem written in motion: destination minus start equals the journey
+  itself. Every journey, he realizes with quiet gratitude, is an adventure waiting to be understood,
+  a transformation from one place to another measured not just by motion, but by the meaningful
+  difference between where you were and where you arrive.'
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Night, then dawn
+  weather: Gentle wind, chimney smoke rising
+  mood:
+  - Homecoming
+  - Gratitude
+learning:
+  mathematical_focus: 'The arrow symbol -> stands for a vector: one mark that carries a beginning,
+    an ending, a direction, and a distance.'
+  learning_objective: Connect the vector idea to its written symbol and restate the whole
+    lesson in one sentence.
+  misconception: 'Learners think mathematical symbols are decoration. The feather''s -> is
+    a compressed sentence: begin here, end there, this far.'
+  discovery_moment: The feather drifts down carrying the symbol ->, and the bird's final words
+    name every part of a true path.
+  key_takeaway: 'A vector is a promise: where it begins, where it ends, and exactly how far
+    the journey must be.'
+  vocabulary:
+  - term: arrow symbol (->)
+    definition: The written mark mathematicians use for a vector.
+  real_world_connection: 'Arrows on signs, maps and screens all promise the same three things:
+    start, end, and how far.'

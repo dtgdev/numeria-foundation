@@ -903,3 +903,75 @@
 }
 
 
+
+/* ============================================================ */
+/* v4.31.0 -- "Story Intelligence": chapter learning rows,       */
+/* glossary, completeness findings.                              */
+/* ============================================================ */
+
+.book-journey-learning {
+  display: grid;
+  gap: 4px;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-left: 3px solid var(--numeria-learning-border, #c7d6ff);
+  border-radius: 6px;
+  background: var(--numeria-learning-bg, #eaf0ff);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.book-journey-learning p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.book-journey-learning-empty {
+  color: var(--numeria-text-muted);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  border-left-color: var(--numeria-border);
+}
+
+.book-journey-learning-meta {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.book-glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--numeria-space-2) var(--numeria-space-4);
+  margin: 0;
+}
+
+.book-glossary-entry dt {
+  font-weight: 600;
+}
+
+.book-glossary-entry dd {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+  line-height: 1.5;
+}
+
+.book-learning-complete {
+  margin: 0;
+  color: var(--numeria-success-text, #027a5c);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.book-learning-findings {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.book-learning-findings code {
+  font-size: 0.8em;
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  padding: 1px 5px;
+  border-radius: 4px;
+}

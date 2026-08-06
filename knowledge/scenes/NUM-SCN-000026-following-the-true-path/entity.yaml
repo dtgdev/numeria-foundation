@@ -1,0 +1,52 @@
+id: NUM-SCN-000026
+name: Following the True Path
+type: Scene
+status: CANON
+version: 1.0.0
+summary: Together, Vector and the bird follow the glowing arrow step by step across streams,
+  over hills, and through fields of wildflowers. The path is certain because the vector tells
+  them not only which way to go, but exactly how far the journey must be. At last, Vector
+  sees smoke rising from the chimney of his home, and his parents rush out to embrace him.
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: victory
+emotional_beat: Joy and confidence
+draft: Together, Vector and the bird followed the glowing arrow step by step across babbling
+  streams, over gentle hills, and through fields of wildflowers that swayed in the breeze.
+  The path was certain because the vector told them not only which way to go, but exactly
+  how far the journey must be—no guessing, no wandering, just the complete description of
+  the journey home. With each landmark they passed, Vector could subtract the distance traveled
+  from the total magnitude, watching the remaining journey grow smaller and smaller until
+  only a few steps remained. At last, smoke rose from the chimney of his home, and his parents
+  rushed out to embrace him, their arms wrapping around him as tightly as the vector had guided
+  his way. Vector smiled, knowing now that direction and magnitude together had brought him
+  safely home—a complete path, a true journey, a vector.
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Night
+  weather: Clear starlit sky
+  mood:
+  - Determination
+  - Peace
+learning:
+  mathematical_focus: Applying a vector means moving along its direction for exactly its magnitude
+    -- following the difference between here and home until it shrinks to zero.
+  learning_objective: 'Apply the vector idea: follow a known direction for a known distance
+    to reach a goal.'
+  misconception: Knowing the answer and using it feel the same to learners. Vector must still
+    walk every step -- understanding a path and traveling it are different acts.
+  discovery_moment: Step by step across streams and hills, the glowing arrow shortens as home
+    gets closer.
+  key_takeaway: Following a vector means the gap between you and your goal shrinks with every
+    step.
+  vocabulary:
+  - term: distance remaining
+    definition: How much of the journey is left -- the difference that still needs closing.
+  real_world_connection: Watching the 'distance remaining' shrink on a car trip until it reaches
+    zero at your driveway.

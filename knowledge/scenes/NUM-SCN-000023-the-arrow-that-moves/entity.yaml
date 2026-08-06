@@ -1,0 +1,51 @@
+id: NUM-SCN-000023
+name: The Arrow That Moves
+type: Scene
+status: CANON
+version: 1.0.0
+summary: The silver bird lands on a nearby stone, and Vector notices its head is shaped like
+  a perfect arrow. The bird turns its head to point toward the forest and chirps. Vector follows.
+  After a few steps, the bird stops and turns its head in a slightly different direction.
+  Little by little, the bird guides him through the jungle using only the direction of its
+  arrow-head.
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: mentor
+emotional_beat: Curiosity and cautious hope
+draft: The silver bird descended gracefully and perched on a moss-covered stone just a few
+  paces away, and Vector's breath caught—its head was shaped like a perfect arrow, crisp and
+  unmistakable. The bird cocked its head to the right, pointing toward the shadowed forest
+  edge, and let out a single clear chirp. Vector hesitated, then took three steps in that
+  direction. The bird fluttered ahead, landed again, and rotated its arrow-head slightly to
+  the left; Vector adjusted his path, feeling each small correction subtract the uncertainty
+  from his route. Step by step, chirp by chirp, the bird guided him deeper into the jungle,
+  and Vector realized that direction itself could be a language—one he was just beginning
+  to learn.
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Dusk approaching
+  weather: Still air under the canopy
+  mood:
+  - Trust
+  - Concentration
+learning:
+  mathematical_focus: A long journey can be built from many small steps, each with its own
+    direction and its own length, added one after another.
+  learning_objective: 'See that changes of position combine: step after step, each small difference
+    accumulates into the whole journey.'
+  misconception: Learners expect one straight line to be the only way to reach a goal. The
+    bird's zig-zag guidance shows many small directed steps reach it too.
+  discovery_moment: Vector follows the bird's changing arrow and realizes each small step
+    is its own little journey.
+  key_takeaway: Big journeys are sums of small directed steps.
+  vocabulary:
+  - term: step
+    definition: One small movement with its own direction and length.
+  real_world_connection: 'Following turn-by-turn directions: each instruction is small, but
+    together they take you all the way.'

@@ -252,6 +252,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.scene_plan import (
         ScenePlanValidator,
     )
+    from numeria_forge.domain.canon.validation.education import (
+        EducationalCompletenessValidator,
+    )
     from numeria_forge.domain.canon.validation.character_continuity_profile import (
         CharacterContinuityProfileValidator,
     )
@@ -661,6 +664,26 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Scene Plan",
             category="creative",
             factory=ScenePlanValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v4.31.0 -- "Story Intelligence & Educational Authoring". Checks
+    # Chapter Learning Model completeness across every CANON Book's
+    # Scenes (learning block: mathematical_focus / learning_objective /
+    # misconception / vocabulary; atmosphere; resolvable location) plus
+    # Book-level educational_concepts and target_age. Deterministic
+    # completeness, never critique: every finding names exactly the
+    # missing Canon field and file. Opt-in, same reasoning as every
+    # other brand-new-model validator above: promote once the existing
+    # back-catalogue (Books 1-4's Scenes) has been authored up to the
+    # model the Vector book now demonstrates.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.education.completeness",
+            name="Educational Completeness",
+            category="creative",
+            factory=EducationalCompletenessValidator,
             default_enabled=False,
         )
     )

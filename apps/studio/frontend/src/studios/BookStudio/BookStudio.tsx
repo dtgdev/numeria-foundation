@@ -13,6 +13,7 @@ import BookReader from "./BookReader";
 import { resolveBooks, type BookPageView } from "./bookProfile";
 import {
   resolveBookExperience,
+  resolveBookIntelligence,
   resolveJourneyStage,
   LAST_OPENED_BOOK_KEY,
 } from "./bookExperience";
@@ -106,6 +107,16 @@ export default function BookStudio() {
   const journeyStage = useMemo(
     () => (experience ? resolveJourneyStage(experience) : "story"),
     [experience],
+  );
+
+  // v4.31.0 -- the Chapter Learning Model + deterministic educational
+  // completeness (client mirror of EducationalCompletenessValidator).
+  const intelligence = useMemo(
+    () =>
+      selectedBook
+        ? resolveBookIntelligence(selectedBook.entity, entities)
+        : null,
+    [selectedBook, entities],
   );
 
   // v4.28.0 -- one-click progression: every recommendation performs
@@ -429,6 +440,56 @@ export default function BookStudio() {
                       <em>{chapter.emotionalBeat}</em>
                     </p>
                   )}
+
+                  {/* v4.31.0 -- Chapter Learning Model, from the
+                      Scene's governed learning block. */}
+                  {(() => {
+                    const intel = intelligence?.chapters.find(
+                      (c) => c.sceneId === chapter.scene.id,
+                    );
+                    if (!intel?.learning?.mathematicalFocus) {
+                      return (
+                        <p className="book-journey-learning book-journey-learning-empty">
+                          🎓 This chapter's math focus hasn't been authored
+                          yet -- add a learning block to its Scene.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="book-journey-learning">
+                        <p>
+                          <strong>Mathematical focus:</strong>{" "}
+                          {intel.learning.mathematicalFocus}
+                        </p>
+                        {intel.learning.misconception && (
+                          <p>
+                            <strong>Misconception addressed:</strong>{" "}
+                            {intel.learning.misconception}
+                          </p>
+                        )}
+                        {intel.learning.keyTakeaway && (
+                          <p>
+                            <strong>Takeaway:</strong>{" "}
+                            {intel.learning.keyTakeaway}
+                          </p>
+                        )}
+                        {(intel.atmosphere || intel.locationName) && (
+                          <p className="book-journey-learning-meta">
+                            {intel.locationName && `📍 ${intel.locationName}`}
+                            {intel.locationName && intel.atmosphere ? " · " : ""}
+                            {intel.atmosphere &&
+                              [
+                                intel.atmosphere.timeOfDay,
+                                intel.atmosphere.weather,
+                                intel.atmosphere.mood.join(", "),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="book-journey-actions">
                     <Button
@@ -789,6 +850,47 @@ export default function BookStudio() {
               </div>
             ))}
           </div>
+        )}
+
+        {/* v4.31.0 -- the book's real glossary, assembled from every
+            chapter's governed vocabulary entries. */}
+        {intelligence && intelligence.glossary.length > 0 && (
+          <>
+            <h4 className="book-learning-heading">Vocabulary</h4>
+            <dl className="book-glossary">
+              {intelligence.glossary.map((entry) => (
+                <div key={entry.term} className="book-glossary-entry">
+                  <dt>{entry.term}</dt>
+                  <dd>{entry.definition}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+
+        {/* v4.31.0 -- deterministic educational completeness: the
+            client mirror of the EducationalCompletenessValidator.
+            Each finding names the exact missing Canon field. */}
+        {intelligence && (
+          <>
+            <h4 className="book-learning-heading">Educational completeness</h4>
+            {intelligence.findings.length === 0 ? (
+              <p className="book-learning-complete">
+                ✓ Every chapter carries its full learning model
+                (mathematical focus, misconception, vocabulary,
+                atmosphere, location).
+              </p>
+            ) : (
+              <ul className="book-learning-findings">
+                {intelligence.findings.map((finding) => (
+                  <li key={`${finding.sceneId}-${finding.field}`}>
+                    Chapter {finding.chapterNumber}: missing{" "}
+                    <code>{finding.field}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
 
         {experience.characters.length > 0 && (

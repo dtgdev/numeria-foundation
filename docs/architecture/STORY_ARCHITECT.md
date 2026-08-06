@@ -4604,3 +4604,67 @@ closed.
 `npx tsc -b --force` x2 clean; 26/26 determinism tests pass; real-data
 inventory proof above; new section registered without touching existing
 routing keys.
+
+## v4.31.0 -- Story Intelligence & Educational Authoring
+
+### Request
+Complete the educational Story Content Model (20 items): chapter learning
+model, mathematical focus, learning arcs, vocabulary, misconceptions,
+atmosphere bible, symbol canon, world building, guidance fields, a
+deterministic Story Intelligence engine, readiness expansion, validators,
+and permanent documentation. No generation changes, no engine changes.
+
+### Core Release (shipped)
+- **Chapter Learning Model** (`Scene.learning` governed block):
+  mathematical_focus (exactly one primary objective), learning_objective,
+  misconception, discovery_moment, key_takeaway, vocabulary
+  [{term, definition}], real_world_connection. Spec in
+  docs/architecture/STORY_INTELLIGENCE.md.
+- **EducationalCompletenessValidator** (backend, opt-in, WARNING) --
+  10 deterministic codes, every finding naming the exact missing Canon
+  field and file. Run against the real Canon in-sandbox: 42 findings
+  before authoring; 18 after (Books 1-4's back-catalogue scenes, the
+  honest remaining gap and the promotion gate for default-enabling).
+- **Vector book authored to the full model**: `learning` + `atmosphere` +
+  `location` for all 8 scenes (NUM-SCN-000020..27), written from the real
+  manuscript (position -> difference -> direction -> magnitude -> vector
+  -> application -> symbol), plus the new Location entity NUM-LOC-000005
+  "The Whispering Woods". Validator confirms 0 Vector findings; Canon
+  loads with 0 errors.
+- **Book Studio surfaces**: per-chapter learning rows in the Story
+  Journey (mathematical focus, misconception, takeaway, 📍 location +
+  atmosphere line; honest invitation when unauthored); book Vocabulary
+  glossary assembled from real chapter entries; "Educational
+  completeness" findings list (`resolveBookIntelligence()`, the client
+  mirror of the validator); Story Readiness gained the "Learning model
+  authored (n/total)" milestone.
+
+### Declined, with reasons
+- **Symbol Canon authoring.** Concepts carry no symbol field today;
+  adding + authoring ~90 concepts' symbols/history is a content program.
+  Field slot documented; the feather's -> ships as authored story
+  content in Chapter 8's learning block.
+- **Region layer (Story -> Location -> Region -> Galaxy).** Requires a
+  new entity type -- excluded by the PRD's own out-of-scope list.
+  Scene -> Location -> (Character.galaxy) is the honest chain today.
+- **Formal 6-stage learning-arc fields.** Question/Discovery/Practice/
+  Mastery map onto narrative_beat + discovery_moment + key_takeaway +
+  the existing v0.46.0 transition_to_lesson; parallel stage fields would
+  duplicate governed data.
+- **Teacher/reader metadata blocks (grade band, duration, discussion
+  topics, reading level...).** Documented as extension slots, deferred
+  until a consuming Studio exists -- authored fields without consumers
+  invite drift; reading time already ships as a labeled derivation.
+- **Educational continuity (introduced -> reinforced -> mastered).**
+  Meaningful once multi-concept arcs exist; today's books are
+  single-concept, so the check would be vacuous.
+- **Illustration/narration/animation guidance fields.** Already exist
+  (v0.46.0 production cards); documented, not re-invented. Authoring
+  them for the Vector book is the same back-catalogue pass as the
+  learning blocks for Books 1-4.
+
+### Verification
+Validator executed against the real Canon (42 -> 18 findings, Vector 0);
+Canon loads with 0 errors; ast.parse clean on both backend files;
+`npx tsc -b --force` x2 clean; CSS 137/137; className cross-ref clean;
+all 26 workflow determinism tests still pass with the new milestone.

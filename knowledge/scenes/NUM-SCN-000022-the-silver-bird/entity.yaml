@@ -1,0 +1,50 @@
+id: NUM-SCN-000022
+name: The Silver Bird
+type: Scene
+status: CANON
+version: 1.0.0
+summary: A magnificent silver bird with an arrow-shaped head watches from above, dives down,
+  and gently lifts Vector from the water to safety on the riverbank. But when Vector tries
+  to find his way home, he discovers that the golden arrow in his mind has completely vanished.
+  For the first time in his life, he has no idea which way to go.
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: first_failure
+emotional_beat: Relief, then rising fear
+draft: High above, a magnificent silver bird circled—its head shaped like a gleaming arrow,
+  wings shimmering in the fading light. Without warning, it folded its wings and dove, talons
+  extended not in menace but mercy, and lifted Vector from the churning water with impossible
+  gentleness. The bird carried him to the muddy riverbank and released him, then vanished
+  into the gathering dusk without a sound. Vector lay gasping, relief flooding through him—until
+  he tried to orient himself toward home and felt nothing. The golden arrow that had lived
+  in his mind since birth, always pointing true, had completely vanished; what remained was
+  an emptiness so profound it made him dizzy. He turned in every direction, searching desperately
+  for even a flicker of the certainty he'd always known, but there was only void—his internal
+  compass, the magnitude of his confidence, subtracted down to zero.
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Late afternoon
+  weather: Calm after the rapids
+  mood:
+  - Relief
+  - Uncertainty
+learning:
+  mathematical_focus: A guide that only shows direction is not yet enough -- Vector is safe
+    and facing somewhere, but without a measured difference from home he is still lost.
+  learning_objective: Notice that direction alone does not determine a destination.
+  misconception: Learners believe an arrow (a direction) is all you need to find something.
+    Vector stands beside a bird whose head IS an arrow -- and is still lost.
+  discovery_moment: Vector notices the bird's head isn't shaped like an arrow -- it is one
+    -- yet he still doesn't know the way home.
+  key_takeaway: Direction is only half of a path.
+  vocabulary:
+  - term: direction
+    definition: Which way something points or moves.
+  real_world_connection: A compass tells you which way north is, but not how far away your
+    house is.

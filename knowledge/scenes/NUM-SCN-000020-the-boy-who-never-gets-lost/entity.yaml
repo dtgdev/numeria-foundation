@@ -1,0 +1,95 @@
+id: NUM-SCN-000020
+name: The Boy Who Never Gets Lost
+type: Scene
+status: CANON
+version: 1.0.0
+summary: Vector lives beside the Whispering Woods and loves to explore the wild, trackless
+  jungle every day. Though there are no roads, signs, or trails, he never gets lost because
+  he can see a glowing golden arrow floating in his mind that always points exactly where
+  he needs to go. His parents wonder how he always finds his way home, but Vector just smiles
+  and says, 'I just know.'
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: origin
+emotional_beat: Wonder and confidence
+draft: 'Vector lived in a small cottage at the edge of the Whispering Woods, where the mapmakers''
+  trails ended and the wild, trackless jungle began. Every day he ventured deeper than anyone
+  else dared, weaving through tangled vines and unmarked clearings, yet he always returned
+  home before sunset.
+
+
+  His secret was subtraction.
+
+
+  Where others saw only endless trees in all directions, Vector saw distances that could be
+  measured, compared, and used. When he stood beside the mossy boulder three hundred paces
+  north of home, he knew home was exactly three hundred paces south—because subtracting where
+  he was from where he wanted to be told him precisely what remained between them. When he
+  wandered to the river bend, four hundred paces east and two hundred north, he didn''t need
+  to retrace his steps; he subtracted his current position from home''s position and discovered
+  he needed to travel four hundred paces west and two hundred south. The answer appeared in
+  his mind''s eye as a glowing golden arrow: the difference between here and there, the gap
+  he needed to close.
+
+
+  Every journey was a subtraction problem waiting to be solved. If the hidden grove where
+  the parrots sang was six hundred paces northeast and he''d already walked four hundred paces
+  in that direction, subtracting what he''d traveled from what remained showed him he had
+  exactly two hundred paces left. If he wandered off course by one hundred paces too far west,
+  he subtracted his actual position from his intended position and saw immediately that he
+  needed to correct one hundred paces east.
+
+
+  The deeper he went into the Whispering Woods, the more essential subtraction became. There
+  were no trails to follow backward, no blazed trees to mark the way. But Vector understood
+  that every position was just a number—a distance from home—and that subtracting those numbers
+  revealed exactly what was missing, what remained, what separated him from where he needed
+  to be. The forest could swallow landmarks, but it couldn''t hide the difference between
+  two places.
+
+
+  His parents marveled at how he never once got lost, even when fog rolled through the canopy
+  and erased the sun. When they asked him how he did it, Vector just smiled and said, "I just
+  know."
+
+
+  But what he knew was this: you are always exactly somewhere. Home is always exactly somewhere.
+  Subtract the first from the second, and what remains is the path between them—the perfect
+  golden arrow that shows not just which way to go, but exactly how far. Subtraction wasn''t
+  just taking away; it was finding what remained, measuring the gap, discovering the difference
+  that mattered most.
+
+
+  And that difference, every single time, was the way home.'
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Morning
+  weather: Bright and clear
+  mood:
+  - Wonder
+  - Confidence
+learning:
+  mathematical_focus: Positions can be described as numbers, and subtracting where you are
+    from where you want to be tells you exactly what remains between them.
+  learning_objective: Recognize that a position can be measured as a distance from a fixed
+    point (home), and that the difference between two positions is itself meaningful.
+  misconception: Learners often think you can only find your way by retracing your exact steps.
+    Vector shows that comparing positions -- subtracting one from the other -- gives the way
+    home directly, no backtracking required.
+  discovery_moment: Vector realizes his 'golden arrow' is really the difference between his
+    position and home's position.
+  key_takeaway: 'Every journey is a subtraction problem: where you want to be, minus where
+    you are.'
+  vocabulary:
+  - term: position
+    definition: Where something is, measured from a fixed starting point.
+  - term: difference
+    definition: 'What subtraction finds: the gap between two amounts or positions.'
+  real_world_connection: Reading how many blocks away a friend's house is, or how many floors
+    up you need to ride an elevator.

@@ -1,0 +1,75 @@
+id: NUM-SCN-000021
+name: Into the River
+type: Scene
+status: CANON
+version: 1.0.0
+summary: While chasing blue butterflies, Vector steps on a slippery rock that cracks beneath
+  him. He tumbles into a roaring river whose powerful current pulls him through twisting rapids
+  and around boulders, carrying him farther and farther from home despite his efforts to swim
+  or stand.
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: call
+emotional_beat: Fear and helplessness
+draft: "Vector chased the blue butterflies deeper into the forest, his eyes fixed on their\
+  \ shimmering wings, until his boot found a slippery stone that cracked beneath his weight.\
+  \ The world spun as he tumbled sideways into the roaring river, cold water closing over\
+  \ his head before the current yanked him to the surface and swept him downstream.\n\nHe\
+  \ kicked hard, reaching for a jutting rock. His fingertips brushed stone—he was eight meters\
+  \ away, then six, then four—but the river was solving its own equation. For every three\
+  \ meters Vector gained through effort, the current took back two. Subtraction at work: progress\
+  \ minus resistance, leaving only the difference. Five meters forward became three, then\
+  \ one, then none as the relentless flow matched and exceeded his strokes, dragging him farther\
+  \ from the bank.\n\nBoulders loomed ahead. Vector's mind raced even as his body fought.\
+  \ If the current moved him downstream at seven meters per second, and he could swim at four\
+  \ meters per second toward the bank, what remained? Seven minus four: three meters per second\
+  \ of net defeat, carrying him sideways no matter how hard he swam. The mathematics were\
+  \ unforgiving. He needed to change the equation.\n\nThe twisting rapids carried him around\
+  \ bend after bend, each turn pulling him farther from every landmark he knew. He stopped\
+  \ fighting the current's downstream pull and focused only on crossing it—subtracting the\
+  \ impossible, keeping only what he could control. A massive boulder appeared on his right.\
+  \ If he was twenty meters upstream and drifting at seven meters per second, he had less\
+  \ than three seconds before he passed it. But he didn't need to fight the whole river, only\
+  \ to subtract enough lateral distance to reach that stone.\n\nVector angled his body, streamlined\
+  \ his kicks. Twenty meters. Subtract four with this stroke. Sixteen. Subtract four more.\
+  \ Twelve. The current dragged him down, but he was moving across it now, trading speed for\
+  \ angle. Eight meters. Four. Two.\n\nHis hand slammed into the boulder's rough face and\
+  \ gripped hard. The current roared past, trying to subtract his hold, but he'd reduced the\
+  \ problem to something he could solve: zero meters between him and safety. Vector hauled\
+  \ himself onto the rock, gasping, lungs burning, arms aching. \n\nThe forest that had been\
+  \ his reference point was gone, disappeared behind a wall of white water. The distance between\
+  \ him and home had grown with every heartbeat—a widening gap he could measure and name.\
+  \ But by understanding what Subtraction revealed—the difference between his effort and the\
+  \ river's power—he'd found the one move that mattered. He'd subtracted the current's advantage,\
+  \ one desperate stroke at a time, until nothing remained but solid ground beneath his hands."
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Afternoon
+  weather: Sudden rush of water
+  mood:
+  - Alarm
+  - Urgency
+learning:
+  mathematical_focus: When your position changes without your control, the difference between
+    where you are and where you started grows -- and knowing that difference is the first
+    step to getting back.
+  learning_objective: Understand that movement changes position, and that a change in position
+    can be measured.
+  misconception: Learners assume being 'lost' means position has no meaning. The river carries
+    Vector far, but his position is still a real, measurable thing -- he just doesn't know
+    it yet.
+  discovery_moment: The river shows that position can change fast -- and that losing track
+    of the difference is what being lost really means.
+  key_takeaway: You are only lost when you can no longer measure the difference between here
+    and home.
+  vocabulary:
+  - term: displacement
+    definition: How far, and in which direction, something has moved from where it started.
+  real_world_connection: Drifting on a float in a pool or the sea, and looking back to see
+    how far you have moved.

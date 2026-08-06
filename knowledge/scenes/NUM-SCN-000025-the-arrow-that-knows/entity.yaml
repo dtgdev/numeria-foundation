@@ -1,0 +1,90 @@
+id: NUM-SCN-000025
+name: The Arrow That Knows
+type: Scene
+status: CANON
+version: 1.0.0
+summary: The bird spreads its wings and draws a single glowing arrow in the air that begins
+  exactly where Vector stands and ends exactly at his cottage. At that moment, Vector's inner
+  golden arrow returns—but now he sees it differently. It has a beginning, an ending, a length,
+  and a direction. It knows exactly how far to travel and exactly which way to go. Vector
+  smiles and says, 'I understand now.'
+book:
+  id: NUM-BOOK-000005
+  type: Book
+participants:
+- NUM-CHR-000012
+concepts:
+- NUM-CON-000012
+narrative_beat: discovery
+emotional_beat: Awe and understanding
+draft: 'The bird spreads its wings wide, and in a single graceful sweep, draws a glowing golden
+  arrow through the air—an arrow that begins exactly where Vector stands and ends precisely
+  at his distant cottage on the hill.
+
+
+  Vector watches, transfixed. His own inner arrow flares to life once more, but now he sees
+  it with new eyes: it has a clear beginning and a definite ending, a measured length that
+  spans the distance between here and home, and a direction that points unerringly forward.
+
+
+  He whispers the coordinates aloud, testing the idea. "I''m at position twelve." He looks
+  up toward the cottage. "Home is at position twenty-seven."
+
+
+  The golden arrow shimmers in response.
+
+
+  Vector takes a breath. "So the journey I need to make…" He pauses, letting the thought crystallize.
+  "…is the *difference* between where I am and where I want to be."
+
+
+  The bird tilts its head, encouraging.
+
+
+  "Twenty-seven minus twelve." Vector says it slowly, deliberately, watching how the arrow
+  seems to pulse with each word. "That''s fifteen. Fifteen units forward."
+
+
+  And suddenly, he *feels* it. Subtraction isn''t just taking away—it''s *finding the gap*.
+  It''s measuring the space between two places, two moments, two states of being. The arrow
+  doesn''t just point vaguely "that way"—it *knows* exactly how far to travel because it has
+  done the work of Subtraction: destination minus starting point equals the journey itself.
+
+
+  Vector''s breath catches as understanding floods through him, and a smile breaks across
+  his face. The arrow before him isn''t magical because it appears out of nowhere. It''s powerful
+  because it contains precise information—a magnitude born from Subtraction, a direction born
+  from purpose.
+
+
+  "I understand now," he whispers, his voice filled with awe. "The arrow knows because it''s
+  not just pointing. It''s calculating. It''s finding what remains between here and there—what
+  I still need to cross."
+
+
+  The bird chirps once, bright and affirming, and the golden arrow gleams brighter still.'
+location:
+  id: NUM-LOC-000005
+atmosphere:
+  time_of_day: Evening
+  weather: First stars appearing
+  mood:
+  - Revelation
+  - Joy
+learning:
+  mathematical_focus: A vector is an arrow with a beginning, an ending, a direction, and a
+    magnitude -- it knows both which way to go and exactly how far.
+  learning_objective: 'Assemble the full idea of a vector: start point, end point, direction,
+    and length together.'
+  misconception: 'Learners treat ''the arrow in your head'' as magic intuition. The story
+    reveals it was always a measurement: the difference between here and home.'
+  discovery_moment: The bird draws one glowing arrow from exactly where Vector stands to exactly
+    his cottage -- and Vector's inner arrow returns, now understood.
+  key_takeaway: A true path knows where it begins, where it ends, and how far the journey
+    must be.
+  vocabulary:
+  - term: vector
+    definition: An arrow that carries both a direction and a magnitude -- which way, and how
+      far.
+  real_world_connection: A treasure map instruction like 'ten steps north from the old tree'
+    -- direction and distance together.
