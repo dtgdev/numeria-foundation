@@ -661,3 +661,371 @@
     animation: none;
   }
 }
+
+/* ============================================================ */
+/* v4.23.0 -- "Living Universe Experience". Two-column living     */
+/* layout, story-driven welcome, cinematic Featured Hero banner,  */
+/* prompt-stage tools, visual inspiration cards, New Citizens,    */
+/* Universe Today rail -- and a subtle heartbeat, every animation */
+/* gated behind prefers-reduced-motion.                           */
+/* ============================================================ */
+
+.story-mission-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--numeria-space-5);
+  align-items: start;
+}
+
+@media (min-width: 1180px) {
+  .story-mission-control {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+.story-mission-control-main {
+  display: grid;
+  gap: var(--numeria-space-5);
+  min-width: 0;
+}
+
+.story-mission-control-rail {
+  display: grid;
+  gap: var(--numeria-space-4);
+  align-content: start;
+}
+
+/* ---------------------------------------------- Twinkling header */
+
+.story-mission-control-header {
+  position: relative;
+}
+
+.story-mission-control-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.story-mission-control-star {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--numeria-story-gold);
+  opacity: 0.35;
+}
+
+.story-mission-control-star-0 { top: 12%; left: 46%; }
+.story-mission-control-star-1 { top: 62%; left: 55%; width: 2px; height: 2px; }
+.story-mission-control-star-2 { top: 24%; left: 66%; }
+.story-mission-control-star-3 { top: 70%; left: 74%; width: 2px; height: 2px; }
+.story-mission-control-star-4 { top: 16%; left: 82%; }
+.story-mission-control-star-5 { top: 52%; left: 90%; }
+.story-mission-control-star-6 { top: 34%; left: 96%; width: 2px; height: 2px; }
+.story-mission-control-star-7 { top: 80%; left: 40%; width: 2px; height: 2px; }
+.story-mission-control-star-8 { top: 6%; left: 58%; }
+
+.story-mission-control-storylines {
+  margin-top: var(--numeria-space-2);
+  display: grid;
+  gap: 2px;
+}
+
+.story-mission-control-storylines p {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+/* ---------------------------------------------- Cinematic banner */
+
+.story-mission-control-cinematic {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4) var(--numeria-space-5);
+  border: 1px solid color-mix(in srgb, var(--hero-accent, #4f7cff) 30%, var(--numeria-border));
+  border-radius: 16px;
+  background: linear-gradient(
+    130deg,
+    var(--numeria-surface) 55%,
+    color-mix(in srgb, var(--hero-accent, #4f7cff) 12%, var(--numeria-surface)) 100%
+  );
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.story-mission-control-cinematic-portrait {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--hero-accent, #4f7cff) 45%, transparent);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--numeria-surface-subtle, #f4f4f5);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-mission-control-cinematic-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.story-mission-control-cinematic-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.story-mission-control-cinematic-kicker {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.story-mission-control-cinematic-copy h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.story-mission-control-cinematic-role {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.story-mission-control-cinematic-quote {
+  margin: var(--numeria-space-1) 0 0;
+  padding: 0;
+  border: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: color-mix(in srgb, var(--hero-accent, #4f7cff) 60%, var(--numeria-text, #1c2333));
+}
+
+/* ---------------------------------------------- Prompt stage tools */
+
+.story-mission-control-idea-tools {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.story-mission-control-idea-tool {
+  padding: 5px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+
+.story-mission-control-idea-tool:hover {
+  border-color: var(--numeria-canon-blue);
+}
+
+/* ---------------------------------------------- Continue Journey */
+
+.story-mission-control-journey {
+  margin-top: var(--numeria-space-2);
+  display: grid;
+  gap: 3px;
+}
+
+.story-mission-control-journey p {
+  margin: 0;
+}
+
+.story-mission-control-journey-chapters {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  font-weight: 600;
+}
+
+.story-mission-control-journey-excerpt {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.story-mission-control-journey-minutes {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+/* ---------------------------------------------- Visual inspiration */
+
+.story-mission-control-inspiration-card {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  text-align: left;
+}
+
+.story-mission-control-inspiration-thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.story-mission-control-inspiration-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.story-mission-control-inspiration-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.story-mission-control-inspiration-text {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  line-height: 1.4;
+}
+
+.story-mission-control-inspiration-lesson {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--numeria-canon-blue-dark);
+}
+
+/* ---------------------------------------------- New Citizens */
+
+.story-mission-control-citizen-row {
+  display: flex;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.story-mission-control-citizen-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: 12px;
+  background: var(--numeria-surface);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease;
+}
+
+.story-mission-control-citizen-card:hover {
+  border-color: var(--numeria-canon-blue);
+}
+
+.story-mission-control-citizen-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.story-mission-control-citizen-status {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+/* ---------------------------------------------- Universe Today rail */
+
+.story-mission-control-universe-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--numeria-space-2) var(--numeria-space-3);
+  margin: 0;
+}
+
+.story-mission-control-universe-stat dt {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.story-mission-control-universe-stat dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.story-mission-control-universe-week {
+  margin: var(--numeria-space-3) 0 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.story-mission-control-latest img {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--numeria-border);
+}
+
+.story-mission-control-latest p {
+  margin: var(--numeria-space-2) 0 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------- Heartbeat (subtle) */
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-mission-control-star {
+    animation: story-mission-control-twinkle 4.5s ease-in-out infinite;
+  }
+
+  .story-mission-control-star-1 { animation-delay: 0.7s; }
+  .story-mission-control-star-2 { animation-delay: 1.3s; }
+  .story-mission-control-star-3 { animation-delay: 2.1s; }
+  .story-mission-control-star-4 { animation-delay: 0.4s; }
+  .story-mission-control-star-5 { animation-delay: 2.8s; }
+  .story-mission-control-star-6 { animation-delay: 1.7s; }
+  .story-mission-control-star-7 { animation-delay: 3.4s; }
+  .story-mission-control-star-8 { animation-delay: 2.4s; }
+
+  .story-mission-control-cinematic-portrait {
+    animation: story-mission-control-float 7s ease-in-out infinite;
+  }
+
+  .story-mission-control-latest img {
+    animation: story-mission-control-fade-in 700ms ease both;
+  }
+}
+
+@keyframes story-mission-control-twinkle {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes story-mission-control-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes story-mission-control-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

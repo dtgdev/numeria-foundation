@@ -12,7 +12,6 @@ import {
 } from "../../../CharacterStudio/characterProfile";
 import {
   AUDIENCE_OPTIONS,
-  INSPIRATION_PROMPTS,
   STORY_GOAL_OPTIONS,
   STORY_TYPE_OPTIONS,
   buildEnrichedPrompt,
@@ -26,11 +25,18 @@ import {
   resolveFeaturedHeroes,
   resolveHeroAtmosphereFamily,
   resolveHeroTagline,
-  resolveRecentlyCreatedHeroes,
   resolveWelcomeGreeting,
+  resolveWelcomeStoryLines,
+  resolveHeroSignatureLine,
+  resolveContinueJourney,
+  resolveUniverseToday,
+  resolveNewCitizens,
+  resolveLatestIllustration,
+  VISUAL_INSPIRATION_PROMPTS,
 } from "../../storyMissionControl";
 import type { StoryEntryIntent, StoryRefinements } from "../../storyMissionControl";
 import { getEntityAccent } from "../../../../theme/characterAccent";
+import { mediaUrl } from "../../../../api/media";
 import { useAuth } from "../../../../hooks";
 
 import "./StoryMissionControl.css";
@@ -206,7 +212,9 @@ export default function StoryMissionControl({
     (selectedHeroId ? entitiesById.get(selectedHeroId)?.name : parsed.heroName) ?? null;
 
   const hasAnyBook = entities.some((entity) => entity.type === "Book");
-  const newStoryTitle = hasAnyBook ? "Start a New Story" : "Create your first story";
+  const newStoryTitle = hasAnyBook
+    ? "What adventure do you imagine today?"
+    : "Create your first story";
 
   // ---------------------------------------------------------------
   // v4.14.1 -- "Living Story Mission Control".
@@ -261,7 +269,47 @@ export default function StoryMissionControl({
     [selectedAudience, selectedStoryType, selectedGoals],
   );
 
-  const recentlyCreatedHeroes = useMemo(() => resolveRecentlyCreatedHeroes(entities), [entities]);
+  // -------------------------------------------------------------
+  // v4.23.0 -- "Living Universe Experience". All real data: see
+  // storyMissionControl.ts's v4.23.0 block for the honest-data
+  // contract behind each helper.
+  // -------------------------------------------------------------
+  const storyLines = useMemo(
+    () => resolveWelcomeStoryLines(entities, resumeBook, entitiesById),
+    [entities, resumeBook, entitiesById],
+  );
+  const continueJourney = useMemo(
+    () => resolveContinueJourney(resumeBook, entities),
+    [resumeBook, entities],
+  );
+  const universeToday = useMemo(() => resolveUniverseToday(entities), [entities]);
+  const newCitizens = useMemo(() => resolveNewCitizens(entities), [entities]);
+  const latestIllustration = useMemo(
+    () => resolveLatestIllustration(entities),
+    [entities],
+  );
+  const featuredSignatureLine = featuredHeroEntity
+    ? resolveHeroSignatureLine(featuredHeroEntity)
+    : "";
+
+  const inspirationRef = useRef<HTMLDivElement | null>(null);
+  const [inspireIndex, setInspireIndex] = useState(0);
+
+  function handleInspireMe() {
+    const prompt =
+      VISUAL_INSPIRATION_PROMPTS[inspireIndex % VISUAL_INSPIRATION_PROMPTS.length];
+    setIdea(prompt.text);
+    setInspireIndex((index) => index + 1);
+  }
+
+  function heroEntityByName(name: string | null): CanonEntity | null {
+    if (!name) return null;
+    return (
+      entities.find(
+        (entity) => entity.type === "Character" && entity.name === name,
+      ) ?? null
+    );
+  }
 
   const refinements: StoryRefinements = {
     goals: selectedGoals,
@@ -363,32 +411,64 @@ export default function StoryMissionControl({
     <div
       className={`story-mission-control story-mission-control-atmosphere-${atmosphereFamily}`}
     >
+      <div className="story-mission-control-main">
       <div className="story-mission-control-header">
+        <div className="story-mission-control-stars" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, i) => (
+            <span key={i} className={`story-mission-control-star story-mission-control-star-${i}`} />
+          ))}
+        </div>
         <p className="story-mission-control-eyebrow">{welcome.eyebrow}</p>
         <h2>{welcome.headline}</h2>
         <p className="story-mission-control-subline">{welcome.subline}</p>
+        {storyLines.length > 0 && (
+          <div className="story-mission-control-storylines">
+            {storyLines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        )}
       </div>
 
       {featuredHeroEntity && (
-        <Card padding="small" className="story-mission-control-spotlight">
-          <div className="story-mission-control-spotlight-body">
-            <HeroGridCard
-              name={featuredHeroEntity.name}
-              tagline={resolveHeroTagline(featuredHeroEntity)}
-              accent={getEntityAccent(featuredHeroEntity)}
-              portraitUrl={resolveHeroPortrait(featuredHeroEntity.id).imageUrl}
-              selected={false}
-              onClick={() => setSelectedHeroId(featuredHeroEntity.id)}
-              size="compact"
-            />
-            <Button
-              variant="secondary"
-              onClick={() => onIntent({ type: "new-with-ai", heroId: featuredHeroEntity.id })}
-            >
-              Write a Story
-            </Button>
+        <section
+          className="story-mission-control-cinematic"
+          style={{ "--hero-accent": getEntityAccent(featuredHeroEntity) } as CSSProperties}
+        >
+          <button
+            type="button"
+            className="story-mission-control-cinematic-portrait"
+            title={`Choose ${featuredHeroEntity.name} for your next story`}
+            onClick={() => setSelectedHeroId(featuredHeroEntity.id)}
+          >
+            {resolveHeroPortrait(featuredHeroEntity.id).imageUrl ? (
+              <img
+                src={resolveHeroPortrait(featuredHeroEntity.id).imageUrl ?? ""}
+                alt=""
+              />
+            ) : (
+              <GeometricAvatar size={76} accent={getEntityAccent(featuredHeroEntity)} />
+            )}
+          </button>
+          <div className="story-mission-control-cinematic-copy">
+            <span className="story-mission-control-cinematic-kicker">Featured Hero</span>
+            <h3>{featuredHeroEntity.name}</h3>
+            <p className="story-mission-control-cinematic-role">
+              {resolveHeroTagline(featuredHeroEntity)}
+            </p>
+            {featuredSignatureLine && (
+              <blockquote className="story-mission-control-cinematic-quote">
+                “{featuredSignatureLine}”
+              </blockquote>
+            )}
           </div>
-        </Card>
+          <Button
+            variant="secondary"
+            onClick={() => onIntent({ type: "new-with-ai", heroId: featuredHeroEntity.id })}
+          >
+            Write their story →
+          </Button>
+        </section>
       )}
 
       <Card
@@ -422,6 +502,26 @@ export default function StoryMissionControl({
                 🎙
               </button>
             )}
+          </div>
+
+          <div className="story-mission-control-idea-tools">
+            <button
+              type="button"
+              className="story-mission-control-idea-tool"
+              title="Fill the box with a curated story idea"
+              onClick={handleInspireMe}
+            >
+              ✨ Inspire Me
+            </button>
+            <button
+              type="button"
+              className="story-mission-control-idea-tool"
+              onClick={() =>
+                inspirationRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+              }
+            >
+              📖 Browse Ideas
+            </button>
           </div>
 
           {parsed.continueBookId && (
@@ -602,7 +702,7 @@ export default function StoryMissionControl({
               variant="secondary"
               onClick={() => onIntent({ type: "continue-writing", bookId: continueCard.book.id })}
             >
-              Continue
+              Continue Journey →
             </Button>
           }
         >
@@ -622,51 +722,98 @@ export default function StoryMissionControl({
                 {continueCard.positionLabel}
                 {continueCard.heroName ? ` · ${continueCard.heroName}` : ""}
               </p>
+              {continueJourney && (
+                <div className="story-mission-control-journey">
+                  <p className="story-mission-control-journey-chapters">
+                    Chapter {continueJourney.chaptersWritten} of {continueJourney.chaptersTotal}{" "}
+                    written
+                  </p>
+                  {continueJourney.excerpt && (
+                    <p className="story-mission-control-journey-excerpt">
+                      “{continueJourney.excerpt}”
+                    </p>
+                  )}
+                  {continueJourney.readMinutes > 0 && (
+                    <p
+                      className="story-mission-control-journey-minutes"
+                      title="Derived from the real word count at 150 words per minute"
+                    >
+                      ~{continueJourney.readMinutes} min of story so far
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </Card>
       )}
 
-      <div className="story-mission-control-inspiration">
+      <div className="story-mission-control-inspiration" ref={inspirationRef}>
         <p className="story-mission-control-section-label">Need inspiration?</p>
         <div className="story-mission-control-inspiration-track">
-          {INSPIRATION_PROMPTS.map((prompt) => (
-            <button
-              key={prompt.text}
-              type="button"
-              className="story-mission-control-inspiration-card"
-              onClick={() => handlePromptFromCarousel(prompt.text)}
-            >
-              {prompt.text}
-            </button>
-          ))}
+          {VISUAL_INSPIRATION_PROMPTS.map((prompt) => {
+            const promptHero = heroEntityByName(prompt.heroName);
+            const portraitUrl = promptHero
+              ? resolveHeroPortrait(promptHero.id).imageUrl
+              : null;
+            return (
+              <button
+                key={prompt.text}
+                type="button"
+                className="story-mission-control-inspiration-card"
+                onClick={() => handlePromptFromCarousel(prompt.text)}
+              >
+                <span className="story-mission-control-inspiration-thumb">
+                  {portraitUrl ? (
+                    <img src={portraitUrl} alt="" />
+                  ) : (
+                    <GeometricAvatar
+                      size={44}
+                      accent={promptHero ? getEntityAccent(promptHero) : "#8b93a7"}
+                    />
+                  )}
+                </span>
+                <span className="story-mission-control-inspiration-copy">
+                  <span className="story-mission-control-inspiration-text">{prompt.text}</span>
+                  <span className="story-mission-control-inspiration-lesson">{prompt.lesson}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {recentlyCreatedHeroes.length > 0 && (
+      {newCitizens.length > 0 && (
         <div className="story-mission-control-recent">
-          <p className="story-mission-control-section-label">Recently Created Heroes</p>
-          <div className="story-mission-control-recent-strip">
-            {recentlyCreatedHeroes.map((hero) => {
-              const entity = entitiesById.get(hero.id);
+          <p className="story-mission-control-section-label">New Citizens of Numeria</p>
+          <div className="story-mission-control-citizen-row">
+            {newCitizens.map((citizen) => {
+              const entity = entitiesById.get(citizen.id);
               if (!entity) return null;
-              const portrait = resolveHeroPortrait(hero.id);
+              const portrait = resolveHeroPortrait(citizen.id);
               return (
                 <button
-                  key={hero.id}
+                  key={citizen.id}
                   type="button"
-                  className="story-mission-control-recent-tile"
-                  title={`Write a story with ${hero.name}`}
-                  onClick={() => onIntent({ type: "new-with-ai", heroId: hero.id })}
+                  className="story-mission-control-citizen-card"
+                  title={`Write a story with ${citizen.name}`}
+                  onClick={() => onIntent({ type: "new-with-ai", heroId: citizen.id })}
                 >
                   <span className="story-mission-control-recent-avatar">
                     {portrait.imageUrl ? (
                       <img src={portrait.imageUrl} alt="" />
                     ) : (
-                      <GeometricAvatar size={36} accent={getEntityAccent(entity)} />
+                      <GeometricAvatar size={44} accent={getEntityAccent(entity)} />
                     )}
                   </span>
-                  <span className="story-mission-control-recent-name">{hero.name}</span>
+                  <span className="story-mission-control-citizen-copy">
+                    <span className="story-mission-control-recent-name">{citizen.name}</span>
+                    {citizen.statusLines.map((line) => (
+                      <span key={line} className="story-mission-control-citizen-status">
+                        {line}
+                      </span>
+                    ))}
+                  </span>
                 </button>
               );
             })}
@@ -708,6 +855,49 @@ export default function StoryMissionControl({
           </ul>
         </div>
       )}
+      </div>
+
+      <aside className="story-mission-control-rail">
+        <Card padding="small" title="Universe Today" className="story-mission-control-universe">
+          <dl className="story-mission-control-universe-grid">
+            {(
+              [
+                ["Heroes", universeToday.heroes],
+                ["Books", universeToday.books],
+                ["Chapters", universeToday.chapters],
+                ["Illustrations", universeToday.illustrationsPublished],
+                ["Voice takes", universeToday.voiceTakes],
+                ["Animations", universeToday.animations],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="story-mission-control-universe-stat">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {universeToday.illustrationsThisWeek > 0 && (
+            <p className="story-mission-control-universe-week">
+              ✨ {universeToday.illustrationsThisWeek} illustration
+              {universeToday.illustrationsThisWeek === 1 ? "" : "s"} generated this week
+            </p>
+          )}
+        </Card>
+
+        {latestIllustration && (
+          <Card
+            padding="small"
+            title="Newest Illustration"
+            className="story-mission-control-latest"
+          >
+            <img
+              src={mediaUrl("artwork-take", latestIllustration.takeId)}
+              alt={latestIllustration.name}
+            />
+            <p>{latestIllustration.name}</p>
+          </Card>
+        )}
+      </aside>
     </div>
   );
 }

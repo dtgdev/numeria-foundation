@@ -4055,3 +4055,72 @@ and an Apple Books / Pixar visual register.
 between BookStudio.tsx/BookReader.tsx and BookStudio.css (all classes
 defined); real-data proof: NUM-BOOK-000005 resolves to 8 chapters in id
 order, all drafted, 2,443 words, ~17 min reading time.
+
+## v4.23.0 -- Living Universe Experience
+
+### Request
+Make the Stories landing (Story Mission Control) feel like stepping into a
+living mathematical universe instead of a SaaS form: story-driven greeting,
+cinematic featured hero with a quote, constellation hero selection, the
+prompt box as center stage, visual inspiration cards, urgent Continue
+Writing, filled white space, subtle motion, living hero inhabitants, and a
+Living Universe summary panel.
+
+### Core Release (shipped)
+- **Story-driven welcome.** Under the existing time-of-day greeting, real
+  story lines from `resolveWelcomeStoryLines()`: the real hero count ("19
+  heroes of Numeria await.") and the real resumable adventure ("Vector is
+  still waiting in 'Vector: Finding the Way Home'.") -- each line a
+  checkable fact, plus a twinkling starfield behind the header.
+- **Cinematic Featured Hero banner.** The compact spotlight card became a
+  wide accent-tinted banner: large floating portrait, name, real `role`
+  line, and the hero's own governed catchphrase (`voice.signature_line`,
+  authored in the Character Voice Canon epic -- 19 of 20 heroes carry one),
+  with "Write their story →". Still rotates by real calendar date.
+- **Prompt box center stage.** Card retitled "What adventure do you imagine
+  today?"; alongside the existing 🎙 dictation: ✨ Inspire Me (cycles the
+  curated prompts into the box -- no AI call) and 📖 Browse Ideas (smooth-
+  scrolls to the inspiration row).
+- **Visual inspiration cards** (`VISUAL_INSPIRATION_PROMPTS`). Each curated
+  prompt now carries its real hero + lesson label; cards show the hero's
+  real published portrait (GeometricAvatar otherwise) and "Learn Vectors"-
+  style lesson kickers.
+- **Continue Journey card.** `resolveContinueJourney()`: "Chapter 8 of 8
+  written", a genuine excerpt from the last drafted chapter's real prose,
+  and "~17 min of story so far" (labeled `ceil(words/150)` derivation);
+  button relabeled "Continue Journey →".
+- **New Citizens of Numeria.** The recently-created strip became citizen
+  cards with real readiness facts per hero: Portrait published / Awaiting
+  portrait, Voice ready / Awaiting voice, Already in a story / Ready for a
+  first adventure -- all computed from real Artwork/voice/Scene data.
+- **Universe Today rail.** New right column (>=1180px) with real counts
+  (Heroes 19, Books 5, Chapters 27, Illustrations 20, Voice takes,
+  Animations) plus "N illustrations generated this week" from the one real
+  creation timestamp this Canon records (`ArtworkTake.generation
+  .requested_at`), and a Newest Illustration card serving the real latest
+  published take via `mediaUrl("artwork-take", ...)`.
+- **Heartbeat.** Twinkling header stars, gently floating featured portrait,
+  fade-in on the newest illustration -- all inside
+  `@media (prefers-reduced-motion: no-preference)`.
+
+### Declined, with reasons
+- **"The universe has grown / 3 new heroes / joined yesterday."** No
+  CanonEntity carries a created-at date (gap documented since v4.5.0);
+  growth deltas and join dates would be fabricated. Real counts and real
+  id-order recency shipped instead.
+- **★★★★★ Universe rating.** A fabricated score -- same rule that has
+  declined the AI Story Director scorecard four times.
+- **Animated galaxy hero-picker.** The Focus Cosmos (v2.2-v2.6) already IS
+  the animated star-map entrance to Numeria, mounted at the root route; a
+  second, competing galaxy implementation inside Mission Control would
+  duplicate it. The hero grid keeps its portrait cards.
+- **"17 minutes remaining."** No reading-position state exists to subtract
+  from; the honest "~N min of story so far" derivation shipped.
+- **AI-generated greeting copy.** Greeting lines stay curated + real-data
+  templated; generating fresh copy per visit would be proactive AI.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balance 160/160; className
+cross-ref clean; real-data proof: 19 heroes / 5 books / 27 chapters / 20
+published illustrations / 17 generated this past week / latest published
+take NUM-ARTTAKE-000094 / 19 signature lines available.

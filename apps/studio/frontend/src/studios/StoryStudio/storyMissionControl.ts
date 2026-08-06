@@ -549,3 +549,299 @@ export function buildStorySetupSummary(
 
   return parts.length > 0 ? parts.join(" · ") : null;
 }
+
+// ---------------------------------------------------------------
+// v4.23.0 -- "Living Universe Experience". Every helper below obeys
+// the same honest-data contract as the rest of this module: real
+// counts, real Canon fields, labeled derivations -- and the release
+// doc's "Declined, with reasons" records what was cut for lacking a
+// data source (created-at dates, star ratings, "time remaining").
+// ---------------------------------------------------------------
+
+function livingPointerId(value: unknown): string | null {
+  if (value && typeof value === "object") {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === "string" && id ? id : null;
+  }
+  return null;
+}
+
+/** Story-driven welcome lines -- each one a real, checkable fact
+ * about this Canon (hero count; the actual resumable adventure),
+ * never an invented growth claim ("3 new heroes" needs created-at
+ * dates no CanonEntity carries -- see resolveRecentlyCreatedHeroes'
+ * own documentation of that gap). */
+export function resolveWelcomeStoryLines(
+  entities: CanonEntity[],
+  resumeBook: CanonEntity | null,
+  entitiesById: Map<string, CanonEntity>,
+): string[] {
+  const lines: string[] = [];
+
+  const heroCount = entities.filter((e) => e.type === "Character").length;
+  if (heroCount > 0) {
+    lines.push(`${heroCount} heroes of Numeria await.`);
+  }
+
+  if (resumeBook) {
+    const heroName = getBookCharacters(resumeBook, entitiesById)[0]?.name ?? null;
+    const title =
+      readText(resumeBook, "title", "").trim() || resumeBook.name;
+    lines.push(
+      heroName
+        ? `${heroName} is still waiting in “${title}”.`
+        : `“${title}” is waiting for its next chapter.`,
+    );
+  }
+
+  return lines;
+}
+
+/** The hero's own governed catchphrase (`voice.signature_line`,
+ * authored in the Character Voice Canon epic) -- a real quote, never
+ * a generated one. "" when the character has no voice block yet. */
+export function resolveHeroSignatureLine(entity: CanonEntity): string {
+  const voice = entity.data.voice;
+  if (voice && typeof voice === "object") {
+    const line = (voice as { signature_line?: unknown }).signature_line;
+    if (typeof line === "string" && line.trim()) return line.trim();
+  }
+  return "";
+}
+
+export interface ContinueJourneyCard {
+  chaptersWritten: number;
+  chaptersTotal: number;
+  /** Opening of the most recently written chapter's real prose. */
+  excerpt: string;
+  /** ceil(totalWords / 150) -- label as a derivation wherever shown. */
+  readMinutes: number;
+}
+
+/** Real journey state for the Continue Writing card: chapter counts,
+ * a genuine excerpt from the last drafted Scene's `draft` prose, and
+ * a labeled reading-time derivation. Never "time remaining" -- no
+ * reading-position state exists to subtract from. */
+export function resolveContinueJourney(
+  book: CanonEntity | null,
+  entities: CanonEntity[],
+): ContinueJourneyCard | null {
+  if (!book) return null;
+
+  const scenes = entities
+    .filter(
+      (e) => e.type === "Scene" && livingPointerId(e.data.book) === book.id,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  if (scenes.length === 0) return null;
+
+  const drafted = scenes.filter((scene) => {
+    const draft = scene.data.draft;
+    return typeof draft === "string" && draft.trim().length > 0;
+  });
+
+  const lastDraft =
+    drafted.length > 0
+      ? String(drafted[drafted.length - 1].data.draft).trim()
+      : "";
+  const firstSentence = lastDraft
+    ? (lastDraft.split(/(?<=[.!?])\s/)[0] ?? lastDraft)
+    : "";
+  const excerpt =
+    firstSentence.length > 120
+      ? `${firstSentence.slice(0, 117).trimEnd()}...`
+      : firstSentence;
+
+  const totalWords = drafted.reduce((sum, scene) => {
+    const draft = String(scene.data.draft).trim();
+    return sum + (draft ? draft.split(/\s+/).length : 0);
+  }, 0);
+
+  return {
+    chaptersWritten: drafted.length,
+    chaptersTotal: scenes.length,
+    excerpt,
+    readMinutes: totalWords > 0 ? Math.ceil(totalWords / 150) : 0,
+  };
+}
+
+export interface UniverseToday {
+  heroes: number;
+  books: number;
+  chapters: number;
+  illustrationsPublished: number;
+  voiceTakes: number;
+  animations: number;
+  /** ArtworkTakes whose real `generation.requested_at` timestamp
+   * falls inside the past 7 days -- the one creation timestamp this
+   * Canon actually records anywhere. */
+  illustrationsThisWeek: number;
+}
+
+export function resolveUniverseToday(
+  entities: CanonEntity[],
+  now: Date = new Date(),
+): UniverseToday {
+  const weekAgo = now.getTime() - 7 * 86400000;
+  let illustrationsThisWeek = 0;
+  let illustrationsPublished = 0;
+
+  for (const entity of entities) {
+    if (entity.type !== "ArtworkTake") continue;
+    if (entity.data.published === true) illustrationsPublished += 1;
+    const generation = entity.data.generation;
+    if (generation && typeof generation === "object") {
+      const requested = (generation as { requested_at?: unknown }).requested_at;
+      if (typeof requested === "string") {
+        const time = Date.parse(requested);
+        if (Number.isFinite(time) && time >= weekAgo && time <= now.getTime()) {
+          illustrationsThisWeek += 1;
+        }
+      }
+    }
+  }
+
+  const count = (type: string) =>
+    entities.filter((entity) => entity.type === type).length;
+
+  return {
+    heroes: count("Character"),
+    books: count("Book"),
+    chapters: count("Scene"),
+    illustrationsPublished,
+    voiceTakes: count("VoiceTake"),
+    animations: count("AnimationDirection"),
+    illustrationsThisWeek,
+  };
+}
+
+export interface NewCitizen {
+  id: string;
+  name: string;
+  /** Real readiness facts, one per line (portrait / voice / story
+   * participation) -- never "joined yesterday" (no created-at date
+   * exists on any CanonEntity). */
+  statusLines: string[];
+}
+
+export function resolveNewCitizens(
+  entities: CanonEntity[],
+  limit = 3,
+): NewCitizen[] {
+  const publishedArtworkIds = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== "ArtworkTake" || entity.data.published !== true) continue;
+    const artworkId = livingPointerId(entity.data.artwork);
+    if (artworkId) publishedArtworkIds.add(artworkId);
+  }
+
+  const heroesInScenes = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== "Scene") continue;
+    for (const id of readStringList(entity, "participants")) {
+      heroesInScenes.add(id);
+    }
+  }
+
+  const entitiesById = new Map(entities.map((entity) => [entity.id, entity]));
+
+  return resolveRecentlyCreatedHeroes(entities, limit).map(({ id, name }) => {
+    const entity = entitiesById.get(id) ?? null;
+    const statusLines: string[] = [];
+
+    const hasPublishedPortrait = entities.some(
+      (candidate) =>
+        candidate.type === "Artwork" &&
+        livingPointerId(candidate.data.character) === id &&
+        candidate.data.portrait_slot === true &&
+        publishedArtworkIds.has(candidate.id),
+    );
+    statusLines.push(
+      hasPublishedPortrait ? "Portrait published" : "Awaiting portrait",
+    );
+
+    statusLines.push(
+      entity && resolveHeroSignatureLine(entity)
+        ? "Voice ready"
+        : "Awaiting voice",
+    );
+
+    statusLines.push(
+      heroesInScenes.has(id)
+        ? "Already in a story"
+        : "Ready for a first adventure",
+    );
+
+    return { id, name, statusLines };
+  });
+}
+
+export interface LatestIllustration {
+  takeId: string;
+  name: string;
+}
+
+/** The most recently generated *published* ArtworkTake, by its real
+ * `generation.requested_at` timestamp -- servable via
+ * `mediaUrl("artwork-take", takeId)`. Null when nothing published
+ * carries a timestamp. */
+export function resolveLatestIllustration(
+  entities: CanonEntity[],
+): LatestIllustration | null {
+  let best: { takeId: string; name: string; time: number } | null = null;
+
+  for (const entity of entities) {
+    if (entity.type !== "ArtworkTake" || entity.data.published !== true) continue;
+    const generation = entity.data.generation;
+    if (!generation || typeof generation !== "object") continue;
+    const requested = (generation as { requested_at?: unknown }).requested_at;
+    if (typeof requested !== "string") continue;
+    const time = Date.parse(requested);
+    if (!Number.isFinite(time)) continue;
+    if (!best || time > best.time) {
+      best = { takeId: entity.id, name: entity.name, time };
+    }
+  }
+
+  return best ? { takeId: best.takeId, name: best.name } : null;
+}
+
+export interface VisualInspirationPrompt {
+  text: string;
+  /** Exact Canon Character name when the prompt stars a real hero --
+   * lets the card show that hero's real portrait (never stock art). */
+  heroName: string | null;
+  /** What the story would teach -- matches the prompt's own content. */
+  lesson: string;
+}
+
+/** The same curated prompts as INSPIRATION_PROMPTS, now carrying
+ * their real hero + lesson so the cards can be visual. */
+export const VISUAL_INSPIRATION_PROMPTS: readonly VisualInspirationPrompt[] = [
+  {
+    text: "Explain vectors using birds finding their way home.",
+    heroName: "Vector",
+    lesson: "Learn Vectors",
+  },
+  {
+    text: "Detective Derivative solves a mystery about a shrinking shadow.",
+    heroName: "Detective Derivative",
+    lesson: "Discover Derivatives",
+  },
+  {
+    text: "Fractions inside a bakery, one slice at a time.",
+    heroName: null,
+    lesson: "Learn Fractions",
+  },
+  {
+    text: "Euler visits the Bridge Kingdom and counts every crossing.",
+    heroName: "Euler",
+    lesson: "Explore Graph Theory",
+  },
+  {
+    text: "Teach limits through a runner who never quite reaches the finish line.",
+    heroName: null,
+    lesson: "Understand Limits",
+  },
+];
