@@ -20,6 +20,7 @@ export type StudioSection =
   | "character-appearance"
   | "composition-bible"
   | "quality-profile"
+  | "drafts"
   | "generation"
   | "assets"
   | "build";
@@ -106,6 +107,17 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Mission Control",
     icon: "dashboard",
     description: "The universe today",
+    group: "discover",
+  },
+  {
+    // v4.30.0 -- "Creative Draft Manager". Sits right after Mission
+    // Control in Discover: the answer to "what was I working on?",
+    // aggregating every unfinished creative asset the Canon can
+    // honestly identify (see src/workflow/draftInventory.ts).
+    id: "drafts",
+    title: "My Drafts",
+    icon: "stories",
+    description: "Everything in progress",
     group: "discover",
   },
   {

@@ -4538,3 +4538,69 @@ regression tests; architecture documentation.
 real resolver code; shared-card className cross-ref clean; no stale
 `.book-next-step` markup or CSS anywhere; Book Studio labels/reasons
 unchanged from v4.28.0 (same underlying `resolveNextStep()`).
+
+## v4.30.0 -- Creative Draft Manager
+
+### Request
+"Where's the story I was working on?" -- the landing shows only one
+Continue card, so an unfeatured story feels lost. Add a Continue Creating
+list, a dedicated My Drafts workspace covering every unfinished creative
+asset (one place, one search, one Continue), and investigate the Vector
+story's actual state.
+
+### Investigation answer
+The Vector story is the PRD's state 5: **published, simply not
+featured** -- NUM-BOOK-000005 is a real CANON Book with 8/8 drafted
+chapters. It vanished from the landing because (a) the Continue Journey
+card is single-slot, pinned to the persisted resume book (Detective
+Derivative), and (b) the old Drafts list deliberately excluded CANON
+books. It was always in the Library and Book Studio. Both gaps are now
+closed.
+
+### Core Release (shipped)
+- **`src/workflow/draftInventory.ts`** (`resolveDraftInventory()`): the
+  Workflow Engine's inventory consumer -- "what was I working on?"
+  answered by "what should I do next?" per item. Books (all, engine-staged;
+  complete ones flagged `complete: true` and *kept discoverable* -- the
+  exact Vector gap), incomplete Heroes (engine ladder), Artwork records
+  without a published take, and draft VoiceTakes resolved through
+  VoiceTake -> VoiceLine -> Character so Continue lands in Hero Forge
+  (unresolvable chains skipped -- no dead-end buttons). Deterministic
+  order: kind, then id.
+- **My Drafts studio** (new `drafts` section, Discover department, "My
+  Drafts -- Everything in progress"): search, kind filter chips with real
+  counts, In progress / Finished sections, every card carrying its
+  engine stage + structural reason + one-click Continue (v1.9.2 deep-link
+  pattern), and an inviting EmptyState. Routing key added; no shell
+  changes beyond registry + router case.
+- **Landing "Continue Creating"**: the single-slot Continue Journey card
+  keeps its hero moment; beneath it, every *other* unfinished book now
+  lists with its engine stage and a Continue that either enters the
+  story flow (stories intents) or deep-links, plus "📝 Show All Drafts"
+  into the new studio. Replaces the old non-CANON-only Drafts list.
+- **8 new determinism tests** (26 total, all passing against the real
+  TS): inventory membership per kind, voice-chain resolution, orphan-take
+  skipping, kind ordering, identical-state determinism, and
+  complete-book discoverability.
+- **Real-data proof:** today's Canon yields 4 unfinished books (+ Vector
+  under Finished), 13 heroes in progress, 13 unpublished artwork
+  records, 2 draft voice takes -- 33 real items, one place.
+
+### Declined, with reasons
+- **"Last edited 2 hours ago."** No entity carries an edit timestamp
+  (created_at gap, standing recommendation); ordering is kind + id --
+  the one real signal -- and never a fabricated date.
+- **Story Visions / unapproved Blueprints in the inventory.** They are
+  not persisted anywhere before Approve & Publish (documented since
+  v4.14.0) -- there is honestly nothing to list. Persisting Architect
+  sessions would be the enabling feature if wanted.
+- **Animation takes.** No client-resolvable unfinished signal (same
+  reason the Animation resolver was deferred in v4.29.0).
+- **"Awaiting Review / Ready to Publish / Archived" filters.** The
+  shipped filters mirror states that exist; these three name states no
+  frontend-visible field distinguishes today.
+
+### Verification
+`npx tsc -b --force` x2 clean; 26/26 determinism tests pass; real-data
+inventory proof above; new section registered without touching existing
+routing keys.

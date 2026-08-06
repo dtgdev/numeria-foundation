@@ -6,6 +6,7 @@ import { CompositionBibleStudio } from "../studios/CompositionBibleStudio";
 import { QualityProfileStudio } from "../studios/QualityProfileStudio";
 import { ScenePlanningStudio } from "../studios/ScenePlanningStudio";
 import { BookStudio } from "../studios/BookStudio";
+import DraftsStudio from "../studios/DraftsStudio/DraftsStudio";
 import { StoryReel } from "../studios/StoryReel";
 import { AnimationStudio } from "../studios/AnimationStudio";
 import UniverseExplorer from "../studios/UniverseExplorer";
@@ -129,6 +130,9 @@ export default function StudioRouter({
 
     case "books":
       return <BookStudio />;
+
+    case "drafts":
+      return <DraftsStudio />;
 
     case "reel":
       return <StoryReel />;

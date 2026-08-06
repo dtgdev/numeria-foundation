@@ -9,6 +9,7 @@ import type { CanonEntity } from "../src/api";
 import { resolveBookWorkflow } from "../src/workflow/bookWorkflow";
 import { resolveHeroWorkflow } from "../src/workflow/heroWorkflow";
 import { resolveArtworkStudioWorkflow } from "../src/workflow/artworkWorkflow";
+import { resolveDraftInventory } from "../src/workflow/draftInventory";
 
 let failures = 0;
 function check(name: string, condition: boolean, detail?: string) {
@@ -135,6 +136,61 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   const s1 = JSON.stringify(resolveArtworkStudioWorkflow([art2, art1, take1]));
   const s2 = JSON.stringify(resolveArtworkStudioWorkflow([art1, art2, take1]));
   check("artwork: order-independent determinism", s1 === s2);
+}
+
+// ------------------------------------------------- draft inventory
+{
+  const book = entity("NUM-BOOK-000900", "Book", {
+    title: "Test Book",
+    primary_characters: ["NUM-CHR-000900"],
+  });
+  const scene = entity("NUM-SCN-000903", "Scene", {
+    book: { id: "NUM-BOOK-000900" },
+  });
+  const bareHero = entity("NUM-CHR-000900", "Character", {}, "Testa");
+  const voiceLine = entity("NUM-VOICE-000900", "VoiceLine", {
+    character: { id: "NUM-CHR-000900" },
+  });
+  const draftTake = entity("NUM-TAKE-000900", "VoiceTake", {
+    voice_line: { id: "NUM-VOICE-000900" },
+    approval_status: "draft",
+  });
+  const orphanTake = entity("NUM-TAKE-000901", "VoiceTake", {
+    approval_status: "draft",
+  });
+  const artNoTake = entity("NUM-ARTWORK-000903", "Artwork", {
+    character: { id: "NUM-CHR-000900" },
+  });
+
+  const all = [book, scene, bareHero, voiceLine, draftTake, orphanTake, artNoTake];
+  const inv = resolveDraftInventory(all);
+
+  check("inventory: unfinished book listed as book.write stage",
+    inv.some((i) => i.kind === "book" && i.entity.id === book.id && !i.complete));
+  check("inventory: incomplete hero listed",
+    inv.some((i) => i.kind === "hero" && i.entity.id === bareHero.id));
+  check("inventory: unpublished artwork listed",
+    inv.some((i) => i.kind === "artwork" && i.entity.id === artNoTake.id));
+  check("inventory: draft voice take resolves through its character",
+    inv.some((i) => i.kind === "voice" && i.subtitle === "Testa"));
+  check("inventory: unresolvable voice take skipped (no dead-end button)",
+    !inv.some((i) => i.entity.id === orphanTake.id));
+  check("inventory: kind order books -> heroes -> artwork -> voice",
+    JSON.stringify(inv.map((i) => i.kind)) ===
+      JSON.stringify(["book", "hero", "artwork", "voice"]));
+  check("inventory: identical state -> identical inventory",
+    JSON.stringify(resolveDraftInventory(all)) ===
+      JSON.stringify(resolveDraftInventory(all)));
+
+  // The gap that motivated this release: a fully published book must
+  // still be discoverable (complete=true), never hidden.
+  const doneScene = entity("NUM-SCN-000903", "Scene", {
+    book: { id: "NUM-BOOK-000900" },
+    draft: "Written.",
+  });
+  const inv2 = resolveDraftInventory([book, doneScene, bareHero]);
+  check("inventory: complete book stays discoverable (complete=true)",
+    inv2.some((i) => i.kind === "book" && i.complete === true));
 }
 
 if (failures > 0) {

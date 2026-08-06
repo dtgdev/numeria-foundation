@@ -20,7 +20,6 @@ import {
   familyDisplayLabel,
   parseStoryIdea,
   resolveContinueWritingCard,
-  resolveDrafts,
   resolveFeaturedHeroOfTheDay,
   resolveFeaturedHeroes,
   resolveHeroAtmosphereFamily,
@@ -38,7 +37,8 @@ import {
 import type { StoryEntryIntent, StoryRefinements } from "../../storyMissionControl";
 import { getEntityAccent } from "../../../../theme/characterAccent";
 import { mediaUrl } from "../../../../api/media";
-import { useAuth } from "../../../../hooks";
+import { useAuth, useStudio } from "../../../../hooks";
+import { resolveDraftInventory } from "../../../../workflow";
 
 import "./StoryMissionControl.css";
 
@@ -136,6 +136,11 @@ export default function StoryMissionControl({
   onIntent,
 }: StoryMissionControlProps) {
   const { user } = useAuth();
+  // v4.30.0 -- "Creative Draft Manager": the landing's Continue
+  // Creating section navigates across studios (My Drafts, Book
+  // Studio), which the story-intent contract doesn't cover -- so it
+  // uses the same cross-studio primitives every deep link uses.
+  const { selectEntity, setActiveSection } = useStudio();
 
   const [idea, setIdea] = useState("");
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
@@ -185,9 +190,17 @@ export default function StoryMissionControl({
     [resumeBook, entitiesById],
   );
 
-  const drafts = useMemo(
-    () => resolveDrafts(entities, entitiesById, resumeBook?.id ?? null),
-    [entities, entitiesById, resumeBook],
+  // v4.30.0 -- all unfinished books (engine-staged), excluding the
+  // one the Continue Journey card above already features.
+  const continueCreating = useMemo(
+    () =>
+      resolveDraftInventory(entities).filter(
+        (item) =>
+          item.kind === "book" &&
+          !item.complete &&
+          item.entity.id !== (resumeBook?.id ?? ""),
+      ),
+    [entities, resumeBook],
   );
 
   // v4.14.2 -- Task 6: only 4 hero cards visible initially; "More
@@ -890,28 +903,54 @@ export default function StoryMissionControl({
         </button>
       </div>
 
-      {drafts.length > 0 && (
+      {/* v4.30.0 -- "Continue Creating": every book with real work
+          remaining (Workflow Engine stage per book), not just the one
+          persisted resume card -- the direct fix for "the Vector
+          story disappeared" (it was a published CANON book no card
+          happened to feature). Complete books are the Library's job;
+          here only unfinished work appears, plus the door to the
+          full Draft Manager. */}
+      {continueCreating.length > 0 && (
         <div className="story-mission-control-drafts">
-          <p className="story-mission-control-drafts-label">Drafts</p>
+          <p className="story-mission-control-drafts-label">Continue Creating</p>
           <ul className="story-mission-control-drafts-list">
-            {drafts.map((draft) => (
-              <li key={draft.book.id} className="story-mission-control-draft-row">
+            {continueCreating.map((item) => (
+              <li key={item.entity.id} className="story-mission-control-draft-row">
                 <div>
-                  <p className="story-mission-control-draft-title">{draft.book.name}</p>
+                  <p className="story-mission-control-draft-title">{item.title}</p>
                   <p className="story-mission-control-draft-meta">
-                    {draft.statusLabel}
-                    {draft.heroName ? ` · ${draft.heroName}` : ""}
+                    {item.stageLabel}
+                    {item.subtitle ? ` · ${item.subtitle}` : ""}
                   </p>
                 </div>
                 <Button
                   variant="secondary"
-                  onClick={() => onIntent({ type: "continue-draft", draftId: draft.book.id })}
+                  onClick={() => {
+                    if (item.deepLink.section === "stories") {
+                      onIntent({
+                        type: "continue-writing",
+                        bookId: item.entity.id,
+                      });
+                    } else {
+                      if (item.deepLink.entityId) {
+                        selectEntity(item.deepLink.entityId);
+                      }
+                      setActiveSection(item.deepLink.section);
+                    }
+                  }}
                 >
-                  Open
+                  Continue →
                 </Button>
               </li>
             ))}
           </ul>
+          <button
+            type="button"
+            className="story-mission-control-browse-link"
+            onClick={() => setActiveSection("drafts")}
+          >
+            📝 Show All Drafts
+          </button>
         </div>
       )}
       </div>

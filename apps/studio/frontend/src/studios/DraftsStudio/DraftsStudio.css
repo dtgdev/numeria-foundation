@@ -1,0 +1,134 @@
+/* v4.30.0 -- "Creative Draft Manager" (My Drafts). Tokens only. */
+
+.drafts-studio {
+  display: grid;
+  gap: var(--numeria-space-5);
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.drafts-studio-header h2 {
+  margin: 0;
+}
+
+.drafts-studio-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--numeria-text-muted);
+}
+
+.drafts-studio-header p:last-child {
+  margin: 4px 0 0;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.drafts-studio-controls {
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.drafts-studio-controls input {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: 10px;
+  font: inherit;
+  background: var(--numeria-surface);
+}
+
+.drafts-studio-filters {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.drafts-studio-filters button {
+  padding: 4px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast);
+}
+
+.drafts-studio-filters button.active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-canon-blue-soft);
+  font-weight: 600;
+}
+
+.drafts-studio-section {
+  margin: 0 0 var(--numeria-space-3);
+}
+
+.drafts-studio-section span {
+  margin-left: 6px;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+  font-weight: 400;
+}
+
+.drafts-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.drafts-card {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: 14px;
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+  transition:
+    transform var(--numeria-transition-fast),
+    box-shadow var(--numeria-transition-fast);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drafts-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  }
+}
+
+.drafts-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--numeria-space-2);
+}
+
+.drafts-card-titles {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.drafts-card-titles span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.drafts-card-stage {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.drafts-card-reason {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  line-height: 1.5;
+}
+
+.drafts-card-action {
+  margin-top: var(--numeria-space-1);
+}
