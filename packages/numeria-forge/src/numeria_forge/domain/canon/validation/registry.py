@@ -255,6 +255,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.education import (
         EducationalCompletenessValidator,
     )
+    from numeria_forge.domain.canon.validation.discovery import (
+        StoryDiscoveryValidator,
+    )
     from numeria_forge.domain.canon.validation.character_continuity_profile import (
         CharacterContinuityProfileValidator,
     )
@@ -684,6 +687,22 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Educational Completeness",
             category="creative",
             factory=EducationalCompletenessValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v4.32.0 -- "Story Discovery & Emotional Engagement". Every
+    # published Book must carry its narrative identity (story_hook,
+    # genre, governed mood, primary hero, concepts) for discovery
+    # surfaces to lead with the mystery instead of the metadata.
+    # Opt-in like its siblings; unlike most, it already reports 0
+    # findings against today's fully-authored shelf.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.story-discovery",
+            name="Story Discovery",
+            category="creative",
+            factory=StoryDiscoveryValidator,
             default_enabled=False,
         )
     )

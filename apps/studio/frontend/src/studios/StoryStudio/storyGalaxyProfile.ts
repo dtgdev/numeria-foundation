@@ -872,3 +872,70 @@ export function bookProductionLine(
     label: parts.join(" · "),
   };
 }
+
+// ---------------------------------------------------------------
+// v4.32.0 -- "Story Discovery & Emotional Engagement". The Story
+// Identity fields (governed on Book: story_hook / genre / mood) and
+// the deterministic Featured Adventure pick. Curiosity before
+// curriculum: surfaces render the hook before any metadata.
+// ---------------------------------------------------------------
+
+export interface StoryIdentity {
+  /** The central mystery in one sentence -- "" when unauthored (the
+   * StoryDiscoveryValidator names that gap; the UI invites). */
+  hook: string;
+  genre: string;
+  mood: string[];
+}
+
+export function resolveStoryIdentity(book: CanonEntity): StoryIdentity {
+  return {
+    hook: readText(book, "story_hook", ""),
+    genre: readText(book, "genre", ""),
+    mood: readStringList(book, "mood"),
+  };
+}
+
+/** Deterministic Featured Adventure: the newest published Book
+ * (highest id with status CANON -- ids are allocated sequentially,
+ * the one real recency signal). Never random. */
+export function resolveFeaturedAdventure(
+  books: CanonEntity[],
+): CanonEntity | null {
+  return (
+    [...books]
+      .filter((book) => {
+        const status = readText(book, "status", "").toUpperCase();
+        return status === "CANON";
+      })
+      .sort((a, b) => b.id.localeCompare(a.id))[0] ?? null
+  );
+}
+
+/** The book's real emotional journey: its Scenes' narrative_beat
+ * values in story order, consecutive duplicates collapsed -- a
+ * spoiler-free arc preview from governed fields. */
+export function resolveBeatFlow(
+  book: CanonEntity,
+  allEntities: CanonEntity[],
+): string[] {
+  const beats = allEntities
+    .filter((entity) => {
+      if (entity.type !== "Scene") return false;
+      const pointer = entity.data.book;
+      return (
+        Boolean(pointer) &&
+        typeof pointer === "object" &&
+        (pointer as { id?: unknown }).id === book.id
+      );
+    })
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((scene) => readText(scene, "narrative_beat", ""))
+    .filter(Boolean);
+
+  const flow: string[] = [];
+  for (const beat of beats) {
+    if (flow[flow.length - 1] !== beat) flow.push(beat);
+  }
+  return flow;
+}

@@ -299,6 +299,15 @@ export default function BookStudio() {
               ))}
           </div>
 
+          {/* v4.32.0 -- curiosity before curriculum: the governed
+              story_hook leads the hero, before the synopsis. */}
+          {typeof selectedBook.entity.data.story_hook === "string" &&
+            selectedBook.entity.data.story_hook.trim() && (
+              <p className="book-hero-hook">
+                {(selectedBook.entity.data.story_hook as string).trim()}
+              </p>
+            )}
+
           {selectedBook.summary && (
             <p className="book-hero-summary">{selectedBook.summary}</p>
           )}

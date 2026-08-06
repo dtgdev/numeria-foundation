@@ -40,11 +40,16 @@ import {
   storyConnections,
   resolveBookIllustration,
   bookProductionLine,
+  resolveStoryIdentity,
+  resolveFeaturedAdventure,
+  resolveBeatFlow,
   type HeroCollection,
   type LearningJourneyStep,
   type UniverseGalaxyKey,
 } from "../../storyGalaxyProfile";
 import { resolveUniverseToday } from "../../storyMissionControl";
+import { resolveBookWorkflow } from "../../../../workflow";
+import { useStudio } from "../../../../hooks";
 
 import "./GalaxyLibrary.css";
 
@@ -199,6 +204,14 @@ function GalaxyBookCard({
       />
       <span className="galaxy-book-card-body">
         <strong>{book.name}</strong>
+        {/* v4.32.0 -- curiosity before curriculum: the governed
+            story_hook leads; metadata follows. */}
+        {(() => {
+          const identity = resolveStoryIdentity(book);
+          return identity.hook ? (
+            <span className="galaxy-book-card-hook">{identity.hook}</span>
+          ) : null;
+        })()}
         {heroes.length > 0 && (
           <span className="galaxy-book-card-hero">
             {heroes.map((hero) => hero.name).join(" & ")}
@@ -318,6 +331,94 @@ function HeroCollectionShelf({
   );
 }
 
+/** v4.32.0 -- "Story Discovery": the Featured Adventure banner.
+ * Deterministic (newest published Book -- never random); leads with
+ * the governed story_hook, then hero portraits linking to Hero
+ * Forge, then the real beat flow -- curiosity before curriculum. */
+function FeaturedAdventure({
+  books,
+  entitiesById,
+  allEntities,
+  onSelect,
+}: {
+  books: CanonEntity[];
+  entitiesById: Map<string, CanonEntity>;
+  allEntities: CanonEntity[];
+  onSelect: (id: string) => void;
+}) {
+  const { selectEntity, setActiveSection } = useStudio();
+
+  const featured = useMemo(() => resolveFeaturedAdventure(books), [books]);
+  if (!featured) return null;
+
+  const identity = resolveStoryIdentity(featured);
+  const heroes = getBookCharacters(featured, entitiesById);
+  const cover = resolveBookIllustration(featured, allEntities);
+  const beats = resolveBeatFlow(featured, allEntities);
+  const galaxy = resolveBookGalaxy(featured, entitiesById);
+  const accent = galaxy ? GALAXY_ACCENTS[galaxy] : "#4f7cff";
+
+  return (
+    <section
+      className="galaxy-featured"
+      style={{ "--galaxy-accent": accent } as CSSProperties}
+    >
+      {cover && (
+        <img
+          className="galaxy-featured-cover"
+          src={cover}
+          alt={`Illustration from ${featured.name}`}
+        />
+      )}
+      <div className="galaxy-featured-body">
+        <span className="galaxy-featured-kicker">Featured Adventure</span>
+        <h3>{featured.name}</h3>
+        {identity.hook && (
+          <p className="galaxy-featured-hook">{identity.hook}</p>
+        )}
+        {beats.length > 1 && (
+          <p className="galaxy-featured-beats">{beats.join(" → ")}</p>
+        )}
+        <div className="galaxy-featured-meta">
+          {identity.genre && <Badge tone="creative">{identity.genre}</Badge>}
+          {identity.mood.map((mood) => (
+            <Badge key={mood} tone="neutral">
+              {mood}
+            </Badge>
+          ))}
+        </div>
+        <div className="galaxy-featured-actions">
+          <Button onClick={() => onSelect(featured.id)}>
+            Open this adventure
+          </Button>
+          {heroes.map((hero) => {
+            const portrait = resolveHeroPortrait(hero.id, allEntities);
+            return (
+              <button
+                key={hero.id}
+                type="button"
+                className="galaxy-featured-hero"
+                title={`Meet ${hero.name} in Hero Forge`}
+                onClick={() => {
+                  selectEntity(hero.id);
+                  setActiveSection("characters");
+                }}
+              >
+                {portrait ? (
+                  <img src={portrait.imageUrl} alt="" />
+                ) : (
+                  <GeometricAvatar size={30} accent={accent} />
+                )}
+                <span>{hero.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** v4.24.0 -- "Story Galaxy Explorer": the star map. Every glowing
  * star is a real Book in this galaxy, laid out on a deterministic
  * golden-angle spiral (`storyStarLayout()` -- stable across visits,
@@ -329,12 +430,14 @@ function HeroCollectionShelf({
 function StoryStarMap({
   books,
   entitiesById,
+  entitiesList,
   accent,
   selectedId,
   onSelect,
 }: {
   books: CanonEntity[];
   entitiesById: Map<string, CanonEntity>;
+  entitiesList: CanonEntity[];
   accent: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -385,11 +488,16 @@ function StoryStarMap({
         <button
           key={star.book.id}
           type="button"
-          className={
-            selectedId === star.book.id
-              ? "galaxy-star-map-star galaxy-star-map-star-selected"
-              : "galaxy-star-map-star"
-          }
+          className={[
+            "galaxy-star-map-star",
+            // v4.32.0 -- stars glow by real workflow stage.
+            `galaxy-star-map-star-stage-${
+              resolveBookWorkflow(star.book, entitiesList).actionId.split(".")[1]
+            }`,
+            selectedId === star.book.id ? "galaxy-star-map-star-selected" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={{ left: `${star.x}%`, top: `${star.y}%` }}
           title={star.book.name}
           onClick={() => onSelect(star.book.id)}
@@ -649,6 +757,28 @@ export default function GalaxyLibrary({
     return counts;
   }, [books]);
 
+  // v4.32.0 -- "Suggested Journeys": per-concept curated collections
+  // derived from real educational_concepts ("The World of Vectors").
+  const conceptJourneys = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const book of books) {
+      const concepts = book.data.educational_concepts;
+      if (!Array.isArray(concepts)) continue;
+      for (const raw of concepts) {
+        if (typeof raw !== "string" || !raw.trim()) continue;
+        const key = raw.trim().toLowerCase();
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([key, count]) => ({
+        key,
+        label: `The World of ${key.charAt(0).toUpperCase()}${key.slice(1)}`,
+        count,
+      }));
+  }, [books]);
+
   const collectionBooks = useMemo(() => {
     if (view.mode !== "collection") {
       return [];
@@ -658,6 +788,20 @@ export default function GalaxyLibrary({
     }
     if (view.key === "origin") {
       return originBooks;
+    }
+    if (view.key.startsWith("concept:")) {
+      const concept = view.key.slice("concept:".length);
+      return books.filter((book) => {
+        const concepts = book.data.educational_concepts;
+        return (
+          Array.isArray(concepts) &&
+          concepts.some(
+            (raw) =>
+              typeof raw === "string" &&
+              raw.trim().toLowerCase() === concept,
+          )
+        );
+      });
     }
     return books.filter((book) => resolveGradeBand(book) === view.key);
   }, [view, newestBooks, originBooks, books]);
@@ -802,6 +946,13 @@ export default function GalaxyLibrary({
           </section>
         )}
 
+        <FeaturedAdventure
+          books={books}
+          entitiesById={entitiesById}
+          allEntities={allEntities}
+          onSelect={(id) => onSelect(id)}
+        />
+
         <div className="galaxy-library-collections">
           <button
             type="button"
@@ -840,6 +991,21 @@ export default function GalaxyLibrary({
               </button>
             );
           })}
+
+          {/* v4.32.0 -- Suggested Journeys from real concepts. */}
+          {conceptJourneys.map((journey) => (
+            <button
+              type="button"
+              key={`concept-${journey.key}`}
+              className="galaxy-library-collection-chip galaxy-library-journey-chip"
+              onClick={() =>
+                openCollection(`concept:${journey.key}`, journey.label)
+              }
+            >
+              🌍 {journey.label}
+              <Badge tone="neutral">{journey.count}</Badge>
+            </button>
+          ))}
         </div>
 
         <div className="galaxy-library-grid">
@@ -1067,6 +1233,7 @@ export default function GalaxyLibrary({
         <StoryStarMap
           books={filteredGalaxyBooks}
           entitiesById={entitiesById}
+          entitiesList={allEntities}
           accent={accent}
           selectedId={selectedId}
           onSelect={onSelect}

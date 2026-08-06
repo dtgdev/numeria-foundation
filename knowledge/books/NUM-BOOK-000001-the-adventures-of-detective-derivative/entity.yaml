@@ -4,9 +4,9 @@ series: Calculus Made Easy
 book_number: 1
 status: CANON
 world: Numeria
-summary: 'The origin story of Derivative, the Silver Delta, and the Book of Change.
-  Young readers discover that understanding change begins with curiosity, careful
-  observation, and asking good questions.
+summary: 'The origin story of Derivative, the Silver Delta, and the Book of Change. Young
+  readers discover that understanding change begins with curiosity, careful observation, and
+  asking good questions.
 
   '
 primary_characters:
@@ -35,3 +35,9 @@ page_ids:
 - NUM-BOOKPAGE-000004
 - NUM-BOOKPAGE-000005
 - NUM-BOOKPAGE-000006
+story_hook: A mysterious silver symbol begins glowing whenever the world changes.
+genre: Mystery
+mood:
+- Mystery
+- Curiosity
+- Discovery

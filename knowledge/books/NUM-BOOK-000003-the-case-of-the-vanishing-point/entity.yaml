@@ -4,14 +4,14 @@ series: Calculus Made Easy
 book_number: 3
 status: CANON
 world: Numeria
-summary: >
-  A new case takes Derivative and Delta to the Horizon Overlook, where a road
-  seems to approach a distant landmark but never quite touches it. There they
-  meet Lady Limit, who teaches that getting infinitely close can tell you just
-  as much as arriving. When Derivative meets Tangent, fast and precise, he
-  learns to read direction at a single instant -- and discovers that his own
-  gift for catching the moment things change grows directly out of what Lady
-  Limit and Tangent have shown him.
+summary: 'A new case takes Derivative and Delta to the Horizon Overlook, where a road seems
+  to approach a distant landmark but never quite touches it. There they meet Lady Limit, who
+  teaches that getting infinitely close can tell you just as much as arriving. When Derivative
+  meets Tangent, fast and precise, he learns to read direction at a single instant -- and
+  discovers that his own gift for catching the moment things change grows directly out of
+  what Lady Limit and Tangent have shown him.
+
+  '
 primary_characters:
 - NUM-CHR-000001
 - NUM-CHR-000002
@@ -32,3 +32,9 @@ target_age:
   max: 11
 version: 1.0.0
 type: Book
+story_hook: A castle can almost be reached... but never quite touched.
+genre: Mystery
+mood:
+- Mystery
+- Wonder
+- Courage

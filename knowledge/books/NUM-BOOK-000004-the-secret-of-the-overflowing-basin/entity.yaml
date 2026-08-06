@@ -4,14 +4,14 @@ series: Calculus Made Easy
 book_number: 4
 status: CANON
 world: Numeria
-summary: >
-  At a working harbor, Derivative and Delta face a case his usual tools can't
-  crack: nobody can say how much water has flowed through the channel over an
-  entire day, because the flow keeps changing moment to moment. Captain
-  Integral shows them how to slice the day into countless thin moments and add
-  them all together, building ships and totals alike from tiny parts. By the
-  case's end, Derivative sees that accumulating pieces and catching
-  instantaneous change are two sides of the very same coin.
+summary: 'At a working harbor, Derivative and Delta face a case his usual tools can''t crack:
+  nobody can say how much water has flowed through the channel over an entire day, because
+  the flow keeps changing moment to moment. Captain Integral shows them how to slice the day
+  into countless thin moments and add them all together, building ships and totals alike from
+  tiny parts. By the case''s end, Derivative sees that accumulating pieces and catching instantaneous
+  change are two sides of the very same coin.
+
+  '
 primary_characters:
 - NUM-CHR-000001
 - NUM-CHR-000002
@@ -31,3 +31,9 @@ target_age:
   max: 11
 version: 1.0.0
 type: Book
+story_hook: A river grows forever -- but no one knows why.
+genre: Adventure
+mood:
+- Adventure
+- Wonder
+- Discovery

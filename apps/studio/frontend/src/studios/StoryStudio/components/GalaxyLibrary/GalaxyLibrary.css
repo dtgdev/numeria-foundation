@@ -751,3 +751,151 @@
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
   }
 }
+
+/* ============================================================ */
+/* v4.32.0 -- "Story Discovery": Featured Adventure banner,      */
+/* hooks-first cards, stage-glowing stars, journey chips.        */
+/* ============================================================ */
+
+.galaxy-featured {
+  display: flex;
+  gap: var(--numeria-space-5);
+  align-items: stretch;
+  padding: var(--numeria-space-4) var(--numeria-space-5);
+  border: 1px solid
+    color-mix(in srgb, var(--galaxy-accent, #4f7cff) 35%, var(--numeria-border));
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    var(--numeria-surface) 55%,
+    color-mix(in srgb, var(--galaxy-accent, #4f7cff) 10%, var(--numeria-surface)) 130%
+  );
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.galaxy-featured-cover {
+  width: 180px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
+}
+
+.galaxy-featured-body {
+  display: grid;
+  gap: var(--numeria-space-2);
+  align-content: center;
+  min-width: 0;
+}
+
+.galaxy-featured-kicker {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-featured-body h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.4rem;
+}
+
+.galaxy-featured-hook {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.galaxy-featured-beats {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.galaxy-featured-meta {
+  display: flex;
+  gap: var(--numeria-space-1);
+  flex-wrap: wrap;
+}
+
+.galaxy-featured-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.galaxy-featured-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast);
+}
+
+.galaxy-featured-hero:hover {
+  border-color: var(--galaxy-accent, var(--numeria-canon-blue));
+}
+
+.galaxy-featured-hero img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Hooks-first cards */
+.galaxy-book-card-hook {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  line-height: 1.45;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+/* Journey chips */
+.galaxy-library-journey-chip {
+  border-color: color-mix(in srgb, var(--numeria-aurora-cyan) 45%, var(--numeria-border));
+}
+
+/* Stage-glowing stars: write -> gold (story work), illustrate ->
+   purple (art department), compile/read -> bright complete. */
+.galaxy-star-map-star-stage-write .galaxy-star-map-glow {
+  background: var(--numeria-story-gold);
+  box-shadow:
+    0 0 6px 2px color-mix(in srgb, var(--numeria-story-gold) 80%, white),
+    0 0 16px 5px color-mix(in srgb, var(--numeria-story-gold) 40%, transparent);
+}
+
+.galaxy-star-map-star-stage-illustrate .galaxy-star-map-glow {
+  background: var(--numeria-discovery-purple);
+  box-shadow:
+    0 0 6px 2px color-mix(in srgb, var(--numeria-discovery-purple) 80%, white),
+    0 0 16px 5px color-mix(in srgb, var(--numeria-discovery-purple) 40%, transparent);
+}
+
+.galaxy-star-map-star-stage-compile .galaxy-star-map-glow,
+.galaxy-star-map-star-stage-read .galaxy-star-map-glow {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 900px) {
+  .galaxy-featured {
+    flex-direction: column;
+  }
+
+  .galaxy-featured-cover {
+    width: 100%;
+    max-height: 200px;
+  }
+}

@@ -1,0 +1,28 @@
+id: NUM-BOOK-000005
+title: 'Vector: Finding the Way Home'
+status: CANON
+world: Numeria
+summary: 'Deep in the Mathematical Galaxy, a curious boy named Vector explores the wild jungle
+  near his village, guided by a mysterious golden arrow in his mind that always points him
+  home. One day, after tumbling into a roaring river, Vector is rescued by a magnificent silver
+  bird with an arrow-shaped head—but discovers his inner arrow has vanished and he is truly
+  lost for the first time. The bird begins to guide him, teaching him through glowing drawings
+  in the earth that a true path is more than just direction: it has a beginning, an ending,
+  and a distance. Vector learns that what he once saw as simple arrows are actually vectors—paths
+  with both direction and magnitude. By understanding this deeper truth, he rediscovers his
+  way home and transforms how he sees every journey forever.'
+primary_characters:
+- NUM-CHR-000012
+educational_concepts:
+- subtraction
+target_age:
+  min: 14
+  max: 18
+version: 1.0.0
+type: Book
+story_hook: A boy who never loses his way discovers that direction alone is never enough.
+genre: Adventure
+mood:
+- Adventure
+- Wonder
+- Courage

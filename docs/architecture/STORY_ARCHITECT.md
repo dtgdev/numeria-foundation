@@ -4668,3 +4668,52 @@ Validator executed against the real Canon (42 -> 18 findings, Vector 0);
 Canon loads with 0 errors; ast.parse clean on both backend files;
 `npx tsc -b --force` x2 clean; CSS 137/137; className cross-ref clean;
 all 26 workflow determinism tests still pass with the new milestone.
+
+## v4.32.0 -- Story Discovery & Emotional Engagement
+
+### Request
+Make every story impossible to ignore: governed Story Hooks shown before
+metadata, cinematic featured presentation, moods/genre, journey previews,
+suggested journeys, reader-vs-creator information, deterministic featured
+selection, expressive galaxy stars, and discovery validation.
+
+### Core Release (shipped)
+- **Story Identity governed on Book** (`story_hook`, `genre`,
+  `mood[]` from the 8-value governed vocabulary). All 5 real Books
+  authored -- the PRD's own four hooks adopted verbatim, the Bridgeworks
+  hook written to match. Spec: docs/architecture/STORY_DISCOVERY.md.
+- **StoryDiscoveryValidator** (opt-in, 6 deterministic codes incl.
+  unknown-mood vocabulary enforcement). Real-Canon run: 0 findings --
+  ships green and guards the bar.
+- **Featured Adventure banner** (library grid): deterministic newest
+  published Book; cover illustration, hook in storybook italic, real
+  beat-flow arc preview, genre/mood badges, hero portrait chips
+  deep-linking to Hero Forge, Open action.
+- **Hooks-first cards**: the story_hook renders directly under the title
+  on every book card, before classification/metadata.
+- **Stage-glowing galaxy stars**: star color from the Workflow Engine's
+  real per-book stage (gold writing, purple illustrating, bright
+  complete).
+- **Suggested Journeys**: per-concept collection chips ("🌍 The World of
+  Subtraction") derived from real educational_concepts, opening real
+  filtered collections alongside the existing Newest/Origin/grade-band
+  chips.
+- **Book Studio**: the hook leads the hero, above the synopsis -- the
+  same governed sentence reused.
+
+### Declined, with reasons
+- **Five-stage journey template (The Call -> ... )**: the real
+  `narrative_beat` flow ships instead -- an invented template would
+  overwrite governed beats with fabricated stages.
+- **Mood-based recommendation engine**: moods display and journeys
+  filter by concept; AI recommendations are the PRD's own out-of-scope.
+- **Editorial curated collections**: still no Canon signal (declined
+  since v4.6.0); concept journeys are the derivable subset.
+- **Observatory conversational rewrite**: the landing already carries
+  the prompt + Inspire Me + Continue Creating (v4.23/4.30); the library
+  observatory banner's copy already asks the creative question.
+
+### Verification
+StoryDiscoveryValidator: 0 findings against the real shelf; Canon loads
+0 errors; ast.parse clean; `npx tsc -b --force` x2 clean; CSS balances
+(GalaxyLibrary 141/141, BookStudio 138/138); className cross-ref clean.
