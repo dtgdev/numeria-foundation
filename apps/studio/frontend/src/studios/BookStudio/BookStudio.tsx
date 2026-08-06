@@ -13,11 +13,12 @@ import BookReader from "./BookReader";
 import { resolveBooks, type BookPageView } from "./bookProfile";
 import {
   resolveBookExperience,
-  resolveNextStep,
-  resolveMilestones,
   resolveJourneyStage,
   LAST_OPENED_BOOK_KEY,
 } from "./bookExperience";
+import { resolveBookWorkflow } from "../../workflow";
+import type { WorkflowRecommendation } from "../../workflow";
+import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 
 import "./BookStudio.css";
 
@@ -93,20 +94,13 @@ export default function BookStudio() {
     [selectedBook, entities],
   );
 
-  const nextStep = useMemo(
+  // v4.29.0 -- Book Studio now consumes the shared Workflow Engine.
+  // The ladder is the same v4.28.0 code (resolveNextStep, unchanged,
+  // now adapted by resolveBookWorkflow) -- behavior identical.
+  const recommendation = useMemo(
     () =>
-      selectedBook && experience
-        ? resolveNextStep(selectedBook.entity, experience)
-        : null,
-    [selectedBook, experience],
-  );
-
-  const milestones = useMemo(
-    () =>
-      selectedBook && experience
-        ? resolveMilestones(selectedBook.entity, experience)
-        : [],
-    [selectedBook, experience],
+      selectedBook ? resolveBookWorkflow(selectedBook.entity, entities) : null,
+    [selectedBook, entities],
   );
 
   const journeyStage = useMemo(
@@ -119,18 +113,18 @@ export default function BookStudio() {
   // (selectEntity so the Stories surface resumes on it); "illustrate"
   // reuses the v1.9.2 deep-link with the SceneArtwork preselected;
   // "compile" runs the real compile; "read" opens the reader.
-  function handleNextStep() {
-    if (!nextStep || !selectedBook) return;
-    if (nextStep.kind === "write") {
+  function handleNextStep(rec: WorkflowRecommendation) {
+    if (!selectedBook) return;
+    if (rec.actionId === "book.write") {
       selectEntity(selectedBook.id);
       setActiveSection("stories");
-    } else if (nextStep.kind === "illustrate" && nextStep.sceneArtworkId) {
-      selectEntity(nextStep.sceneArtworkId);
+    } else if (rec.actionId === "book.illustrate" && rec.deepLink?.entityId) {
+      selectEntity(rec.deepLink.entityId);
       setActiveSection("artwork");
-    } else if (nextStep.kind === "compile") {
+    } else if (rec.actionId === "book.compile") {
       void handleCompile();
-    } else if (nextStep.kind === "read") {
-      setReadingFrom(nextStep.chapterNumber ?? 1);
+    } else if (rec.actionId === "book.read") {
+      setReadingFrom(1);
     }
   }
 
@@ -365,34 +359,17 @@ export default function BookStudio() {
         </div>
       </section>
 
-      {/* ---- What's Next (v4.28.0 creative flow engine) ---- */}
-      {nextStep && (
-        <section className="book-next-step">
-          <div className="book-next-step-copy">
-            <span className="book-next-step-kicker">What's next?</span>
-            <strong>{nextStep.label}</strong>
-            <span className="book-next-step-reason">{nextStep.reason}</span>
-          </div>
-          <div className="book-next-step-side">
-            <Button onClick={handleNextStep} disabled={compiling}>
-              {nextStep.kind === "compile" && compiling
-                ? "Compiling…"
-                : `${nextStep.label} →`}
-            </Button>
-            <ul className="book-next-step-milestones">
-              {milestones.map((milestone) => (
-                <li
-                  key={milestone.label}
-                  className={milestone.done ? "done" : undefined}
-                >
-                  <span aria-hidden="true">{milestone.done ? "✓" : "○"}</span>
-                  {milestone.label}
-                  <small>{milestone.detail}</small>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+      {/* ---- What's Next (v4.28.0 engine, v4.29.0 shared card) ---- */}
+      {recommendation && (
+        <WhatsNextCard
+          recommendation={recommendation}
+          onExecute={handleNextStep}
+          busyLabel={
+            recommendation.actionId === "book.compile" && compiling
+              ? "Compiling…"
+              : null
+          }
+        />
       )}
 
       {/* ---- Story Journey ---- */}

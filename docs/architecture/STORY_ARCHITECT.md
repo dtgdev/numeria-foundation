@@ -4471,3 +4471,70 @@ progress reads as real milestones -- never percentages.
 ### Verification
 `npx tsc -b --force` x2 clean; CSS brace balance 140/140; className
 cross-ref clean; deterministic ladder proven against all 5 real books.
+
+## v4.29.0 -- Creative Workflow Engine
+
+### Request
+Generalize v4.28.0's Book Studio recommendation into a platform
+capability: a shared, deterministic, explainable, executable, honest
+orchestration layer; Book migration with identical behavior; Hero Forge +
+Artwork Studio resolvers; one shared recommendation card; deterministic
+regression tests; architecture documentation.
+
+### Core Release (shipped)
+- **`src/workflow/` engine**: `WorkflowRecommendation` /
+  `WorkflowResolver` contract + registry (`types.ts`); Book resolver
+  adapting the *unchanged* v4.28.0 ladder (`resolveNextStep()` still owns
+  it -- behavior identical, labels/reasons byte-for-byte); Hero resolver
+  (portrait -> first story -> next story; voice = milestone by the same
+  dead-end rule as narration); Artwork Studio resolver (surface-scoped:
+  focus the lowest-id record without a published take -> Animation Studio
+  when all published).
+- **Shared `WhatsNextCard`** (components/workflow/): the v4.28.0 card's
+  markup and CSS extracted verbatim; Book Studio migrated onto it (old
+  inline card + `.book-next-step` CSS removed); mounted in Hero Forge
+  (under the Hero Command Deck) and Artwork Studio (above the Browse
+  gallery). Terminal states render "Everything is ready" with an
+  executable action -- never "No recommendation".
+- **Cross-studio hand-offs**: hero.portrait -> Artwork Studio with the
+  hero preselected; hero stories -> Story Forge with the hero preselected;
+  book.illustrate -> the exact SceneArtwork (v1.9.2 pattern);
+  artwork.publish -> local gallery focus on the exact record;
+  artwork.animate -> Animation Studio.
+- **Deterministic regression tests**: `scripts/workflow.determinism.test.ts`
+  + `run-workflow-tests.sh` -- 18 assertions executing the REAL resolver
+  TS under `node --experimental-strip-types` (the workflow modules are
+  deliberately erasable TS; vite 8's rolldown was unavailable under the
+  sandbox mount's cold-file errors, and the strip-types runner needs no
+  bundler at all). Covers every ladder rung, deep-link targets, milestone
+  truth, terminal states, identical-state and order-independence
+  determinism. All 18 pass.
+- **`docs/architecture/CREATIVE_WORKFLOW_ENGINE.md`**: the permanent
+  orchestration reference (contract, two resolver shapes, execution
+  responsibilities, ladders, testing, future-Studio integration steps,
+  boundaries).
+
+### Declined, with reasons
+- **Voice as a Hero recommendation.** Voice authoring lives inside Hero
+  Forge itself; a "next step" deep-linking to the Studio the creator is
+  already in performs nothing on click -- milestone instead (the PRD's
+  own Honest rule).
+- **`execute()` on the recommendation model.** The engine describes;
+  hosting Studios execute. Local actions (compile, read, focus) need the
+  host's own state/handlers, and governed actions must stay behind their
+  Studios' surfaces -- an engine-owned execute() would either duplicate
+  or bypass them.
+- **Per-studio last-entity memory beyond Book Studio.** Selection
+  persistence already exists via StudioContext/Navigator (v1.13-v1.14)
+  and Book Studio's v4.28.0 key; additional keys follow as each surface
+  adopts the engine rather than landing speculatively now.
+- **Animation Studio resolver.** Its next step depends on reel/direction
+  state served by backend endpoints, not the client entity list -- a
+  resolver that guessed from partial data would violate honesty. Follows
+  when its data is client-resolvable.
+
+### Verification
+`npx tsc -b --force` x2 clean; 18/18 determinism tests pass against the
+real resolver code; shared-card className cross-ref clean; no stale
+`.book-next-step` markup or CSS anywhere; Book Studio labels/reasons
+unchanged from v4.28.0 (same underlying `resolveNextStep()`).

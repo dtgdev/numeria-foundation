@@ -14,6 +14,8 @@ import { getEntityAccent } from "../../theme/characterAccent";
 import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
+import { resolveHeroWorkflow } from "../../workflow";
+import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
 } from "./components/HeroIntroduction/HeroIntroduction";
@@ -1606,6 +1608,23 @@ export default function CharacterStudio({
                 onVoiceLineTriggered={handleVoiceLineTriggered}
                 onReplayIntroduction={() => setShowHeroIntroduction(true)}
                 onEnterStory={handleEnterStory}
+              />
+
+              {/* v4.29.0 -- "Creative Workflow Engine": Hero Forge's
+                  deterministic next step (portrait -> first story ->
+                  next story; voice stays a milestone -- see
+                  workflow/heroWorkflow.ts). Same shared card Book
+                  Studio renders. */}
+              <WhatsNextCard
+                recommendation={resolveHeroWorkflow(selectedCharacter, entities)}
+                onExecute={(rec) => {
+                  if (rec.deepLink) {
+                    if (rec.deepLink.entityId) {
+                      selectEntity(rec.deepLink.entityId);
+                    }
+                    setActiveSection(rec.deepLink.section);
+                  }
+                }}
               />
 
               {/* v3.7.0 -- "Hero Signature Portrait System" (Task 5).

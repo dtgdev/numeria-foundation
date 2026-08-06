@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# v4.29.0 -- Creative Workflow Engine determinism tests.
+# The workflow modules are deliberately pure, erasable TypeScript, so
+# they run under `node --experimental-strip-types` (node >= 22.6)
+# without a bundler: copy them (plus their two runtime deps) to a
+# temp dir, rewrite import specifiers to explicit .ts paths, execute.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+cp src/workflow/types.ts src/workflow/bookWorkflow.ts \
+   src/workflow/heroWorkflow.ts src/workflow/artworkWorkflow.ts \
+   src/studios/BookStudio/bookExperience.ts src/api/media.ts \
+   scripts/workflow.determinism.test.ts "$T/"
+python3 - "$T" <<'PY'
+import sys, pathlib
+d = pathlib.Path(sys.argv[1])
+rules = {
+    "bookWorkflow.ts": {'"../studios/BookStudio/bookExperience"': '"./bookExperience.ts"', '"./types"': '"./types.ts"'},
+    "heroWorkflow.ts": {'"./types"': '"./types.ts"'},
+    "artworkWorkflow.ts": {'"./types"': '"./types.ts"'},
+    "bookExperience.ts": {'"../../api/media"': '"./media.ts"'},
+    "workflow.determinism.test.ts": {
+        '"../src/workflow/bookWorkflow"': '"./bookWorkflow.ts"',
+        '"../src/workflow/heroWorkflow"': '"./heroWorkflow.ts"',
+        '"../src/workflow/artworkWorkflow"': '"./artworkWorkflow.ts"',
+    },
+}
+for name, mapping in rules.items():
+    p = d / name
+    src = p.read_text()
+    for old, new in mapping.items():
+        src = src.replace(old, new)
+    p.write_text(src)
+PY
+node --experimental-strip-types "$T/workflow.determinism.test.ts"

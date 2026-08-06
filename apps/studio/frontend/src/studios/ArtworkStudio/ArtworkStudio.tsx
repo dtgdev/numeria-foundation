@@ -7,6 +7,8 @@ import { ArtworkAuthoringPanel } from "../../components/authoring/ArtworkAuthori
 import { ArtworkGenerationPanel } from "../../components/authoring/ArtworkGenerationPanel";
 
 import { useStudio } from "../../hooks";
+import { resolveArtworkStudioWorkflow } from "../../workflow";
+import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 
 import {
   buildVersionChain,
@@ -104,7 +106,12 @@ function ArtworkGenerationView() {
  */
 function ArtworkBrowseView() {
   // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
-  const { scopedEntities: entities, refreshStudio, refreshNeighbors } = useStudio();
+  const {
+    scopedEntities: entities,
+    refreshStudio,
+    refreshNeighbors,
+    setActiveSection,
+  } = useStudio();
 
   // v0.65.0 -- "Canon Authoring Studio". Off by default, same
   // deliberate-opt-in reasoning `CharacterStudio.tsx`'s own "Author
@@ -154,7 +161,24 @@ function ArtworkBrowseView() {
     );
   }
 
+  // v4.29.0 -- "Creative Workflow Engine": the art department's
+  // surface-scoped next step (focus the first Artwork record without
+  // a published take; Animation Studio once all are published).
+  const recommendation = resolveArtworkStudioWorkflow(entities);
+
   return (
+    <>
+      <WhatsNextCard
+        recommendation={recommendation}
+        onExecute={(rec) => {
+          if (rec.actionId === "artwork.publish" && rec.deepLink?.entityId) {
+            setSelectedId(rec.deepLink.entityId);
+          } else if (rec.deepLink) {
+            setActiveSection(rec.deepLink.section);
+          }
+        }}
+      />
+
     <div className="artwork-studio">
       <aside className="artwork-studio-gallery">
         <header className="artwork-studio-gallery-header">
@@ -331,5 +355,6 @@ function ArtworkBrowseView() {
         )}
       </main>
     </div>
+    </>
   );
 }
