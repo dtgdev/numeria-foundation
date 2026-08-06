@@ -4350,3 +4350,63 @@ functionality.
 `npx tsc -b --force` x2 clean; CSS brace balance (nav 34/34, shell 23/23);
 className cross-ref clean; registry proof: 22 studios -> Create 4 /
 Produce 8 / Discover 3 / Universe 2 / Operations 5, ids unchanged.
+
+## v4.27.0 -- Creative Campus Polish & Cohesion
+
+### Request
+Complete the Creative Campus: a 16-item craftsmanship pass -- design-system
+audit, unified typography/cards/motion/color/icons, shared empty and
+loading states, consistent headers/panels/status language, workspace
+continuity, creative details, microcopy, and a permanent Studio Identity
+Guide. Explicitly no new functionality.
+
+### Core Release (shipped)
+- **Department color tokens.** `--numeria-dept-{create,produce,discover,
+  universe,operations}` formalized in `tokens.css` (color = context, never
+  decoration); the v4.26.0 shell washes refactored from raw rgba to
+  `color-mix` over the tokens; `NAV_GROUP_ACCENTS` documented as the
+  hand-synced TS mirror.
+- **Shared EmptyState component** (`ui/EmptyState`): one glyph, one
+  inviting sentence, one primary action -- the codified "never No data"
+  rule. Adopted in the Story Galaxy Library (both empty shelves, now with
+  a real Forge action) and Book Studio ("The publishing house is ready."
+  with an Open Story Forge action).
+- **Creative details**, restrained and token-driven: galaxy book cards
+  lift 2px on hover, the Book Studio hero cover lifts 4px with a half-
+  degree tilt (a hardcover leaving the shelf), inspiration cards brighten
+  3% -- all on `--numeria-transition-*` tokens, all gated behind
+  prefers-reduced-motion.
+- **STUDIO_IDENTITY_GUIDE.md** (item 16, the release's centerpiece): the
+  permanent reference codifying departments and accent usage, tokens-are-
+  law, typography (serif = storybook voice only), card behavior, the
+  motion language, empty-state and status-language contracts, the
+  honest-data prime rule (with the established localStorage keys and the
+  created_at gap), microcopy vocabulary, icon rules, and interaction
+  rules (deep-link pattern, Escape, collapse-never-hides-active, no fake
+  loading).
+
+### Declined, with reasons
+- **One-shot 22-studio audit.** A program, not a release; the Identity
+  Guide is the instrument that makes the audit continuous. Inconsistencies
+  are corrected opportunistically whenever a surface is touched (as the
+  v4.24.0 silhouette-cover fix demonstrated).
+- **Themed loading language everywhere.** The PRD's own caveat governs:
+  Studio's data loads are near-instant from the shared entity context;
+  adding "Opening the observatory..." screens to fast operations
+  manufactures waiting. Reserved (per the Guide) for real async gaps.
+- **Status-label unification sweep.** Display labels mirror governed
+  backend fields (CANON, approved, published); renaming them away from
+  the fields they display would blur governance. The Guide codifies the
+  existing mapping instead.
+- **Workspace-continuity rework.** The persistent Navigator, per-galaxy
+  memory, and active book/scene persistence (v1.13-v1.14, v4.7.1) already
+  carry who/what/where; recents (v4.26.0) extended it. No rework needed.
+- **Icon redesign.** The curated monochrome `Icon` set already has one
+  weight and scale; the Guide records the emoji carve-out rather than
+  redrawing a working system.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balances (GalaxyLibrary 121/121,
+BookStudio 122/122, StoryMissionControl 183/183, EmptyState 5/5); new
+component exported through ui/index.ts; department tokens resolve to
+existing palette tokens.

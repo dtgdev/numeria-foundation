@@ -130,7 +130,7 @@
 .genesis-shell-dept-create {
   background-image: radial-gradient(
     ellipse at 50% -8%,
-    rgba(244, 185, 66, 0.05),
+    color-mix(in srgb, var(--numeria-dept-create) 5%, transparent),
     transparent 55%
   );
 }
@@ -138,7 +138,7 @@
 .genesis-shell-dept-produce {
   background-image: radial-gradient(
     ellipse at 50% -8%,
-    rgba(123, 97, 255, 0.05),
+    color-mix(in srgb, var(--numeria-dept-produce) 5%, transparent),
     transparent 55%
   );
 }
@@ -146,7 +146,7 @@
 .genesis-shell-dept-discover {
   background-image: radial-gradient(
     ellipse at 50% -8%,
-    rgba(45, 212, 255, 0.05),
+    color-mix(in srgb, var(--numeria-dept-discover) 5%, transparent),
     transparent 55%
   );
 }
@@ -154,7 +154,7 @@
 .genesis-shell-dept-universe {
   background-image: radial-gradient(
     ellipse at 50% -8%,
-    rgba(79, 124, 255, 0.05),
+    color-mix(in srgb, var(--numeria-dept-universe) 5%, transparent),
     transparent 55%
   );
 }

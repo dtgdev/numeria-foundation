@@ -58,6 +58,8 @@ export const NAV_GROUP_ORDER: readonly NavGroup[] = [
  * rest of the design system uses -- drives the rail's group label
  * tint and each Studio's subtle shell wash (v4.26.0 "atmosphere, not
  * graphics"). */
+/** Kept in sync by hand with tokens.css's --numeria-dept-* custom
+ * properties (v4.27.0) -- TS cannot read CSS custom properties. */
 export const NAV_GROUP_ACCENTS: Record<NavGroup, string> = {
   create: "#f4b942", // story gold -- forges
   produce: "#7b61ff", // discovery purple -- the art/film departments

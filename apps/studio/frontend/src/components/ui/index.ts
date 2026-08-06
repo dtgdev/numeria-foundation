@@ -12,6 +12,7 @@ export { default as Badge } from "./Badge/Badge";
 export type { BadgeTone } from "./Badge/Badge";
 
 export { default as StatusMessage } from "./StatusMessage/StatusMessage";
+export { default as EmptyState } from "./EmptyState/EmptyState";
 export type { StatusTone } from "./StatusMessage/StatusMessage";
 
 export { default as Icon } from "./Icon/Icon";

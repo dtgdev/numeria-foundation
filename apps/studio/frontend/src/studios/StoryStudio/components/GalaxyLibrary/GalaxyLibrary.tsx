@@ -12,7 +12,7 @@ import {
   type ConstellationSummary,
 } from "../../../../api/constellations";
 
-import { Badge, Button, GeometricAvatar } from "../../../../components/ui";
+import { Badge, Button, EmptyState, GeometricAvatar } from "../../../../components/ui";
 
 import { getBookCharacters, readText } from "../../storyProfile";
 import {
@@ -251,10 +251,11 @@ function BookCardGrid({
 }) {
   if (books.length === 0) {
     return (
-      <div className="galaxy-library-empty-shelf">
-        This corner of the galaxy is waiting for its first adventure --
-        forge one in the Observatory.
-      </div>
+      <EmptyState
+        icon="✦"
+        title="This corner of the galaxy is waiting."
+        description="No stories live here yet -- forge the first adventure in the Observatory."
+      />
     );
   }
 
@@ -905,10 +906,16 @@ export default function GalaxyLibrary({
         </div>
 
         {books.length === 0 && (
-          <div className="galaxy-library-empty-shelf">
-            No stories yet -- forge the first adventure in the Numeria
-            universe.
-          </div>
+          <EmptyState
+            icon="🔭"
+            title="The Story Galaxy is waiting."
+            description="No stories exist yet -- every galaxy above is ready for its first adventure."
+            action={
+              onAction && actionLabel ? (
+                <Button onClick={onAction}>{actionLabel}</Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
     );

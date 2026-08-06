@@ -1,0 +1,33 @@
+/* v4.27.0 -- shared empty-state language. Tokens only. */
+
+.numeria-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-6, 32px) var(--numeria-space-4);
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-lg, 14px);
+  text-align: center;
+  background: var(--numeria-surface);
+}
+
+.numeria-empty-state-icon {
+  font-size: 1.8rem;
+}
+
+.numeria-empty-state-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.numeria-empty-state-description {
+  margin: 0;
+  max-width: 46ch;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+  line-height: 1.55;
+}
+
+.numeria-empty-state-action {
+  margin-top: var(--numeria-space-2);
+}

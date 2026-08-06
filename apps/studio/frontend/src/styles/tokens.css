@@ -208,6 +208,18 @@
    * canvas height animation, hover lifts that still want a little
    * life to them).
    * ------------------------------------------------------------- */
+  /* ---------------------------------------------------------------
+   * v4.27.0 -- "Creative Campus" department accents, formalized as
+   * tokens. One color = one department = one meaning; never used
+   * decoratively. TS mirror: StudioRegistry.NAV_GROUP_ACCENTS (kept
+   * in sync by hand -- TS cannot read CSS custom properties).
+   * ------------------------------------------------------------- */
+  --numeria-dept-create: var(--numeria-story-gold);
+  --numeria-dept-produce: var(--numeria-discovery-purple);
+  --numeria-dept-discover: var(--numeria-aurora-cyan);
+  --numeria-dept-universe: var(--numeria-canon-blue);
+  --numeria-dept-operations: #8b93a7;
+
   --numeria-transition-fast: 200ms cubic-bezier(0, 0, 0.2, 1);
   --numeria-transition-normal: 220ms cubic-bezier(0, 0, 0.2, 1);
   --numeria-transition-slow: 320ms cubic-bezier(0, 0, 0.2, 1);

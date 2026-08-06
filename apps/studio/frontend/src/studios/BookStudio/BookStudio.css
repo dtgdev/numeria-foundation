@@ -846,3 +846,18 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* v4.27.0 -- the hero cover lifts slightly on hover, like lifting a
+   hardcover from the shelf. Shared motion tokens; gated. */
+@media (prefers-reduced-motion: no-preference) {
+  .book-hero-cover {
+    transition:
+      transform var(--numeria-transition-normal),
+      box-shadow var(--numeria-transition-normal);
+  }
+
+  .book-hero-cover:hover {
+    transform: translateY(-4px) rotate(-0.5deg);
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
+  }
+}

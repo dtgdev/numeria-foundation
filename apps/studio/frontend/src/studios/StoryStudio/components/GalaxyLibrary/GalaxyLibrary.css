@@ -734,3 +734,20 @@
   align-items: center;
   justify-content: center;
 }
+
+/* v4.27.0 -- "Creative details", restrained: book cards lift like a
+   book being picked up. Shared motion tokens; reduced-motion safe
+   (transform transitions collapse to instant, nothing loops). */
+.galaxy-book-card {
+  transition:
+    transform var(--numeria-transition-fast),
+    box-shadow var(--numeria-transition-fast),
+    border-color var(--numeria-transition-fast);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .galaxy-book-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  }
+}

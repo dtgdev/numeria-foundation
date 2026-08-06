@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { Badge, Button, Card, StatusMessage } from "../../components/ui";
+import { Badge, Button, Card, EmptyState, StatusMessage } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
@@ -101,10 +101,16 @@ export default function BookStudio() {
 
   if (books.length === 0) {
     return (
-      <StatusMessage tone="info">
-        No books in this Canon yet -- forge your first story in Story Forge
-        and it will appear here as a book.
-      </StatusMessage>
+      <EmptyState
+        icon="📖"
+        title="The publishing house is ready."
+        description="No books exist yet -- forge your first story and it arrives here as a book."
+        action={
+          <Button onClick={() => setActiveSection("stories")}>
+            ✍ Open Story Forge
+          </Button>
+        }
+      />
     );
   }
 

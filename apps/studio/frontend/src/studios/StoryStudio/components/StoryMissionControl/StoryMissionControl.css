@@ -1177,3 +1177,17 @@
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* v4.27.0 -- inspiration cards gently brighten on hover; shared
+   motion tokens; gated. */
+@media (prefers-reduced-motion: no-preference) {
+  .story-mission-control-inspiration-card {
+    transition:
+      filter var(--numeria-transition-fast),
+      border-color var(--numeria-transition-fast);
+  }
+
+  .story-mission-control-inspiration-card:hover {
+    filter: brightness(1.03);
+  }
+}
