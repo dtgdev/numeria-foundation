@@ -4274,3 +4274,79 @@ Numeria stops feeling like software and starts feeling like a place."
 `npx tsc -b --force` x2 clean; CSS brace balance 180/180; className
 cross-ref clean; real-data proof: 10 heroes awaiting first adventure;
 newest published illustration resolves to Gradient, 3 days ago.
+
+## v4.26.0 -- Creative Studio Identity & Navigation ("Creative Campus")
+
+### Request
+Unify every studio into one creative identity: department-based navigation,
+studio personalities, creative vocabulary, living sidebar, atmosphere,
+workspace memory, celebrations, and an identity audit -- explicitly no new
+functionality.
+
+### Core Release (shipped)
+- **Creative Campus navigation** (StudioRegistry + StudioNavigation).
+  `NavGroup` reshaped from software categories (universe/authoring/media/
+  production) into creative departments rendered in creation-first order:
+  Create (Hero Forge, Story Forge, Scene Planning, World Forge), Produce
+  (Artwork Studio, the three Bibles, Quality, Book Studio, Story Reel,
+  Animation Studio), Discover (Mission Control, Workspace, Explorer),
+  Universe (Canon Studio, Canon Graph), Operations (Production,
+  Diagnostics, Generation, Assets, Compiler). All 22 studios mapped;
+  every routing key (`StudioSection` id) untouched.
+- **Navigation personality.** Primary labels became the creative names
+  ("Hero Forge -- Meet the legends", "Story Forge -- The Observatory",
+  "Book Studio -- The publishing house", "Artwork Studio -- The art
+  department", "Animation Studio -- The film studio", "World Forge --
+  Cartography & galaxies", "Mission Control -- The universe today").
+- **Living sidebar.** Departments collapse with localStorage memory
+  (Operations starts collapsed -- available, de-emphasized; a collapsed
+  department still shows its active studio so collapsing never hides where
+  you are); a "Recently visited" strip remembers the last three studios;
+  each department carries its accent (gold forges, purple production, cyan
+  discovery, canon-blue universe, neutral operations) on its label and the
+  active item's edge.
+- **Department atmosphere.** The shell root gains
+  `genesis-shell-dept-{group}`: one faint accent radial per department
+  (Operations deliberately plain). Atmosphere, never graphics.
+- **Observatory language.** "Browse Story Library" -> "🔭 Explore the
+  Story Galaxy"; "Need inspiration?" -> "The Observatory Suggests";
+  "Newest Illustration" -> "Fresh from the Art Department"; the library's
+  empty shelf now invites ("This corner of the galaxy is waiting for its
+  first adventure"). "New Citizens of Numeria" already shipped in v4.23.0.
+- **Workspace memory** (PRD item 13, partial): collapsed departments +
+  recent studios; joins the existing per-galaxy filter memory (v4.7.1) and
+  reading-position-free honest state.
+
+### Declined, with reasons
+- **Creative Journey pipeline ribbon across studios.** Book Studio's
+  Production Center (v4.22.0) and each studio's own readiness surfaces
+  already express the pipeline where it's actionable; a global
+  Imagine->...->Teach ribbon on every screen is decoration repeating
+  itself. Revisit if a real cross-studio "current stage" model emerges.
+- **Creative breadcrumb rework.** The galaxy view already breadcrumbs
+  "Galaxy -> Series -> Book" (v4.7.1) and the shell has the project
+  breadcrumb bar (v1.13.0); extending to "Chapter 8" depth requires
+  chapter-level routing state the shell doesn't carry. Deferred.
+- **Milestone celebrations (first book, portrait approved, animation
+  finished...).** Same timestamp gap as v4.25.0: only ArtworkTake carries
+  a creation time, so only the since-last-visit illustration celebration
+  can be honest today. (Standing recommendation, fourth mention: a
+  governed `created_at` on Canon entities unlocks the full set.)
+- **Pinned favorites.** A preference-management UI (pin/unpin affordances,
+  edit mode) for marginal value at 22 studios; recents cover the
+  "reduce friction" goal.
+- **Per-studio themed skins (parchment, leather, film-strip textures).**
+  The PRD's own guardrail -- "No heavy graphics... Only atmosphere" --
+  is better served by the accent-wash system than by texture packs that
+  would fork the design system per studio.
+- **Full identity audit as a single release.** Typography/spacing/
+  component standardization is the standing design system (v0.53.0
+  tokens + shared ui/ components) applied continuously; auditing all 22
+  studios in one pass is a program, not a release. The conventions this
+  session enforces (tones, tokens, motion gating, honest empty states)
+  are that audit in practice.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balance (nav 34/34, shell 23/23);
+className cross-ref clean; registry proof: 22 studios -> Create 4 /
+Produce 8 / Discover 3 / Universe 2 / Operations 5, ids unchanged.

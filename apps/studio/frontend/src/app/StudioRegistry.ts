@@ -24,13 +24,46 @@ export type StudioSection =
   | "assets"
   | "build";
 
-export type NavGroup = "universe" | "authoring" | "media" | "production";
+/** v4.26.0 -- "Creative Studio Identity & Navigation". The rail is
+ * organized as a creative campus: departments an artist thinks in
+ * (Create / Produce / Discover / Universe / Operations), not software
+ * module categories. Operations stays fully available but visually
+ * de-emphasized and collapsed by default -- see StudioNavigation. */
+export type NavGroup =
+  | "create"
+  | "produce"
+  | "discover"
+  | "universe"
+  | "operations";
 
 export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
+  create: "Create",
+  produce: "Produce",
+  discover: "Discover",
   universe: "Universe",
-  authoring: "Authoring",
-  media: "Media",
-  production: "Production",
+  operations: "Operations",
+};
+
+/** Department rendering order for the rail -- creation first,
+ * infrastructure last. */
+export const NAV_GROUP_ORDER: readonly NavGroup[] = [
+  "create",
+  "produce",
+  "discover",
+  "universe",
+  "operations",
+];
+
+/** Per-department accent, from the same governed palette tokens the
+ * rest of the design system uses -- drives the rail's group label
+ * tint and each Studio's subtle shell wash (v4.26.0 "atmosphere, not
+ * graphics"). */
+export const NAV_GROUP_ACCENTS: Record<NavGroup, string> = {
+  create: "#f4b942", // story gold -- forges
+  produce: "#7b61ff", // discovery purple -- the art/film departments
+  discover: "#2dd4ff", // aurora cyan -- exploration
+  universe: "#4f7cff", // canon blue -- the law of the universe
+  operations: "#8b93a7", // neutral -- de-emphasized infrastructure
 };
 
 /** v0.98.3 -- "Next Navigation Evolution" (product feedback: "making
@@ -44,10 +77,11 @@ export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
  * fixed section dividers, not a per-entity icon that could grow
  * without bound. */
 export const NAV_GROUP_ICONS: Record<NavGroup, string> = {
+  create: "\u270d\ufe0f",
+  produce: "\ud83c\udfac",
+  discover: "\ud83d\udd2d",
   universe: "\ud83c\udf0c",
-  authoring: "\u270d\ufe0f",
-  media: "\ud83c\udfac",
-  production: "\ud83c\udfed",
+  operations: "\ud83c\udfed",
 };
 
 export interface StudioDefinition {
@@ -67,10 +101,10 @@ export interface StudioDefinition {
 export const STUDIOS: StudioDefinition[] = [
   {
     id: "dashboard",
-    title: "Dashboard",
+    title: "Mission Control",
     icon: "dashboard",
-    description: "Universe Mission Control",
-    group: "universe",
+    description: "The universe today",
+    group: "discover",
   },
   {
     id: "workspace",
@@ -82,8 +116,8 @@ export const STUDIOS: StudioDefinition[] = [
     // sits above.
     title: "Workspace",
     icon: "world",
-    description: "Workspace Studio",
-    group: "universe",
+    description: "Workspaces & projects",
+    group: "discover",
   },
   {
     id: "production",
@@ -99,7 +133,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Production",
     icon: "production",
     description: "Production Studio",
-    group: "universe",
+    group: "operations",
   },
   {
     id: "diagnostics",
@@ -114,28 +148,28 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Diagnostics",
     icon: "search",
     description: "Universe Diagnostics",
-    group: "universe",
+    group: "operations",
   },
   {
     id: "explorer",
     title: "Explorer",
     icon: "explorer",
     description: "Universe Explorer",
-    group: "universe",
+    group: "discover",
   },
   {
     id: "characters",
-    title: "Characters",
+    title: "Hero Forge",
     icon: "characters",
-    description: "Hero Forge",
-    group: "authoring",
+    description: "Meet the legends",
+    group: "create",
   },
   {
     id: "stories",
-    title: "Stories",
+    title: "Story Forge",
     icon: "stories",
-    description: "Story Forge",
-    group: "authoring",
+    description: "The Observatory",
+    group: "create",
   },
   {
     id: "scene-planning",
@@ -149,8 +183,8 @@ export const STUDIOS: StudioDefinition[] = [
     // Quality) that a scene's own generation later reads from.
     title: "Scene Planning",
     icon: "production",
-    description: "Scene Planning Studio",
-    group: "authoring",
+    description: "Story timelines",
+    group: "create",
   },
   {
     id: "world",
@@ -158,24 +192,24 @@ export const STUDIOS: StudioDefinition[] = [
     // nav language pass). `id` stays "world" -- it's a routing key
     // referenced elsewhere (StudioApplication.tsx's `case "World":`
     // switch, StudioContext.tsx), only the display label changes.
-    title: "Worlds",
+    title: "World Forge",
     icon: "world",
-    description: "World Forge",
-    group: "authoring",
+    description: "Cartography & galaxies",
+    group: "create",
   },
   {
     id: "canon",
-    title: "Canon",
+    title: "Canon Studio",
     icon: "canon",
-    description: "Canon Studio",
-    group: "authoring",
+    description: "The law of the universe",
+    group: "universe",
   },
   {
     id: "relationships",
-    title: "Relationships",
+    title: "Canon Graph",
     icon: "relationships",
-    description: "Canon Graph",
-    group: "authoring",
+    description: "How everything connects",
+    group: "universe",
   },
   {
     id: "artwork",
@@ -184,10 +218,10 @@ export const STUDIOS: StudioDefinition[] = [
     // ("Everything else uses domain terminology. 'Art' feels
     // informal.") -- back to "Artwork". `id` stays "artwork" -- a
     // routing key used elsewhere unchanged either way.
-    title: "Artwork",
+    title: "Artwork Studio",
     icon: "artwork",
-    description: "Artwork Studio",
-    group: "media",
+    description: "The art department",
+    group: "produce",
   },
   {
     id: "artwork-style",
@@ -199,8 +233,8 @@ export const STUDIOS: StudioDefinition[] = [
     // it.
     title: "Artwork Style",
     icon: "artwork",
-    description: "Artwork Style Studio",
-    group: "media",
+    description: "The style bible",
+    group: "produce",
   },
   {
     id: "character-appearance",
@@ -211,8 +245,8 @@ export const STUDIOS: StudioDefinition[] = [
     // Artwork Style's own placement comment gives.
     title: "Character Appearance",
     icon: "artwork",
-    description: "Character Appearance Studio",
-    group: "media",
+    description: "Appearance bibles",
+    group: "produce",
   },
   {
     id: "composition-bible",
@@ -224,8 +258,8 @@ export const STUDIOS: StudioDefinition[] = [
     // alongside, same reasoning their own placement comments give.
     title: "Composition",
     icon: "artwork",
-    description: "Composition Bible Studio",
-    group: "media",
+    description: "Framing the scene",
+    group: "produce",
   },
   {
     id: "quality-profile",
@@ -241,8 +275,8 @@ export const STUDIOS: StudioDefinition[] = [
     // "teach Numeria what to generate."
     title: "Quality",
     icon: "artwork",
-    description: "Artwork Quality Gate Studio",
-    group: "media",
+    description: "The artwork quality gate",
+    group: "produce",
   },
   {
     id: "books",
@@ -252,10 +286,10 @@ export const STUDIOS: StudioDefinition[] = [
     // composes and previews a book from already-governed Canon
     // entities, then hands off to the same compiler Compiler Studio
     // exposes for everything else.
-    title: "Books",
+    title: "Book Studio",
     icon: "books",
-    description: "Book Studio",
-    group: "media",
+    description: "The publishing house",
+    group: "produce",
   },
   {
     id: "reel",
@@ -265,10 +299,10 @@ export const STUDIOS: StudioDefinition[] = [
     // already computes), so it belongs next to the release it reads
     // from, still ahead of Compiler in the "author -> visualize ->
     // compile" ordering this rail has followed since Art/Books.
-    title: "Reel",
+    title: "Story Reel",
     icon: "play",
-    description: "Story Reel",
-    group: "media",
+    description: "The screening room",
+    group: "produce",
   },
   {
     id: "animation",
@@ -278,10 +312,10 @@ export const STUDIOS: StudioDefinition[] = [
     // it reads from, still ahead of Compiler in the "author ->
     // visualize -> direct -> compile" ordering this rail has followed
     // since Art/Books/Reel.
-    title: "Animation",
+    title: "Animation Studio",
     icon: "play",
-    description: "Animation Studio",
-    group: "media",
+    description: "The film studio",
+    group: "produce",
   },
   {
     id: "generation",
@@ -294,7 +328,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Generation",
     icon: "sparkle",
     description: "Generation Providers",
-    group: "production",
+    group: "operations",
   },
   {
     id: "assets",
@@ -308,7 +342,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Assets",
     icon: "artwork",
     description: "Production Asset Management",
-    group: "production",
+    group: "operations",
   },
   {
     id: "build",
@@ -319,7 +353,7 @@ export const STUDIOS: StudioDefinition[] = [
     title: "Compiler",
     icon: "build",
     description: "Compiler Studio",
-    group: "production",
+    group: "operations",
   },
 ];
 

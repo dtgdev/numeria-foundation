@@ -222,3 +222,80 @@
     transform: none;
   }
 }
+
+/* ============================================================ */
+/* v4.26.0 -- "Creative Campus". Departments with accent tints,  */
+/* collapsible groups, recently-visited strip, Operations        */
+/* de-emphasis.                                                  */
+/* ============================================================ */
+
+.studio-navigation-recents {
+  padding: var(--numeria-space-2) var(--numeria-space-3) 0;
+}
+
+.studio-navigation-recents p {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.studio-navigation-recents-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.studio-navigation-recents-row button {
+  padding: 2px 8px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.studio-navigation-recents-row button:hover {
+  border-color: var(--numeria-canon-blue);
+}
+
+.studio-navigation-department {
+  display: grid;
+}
+
+.studio-navigation-department .studio-navigation-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  color: color-mix(in srgb, var(--nav-accent, #8b93a7) 55%, var(--numeria-text-muted));
+}
+
+.studio-navigation-group-caret {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--numeria-text-muted);
+}
+
+.studio-navigation-department .studio-navigation-item.active {
+  border-left: 3px solid var(--nav-accent, var(--numeria-canon-blue));
+}
+
+/* Operations: fully available, visually quieter. */
+.studio-navigation-department-operations .studio-navigation-item strong {
+  font-weight: 500;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.studio-navigation-department-operations .studio-navigation-item small {
+  color: var(--numeria-text-muted);
+}

@@ -808,7 +808,7 @@ export default function StoryMissionControl({
       )}
 
       <div className="story-mission-control-inspiration" ref={inspirationRef}>
-        <p className="story-mission-control-section-label">Need inspiration?</p>
+        <p className="story-mission-control-section-label">The Observatory Suggests</p>
         <div className="story-mission-control-inspiration-track">
           {VISUAL_INSPIRATION_PROMPTS.map((prompt) => {
             const promptHero = heroEntityByName(prompt.heroName);
@@ -886,7 +886,7 @@ export default function StoryMissionControl({
           className="story-mission-control-browse-link"
           onClick={() => onIntent({ type: "browse-library" })}
         >
-          📖 Browse Story Library
+          🔭 Explore the Story Galaxy
         </button>
       </div>
 
@@ -946,7 +946,7 @@ export default function StoryMissionControl({
         {latestIllustration && (
           <Card
             padding="small"
-            title="Newest Illustration"
+            title="Fresh from the Art Department"
             className="story-mission-control-latest"
           >
             <img

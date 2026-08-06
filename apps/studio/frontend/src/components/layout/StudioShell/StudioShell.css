@@ -123,3 +123,40 @@
     flex-direction: column;
   }
 }
+
+/* v4.26.0 -- "Creative Campus" department atmosphere: one faint
+   top wash per department, from the same accents the rail uses.
+   Atmosphere, never graphics -- content contrast is untouched. */
+.genesis-shell-dept-create {
+  background-image: radial-gradient(
+    ellipse at 50% -8%,
+    rgba(244, 185, 66, 0.05),
+    transparent 55%
+  );
+}
+
+.genesis-shell-dept-produce {
+  background-image: radial-gradient(
+    ellipse at 50% -8%,
+    rgba(123, 97, 255, 0.05),
+    transparent 55%
+  );
+}
+
+.genesis-shell-dept-discover {
+  background-image: radial-gradient(
+    ellipse at 50% -8%,
+    rgba(45, 212, 255, 0.05),
+    transparent 55%
+  );
+}
+
+.genesis-shell-dept-universe {
+  background-image: radial-gradient(
+    ellipse at 50% -8%,
+    rgba(79, 124, 255, 0.05),
+    transparent 55%
+  );
+}
+
+/* Operations: no wash -- deliberately plain. */

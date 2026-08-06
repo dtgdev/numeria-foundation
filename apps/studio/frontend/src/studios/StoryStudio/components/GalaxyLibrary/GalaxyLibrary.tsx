@@ -252,7 +252,8 @@ function BookCardGrid({
   if (books.length === 0) {
     return (
       <div className="galaxy-library-empty-shelf">
-        No stories here yet.
+        This corner of the galaxy is waiting for its first adventure --
+        forge one in the Observatory.
       </div>
     );
   }

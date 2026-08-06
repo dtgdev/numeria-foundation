@@ -98,8 +98,14 @@ export default function StudioShell({
   accountControl,
   children,
 }: PropsWithChildren<StudioShellProps>) {
+  // v4.26.0 -- "Creative Campus" atmosphere: a per-department class
+  // on the shell drives a subtle background wash (see
+  // StudioShell.css) so each Studio feels like a different building
+  // on the same campus -- atmosphere, never graphics.
+  const department = getStudio(activeSection)?.group ?? "discover";
+
   return (
-    <div className="genesis-shell">
+    <div className={`genesis-shell genesis-shell-dept-${department}`}>
       <StudioNavigation
         activeSection={activeSection}
         onSelect={onSectionChange}
