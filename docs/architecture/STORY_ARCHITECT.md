@@ -4124,3 +4124,21 @@ Living Universe summary panel.
 cross-ref clean; real-data proof: 19 heroes / 5 books / 27 chapters / 20
 published illustrations / 17 generated this past week / latest published
 take NUM-ARTTAKE-000094 / 19 signature lines available.
+
+## v4.23.1 -- Living Universe layout fix
+
+### Root cause
+v4.23.0's two-column rail keyed on a *viewport* media query
+(`min-width: 1180px`). The Studio shell spends ~500px+ of the viewport on
+the navigation rail and Production sidebar, so on a ~1300px-wide window the
+query fired inside a ~740px content area: the fixed 300px rail squeezed the
+main track to ~400px, every wide card (Featured Hero banner, prompt card)
+overflowed horizontally underneath the rail, and positioned elements
+(starfield header) painted over the rail cards -- the reported mess.
+
+### Fix
+Replaced the media-queried grid with a flex-wrap layout that sizes against
+the space the component actually has: the main column needs >=560px and the
+rail >=280px to sit side by side (container max-width 1096px); anything
+narrower wraps the rail below the main column. Overlap is impossible in
+both states. No TSX changes.

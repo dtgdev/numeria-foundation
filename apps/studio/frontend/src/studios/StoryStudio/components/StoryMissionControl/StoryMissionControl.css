@@ -670,26 +670,36 @@
 /* gated behind prefers-reduced-motion.                           */
 /* ============================================================ */
 
+/* v4.23.1 layout fix: the first cut switched to a viewport-width
+   media query (min-width: 1180px) for the two-column rail -- but the
+   Studio shell spends ~500px+ of the viewport on the nav rail and
+   Production sidebar, so the query fired inside a ~740px content
+   area, squeezed the main track to ~400px, and every wide card
+   overflowed under the rail. Flex-wrap sizes against the *actual*
+   available space instead: side by side only when main can have
+   >=560px AND the rail >=280px; otherwise the rail wraps below the
+   main column -- overlap is impossible in either state. */
 .story-mission-control {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
   gap: var(--numeria-space-5);
-  align-items: start;
-}
-
-@media (min-width: 1180px) {
-  .story-mission-control {
-    grid-template-columns: minmax(0, 1fr) 300px;
-  }
+  max-width: 1096px;
 }
 
 .story-mission-control-main {
+  flex: 999 1 560px;
+  max-width: 720px;
+  min-width: 0;
   display: grid;
   gap: var(--numeria-space-5);
-  min-width: 0;
 }
 
 .story-mission-control-rail {
+  flex: 1 1 280px;
+  max-width: 340px;
+  min-width: 0;
   display: grid;
   gap: var(--numeria-space-4);
   align-content: start;
