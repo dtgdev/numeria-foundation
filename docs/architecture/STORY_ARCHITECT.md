@@ -4142,3 +4142,78 @@ the space the component actually has: the main column needs >=560px and the
 rail >=280px to sit side by side (container max-width 1096px); anything
 narrower wraps the rail below the main column. Overlap is impossible in
 both states. No TSX changes.
+
+## v4.24.0 -- Story Galaxy Explorer
+
+### Request
+(Submitted as "v4.23.0 -- Story Galaxy Explorer"; renumbered -- v4.23.x
+shipped as the Living Universe landing.) Transform the Story Galaxy Library
+from a list into a living map: stories as stars inside galaxies with
+per-galaxy personality, story-world cards, constellation lines from Canon
+relationships, galaxy progress, per-story timelines, a Creative Observatory,
+an inspiration wall, a living feed, and reading-path filters.
+
+### Core Release (shipped)
+- **Story Galaxy star map** (`StoryStarMap` in `GalaxyLibrary.tsx`). Inside
+  any galaxy, every real Book renders as a glowing star on a deterministic
+  golden-angle spiral (`storyStarLayout()` -- stable across visits, never
+  random). Clicking a star selects that Book exactly like its card. The map
+  uses the same filtered book set as the shelves, so filters shape the sky.
+- **Constellation lines** (`storyConnections()`). Lines drawn only from real
+  Canon fields: gold solid = shared primary Character, cyan dashed = shared
+  educational concept, with an in-map legend and per-line tooltips ("Both
+  star Detective Derivative"). Real-data proof: today's Canon yields 6 hero
+  connections among Books 1-4 (all star Detective Derivative) and none for
+  the Vector book -- an honest lone star in Linear Algebra.
+- **Galaxy personality.** The map's nebula background tints with the
+  galaxy's real accent (`GALAXY_ACCENTS`), the same 8-family palette every
+  other galaxy surface uses.
+- **Story World cards.** Cover ladder gained a strongest tier: a real
+  published chapter illustration (`resolveBookIllustration()`, the v4.22.0
+  logic) before the v4.7.0 hero-portrait / silhouette fallbacks; cards also
+  carry a real production line (`bookProductionLine()`: "8/8 chapters
+  written · 3 illustrated").
+- **Creative Observatory.** The library's plain "Forge Story" button became
+  an observatory banner: "The Story Architect is ready. Tell it your idea."
+- **Living pulse.** The library header gained the starfield + the real
+  "N illustrations generated this week" line (same `resolveUniverseToday()`
+  source as v4.23.0 -- ArtworkTake.generation.requested_at, the one real
+  creation timestamp in this Canon).
+- **Reading paths.** Already substantially shipped in v4.6-v4.7 (galaxy
+  drill-down, hero collections, series/hero/age/status filters, grade-band
+  and newest/origin collections) -- documented here as the PRD's "different
+  views over the same Story Galaxy," not rebuilt.
+- Also closed a pre-existing v4.7.0 CSS gap (silhouette cover variant had
+  no explicit rule).
+
+### Declined, with reasons
+- **Zoom-dependent level of detail.** With 5 real Books, zoom LOD is
+  machinery without a payload; the map shows every story at once.
+- **Bespoke per-galaxy particle systems** (flowing calculus light, crystal
+  geometry, shifting probability patterns). Same decision as v4.14.1: the
+  governed 8-family accent palette tints each galaxy; N bespoke animated
+  systems are a maintenance surface without governed data behind it.
+- **Completion percentage per galaxy.** Weighting words vs artwork vs
+  narration into one % is an invented formula -- real counts shipped.
+- **Prequel/sequel constellation lines.** No such relationship type exists
+  in `relationship-types.yaml`; shared-hero and shared-concept lines are
+  what Canon actually supports.
+- **Reading level, curriculum band, last-updated on cards.** No governed
+  data source (no created/modified timestamps on CanonEntity).
+- **Hover multi-action overlay (Read/Animate/Narrate/Canon).** Those
+  actions live behind other Studios' governed surfaces; wiring six
+  cross-studio intents into a library hover is beyond this pass. Selecting
+  a story keeps routing through the existing canvas.
+- **Idea->Published timeline per story.** Book Studio's Production Center
+  (v4.22.0) already is that surface; "Idea"/"Outline" stages also persist
+  nowhere. The real production line on each card ships instead.
+- **Illustrated inspiration wall + feed with join/publish events.** The
+  visual inspiration cards shipped on the Stories landing in v4.23.0
+  (duplicating them here declined); feed events beyond artwork generation
+  need timestamps no entity carries.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balance 118/118; className
+cross-ref clean; real-data proof: 5 books -> 6 shared-hero connections
+(Books 1-4 pairwise via Detective Derivative), Vector book correctly
+unconnected; star layout deterministic by id.

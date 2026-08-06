@@ -36,10 +36,15 @@ import {
   resolveBookGalaxy,
   resolveGradeBand,
   resolveHeroPortrait,
+  storyStarLayout,
+  storyConnections,
+  resolveBookIllustration,
+  bookProductionLine,
   type HeroCollection,
   type LearningJourneyStep,
   type UniverseGalaxyKey,
 } from "../../storyGalaxyProfile";
+import { resolveUniverseToday } from "../../storyMissionControl";
 
 import "./GalaxyLibrary.css";
 
@@ -116,6 +121,19 @@ function BookCover({
 }) {
   const heroes = getBookCharacters(book, entitiesById);
   const primaryHero = heroes[0] ?? null;
+
+  // v4.24.0 -- "Story Worlds": a real published chapter illustration
+  // is the strongest cover this Canon can honestly offer; the
+  // v4.7.0 hero-portrait / silhouette ladder remains the fallback.
+  const illustration = resolveBookIllustration(book, allEntities);
+  if (illustration) {
+    return (
+      <span className="galaxy-book-card-cover galaxy-book-card-cover-photo">
+        <img src={illustration} alt={`Illustration from ${book.name}`} />
+      </span>
+    );
+  }
+
   const portrait = primaryHero
     ? resolveHeroPortrait(primaryHero.id, allEntities)
     : null;
@@ -160,6 +178,7 @@ function GalaxyBookCard({
   const band = GRADE_BANDS.find((entry) => entry.key === resolveGradeBand(book));
   const status = bookStatusLabel(book);
   const classification = resolveBookClassification(book, entitiesById, allEntities);
+  const production = bookProductionLine(book, allEntities);
 
   return (
     <button
@@ -193,6 +212,9 @@ function GalaxyBookCard({
               : classification.galaxyLabel
             : "Unclassified story"}
         </span>
+        {production.label && (
+          <span className="galaxy-book-card-production">{production.label}</span>
+        )}
         <span className="galaxy-book-card-meta">
           {band && (
             <span
@@ -294,6 +316,97 @@ function HeroCollectionShelf({
   );
 }
 
+/** v4.24.0 -- "Story Galaxy Explorer": the star map. Every glowing
+ * star is a real Book in this galaxy, laid out on a deterministic
+ * golden-angle spiral (`storyStarLayout()` -- stable across visits,
+ * never random); every line is a real Canon connection
+ * (`storyConnections()` -- shared primary hero, or shared
+ * educational concept). Clicking a star selects that Book exactly
+ * like clicking its card. Purely presentational -- zoom levels and
+ * per-galaxy particle systems are declined in the release doc. */
+function StoryStarMap({
+  books,
+  entitiesById,
+  accent,
+  selectedId,
+  onSelect,
+}: {
+  books: CanonEntity[];
+  entitiesById: Map<string, CanonEntity>;
+  accent: string;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const stars = useMemo(() => storyStarLayout(books), [books]);
+  const connections = useMemo(
+    () => storyConnections(books, entitiesById),
+    [books, entitiesById],
+  );
+
+  if (stars.length === 0) {
+    return null;
+  }
+
+  const starById = new Map(stars.map((star) => [star.book.id, star]));
+
+  return (
+    <div
+      className="galaxy-star-map"
+      style={{ "--galaxy-accent": accent } as CSSProperties}
+    >
+      <svg
+        className="galaxy-star-map-lines"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {connections.map((connection) => {
+          const a = starById.get(connection.aId);
+          const b = starById.get(connection.bId);
+          if (!a || !b) return null;
+          return (
+            <line
+              key={`${connection.aId}-${connection.bId}`}
+              className={`galaxy-star-map-line galaxy-star-map-line-${connection.kind}`}
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+            >
+              <title>{connection.label}</title>
+            </line>
+          );
+        })}
+      </svg>
+
+      {stars.map((star) => (
+        <button
+          key={star.book.id}
+          type="button"
+          className={
+            selectedId === star.book.id
+              ? "galaxy-star-map-star galaxy-star-map-star-selected"
+              : "galaxy-star-map-star"
+          }
+          style={{ left: `${star.x}%`, top: `${star.y}%` }}
+          title={star.book.name}
+          onClick={() => onSelect(star.book.id)}
+        >
+          <span className="galaxy-star-map-glow" aria-hidden="true" />
+          <span className="galaxy-star-map-label">{star.book.name}</span>
+        </button>
+      ))}
+
+      {connections.length > 0 && (
+        <p className="galaxy-star-map-legend">
+          <span className="galaxy-star-map-legend-hero">— shared hero</span>
+          <span className="galaxy-star-map-legend-concept">— shared concept</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** v4.7.0 -- "Learning Road" (scoped to the one real prerequisite
  * chain this Canon has). Purely presentational; every step links to
  * the real Book that introduces it, or shows an honest "not yet in a
@@ -367,6 +480,15 @@ export default function GalaxyLibrary({
   const grouped = useMemo(
     () => groupBooksByGalaxy(books, entitiesById),
     [books, entitiesById],
+  );
+
+  // v4.24.0 -- honest "living universe" pulse for the library header:
+  // the one real creation timestamp this Canon records
+  // (ArtworkTake.generation.requested_at), via the same helper the
+  // Stories landing already uses.
+  const universeToday = useMemo(
+    () => resolveUniverseToday(allEntities),
+    [allEntities],
   );
 
   const galaxyBooks = useMemo(
@@ -644,19 +766,38 @@ export default function GalaxyLibrary({
 
     return (
       <div className="galaxy-library">
-        <header className="galaxy-library-header">
+        <header className="galaxy-library-header galaxy-library-header-cosmic">
+          <span className="galaxy-library-starfield" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, i) => (
+              <span key={i} className={`galaxy-library-star galaxy-library-star-${i}`} />
+            ))}
+          </span>
           <p className="galaxy-library-eyebrow">STORY FORGE</p>
           <h2>Story Galaxy Library</h2>
           <p>
             Every adventure has a home in the Mathematical Universe --
             explore by galaxy, or jump to a collection below.
           </p>
+          {universeToday.illustrationsThisWeek > 0 && (
+            <p className="galaxy-library-week">
+              ✨ {universeToday.illustrationsThisWeek} illustration
+              {universeToday.illustrationsThisWeek === 1 ? "" : "s"} generated
+              this week
+            </p>
+          )}
         </header>
 
         {onAction && actionLabel && (
-          <Button fullWidth onClick={onAction}>
-            {actionLabel}
-          </Button>
+          <section className="galaxy-library-observatory">
+            <div className="galaxy-library-observatory-copy">
+              <span className="galaxy-library-observatory-kicker">
+                Creative Observatory
+              </span>
+              <strong>The Story Architect is ready.</strong>
+              <span>Tell it your idea, and it grounds itself in real Canon.</span>
+            </div>
+            <Button onClick={onAction}>{actionLabel}</Button>
+          </section>
         )}
 
         <div className="galaxy-library-collections">
@@ -910,6 +1051,19 @@ export default function GalaxyLibrary({
           )
         )}
       </div>
+
+      {/* v4.24.0 -- the Story Galaxy star map: where the galaxy's
+          stories live. Uses the same filtered book set as the shelves
+          below, so filters shape the sky too. */}
+      {filteredGalaxyBooks.length > 0 && (
+        <StoryStarMap
+          books={filteredGalaxyBooks}
+          entitiesById={entitiesById}
+          accent={accent}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
+      )}
 
       {galaxyLearningRoad && (
         <LearningRoad steps={galaxyLearningRoad} onSelectBook={onSelect} />

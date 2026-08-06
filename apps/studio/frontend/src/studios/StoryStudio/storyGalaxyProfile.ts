@@ -655,3 +655,220 @@ export function learningRoadForGalaxy(
 
   return materializeProgression(entitiesById);
 }
+
+// ---------------------------------------------------------------
+// v4.24.0 -- "Story Galaxy Explorer". Star-map layout, real-
+// relationship constellations, real cover illustrations, and real
+// production lines. Same honest-data contract as the rest of this
+// module; the release doc's "Declined, with reasons" covers what was
+// cut (zoom levels, completion %, prequel/sequel lines, etc.).
+// ---------------------------------------------------------------
+
+function explorerPointerId(value: unknown): string | null {
+  if (value && typeof value === "object") {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === "string" && id ? id : null;
+  }
+  return null;
+}
+
+/** Small deterministic hash for per-star jitter -- stable across
+ * renders and sessions because it depends only on the entity id. */
+function idHash(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+export interface StoryStar {
+  book: CanonEntity;
+  /** Percent coordinates inside the map panel (8..92). */
+  x: number;
+  y: number;
+}
+
+/** Deterministic golden-angle spiral: stories spread evenly through
+ * the galaxy panel with a per-id jitter so the layout looks organic
+ * but never moves between visits. Sorted by id first so the layout
+ * is stable regardless of caller ordering. */
+export function storyStarLayout(books: CanonEntity[]): StoryStar[] {
+  const sorted = [...books].sort((a, b) => a.id.localeCompare(b.id));
+  const count = Math.max(sorted.length, 1);
+
+  return sorted.map((book, index) => {
+    const angle = index * 2.399963; // golden angle in radians
+    const radius = count === 1 ? 0 : 14 + 28 * Math.sqrt(index / (count - 1 || 1));
+    const hash = idHash(book.id);
+    const jitterX = ((hash % 9) - 4) * 0.8;
+    const jitterY = (((hash >> 4) % 9) - 4) * 0.8;
+
+    const x = Math.min(90, Math.max(10, 50 + radius * Math.cos(angle) + jitterX));
+    const y = Math.min(86, Math.max(14, 50 + radius * Math.sin(angle) * 0.72 + jitterY));
+
+    return { book, x, y };
+  });
+}
+
+export interface StoryConnection {
+  aId: string;
+  bId: string;
+  kind: "hero" | "concept";
+  /** Human-readable, checkable reason ("Both star Vector"). */
+  label: string;
+}
+
+/** Constellation lines drawn only from real Canon fields: two
+ * stories connect when they share a primary Character
+ * (`primary_characters`) or a real educational concept. One
+ * connection per pair (hero wins over concept). Prequel/sequel
+ * connections are declined -- no such relationship type exists in
+ * `relationship-types.yaml`. */
+export function storyConnections(
+  books: CanonEntity[],
+  entitiesById: Map<string, CanonEntity>,
+): StoryConnection[] {
+  const connections: StoryConnection[] = [];
+  const sorted = [...books].sort((a, b) => a.id.localeCompare(b.id));
+
+  for (let i = 0; i < sorted.length; i += 1) {
+    for (let j = i + 1; j < sorted.length; j += 1) {
+      const a = sorted[i];
+      const b = sorted[j];
+
+      const heroesA = readStringList(a, "primary_characters");
+      const heroesB = new Set(readStringList(b, "primary_characters"));
+      const sharedHero = heroesA.find((id) => heroesB.has(id));
+      if (sharedHero) {
+        const hero = entitiesById.get(sharedHero);
+        connections.push({
+          aId: a.id,
+          bId: b.id,
+          kind: "hero",
+          label: hero ? `Both star ${hero.name}` : "Shared hero",
+        });
+        continue;
+      }
+
+      const conceptsA = readStringList(a, "educational_concepts").map((c) =>
+        c.toLowerCase(),
+      );
+      const conceptsB = new Set(
+        readStringList(b, "educational_concepts").map((c) => c.toLowerCase()),
+      );
+      const sharedConcept = conceptsA.find((c) => conceptsB.has(c));
+      if (sharedConcept) {
+        const pretty =
+          sharedConcept.charAt(0).toUpperCase() + sharedConcept.slice(1);
+        connections.push({
+          aId: a.id,
+          bId: b.id,
+          kind: "concept",
+          label: `Both teach ${pretty}`,
+        });
+      }
+    }
+  }
+
+  return connections;
+}
+
+/** Artwork ids with at least one really-published ArtworkTake --
+ * the same "never serve a URL that would 404" discipline
+ * `resolveLibraryPortrait()` (v1.27.0) and `bookExperience.ts`
+ * (v4.22.0) already follow. */
+function explorerPublishedArtworkIds(entities: CanonEntity[]): Set<string> {
+  const ids = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== "ArtworkTake" || entity.data.published !== true) continue;
+    const artworkId = explorerPointerId(entity.data.artwork);
+    if (artworkId) ids.add(artworkId);
+  }
+  return ids;
+}
+
+/** The book's real cover illustration: the first (id-ordered) Scene
+ * of this Book whose SceneArtwork has a really-published take.
+ * Null -> callers fall back to the existing hero-portrait /
+ * silhouette ladder (v4.7.0). */
+export function resolveBookIllustration(
+  book: CanonEntity,
+  allEntities: CanonEntity[],
+): string | null {
+  const published = explorerPublishedArtworkIds(allEntities);
+
+  const sceneArtworksByScene = new Map<string, CanonEntity>();
+  for (const entity of allEntities) {
+    if (entity.type !== "SceneArtwork") continue;
+    const sceneId = explorerPointerId(entity.data.scene);
+    if (sceneId) sceneArtworksByScene.set(sceneId, entity);
+  }
+
+  const scenes = allEntities
+    .filter(
+      (e) => e.type === "Scene" && explorerPointerId(e.data.book) === book.id,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  for (const scene of scenes) {
+    const sceneArtwork = sceneArtworksByScene.get(scene.id);
+    if (sceneArtwork && published.has(sceneArtwork.id)) {
+      return mediaUrl("artwork", sceneArtwork.id);
+    }
+  }
+
+  return null;
+}
+
+export interface BookProductionLine {
+  chaptersWritten: number;
+  chaptersTotal: number;
+  illustrated: number;
+  /** "" when the book has no Scenes yet. */
+  label: string;
+}
+
+/** Real production progress for a Book card: chapters with real
+ * `draft` prose and chapters with a published illustration. Never a
+ * percentage rollup ("82% complete") -- weighting words against
+ * artwork against narration would be an invented formula. */
+export function bookProductionLine(
+  book: CanonEntity,
+  allEntities: CanonEntity[],
+): BookProductionLine {
+  const published = explorerPublishedArtworkIds(allEntities);
+
+  const sceneArtworksByScene = new Map<string, CanonEntity>();
+  for (const entity of allEntities) {
+    if (entity.type !== "SceneArtwork") continue;
+    const sceneId = explorerPointerId(entity.data.scene);
+    if (sceneId) sceneArtworksByScene.set(sceneId, entity);
+  }
+
+  const scenes = allEntities.filter(
+    (e) => e.type === "Scene" && explorerPointerId(e.data.book) === book.id,
+  );
+
+  let written = 0;
+  let illustrated = 0;
+  for (const scene of scenes) {
+    const draft = scene.data.draft;
+    if (typeof draft === "string" && draft.trim()) written += 1;
+    const sceneArtwork = sceneArtworksByScene.get(scene.id);
+    if (sceneArtwork && published.has(sceneArtwork.id)) illustrated += 1;
+  }
+
+  const parts: string[] = [];
+  if (scenes.length > 0) {
+    parts.push(`${written}/${scenes.length} chapters written`);
+    if (illustrated > 0) parts.push(`${illustrated} illustrated`);
+  }
+
+  return {
+    chaptersWritten: written,
+    chaptersTotal: scenes.length,
+    illustrated,
+    label: parts.join(" · "),
+  };
+}
