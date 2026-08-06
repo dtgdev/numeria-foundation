@@ -4410,3 +4410,64 @@ Guide. Explicitly no new functionality.
 BookStudio 122/122, StoryMissionControl 183/183, EmptyState 5/5); new
 component exported through ui/index.ts; department tokens resolve to
 existing palette tokens.
+
+## v4.28.0 -- Seamless Creative Workflow
+
+### Request
+Make the space between studios disappear: every entity presents one
+deterministic "next best action" from real Canon state (no AI, no invented
+priorities), a workflow timeline shows where the entity stands, cross-studio
+actions open with everything preselected, workspaces remember context, and
+progress reads as real milestones -- never percentages.
+
+### Core Release (shipped)
+- **The next-step engine** (`resolveNextStep()` in `bookExperience.ts`),
+  reference implementation on Book Studio. A fixed priority ladder over
+  real state: unwritten chapters -> Write; written but unillustrated
+  chapters *with a real SceneArtwork slot* -> Illustrate; page-composed ->
+  Compile; else -> Read. Every recommendation carries its honest reason
+  ("2 of 8 chapters have no prose yet."). Narration deliberately never
+  becomes the button: no Studio surface records page narration (it's a
+  CLI/production-job flow), and a next step that opens nowhere is a dead
+  end -- it stays a milestone only.
+- **One-click progression with real hand-offs.** The What's Next button
+  performs the step: Write -> `selectEntity(book)` + Story Forge;
+  Illustrate -> the v1.9.2 deep-link with the exact SceneArtwork
+  preselected in Artwork Studio; Compile -> the real compile; Read -> the
+  BookReader at chapter 1.
+- **Milestones, not percentages** (`resolveMilestones()`): Story written
+  (n/total), Chapters illustrated (n/total), Narration approved (pages,
+  page-books only), Published to Canon (real `status`) -- ✓/○ with real
+  counts. The "compiled" milestone is deliberately omitted: artifact state
+  lives on disk, not in Canon, so the UI cannot honestly check it.
+- **Creative journey strip** (`resolveJourneyStage()`): ✍ Story -> 🎨
+  Artwork -> 🎙 Narration -> 📖 Published chips in the Book hero, current
+  stage highlighted in the Produce department accent; the Narration stage
+  only renders for books that actually have pages.
+- **Workspace memory:** Book Studio reopens the last-opened book
+  (`numeria.books.lastOpened`), joining the Stories/nav memory family.
+- **Real-data proof of the ladder:** Books 1-4 -> "Continue writing --
+  Chapter 1" (their pre-Architect Scenes carry production cards but no
+  `draft` prose -- the reason line states exactly that); the Vector book
+  -> "Read the book" (8/8 written, no illustration slots yet). Every
+  recommendation checkable against the Canon.
+
+### Declined, with reasons
+- **A persistent cross-studio "Creative Director" panel.** Shipping the
+  pattern per-entity first (Book Studio as reference) before mounting a
+  global panel that would need a next-step resolver for every one of 22
+  studios at once; the engine is a pure helper deliberately shaped for
+  reuse when other studios adopt it.
+- **Hero Forge / Artwork / Animation next-step cards.** Same pattern,
+  different surfaces -- each needs its own honest ladder over its own
+  state and its own hand-off wiring; follow-on releases, not this one.
+- **"Resume exactly at Chapter 6" cross-session editor position.** Chapter-
+  level cursor state persists nowhere; the Write hand-off resumes the
+  *book* honestly (Stories' own persisted resume state then applies).
+- **"Because your manuscript already introduces the mentor" style
+  reasons.** That's content analysis (AI or fragile heuristics), not Canon
+  state; reasons stay structural facts.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balance 140/140; className
+cross-ref clean; deterministic ladder proven against all 5 real books.

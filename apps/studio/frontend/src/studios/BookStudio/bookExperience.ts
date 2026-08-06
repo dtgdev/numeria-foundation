@@ -351,3 +351,163 @@ export function resolveBookExperience(
     narrationTrack,
   };
 }
+
+// ---------------------------------------------------------------
+// v4.28.0 -- "Seamless Creative Workflow". The deterministic
+// next-step engine and milestone model. Every recommendation and
+// every checkmark is computed from real Canon state -- no AI, no
+// invented priorities, no percentages. The reason line always states
+// the real fact that produced the recommendation.
+// ---------------------------------------------------------------
+
+export type NextStepKind = "write" | "illustrate" | "compile" | "read";
+
+export interface CreativeNextStep {
+  kind: NextStepKind;
+  /** Button label ("Continue writing -- Chapter 3"). */
+  label: string;
+  /** The real Canon fact behind the recommendation
+   * ("2 of 8 chapters have no prose yet."). */
+  reason: string;
+  /** For "illustrate": the SceneArtwork to preselect in Artwork
+   * Studio (the v1.9.2 deep-link hand-off). */
+  sceneArtworkId?: string;
+  /** For "write"/"read": the 1-based chapter to land on. */
+  chapterNumber?: number;
+}
+
+/** One deterministic recommendation per book, by a fixed priority
+ * ladder over real state:
+ *   1. unwritten chapters  -> write (the story comes first)
+ *   2. unillustrated chapters with a real SceneArtwork slot
+ *                          -> illustrate (hand-off preselects it)
+ *   3. page-composed book  -> compile (real artifacts)
+ *   4. everything above    -> read
+ * Narration deliberately produces a milestone but never a next-step
+ * button: no Studio surface exists to record narration for a page
+ * (it's a CLI/production-job flow), and a button that opens nowhere
+ * would be a dead end. */
+export function resolveNextStep(
+  book: CanonEntity,
+  experience: BookExperience,
+): CreativeNextStep {
+  const { chapters } = experience;
+
+  const unwritten = chapters.find((c) => c.wordCount === 0);
+  if (unwritten) {
+    const missing = chapters.filter((c) => c.wordCount === 0).length;
+    return {
+      kind: "write",
+      label: `Continue writing -- Chapter ${unwritten.number}`,
+      reason:
+        missing === 1
+          ? `Chapter ${unwritten.number} ("${unwritten.title}") has no prose yet.`
+          : `${missing} of ${chapters.length} chapters have no prose yet.`,
+      chapterNumber: unwritten.number,
+    };
+  }
+
+  const unillustrated = chapters.find(
+    (c) => c.illustrationUrl === null && c.sceneArtworkId !== null,
+  );
+  if (unillustrated) {
+    const missing = chapters.filter((c) => c.illustrationUrl === null).length;
+    return {
+      kind: "illustrate",
+      label: `Illustrate Chapter ${unillustrated.number}`,
+      reason:
+        `Every chapter is written; ${missing} of ${chapters.length} ` +
+        `still ${missing === 1 ? "awaits" : "await"} a published illustration.`,
+      sceneArtworkId: unillustrated.sceneArtworkId ?? undefined,
+    };
+  }
+
+  const pageIds = book.data.page_ids;
+  if (Array.isArray(pageIds) && pageIds.length > 0) {
+    return {
+      kind: "compile",
+      label: "Compile HTML + PDF",
+      reason:
+        "Chapters and illustrations are ready -- compile the real book artifacts.",
+    };
+  }
+
+  return {
+    kind: "read",
+    label: "Read the book",
+    reason: `All ${chapters.length} chapters are written -- the book is ready to read.`,
+    chapterNumber: 1,
+  };
+}
+
+export interface CreativeMilestone {
+  label: string;
+  done: boolean;
+  /** Real counts behind the checkmark ("6/8"). */
+  detail: string;
+}
+
+/** Milestones, not percentages: each row is a real, checkable state.
+ * Milestones with no honest data source (e.g. "compiled" -- artifact
+ * state lives on disk, not in Canon) are omitted rather than guessed. */
+export function resolveMilestones(
+  book: CanonEntity,
+  experience: BookExperience,
+): CreativeMilestone[] {
+  const milestones: CreativeMilestone[] = [];
+  const total = experience.chapters.length;
+
+  milestones.push({
+    label: "Story written",
+    done: total > 0 && experience.draftedChapterCount === total,
+    detail: `${experience.draftedChapterCount}/${total} chapters`,
+  });
+
+  milestones.push({
+    label: "Chapters illustrated",
+    done: total > 0 && experience.illustratedChapterCount === total,
+    detail: `${experience.illustratedChapterCount}/${total}`,
+  });
+
+  if (experience.narrationTrack) {
+    milestones.push({
+      label: "Narration approved",
+      done:
+        experience.narrationTrack.ready === experience.narrationTrack.total &&
+        experience.narrationTrack.total > 0,
+      detail: `${experience.narrationTrack.ready}/${experience.narrationTrack.total} pages`,
+    });
+  }
+
+  const status =
+    typeof book.data.status === "string"
+      ? book.data.status.trim().toUpperCase()
+      : "";
+  milestones.push({
+    label: "Published to Canon",
+    done: status === "CANON",
+    detail: status === "CANON" ? "CANON" : status || "draft",
+  });
+
+  return milestones;
+}
+
+/** Where this book stands in the creative journey -- derived from
+ * the same milestones, for the workflow strip. */
+export function resolveJourneyStage(
+  experience: BookExperience,
+): "story" | "artwork" | "narration" | "published" {
+  const total = experience.chapters.length;
+  if (total === 0 || experience.draftedChapterCount < total) return "story";
+  if (experience.illustratedChapterCount < total) return "artwork";
+  if (
+    experience.narrationTrack &&
+    experience.narrationTrack.ready < experience.narrationTrack.total
+  ) {
+    return "narration";
+  }
+  return "published";
+}
+
+/** v4.28.0 workspace memory: the last book opened in Book Studio. */
+export const LAST_OPENED_BOOK_KEY = "numeria.books.lastOpened";

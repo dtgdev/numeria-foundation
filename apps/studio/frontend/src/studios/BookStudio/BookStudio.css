@@ -861,3 +861,124 @@
     box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
   }
 }
+
+/* ============================================================ */
+/* v4.28.0 -- "Seamless Creative Workflow": journey strip,       */
+/* What's Next card, milestone checklist.                        */
+/* ============================================================ */
+
+.book-journey-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.book-journey-strip-stage {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--numeria-border);
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  background: var(--numeria-surface);
+}
+
+.book-journey-strip-stage:not(:first-child) {
+  position: relative;
+  margin-left: var(--numeria-space-2);
+}
+
+.book-journey-strip-stage:not(:first-child)::before {
+  content: "→";
+  position: absolute;
+  left: calc(-1 * var(--numeria-space-2) - 4px);
+  color: var(--numeria-text-muted);
+}
+
+.book-journey-strip-active {
+  border-color: var(--numeria-dept-produce);
+  background: color-mix(in srgb, var(--numeria-dept-produce) 10%, var(--numeria-surface));
+  color: var(--numeria-text, #1c2333);
+  font-weight: 600;
+}
+
+.book-next-step {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-5);
+  padding: var(--numeria-space-4) var(--numeria-space-5);
+  border: 1px solid color-mix(in srgb, var(--numeria-dept-create) 45%, var(--numeria-border));
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    var(--numeria-surface) 60%,
+    var(--numeria-story-gold-soft) 140%
+  );
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.book-next-step-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.book-next-step-kicker {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-next-step-copy strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.15rem;
+}
+
+.book-next-step-reason {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.book-next-step-side {
+  display: grid;
+  gap: var(--numeria-space-3);
+  justify-items: end;
+  flex: none;
+}
+
+.book-next-step-milestones {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-next-step-milestones li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.book-next-step-milestones li.done {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.book-next-step-milestones small {
+  color: var(--numeria-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .book-next-step {
+    flex-direction: column;
+  }
+
+  .book-next-step-side {
+    justify-items: start;
+  }
+}

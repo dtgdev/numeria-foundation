@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Badge, Button, Card, EmptyState, StatusMessage } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
@@ -11,7 +11,13 @@ import type { BookCompileResult } from "../../api/bookStudio";
 import BookPagePreview from "./BookPagePreview";
 import BookReader from "./BookReader";
 import { resolveBooks, type BookPageView } from "./bookProfile";
-import { resolveBookExperience } from "./bookExperience";
+import {
+  resolveBookExperience,
+  resolveNextStep,
+  resolveMilestones,
+  resolveJourneyStage,
+  LAST_OPENED_BOOK_KEY,
+} from "./bookExperience";
 
 import "./BookStudio.css";
 
@@ -45,9 +51,29 @@ export default function BookStudio() {
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
 
-  const [selectedBookId, setSelectedBookId] = useState<string>(
-    () => books[0]?.id ?? "",
-  );
+  // v4.28.0 -- workspace memory: reopen the book the author was last
+  // working on (localStorage; falls back to the first book when the
+  // remembered one no longer exists).
+  const [selectedBookId, setSelectedBookId] = useState<string>(() => {
+    try {
+      const remembered = window.localStorage.getItem(LAST_OPENED_BOOK_KEY);
+      if (remembered && books.some((book) => book.id === remembered)) {
+        return remembered;
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    return books[0]?.id ?? "";
+  });
+
+  useEffect(() => {
+    if (!selectedBookId) return;
+    try {
+      window.localStorage.setItem(LAST_OPENED_BOOK_KEY, selectedBookId);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [selectedBookId]);
   const [selectedPageId, setSelectedPageId] = useState<string>("");
   const [compiling, setCompiling] = useState(false);
   const [compileError, setCompileError] = useState<string | null>(null);
@@ -66,6 +92,47 @@ export default function BookStudio() {
         : null,
     [selectedBook, entities],
   );
+
+  const nextStep = useMemo(
+    () =>
+      selectedBook && experience
+        ? resolveNextStep(selectedBook.entity, experience)
+        : null,
+    [selectedBook, experience],
+  );
+
+  const milestones = useMemo(
+    () =>
+      selectedBook && experience
+        ? resolveMilestones(selectedBook.entity, experience)
+        : [],
+    [selectedBook, experience],
+  );
+
+  const journeyStage = useMemo(
+    () => (experience ? resolveJourneyStage(experience) : "story"),
+    [experience],
+  );
+
+  // v4.28.0 -- one-click progression: every recommendation performs
+  // its own hand-off. "write" carries the book into Story Forge
+  // (selectEntity so the Stories surface resumes on it); "illustrate"
+  // reuses the v1.9.2 deep-link with the SceneArtwork preselected;
+  // "compile" runs the real compile; "read" opens the reader.
+  function handleNextStep() {
+    if (!nextStep || !selectedBook) return;
+    if (nextStep.kind === "write") {
+      selectEntity(selectedBook.id);
+      setActiveSection("stories");
+    } else if (nextStep.kind === "illustrate" && nextStep.sceneArtworkId) {
+      selectEntity(nextStep.sceneArtworkId);
+      setActiveSection("artwork");
+    } else if (nextStep.kind === "compile") {
+      void handleCompile();
+    } else if (nextStep.kind === "read") {
+      setReadingFrom(nextStep.chapterNumber ?? 1);
+    }
+  }
 
   const selectedPage: BookPageView | null =
     selectedBook?.pages.find((page) => page.id === selectedPageId) ??
@@ -198,6 +265,35 @@ export default function BookStudio() {
             )}
           </div>
 
+          {/* v4.28.0 -- the creative journey strip: where this book
+              stands, derived from real milestones. */}
+          <div className="book-journey-strip" aria-label="Creative journey">
+            {(
+              [
+                ["story", "✍ Story"],
+                ["artwork", "🎨 Artwork"],
+                ["narration", "🎙 Narration"],
+                ["published", "📖 Published"],
+              ] as const
+            )
+              .filter(
+                ([stage]) =>
+                  stage !== "narration" || experience.narrationTrack !== null,
+              )
+              .map(([stage, label]) => (
+                <span
+                  key={stage}
+                  className={
+                    stage === journeyStage
+                      ? "book-journey-strip-stage book-journey-strip-active"
+                      : "book-journey-strip-stage"
+                  }
+                >
+                  {label}
+                </span>
+              ))}
+          </div>
+
           {selectedBook.summary && (
             <p className="book-hero-summary">{selectedBook.summary}</p>
           )}
@@ -268,6 +364,36 @@ export default function BookStudio() {
           </div>
         </div>
       </section>
+
+      {/* ---- What's Next (v4.28.0 creative flow engine) ---- */}
+      {nextStep && (
+        <section className="book-next-step">
+          <div className="book-next-step-copy">
+            <span className="book-next-step-kicker">What's next?</span>
+            <strong>{nextStep.label}</strong>
+            <span className="book-next-step-reason">{nextStep.reason}</span>
+          </div>
+          <div className="book-next-step-side">
+            <Button onClick={handleNextStep} disabled={compiling}>
+              {nextStep.kind === "compile" && compiling
+                ? "Compiling…"
+                : `${nextStep.label} →`}
+            </Button>
+            <ul className="book-next-step-milestones">
+              {milestones.map((milestone) => (
+                <li
+                  key={milestone.label}
+                  className={milestone.done ? "done" : undefined}
+                >
+                  <span aria-hidden="true">{milestone.done ? "✓" : "○"}</span>
+                  {milestone.label}
+                  <small>{milestone.detail}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* ---- Story Journey ---- */}
       <Card
