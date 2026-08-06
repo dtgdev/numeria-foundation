@@ -3980,3 +3980,78 @@ in-memory snapshot.
   (`.venv/bin/pytest tests/test_story_architect_batch_validation.py`),
   since this sandbox has no PyPI access and the venv is
   host-platform-specific.
+
+## v4.22.0 -- Immersive Book Experience
+
+### Request
+Transform Book Studio (the "Books" nav studio, v0.71.0) from a metadata
+dashboard into an immersive digital storybook: cover-led hero with stats and
+actions, cinematic chapter journey, dedicated Reading Experience, Creative
+Production Center, and Educational Intelligence -- with inspiring empty states
+and an Apple Books / Pixar visual register.
+
+### Core Release (shipped)
+- **Bookshelf + Hero Section.** Horizontal bookshelf picker; cover-led hero
+  (the first chapter illustration with a really-published ArtworkTake becomes
+  the cover, else a typographic cover that says exactly how to earn a real
+  one), title, concept/age/chapters-written badges, summary, and honest
+  statistics: chapters, words, reading time (labeled derivation:
+  `ceil(words/150)`), illustrations, characters, pages. Actions: 📖 Read Book
+  (disabled with an explanatory title until at least one chapter has prose),
+  ✍ Continue Writing (deep-link to Stories), and the existing Compile
+  HTML + PDF for page-composed books.
+- **Story Journey.** A numbered timeline of the book's real Scenes (both book
+  shapes: Book 1's composed pages and the Story Architect's manuscript books,
+  which point back via `Scene.book.id` and carry `draft` prose), each card
+  showing the real `narrative_beat`, word count, illustration status,
+  summary, `emotional_beat`, a published illustration when one exists, "Read
+  from here", and the existing Artwork Studio deep-link.
+- **Reading Experience** (`BookReader.tsx`). Full-screen serif reader over the
+  real `draft` prose -- Story Review Studio's v4.20.0 book typography, chapter
+  rail + prev/next + Escape, IntersectionObserver progress ("Chapter x of y"),
+  published illustrations above their chapters, and an honest, inviting state
+  for unwritten chapters.
+- **Production Center.** Artwork track (published scene illustrations /
+  chapters), Narration track (approved narrations / pages, page-composed books
+  only), and Book Artifacts -- all ratios of real counts. The entire v0.71.0
+  compile flow, artifact viewers, and per-page dependency checklist survive
+  inside a collapsible "Pages & Composition" section.
+- **Learning panel.** `educational_concepts` resolved case-insensitively
+  against real Concept entities (surfacing the governed
+  `kid_friendly_definition`), target age, character showcase (portrait images
+  only when a portrait-slot Artwork has a really-published take -- the
+  v1.27.0 `resolveLibraryPortrait()` discipline), and Related Stories from
+  shared concepts/primary characters with a stated deterministic reason.
+- New pure helper module `bookExperience.ts` (`resolveBookExperience()`),
+  client-side over the already-loaded `scopedEntities`, mirroring
+  `bookProfile.ts`'s no-network pattern. Chapters order by Scene id, which is
+  story order for both hand-authored Book 1 and Architect-allocated scenes.
+
+### Declined, with reasons
+- **AI Story Director scorecard (star ratings + proactive suggestions).**
+  Declined for the fourth time (v4.18.0/v4.20.0/v4.21.0): star ratings are
+  fabricated scores, and proactive AI commentary violates the
+  author-requested-only rule.
+- **Pixar-style emotional arc curve.** Drawing a curve requires per-chapter
+  emotional *intensity* values that no governed field provides; inventing
+  them fabricates data. The real `narrative_beat`/`emotional_beat` text is
+  shown on every chapter card instead.
+- **Reading level, vocabulary complexity, curriculum standards, assessment
+  availability.** No governed data source for any of them; the honest subset
+  (concept definitions, target age) shipped.
+- **Page-turn simulation, ambient audio, bookmarks.** Bookmarks need a
+  persistence model this release doesn't add; page-flip and ambience are
+  ornament that fights the distraction-free goal. Elegant continuous scroll
+  shipped.
+- **Per-chapter animation readiness.** AnimationDirections attach to Reels,
+  not Scenes -- no deterministic per-chapter mapping exists.
+- **In-page Generate Artwork/Narration/Animate buttons.** Generation stays in
+  Artwork Studio behind its governance (readiness gates, identity lock,
+  quality profiles); Book Studio deep-links instead, reusing the v1.9.2
+  `selectEntity` + `setActiveSection` pattern.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balance 119/119; className cross-ref
+between BookStudio.tsx/BookReader.tsx and BookStudio.css (all classes
+defined); real-data proof: NUM-BOOK-000005 resolves to 8 chapters in id
+order, all drafted, 2,443 words, ~17 min reading time.

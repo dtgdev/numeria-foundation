@@ -1,49 +1,656 @@
-/* v0.71.0 -- "Book Studio". Three-column layout: book list, page
-   rail (+ compile action + artifact viewer), page detail (dependency
-   checklist + live preview) -- mirrors Build Explorer's
-   `.build-explorer-split` two-column shape, extended to three since
-   Book Studio always has both a page rail *and* a page detail visible
-   at once, unlike Build Explorer's single detail pane. */
+/* v4.22.0 -- "Immersive Book Experience". Book Studio is no longer a
+   three-column metadata dashboard: it's a single story-first column --
+   bookshelf, cover-led hero, chapter journey, production center,
+   learning panel -- plus a full-screen Reading Experience overlay.
+   The v0.71.0 page-composition classes that the preserved compile /
+   page-dependency UI still uses are kept at the bottom, unchanged. */
 
-.book-studio {
+.book-experience {
   display: grid;
-  grid-template-columns: minmax(200px, 0.7fr) minmax(280px, 1.3fr) minmax(
-      320px,
-      1.6fr
-    );
   gap: var(--numeria-space-5);
-  align-items: start;
 }
 
-.book-studio-picker-list,
-.book-studio-page-list {
-  display: grid;
+/* -------------------------------------------------------- Bookshelf */
+
+.book-shelf {
+  display: flex;
   gap: var(--numeria-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  flex-wrap: wrap;
 }
 
-.book-studio-picker-list button {
+.book-shelf-item {
   display: grid;
-  gap: 3px;
-  width: 100%;
+  gap: 2px;
   padding: var(--numeria-space-2) var(--numeria-space-3);
   border: 1px solid var(--numeria-border);
   border-radius: var(--numeria-radius-md, 10px);
   background: var(--numeria-surface);
   text-align: left;
   cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.book-studio-picker-list button.active {
+.book-shelf-item:hover {
   border-color: var(--numeria-canon-blue);
-  background: var(--numeria-surface-selected);
 }
 
-.book-studio-picker-list small {
+.book-shelf-item.active {
+  border-color: var(--numeria-canon-blue);
+  background: var(--numeria-surface-selected, var(--numeria-canon-blue-soft));
+}
+
+.book-shelf-item small {
   color: var(--numeria-text-muted);
   font-size: var(--numeria-font-size-xs);
+}
+
+/* -------------------------------------------------------- Hero */
+
+.book-hero {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) 1fr;
+  gap: var(--numeria-space-6, 32px);
+  padding: var(--numeria-space-6, 32px);
+  border: 1px solid var(--numeria-border);
+  border-radius: 18px;
+  background: linear-gradient(
+    160deg,
+    var(--numeria-surface) 55%,
+    var(--numeria-canon-blue-soft) 140%
+  );
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.book-hero-cover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+  background: var(--numeria-surface-subtle, #f4f4f5);
+}
+
+.book-hero-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.book-hero-cover-typographic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    155deg,
+    var(--numeria-canon-blue-soft),
+    var(--numeria-discovery-purple-soft)
+  );
+}
+
+.book-hero-cover-text {
+  display: grid;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  text-align: center;
+}
+
+.book-hero-cover-world {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-hero-cover-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  line-height: 1.3;
+  color: var(--numeria-text, #1c2333);
+}
+
+.book-hero-cover-hint {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  line-height: 1.5;
+}
+
+.book-hero-body {
+  display: grid;
+  gap: var(--numeria-space-3);
+  align-content: start;
+}
+
+.book-hero-kicker {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.book-hero-title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.book-hero-badges {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.book-hero-summary {
+  margin: 0;
+  max-width: 62ch;
+  line-height: 1.65;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.book-hero-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.book-hero-stats {
+  display: flex;
+  gap: var(--numeria-space-5);
+  flex-wrap: wrap;
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.book-hero-stat {
+  display: grid;
+  gap: 2px;
+}
+
+.book-hero-stat strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-hero-stat span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* -------------------------------------------------------- Story Journey */
+
+.book-journey {
+  display: grid;
+  gap: var(--numeria-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-journey-chapter {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: var(--numeria-space-3);
+}
+
+.book-journey-marker {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--numeria-space-2);
+  position: relative;
+}
+
+/* The timeline spine connecting chapter markers. */
+.book-journey-chapter:not(:last-child) .book-journey-marker::after {
+  content: "";
+  position: absolute;
+  top: 44px;
+  bottom: calc(-1 * var(--numeria-space-4));
+  width: 2px;
+  background: var(--numeria-border);
+}
+
+.book-journey-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--numeria-canon-blue-soft);
+  color: var(--numeria-canon-blue-dark);
+  font-weight: 700;
+  z-index: 1;
+}
+
+.book-journey-card {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: 14px;
+  background: var(--numeria-surface);
+}
+
+.book-journey-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.book-journey-head h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.1rem;
+}
+
+.book-journey-chips {
+  display: flex;
+  gap: var(--numeria-space-1);
+  flex-wrap: wrap;
+}
+
+.book-journey-illustration {
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--numeria-border);
+}
+
+.book-journey-summary {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.book-journey-emotion {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+}
+
+.book-journey-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+/* -------------------------------------------------------- Production Center */
+
+.book-production-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.book-production-track {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: 12px;
+  background: var(--numeria-surface);
+}
+
+.book-production-track-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--numeria-space-2);
+}
+
+.book-production-track-head span {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.book-production-track small {
+  color: var(--numeria-text-muted);
+  line-height: 1.45;
+}
+
+.book-production-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--numeria-surface-subtle, #eef0f4);
+  overflow: hidden;
+}
+
+.book-production-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--numeria-success);
+  transition: width 300ms ease;
+}
+
+/* Collapsible page-composition section (page-composed books only). */
+.book-composition {
+  margin-top: var(--numeria-space-4);
+  border-top: 1px solid var(--numeria-border);
+  padding-top: var(--numeria-space-3);
+}
+
+.book-composition-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--numeria-text, #1c2333);
+}
+
+.book-composition-body {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.9fr) minmax(320px, 1.6fr);
+  gap: var(--numeria-space-4);
+  margin-top: var(--numeria-space-3);
+}
+
+.book-composition-detail {
+  display: grid;
+  gap: var(--numeria-space-2);
+  align-content: start;
+}
+
+/* -------------------------------------------------------- Learning */
+
+.book-learning-concepts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.book-learning-concept {
+  display: grid;
+  gap: var(--numeria-space-1);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-learning-border, #c7d6ff);
+  border-radius: 12px;
+  background: var(--numeria-learning-bg, #eaf0ff);
+}
+
+.book-learning-concept p {
+  margin: 0;
+  line-height: 1.55;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.book-learning-muted {
+  color: var(--numeria-text-muted) !important;
+}
+
+.book-learning-heading {
+  margin: var(--numeria-space-4) 0 var(--numeria-space-2);
+}
+
+.book-character-row {
+  display: flex;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.book-character-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--numeria-space-1);
+  width: 118px;
+  text-align: center;
+}
+
+.book-character-card img,
+.book-character-placeholder {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--numeria-border);
+}
+
+.book-character-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--numeria-canon-blue-dark);
+  background: var(--numeria-canon-blue-soft);
+}
+
+.book-character-card strong {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.book-character-card span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.book-related-row {
+  display: flex;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.book-related-card {
+  display: grid;
+  gap: 3px;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: 10px;
+  background: var(--numeria-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+
+.book-related-card:hover {
+  border-color: var(--numeria-canon-blue);
+}
+
+.book-related-card span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+/* -------------------------------------------------------- Reading Experience */
+
+.book-reader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: #faf7f1; /* warm paper */
+}
+
+.book-reader-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-2) var(--numeria-space-4);
+  border-bottom: 1px solid rgba(28, 35, 51, 0.12);
+  background: rgba(250, 247, 241, 0.92);
+  backdrop-filter: blur(6px);
+}
+
+.book-reader-topbar-text {
+  display: grid;
+  gap: 1px;
+}
+
+.book-reader-topbar-text span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.book-reader-topbar-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+}
+
+.book-reader-topbar-actions button {
+  padding: 6px 12px;
+  border: 1px solid rgba(28, 35, 51, 0.2);
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+}
+
+.book-reader-topbar-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.book-reader-close {
+  font-weight: 600;
+}
+
+.book-reader-body {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 0;
+}
+
+.book-reader-rail {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: var(--numeria-space-3);
+  border-right: 1px solid rgba(28, 35, 51, 0.08);
+  overflow-y: auto;
+}
+
+.book-reader-rail button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  text-align: left;
+  cursor: pointer;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.book-reader-rail button:hover {
+  background: rgba(28, 35, 51, 0.06);
+}
+
+.book-reader-rail button.active {
+  background: rgba(28, 35, 51, 0.09);
+  font-weight: 600;
+  color: var(--numeria-text, #1c2333);
+}
+
+.book-reader-rail-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--numeria-text-muted);
+}
+
+.book-reader-rail-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-reader-scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.book-reader-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--numeria-space-7, 48px) var(--numeria-space-5) 96px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  line-height: 1.9;
+  color: #241f19;
+}
+
+.book-reader-book-title {
+  margin: 0 0 var(--numeria-space-6, 32px);
+  font-size: 2.1rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.book-reader-chapter {
+  padding: var(--numeria-space-6, 32px) 0;
+  border-top: 1px solid rgba(36, 31, 25, 0.12);
+}
+
+.book-reader-chapter-header {
+  margin-bottom: var(--numeria-space-4);
+  text-align: center;
+}
+
+.book-reader-chapter-kicker {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(36, 31, 25, 0.5);
+}
+
+.book-reader-chapter-header h2 {
+  margin: var(--numeria-space-1) 0 0;
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+.book-reader-illustration {
+  width: 100%;
+  border-radius: 12px;
+  margin-bottom: var(--numeria-space-4);
+  box-shadow: 0 10px 28px rgba(36, 31, 25, 0.14);
+}
+
+.book-reader-chapter p {
+  margin: 0 0 1.2em;
+}
+
+.book-reader-unwritten {
+  font-style: italic;
+  color: rgba(36, 31, 25, 0.55);
+}
+
+.book-reader-end {
+  padding: var(--numeria-space-6, 32px) 0;
+  text-align: center;
+  font-style: italic;
+  color: rgba(36, 31, 25, 0.55);
+}
+
+/* ============================================================ */
+/* Preserved v0.71.0 page-composition styles (still used by the */
+/* Pages & Composition section, compile results, and previews). */
+/* ============================================================ */
+
+.book-studio-page-list {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .book-studio-page-list button {
@@ -62,10 +669,6 @@
 .book-studio-page-list button.active {
   border-color: var(--numeria-canon-blue);
   background: var(--numeria-surface-selected);
-}
-
-.book-studio-readiness {
-  margin-bottom: var(--numeria-space-2);
 }
 
 .book-studio-dependency-list {
@@ -216,9 +819,27 @@
   background: white;
 }
 
+/* -------------------------------------------------------- Responsive */
+
 @media (max-width: 1080px) {
-  .book-studio {
+  .book-hero {
     grid-template-columns: 1fr;
+  }
+
+  .book-hero-cover {
+    max-width: 260px;
+  }
+
+  .book-composition-body {
+    grid-template-columns: 1fr;
+  }
+
+  .book-reader-body {
+    grid-template-columns: 1fr;
+  }
+
+  .book-reader-rail {
+    display: none;
   }
 
   .book-studio-artifact-viewers {
