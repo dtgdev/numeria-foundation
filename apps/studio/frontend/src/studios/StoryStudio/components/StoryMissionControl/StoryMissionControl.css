@@ -1039,3 +1039,141 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* ============================================================ */
+/* v4.25.0 -- "Living Universe Atmosphere". Observatory sky,     */
+/* breathing hero, book-styled Continue Journey, celebration     */
+/* banner. Elegant, not game-like; every animation gated behind  */
+/* prefers-reduced-motion.                                       */
+/* ============================================================ */
+
+/* ---------------------------------------------- Observatory sky */
+
+.story-mission-control-observatory {
+  padding: var(--numeria-space-5) var(--numeria-space-4);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      ellipse at 50% -20%,
+      rgba(79, 124, 255, 0.10) 0%,
+      rgba(123, 97, 255, 0.05) 45%,
+      transparent 75%
+    );
+}
+
+.story-mission-control-constellations {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.story-mission-control-constellations polyline {
+  fill: none;
+  stroke: rgba(79, 124, 255, 0.16);
+  stroke-width: 0.4;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---------------------------------------------- Celebration */
+
+.story-mission-control-celebration {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-story-gold);
+  border-radius: 12px;
+  background: var(--numeria-story-gold-soft);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.story-mission-control-celebration span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-mission-control-celebration button {
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  cursor: pointer;
+  color: var(--numeria-text-muted);
+  font: inherit;
+}
+
+/* ---------------------------------------------- Book-styled Continue */
+
+.story-mission-control-continue-book {
+  align-items: center;
+}
+
+.story-mission-control-continue-spine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 56px;
+  flex: none;
+  border-radius: 4px 10px 10px 4px;
+  border-left: 4px solid var(--numeria-canon-blue);
+  background: linear-gradient(
+    120deg,
+    var(--numeria-canon-blue-soft),
+    var(--numeria-surface)
+  );
+  box-shadow: 2px 3px 8px rgba(15, 23, 42, 0.14);
+  font-size: 1.2rem;
+}
+
+/* ---------------------------------------------- Breathing hero */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The featured portrait already floats (v4.23.0); add a slow
+     breathing brightness so the hero feels present, not printed. */
+  .story-mission-control-cinematic-portrait img {
+    animation: story-mission-control-breathe 8s ease-in-out infinite;
+  }
+
+  .story-mission-control-cinematic {
+    transition: box-shadow 600ms ease;
+  }
+
+  .story-mission-control-cinematic:hover {
+    box-shadow:
+      0 4px 22px
+        color-mix(in srgb, var(--hero-accent, #4f7cff) 22%, transparent);
+  }
+
+  /* Celebration slides in once. */
+  .story-mission-control-celebration {
+    animation: story-mission-control-arrive 500ms ease both;
+  }
+
+  /* The book cover leans slightly toward an opening on hover. */
+  .story-mission-control-continue:hover .story-mission-control-continue-spine {
+    transform: rotate(-4deg) translateY(-1px);
+  }
+
+  .story-mission-control-continue-spine {
+    transition: transform 300ms ease;
+  }
+
+  /* Constellation lines fade in gently after load. */
+  .story-mission-control-constellations {
+    animation: story-mission-control-fade-in 1200ms ease both;
+  }
+}
+
+@keyframes story-mission-control-breathe {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.07); }
+}
+
+@keyframes story-mission-control-arrive {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

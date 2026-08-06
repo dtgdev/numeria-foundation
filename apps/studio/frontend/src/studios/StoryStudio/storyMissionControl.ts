@@ -214,6 +214,13 @@ const INSPIRATIONAL_SUBLINES: readonly string[] = [
   "Where shall we begin?",
   "A hero is ready. So is a blank page.",
   "What will Numeria discover next?",
+  // v4.25.0 -- more curated variations (still hand-written, still
+  // rotated deterministically by date -- never AI-generated).
+  "Somewhere in Numeria, a story is about to begin.",
+  "The observatory is open.",
+  "Every galaxy grows one chapter at a time.",
+  "Which hero will you follow today?",
+  "The universe remembers every story you finish.",
 ];
 
 function timeOfDayGreeting(now: Date): string {
@@ -845,3 +852,146 @@ export const VISUAL_INSPIRATION_PROMPTS: readonly VisualInspirationPrompt[] = [
     lesson: "Understand Limits",
   },
 ];
+
+// ---------------------------------------------------------------
+// v4.25.0 -- "Living Universe Atmosphere". Dynamic greetings and
+// celebrations, built entirely from real Canon facts: every line
+// below is checkable against the Canon, rotated deterministically by
+// calendar date -- never AI-generated, never a fabricated event.
+// ---------------------------------------------------------------
+
+/** Characters who appear in no Scene's `participants` yet -- the
+ * real number behind "N heroes are waiting for their first
+ * adventure." */
+export function resolveHeroesAwaitingFirstAdventure(
+  entities: CanonEntity[],
+): number {
+  const inScenes = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== "Scene") continue;
+    for (const id of readStringList(entity, "participants")) {
+      inScenes.add(id);
+    }
+  }
+  return entities.filter(
+    (e) => e.type === "Character" && !inScenes.has(e.id),
+  ).length;
+}
+
+export interface IllustrationArrival {
+  /** The character the newest published illustration belongs to
+   * (via Artwork.character), null for scene illustrations. */
+  characterName: string | null;
+  daysAgo: number;
+}
+
+/** Who the newest really-published illustration "arrived from" --
+ * real `ArtworkTake.generation.requested_at` + the take's parent
+ * Artwork's real `character` pointer. */
+export function resolveIllustrationArrival(
+  entities: CanonEntity[],
+  now: Date = new Date(),
+): IllustrationArrival | null {
+  const latest = resolveLatestIllustration(entities);
+  if (!latest) return null;
+
+  const take = entities.find((e) => e.id === latest.takeId);
+  if (!take) return null;
+
+  const generation = take.data.generation;
+  const requested =
+    generation && typeof generation === "object"
+      ? (generation as { requested_at?: unknown }).requested_at
+      : null;
+  const time = typeof requested === "string" ? Date.parse(requested) : NaN;
+  if (!Number.isFinite(time)) return null;
+
+  const artworkId = livingPointerId(take.data.artwork);
+  const artwork = artworkId
+    ? entities.find((e) => e.id === artworkId) ?? null
+    : null;
+  const characterId = artwork ? livingPointerId(artwork.data.character) : null;
+  const character = characterId
+    ? entities.find((e) => e.id === characterId) ?? null
+    : null;
+
+  return {
+    characterName: character?.name ?? null,
+    daysAgo: Math.max(0, Math.floor((now.getTime() - time) / 86400000)),
+  };
+}
+
+/** v4.25.0 -- richer, still-honest welcome rotation. Builds a pool
+ * of real-fact lines and picks two by calendar date, so the greeting
+ * changes day to day while every line stays checkable:
+ *  - "{n} heroes of Numeria await."
+ *  - "{hero} is still waiting in "{title}"." (real resumable book)
+ *  - "{n} heroes are waiting for their first adventure."
+ *  - "A new illustration arrived from {hero} today/this week."
+ */
+export function resolveLivingWelcomeLines(
+  entities: CanonEntity[],
+  resumeBook: CanonEntity | null,
+  entitiesById: Map<string, CanonEntity>,
+  now: Date = new Date(),
+): string[] {
+  const pool: string[] = [];
+
+  const heroCount = entities.filter((e) => e.type === "Character").length;
+  if (heroCount > 0) pool.push(`${heroCount} heroes of Numeria await.`);
+
+  if (resumeBook) {
+    const heroName =
+      getBookCharacters(resumeBook, entitiesById)[0]?.name ?? null;
+    const title = readText(resumeBook, "title", "").trim() || resumeBook.name;
+    pool.push(
+      heroName
+        ? `${heroName} is still waiting in “${title}”.`
+        : `“${title}” is waiting for its next chapter.`,
+    );
+  }
+
+  const awaiting = resolveHeroesAwaitingFirstAdventure(entities);
+  if (awaiting > 0) {
+    pool.push(
+      awaiting === 1
+        ? "One hero is waiting for a first adventure."
+        : `${awaiting} heroes are waiting for their first adventure.`,
+    );
+  }
+
+  const arrival = resolveIllustrationArrival(entities, now);
+  if (arrival && arrival.daysAgo <= 7) {
+    const when = arrival.daysAgo === 0 ? "today" : "this week";
+    pool.push(
+      arrival.characterName
+        ? `A new illustration arrived from ${arrival.characterName} ${when}.`
+        : `A new illustration arrived ${when}.`,
+    );
+  }
+
+  if (pool.length <= 2) return pool;
+
+  // Deterministic pick of two, rotating by real calendar date. The
+  // resumable-adventure line (index 1 when present) always survives
+  // the rotation when it exists -- it's the one line with a direct
+  // action attached.
+  const dayIndex = Math.floor(now.getTime() / 86400000);
+  const resumeLine = resumeBook ? pool[1] : null;
+  const rest = pool.filter((line) => line !== resumeLine);
+  const first = rest[dayIndex % rest.length];
+  const second = rest[(dayIndex + 1) % rest.length];
+
+  return resumeLine
+    ? [first, resumeLine]
+    : first === second
+      ? [first]
+      : [first, second];
+}
+
+/** localStorage key for the celebration banner -- the id of the
+ * newest published ArtworkTake the author has already been shown.
+ * Client-side memory only; never claims an event the Canon can't
+ * back. */
+export const LAST_SEEN_ILLUSTRATION_KEY =
+  "numeria.stories.lastSeenIllustrationTakeId";

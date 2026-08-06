@@ -26,7 +26,8 @@ import {
   resolveHeroAtmosphereFamily,
   resolveHeroTagline,
   resolveWelcomeGreeting,
-  resolveWelcomeStoryLines,
+  resolveLivingWelcomeLines,
+  LAST_SEEN_ILLUSTRATION_KEY,
   resolveHeroSignatureLine,
   resolveContinueJourney,
   resolveUniverseToday,
@@ -275,7 +276,7 @@ export default function StoryMissionControl({
   // contract behind each helper.
   // -------------------------------------------------------------
   const storyLines = useMemo(
-    () => resolveWelcomeStoryLines(entities, resumeBook, entitiesById),
+    () => resolveLivingWelcomeLines(entities, resumeBook, entitiesById),
     [entities, resumeBook, entitiesById],
   );
   const continueJourney = useMemo(
@@ -288,6 +289,37 @@ export default function StoryMissionControl({
     () => resolveLatestIllustration(entities),
     [entities],
   );
+
+  // v4.25.0 -- "Universe celebrations", the honest version: a
+  // client-side "since your last visit" banner. localStorage
+  // remembers the newest published take the author has already seen;
+  // when a *different* newest take appears, celebrate it once. First
+  // ever visit stores silently (nothing is "new" yet), and the Canon
+  // itself is never asked to back an event it can't timestamp.
+  const [celebration, setCelebration] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!latestIllustration) return;
+    let lastSeen: string | null = null;
+    try {
+      lastSeen = window.localStorage.getItem(LAST_SEEN_ILLUSTRATION_KEY);
+    } catch {
+      return;
+    }
+    if (lastSeen && lastSeen !== latestIllustration.takeId) {
+      setCelebration(
+        `New since your last visit: “${latestIllustration.name}”`,
+      );
+    }
+    try {
+      window.localStorage.setItem(
+        LAST_SEEN_ILLUSTRATION_KEY,
+        latestIllustration.takeId,
+      );
+    } catch {
+      // Storage unavailable -- skip the celebration silently.
+    }
+  }, [latestIllustration]);
   const featuredSignatureLine = featuredHeroEntity
     ? resolveHeroSignatureLine(featuredHeroEntity)
     : "";
@@ -412,11 +444,19 @@ export default function StoryMissionControl({
       className={`story-mission-control story-mission-control-atmosphere-${atmosphereFamily}`}
     >
       <div className="story-mission-control-main">
-      <div className="story-mission-control-header">
+      <div className="story-mission-control-header story-mission-control-observatory">
         <div className="story-mission-control-stars" aria-hidden="true">
           {Array.from({ length: 9 }, (_, i) => (
             <span key={i} className={`story-mission-control-star story-mission-control-star-${i}`} />
           ))}
+          <svg
+            className="story-mission-control-constellations"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
+            <polyline points="46,14 66,26 82,18 90,54" />
+            <polyline points="40,82 55,64 74,72" />
+          </svg>
         </div>
         <p className="story-mission-control-eyebrow">{welcome.eyebrow}</p>
         <h2>{welcome.headline}</h2>
@@ -429,6 +469,20 @@ export default function StoryMissionControl({
           </div>
         )}
       </div>
+
+      {celebration && (
+        <div className="story-mission-control-celebration" role="status">
+          <span aria-hidden="true">✨</span>
+          <span>{celebration}</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setCelebration(null)}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {featuredHeroEntity && (
         <section
@@ -702,11 +756,16 @@ export default function StoryMissionControl({
               variant="secondary"
               onClick={() => onIntent({ type: "continue-writing", bookId: continueCard.book.id })}
             >
-              Continue Journey →
+              {continueJourney && continueJourney.chaptersWritten > 0
+                ? `Open Chapter ${continueJourney.chaptersWritten} →`
+                : "Continue Journey →"}
             </Button>
           }
         >
-          <div className="story-mission-control-continue-body">
+          <div className="story-mission-control-continue-body story-mission-control-continue-book">
+            <span className="story-mission-control-continue-spine" aria-hidden="true">
+              📖
+            </span>
             <span className="story-mission-control-continue-portrait">
               {continueHero ? (
                 resolveHeroPortrait(continueHero.id).imageUrl ? (

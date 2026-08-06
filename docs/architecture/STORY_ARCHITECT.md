@@ -4217,3 +4217,60 @@ an inspiration wall, a living feed, and reading-path filters.
 cross-ref clean; real-data proof: 5 books -> 6 shared-hero connections
 (Books 1-4 pairwise via Detective Derivative), Vector book correctly
 unconnected; star layout deterministic by id.
+
+## v4.25.0 -- Living Universe Atmosphere
+
+### Request
+No new functionality -- atmosphere: a living observatory sky, breathing
+hero cards, Continue Journey that feels like opening a book, a greeting
+that changes, universe celebrations, premium polish. "The release where
+Numeria stops feeling like software and starts feeling like a place."
+
+### Core Release (shipped)
+- **Observatory sky.** The Stories header became a quiet observatory: a
+  soft blue-violet nebula radial, the v4.23.0 twinkling stars, and two
+  faint constellation polylines that fade in on load. Elegant, not
+  game-like; whitespace and readability preserved.
+- **Breathing Featured Hero.** The portrait now breathes -- an 8-second
+  brightness cycle layered on the existing float -- and the banner gains a
+  soft accent glow on hover. Tiny motion, enough to suggest life.
+- **Continue Journey as a book.** The card gained a book-spine cover block
+  (📖, canon-blue spine, page-edge shadow) that leans toward opening on
+  hover, and the button now reads "Open Chapter 8 →" (the real last-written
+  chapter) instead of a generic Continue.
+- **Dynamic greeting** (`resolveLivingWelcomeLines()`). A pool of
+  real-fact lines rotated deterministically by calendar date: hero count,
+  the real resumable adventure (always kept when present -- it has an
+  action), "N heroes are waiting for their first adventure" (real
+  scene-participation scan: 10 today), and "A new illustration arrived
+  from {hero} today/this week" (real ArtworkTake timestamp + Artwork ->
+  character pointer: Gradient, 3 days ago, at ship time -- the PRD's own
+  example line, honestly true). Curated subline rotation doubled to 10
+  hand-written variations.
+- **Universe celebrations, the honest version.** localStorage remembers
+  the newest published take the author has seen
+  (`LAST_SEEN_ILLUSTRATION_KEY`); when a different newest take appears on
+  a later visit, a gold, dismissible "✨ New since your last visit" banner
+  slides in once. First-ever visit stores silently. Client-side memory
+  only -- the Canon is never asked to back an event it can't timestamp.
+
+### Declined, with reasons
+- **"Today in Numeria" event feed** (books published today, heroes joined,
+  narration completed). Only ArtworkTake carries a creation timestamp;
+  every other event type would be fabricated. The since-last-visit
+  celebration and the illustration-arrival greeting line are the honest
+  subset. (Recurring recommendation: a governed `created_at` on Canon
+  entities would unlock the full pulse.)
+- **Book-opening cinematic on Continue click.** A book-opening transition
+  already exists on the Character -> Story path (v3.9.0); a second bespoke
+  cinematic here is duplicate machinery. The card's book styling +
+  hover lean ship instead.
+- **Cloak/symbol animation inside portraits.** Portraits are flat images;
+  animating cloth or per-hero symbols would require layered/rigged art no
+  pipeline produces. Breathing brightness is what a flat image honestly
+  supports.
+
+### Verification
+`npx tsc -b --force` x2 clean; CSS brace balance 180/180; className
+cross-ref clean; real-data proof: 10 heroes awaiting first adventure;
+newest published illustration resolves to Gradient, 3 days ago.
