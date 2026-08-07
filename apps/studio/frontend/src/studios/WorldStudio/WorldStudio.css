@@ -515,3 +515,193 @@
     min-height: auto;
   }
 }
+
+/* ============================================================== */
+/* v4.34.0 -- "The Living Mathematical World": the Mathematical    */
+/* Atlas. Location discovery cards + the selected place's full     */
+/* governed profile (greeting, landmark, history, atmosphere,      */
+/* residents, adventures, connections).                            */
+/* ============================================================== */
+
+.world-atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--numeria-space-4);
+}
+
+.world-atlas-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--numeria-border);
+  border-radius: 14px;
+  background: var(--numeria-surface);
+  cursor: pointer;
+  transition:
+    transform var(--numeria-transition-fast, 150ms ease),
+    box-shadow var(--numeria-transition-fast, 150ms ease),
+    border-color var(--numeria-transition-fast, 150ms ease);
+}
+
+.world-atlas-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgb(15 23 42 / 0.08);
+}
+
+.world-atlas-card.selected {
+  border-color: var(--numeria-brand, #4f7cff);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--numeria-brand, #4f7cff) 30%, transparent);
+}
+
+.world-atlas-card-image {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+}
+
+.world-atlas-card-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 120px;
+  padding: var(--numeria-space-3);
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: var(--numeria-text-muted);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--numeria-brand, #4f7cff) 8%, var(--numeria-surface)),
+    var(--numeria-surface)
+  );
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.world-atlas-card-body {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3) var(--numeria-space-4)
+    var(--numeria-space-4);
+}
+
+.world-atlas-card-body h4 {
+  margin: 0;
+}
+
+.world-atlas-card-subtitle {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.world-atlas-card-hook {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  line-height: 1.5;
+}
+
+.world-atlas-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-1);
+}
+
+.world-atlas-card-tags span {
+  padding: 2px 8px;
+  font-size: var(--numeria-font-size-xs);
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  color: var(--numeria-text-muted);
+}
+
+.world-atlas-card-body small {
+  color: var(--numeria-text-muted);
+}
+
+.world-place-detail {
+  display: grid;
+  gap: var(--numeria-space-4);
+  margin-top: var(--numeria-space-4);
+  padding: var(--numeria-space-5);
+  border: 1px solid var(--numeria-border);
+  border-radius: 16px;
+  background: var(--numeria-surface);
+}
+
+.world-place-greeting {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.world-place-greeting cite {
+  display: block;
+  margin-top: var(--numeria-space-1);
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  font-style: normal;
+  color: var(--numeria-text-muted);
+}
+
+.world-place-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--numeria-space-4);
+}
+
+.world-place-detail-block h5,
+.world-place-atmosphere h5,
+.world-place-links h5 {
+  margin: 0 0 var(--numeria-space-1);
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.world-place-detail-block p,
+.world-place-atmosphere p {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  line-height: 1.55;
+}
+
+.world-place-atmosphere {
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.world-place-sounds {
+  color: var(--numeria-text-muted);
+}
+
+.world-place-links {
+  display: grid;
+  gap: var(--numeria-space-3);
+}
+
+.world-place-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.world-place-chip-row button {
+  padding: 4px 12px;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast, 150ms ease);
+}
+
+.world-place-chip-row button:hover {
+  border-color: var(--numeria-brand, #4f7cff);
+}

@@ -8,7 +8,10 @@ primary_resident:
 - NUM-CHR-000006
 first_appearance:
   book: 3
-description: The Horizon Overlook is a high ridge at the edge of Numeria, where a long road stretches toward a distant landmark that never seems to get any closer -- and yet every traveler who walks it ends up understanding exactly where it leads. Lady Limit keeps watch here, welcoming anyone patient enough to look carefully at what a path is approaching.
+description: The Horizon Overlook is a high ridge at the edge of Numeria, where a long road
+  stretches toward a distant landmark that never seems to get any closer -- and yet every
+  traveler who walks it ends up understanding exactly where it leads. Lady Limit keeps watch
+  here, welcoming anyone patient enough to look carefully at what a path is approaching.
 purpose:
 - Demonstrate how a value can be approached without being reached
 - Teach direction and instantaneous change at a single point
@@ -27,3 +30,32 @@ tags:
 - location
 - canon
 version: 1.0.0
+subtitle: Where paths reveal where they are heading
+story_hook: The road from the Overlook stretches toward a landmark that never gets any closer
+  -- yet every traveler who walks it comes home knowing exactly where it leads.
+educational_meaning: 'The home of limits: a value can be approached forever without being
+  reached, and careful watchers can still say exactly where a path is heading.'
+primary_concepts:
+- Limits
+- Approaching
+landmark:
+  name: The Endless Road
+  meaning: A long straight road toward a distant beacon that never appears to come nearer.
+    It teaches that where a path is going can be known perfectly, even if the end is never
+    touched.
+atmosphere:
+  mood:
+  - Wonder
+  - Curiosity
+  lighting: Long golden light at the edge of the sky
+  sounds:
+  - High ridge wind
+  - Distant bells
+  - Gravel underfoot on the long road
+history:
+  founding: Set on the high ridge at the edge of Numeria, where the land runs out and the
+    horizon begins, so travelers could learn to read where paths lead.
+  legend: They say Lady Limit has watched the Endless Road longer than anyone -- and has never
+    once needed to reach its end to know its destination.
+presence:
+  greeting: Look closely, and you will always know where the path is heading.

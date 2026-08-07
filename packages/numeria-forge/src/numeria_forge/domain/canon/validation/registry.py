@@ -258,6 +258,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.discovery import (
         StoryDiscoveryValidator,
     )
+    from numeria_forge.domain.canon.validation.world import (
+        LivingPlaceValidator,
+    )
     from numeria_forge.domain.canon.validation.presence import (
         CharacterPresenceValidator,
     )
@@ -722,6 +725,23 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Character Presence",
             category="creative",
             factory=CharacterPresenceValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v4.34.0 -- "The Living Mathematical World". Published Locations
+    # must carry the governed Living Place identity (story hook,
+    # educational meaning, landmark, atmosphere, history, presence
+    # greeting, resident hero, primary concepts) that the world
+    # surfaces resolve from. World knowledge belongs in Canon, not
+    # prompts. Opt-in; ships green (all 5 Locations authored this
+    # release).
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.living-place",
+            name="Living Place",
+            category="creative",
+            factory=LivingPlaceValidator,
             default_enabled=False,
         )
     )

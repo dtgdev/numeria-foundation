@@ -8,7 +8,10 @@ primary_resident:
 - NUM-CHR-000003
 first_appearance:
   book: 2
-description: The Bridgeworks of Numeria is a sprawling network of bridges, roads, and rivers on the far side of the realm, kept running by Function. No two paths behave the same way -- one bridge only carries travelers uphill, another only ever crosses at dawn -- but each path is perfectly consistent with its own rule, every single time it is used.
+description: The Bridgeworks of Numeria is a sprawling network of bridges, roads, and rivers
+  on the far side of the realm, kept running by Function. No two paths behave the same way
+  -- one bridge only carries travelers uphill, another only ever crosses at dawn -- but each
+  path is perfectly consistent with its own rule, every single time it is used.
 purpose:
 - Connect distant places by dependable rules
 - Demonstrate that each input leads to exactly one output
@@ -27,3 +30,32 @@ tags:
 - location
 - canon
 version: 1.0.0
+subtitle: Where every path follows its rule
+story_hook: One bridge only carries travelers uphill. Another only crosses at dawn. No two
+  paths behave the same -- but every path keeps its own rule, every single time.
+educational_meaning: 'The home of functions: every crossing takes exactly one input to exactly
+  one output, dependably, every time.'
+primary_concepts:
+- Functions
+- Relationships
+landmark:
+  name: The Infinite Bridge
+  meaning: A bridge whose far end no traveler has ever reported reaching -- yet every plank
+    of it obeys the same rule as the first. Walking it teaches that a dependable rule can
+    carry you farther than sight.
+atmosphere:
+  mood:
+  - Discovery
+  - Friendship
+  lighting: Dawn light over rivers and iron arches
+  sounds:
+  - Water under the spans
+  - Footsteps on planks
+  - Creaking rope and iron
+history:
+  founding: Raised on the far side of the realm to connect distant places by dependable rules,
+    and kept running by Function ever since.
+  legend: Travelers say no bridge in the Bridgeworks has ever broken its own rule -- not once,
+    in all of Numeria's history.
+presence:
+  greeting: Every crossing teaches a connection.

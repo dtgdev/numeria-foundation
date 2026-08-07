@@ -47,6 +47,10 @@ import {
   type LearningJourneyStep,
   type UniverseGalaxyKey,
 } from "../../storyGalaxyProfile";
+import {
+  resolveBookGeography,
+  resolveLocationProfile,
+} from "../../../WorldStudio/locationAtlas";
 import { resolveUniverseToday } from "../../storyMissionControl";
 import { resolveBookWorkflow } from "../../../../workflow";
 import { useStudio } from "../../../../hooks";
@@ -355,6 +359,12 @@ function FeaturedAdventure({
   const heroes = getBookCharacters(featured, entitiesById);
   const cover = resolveBookIllustration(featured, allEntities);
   const beats = resolveBeatFlow(featured, allEntities);
+  // v4.34.0 -- the adventure knows where it happens (governed
+  // Scene.location settings resolved through the Living World).
+  const geography = resolveBookGeography(featured, allEntities);
+  const settingProfile = geography.begins
+    ? resolveLocationProfile(geography.begins)
+    : null;
   const galaxy = resolveBookGalaxy(featured, entitiesById);
   const accent = galaxy ? GALAXY_ACCENTS[galaxy] : "#4f7cff";
 
@@ -375,6 +385,14 @@ function FeaturedAdventure({
         <h3>{featured.name}</h3>
         {identity.hook && (
           <p className="galaxy-featured-hook">{identity.hook}</p>
+        )}
+        {geography.begins && (
+          <p className="galaxy-featured-setting">
+            Set in {geography.begins.name}
+            {settingProfile?.landmarkName
+              ? ` -- home of ${settingProfile.landmarkName}`
+              : ""}
+          </p>
         )}
         {beats.length > 1 && (
           <p className="galaxy-featured-beats">{beats.join(" → ")}</p>

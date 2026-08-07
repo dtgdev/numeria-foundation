@@ -8,9 +8,9 @@ primary_resident:
 - NUM-CHR-000001
 first_appearance:
   book: 1
-description: 'The Observatory of Change is the home of Derivative. Built on the highest
-  hill in Numeria, it overlooks every region of the world. From its towers, even the
-  smallest changes can be observed before anyone else notices them.
+description: 'The Observatory of Change is the home of Derivative. Built on the highest hill
+  in Numeria, it overlooks every region of the world. From its towers, even the smallest changes
+  can be observed before anyone else notices them.
 
   '
 purpose:
@@ -32,3 +32,32 @@ tags:
 - location
 - canon
 version: 1.0.0
+subtitle: Where every change is seen first
+story_hook: From the highest hill in Numeria, the Silver Telescope watches everything that
+  moves, grows, or changes -- and the smallest change always tells the biggest story.
+educational_meaning: 'The home of change itself: rates of change and derivatives are studied
+  here, where watching closely is the first step of every investigation.'
+primary_concepts:
+- Change
+- Rate of Change
+- Derivatives
+landmark:
+  name: The Silver Telescope
+  meaning: An instrument that never looks at what things are -- only at how they are changing.
+    Every investigation of change begins with a look through its lens.
+atmosphere:
+  mood:
+  - Curiosity
+  - Wonder
+  lighting: Starlight and lamplight over brass instruments
+  sounds:
+  - Ticking instruments
+  - Turning brass dials
+  - Night wind on the hilltop
+history:
+  founding: Built on the highest hill in Numeria so that even the smallest changes could be
+    observed before anyone else noticed them.
+  legend: It is said the Observatory's telescope has never once recorded what something is
+    -- only what it is becoming.
+presence:
+  greeting: Every mystery begins with careful observation.

@@ -12,6 +12,12 @@ import {
 
 import WorldMap from "./WorldMap";
 
+import {
+  resolveLocationChronicle,
+  resolveLocationIllustration,
+  resolveLocationProfile,
+} from "./locationAtlas";
+
 import "./WorldStudio.css";
 
 interface WorldStudioProps {
@@ -24,9 +30,19 @@ export default function WorldStudio({
   const {
     worlds,
     regions,
+    entities,
     selectedId,
     selectEntity,
+    setActiveSection,
   } = useStudio();
+
+  // v4.34.0 -- "The Living Mathematical World": Locations as
+  // first-class destinations. Everything shown is governed Canon
+  // (identity blocks) or derived from the real graph (scenes set
+  // there, books traveling through, residents, connections).
+  const livingPlaces = entities
+    .filter((entity) => entity.type === "Location")
+    .sort((a, b) => a.id.localeCompare(b.id));
 
   const world = worlds[0] ?? null;
 
@@ -306,6 +322,227 @@ export default function WorldStudio({
           )}
         </div>
       </section>
+
+      {livingPlaces.length > 0 && (
+        <section className="world-studio-section">
+          <div className="world-studio-section-heading">
+            <div>
+              <p className="world-studio-eyebrow">
+                THE MATHEMATICAL ATLAS
+              </p>
+
+              <h3>Living Locations</h3>
+
+              <p>
+                Every place in Numeria exists to teach something.
+                Choose a destination to read its story, its landmark,
+                its history, and who lives there.
+              </p>
+            </div>
+          </div>
+
+          <div className="world-atlas-grid">
+            {livingPlaces.map((place) => {
+              const profile = resolveLocationProfile(place);
+              const chronicle = resolveLocationChronicle(place, entities);
+              const illustration = resolveLocationIllustration(
+                place,
+                entities,
+              );
+              const selected = selectedId === place.id;
+
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  className={[
+                    "world-atlas-card",
+                    selected ? "selected" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  onClick={() => selectEntity(place.id)}
+                >
+                  {illustration ? (
+                    <img
+                      className="world-atlas-card-image"
+                      src={illustration}
+                      alt=""
+                    />
+                  ) : (
+                    <div
+                      className="world-atlas-card-emblem"
+                      aria-hidden="true"
+                    >
+                      {profile?.landmarkName ?? place.name}
+                    </div>
+                  )}
+
+                  <div className="world-atlas-card-body">
+                    <h4>{place.name}</h4>
+
+                    {profile?.subtitle && (
+                      <p className="world-atlas-card-subtitle">
+                        {profile.subtitle}
+                      </p>
+                    )}
+
+                    {profile?.storyHook && (
+                      <p className="world-atlas-card-hook">
+                        {profile.storyHook}
+                      </p>
+                    )}
+
+                    <div className="world-atlas-card-tags">
+                      {profile?.concepts.map((concept) => (
+                        <span key={concept}>{concept}</span>
+                      ))}
+                    </div>
+
+                    <small>
+                      {chronicle.residents.length > 0 &&
+                        `Home of ${chronicle.residents[0].name}`}
+                      {chronicle.scenesHere.length > 0 &&
+                        ` · ${chronicle.scenesHere.length} ${
+                          chronicle.scenesHere.length === 1
+                            ? "story scene"
+                            : "story scenes"
+                        } set here`}
+                    </small>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {livingPlaces
+            .filter((place) => selectedId === place.id)
+            .map((place) => {
+              const profile = resolveLocationProfile(place);
+              const chronicle = resolveLocationChronicle(place, entities);
+              if (!profile) return null;
+
+              return (
+                <article key={place.id} className="world-place-detail">
+                  {profile.greeting && (
+                    <blockquote className="world-place-greeting">
+                      “{profile.greeting}”
+                      <cite>-- {place.name}</cite>
+                    </blockquote>
+                  )}
+
+                  <div className="world-place-detail-grid">
+                    {profile.educationalMeaning && (
+                      <div className="world-place-detail-block">
+                        <h5>What lives here</h5>
+                        <p>{profile.educationalMeaning}</p>
+                      </div>
+                    )}
+
+                    {profile.landmarkName && (
+                      <div className="world-place-detail-block">
+                        <h5>Landmark · {profile.landmarkName}</h5>
+                        <p>{profile.landmarkMeaning}</p>
+                      </div>
+                    )}
+
+                    {profile.founding && (
+                      <div className="world-place-detail-block">
+                        <h5>Founding</h5>
+                        <p>{profile.founding}</p>
+                      </div>
+                    )}
+
+                    {profile.legend && (
+                      <div className="world-place-detail-block">
+                        <h5>Legend</h5>
+                        <p>{profile.legend}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {(profile.moods.length > 0 ||
+                    profile.lighting ||
+                    profile.sounds.length > 0) && (
+                    <div className="world-place-atmosphere">
+                      <h5>Atmosphere</h5>
+                      <div className="world-atlas-card-tags">
+                        {profile.moods.map((mood) => (
+                          <span key={mood}>{mood}</span>
+                        ))}
+                      </div>
+                      {profile.lighting && <p>{profile.lighting}</p>}
+                      {profile.sounds.length > 0 && (
+                        <p className="world-place-sounds">
+                          {profile.sounds.join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="world-place-links">
+                    {chronicle.residents.length > 0 && (
+                      <div>
+                        <h5>Residents</h5>
+                        <div className="world-place-chip-row">
+                          {chronicle.residents.map((resident) => (
+                            <button
+                              key={resident.id}
+                              type="button"
+                              onClick={() => {
+                                selectEntity(resident.id);
+                                setActiveSection("characters");
+                              }}
+                            >
+                              {resident.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {chronicle.booksHere.length > 0 && (
+                      <div>
+                        <h5>Adventures set here</h5>
+                        <div className="world-place-chip-row">
+                          {chronicle.booksHere.map((book) => (
+                            <button
+                              key={book.id}
+                              type="button"
+                              onClick={() => {
+                                selectEntity(book.id);
+                                setActiveSection("books");
+                              }}
+                            >
+                              {book.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {chronicle.connected.length > 0 && (
+                      <div>
+                        <h5>Connected places</h5>
+                        <div className="world-place-chip-row">
+                          {chronicle.connected.map((neighbor) => (
+                            <button
+                              key={neighbor.id}
+                              type="button"
+                              onClick={() => selectEntity(neighbor.id)}
+                            >
+                              {neighbor.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+        </section>
+      )}
 
       <WorldMap
         world={world}

@@ -16,6 +16,7 @@ import type { NumeriaEntity } from "../../engine";
 import { HeroBanner } from "./components/HeroBanner";
 import { resolveHeroWorkflow } from "../../workflow";
 import { resolveCharacterPresence } from "./characterProfile";
+import { resolveHeroHome } from "../WorldStudio/locationAtlas";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
@@ -1663,6 +1664,21 @@ export default function CharacterStudio({
                           <dd>{presence.coreBelief}</dd>
                         </div>
                       )}
+                      {/* v4.34.0 -- the hero's governed home place
+                          (Location.guardian / primary_resident). */}
+                      {(() => {
+                        const home = resolveHeroHome(
+                          selectedCharacter,
+                          entities,
+                        );
+                        if (!home) return null;
+                        return (
+                          <div>
+                            <dt>Home</dt>
+                            <dd>{home.name}</dd>
+                          </div>
+                        );
+                      })()}
                     </dl>
                   </section>
                 );

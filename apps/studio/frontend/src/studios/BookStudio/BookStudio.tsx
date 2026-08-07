@@ -21,6 +21,10 @@ import { resolveBookWorkflow } from "../../workflow";
 import type { WorkflowRecommendation } from "../../workflow";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
+import {
+  resolveBookGeography,
+  resolveLocationProfile,
+} from "../WorldStudio/locationAtlas";
 
 import "./BookStudio.css";
 
@@ -327,6 +331,35 @@ export default function BookStudio() {
                   <strong>{protagonist.name}:</strong> “{presence.greeting}”
                 </blockquote>
               </div>
+            );
+          })()}
+
+          {/* v4.34.0 -- the world of this book: where the adventure
+              begins and the places it travels through, resolved from
+              each chapter's governed Scene.location (Living World). */}
+          {(() => {
+            const geography = resolveBookGeography(
+              selectedBook.entity,
+              entities,
+            );
+            if (!geography.begins) return null;
+            const profile = resolveLocationProfile(geography.begins);
+            return (
+              <p className="book-hero-world">
+                Set in <strong>{geography.begins.name}</strong>
+                {profile?.landmarkName && (
+                  <> -- home of {profile.landmarkName}</>
+                )}
+                {geography.visited.length > 1 && (
+                  <>
+                    {", journeying through "}
+                    {geography.visited
+                      .slice(1)
+                      .map((place) => place.name)
+                      .join(", ")}
+                  </>
+                )}
+              </p>
             );
           })()}
 

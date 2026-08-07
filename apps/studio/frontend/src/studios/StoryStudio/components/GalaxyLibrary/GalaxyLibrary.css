@@ -899,3 +899,10 @@
     max-height: 200px;
   }
 }
+
+/* v4.34.0 -- Featured Adventure setting line (Living World). */
+.galaxy-featured-setting {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  color: var(--numeria-text-muted);
+}

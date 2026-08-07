@@ -8,7 +8,10 @@ primary_resident:
 - NUM-CHR-000008
 first_appearance:
   book: 4
-description: Integral's Harbor is a working shipyard at the edge of Numeria, where Captain Integral keeps a whole fleet built entirely from small parts, plank by plank. Each tide, the Captain measures how much water has passed through the channel not by watching the flow all at once, but by adding up countless thin slices of it, one patient piece at a time.
+description: Integral's Harbor is a working shipyard at the edge of Numeria, where Captain
+  Integral keeps a whole fleet built entirely from small parts, plank by plank. Each tide,
+  the Captain measures how much water has passed through the channel not by watching the flow
+  all at once, but by adding up countless thin slices of it, one patient piece at a time.
 purpose:
 - Measure accumulated totals from many small changing pieces
 - Build ships and structures plank by plank, part by part
@@ -27,3 +30,31 @@ tags:
 - location
 - canon
 version: 1.0.0
+subtitle: Where small pieces become great wholes
+story_hook: Nobody at the Harbor measures the tide all at once. They add it up, one thin slice
+  at a time -- and slice by slice, whole ships and whole seas take shape.
+educational_meaning: 'The home of integration: totals, areas, and wholes are built here from
+  countless small pieces, added patiently together.'
+primary_concepts:
+- Integration
+- Accumulation
+landmark:
+  name: The Tide Ledger
+  meaning: The great stone ledger where every thin slice of every tide is added to the last.
+    Read from the first page, it holds the whole sea.
+atmosphere:
+  mood:
+  - Adventure
+  - Discovery
+  lighting: Sea light on wet planks and brass fittings
+  sounds:
+  - Tide in the channel
+  - Hammers in the shipyard
+  - Gulls over the fleet
+history:
+  founding: Built at the edge of Numeria as a working shipyard, where Captain Integral's whole
+    fleet was assembled plank by plank, part by part.
+  legend: 'Harbor crews swear the Tide Ledger has never been wrong: add up every thin slice,
+    and the total always comes out true.'
+presence:
+  greeting: Welcome ashore -- every great whole is built one small piece at a time.

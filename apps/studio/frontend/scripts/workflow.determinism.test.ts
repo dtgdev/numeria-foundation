@@ -10,6 +10,12 @@ import { resolveBookWorkflow } from "../src/workflow/bookWorkflow";
 import { resolveHeroWorkflow } from "../src/workflow/heroWorkflow";
 import { resolveArtworkStudioWorkflow } from "../src/workflow/artworkWorkflow";
 import { resolveDraftInventory } from "../src/workflow/draftInventory";
+import {
+  resolveBookGeography,
+  resolveHeroHome,
+  resolveLocationChronicle,
+  resolveLocationProfile,
+} from "../src/studios/WorldStudio/locationAtlas";
 
 let failures = 0;
 function check(name: string, condition: boolean, detail?: string) {
@@ -191,6 +197,72 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   const inv2 = resolveDraftInventory([book, doneScene, bareHero]);
   check("inventory: complete book stays discoverable (complete=true)",
     inv2.some((i) => i.kind === "book" && i.complete === true));
+}
+
+// ------------------------------------------- v4.34.0 Living World
+{
+  const place = entity("NUM-LOC-000900", "Location", {
+    guardian: "NUM-CHR-000900",
+    primary_resident: ["NUM-CHR-000900", "NUM-CHR-000901"],
+    subtitle: "Where tests are run",
+    story_hook: "Every claim is checked here.",
+    educational_meaning: "The home of verification.",
+    primary_concepts: ["Verification"],
+    landmark: { name: "The Proof Gate", meaning: "Nothing passes unproven." },
+    atmosphere: { mood: ["Curiosity"], lighting: "Lamplight", sounds: ["Ticking"] },
+    history: { founding: "Built to test.", legend: "Never wrong." },
+    presence: { greeting: "Show your work." },
+    related_locations: ["NUM-LOC-000901"],
+    first_appearance: { book: 9 },
+  }, "Testing Grounds");
+  const neighbor = entity("NUM-LOC-000901", "Location", {}, "Next Door");
+  const resident = entity("NUM-CHR-000901", "Character", {}, "Second");
+  const testBook = entity(
+    "NUM-BOOK-000900",
+    "Book",
+    { book_number: 9 },
+    "Test Book",
+  );
+  const sceneAt = entity("NUM-SCN-000910", "Scene", {
+    book: { id: "NUM-BOOK-000900" },
+    location: { id: "NUM-LOC-000900" },
+  });
+  const sceneElsewhere = entity("NUM-SCN-000911", "Scene", {
+    book: { id: "NUM-BOOK-000900" },
+    location: { id: "NUM-LOC-000901" },
+  });
+  const world = [place, neighbor, resident, hero, testBook, sceneAt, sceneElsewhere];
+
+  const profile = resolveLocationProfile(place);
+  check("atlas: profile parses governed identity",
+    profile?.landmarkName === "The Proof Gate" &&
+      profile?.greeting === "Show your work." &&
+      profile?.moods.length === 1);
+  check("atlas: non-Location resolves to null profile",
+    resolveLocationProfile(hero) === null);
+
+  const chronicle = resolveLocationChronicle(place, world);
+  check("atlas: chronicle derives residents guardian-first",
+    chronicle.residents.length === 2 &&
+      chronicle.residents[0].id === "NUM-CHR-000900");
+  check("atlas: chronicle finds scenes + books set here",
+    chronicle.scenesHere.length === 1 &&
+      chronicle.booksHere.length === 1 &&
+      chronicle.connected.length === 1);
+
+  check("atlas: hero home resolves from residency",
+    resolveHeroHome(hero, world)?.id === "NUM-LOC-000900");
+  check("atlas: unhoused hero has no home",
+    resolveHeroHome(resident, [neighbor]) === null);
+
+  const geo = resolveBookGeography(testBook, world);
+  check("atlas: book geography begins at first chapter's setting",
+    geo.begins?.id === "NUM-LOC-000900" && geo.visited.length === 2);
+  check("atlas: identical state -> identical geography",
+    JSON.stringify(geo.visited.map((v) => v.id)) ===
+      JSON.stringify(
+        resolveBookGeography(testBook, world).visited.map((v) => v.id),
+      ));
 }
 
 if (failures > 0) {

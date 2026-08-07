@@ -4770,3 +4770,66 @@ CharacterPresenceValidator: 0 findings, Canon 0 load errors; ast.parse
 clean x2; `npx tsc -b --force` x2 clean; CSS balances (BookStudio
 141/141, CharacterStudio 170/170); all 26 workflow determinism tests
 pass.
+
+## v4.34.0 -- The Living Mathematical World
+
+### Request
+Transform Locations into first-class living places: identity, landmarks,
+history, atmosphere, presence, residents, educational geography, a world
+explorer, interactive maps, travel, timelines, galleries, world news, a
+validator, and a permanent LIVING_WORLD.md -- governed, authored,
+deterministic; no procedural worlds.
+
+### Core Release (shipped)
+- **Living Place model governed on Location** (subtitle, story_hook,
+  educational_meaning, primary_concepts, landmark{name,meaning},
+  atmosphere{mood/lighting/sounds -- STORY_MOODS vocabulary},
+  history{founding,legend}, presence.greeting). **All 5 Locations
+  authored**; PRD landmark names + greetings adopted verbatim where the
+  place exists (Silver Telescope, Infinite Bridge, Arrow Trail; the
+  three given greetings); the Endless Road and the Tide Ledger authored
+  from each place's own canon description. Spec: LIVING_WORLD.md.
+- **LivingPlaceValidator** (opt-in, 9 world.* codes) -- ships green:
+  0 findings, 0 load errors, 5/5 places complete.
+- **locationAtlas.ts pure resolver** (profile, chronicle, hero home,
+  book geography, honest place illustration) + 8 new determinism tests
+  (34/34 passing).
+- **Surfaces**: World Forge gains the Mathematical Atlas (discovery
+  cards + full place profile with greeting/landmark/history/atmosphere +
+  resident/book/connection navigation); Book Studio hero shows "Set
+  in ... journeying through ..." from chapter settings; Featured
+  Adventure names its setting + landmark; Hero Forge presence card
+  gains the governed Home row.
+
+### Declined, with reasons
+- **Interactive geographic map / galaxy->region->location drill (items
+  6-7).** No governed coordinates or region membership exist; drawing a
+  map would invent geography. The atlas is card-based; the existing
+  star map and WorldMap stay. Revisit when placement is authored Canon.
+- **Travel routes as typed relationships / story travel distance (items
+  9, 11).** Only `related_locations` is governed -- surfaced honestly as
+  "Connected places". Roads/rivers/portals and distances have no Canon;
+  deferred until a governed route schema is authored.
+- **Living World timeline + "Universe Today" narrative news (items 12,
+  17).** The standing timestamp gap: only ArtworkTake.requested_at is
+  governed, so "Derivative returned to the Observatory" would be
+  fiction presented as news -- the PRD's own rule ("Never invent news")
+  decides this. The one honest event (since-last-visit illustration,
+  in-character since v4.33.0) stays.
+- **Seasonal/time-of-day atmosphere matrix, climate, musical identity,
+  color palettes (items 3, 13).** Consumer-less fields today (no
+  surface renders seasons or plays place music); deferred per the
+  fields-need-consumers rule. Mood/lighting/sounds shipped because the
+  atlas renders them.
+- **World Gallery auto-assembly beyond artwork (item 14).** Artwork
+  resolves honestly via scenes set at the place; voice/animation/music
+  have no location linkage in Canon.
+- **Region/Galaxy re-model.** Regions remain their own entities
+  (World Forge already renders them); binding locations to regions
+  needs authored membership.
+
+### Verification
+LivingPlaceValidator 0 findings, Canon 0 load errors; `npx tsc -b
+--force` x2 clean; CSS balances (WorldStudio 99/99, BookStudio 143/143,
+GalaxyLibrary 142/142); className cross-refs 1:1; determinism suite
+34/34 (8 new atlas tests).

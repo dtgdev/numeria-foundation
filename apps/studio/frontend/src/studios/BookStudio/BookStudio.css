@@ -1011,3 +1011,14 @@
   font-size: var(--numeria-font-size-sm, 0.9rem);
   line-height: 1.5;
 }
+
+/* v4.34.0 -- the world of this book (Living Mathematical World). */
+.book-hero-world {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  color: var(--numeria-text-muted);
+}
+
+.book-hero-world strong {
+  color: var(--numeria-text);
+}

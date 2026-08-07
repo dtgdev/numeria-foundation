@@ -8,13 +8,44 @@ primary_resident:
 - NUM-CHR-000012
 first_appearance:
   book: 5
-description: 'A wild, trackless jungle at the edge of the Mathematical Galaxy, where
-  the mapmakers'' trails end. Giant trees reach toward the clouds, bright flowers glow
-  in every color, and there are no roads, signs, or paths -- every journey through
-  the Whispering Woods must be found, not followed. It is here that Vector learned
-  that a true path has a beginning, an ending, and a distance.'
+description: A wild, trackless jungle at the edge of the Mathematical Galaxy, where the mapmakers'
+  trails end. Giant trees reach toward the clouds, bright flowers glow in every color, and
+  there are no roads, signs, or paths -- every journey through the Whispering Woods must be
+  found, not followed. It is here that Vector learned that a true path has a beginning, an
+  ending, and a distance.
 purpose:
 - Test navigation without maps
 - Teach direction and magnitude through exploration
 - Home of the silver bird
 version: 1.0.0
+subtitle: Where every journey finds its direction
+story_hook: There are no roads, no signs, and no paths in the Whispering Woods -- every journey
+  through it must be found, not followed.
+educational_meaning: 'The home of vectors: every true path here has a beginning, an ending,
+  a direction, and a distance.'
+primary_concepts:
+- Vectors
+- Direction
+- Magnitude
+landmark:
+  name: The Arrow Trail
+  meaning: 'The one trail the forest itself reveals: it appears only to travelers who know
+    their direction and their distance, and it always points the way.'
+atmosphere:
+  mood:
+  - Adventure
+  - Mystery
+  lighting: Green canopy light and glowing flowers
+  sounds:
+  - Wind through giant trees
+  - The silver bird's call
+  - Leaves parting where no path was
+history:
+  founding: The wild, trackless jungle at the edge of the Mathematical Galaxy, standing where
+    the mapmakers' trails end.
+  legend: It is here that Vector learned that a true path has a beginning, an ending, and
+    a distance -- a lesson the forest still whispers to every traveler.
+presence:
+  greeting: The forest always points the way.
+related_locations:
+- NUM-LOC-000001
