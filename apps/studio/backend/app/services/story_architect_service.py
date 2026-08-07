@@ -200,6 +200,17 @@ def _build_context(
                 f"({hero.name}) -- use this exact ID for `hero_id`."
             )
             context_entities.append(hero.id)
+            # v4.39.0 -- governed Age Range flows in automatically:
+            # the author never restates a hero's age, and the model
+            # writes dialogue/behavior for the governed range.
+            age_range = hero.data.get("age_range")
+            if isinstance(age_range, str) and age_range.strip():
+                sections.append(
+                    f"The Hero's governed age range is "
+                    f"'{age_range}'. Write dialogue complexity, "
+                    "emotional maturity, and behavior appropriate "
+                    "to this age. Do not restate or change it."
+                )
 
         if guarded:
             lines = [

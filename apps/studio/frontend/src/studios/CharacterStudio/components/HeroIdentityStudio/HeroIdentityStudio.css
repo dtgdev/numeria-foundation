@@ -1,0 +1,136 @@
+/* v4.39.0 -- Hero Identity Studio: the one governed editing surface
+   for who a hero is. */
+
+.hero-identity {
+  display: grid;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4);
+}
+
+.hero-identity-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.hero-identity-header h3 {
+  margin: 0 0 4px;
+}
+
+.hero-identity-header p {
+  margin: 0;
+  max-width: 52ch;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-completion {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+
+.hero-identity-completion small {
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-saved {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: 10px;
+  background: color-mix(in srgb, #22a06b 12%, var(--numeria-surface));
+  color: #1a7a52;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.hero-identity-error {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: 10px;
+  background: color-mix(in srgb, #d5433c 10%, var(--numeria-surface));
+  color: #a83232;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.hero-identity-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.hero-identity-form label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-form input,
+.hero-identity-form select {
+  padding: 8px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 10px;
+  background: var(--numeria-surface);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--numeria-text);
+}
+
+.hero-identity-impact {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px dashed
+    color-mix(in srgb, #d9822b 45%, transparent);
+  border-radius: 10px;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+}
+
+.hero-identity-derived h4,
+.hero-identity-consumers h4 {
+  margin: 0 0 var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-derived dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--numeria-space-3);
+}
+
+.hero-identity-derived dt {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-derived dd {
+  margin: 2px 0 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.hero-identity-derived dd small {
+  display: block;
+  color: var(--numeria-text-muted);
+}
+
+.hero-identity-consumers p {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  line-height: 1.6;
+  color: var(--numeria-text-muted);
+}

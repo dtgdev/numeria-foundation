@@ -5131,3 +5131,63 @@ Canon reloads 0 errors; LO-5 teaches {NUM-CON-000079, Vector}; zero
 NUM-CON-000012 references remain in scenes/books/learning-objectives/
 relationships; REPRESENTED_BY proof: NUM-CON-000079 -> NUM-CHR-000012
 resolves for the architect; ast.parse + tsc clean.
+
+## v4.39.0 -- Hero Identity Studio
+
+### Request
+Make every core Character identity field editable through Hero Forge
+(Identity tab, Age Range vocabulary, identity/appearance separation,
+downstream consumption, readiness, validator, search filters, docs) --
+governed authoring, no creative generation.
+
+### Core Release (shipped)
+- **Identity tab** in the Hero Command Deck (after Overview): the one
+  governed editing surface. Editable: title, role, species (new),
+  age_range (new, governed vocabulary), galaxy (validated against
+  real Galaxy entities), presence.motto. Completion meter ("n of 3
+  required fields" + missing list), age-range change-impact notice
+  (informational only -- nothing regenerates), Used-by panel.
+- **Backend**: /api/characters/{id}/identity targeted validated
+  writes + /identity/vocabulary (the vocabulary's single source) --
+  same validate-before-persist contract as v4.35. Sandbox-proven on
+  a temp Canon copy: vocabulary enforcement, real-galaxy check,
+  targeted writes leave every other field (incl. presence.greeting)
+  intact.
+- **Derived stays derived**: Primary Concept (REPRESENTED_BY), Home
+  (Location residency), Status render read-only with sources named.
+- **HeroIdentityValidator** (opt-in, 6 codes). Ships with the honest
+  backlog: 38 findings (19 missing age ranges -- the new field, per
+  the no-guessed-values migration rule; 2 titles; 14 homes; 3
+  concepts).
+- **Story Architect consumes age_range** automatically ("write
+  dialogue and behavior for this age; do not restate it").
+- Spec: docs/architecture/HERO_IDENTITY.md.
+
+### Declined, with reasons
+- **Name editing.** Renames cascade through directory names and every
+  Canon reference -- a migration operation, not a form field.
+- **Home/Concept/Constellation as editable Character fields.** Home
+  and Concept have single sources elsewhere (Location residency,
+  REPRESENTED_BY) -- duplicating them contradicts the release's own
+  core principle; no governed per-hero constellation field exists.
+- **Artwork/Voice/Animation prompt wiring.** Each is a separate
+  prompt-contract change; HERO_IDENTITY.md binds them to resolve (not
+  duplicate) age_range when they next change. Architect wired now as
+  the proof of the pattern.
+- **Hall of Heroes age filters (item 12).** The library filter system
+  is its own surface; filtering on a field 0/19 heroes carry today
+  would render an empty control -- natural follow-up once age ranges
+  are authored.
+- **Per-edit provenance records (item 10).** The standing Canon
+  audit/timestamp gap; git history is the provenance today.
+- **Authoring the 19 age ranges.** The PRD's own migration rule: no
+  guessed values -- ages are the creator's call, and the validator +
+  completion meter now make the backlog explicit.
+
+### Verification
+Backend sandbox proof (temp copy, real Canon untouched): vocabulary
+8 ranges + 10 real galaxy slugs; bad age/galaxy blocked; targeted
+age_range + presence.motto writes persist with all sibling fields
+intact. Validator real-Canon run: 38 findings, breakdown above.
+ast.parse clean; `npx tsc -b --force` x2 clean; CSS balance 19/19;
+className cross-refs 1:1; determinism suite 51/51.

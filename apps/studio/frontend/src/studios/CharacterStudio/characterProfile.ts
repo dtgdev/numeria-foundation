@@ -1480,6 +1480,8 @@ export interface CharacterIntelligenceInsight {
 
 export type CharacterTabKey =
   | "overview"
+  /** v4.39.0 -- the governed identity editing surface. */
+  | "identity"
   | "dna"
   | "relationships"
   | "stories"

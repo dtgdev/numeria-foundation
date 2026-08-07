@@ -261,6 +261,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.world import (
         LivingPlaceValidator,
     )
+    from numeria_forge.domain.canon.validation.hero_identity import (
+        HeroIdentityValidator,
+    )
     from numeria_forge.domain.canon.validation.presence import (
         CharacterPresenceValidator,
     )
@@ -742,6 +745,22 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Living Place",
             category="creative",
             factory=LivingPlaceValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v4.39.0 -- "Hero Identity Studio". Published Characters must
+    # carry the governed identity (title, role, age_range within the
+    # vocabulary, REPRESENTED_BY concept, Location home). Opt-in; does
+    # NOT ship green -- age_range is new and unauthored, so the
+    # findings are the honest authoring backlog (PRD migration rule:
+    # no guessed values).
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.hero-identity",
+            name="Hero Identity",
+            category="creative",
+            factory=HeroIdentityValidator,
             default_enabled=False,
         )
     )

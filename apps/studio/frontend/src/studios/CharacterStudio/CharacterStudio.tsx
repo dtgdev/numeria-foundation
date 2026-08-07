@@ -18,6 +18,7 @@ import { resolveHeroWorkflow } from "../../workflow";
 import { resolveCharacterPresence } from "./characterProfile";
 import { resolveHeroHome } from "../WorldStudio/locationAtlas";
 import { setPendingWrite } from "../StoryStudio/writingSession";
+import HeroIdentityStudio from "./components/HeroIdentityStudio/HeroIdentityStudio";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
@@ -114,6 +115,10 @@ function toNumeriaEntity(entity: CanonEntity): NumeriaEntity {
 // dropped but explicitly deferred (see docs/architecture).
 const TAB_ORDER: { key: CharacterTabKey; label: string; icon: Parameters<typeof Icon>[0]["name"] }[] = [
   { key: "overview", label: "Overview", icon: "canon" },
+  // v4.39.0 -- "Hero Identity Studio". The ONE governed editing
+  // surface for who a hero is (title, role, age range, species,
+  // galaxy, motto) -- everything else reads from it.
+  { key: "identity", label: "Identity", icon: "characters" },
   // v2.7.1 -- "Character DNA Studio UI". The authoritative identity
   // record every downstream creative system reads from -- placed
   // right after Overview since every other tab (Voice, Artwork,
@@ -2021,6 +2026,15 @@ export default function CharacterStudio({
                   </Card>
                 </section>
               </>
+            )}
+
+            {activeTab === "identity" && selectedCharacter && (
+              <HeroIdentityStudio
+                key={selectedCharacter.id}
+                hero={selectedCharacter}
+                entities={entities}
+                onSaved={() => void refreshStudio(selectedCharacter.id)}
+              />
             )}
 
             {activeTab === "dna" && selectedCharacter && (
