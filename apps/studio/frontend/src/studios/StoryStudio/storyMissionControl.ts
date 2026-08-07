@@ -821,6 +821,13 @@ export interface VisualInspirationPrompt {
   heroName: string | null;
   /** What the story would teach -- matches the prompt's own content. */
   lesson: string;
+  /** v4.36.0 -- "Intent-Correct Discovery Links": the exact Canon
+   * Concept name the lesson label promises. "Learn Vectors" is a
+   * concept destination, not a story seed -- clicking it must open
+   * the Concept, never the Story Architect. Null when no Concept
+   * entity exists yet (the label then renders as plain text -- no
+   * dead-end buttons, no invented destinations). */
+  conceptName: string | null;
 }
 
 /** The same curated prompts as INSPIRATION_PROMPTS, now carrying
@@ -830,28 +837,54 @@ export const VISUAL_INSPIRATION_PROMPTS: readonly VisualInspirationPrompt[] = [
     text: "Explain vectors using birds finding their way home.",
     heroName: "Vector",
     lesson: "Learn Vectors",
+    conceptName: "Vector",
   },
   {
     text: "Detective Derivative solves a mystery about a shrinking shadow.",
     heroName: "Detective Derivative",
     lesson: "Discover Derivatives",
+    conceptName: "Derivative",
   },
   {
     text: "Fractions inside a bakery, one slice at a time.",
     heroName: null,
     lesson: "Learn Fractions",
+    conceptName: "Fraction",
   },
   {
     text: "Euler visits the Bridge Kingdom and counts every crossing.",
     heroName: "Euler",
     lesson: "Explore Graph Theory",
+    // No Graph Theory Concept exists in Canon yet -- the label
+    // renders as plain text until one is authored.
+    conceptName: null,
   },
   {
     text: "Teach limits through a runner who never quite reaches the finish line.",
     heroName: null,
     lesson: "Understand Limits",
+    conceptName: "Limit",
   },
 ];
+
+/** v4.36.0 -- resolve a prompt's lesson label to its real Canon
+ * Concept (exact name match, lowest id on ties). Deterministic; null
+ * means the destination doesn't exist and the label must not be a
+ * button. */
+export function resolveLessonConcept(
+  prompt: VisualInspirationPrompt,
+  entities: CanonEntity[],
+): CanonEntity | null {
+  if (!prompt.conceptName) return null;
+  const matches = entities
+    .filter(
+      (entity) =>
+        entity.type === "Concept" &&
+        entity.name === prompt.conceptName,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return matches[0] ?? null;
+}
 
 // ---------------------------------------------------------------
 // v4.25.0 -- "Living Universe Atmosphere". Dynamic greetings and

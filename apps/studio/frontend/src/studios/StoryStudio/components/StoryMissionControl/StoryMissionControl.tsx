@@ -35,6 +35,7 @@ import {
   resolveNewCitizens,
   resolveLatestIllustration,
   VISUAL_INSPIRATION_PROMPTS,
+  resolveLessonConcept,
 } from "../../storyMissionControl";
 import type { StoryEntryIntent, StoryRefinements } from "../../storyMissionControl";
 import { getEntityAccent } from "../../../../theme/characterAccent";
@@ -845,28 +846,58 @@ export default function StoryMissionControl({
             const portraitUrl = promptHero
               ? resolveHeroPortrait(promptHero.id).imageUrl
               : null;
+            /* v4.36.0 -- "Intent-Correct Discovery Links". CTA
+               wording must match destination semantics: the story
+               seed is explicitly "Use this idea" (Story Architect);
+               the lesson label ("Learn Vectors") opens the real
+               Canon Concept in Explorer. When no Concept exists,
+               the label stays plain text -- never a dead or
+               mislabeled button. */
+            const lessonConcept = resolveLessonConcept(
+              prompt,
+              entities,
+            );
             return (
-              <button
+              <div
                 key={prompt.text}
-                type="button"
                 className="story-mission-control-inspiration-card"
-                onClick={() => handlePromptFromCarousel(prompt.text)}
               >
-                <span className="story-mission-control-inspiration-thumb">
-                  {portraitUrl ? (
-                    <img src={portraitUrl} alt="" />
-                  ) : (
-                    <GeometricAvatar
-                      size={44}
-                      accent={promptHero ? getEntityAccent(promptHero) : "#8b93a7"}
-                    />
-                  )}
-                </span>
-                <span className="story-mission-control-inspiration-copy">
-                  <span className="story-mission-control-inspiration-text">{prompt.text}</span>
+                <button
+                  type="button"
+                  className="story-mission-control-inspiration-seed"
+                  onClick={() => handlePromptFromCarousel(prompt.text)}
+                >
+                  <span className="story-mission-control-inspiration-thumb">
+                    {portraitUrl ? (
+                      <img src={portraitUrl} alt="" />
+                    ) : (
+                      <GeometricAvatar
+                        size={44}
+                        accent={promptHero ? getEntityAccent(promptHero) : "#8b93a7"}
+                      />
+                    )}
+                  </span>
+                  <span className="story-mission-control-inspiration-copy">
+                    <span className="story-mission-control-inspiration-text">{prompt.text}</span>
+                    <span className="story-mission-control-inspiration-use">Use this idea →</span>
+                  </span>
+                </button>
+                {lessonConcept ? (
+                  <button
+                    type="button"
+                    className="story-mission-control-inspiration-lesson-link"
+                    title={`Open the ${lessonConcept.name} concept in Universe Explorer`}
+                    onClick={() => {
+                      selectEntity(lessonConcept.id);
+                      setActiveSection("explorer");
+                    }}
+                  >
+                    {prompt.lesson} →
+                  </button>
+                ) : (
                   <span className="story-mission-control-inspiration-lesson">{prompt.lesson}</span>
-                </span>
-              </button>
+                )}
+              </div>
             );
           })}
         </div>

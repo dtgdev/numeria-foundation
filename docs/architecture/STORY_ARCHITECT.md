@@ -4896,3 +4896,48 @@ when unconfigured. ast.parse clean; `npx tsc -b --force` x2 clean; CSS
 balances (StoryStudio 104/104, SceneDirector 23/23); className
 cross-refs 1:1; determinism suite 38/38; zero "will appear here"
 strings remain in StoryStudio.tsx.
+
+## v4.36.0 -- Intent-Correct Discovery Links
+
+### Request
+Bug + product-definition gap: the Observatory Suggests cards' lesson
+labels ("Learn Vectors", "Discover Derivatives") routed into the AI
+Story Architect with the story-seed text -- the label said *learn*, the
+action said *author*. New contract: CTA wording must match destination
+semantics.
+
+### Core Release (shipped)
+- **The inspiration card now hosts two honest actions.** The story
+  seed is explicitly labeled "Use this idea ->" and (only that click)
+  opens the Story Architect with the prompt, exactly as before. The
+  lesson label is its own CTA that opens the *real Canon Concept* in
+  Universe Explorer: Learn Vectors -> NUM-CON-000079 Vector; Discover
+  Derivatives -> NUM-CON-000001 Derivative; Learn Fractions ->
+  NUM-CON-000021 Fraction; Understand Limits -> NUM-CON-000006 Limit.
+- **Governed mapping, deterministic resolution.**
+  `VisualInspirationPrompt.conceptName` names the exact Canon Concept;
+  `resolveLessonConcept()` resolves it by exact name (lowest id on
+  ties) against the live entity list -- if the Concept disappears, the
+  button disappears with it.
+- **Honest fallback.** "Explore Graph Theory" has no Graph Theory
+  Concept in Canon, so its label renders as plain text -- per the
+  dead-end rule, no button may promise a destination that doesn't
+  exist. Authoring the Concept later lights the link up with a
+  one-line `conceptName` edit.
+
+### Declined, with reasons
+- **Dedicated concept learning pages.** Explorer already renders the
+  selected Concept with its Canon connections; a bespoke
+  concept-destination surface is a product decision beyond this
+  navigation fix (and the PRD explicitly blesses the Explorer-focused
+  fallback).
+- **Authoring a Graph Theory Concept to unlock the fifth link.**
+  Concept authoring is curriculum content work, not a routing fix;
+  the honest plain-text fallback covers it until the Canon grows.
+
+### Verification
+Real-Canon check: 4/5 lesson labels resolve to real Concept ids (table
+above), Graph Theory correctly falls back; `npx tsc -b --force` x2
+clean; CSS balance 189/189; new className cross-refs 1:1; card
+structure valid (no nested buttons -- the card is a div hosting two
+independent buttons).
