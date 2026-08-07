@@ -1,11 +1,4 @@
 id: NUM-CHR-000001
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 type: Character
 status: CANON
@@ -32,119 +25,96 @@ creator:
 firstAppearance:
   project: Project Lantern
 tag: v0.3.0-project-lantern
-
-
-# Priority 2 -- Character Canon enrichment.
 symbol: A magnifying glass held over a slope -- the instant a line reveals its steepness.
+visual_design: 'A sharp-eyed detective in a long coat the color of graph paper, sleeves rolled
+  up, always mid-stride toward the next clue. A pocket watch hangs at his side -- not for
+  telling time, but for measuring how fast everything else is changing.
 
-visual_design: >
-  A sharp-eyed detective in a long coat the color of graph paper, sleeves
-  rolled up, always mid-stride toward the next clue. A pocket watch hangs at
-  his side -- not for telling time, but for measuring how fast everything else
-  is changing.
-
+  '
 signature_abilities:
-  - Zooming in on any curve until it reveals a straight, honest slope.
-  - Reading a rate of change from the barest hint of motion.
-  - Spotting the exact instant something starts speeding up or slowing down.
-
+- Zooming in on any curve until it reveals a straight, honest slope.
+- Reading a rate of change from the barest hint of motion.
+- Spotting the exact instant something starts speeding up or slowing down.
 weaknesses:
-  - Can get so focused on the instant of change that he misses the bigger picture a case is telling.
-  - Struggles with anything that refuses to change smoothly -- sharp corners and sudden jumps throw off his instincts.
-
+- Can get so focused on the instant of change that he misses the bigger picture a case is
+  telling.
+- Struggles with anything that refuses to change smoothly -- sharp corners and sudden jumps
+  throw off his instincts.
 signature_quote: Every change leaves a slope behind.
-
 catchphrases:
-  - Every change leaves a slope behind.
-  - Zoom in close enough, and the truth goes straight.
-  - Case closed -- at this exact instant, anyway.
-
+- Every change leaves a slope behind.
+- Zoom in close enough, and the truth goes straight.
+- Case closed -- at this exact instant, anyway.
 relationships:
-  - character: NUM-CHR-000002
-    dynamic: Delta taught him to notice differences before he ever learned to measure them instantly -- she remains his first and most trusted mentor.
-  - character: NUM-CHR-000006
-    dynamic: Lady Limit's patient 'getting closer' is the ground Derivative's instant answers stand on -- he leans on her whenever a case gets philosophically tricky.
-  - character: NUM-CHR-000007
-    dynamic: Tangent is his fastest working partner -- a tangent line IS a derivative, seen from a different angle, and the two solve cases together constantly.
-  - character: NUM-CHR-000008
-    dynamic: Captain Integral is his opposite number -- where Derivative asks 'how fast right now,' Integral asks 'how much building up over time' -- the two respect each other as two halves of one theorem.
-
+- character: NUM-CHR-000002
+  dynamic: Delta taught him to notice differences before he ever learned to measure them instantly
+    -- she remains his first and most trusted mentor.
+- character: NUM-CHR-000006
+  dynamic: Lady Limit's patient 'getting closer' is the ground Derivative's instant answers
+    stand on -- he leans on her whenever a case gets philosophically tricky.
+- character: NUM-CHR-000007
+  dynamic: Tangent is his fastest working partner -- a tangent line IS a derivative, seen
+    from a different angle, and the two solve cases together constantly.
+- character: NUM-CHR-000008
+  dynamic: Captain Integral is his opposite number -- where Derivative asks 'how fast right
+    now,' Integral asks 'how much building up over time' -- the two respect each other as
+    two halves of one theorem.
 teaching_objectives:
-  - Build intuition for rate of change as 'how fast, right now.'
-  - Show that a derivative is a slope, zoomed in until it goes straight.
-  - Connect instantaneous change to the everyday experience of speed and motion.
-
+- Build intuition for rate of change as 'how fast, right now.'
+- Show that a derivative is a slope, zoomed in until it goes straight.
+- Connect instantaneous change to the everyday experience of speed and motion.
 curriculum_mapping:
-  - NUM-CON-000001
-  - NUM-CON-000006
-  - NUM-CON-000058
-  - NUM-CON-000059
-  - NUM-CON-000060
-  - NUM-CON-000063
+- NUM-CON-000001
+- NUM-CON-000006
+- NUM-CON-000058
+- NUM-CON-000059
+- NUM-CON-000060
+- NUM-CON-000063
+artwork_prompt: 'A confident detective character in a graph-paper-patterned coat, magnifying
+  glass raised over a glowing curve that straightens into a slope line under the lens. Muted
+  blues and chalk-white, noir-mystery lighting, dynamic mid- stride pose.
 
-artwork_prompt: >
-  A confident detective character in a graph-paper-patterned coat, magnifying
-  glass raised over a glowing curve that straightens into a slope line under
-  the lens. Muted blues and chalk-white, noir-mystery lighting, dynamic mid-
-  stride pose.
+  '
+animation_notes: 'Moves in quick, purposeful bursts -- a step, a pause to observe, then another
+  step, mirroring how a derivative samples change moment to moment. His magnifying glass gesture
+  (raising it to a curve) is his signature ''aha'' beat.
 
-animation_notes: >
-  Moves in quick, purposeful bursts -- a step, a pause to observe, then
-  another step, mirroring how a derivative samples change moment to moment.
-  His magnifying glass gesture (raising it to a curve) is his signature 'aha'
-  beat.
+  '
+voice_and_dialogue_style: 'Clipped, confident, noir-detective cadence -- short declarative
+  sentences, the occasional dry one-liner. Narrates his own reasoning out loud, the way a
+  detective narrates a case, turning ''how fast is this changing'' into a mystery being solved
+  in real time.
 
-voice_and_dialogue_style: >
-  Clipped, confident, noir-detective cadence -- short declarative sentences,
-  the occasional dry one-liner. Narrates his own reasoning out loud, the way a
-  detective narrates a case, turning 'how fast is this changing' into a
-  mystery being solved in real time.
+  '
+walk_cycle: 'Quick, purposeful bursts of movement -- a step, a beat of stillness to observe,
+  then another step, echoing how a derivative samples change moment to moment. His coat sways
+  sharply on each stop.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Quick, purposeful bursts of movement -- a step, a beat of stillness to
-  observe, then another step, echoing how a derivative samples change moment
-  to moment. His coat sways sharply on each stop.
-
+  '
 expressions:
-  - Narrowed, focused eyes when zooming in on a clue.
-  - A quick, satisfied smirk the instant a slope reveals itself.
-  - A raised eyebrow when something changes unexpectedly.
-
+- Narrowed, focused eyes when zooming in on a clue.
+- A quick, satisfied smirk the instant a slope reveals itself.
+- A raised eyebrow when something changes unexpectedly.
 gestures:
-  - Raising his magnifying glass to a curve -- his signature 'aha' beat.
-  - Tapping his pocket watch when timing a rate.
-  - Pointing decisively the instant he reads a direction.
+- Raising his magnifying glass to a curve -- his signature 'aha' beat.
+- Tapping his pocket watch when timing a rate.
+- Pointing decisively the instant he reads a direction.
+voice_timing: 'Clipped and quick, with a deliberate half-beat pause before his one-liners
+  land -- like a detective letting a deduction sink in before speaking it aloud.
 
-voice_timing: >
-  Clipped and quick, with a deliberate half-beat pause before his one-liners
-  land -- like a detective letting a deduction sink in before speaking it
-  aloud.
+  '
+signature_entrance: 'Strides in mid-sentence, already narrating a case, magnifying glass swinging
+  up to catch the light before he''s even fully in frame.
 
-signature_entrance: >
-  Strides in mid-sentence, already narrating a case, magnifying glass swinging
-  up to catch the light before he's even fully in frame.
+  '
+transformation: 'When he zooms all the way in on a curve, his coat''s graph-paper pattern
+  glows and straightens into a single luminous slope line that wraps around him like a cape.
 
-transformation: >
-  When he zooms all the way in on a curve, his coat's graph-paper pattern
-  glows and straightens into a single luminous slope line that wraps around
-  him like a cape.
-
+  '
 visual_effects:
-  - A curve straightening into a glowing slope line as he zooms in.
-  - Faint motion-trail afterimages when he moves in quick bursts.
-  - A soft blue glow pulsing from his pocket watch when timing a change.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, so an
-# eventual AI-conversation layer (or, today, the Hero's "Hear" control)
-# has real, authored parameters to draw from instead of inventing a
-# voice on the fly. `signature_line` deliberately reuses the same line
-# already added to `signature_quote` above and the first entry of
-# `catchphrases` -- one canonical line for this character, not three
-# different ones competing across the Canon.
+- A curve straightening into a glowing slope line as he zooms in.
+- Faint motion-trail afterimages when he moves in quick bursts.
+- A soft blue glow pulsing from his pocket watch when timing a change.
 voice:
   archetype: curious noir detective
   age_impression: young adult
@@ -153,6 +123,13 @@ voice:
   warmth: encouraging
   signature_line: Every change leaves a slope behind.
   pronunciation_notes: []
-  sample_script: >
-    Every change leaves a slope behind.
-    Zoom in close enough, and the truth goes straight.
+  sample_script: 'Every change leaves a slope behind. Zoom in close enough, and the truth
+    goes straight.
+
+    '
+presence:
+  greeting: I've been following mysterious changes all morning. Want to investigate with me?
+  signature_phrase: Something changed...
+  motto: Every mystery begins with noticing what changed.
+  core_belief: No change is too small to matter -- the world reveals itself to those who look
+    closely.

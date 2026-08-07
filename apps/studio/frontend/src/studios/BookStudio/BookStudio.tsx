@@ -20,6 +20,7 @@ import {
 import { resolveBookWorkflow } from "../../workflow";
 import type { WorkflowRecommendation } from "../../workflow";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
+import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
 
 import "./BookStudio.css";
 
@@ -307,6 +308,27 @@ export default function BookStudio() {
                 {(selectedBook.entity.data.story_hook as string).trim()}
               </p>
             )}
+
+          {/* v4.33.0 -- the protagonist welcomes the reader, in
+              their own governed voice (Character.presence.greeting --
+              authored Canon, resolved, never generated). */}
+          {(() => {
+            const protagonist = experience.characters[0];
+            const presence = protagonist
+              ? resolveCharacterPresence(protagonist.entity)
+              : null;
+            if (!protagonist || !presence?.greeting) return null;
+            return (
+              <div className="book-hero-presence">
+                {protagonist.portraitUrl && (
+                  <img src={protagonist.portraitUrl} alt="" />
+                )}
+                <blockquote>
+                  <strong>{protagonist.name}:</strong> “{presence.greeting}”
+                </blockquote>
+              </div>
+            );
+          })()}
 
           {selectedBook.summary && (
             <p className="book-hero-summary">{selectedBook.summary}</p>
@@ -928,7 +950,7 @@ export default function BookStudio() {
 
         {experience.relatedBooks.length > 0 && (
           <>
-            <h4 className="book-learning-heading">Related Stories</h4>
+            <h4 className="book-learning-heading">Continue the Journey</h4>
             <div className="book-related-row">
               {experience.relatedBooks.map((related) => (
                 <button

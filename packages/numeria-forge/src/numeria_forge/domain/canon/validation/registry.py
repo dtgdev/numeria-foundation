@@ -258,6 +258,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.discovery import (
         StoryDiscoveryValidator,
     )
+    from numeria_forge.domain.canon.validation.presence import (
+        CharacterPresenceValidator,
+    )
     from numeria_forge.domain.canon.validation.character_continuity_profile import (
         CharacterContinuityProfileValidator,
     )
@@ -703,6 +706,22 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Story Discovery",
             category="creative",
             factory=StoryDiscoveryValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v4.33.0 -- "Character Presence & Living Universe". Every
+    # published Character carries a governed presence block (greeting,
+    # signature_phrase, motto, core_belief) plus the existing voice
+    # block -- authored Canon the Living Universe surfaces resolve
+    # from, never generated. Opt-in; ships green (19/19 voiced heroes
+    # authored this release).
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.character-presence",
+            name="Character Presence",
+            category="creative",
+            factory=CharacterPresenceValidator,
             default_enabled=False,
         )
     )

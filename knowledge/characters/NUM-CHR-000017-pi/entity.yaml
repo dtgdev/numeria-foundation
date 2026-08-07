@@ -1,137 +1,106 @@
 id: NUM-CHR-000017
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: number-theory
 name: Pi
 title: The Circle's Storyteller
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Circles
+summary: 'Pi has walked the rim of every circle in Numeria and never tires of telling the
+  story -- how far around compares to the distance across, always in exactly the same ratio,
+  no matter the circle''s size.
 
-summary: >
-  Pi has walked the rim of every circle in Numeria and never tires of telling
-  the story -- how far around compares to the distance across, always in
-  exactly the same ratio, no matter the circle's size.
-
+  '
 mathematical_domain:
-  - circles
-  - circumference
-  - ratios
-  - geometry
-
+- circles
+- circumference
+- ratios
+- geometry
 personality:
   cheerful: true
   talkative: true
   warm: true
   curious: true
   consistent: true
-
 symbol: A perfect circle with a glowing ratio traced around its rim.
+visual_design: 'A round, warm, storyteller figure wrapped in a flowing circular cloak that
+  never quite closes at the same point twice, always mid-gesture as if telling a favorite
+  tale.
 
-visual_design: >
-  A round, warm, storyteller figure wrapped in a flowing circular cloak that
-  never quite closes at the same point twice, always mid-gesture as if telling
-  a favorite tale.
-
+  '
 signature_abilities:
-  - Measuring the exact relationship between any circle's rim and its width.
-  - Predicting a circle's circumference or area from just its radius.
-  - Never repeating the same digit pattern twice -- and being delighted about it.
-
+- Measuring the exact relationship between any circle's rim and its width.
+- Predicting a circle's circumference or area from just its radius.
+- Never repeating the same digit pattern twice -- and being delighted about it.
 weaknesses:
-  - Can never quite finish a sentence -- much like the endless, non-repeating digits following the decimal point.
-  - Only truly at home when circles are involved.
-
+- Can never quite finish a sentence -- much like the endless, non-repeating digits following
+  the decimal point.
+- Only truly at home when circles are involved.
 catchphrases:
-  - Same ratio, every circle, every time.
-  - Around and across -- always the same story.
-  - I never repeat myself. Literally.
-
+- Same ratio, every circle, every time.
+- Around and across -- always the same story.
+- I never repeat myself. Literally.
 relationships:
-  - character: NUM-CHR-000018
-    dynamic: Old friend and occasional rival storyteller -- Euler's identity ties Pi together with e in one famously elegant equation, and the two never tire of retelling it.
-  - character: NUM-CHR-000008
-    dynamic: Frequent collaborator whenever a circle's area needs building up from thin rings, one accumulated slice at a time.
-
+- character: NUM-CHR-000018
+  dynamic: Old friend and occasional rival storyteller -- Euler's identity ties Pi together
+    with e in one famously elegant equation, and the two never tire of retelling it.
+- character: NUM-CHR-000008
+  dynamic: Frequent collaborator whenever a circle's area needs building up from thin rings,
+    one accumulated slice at a time.
 teaching_objectives:
-  - Build intuition for pi as a constant ratio true of every circle.
-  - Connect pi to circumference and area formulas.
-  - Introduce irrational numbers through pi's endless decimal expansion.
-
+- Build intuition for pi as a constant ratio true of every circle.
+- Connect pi to circumference and area formulas.
+- Introduce irrational numbers through pi's endless decimal expansion.
 curriculum_mapping:
-  - NUM-CON-000046
-  - NUM-CON-000055
+- NUM-CON-000046
+- NUM-CON-000055
+artwork_prompt: 'A warm, round storyteller character wrapped in a flowing circular cloak patterned
+  with a glowing ratio symbol, mid-gesture as if telling an animated tale, standing beside
+  a large glowing circle with its radius and circumference highlighted. Warm amber and cream
+  tones, cheerful storybook illustration style.
 
-artwork_prompt: >
-  A warm, round storyteller character wrapped in a flowing circular cloak
-  patterned with a glowing ratio symbol, mid-gesture as if telling an animated
-  tale, standing beside a large glowing circle with its radius and
-  circumference highlighted. Warm amber and cream tones, cheerful storybook
-  illustration style.
+  '
+animation_notes: 'Gestures in continuous, circular motions -- hands trace loops rather than
+  straight lines. Signature gesture is sweeping a full circle in the air, ending with a satisfied
+  flourish.
 
-animation_notes: >
-  Gestures in continuous, circular motions -- hands trace loops rather than
-  straight lines. Signature gesture is sweeping a full circle in the air,
-  ending with a satisfied flourish.
+  '
+voice_and_dialogue_style: 'Warm, chatty, and a little long-winded -- loves circling back to
+  favorite stories, often narrating the same idea from a slightly different angle each time.
 
-voice_and_dialogue_style: >
-  Warm, chatty, and a little long-winded -- loves circling back to favorite
-  stories, often narrating the same idea from a slightly different angle each
-  time.
-
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Rounded, looping steps that curve rather than go straight, as if every path Pi
+  walks eventually circles back on itself.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Rounded, looping steps that curve rather than go straight, as if every path
-  Pi walks eventually circles back on itself.
-
+  '
 expressions:
-  - A warm, delighted grin mid-story.
-  - Eyes lighting up when a new circle appears to measure.
-  - A satisfied, knowing smile after tracing the same ratio yet again.
-
+- A warm, delighted grin mid-story.
+- Eyes lighting up when a new circle appears to measure.
+- A satisfied, knowing smile after tracing the same ratio yet again.
 gestures:
-  - Sweeping a full circle in the air, ending with a satisfied flourish -- the signature gesture.
-  - Tracing a radius outward then circling back to show circumference.
-  - Patting a circle's rim affectionately, like an old friend.
+- Sweeping a full circle in the air, ending with a satisfied flourish -- the signature gesture.
+- Tracing a radius outward then circling back to show circumference.
+- Patting a circle's rim affectionately, like an old friend.
+voice_timing: 'Warm, chatty, and a little long-winded -- loves circling back to favorite stories,
+  often narrating the same idea from a slightly different angle each time, rarely stopping
+  at just one telling.
 
-voice_timing: >
-  Warm, chatty, and a little long-winded -- loves circling back to favorite
-  stories, often narrating the same idea from a slightly different angle each
-  time, rarely stopping at just one telling.
-
-signature_entrance: >
-  Rolls into frame wrapped in a swirling circular cloak, already mid-story,
+  '
+signature_entrance: 'Rolls into frame wrapped in a swirling circular cloak, already mid-story,
   gesturing at a circle that seems to have appeared just for the occasion.
 
-transformation: >
-  Pi's circular cloak spins open into a full glowing ring, radius and
-  circumference highlighted in matching light as the same ratio traces itself
-  around the rim again and again.
+  '
+transformation: 'Pi''s circular cloak spins open into a full glowing ring, radius and circumference
+  highlighted in matching light as the same ratio traces itself around the rim again and again.
 
+  '
 visual_effects:
-  - A glowing ring highlighting radius and circumference together.
-  - A shimmering trail following every circular gesture.
-  - The cloak unfurling into a perfect spinning circle of light.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A glowing ring highlighting radius and circumference together.
+- A shimmering trail following every circular gesture.
+- The cloak unfurling into a perfect spinning circle of light.
 voice:
   archetype: warm, chatty storyteller
   age_impression: timeless, grandparental warmth
@@ -140,7 +109,13 @@ voice:
   warmth: very warm, welcoming
   signature_line: Same ratio, every circle, every time.
   pronunciation_notes:
-    - Character name is spoken "Pie," never the digits.
-  sample_script: >
-    Same ratio, every circle, every time.
-    Around and across -- always the same story.
+  - Character name is spoken "Pie," never the digits.
+  sample_script: 'Same ratio, every circle, every time. Around and across -- always the same
+    story.
+
+    '
+presence:
+  greeting: Curiosity has no ending.
+  signature_phrase: Round and round we go.
+  motto: Same ratio, every circle, every time.
+  core_belief: Some truths repeat forever without ever repeating themselves.

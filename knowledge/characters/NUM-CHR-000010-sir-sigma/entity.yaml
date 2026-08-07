@@ -1,134 +1,103 @@
 id: NUM-CHR-000010
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: algebra
 name: Sir Sigma
 title: Commander of the Sum
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Summation
+summary: 'Sir Sigma commands vast armies of numbers, marching them into formation and adding
+  them, rank by rank, into one grand total. Nothing in Numeria gets summed without his approval.
 
-summary: >
-  Sir Sigma commands vast armies of numbers, marching them into formation and
-  adding them, rank by rank, into one grand total. Nothing in Numeria gets
-  summed without his approval.
-
+  '
 mathematical_domain:
-  - summation
-  - series
-  - sequences
-  - totals
-
+- summation
+- series
+- sequences
+- totals
 personality:
   organized: true
   commanding: true
   disciplined: true
   loyal: true
   precise: true
-
 symbol: A tall Greek sigma banner, planted at the head of a marching column of numbers.
+visual_design: 'A tall, armored commander in deep bronze plate, carrying a banner shaped like
+  a sigma. His armor is etched with running tallies that update as he counts.
 
-visual_design: >
-  A tall, armored commander in deep bronze plate, carrying a banner shaped
-  like a sigma. His armor is etched with running tallies that update as he
-  counts.
-
+  '
 signature_abilities:
-  - Marshaling an unlimited column of numbers into one disciplined total.
-  - Spotting the pattern in a sequence before it finishes repeating.
-  - Commanding infinite series to behave -- or explaining exactly why they won't.
-
+- Marshaling an unlimited column of numbers into one disciplined total.
+- Spotting the pattern in a sequence before it finishes repeating.
+- Commanding infinite series to behave -- or explaining exactly why they won't.
 weaknesses:
-  - Rigid about order -- a sequence given out of formation genuinely troubles him.
-  - Struggles to explain a total without marching through every single term first.
-
+- Rigid about order -- a sequence given out of formation genuinely troubles him.
+- Struggles to explain a total without marching through every single term first.
 catchphrases:
-  - Fall in line, and I'll add you up.
-  - Every term reports for duty.
-  - A sum is just an army that's finished marching.
-
+- Fall in line, and I'll add you up.
+- Every term reports for duty.
+- A sum is just an army that's finished marching.
 relationships:
-  - character: NUM-CHR-000008
-    dynamic: Fellow specialist in accumulation -- Captain Integral sums continuous change, Sir Sigma sums discrete terms, and the two often compare notes on where their two totals meet.
-  - character: NUM-CHR-000014
-    dynamic: Trusted colleague -- Prime Guardian's number theory and Sigma's summations cross paths constantly in problems about counting.
-
+- character: NUM-CHR-000008
+  dynamic: Fellow specialist in accumulation -- Captain Integral sums continuous change, Sir
+    Sigma sums discrete terms, and the two often compare notes on where their two totals meet.
+- character: NUM-CHR-000014
+  dynamic: Trusted colleague -- Prime Guardian's number theory and Sigma's summations cross
+    paths constantly in problems about counting.
 teaching_objectives:
-  - Build fluency with summation notation as 'add up this pattern.'
-  - Show how sequences and series connect repeated addition to long-run totals.
-  - Introduce the idea that some infinite sums settle on a finite total.
-
+- Build fluency with summation notation as 'add up this pattern.'
+- Show how sequences and series connect repeated addition to long-run totals.
+- Introduce the idea that some infinite sums settle on a finite total.
 curriculum_mapping:
-  - NUM-CON-000011
-  - NUM-CON-000064
+- NUM-CON-000011
+- NUM-CON-000064
+artwork_prompt: 'A tall, disciplined commander in bronze armor etched with running number
+  tallies, holding a banner shaped like the Greek letter sigma, standing at the head of a
+  marching column of glowing numerals. Warm bronze and amber tones, epic composition.
 
-artwork_prompt: >
-  A tall, disciplined commander in bronze armor etched with running number
-  tallies, holding a banner shaped like the Greek letter sigma, standing at
-  the head of a marching column of glowing numerals. Warm bronze and amber
-  tones, epic composition.
+  '
+animation_notes: 'Moves with rigid, march-like precision -- footsteps land on a steady beat.
+  His signature gesture is a sweeping arm motion that pulls scattered numbers into a single
+  marching line.
 
-animation_notes: >
-  Moves with rigid, march-like precision -- footsteps land on a steady beat.
-  His signature gesture is a sweeping arm motion that pulls scattered numbers
-  into a single marching line.
+  '
+voice_and_dialogue_style: 'Formal, commanding, and rhythmic -- speaks in structured, evenly
+  paced sentences, often counting aloud as he talks, as if narrating a roll call.
 
-voice_and_dialogue_style: >
-  Formal, commanding, and rhythmic -- speaks in structured, evenly paced
-  sentences, often counting aloud as he talks, as if narrating a roll call.
-
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Rigid, march-like precision -- footsteps land on a steady, countable beat, as
+  disciplined as the columns of numbers he commands.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Rigid, march-like precision -- footsteps land on a steady, countable beat,
-  as disciplined as the columns of numbers he commands.
-
+  '
 expressions:
-  - A stern, approving nod when a column falls into perfect formation.
-  - Sharp focus while counting through every term in sequence.
-  - A rare, proud smile once a total is finally called.
-
+- A stern, approving nod when a column falls into perfect formation.
+- Sharp focus while counting through every term in sequence.
+- A rare, proud smile once a total is finally called.
 gestures:
-  - A sweeping arm motion pulling scattered numbers into a single marching line -- his signature gesture.
-  - Raising his sigma banner high to call a formation to order.
-  - A crisp, salute-like tally motion after each term reports in.
+- A sweeping arm motion pulling scattered numbers into a single marching line -- his signature
+  gesture.
+- Raising his sigma banner high to call a formation to order.
+- A crisp, salute-like tally motion after each term reports in.
+voice_timing: 'Formal, commanding, and rhythmic -- structured, evenly paced sentences, often
+  counting aloud as he talks, as if narrating a roll call.
 
-voice_timing: >
-  Formal, commanding, and rhythmic -- structured, evenly paced sentences,
-  often counting aloud as he talks, as if narrating a roll call.
-
-signature_entrance: >
-  Marches in at the head of a glowing column of numerals, banner raised,
+  '
+signature_entrance: 'Marches in at the head of a glowing column of numerals, banner raised,
   calling the formation to a precise, synchronized halt the instant he stops.
 
-transformation: >
-  His bronze armor's running tallies accelerate and glow brighter as more
-  numbers fall into formation behind him, until the entire marching column
-  collapses into one single, gleaming total above his banner.
+  '
+transformation: 'His bronze armor''s running tallies accelerate and glow brighter as more
+  numbers fall into formation behind him, until the entire marching column collapses into
+  one single, gleaming total above his banner.
 
+  '
 visual_effects:
-  - A marching column of glowing numerals falling into disciplined formation.
-  - Running tallies etched in his armor lighting up as the count rises.
-  - A final burst of light where the total is called above his banner.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A marching column of glowing numerals falling into disciplined formation.
+- Running tallies etched in his armor lighting up as the count rises.
+- A final burst of light where the total is called above his banner.
 voice:
   archetype: disciplined commander
   age_impression: mature adult
@@ -137,7 +106,12 @@ voice:
   warmth: stern but fair, loyal underneath
   signature_line: Fall in line, and I'll add you up.
   pronunciation_notes:
-    - Read "Sigma" as the Greek letter (SIG-muh), not spelled out.
-  sample_script: >
-    Fall in line, and I'll add you up.
-    Every term reports for duty.
+  - Read "Sigma" as the Greek letter (SIG-muh), not spelled out.
+  sample_script: 'Fall in line, and I''ll add you up. Every term reports for duty.
+
+    '
+presence:
+  greeting: Fall in, everyone! There's counting to be done.
+  signature_phrase: All together now.
+  motto: Fall in line, and I'll add you up.
+  core_belief: Order isn't the enemy of wonder -- it's how wonders get counted.

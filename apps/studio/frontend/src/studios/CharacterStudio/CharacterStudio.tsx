@@ -15,6 +15,7 @@ import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
 import { resolveHeroWorkflow } from "../../workflow";
+import { resolveCharacterPresence } from "./characterProfile";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
@@ -1626,6 +1627,46 @@ export default function CharacterStudio({
                   }
                 }}
               />
+
+              {/* v4.33.0 -- the hero's governed Presence: the
+                  definitive identity reference every other surface
+                  resolves from. Authored Canon, never generated. */}
+              {(() => {
+                const presence = resolveCharacterPresence(selectedCharacter);
+                if (!presence) return null;
+                return (
+                  <section className="character-presence-card">
+                    <span className="character-presence-kicker">
+                      Character Presence
+                    </span>
+                    {presence.greeting && (
+                      <blockquote className="character-presence-greeting">
+                        “{presence.greeting}”
+                      </blockquote>
+                    )}
+                    <dl className="character-presence-grid">
+                      {presence.signaturePhrase && (
+                        <div>
+                          <dt>Signature phrase</dt>
+                          <dd>“{presence.signaturePhrase}”</dd>
+                        </div>
+                      )}
+                      {presence.motto && (
+                        <div>
+                          <dt>Motto</dt>
+                          <dd>{presence.motto}</dd>
+                        </div>
+                      )}
+                      {presence.coreBelief && (
+                        <div>
+                          <dt>Core belief</dt>
+                          <dd>{presence.coreBelief}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </section>
+                );
+              })()}
 
               {/* v3.7.0 -- "Hero Signature Portrait System" (Task 5).
                * Plays once per hero (see `hasSeenHeroIntroduction()`

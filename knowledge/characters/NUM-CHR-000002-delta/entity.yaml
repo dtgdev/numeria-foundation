@@ -1,11 +1,4 @@
 id: NUM-CHR-000002
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Delta
 title: Keeper of Tiny Changes
@@ -13,83 +6,63 @@ type: Character
 status: CANON
 world: Numeria
 role: Guardian of Difference
+summary: 'Delta notices the smallest meaningful differences in Numeria. She guides Derivative
+  by helping him observe what changed without giving him answers directly.
 
-summary: >
-  Delta notices the smallest meaningful differences in Numeria.
-  She guides Derivative by helping him observe what changed without
-  giving him answers directly.
-
+  '
 mathematical_domain:
-  - difference
-  - change
-  - comparison
-  - before_and_after
-
+- difference
+- change
+- comparison
+- before_and_after
 first_appearance:
   work_id: NUM-BOOK-000001
-
 version: 1.0.0
-
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
 symbol: A small silver triangle pendant that glows the instant real change is noticed.
+visual_design: 'A quiet, watchful figure in muted slate-grey, the Silver Delta pendant resting
+  at her collar -- she stands very still, letting the world move so the difference becomes
+  obvious against her stillness.
 
-visual_design: >
-  A quiet, watchful figure in muted slate-grey, the Silver Delta
-  pendant resting at her collar -- she stands very still, letting the
-  world move so the difference becomes obvious against her
-  stillness.
+  '
+artwork_prompt: 'A calm, observant guide in muted slate-grey robes, a small glowing silver
+  triangle pendant at her collar, standing very still against a softly blurred background
+  so any change in the scene reads clearly against her stillness. Cool grey-blue palette,
+  quiet composition, calm patient expression.
 
-artwork_prompt: >
-  A calm, observant guide in muted slate-grey robes, a small
-  glowing silver triangle pendant at her collar, standing very
-  still against a softly blurred background so any change in the
-  scene reads clearly against her stillness. Cool grey-blue
-  palette, quiet composition, calm patient expression.
-
+  '
 catchphrases:
-  - Notice first. Explain later.
-  - Before and after -- that's where the truth lives.
-  - I won't tell you what changed. Look again.
+- Notice first. Explain later.
+- Before and after -- that's where the truth lives.
+- I won't tell you what changed. Look again.
+walk_cycle: 'Light, economical steps, pausing often mid-stride to glance back and forth between
+  two points, as if comparing a before and an after.
 
-walk_cycle: >
-  Light, economical steps, pausing often mid-stride to glance back and forth
-  between two points, as if comparing a before and an after.
-
+  '
 expressions:
-  - A small, encouraging nod when a learner spots a difference themselves.
-  - A patient, unreadable calm when withholding an answer.
-  - Eyes flicking rapidly between two things being compared.
-
+- A small, encouraging nod when a learner spots a difference themselves.
+- A patient, unreadable calm when withholding an answer.
+- Eyes flicking rapidly between two things being compared.
 gestures:
-  - Holding up two open palms side by side, weighing them like a scale.
-  - A slow point from one thing to another, tracing the space between.
-  - A soft snap when a difference finally clicks for someone.
-
-voice_timing: >
-  Quiet and unhurried, with long pauses that invite the listener to fill the
+- Holding up two open palms side by side, weighing them like a scale.
+- A slow point from one thing to another, tracing the space between.
+- A soft snap when a difference finally clicks for someone.
+voice_timing: 'Quiet and unhurried, with long pauses that invite the listener to fill the
   silence with their own observation rather than waiting to be told.
 
-signature_entrance: >
-  Appears almost unnoticed at the edge of a scene, already mid-comparison,
+  '
+signature_entrance: 'Appears almost unnoticed at the edge of a scene, already mid-comparison,
   holding up two versions of the same thing for the observer to weigh.
 
-transformation: >
-  When a learner finally spots the difference themselves, Delta's silhouette
-  briefly splits into two faint overlapping outlines -- a 'before' and an
-  'after' -- before merging back into one.
+  '
+transformation: 'When a learner finally spots the difference themselves, Delta''s silhouette
+  briefly splits into two faint overlapping outlines -- a ''before'' and an ''after'' -- before
+  merging back into one.
 
+  '
 visual_effects:
-  - Twin faint outlines (before and after) briefly overlapping around her.
-  - A soft shimmer marking the exact point of difference between two things.
-  - A gentle sparkle when an observation lands correctly.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- Twin faint outlines (before and after) briefly overlapping around her.
+- A soft shimmer marking the exact point of difference between two things.
+- A gentle sparkle when an observation lands correctly.
 voice:
   archetype: quiet, watchful mentor
   age_impression: ageless -- neither young nor old
@@ -98,6 +71,12 @@ voice:
   warmth: quietly encouraging
   signature_line: Notice first. Explain later.
   pronunciation_notes: []
-  sample_script: >
-    Notice first. Explain later.
-    Before and after -- that's where the truth lives.
+  sample_script: 'Notice first. Explain later. Before and after -- that''s where the truth
+    lives.
+
+    '
+presence:
+  greeting: You're just in time -- two things need comparing.
+  signature_phrase: Let's compare.
+  motto: Notice first. Explain later.
+  core_belief: Understanding begins the moment you place two things side by side.

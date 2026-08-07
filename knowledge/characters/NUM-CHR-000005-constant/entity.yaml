@@ -1,105 +1,75 @@
 id: NUM-CHR-000005
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: algebra
 name: Constant
 title: The Steady Guardian
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Stability
+summary: 'Constant represents values that never change. Calm, dependable, and unwavering,
+  Constant provides the stable foundation that allows others to recognize and measure change.
 
-summary: >
-  Constant represents values that never change. Calm, dependable, and
-  unwavering, Constant provides the stable foundation that allows others
-  to recognize and measure change.
-
+  '
 mathematical_domain:
-  - constants
-  - fixed_values
-  - stability
-  - reference
-
+- constants
+- fixed_values
+- stability
+- reference
 personality:
   calm: true
   dependable: true
   patient: true
   wise: true
   loyal: true
-
 first_appearance:
   work_id: NUM-BOOK-000002
-
 creator:
   organization: Numeria Foundation
+symbol: A single unmoving post, planted so firmly that everything else's motion is measured
+  against it.
+visual_design: 'A solid, unhurried figure in plain, unchanging grey, standing exactly where
+  he was left -- the one fixed point everyone else in Numeria measures their motion against.
 
+  '
+artwork_prompt: 'A calm, solidly built figure in plain unchanging grey stone-toned clothing,
+  standing perfectly still beside a railing on a busy bridge, motion blurring around him while
+  he stays sharp and steady. Muted stone-grey palette, still and grounded composition.
 
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-symbol: A single unmoving post, planted so firmly that everything else's motion is measured against it.
-
-visual_design: >
-  A solid, unhurried figure in plain, unchanging grey, standing
-  exactly where he was left -- the one fixed point everyone else
-  in Numeria measures their motion against.
-
-artwork_prompt: >
-  A calm, solidly built figure in plain unchanging grey
-  stone-toned clothing, standing perfectly still beside a
-  railing on a busy bridge, motion blurring around him while he
-  stays sharp and steady. Muted stone-grey palette, still and
-  grounded composition.
-
+  '
 catchphrases:
-  - Some things hold still so you can measure what doesn't.
-  - I am today what I was yesterday.
-  - Steady isn't boring. Steady is what makes change visible.
+- Some things hold still so you can measure what doesn't.
+- I am today what I was yesterday.
+- Steady isn't boring. Steady is what makes change visible.
+walk_cycle: 'Slow, grounded, deliberate steps, each one landing with the same weight and rhythm
+  as the last -- utterly unhurried and unwavering.
 
-walk_cycle: >
-  Slow, grounded, deliberate steps, each one landing with the same weight and
-  rhythm as the last -- utterly unhurried and unwavering.
-
+  '
 expressions:
-  - A calm, unshifting half-smile that never seems to change.
-  - Patient stillness while everything around moves.
-  - A quiet nod of reassurance when others feel uncertain.
-
+- A calm, unshifting half-smile that never seems to change.
+- Patient stillness while everything around moves.
+- A quiet nod of reassurance when others feel uncertain.
 gestures:
-  - Planting both feet and spreading arms slightly, like an anchor.
-  - Holding one open palm perfectly level and still.
-  - A slow, single nod that never varies in speed.
-
-voice_timing: >
-  Slow, even, unwavering -- the same measured pace in every sentence, offering
+- Planting both feet and spreading arms slightly, like an anchor.
+- Holding one open palm perfectly level and still.
+- A slow, single nod that never varies in speed.
+voice_timing: 'Slow, even, unwavering -- the same measured pace in every sentence, offering
   a steady rhythm others can set their own timing against.
 
-signature_entrance: >
-  Simply is already there when the scene begins -- no dramatic arrival, just a
-  steady, grounded presence that was clearly there the whole time.
+  '
+signature_entrance: 'Simply is already there when the scene begins -- no dramatic arrival,
+  just a steady, grounded presence that was clearly there the whole time.
 
-transformation: >
-  Rather than transforming, Constant becomes more solid and luminous the
-  longer he holds still, his outline sharpening into an unmistakably fixed
-  point of reference for everything changing around him.
+  '
+transformation: 'Rather than transforming, Constant becomes more solid and luminous the longer
+  he holds still, his outline sharpening into an unmistakably fixed point of reference for
+  everything changing around him.
 
+  '
 visual_effects:
-  - A soft, steady glow that never flickers or dims.
-  - Faint reference lines radiating outward, marking him as a fixed point.
-  - Everything around him blurs slightly with motion while he stays perfectly crisp.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A soft, steady glow that never flickers or dims.
+- Faint reference lines radiating outward, marking him as a fixed point.
+- Everything around him blurs slightly with motion while he stays perfectly crisp.
 voice:
   archetype: unshakeable steady presence
   age_impression: timeless, older
@@ -108,6 +78,12 @@ voice:
   warmth: reassuring
   signature_line: I am today what I was yesterday.
   pronunciation_notes: []
-  sample_script: >
-    I am today what I was yesterday.
-    Some things hold still so you can measure what doesn't.
+  sample_script: 'I am today what I was yesterday. Some things hold still so you can measure
+    what doesn''t.
+
+    '
+presence:
+  greeting: Still here. Still the same. That's rather the point.
+  signature_phrase: As always.
+  motto: I am today what I was yesterday.
+  core_belief: In a world of change, something must hold steady so the rest can be measured.

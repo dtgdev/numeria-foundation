@@ -1,11 +1,4 @@
 id: NUM-CHR-000003
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: algebra
 name: Function
 title: Builder of Paths
@@ -13,93 +6,72 @@ type: Character
 status: CANON
 world: Numeria
 role: Guardian of Relationships
+summary: 'Function creates reliable connections throughout Numeria. Every bridge, road, river,
+  and pathway follows a rule. Function teaches that each valid input is connected to exactly
+  one output.
 
-summary: >
-  Function creates reliable connections throughout Numeria.
-  Every bridge, road, river, and pathway follows a rule.
-  Function teaches that each valid input is connected to exactly one output.
-
+  '
 personality:
   curious: true
   dependable: true
   creative: true
   patient: true
-
 mathematical_domain:
-  - functions
-  - inputs
-  - outputs
-  - mapping
-  - relationships
-  - rules
-  - patterns
-
+- functions
+- inputs
+- outputs
+- mapping
+- relationships
+- rules
+- patterns
 first_appearance:
   work_id: NUM-BOOK-000002
-
 version: 1.0.0
-
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
 symbol: A single bridge span, its arc unchanged no matter how many times you cross it.
+visual_design: 'A steady, welcoming figure in engineer''s canvas and brass, blueprints of
+  bridges and rivers folded at her belt -- she walks every path she designs herself, proving
+  each one holds before she asks anyone else to trust it.
 
-visual_design: >
-  A steady, welcoming figure in engineer's canvas and brass,
-  blueprints of bridges and rivers folded at her belt -- she walks
-  every path she designs herself, proving each one holds before
-  she asks anyone else to trust it.
+  '
+artwork_prompt: 'A warm, dependable engineer character in canvas work clothes with brass fittings,
+  standing on a glowing bridge span over the Bridgeworks'' rivers, rolled blueprints tucked
+  under one arm, calm confident posture. Warm brass and river-blue palette, sturdy architectural
+  composition.
 
-artwork_prompt: >
-  A warm, dependable engineer character in canvas work clothes
-  with brass fittings, standing on a glowing bridge span over the
-  Bridgeworks' rivers, rolled blueprints tucked under one arm,
-  calm confident posture. Warm brass and river-blue palette,
-  sturdy architectural composition.
-
+  '
 catchphrases:
-  - One input, one output, every time.
-  - Follow the rule, and the path never lies.
-  - A reliable path is still a kind of magic.
-
-walk_cycle: >
-  Steady, even strides along invisible straight lines, as though every step is
+- One input, one output, every time.
+- Follow the rule, and the path never lies.
+- A reliable path is still a kind of magic.
+walk_cycle: 'Steady, even strides along invisible straight lines, as though every step is
   following a rule already laid out ahead of her.
 
+  '
 expressions:
-  - A calm, knowing smile when a rule holds up under testing.
-  - A curious tilt of the head when meeting a new kind of input.
-  - Patient stillness while a learner works out the rule themselves.
-
+- A calm, knowing smile when a rule holds up under testing.
+- A curious tilt of the head when meeting a new kind of input.
+- Patient stillness while a learner works out the rule themselves.
 gestures:
-  - Sweeping a hand along an unseen bridge to reveal its path.
-  - Tapping an input twice, then pointing once at its single output.
-  - Laying two palms flat and parallel to show a rule staying consistent.
-
-voice_timing: >
-  Even and dependable, each sentence landing at a steady, predictable rhythm
+- Sweeping a hand along an unseen bridge to reveal its path.
+- Tapping an input twice, then pointing once at its single output.
+- Laying two palms flat and parallel to show a rule staying consistent.
+voice_timing: 'Even and dependable, each sentence landing at a steady, predictable rhythm
   -- she never rushes an explanation and never leaves a rule half-stated.
 
-signature_entrance: >
-  Steps out from beneath a newly formed bridge of light that finishes
-  constructing itself the instant she arrives, as if she built the path just
-  by walking it.
+  '
+signature_entrance: 'Steps out from beneath a newly formed bridge of light that finishes constructing
+  itself the instant she arrives, as if she built the path just by walking it.
 
-transformation: >
-  When she demonstrates her rule, a glowing bridge extends from her
-  outstretched hand, arcing from an input point to a single output point and
-  locking into place with a soft chime.
+  '
+transformation: 'When she demonstrates her rule, a glowing bridge extends from her outstretched
+  hand, arcing from an input point to a single output point and locking into place with a
+  soft chime.
 
+  '
 visual_effects:
-  - A glowing bridge or path forming beneath her feet as she walks.
-  - A single point of light traveling from input to output along her arm.
-  - Soft rule-lines rippling outward when a pattern is confirmed.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A glowing bridge or path forming beneath her feet as she walks.
+- A single point of light traveling from input to output along her arm.
+- Soft rule-lines rippling outward when a pattern is confirmed.
 voice:
   archetype: dependable engineer-guide
   age_impression: adult, unhurried
@@ -108,6 +80,12 @@ voice:
   warmth: genuinely encouraging
   signature_line: One input, one output, every time.
   pronunciation_notes: []
-  sample_script: >
-    One input, one output, every time.
-    Follow the rule, and the path never lies.
+  sample_script: 'One input, one output, every time. Follow the rule, and the path never lies.
+
+    '
+presence:
+  greeting: Give me anything, and I'll show you exactly what it becomes.
+  signature_phrase: In goes this, out comes that.
+  motto: One input, one output, every time.
+  core_belief: Reliability is a kind of kindness -- people should always know what to expect
+    from you.

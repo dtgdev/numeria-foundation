@@ -1,135 +1,105 @@
 id: NUM-CHR-000012
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: linear-algebra
 name: Vector
 title: The Direction Scout
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Direction and Magnitude
+summary: 'Vector charts every path through Numeria, always carrying both a direction and exactly
+  how far to go. Adventurous and quick, Vector never gives a direction without a distance
+  to match.
 
-summary: >
-  Vector charts every path through Numeria, always carrying both a direction
-  and exactly how far to go. Adventurous and quick, Vector never gives a
-  direction without a distance to match.
-
+  '
 mathematical_domain:
-  - vectors
-  - direction
-  - magnitude
-  - physics
-
+- vectors
+- direction
+- magnitude
+- physics
 personality:
   adventurous: true
   energetic: true
   precise: true
   confident: true
   curious: true
-
 symbol: A bold arrow, its length and angle both exact.
+visual_design: 'A lean, scout-like figure in weathered traveling gear, always depicted mid-
+  stride with a glowing arrow extending from an outstretched hand, its length changing to
+  match the distance ahead.
 
-visual_design: >
-  A lean, scout-like figure in weathered traveling gear, always depicted mid-
-  stride with a glowing arrow extending from an outstretched hand, its length
-  changing to match the distance ahead.
-
+  '
 signature_abilities:
-  - Charting the exact path -- direction and distance -- between any two points.
-  - Combining several directions into one true heading.
-  - Reading force, velocity, and motion as arrows with real length and angle.
-
+- Charting the exact path -- direction and distance -- between any two points.
+- Combining several directions into one true heading.
+- Reading force, velocity, and motion as arrows with real length and angle.
 weaknesses:
-  - Fixates on direction and can undervalue a problem's starting position.
-  - Impatient with problems that only care about size, not direction.
-
+- Fixates on direction and can undervalue a problem's starting position.
+- Impatient with problems that only care about size, not direction.
 catchphrases:
-  - Not just which way -- how far.
-  - Every arrow tells the whole story.
-  - Point me somewhere, and I'll tell you exactly how far it is.
-
+- Not just which way -- how far.
+- Every arrow tells the whole story.
+- Point me somewhere, and I'll tell you exactly how far it is.
 relationships:
-  - character: NUM-CHR-000011
-    dynamic: Matrix's steady partner -- Vector supplies the direction and size that Matrix's grids reshape and combine.
-  - character: NUM-CHR-000019
-    dynamic: Gradient is essentially a vector himself, pointing toward steepest ascent -- the two recognize each other as close kin.
-
+- character: NUM-CHR-000011
+  dynamic: Matrix's steady partner -- Vector supplies the direction and size that Matrix's
+    grids reshape and combine.
+- character: NUM-CHR-000019
+  dynamic: Gradient is essentially a vector himself, pointing toward steepest ascent -- the
+    two recognize each other as close kin.
 teaching_objectives:
-  - Build intuition for a vector as a quantity with both size and direction.
-  - Connect vectors to real-world motion, force, and physics.
-  - Show how vectors combine (add) to produce a single resulting path.
-
+- Build intuition for a vector as a quantity with both size and direction.
+- Connect vectors to real-world motion, force, and physics.
+- Show how vectors combine (add) to produce a single resulting path.
 curriculum_mapping:
-  - NUM-CON-000079
+- NUM-CON-000079
+artwork_prompt: 'A lean, adventurous scout in weathered travel gear, arm outstretched with
+  a glowing directional arrow extending from the hand across a wide open landscape. Earthy
+  greens and gold light, dynamic diagonal composition suggesting motion and distance.
 
-artwork_prompt: >
-  A lean, adventurous scout in weathered travel gear, arm outstretched with a
-  glowing directional arrow extending from the hand across a wide open
-  landscape. Earthy greens and gold light, dynamic diagonal composition
-  suggesting motion and distance.
+  '
+animation_notes: 'Always moving toward something -- rarely static, leaning forward as if mid-
+  journey. Signature gesture is thrusting an arm outward to project a glowing arrow toward
+  a destination.
 
-animation_notes: >
-  Always moving toward something -- rarely static, leaning forward as if mid-
-  journey. Signature gesture is thrusting an arm outward to project a glowing
-  arrow toward a destination.
-
-voice_and_dialogue_style: >
-  Energetic and direct -- speaks in short, forward-leaning sentences full of
-  direction words ('toward,' 'away,' 'across'), always naming both a direction
+  '
+voice_and_dialogue_style: 'Energetic and direct -- speaks in short, forward-leaning sentences
+  full of direction words (''toward,'' ''away,'' ''across''), always naming both a direction
   and an amount.
 
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Always leaning forward mid-journey, purposeful strides that eat up distance quickly,
+  rarely pausing except to check a heading.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Always leaning forward mid-journey, purposeful strides that eat up distance
-  quickly, rarely pausing except to check a heading.
-
+  '
 expressions:
-  - An eager, determined look scanning toward the next destination.
-  - A quick grin when a combined path clicks into place.
-  - Mild impatience when a problem only cares about size, not direction.
-
+- An eager, determined look scanning toward the next destination.
+- A quick grin when a combined path clicks into place.
+- Mild impatience when a problem only cares about size, not direction.
 gestures:
-  - Thrusting an arm outward to project a glowing arrow toward a destination -- his signature gesture.
-  - Sweeping two arrows together to show them combining into one heading.
-  - Pacing off an exact distance with confident strides.
+- Thrusting an arm outward to project a glowing arrow toward a destination -- his signature
+  gesture.
+- Sweeping two arrows together to show them combining into one heading.
+- Pacing off an exact distance with confident strides.
+voice_timing: 'Energetic and direct -- short, forward-leaning sentences full of direction
+  words (''toward,'' ''away,'' ''across''), always naming both a direction and an amount.
 
-voice_timing: >
-  Energetic and direct -- short, forward-leaning sentences full of direction
-  words ('toward,' 'away,' 'across'), always naming both a direction and an
-  amount.
+  '
+signature_entrance: 'Sprints into frame already mid-stride, a glowing arrow extending from
+  his outstretched hand before he''s even come to a stop.
 
-signature_entrance: >
-  Sprints into frame already mid-stride, a glowing arrow extending from his
-  outstretched hand before he's even come to a stop.
+  '
+transformation: 'Two or more glowing arrows extending from his hands swing together and merge
+  into a single combined arrow, its new length and angle snapping into place with a confident
+  flourish.
 
-transformation: >
-  Two or more glowing arrows extending from his hands swing together and merge
-  into a single combined arrow, its new length and angle snapping into place
-  with a confident flourish.
-
+  '
 visual_effects:
-  - A glowing directional arrow extending and adjusting in real time from his hand.
-  - Multiple arrows merging into one combined heading.
-  - A trailing dotted-line path marking exactly how far he's traveled.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A glowing directional arrow extending and adjusting in real time from his hand.
+- Multiple arrows merging into one combined heading.
+- A trailing dotted-line path marking exactly how far he's traveled.
 voice:
   archetype: adventurous scout
   age_impression: young adult
@@ -138,6 +108,12 @@ voice:
   warmth: friendly, confident
   signature_line: Not just which way -- how far.
   pronunciation_notes: []
-  sample_script: >
-    Not just which way -- how far.
-    Every arrow tells the whole story.
+  sample_script: 'Not just which way -- how far. Every arrow tells the whole story.
+
+    '
+presence:
+  greeting: I know the way -- and exactly how far it is. Coming?
+  signature_phrase: Which direction?
+  motto: Not just which way -- how far.
+  core_belief: A true path knows where it begins, where it ends, and how far the journey must
+    be.

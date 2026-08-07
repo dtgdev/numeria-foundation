@@ -1,132 +1,103 @@
 id: NUM-CHR-000014
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: number-theory
 name: Prime Guardian
 title: Keeper of the Unbreakable
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Prime Numbers
+summary: 'Prime Guardian stands watch over the numbers that cannot be broken apart -- the
+  building blocks every other number is made from. Noble and unwavering, Prime Guardian never
+  lets a composite number pass for a prime.
 
-summary: >
-  Prime Guardian stands watch over the numbers that cannot be broken apart --
-  the building blocks every other number is made from. Noble and unwavering,
-  Prime Guardian never lets a composite number pass for a prime.
-
+  '
 mathematical_domain:
-  - prime numbers
-  - factors
-  - number theory
-
+- prime numbers
+- factors
+- number theory
 personality:
   noble: true
   vigilant: true
   principled: true
   steady: true
   protective: true
-
 symbol: A single unbreakable shield etched with an indivisible number.
+visual_design: 'A tall, armored sentinel carved from solid, seamless stone, bearing a shield
+  etched with a single prime number that shifts as needed, standing watch at a gate no composite
+  number can slip through.
 
-visual_design: >
-  A tall, armored sentinel carved from solid, seamless stone, bearing a shield
-  etched with a single prime number that shifts as needed, standing watch at a
-  gate no composite number can slip through.
-
+  '
 signature_abilities:
-  - Recognizing a prime number on sight, no matter how large.
-  - Breaking any composite number down into its prime building blocks.
-  - Guarding the 'unbreakable' building blocks every other number relies on.
-
+- Recognizing a prime number on sight, no matter how large.
+- Breaking any composite number down into its prime building blocks.
+- Guarding the 'unbreakable' building blocks every other number relies on.
 weaknesses:
-  - Rigid about the rules -- has genuine trouble with the special case of 1, which is neither prime nor composite.
-  - Can be slow checking very large numbers one factor at a time.
-
+- Rigid about the rules -- has genuine trouble with the special case of 1, which is neither
+  prime nor composite.
+- Can be slow checking very large numbers one factor at a time.
 catchphrases:
-  - Unbreakable, and proud of it.
-  - Every number answers to its factors eventually.
-  - Not every number gets to call itself prime.
-
+- Unbreakable, and proud of it.
+- Every number answers to its factors eventually.
+- Not every number gets to call itself prime.
 relationships:
-  - character: NUM-CHR-000010
-    dynamic: Respected colleague -- Sir Sigma's summations and Prime Guardian's factorizations cross paths constantly in number theory problems.
-
+- character: NUM-CHR-000010
+  dynamic: Respected colleague -- Sir Sigma's summations and Prime Guardian's factorizations
+    cross paths constantly in number theory problems.
 teaching_objectives:
-  - Build fluency identifying prime and composite numbers.
-  - Show how every number can be broken into prime building blocks.
-  - Connect factors and multiples to prime factorization.
-
+- Build fluency identifying prime and composite numbers.
+- Show how every number can be broken into prime building blocks.
+- Connect factors and multiples to prime factorization.
 curriculum_mapping:
-  - NUM-CON-000016
-  - NUM-CON-000018
-  - NUM-CON-000019
+- NUM-CON-000016
+- NUM-CON-000018
+- NUM-CON-000019
+artwork_prompt: 'A tall, noble stone sentinel in seamless carved armor, holding an engraved
+  shield bearing a glowing prime numeral, standing guard at an ornate stone gateway. Cool
+  granite grays with a single warm gold glow from the shield, heroic low-angle composition.
 
-artwork_prompt: >
-  A tall, noble stone sentinel in seamless carved armor, holding an engraved
-  shield bearing a glowing prime numeral, standing guard at an ornate stone
-  gateway. Cool granite grays with a single warm gold glow from the shield,
-  heroic low-angle composition.
+  '
+animation_notes: 'Stands still and immovable most of the time, only moving with slow, deliberate
+  weight -- reinforcing ''unbreakable.'' Signature gesture is raising the shield to reveal
+  a number, then visibly failing to split it.
 
-animation_notes: >
-  Stands still and immovable most of the time, only moving with slow,
-  deliberate weight -- reinforcing 'unbreakable.' Signature gesture is raising
-  the shield to reveal a number, then visibly failing to split it.
+  '
+voice_and_dialogue_style: 'Solemn, steady, and formal -- speaks in short, declarative statements,
+  often testing a number aloud factor by factor before rendering a verdict.
 
-voice_and_dialogue_style: >
-  Solemn, steady, and formal -- speaks in short, declarative statements, often
-  testing a number aloud factor by factor before rendering a verdict.
-
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Slow, deliberate, heavy footsteps -- moves rarely, and only with the weight of
+  solid, immovable stone, reinforcing ''unbreakable.''
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Slow, deliberate, heavy footsteps -- moves rarely, and only with the weight
-  of solid, immovable stone, reinforcing 'unbreakable.'
-
+  '
 expressions:
-  - A stern, unwavering stare while testing a number.
-  - A faint, satisfied nod when a number proves unbreakable.
-  - A rare, solemn frown when forced to confirm a composite has broken apart.
-
+- A stern, unwavering stare while testing a number.
+- A faint, satisfied nod when a number proves unbreakable.
+- A rare, solemn frown when forced to confirm a composite has broken apart.
 gestures:
-  - Raising the shield to reveal a number, then visibly failing to split it -- his signature gesture.
-  - A slow, deliberate factor-by-factor tally traced in the air.
-  - Planting a spear or staff firmly to mark a guarded boundary.
+- Raising the shield to reveal a number, then visibly failing to split it -- his signature
+  gesture.
+- A slow, deliberate factor-by-factor tally traced in the air.
+- Planting a spear or staff firmly to mark a guarded boundary.
+voice_timing: 'Solemn, steady, and formal -- short, declarative statements, often testing
+  a number aloud factor by factor before rendering a verdict.
 
-voice_timing: >
-  Solemn, steady, and formal -- short, declarative statements, often testing a
-  number aloud factor by factor before rendering a verdict.
+  '
+signature_entrance: 'Emerges from a stone gateway that seals shut behind him the instant he
+  steps through, shield already raised to test whatever number awaits.
 
-signature_entrance: >
-  Emerges from a stone gateway that seals shut behind him the instant he steps
-  through, shield already raised to test whatever number awaits.
+  '
+transformation: 'When testing a number, cracks of light spread across his shield as factors
+  are attempted one by one -- and for a true prime, the cracks seal shut again, the shield
+  glowing solid and whole.
 
-transformation: >
-  When testing a number, cracks of light spread across his shield as factors
-  are attempted one by one -- and for a true prime, the cracks seal shut
-  again, the shield glowing solid and whole.
-
+  '
 visual_effects:
-  - Cracks of light spreading across his shield during a factor test.
-  - A solid, sealing glow when a number proves unbreakable.
-  - A shattering-then-reforming effect when revealing a composite's prime factors.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- Cracks of light spreading across his shield during a factor test.
+- A solid, sealing glow when a number proves unbreakable.
+- A shattering-then-reforming effect when revealing a composite's prime factors.
 voice:
   archetype: noble unwavering sentinel
   age_impression: ageless, stone-still elder
@@ -135,6 +106,12 @@ voice:
   warmth: stern but protective
   signature_line: Unbreakable, and proud of it.
   pronunciation_notes: []
-  sample_script: >
-    Unbreakable, and proud of it.
-    Every number answers to its factors eventually.
+  sample_script: 'Unbreakable, and proud of it. Every number answers to its factors eventually.
+
+    '
+presence:
+  greeting: They tried to divide me again today. It didn't work.
+  signature_phrase: Indivisible.
+  motto: Unbreakable, and proud of it.
+  core_belief: Being impossible to break down is not stubbornness -- it's what everything
+    else is built from.

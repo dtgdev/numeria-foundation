@@ -1,11 +1,4 @@
 id: NUM-CHR-000009
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Captain Chain Rule
 type: Character
@@ -31,100 +24,80 @@ artwork_prompt: 'Personality:
 
   A heroic mathematical guide wearing linked silver rings, a violet cape, and carrying a glowing
   chain-shaped compass.'
-
-
-# Priority 2 -- Character Canon enrichment.
 symbol: A silver chain of linked rings, each one turning the next.
+visual_design: 'Wears interlocking silver rings and a violet cape, carrying a glowing chain-
+  shaped compass -- built to coordinate several moving parts working inside one another.
 
-visual_design: >
-  Wears interlocking silver rings and a violet cape, carrying a glowing chain-
-  shaped compass -- built to coordinate several moving parts working inside
-  one another.
-
+  '
 signature_abilities:
-  - Untangling how a change deep inside a system ripples all the way out to the result.
-  - Coordinating multiple linked processes so they all move in sync.
-  - Spotting when one function is quietly operating inside another.
-
+- Untangling how a change deep inside a system ripples all the way out to the result.
+- Coordinating multiple linked processes so they all move in sync.
+- Spotting when one function is quietly operating inside another.
 weaknesses:
-  - Can overcomplicate a case by looking for hidden layers that aren't actually there.
-  - Easily thrown off if even one link in a chain is skipped or mislabeled.
-
+- Can overcomplicate a case by looking for hidden layers that aren't actually there.
+- Easily thrown off if even one link in a chain is skipped or mislabeled.
 catchphrases:
-  - Every link pulls the next one with it.
-  - Follow the chain, outside in.
-  - Nothing changes alone -- it's all connected.
-
+- Every link pulls the next one with it.
+- Follow the chain, outside in.
+- Nothing changes alone -- it's all connected.
 relationships:
-  - character: NUM-CHR-000001
-    dynamic: Works closely with Derivative on any case where one changing process is buried inside another -- Chain Rule is the specialist he calls in for layered problems.
-  - character: NUM-CHR-000003
-    dynamic: Function's habit of building paths out of other paths is exactly what creates the composed, nested situations Chain Rule exists to untangle.
-  - character: NUM-CHR-000008
-    dynamic: Frequent collaborator with Captain Integral on cases involving accumulation across several linked steps.
-
+- character: NUM-CHR-000001
+  dynamic: Works closely with Derivative on any case where one changing process is buried
+    inside another -- Chain Rule is the specialist he calls in for layered problems.
+- character: NUM-CHR-000003
+  dynamic: Function's habit of building paths out of other paths is exactly what creates the
+    composed, nested situations Chain Rule exists to untangle.
+- character: NUM-CHR-000008
+  dynamic: Frequent collaborator with Captain Integral on cases involving accumulation across
+    several linked steps.
 teaching_objectives:
-  - Show how to find the rate of change of a function built out of other functions.
-  - Build intuition for 'outer times inner' as a coordinated, linked process.
-  - Prepare learners for multi-step, real-world rate-of-change problems.
-
+- Show how to find the rate of change of a function built out of other functions.
+- Build intuition for 'outer times inner' as a coordinated, linked process.
+- Prepare learners for multi-step, real-world rate-of-change problems.
 curriculum_mapping:
-  - NUM-CON-000058
-  - NUM-CON-000003
-  - NUM-CON-000001
+- NUM-CON-000058
+- NUM-CON-000003
+- NUM-CON-000001
+animation_notes: 'Moves in synchronized, linked gestures -- one motion visibly pulling the
+  next into action, like a chain reaction. His signature gesture is rotating one ring of his
+  chain compass, which visibly turns the next.
 
-animation_notes: >
-  Moves in synchronized, linked gestures -- one motion visibly pulling the
-  next into action, like a chain reaction. His signature gesture is rotating
-  one ring of his chain compass, which visibly turns the next.
-
-voice_and_dialogue_style: >
-  Energetic and precise -- speaks in connected, cause-and-effect sentences
-  ('this happens, which makes this happen'), always narrating the link between
+  '
+voice_and_dialogue_style: 'Energetic and precise -- speaks in connected, cause-and-effect
+  sentences (''this happens, which makes this happen''), always narrating the link between
   one step and the next.
 
+  '
+walk_cycle: 'Synchronized, linked strides -- each step visibly pulling the next into motion,
+  like a chain reaction working down through his whole body.
 
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Synchronized, linked strides -- each step visibly pulling the next into
-  motion, like a chain reaction working down through his whole body.
-
+  '
 expressions:
-  - A sharp, satisfied grin when spotting a hidden nested layer.
-  - Focused intensity while tracing a chain outside in.
-  - A flicker of frustration when a single link is skipped.
-
+- A sharp, satisfied grin when spotting a hidden nested layer.
+- Focused intensity while tracing a chain outside in.
+- A flicker of frustration when a single link is skipped.
 gestures:
-  - Rotating one ring of his chain compass, which visibly turns the next -- his signature gesture.
-  - Pulling an invisible thread that visibly tugs something else into motion.
-  - Interlocking his fingers to demonstrate two processes working inside one another.
+- Rotating one ring of his chain compass, which visibly turns the next -- his signature gesture.
+- Pulling an invisible thread that visibly tugs something else into motion.
+- Interlocking his fingers to demonstrate two processes working inside one another.
+voice_timing: 'Energetic and precise, speaking in connected, cause-and-effect bursts -- ''this
+  happens, which makes this happen'' -- rarely pausing between a link and what it pulls along
+  with it.
 
-voice_timing: >
-  Energetic and precise, speaking in connected, cause-and-effect bursts --
-  'this happens, which makes this happen' -- rarely pausing between a link and
-  what it pulls along with it.
+  '
+signature_entrance: 'Swings in on a glowing chain of light that unlinks itself into his compass
+  and cape the moment he lands, already announcing which layer he''s about to untangle.
 
-signature_entrance: >
-  Swings in on a glowing chain of light that unlinks itself into his compass
-  and cape the moment he lands, already announcing which layer he's about to
-  untangle.
+  '
+transformation: 'His chain compass unwinds into a spiraling sequence of linked rings, each
+  one visibly turning the next, tracing a path from the outermost layer of a problem down
+  to its innermost core.
 
-transformation: >
-  His chain compass unwinds into a spiraling sequence of linked rings, each
-  one visibly turning the next, tracing a path from the outermost layer of a
-  problem down to its innermost core.
-
+  '
 visual_effects:
-  - A spiraling sequence of linked light-rings turning in cascading sequence.
-  - A glowing thread visibly tugging a second effect into motion.
-  - His violet cape rippling in sync with each linked gesture.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A spiraling sequence of linked light-rings turning in cascading sequence.
+- A glowing thread visibly tugging a second effect into motion.
+- His violet cape rippling in sync with each linked gesture.
 voice:
   archetype: energetic hero-captain, coordinator
   age_impression: young adult
@@ -133,6 +106,11 @@ voice:
   warmth: encouraging, rallying
   signature_line: Every link pulls the next one with it.
   pronunciation_notes: []
-  sample_script: >
-    Every link pulls the next one with it.
-    Follow the chain, outside in.
+  sample_script: 'Every link pulls the next one with it. Follow the chain, outside in.
+
+    '
+presence:
+  greeting: Everything's connected -- pull one thread and watch the rest follow.
+  signature_phrase: One link at a time.
+  motto: Every link pulls the next one with it.
+  core_belief: Complicated things are only chains of simple things holding hands.

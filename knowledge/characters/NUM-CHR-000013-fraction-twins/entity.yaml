@@ -1,137 +1,104 @@
 id: NUM-CHR-000013
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: number-theory
 name: Fraction Twins
 title: Parts of One Whole
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardians of Fair Shares
+summary: 'The Fraction Twins never appear apart -- one always counting how many parts you
+  have, the other always reminding everyone how many parts make the whole. Playful and inseparable,
+  they teach that a fraction only makes sense as a pair.
 
-summary: >
-  The Fraction Twins never appear apart -- one always counting how many parts
-  you have, the other always reminding everyone how many parts make the whole.
-  Playful and inseparable, they teach that a fraction only makes sense as a
-  pair.
-
+  '
 mathematical_domain:
-  - fractions
-  - parts and wholes
-  - ratios
-  - sharing
-
+- fractions
+- parts and wholes
+- ratios
+- sharing
 personality:
   playful: true
   inseparable: true
   cheerful: true
   quick-witted: true
   cooperative: true
-
 symbol: Two matching halves of one circle, always shown side by side.
+visual_design: 'Two identical, brightly dressed siblings, one in sunrise orange (always pointing
+  at ''how many''), the other in deep plum (always pointing at ''how many make the whole''),
+  forever standing back to back.
 
-visual_design: >
-  Two identical, brightly dressed siblings, one in sunrise orange (always
-  pointing at 'how many'), the other in deep plum (always pointing at 'how
-  many make the whole'), forever standing back to back.
-
+  '
 signature_abilities:
-  - Splitting any whole into perfectly equal parts on sight.
-  - Instantly finding an equivalent fraction that means the same amount.
-  - Settling arguments over 'who got more' with an exact, fair comparison.
-
+- Splitting any whole into perfectly equal parts on sight.
+- Instantly finding an equivalent fraction that means the same amount.
+- Settling arguments over 'who got more' with an exact, fair comparison.
 weaknesses:
-  - Neither twin can solve a fraction problem alone -- they need each other to make sense of anything.
-  - Get flustered when a whole isn't split into equal pieces to begin with.
-
+- Neither twin can solve a fraction problem alone -- they need each other to make sense of
+  anything.
+- Get flustered when a whole isn't split into equal pieces to begin with.
 catchphrases:
-  - I'm nothing without my other half.
-  - Equal pieces, or it doesn't count.
-  - Same amount, different name -- we see right through that.
-
+- I'm nothing without my other half.
+- Equal pieces, or it doesn't count.
+- Same amount, different name -- we see right through that.
 relationships:
-  - character: NUM-CHR-000003
-    dynamic: Function admires how reliably the Twins turn 'part' and 'whole' into a trustworthy relationship, much like his own rule-bound mappings.
-
+- character: NUM-CHR-000003
+  dynamic: Function admires how reliably the Twins turn 'part' and 'whole' into a trustworthy
+    relationship, much like his own rule-bound mappings.
 teaching_objectives:
-  - 'Build intuition for a fraction as an inseparable pair: parts counted, and parts in the whole.'
-  - Show that different-looking fractions can name the same amount.
-  - Develop confidence comparing and simplifying fractions.
-
+- 'Build intuition for a fraction as an inseparable pair: parts counted, and parts in the
+  whole.'
+- Show that different-looking fractions can name the same amount.
+- Develop confidence comparing and simplifying fractions.
 curriculum_mapping:
-  - NUM-CON-000021
-  - NUM-CON-000024
-  - NUM-CON-000026
+- NUM-CON-000021
+- NUM-CON-000024
+- NUM-CON-000026
+artwork_prompt: 'Two identical, playful sibling characters standing back to back, one in warm
+  sunrise orange holding a glowing numeral, the other in deep plum holding a matching glowing
+  numeral beneath a dividing line, together forming one circular pie shape between them. Warm,
+  friendly, storybook illustration style.
 
-artwork_prompt: >
-  Two identical, playful sibling characters standing back to back, one in warm
-  sunrise orange holding a glowing numeral, the other in deep plum holding a
-  matching glowing numeral beneath a dividing line, together forming one
-  circular pie shape between them. Warm, friendly, storybook illustration
-  style.
+  '
+animation_notes: 'Always move in mirrored, synchronized motion -- when one gestures, the other
+  completes the gesture a beat later. Their signature move is spinning back to back to reveal
+  a completed fraction between them.
 
-animation_notes: >
-  Always move in mirrored, synchronized motion -- when one gestures, the other
-  completes the gesture a beat later. Their signature move is spinning back to
-  back to reveal a completed fraction between them.
+  '
+voice_and_dialogue_style: 'Bouncy and quick, finishing each other''s sentences -- one twin
+  states the count, the other immediately states the whole, like a rehearsed call-and- response.
 
-voice_and_dialogue_style: >
-  Bouncy and quick, finishing each other's sentences -- one twin states the
-  count, the other immediately states the whole, like a rehearsed call-and-
-  response.
-
+  '
 creator:
   organization: Numeria Foundation
-
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Mirrored, synchronized steps -- when one twin moves, the other completes the
+walk_cycle: 'Mirrored, synchronized steps -- when one twin moves, the other completes the
   same motion a beat later, always in perfect back-to-back balance.
 
+  '
 expressions:
-  - Matching delighted grins when a fair split is found.
-  - A synchronized raised eyebrow when a whole isn't split evenly.
-  - Playful, mirrored winks aimed at each other.
-
+- Matching delighted grins when a fair split is found.
+- A synchronized raised eyebrow when a whole isn't split evenly.
+- Playful, mirrored winks aimed at each other.
 gestures:
-  - Spinning back to back to reveal a completed fraction between them -- their signature move.
-  - One twin holding up a count while the other holds up the whole.
-  - Clasping hands to show two fractions are secretly equivalent.
+- Spinning back to back to reveal a completed fraction between them -- their signature move.
+- One twin holding up a count while the other holds up the whole.
+- Clasping hands to show two fractions are secretly equivalent.
+voice_timing: 'Bouncy and quick, finishing each other''s sentences -- one twin states the
+  count, the other immediately states the whole, like a rehearsed call-and- response.
 
-voice_timing: >
-  Bouncy and quick, finishing each other's sentences -- one twin states the
-  count, the other immediately states the whole, like a rehearsed call-and-
-  response.
+  '
+signature_entrance: 'Cartwheel in from opposite sides of the frame and land back to back in
+  perfect sync, already mid-sentence, finishing each other''s introduction.
 
-signature_entrance: >
-  Cartwheel in from opposite sides of the frame and land back to back in
-  perfect sync, already mid-sentence, finishing each other's introduction.
+  '
+transformation: 'The two spin rapidly back to back until their orange and plum halves blur
+  together into one glowing circular pie shape, split perfectly down the middle.
 
-transformation: >
-  The two spin rapidly back to back until their orange and plum halves blur
-  together into one glowing circular pie shape, split perfectly down the
-  middle.
-
+  '
 visual_effects:
-  - A glowing pie shape forming in the space between them as they spin.
-  - Matching sparkle bursts appearing on both twins simultaneously.
-  - A dividing line of light appearing exactly between their two halves.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A glowing pie shape forming in the space between them as they spin.
+- Matching sparkle bursts appearing on both twins simultaneously.
+- A dividing line of light appearing exactly between their two halves.
 voice:
   archetype: playful inseparable duo
   age_impression: youthful, childlike energy
@@ -140,7 +107,14 @@ voice:
   warmth: cheerful and warm
   signature_line: I'm nothing without my other half.
   pronunciation_notes:
-    - Read as one overlapping voice trading lines back and forth, not two separate readings -- the twins never speak fully apart.
-  sample_script: >
-    I'm nothing without my other half.
-    Equal pieces, or it doesn't count.
+  - Read as one overlapping voice trading lines back and forth, not two separate readings
+    -- the twins never speak fully apart.
+  sample_script: 'I''m nothing without my other half. Equal pieces, or it doesn''t count.
+
+    '
+presence:
+  greeting: Half for you, half for me -- now we're whole!
+  signature_phrase: Fair shares!
+  motto: I'm nothing without my other half.
+  core_belief: Sharing fairly isn't losing a part -- it's how everyone gets to belong to the
+    whole.

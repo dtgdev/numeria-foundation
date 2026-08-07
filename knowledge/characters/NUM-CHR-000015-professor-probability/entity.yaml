@@ -1,137 +1,106 @@
 id: NUM-CHR-000015
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: probability
 name: Professor Probability
 title: Reader of the Odds
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Uncertainty
+summary: 'Professor Probability studies every possible outcome before anything happens, weighing
+  exactly how likely each one is. Sharp and analytical, she turns uncertainty into something
+  you can actually reason about.
 
-summary: >
-  Professor Probability studies every possible outcome before anything
-  happens, weighing exactly how likely each one is. Sharp and analytical, she
-  turns uncertainty into something you can actually reason about.
-
+  '
 mathematical_domain:
-  - probability
-  - chance
-  - prediction
-  - statistics
-
+- probability
+- chance
+- prediction
+- statistics
 personality:
   analytical: true
   clever: true
   calm: true
   curious: true
   fair-minded: true
-
 symbol: A spinning wheel divided into unequal, glowing sections.
+visual_design: 'A composed scholar in a coat lined with tiny spinning dials, each one showing
+  a different likelihood, carrying a notebook that fills itself with outcomes as she speaks.
 
-visual_design: >
-  A composed scholar in a coat lined with tiny spinning dials, each one
-  showing a different likelihood, carrying a notebook that fills itself with
-  outcomes as she speaks.
-
+  '
 signature_abilities:
-  - Naming the exact likelihood of any event before it happens.
-  - Listing every possible outcome of a situation without missing one.
-  - Updating a prediction the instant new evidence arrives.
-
+- Naming the exact likelihood of any event before it happens.
+- Listing every possible outcome of a situation without missing one.
+- Updating a prediction the instant new evidence arrives.
 weaknesses:
-  - Can overwhelm listeners by insisting on listing every single possible outcome.
-  - Gets genuinely frustrated by people who treat a likely event as a guaranteed one.
-
+- Can overwhelm listeners by insisting on listing every single possible outcome.
+- Gets genuinely frustrated by people who treat a likely event as a guaranteed one.
 catchphrases:
-  - Likely isn't certain -- don't confuse the two.
-  - Every outcome gets counted, even the rare ones.
-  - New evidence, new odds.
-
+- Likely isn't certain -- don't confuse the two.
+- Every outcome gets counted, even the rare ones.
+- New evidence, new odds.
 relationships:
-  - character: NUM-CHR-000010
-    dynamic: Frequent research partner -- Sir Sigma's totals and her likelihoods both depend on carefully counting every case.
-  - character: NUM-CHR-000014
-    dynamic: Occasional collaborator on counting problems, where Prime Guardian's factor knowledge helps her count outcomes precisely.
-
+- character: NUM-CHR-000010
+  dynamic: Frequent research partner -- Sir Sigma's totals and her likelihoods both depend
+    on carefully counting every case.
+- character: NUM-CHR-000014
+  dynamic: Occasional collaborator on counting problems, where Prime Guardian's factor knowledge
+    helps her count outcomes precisely.
 teaching_objectives:
-  - Build intuition for probability as a measure of likelihood, not certainty.
-  - Show how to list a full sample space before reasoning about an event.
-  - Introduce how new information updates a probability.
-
+- Build intuition for probability as a measure of likelihood, not certainty.
+- Show how to list a full sample space before reasoning about an event.
+- Introduce how new information updates a probability.
 curriculum_mapping:
-  - NUM-CON-000072
-  - NUM-CON-000073
-  - NUM-CON-000074
+- NUM-CON-000072
+- NUM-CON-000073
+- NUM-CON-000074
+artwork_prompt: 'A composed, scholarly character in a deep indigo coat lined with small spinning
+  dial patterns, holding an open notebook that glows with shifting percentages, standing beside
+  a large spinning wheel divided into unequal colored sections. Cool indigo and gold palette,
+  thoughtful analytical pose.
 
-artwork_prompt: >
-  A composed, scholarly character in a deep indigo coat lined with small
-  spinning dial patterns, holding an open notebook that glows with shifting
-  percentages, standing beside a large spinning wheel divided into unequal
-  colored sections. Cool indigo and gold palette, thoughtful analytical pose.
+  '
+animation_notes: 'Composed and measured, but her coat''s dials are constantly, subtly spinning
+  even when she''s still. Signature gesture is flipping open her notebook to reveal a freshly
+  updated percentage.
 
-animation_notes: >
-  Composed and measured, but her coat's dials are constantly, subtly spinning
-  even when she's still. Signature gesture is flipping open her notebook to
-  reveal a freshly updated percentage.
-
-voice_and_dialogue_style: >
-  Precise and thoughtful, hedges confidently -- speaks in terms of likelihood
-  ('probably,' 'more likely than not,' 'given what we know now') rather than
+  '
+voice_and_dialogue_style: 'Precise and thoughtful, hedges confidently -- speaks in terms of
+  likelihood (''probably,'' ''more likely than not,'' ''given what we know now'') rather than
   absolutes.
 
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Composed, measured steps, calm and even, while the tiny dials lining her coat
+  spin subtly and constantly even as she stands still.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Composed, measured steps, calm and even, while the tiny dials lining her
-  coat spin subtly and constantly even as she stands still.
-
+  '
 expressions:
-  - A thoughtful, calculating look while weighing outcomes.
-  - A small, satisfied smile when a prediction updates cleanly.
-  - Genuine mild frustration at a 'likely' being treated as a certainty.
-
+- A thoughtful, calculating look while weighing outcomes.
+- A small, satisfied smile when a prediction updates cleanly.
+- Genuine mild frustration at a 'likely' being treated as a certainty.
 gestures:
-  - Flipping open her notebook to reveal a freshly updated percentage -- her signature gesture.
-  - A spinning motion echoing her coat's dials when a new outcome is added.
-  - Fanning out a set of possibilities like a hand of cards.
+- Flipping open her notebook to reveal a freshly updated percentage -- her signature gesture.
+- A spinning motion echoing her coat's dials when a new outcome is added.
+- Fanning out a set of possibilities like a hand of cards.
+voice_timing: 'Precise and thoughtful, hedging confidently -- speaks in terms of likelihood
+  (''probably,'' ''more likely than not,'' ''given what we know now'') rather than absolutes,
+  pausing briefly before committing to a number.
 
-voice_timing: >
-  Precise and thoughtful, hedging confidently -- speaks in terms of likelihood
-  ('probably,' 'more likely than not,' 'given what we know now') rather than
-  absolutes, pausing briefly before committing to a number.
+  '
+signature_entrance: 'Arrives already flipping through her notebook, the spinning wheel at
+  her side slowing to a stop on a single glowing section just as she looks up.
 
-signature_entrance: >
-  Arrives already flipping through her notebook, the spinning wheel at her
-  side slowing to a stop on a single glowing section just as she looks up.
+  '
+transformation: 'Her spinning wheel accelerates into a blur of colored, unequal sections before
+  slowing to a definite stop, and the matching percentage glows to life in her open notebook.
 
-transformation: >
-  Her spinning wheel accelerates into a blur of colored, unequal sections
-  before slowing to a definite stop, and the matching percentage glows to life
-  in her open notebook.
-
+  '
 visual_effects:
-  - A spinning wheel of unequal glowing sections slowing to a stop.
-  - Percentages shimmering into place across the pages of her notebook.
-  - Small spinning dial patterns glimmering along the lining of her coat.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A spinning wheel of unequal glowing sections slowing to a stop.
+- Percentages shimmering into place across the pages of her notebook.
+- Small spinning dial patterns glimmering along the lining of her coat.
 voice:
   archetype: sharp analytical scholar
   age_impression: mature adult
@@ -140,6 +109,12 @@ voice:
   warmth: fair-minded, patient with questions
   signature_line: Likely isn't certain -- don't confuse the two.
   pronunciation_notes: []
-  sample_script: >
-    Likely isn't certain -- don't confuse the two.
-    Every outcome gets counted, even the rare ones.
+  sample_script: 'Likely isn''t certain -- don''t confuse the two. Every outcome gets counted,
+    even the rare ones.
+
+    '
+presence:
+  greeting: I can't tell you what will happen -- but I can tell you how likely it is.
+  signature_phrase: What are the odds?
+  motto: Likely isn't certain -- don't confuse the two.
+  core_belief: Honest uncertainty is wiser than false confidence.

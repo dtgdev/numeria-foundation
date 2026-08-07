@@ -1,140 +1,106 @@
 id: NUM-CHR-000007
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Tangent
 title: Master of One Perfect Touch
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Direction
+summary: 'Tangent specializes in understanding direction at a single moment. Fast, confident,
+  and precise, Tangent can instantly determine the best path forward from exactly where he
+  stands.
 
-summary: >
-  Tangent specializes in understanding direction at a single moment.
-  Fast, confident, and precise, Tangent can instantly determine the
-  best path forward from exactly where he stands.
-
+  '
 mathematical_domain:
-  - tangent
-  - slope
-  - direction
-  - local_behavior
-
+- tangent
+- slope
+- direction
+- local_behavior
 personality:
   energetic: true
   confident: true
   brave: true
   precise: true
   competitive: true
-
 first_appearance:
   work_id: NUM-BOOK-000003
-
 creator:
   organization: Numeria Foundation
-
-
-# Priority 2 -- Character Canon enrichment.
 symbol: A single line touching a curve at exactly one point, perfectly aligned with its direction.
+visual_design: 'Lean and fast-moving, dressed in sleek racing-line silhouettes that echo a
+  single straight line brushing against a curve. Always positioned at an angle that suggests
+  momentum.
 
-visual_design: >
-  Lean and fast-moving, dressed in sleek racing-line silhouettes that echo a
-  single straight line brushing against a curve. Always positioned at an angle
-  that suggests momentum.
-
+  '
 signature_abilities:
-  - Instantly reading the exact direction something is heading, from just one point.
-  - Finding the single best straight-line approximation to any curved problem.
-  - Reacting to local information faster than anyone else in Numeria.
-
+- Instantly reading the exact direction something is heading, from just one point.
+- Finding the single best straight-line approximation to any curved problem.
+- Reacting to local information faster than anyone else in Numeria.
 weaknesses:
-  - Only sees what's happening right here, right now -- easily blindsided by what a curve does further away.
-  - Impatient with slow, big-picture thinkers like Captain Integral.
-
+- Only sees what's happening right here, right now -- easily blindsided by what a curve does
+  further away.
+- Impatient with slow, big-picture thinkers like Captain Integral.
 catchphrases:
-  - One point, one touch, one direction.
-  - I don't need the whole curve -- just where it's headed.
-  - Local? I've got that covered before you finish asking.
-
+- One point, one touch, one direction.
+- I don't need the whole curve -- just where it's headed.
+- Local? I've got that covered before you finish asking.
 relationships:
-  - character: NUM-CHR-000001
-    dynamic: Derivative's closest working partner -- a tangent line at a point IS the derivative there, and the two are practically inseparable on a case.
-  - character: NUM-CHR-000006
-    dynamic: Learned everything he knows about 'exactly at this point' from Lady Limit's patient teaching on approaching values.
-
+- character: NUM-CHR-000001
+  dynamic: Derivative's closest working partner -- a tangent line at a point IS the derivative
+    there, and the two are practically inseparable on a case.
+- character: NUM-CHR-000006
+  dynamic: Learned everything he knows about 'exactly at this point' from Lady Limit's patient
+    teaching on approaching values.
 teaching_objectives:
-  - Show that a tangent line is the best straight-line stand-in for a curve at one point.
-  - Connect direction and slope to real, physical motion.
-  - Build intuition for local behavior as distinct from a function's global shape.
-
+- Show that a tangent line is the best straight-line stand-in for a curve at one point.
+- Connect direction and slope to real, physical motion.
+- Build intuition for local behavior as distinct from a function's global shape.
 curriculum_mapping:
-  - NUM-CON-000007
-  - NUM-CON-000001
+- NUM-CON-000007
+- NUM-CON-000001
+artwork_prompt: 'A sleek, fast-postured character in streamlined silver-blue racing gear,
+  depicted mid-motion brushing against a glowing curved line at a single bright point of contact.
+  Dynamic diagonal composition, motion blur suggesting speed and precision.
 
-artwork_prompt: >
-  A sleek, fast-postured character in streamlined silver-blue racing gear,
-  depicted mid-motion brushing against a glowing curved line at a single
-  bright point of contact. Dynamic diagonal composition, motion blur
-  suggesting speed and precision.
+  '
+animation_notes: 'Sharp, decisive movements -- snaps into position rather than drifting, always
+  aligned at an angle matching whatever curve or motion is nearby. His signature pose is a
+  single outstretched arm marking a precise direction.
 
-animation_notes: >
-  Sharp, decisive movements -- snaps into position rather than drifting,
-  always aligned at an angle matching whatever curve or motion is nearby. His
-  signature pose is a single outstretched arm marking a precise direction.
+  '
+voice_and_dialogue_style: 'Fast, confident, competitive -- speaks in quick bursts, often finishing
+  other characters'' sentences once he''s already spotted where the logic is headed.
 
-voice_and_dialogue_style: >
-  Fast, confident, competitive -- speaks in quick bursts, often finishing
-  other characters' sentences once he's already spotted where the logic is
-  headed.
+  '
+walk_cycle: 'Sharp, decisive strides that snap into position rather than drift, always aligning
+  at an angle matching whatever curve or motion is nearby.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Sharp, decisive strides that snap into position rather than drift, always
-  aligning at an angle matching whatever curve or motion is nearby.
-
+  '
 expressions:
-  - A confident smirk the instant he reads a direction.
-  - Quick, alert eyes darting to catch the nearest curve.
-  - A flash of impatience when asked to consider the bigger picture.
-
+- A confident smirk the instant he reads a direction.
+- Quick, alert eyes darting to catch the nearest curve.
+- A flash of impatience when asked to consider the bigger picture.
 gestures:
-  - A single outstretched arm marking a precise direction -- his signature pose.
-  - A sharp snap of the fingers when locking onto a point.
-  - Leaning in at an exact angle to match a curve's slope.
+- A single outstretched arm marking a precise direction -- his signature pose.
+- A sharp snap of the fingers when locking onto a point.
+- Leaning in at an exact angle to match a curve's slope.
+voice_timing: 'Fast, confident bursts, often finishing other characters'' sentences once he''s
+  already spotted where the logic is headed.
 
-voice_timing: >
-  Fast, confident bursts, often finishing other characters' sentences once
-  he's already spotted where the logic is headed.
-
-signature_entrance: >
-  Streaks into frame at an angle, skidding to a sudden, precise stop exactly
+  '
+signature_entrance: 'Streaks into frame at an angle, skidding to a sudden, precise stop exactly
   tangent to whatever curve or problem is waiting.
 
-transformation: >
-  He aligns his entire body to the exact angle of a nearby curve, becoming,
-  for a moment, a single straight line brushing against it at one bright point
-  of contact.
+  '
+transformation: 'He aligns his entire body to the exact angle of a nearby curve, becoming,
+  for a moment, a single straight line brushing against it at one bright point of contact.
 
+  '
 visual_effects:
-  - A single bright point of contact flashing where he touches a curve.
-  - Motion-blur streaks trailing behind his sharp, quick movements.
-  - A brief straight-line afterimage marking the direction he just read.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A single bright point of contact flashing where he touches a curve.
+- Motion-blur streaks trailing behind his sharp, quick movements.
+- A brief straight-line afterimage marking the direction he just read.
 voice:
   archetype: fast, confident sprinter
   age_impression: young adult
@@ -143,6 +109,12 @@ voice:
   warmth: competitive but encouraging
   signature_line: One point, one touch, one direction.
   pronunciation_notes: []
-  sample_script: >
-    One point, one touch, one direction.
-    I don't need the whole curve -- just where it's headed.
+  sample_script: 'One point, one touch, one direction. I don''t need the whole curve -- just
+    where it''s headed.
+
+    '
+presence:
+  greeting: Stand exactly here -- I'll show you which way the world is leaning.
+  signature_phrase: Right at this point...
+  motto: One point, one touch, one direction.
+  core_belief: You can understand an entire curve by truly knowing a single point of it.

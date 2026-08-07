@@ -1848,3 +1848,40 @@ export function buildLibraryCardProfile(
     storyCount: storyAppearances.length,
   };
 }
+
+// ---------------------------------------------------------------
+// v4.33.0 -- "Character Presence & Living Universe". The Presence
+// Resolver: every greeting, phrase, motto and belief is authored
+// governed Canon (Character.presence, alongside the existing voice
+// block) -- resolved here once, reused by every surface, never
+// generated, never invented.
+// ---------------------------------------------------------------
+
+export interface CharacterPresence {
+  greeting: string;
+  signaturePhrase: string;
+  motto: string;
+  coreBelief: string;
+}
+
+export function resolveCharacterPresence(
+  entity: CanonEntity,
+): CharacterPresence | null {
+  const raw = entity.data.presence;
+  if (!raw || typeof raw !== "object") return null;
+  const block = raw as Record<string, unknown>;
+  const str = (key: string) =>
+    typeof block[key] === "string" ? (block[key] as string).trim() : "";
+  const presence = {
+    greeting: str("greeting"),
+    signaturePhrase: str("signature_phrase"),
+    motto: str("motto"),
+    coreBelief: str("core_belief"),
+  };
+  return presence.greeting ||
+    presence.signaturePhrase ||
+    presence.motto ||
+    presence.coreBelief
+    ? presence
+    : null;
+}

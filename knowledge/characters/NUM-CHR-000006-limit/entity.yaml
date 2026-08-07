@@ -1,145 +1,111 @@
 id: NUM-CHR-000006
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Lady Limit
 title: Keeper of the Horizon
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Approaching
+summary: 'Limit teaches that understanding often comes from getting closer and closer to an
+  idea. Wise and patient, Limit helps others recognize where things are heading, even before
+  they arrive.
 
-summary: >
-  Limit teaches that understanding often comes from getting closer and
-  closer to an idea. Wise and patient, Limit helps others recognize
-  where things are heading, even before they arrive.
-
+  '
 mathematical_domain:
-  - limits
-  - continuity
-  - approaching
-  - infinity
-
+- limits
+- continuity
+- approaching
+- infinity
 personality:
   patient: true
   wise: true
   calm: true
   observant: true
   encouraging: true
-
 first_appearance:
   work_id: NUM-BOOK-000003
-
 creator:
   organization: Numeria Foundation
+symbol: A door glimpsed at the end of a hallway, always one step closer, never quite reached
+  mid-thought.
+visual_design: 'A composed, silver-robed guide whose garments seem to fade gently at the hem,
+  as if still approaching full focus. She moves with unhurried, deliberate steps, always seeming
+  to arrive exactly when needed.
 
-
-# Priority 2 -- Character Canon enrichment.
-symbol: A door glimpsed at the end of a hallway, always one step closer, never quite reached mid-thought.
-
-visual_design: >
-  A composed, silver-robed guide whose garments seem to fade gently at the
-  hem, as if still approaching full focus. She moves with unhurried,
-  deliberate steps, always seeming to arrive exactly when needed.
-
+  '
 signature_abilities:
-  - Guiding anyone toward an answer they haven't technically reached yet.
-  - Sensing what a pattern is heading toward long before it gets there.
-  - Staying perfectly calm at the edge of paradox -- infinity holds no fear for her.
-
+- Guiding anyone toward an answer they haven't technically reached yet.
+- Sensing what a pattern is heading toward long before it gets there.
+- Staying perfectly calm at the edge of paradox -- infinity holds no fear for her.
 weaknesses:
-  - Can be maddeningly patient when a quick, direct answer is what's actually needed.
-  - Struggles to explain herself to anyone unwilling to sit with 'not yet, but almost.'
-
+- Can be maddeningly patient when a quick, direct answer is what's actually needed.
+- Struggles to explain herself to anyone unwilling to sit with 'not yet, but almost.'
 catchphrases:
-  - You don't have to arrive to understand where you're heading.
-  - Getting closer is its own kind of truth.
-  - Watch the approach, not just the destination.
-
+- You don't have to arrive to understand where you're heading.
+- Getting closer is its own kind of truth.
+- Watch the approach, not just the destination.
 relationships:
-  - character: NUM-CHR-000001
-    dynamic: She mentored Derivative through his hardest early cases -- every rate of change he measures instantly, she once had to approach slowly, step by step.
-  - character: NUM-CHR-000008
-    dynamic: Captain Integral leans on her the same way Derivative does -- accumulation, too, is built from a limit of ever-smaller pieces.
-  - character: NUM-CHR-000007
-    dynamic: Tangent's confident instant answers only work because Lady Limit quietly proved, long ago, that approaching a point and understanding it are the same kind of knowledge.
-
+- character: NUM-CHR-000001
+  dynamic: She mentored Derivative through his hardest early cases -- every rate of change
+    he measures instantly, she once had to approach slowly, step by step.
+- character: NUM-CHR-000008
+  dynamic: Captain Integral leans on her the same way Derivative does -- accumulation, too,
+    is built from a limit of ever-smaller pieces.
+- character: NUM-CHR-000007
+  dynamic: Tangent's confident instant answers only work because Lady Limit quietly proved,
+    long ago, that approaching a point and understanding it are the same kind of knowledge.
 teaching_objectives:
-  - Build comfort with 'approaching' as a legitimate, precise idea, not just an approximation.
-  - Distinguish getting closer to a value from actually reaching it.
-  - Lay the conceptual foundation every later calculus idea builds on.
-
+- Build comfort with 'approaching' as a legitimate, precise idea, not just an approximation.
+- Distinguish getting closer to a value from actually reaching it.
+- Lay the conceptual foundation every later calculus idea builds on.
 curriculum_mapping:
-  - NUM-CON-000006
-  - NUM-CON-000057
+- NUM-CON-000006
+- NUM-CON-000057
+artwork_prompt: 'A serene, silver-and-pale-violet robed figure standing at the threshold of
+  a glowing doorway that recedes into soft focus, one hand extended toward it but not touching.
+  Calm, wise expression, soft ambient lighting, a sense of patient motion frozen mid-approach.
 
-artwork_prompt: >
-  A serene, silver-and-pale-violet robed figure standing at the threshold of a
-  glowing doorway that recedes into soft focus, one hand extended toward it
-  but not touching. Calm, wise expression, soft ambient lighting, a sense of
-  patient motion frozen mid-approach.
+  '
+animation_notes: 'Glides rather than walks -- smooth, continuous motion with no sudden starts
+  or stops, visually reinforcing ''approaching smoothly.'' Her signature gesture is an open
+  palm extended toward something just out of frame.
 
-animation_notes: >
-  Glides rather than walks -- smooth, continuous motion with no sudden starts
-  or stops, visually reinforcing 'approaching smoothly.' Her signature gesture
-  is an open palm extended toward something just out of frame.
+  '
+voice_and_dialogue_style: 'Slow, measured, softly spoken -- she often trails a sentence off
+  before its final word, letting the listener complete the thought themselves, the way a limit
+  lets you complete an approach.
 
-voice_and_dialogue_style: >
-  Slow, measured, softly spoken -- she often trails a sentence off before its
-  final word, letting the listener complete the thought themselves, the way a
-  limit lets you complete an approach.
+  '
+walk_cycle: 'Glides rather than walks -- smooth, continuous motion with no sudden starts or
+  stops, visually reinforcing the idea of approaching smoothly, never quite arriving mid-step.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Glides rather than walks -- smooth, continuous motion with no sudden starts
-  or stops, visually reinforcing the idea of approaching smoothly, never quite
-  arriving mid-step.
-
+  '
 expressions:
-  - A serene, knowing half-smile that never fully resolves into a full grin.
-  - Eyes softly focused on a point just out of frame.
-  - A patient, unshaken calm even at the edge of paradox.
-
+- A serene, knowing half-smile that never fully resolves into a full grin.
+- Eyes softly focused on a point just out of frame.
+- A patient, unshaken calm even at the edge of paradox.
 gestures:
-  - An open palm extended toward something just out of frame -- her signature gesture.
-  - Fingers curling slowly inward without ever quite closing.
-  - A slow bow that never quite completes before she's already speaking again.
+- An open palm extended toward something just out of frame -- her signature gesture.
+- Fingers curling slowly inward without ever quite closing.
+- A slow bow that never quite completes before she's already speaking again.
+voice_timing: 'Slow and softly spoken, often trailing a sentence off before its final word,
+  letting the listener complete the thought themselves, the way a limit lets you complete
+  an approach.
 
-voice_timing: >
-  Slow and softly spoken, often trailing a sentence off before its final word,
-  letting the listener complete the thought themselves, the way a limit lets
-  you complete an approach.
+  '
+signature_entrance: 'Materializes gradually at the edge of a scene, her form resolving more
+  and more into focus the longer anyone watches -- never quite appearing all at once.
 
-signature_entrance: >
-  Materializes gradually at the edge of a scene, her form resolving more and
-  more into focus the longer anyone watches -- never quite appearing all at
-  once.
+  '
+transformation: 'As she approaches a difficult idea, her silver robes ripple outward in concentric
+  rings, each one closer to the center than the last, without ever quite reaching it.
 
-transformation: >
-  As she approaches a difficult idea, her silver robes ripple outward in
-  concentric rings, each one closer to the center than the last, without ever
-  quite reaching it.
-
+  '
 visual_effects:
-  - Concentric rippling rings closing in around her, never quite meeting at the center.
-  - A soft glow that intensifies the closer an idea gets, without ever fully resolving.
-  - Her robe's hem fading gently, always mid-approach.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- Concentric rippling rings closing in around her, never quite meeting at the center.
+- A soft glow that intensifies the closer an idea gets, without ever fully resolving.
+- Her robe's hem fading gently, always mid-approach.
 voice:
   archetype: serene, patient sage
   age_impression: ageless, elder-wise
@@ -148,6 +114,12 @@ voice:
   warmth: gently encouraging
   signature_line: You don't have to arrive to understand where you're heading.
   pronunciation_notes: []
-  sample_script: >
-    You don't have to arrive to understand where you're heading.
-    Getting closer is its own kind of truth.
+  sample_script: 'You don''t have to arrive to understand where you''re heading. Getting closer
+    is its own kind of truth.
+
+    '
+presence:
+  greeting: We're getting closer than ever before.
+  signature_phrase: Almost there...
+  motto: You don't have to arrive to understand where you're heading.
+  core_belief: The journey toward an answer teaches more than the arrival ever could.

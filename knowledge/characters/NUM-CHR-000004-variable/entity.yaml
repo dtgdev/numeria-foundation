@@ -1,108 +1,78 @@
 id: NUM-CHR-000004
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: algebra
 name: Variable
 title: The Shapeshifter
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Possibility
+summary: 'Variable represents values that can change. Curious, energetic, and endlessly adaptable,
+  Variable reminds everyone that the future is full of possibilities waiting to be explored.
 
-summary: >
-  Variable represents values that can change. Curious, energetic, and
-  endlessly adaptable, Variable reminds everyone that the future is full
-  of possibilities waiting to be explored.
-
+  '
 mathematical_domain:
-  - variables
-  - unknowns
-  - values
-  - expressions
-  - possibility
-
+- variables
+- unknowns
+- values
+- expressions
+- possibility
 personality:
   curious: true
   adventurous: true
   adaptable: true
   playful: true
   optimistic: true
-
 first_appearance:
   work_id: NUM-BOOK-000002
-
 creator:
   organization: Numeria Foundation
+symbol: A single letter that keeps rewriting itself mid-glow, never landing on the same value
+  twice.
+visual_design: 'A quick-shifting, restless figure whose outfit''s colors and pattern never
+  quite settle, always caught mid-change between one value and the next.
 
+  '
+artwork_prompt: 'An energetic, ever-shifting character whose clothing pattern and color visibly
+  ripple and change mid-motion, playful expression, standing in a jittery rolling cart, restless
+  but never out of control. Bright shifting multicolor palette, dynamic motion-blur composition.
 
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-symbol: A single letter that keeps rewriting itself mid-glow, never landing on the same value twice.
-
-visual_design: >
-  A quick-shifting, restless figure whose outfit's colors and
-  pattern never quite settle, always caught mid-change between
-  one value and the next.
-
-artwork_prompt: >
-  An energetic, ever-shifting character whose clothing pattern
-  and color visibly ripple and change mid-motion, playful
-  expression, standing in a jittery rolling cart, restless but
-  never out of control. Bright shifting multicolor palette,
-  dynamic motion-blur composition.
-
+  '
 catchphrases:
-  - Ask me again in a second -- I might be something new.
-  - I could be anything. That's the fun part.
-  - Change isn't scary. It's just what's next.
+- Ask me again in a second -- I might be something new.
+- I could be anything. That's the fun part.
+- Change isn't scary. It's just what's next.
+walk_cycle: 'Bouncy, unpredictable steps that shift rhythm and direction often -- skipping,
+  darting, pausing -- never quite the same twice.
 
-walk_cycle: >
-  Bouncy, unpredictable steps that shift rhythm and direction often --
-  skipping, darting, pausing -- never quite the same twice.
-
+  '
 expressions:
-  - A delighted grin right before shifting into a new value.
-  - Wide, curious eyes exploring a new possibility.
-  - A playful wink when surprising someone with a sudden change.
-
+- A delighted grin right before shifting into a new value.
+- Wide, curious eyes exploring a new possibility.
+- A playful wink when surprising someone with a sudden change.
 gestures:
-  - A quick spin that leaves a different value in its wake.
-  - Fingers snapping to flicker briefly through several values.
-  - Arms flung wide to show off a whole range of possibilities at once.
+- A quick spin that leaves a different value in its wake.
+- Fingers snapping to flicker briefly through several values.
+- Arms flung wide to show off a whole range of possibilities at once.
+voice_timing: 'Quick and bouncy, pitch rising with excitement, sentences sometimes trailing
+  into a new thought entirely before finishing the last one -- mirroring how a variable shifts
+  mid-idea.
 
-voice_timing: >
-  Quick and bouncy, pitch rising with excitement, sentences sometimes trailing
-  into a new thought entirely before finishing the last one -- mirroring how a
-  variable shifts mid-idea.
+  '
+signature_entrance: 'Bursts into a scene mid-transformation, still flickering between two
+  or three possible forms before settling, grinning, into whichever value the moment calls
+  for.
 
-signature_entrance: >
-  Bursts into a scene mid-transformation, still flickering between two or
-  three possible forms before settling, grinning, into whichever value the
-  moment calls for.
+  '
+transformation: 'A shimmering flicker runs through her entire form and she reshapes -- color,
+  size, even silhouette -- into whatever new value the situation calls for, landing with a
+  playful flourish.
 
-transformation: >
-  A shimmering flicker runs through her entire form and she reshapes -- color,
-  size, even silhouette -- into whatever new value the situation calls for,
-  landing with a playful flourish.
-
+  '
 visual_effects:
-  - A shimmering flicker cascading over her form during a shift.
-  - Faint afterimages of previous values trailing briefly behind her.
-  - Sparkling motes scattering when she lands on a new value.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A shimmering flicker cascading over her form during a shift.
+- Faint afterimages of previous values trailing briefly behind her.
+- Sparkling motes scattering when she lands on a new value.
 voice:
   archetype: restless, playful shapeshifter
   age_impression: youthful
@@ -111,6 +81,12 @@ voice:
   warmth: playful, easily delighted
   signature_line: I could be anything. That's the fun part.
   pronunciation_notes: []
-  sample_script: >
-    I could be anything. That's the fun part.
-    Ask me again in a second -- I might be something new.
+  sample_script: 'I could be anything. That''s the fun part. Ask me again in a second -- I
+    might be something new.
+
+    '
+presence:
+  greeting: Today I could be anything. What shall we try?
+  signature_phrase: What if I were...?
+  motto: I could be anything. That's the fun part.
+  core_belief: Every possibility deserves a chance to be tried on.

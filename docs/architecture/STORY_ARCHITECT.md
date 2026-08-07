@@ -4717,3 +4717,56 @@ selection, expressive galaxy stars, and discovery validation.
 StoryDiscoveryValidator: 0 findings against the real shelf; Canon loads
 0 errors; ast.parse clean; `npx tsc -b --force` x2 clean; CSS balances
 (GalaxyLibrary 141/141, BookStudio 138/138); className cross-ref clean.
+
+## v4.33.0 -- Character Presence & Living Universe
+
+### Request
+Make Numeria feel inhabited: governed Character Presence profiles
+(greetings, phrases, mottos, beliefs), presence surfaced across Hero
+Forge / Story Forge / Book Studio, hero-journey framing, character
+moments, a presence engine + validator + permanent guide -- explicitly no
+chatbots, no generated dialogue, fully deterministic.
+
+### Core Release (shipped)
+- **Presence governed on Character** (`presence` block: greeting,
+  signature_phrase, motto, core_belief), complementing the existing
+  `voice` block (which already carries the narrative-voice half --
+  archetype/energy/pace/warmth/signature_line). **All 19 voiced heroes
+  authored**, each in their established voice; the PRD's provided
+  greetings and phrases adopted verbatim. Spec:
+  docs/architecture/CHARACTER_PRESENCE.md.
+- **CharacterPresenceValidator** (opt-in, 6 codes) -- ships green:
+  0 findings, 0 load errors against the real Canon.
+- **Presence Resolver** (`resolveCharacterPresence()`), the single
+  parser every surface uses, with the governed fallback chain
+  greeting -> signature_line -> invite.
+- **Surfaces**: Hero Forge Presence identity card (under What's Next);
+  Story Forge Featured Hero banner now speaks the greeting; Book Studio
+  protagonist welcome above the synopsis ("Detective Derivative: 'I've
+  been following mysterious changes all morning...'") + "Related
+  Stories" -> "Continue the Journey"; the since-last-visit celebration
+  speaks with the resolved character's signature_phrase.
+
+### Declined, with reasons
+- **Paired character dialogue (item 13).** Requires curated
+  two-hero exchange Canon that doesn't exist; single-hero presence
+  first, pairs when a governed exchange schema is authored.
+- **Emotional-trait list (item 12).** Duplicates the voice block's
+  governed energy/warmth/pace/archetype -- mapped, not re-invented.
+- **Creative Director personality re-skin (item 9).** The What's Next
+  card stays plainly deterministic: dressing engine recommendations in
+  a hero's voice would imply the hero produced them -- a small
+  dishonesty the presence model exists to avoid. Hero voices belong to
+  hero surfaces.
+- **Farewell / favorite expression / words-to-avoid fields.**
+  Consumer-less today (no surface says goodbye); documented as
+  extension slots per the fields-need-consumers rule.
+- **Milestone messages beyond the illustration celebration.** Same
+  timestamp gap as ever (only ArtworkTake carries requested_at);
+  the celebration is the honest subset, now in character.
+
+### Verification
+CharacterPresenceValidator: 0 findings, Canon 0 load errors; ast.parse
+clean x2; `npx tsc -b --force` x2 clean; CSS balances (BookStudio
+141/141, CharacterStudio 170/170); all 26 workflow determinism tests
+pass.

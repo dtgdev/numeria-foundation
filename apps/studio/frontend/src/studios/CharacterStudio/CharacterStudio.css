@@ -1224,3 +1224,57 @@
     display: none;
   }
 }
+
+/* ============================================================ */
+/* v4.33.0 -- "Character Presence": the hero's governed identity */
+/* card (greeting, signature phrase, motto, core belief).        */
+/* ============================================================ */
+
+.character-presence-card {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-4);
+  padding: var(--numeria-space-4) var(--numeria-space-5);
+  border: 1px solid color-mix(in srgb, var(--numeria-story-gold) 40%, var(--numeria-border));
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg,
+    var(--numeria-surface) 60%,
+    var(--numeria-story-gold-soft) 140%
+  );
+}
+
+.character-presence-kicker {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.character-presence-greeting {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.character-presence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--numeria-space-2) var(--numeria-space-4);
+  margin: 0;
+}
+
+.character-presence-grid dt {
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--numeria-text-muted);
+}
+
+.character-presence-grid dd {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  line-height: 1.5;
+}

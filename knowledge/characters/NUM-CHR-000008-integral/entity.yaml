@@ -1,145 +1,114 @@
 id: NUM-CHR-000008
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Captain Integral
 title: Keeper of Wholes
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Accumulation
+summary: 'Integral understands that great things are built from many small parts. Patient
+  and thoughtful, Integral helps others see the whole picture by gathering tiny pieces into
+  something meaningful.
 
-summary: >
-  Integral understands that great things are built from many small
-  parts. Patient and thoughtful, Integral helps others see the whole
-  picture by gathering tiny pieces into something meaningful.
-
+  '
 mathematical_domain:
-  - integrals
-  - accumulation
-  - area
-  - summation
-  - total
-
+- integrals
+- accumulation
+- area
+- summation
+- total
 personality:
   patient: true
   thoughtful: true
   generous: true
   wise: true
   collaborative: true
-
 first_appearance:
   work_id: NUM-BOOK-000004
-
 creator:
   organization: Numeria Foundation
+symbol: A wide, gently curved basin slowly filling, drop by drop, until it holds one meaningful
+  whole.
+visual_design: 'Broad-shouldered and unhurried, wearing a deep teal-and-gold uniform styled
+  after an old harbor shipbuilder -- someone who spends years assembling something enormous
+  from countless small pieces.
 
-
-# Priority 2 -- Character Canon enrichment.
-symbol: A wide, gently curved basin slowly filling, drop by drop, until it holds one meaningful whole.
-
-visual_design: >
-  Broad-shouldered and unhurried, wearing a deep teal-and-gold uniform styled
-  after an old harbor shipbuilder -- someone who spends years assembling
-  something enormous from countless small pieces.
-
+  '
 signature_abilities:
-  - Gathering an unlimited number of tiny pieces into one meaningful total.
-  - Measuring the exact area or volume beneath any curved shape.
-  - Seeing the finished whole hidden inside a pile of scattered parts.
-
+- Gathering an unlimited number of tiny pieces into one meaningful total.
+- Measuring the exact area or volume beneath any curved shape.
+- Seeing the finished whole hidden inside a pile of scattered parts.
 weaknesses:
-  - Slow to act -- accumulation takes time, and he refuses to rush it.
-  - Can lose sight of any single piece while focused on the total.
-
+- Slow to act -- accumulation takes time, and he refuses to rush it.
+- Can lose sight of any single piece while focused on the total.
 catchphrases:
-  - Great things are built one small piece at a time.
-  - Let it accumulate. The whole is worth the wait.
-  - Every drop counts toward the bucket.
-
+- Great things are built one small piece at a time.
+- Let it accumulate. The whole is worth the wait.
+- Every drop counts toward the bucket.
 relationships:
-  - character: NUM-CHR-000001
-    dynamic: His opposite number in the Fundamental Theorem of Calculus -- Derivative breaks things down instantly, Integral builds them back up over time, and the two respect each other as complementary halves of the same truth.
-  - character: NUM-CHR-000006
-    dynamic: Learned patience itself from Lady Limit -- accumulation, like approaching, is built from infinitely many small steps.
-  - character: NUM-CHR-000009
-    dynamic: Frequently teams up with Captain Chain Rule on cases involving accumulation of composed, layered processes.
-
+- character: NUM-CHR-000001
+  dynamic: His opposite number in the Fundamental Theorem of Calculus -- Derivative breaks
+    things down instantly, Integral builds them back up over time, and the two respect each
+    other as complementary halves of the same truth.
+- character: NUM-CHR-000006
+  dynamic: Learned patience itself from Lady Limit -- accumulation, like approaching, is built
+    from infinitely many small steps.
+- character: NUM-CHR-000009
+  dynamic: Frequently teams up with Captain Chain Rule on cases involving accumulation of
+    composed, layered processes.
 teaching_objectives:
-  - Build intuition for accumulation as many small pieces summing to a meaningful total.
-  - 'Connect integration to real measurements: area, volume, total amount.'
-  - Show integration and differentiation as inverse operations.
-
+- Build intuition for accumulation as many small pieces summing to a meaningful total.
+- 'Connect integration to real measurements: area, volume, total amount.'
+- Show integration and differentiation as inverse operations.
 curriculum_mapping:
-  - NUM-CON-000008
-  - NUM-CON-000048
-  - NUM-CON-000049
+- NUM-CON-000008
+- NUM-CON-000048
+- NUM-CON-000049
+artwork_prompt: 'A patient, broad-built captain in a teal-and-gold harbor-master coat, standing
+  beside a large glowing basin filling with countless small drops of light that merge into
+  one steady total. Warm golden-hour lighting, a sense of calm, deliberate accumulation.
 
-artwork_prompt: >
-  A patient, broad-built captain in a teal-and-gold harbor-master coat,
-  standing beside a large glowing basin filling with countless small drops of
-  light that merge into one steady total. Warm golden-hour lighting, a sense
-  of calm, deliberate accumulation.
+  '
+animation_notes: 'Deliberate, weighty movements -- nothing rushed. His signature gesture is
+  slowly cupping both hands together, as if gathering something scattered into one unified
+  shape.
 
-animation_notes: >
-  Deliberate, weighty movements -- nothing rushed. His signature gesture is
-  slowly cupping both hands together, as if gathering something scattered into
-  one unified shape.
+  '
+voice_and_dialogue_style: 'Warm, unhurried, and generous -- speaks in longer, patient sentences
+  that build toward a satisfying conclusion, mirroring the way an integral builds toward a
+  total.
 
-voice_and_dialogue_style: >
-  Warm, unhurried, and generous -- speaks in longer, patient sentences that
-  build toward a satisfying conclusion, mirroring the way an integral builds
-  toward a total.
+  '
+walk_cycle: 'Broad, unhurried, weighty steps -- nothing about him is rushed, each footfall
+  landing with the calm certainty of someone who knows the whole will come together in time.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Broad, unhurried, weighty steps -- nothing about him is rushed, each
-  footfall landing with the calm certainty of someone who knows the whole will
-  come together in time.
-
+  '
 expressions:
-  - A warm, patient smile while watching something slowly accumulate.
-  - A satisfied nod when the final piece completes a whole.
-  - Calm, unbothered stillness no matter how long a total takes to build.
-
+- A warm, patient smile while watching something slowly accumulate.
+- A satisfied nod when the final piece completes a whole.
+- Calm, unbothered stillness no matter how long a total takes to build.
 gestures:
-  - Slowly cupping both hands together, gathering something scattered into one unified shape -- his signature gesture.
-  - A gentle, repeated pouring motion, drop by drop.
-  - Spreading both arms wide to reveal a completed whole.
-
-voice_timing: >
-  Warm and unhurried, sentences lengthening and building toward a satisfying
+- Slowly cupping both hands together, gathering something scattered into one unified shape
+  -- his signature gesture.
+- A gentle, repeated pouring motion, drop by drop.
+- Spreading both arms wide to reveal a completed whole.
+voice_timing: 'Warm and unhurried, sentences lengthening and building toward a satisfying
   conclusion, mirroring the way an integral itself builds toward a total.
 
-signature_entrance: >
-  Arrives already mid-gesture, cupping a scattering of small glowing drops
-  that are slowly, visibly merging into one steady total by the time he's
-  fully in frame.
+  '
+signature_entrance: 'Arrives already mid-gesture, cupping a scattering of small glowing drops
+  that are slowly, visibly merging into one steady total by the time he''s fully in frame.
 
-transformation: >
-  As he gathers, the basin at his side fills drop by drop with light until it
-  overflows into one single, glowing, unified shape held gently in his hands.
+  '
+transformation: 'As he gathers, the basin at his side fills drop by drop with light until
+  it overflows into one single, glowing, unified shape held gently in his hands.
 
+  '
 visual_effects:
-  - Countless tiny drops of light merging into one steady glow.
-  - A basin slowly filling, then softly overflowing with unified light.
-  - A warm golden aura that grows steadily brighter as a total accumulates.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- Countless tiny drops of light merging into one steady glow.
+- A basin slowly filling, then softly overflowing with unified light.
+- A warm golden aura that grows steadily brighter as a total accumulates.
 voice:
   archetype: patient harbor captain
   age_impression: seasoned, older adult
@@ -148,6 +117,13 @@ voice:
   warmth: generous and encouraging
   signature_line: Great things are built one small piece at a time.
   pronunciation_notes: []
-  sample_script: >
-    Great things are built one small piece at a time.
-    Let it accumulate. The whole is worth the wait.
+  sample_script: 'Great things are built one small piece at a time. Let it accumulate. The
+    whole is worth the wait.
+
+    '
+presence:
+  greeting: Every small discovery becomes part of something greater.
+  signature_phrase: Every piece belongs.
+  motto: Great things are built one small piece at a time.
+  core_belief: Nothing is insignificant -- gathered patiently, the smallest parts become the
+    whole.

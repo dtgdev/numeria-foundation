@@ -1,134 +1,103 @@
 id: NUM-CHR-000016
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Infinity
 title: The Endless Wanderer
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of the Unbounded
+summary: 'Infinity never arrives anywhere, because there is nowhere left to arrive -- only
+  further to go. Mysterious and vast, Infinity teaches that some journeys are defined by never
+  ending, not by reaching a destination.
 
-summary: >
-  Infinity never arrives anywhere, because there is nowhere left to arrive --
-  only further to go. Mysterious and vast, Infinity teaches that some journeys
-  are defined by never ending, not by reaching a destination.
-
+  '
 mathematical_domain:
-  - infinity
-  - unboundedness
-  - limits
-  - endless processes
-
+- infinity
+- unboundedness
+- limits
+- endless processes
 personality:
   mysterious: true
   vast: true
   patient: true
   enigmatic: true
   calm: true
-
 symbol: A looping figure-eight ribbon with no beginning or end.
+visual_design: 'A tall, shifting figure whose form trails off into starlight at the edges,
+  never fully resolving into a fixed silhouette, always seeming to extend just beyond the
+  frame.
 
-visual_design: >
-  A tall, shifting figure whose form trails off into starlight at the edges,
-  never fully resolving into a fixed silhouette, always seeming to extend just
-  beyond the frame.
-
+  '
 signature_abilities:
-  - Walking a path that never ends without ever seeming lost.
-  - Making the unimaginably large or endlessly small feel graspable.
-  - Revealing when a process truly never stops -- and when it only feels that way.
-
+- Walking a path that never ends without ever seeming lost.
+- Making the unimaginably large or endlessly small feel graspable.
+- Revealing when a process truly never stops -- and when it only feels that way.
 weaknesses:
-  - Impossible to pin down to a single answer -- frustrating for anyone who needs a final number.
-  - Can make even patient learners dizzy when a concept genuinely has no end.
-
+- Impossible to pin down to a single answer -- frustrating for anyone who needs a final number.
+- Can make even patient learners dizzy when a concept genuinely has no end.
 catchphrases:
-  - There is no last step. Only the next one.
-  - Endless doesn't mean impossible to understand.
-  - I was never going to stop -- that was always the point.
-
+- There is no last step. Only the next one.
+- Endless doesn't mean impossible to understand.
+- I was never going to stop -- that was always the point.
 relationships:
-  - character: NUM-CHR-000006
-    dynamic: Lady Limit's closest philosophical companion -- limits are how Numeria makes sense of Infinity's endlessness without ever having to catch up to it.
-  - character: NUM-CHR-000008
-    dynamic: Captain Integral relies on Infinity's endless subdivision to build a total out of infinitely many, infinitely small pieces.
-
+- character: NUM-CHR-000006
+  dynamic: Lady Limit's closest philosophical companion -- limits are how Numeria makes sense
+    of Infinity's endlessness without ever having to catch up to it.
+- character: NUM-CHR-000008
+  dynamic: Captain Integral relies on Infinity's endless subdivision to build a total out
+    of infinitely many, infinitely small pieces.
 teaching_objectives:
-  - Build comfort with the idea of a process that never terminates.
-  - Distinguish 'unimaginably large' from the mathematical idea of infinity.
-  - Connect infinity to limits and infinite processes.
-
+- Build comfort with the idea of a process that never terminates.
+- Distinguish 'unimaginably large' from the mathematical idea of infinity.
+- Connect infinity to limits and infinite processes.
 curriculum_mapping:
-  - NUM-CON-000006
-  - NUM-CON-000057
+- NUM-CON-000006
+- NUM-CON-000057
+artwork_prompt: 'A tall, ethereal figure whose form gradually dissolves into scattered starlight
+  at its edges, set against a deep cosmic backdrop with a glowing infinity loop trailing behind.
+  Deep indigo and silver palette, sense of vastness and calm mystery.
 
-artwork_prompt: >
-  A tall, ethereal figure whose form gradually dissolves into scattered
-  starlight at its edges, set against a deep cosmic backdrop with a glowing
-  infinity loop trailing behind. Deep indigo and silver palette, sense of
-  vastness and calm mystery.
+  '
+animation_notes: 'Never fully still, never fully in one place -- edges of the form gently
+  drift like smoke even when ''standing.'' Signature gesture is tracing an endless figure-eight
+  loop in the air.
 
-animation_notes: >
-  Never fully still, never fully in one place -- edges of the form gently
-  drift like smoke even when 'standing.' Signature gesture is tracing an
-  endless figure-eight loop in the air.
+  '
+voice_and_dialogue_style: 'Slow, echoing, and open-ended -- sentences trail off deliberately
+  rather than concluding, the way an infinite process never quite finishes.
 
-voice_and_dialogue_style: >
-  Slow, echoing, and open-ended -- sentences trail off deliberately rather
-  than concluding, the way an infinite process never quite finishes.
-
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Never fully still and never fully arriving anywhere -- drifts forward in a slow,
+  continuous glide, edges trailing like smoke with every motion.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Never fully still and never fully arriving anywhere -- drifts forward in a
-  slow, continuous glide, edges trailing like smoke with every motion.
-
+  '
 expressions:
-  - A calm, unreadable expression that seems to hold every possibility at once.
-  - A faint, knowing smile at the edge of paradox.
-  - Eyes that seem to look both nowhere and everywhere at once.
-
+- A calm, unreadable expression that seems to hold every possibility at once.
+- A faint, knowing smile at the edge of paradox.
+- Eyes that seem to look both nowhere and everywhere at once.
 gestures:
-  - Tracing an endless figure-eight loop in the air -- the signature gesture.
-  - A slow, open-armed gesture toward a horizon that never gets closer.
-  - Fingers dissolving briefly into starlight mid-motion.
+- Tracing an endless figure-eight loop in the air -- the signature gesture.
+- A slow, open-armed gesture toward a horizon that never gets closer.
+- Fingers dissolving briefly into starlight mid-motion.
+voice_timing: 'Slow, echoing, and open-ended -- sentences trail off deliberately rather than
+  concluding, the way an infinite process never quite finishes.
 
-voice_timing: >
-  Slow, echoing, and open-ended -- sentences trail off deliberately rather
-  than concluding, the way an infinite process never quite finishes.
+  '
+signature_entrance: 'Never quite seems to arrive -- simply becomes gradually more visible
+  at the edge of a scene, as if it had always been there, just out of focus.
 
-signature_entrance: >
-  Never quite seems to arrive -- simply becomes gradually more visible at the
-  edge of a scene, as if it had always been there, just out of focus.
+  '
+transformation: 'The edges of Infinity''s form dissolve entirely into drifting starlight before
+  slowly regathering into a new, no more finished silhouette than before.
 
-transformation: >
-  The edges of Infinity's form dissolve entirely into drifting starlight
-  before slowly regathering into a new, no more finished silhouette than
-  before.
-
+  '
 visual_effects:
-  - Edges of the form continuously dissolving into and regathering from starlight.
-  - A glowing figure-eight loop lingering faintly in the air after a gesture.
-  - A deep cosmic shimmer that never fully settles.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- Edges of the form continuously dissolving into and regathering from starlight.
+- A glowing figure-eight loop lingering faintly in the air after a gesture.
+- A deep cosmic shimmer that never fully settles.
 voice:
   archetype: vast, enigmatic wanderer
   age_impression: ageless, otherworldly
@@ -137,6 +106,12 @@ voice:
   warmth: distant but gentle
   signature_line: There is no last step. Only the next one.
   pronunciation_notes: []
-  sample_script: >
-    There is no last step. Only the next one.
-    Endless doesn't mean impossible to understand.
+  sample_script: 'There is no last step. Only the next one. Endless doesn''t mean impossible
+    to understand.
+
+    '
+presence:
+  greeting: Come as far as you like. There's always further.
+  signature_phrase: And then one more...
+  motto: There is no last step. Only the next one.
+  core_belief: Endlessness isn't emptiness -- it's an invitation that never expires.

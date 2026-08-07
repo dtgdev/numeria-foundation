@@ -1,136 +1,108 @@
 id: NUM-CHR-000019
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: calculus
 name: Gradient
 title: The Steepest Path
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Steepest Ascent
+summary: 'Gradient always knows the fastest way up -- or down -- any mathematical landscape.
+  Determined and athletic, Gradient scouts multivariable terrain that would leave a single-direction
+  traveler lost.
 
-summary: >
-  Gradient always knows the fastest way up -- or down -- any mathematical
-  landscape. Determined and athletic, Gradient scouts multivariable terrain
-  that would leave a single-direction traveler lost.
-
+  '
 mathematical_domain:
-  - gradients
-  - multivariable calculus
-  - optimization
-  - vectors
-
+- gradients
+- multivariable calculus
+- optimization
+- vectors
 personality:
   determined: true
   athletic: true
   focused: true
   adventurous: true
   precise: true
-
 symbol: An arrow pointing up a mountain slope, always finding the steepest line.
+visual_design: 'A lean, athletic climber in weatherworn gear, perpetually mid-ascent on a
+  shifting, multidimensional terrain of light, an arrow of energy trailing from each hand
+  toward the steepest visible slope.
 
-visual_design: >
-  A lean, athletic climber in weatherworn gear, perpetually mid-ascent on a
-  shifting, multidimensional terrain of light, an arrow of energy trailing
-  from each hand toward the steepest visible slope.
-
+  '
 signature_abilities:
-  - Finding the single steepest direction across an entire landscape at once.
-  - Reading how a multivariable function changes in every direction simultaneously.
-  - Guiding a search toward a peak (or down to a valley) faster than any other route.
-
+- Finding the single steepest direction across an entire landscape at once.
+- Reading how a multivariable function changes in every direction simultaneously.
+- Guiding a search toward a peak (or down to a valley) faster than any other route.
 weaknesses:
-  - Fixates on the steepest path even when a gentler route would serve better.
-  - Can get stuck circling a small local peak, mistaking it for the true summit.
-
+- Fixates on the steepest path even when a gentler route would serve better.
+- Can get stuck circling a small local peak, mistaking it for the true summit.
 catchphrases:
-  - Steepest way up -- I already know it.
-  - Every direction, weighed at once.
-  - Follow me, or follow my opposite down.
-
+- Steepest way up -- I already know it.
+- Every direction, weighed at once.
+- Follow me, or follow my opposite down.
 relationships:
-  - character: NUM-CHR-000012
-    dynamic: Recognizes Vector as close kin -- a gradient is, after all, a vector pointing toward steepest ascent.
-  - character: NUM-CHR-000011
-    dynamic: Regular partner on multivariable terrain, where Matrix's structured grids organize the many directions Gradient has to weigh at once.
-
+- character: NUM-CHR-000012
+  dynamic: Recognizes Vector as close kin -- a gradient is, after all, a vector pointing toward
+    steepest ascent.
+- character: NUM-CHR-000011
+  dynamic: Regular partner on multivariable terrain, where Matrix's structured grids organize
+    the many directions Gradient has to weigh at once.
 teaching_objectives:
-  - Build intuition for the gradient as the direction of steepest increase.
-  - Connect gradients to optimization -- finding a maximum or minimum.
-  - Introduce multivariable rates of change beyond a single direction.
-
+- Build intuition for the gradient as the direction of steepest increase.
+- Connect gradients to optimization -- finding a maximum or minimum.
+- Introduce multivariable rates of change beyond a single direction.
 curriculum_mapping:
-  - NUM-CON-000061
-  - NUM-CON-000063
+- NUM-CON-000061
+- NUM-CON-000063
+artwork_prompt: 'A lean, athletic climber in weatherworn mountaineering gear, mid-ascent on
+  a glowing, multidimensional terrain of light, an energy arrow trailing from an outstretched
+  hand toward the steepest visible slope. Cool alpine blues with a warm glowing peak, dynamic
+  upward composition.
 
-artwork_prompt: >
-  A lean, athletic climber in weatherworn mountaineering gear, mid-ascent on a
-  glowing, multidimensional terrain of light, an energy arrow trailing from an
-  outstretched hand toward the steepest visible slope. Cool alpine blues with
-  a warm glowing peak, dynamic upward composition.
+  '
+animation_notes: 'Always leaning uphill, weight forward, constantly scanning the terrain.
+  Signature gesture is sweeping an arm across a landscape and having it instantly highlight
+  the single steepest line.
 
-animation_notes: >
-  Always leaning uphill, weight forward, constantly scanning the terrain.
-  Signature gesture is sweeping an arm across a landscape and having it
-  instantly highlight the single steepest line.
+  '
+voice_and_dialogue_style: 'Determined and clipped, athletic cadence -- speaks the way a climber
+  calls out route notes, quick assessments followed by decisive direction.
 
-voice_and_dialogue_style: >
-  Determined and clipped, athletic cadence -- speaks the way a climber calls
-  out route notes, quick assessments followed by decisive direction.
-
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Always leaning uphill, weight forward, constantly climbing -- quick, athletic
+  strides that never seem to level out onto flat ground.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Always leaning uphill, weight forward, constantly climbing -- quick,
-  athletic strides that never seem to level out onto flat ground.
-
+  '
 expressions:
-  - Fierce determination while scanning a landscape for the steepest line.
-  - A satisfied grin the instant the best route locks in.
-  - Brief frustration when circling a small false peak.
-
+- Fierce determination while scanning a landscape for the steepest line.
+- A satisfied grin the instant the best route locks in.
+- Brief frustration when circling a small false peak.
 gestures:
-  - Sweeping an arm across a landscape and having it instantly highlight the single steepest line -- the signature gesture.
-  - Planting a foot firmly to mark a chosen direction.
-  - An energy arrow trailing from an outstretched hand toward a peak.
+- Sweeping an arm across a landscape and having it instantly highlight the single steepest
+  line -- the signature gesture.
+- Planting a foot firmly to mark a chosen direction.
+- An energy arrow trailing from an outstretched hand toward a peak.
+voice_timing: 'Determined and clipped, athletic cadence -- speaks the way a climber calls
+  out route notes, quick assessments followed by decisive direction, rarely pausing longer
+  than a breath.
 
-voice_timing: >
-  Determined and clipped, athletic cadence -- speaks the way a climber calls
-  out route notes, quick assessments followed by decisive direction, rarely
-  pausing longer than a breath.
+  '
+signature_entrance: 'Crests into frame already mid-climb, an arrow of light trailing from
+  an outstretched hand toward the steepest visible slope before landing in a ready stance.
 
-signature_entrance: >
-  Crests into frame already mid-climb, an arrow of light trailing from an
-  outstretched hand toward the steepest visible slope before landing in a
-  ready stance.
+  '
+transformation: 'The multidimensional terrain around Gradient lights up all at once, every
+  possible direction weighed and dimmed except for a single glowing line of steepest ascent
+  trailing from his hand.
 
-transformation: >
-  The multidimensional terrain around Gradient lights up all at once, every
-  possible direction weighed and dimmed except for a single glowing line of
-  steepest ascent trailing from his hand.
-
+  '
 visual_effects:
-  - A landscape lighting up with every possible direction, then dimming to one glowing steepest line.
-  - An energy arrow trailing and adjusting from his outstretched hand.
-  - A trail of light marking his climbing path uphill.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A landscape lighting up with every possible direction, then dimming to one glowing steepest
+  line.
+- An energy arrow trailing and adjusting from his outstretched hand.
+- A trail of light marking his climbing path uphill.
 voice:
   archetype: determined athletic climber
   age_impression: young adult
@@ -139,6 +111,11 @@ voice:
   warmth: encouraging, competitive but supportive
   signature_line: Steepest way up -- I already know it.
   pronunciation_notes: []
-  sample_script: >
-    Steepest way up -- I already know it.
-    Every direction, weighed at once.
+  sample_script: 'Steepest way up -- I already know it. Every direction, weighed at once.
+
+    '
+presence:
+  greeting: The steepest way up? Follow me.
+  signature_phrase: Upward, fastest.
+  motto: Steepest way up -- I already know it.
+  core_belief: Knowing where you'd climb fastest matters even when you choose to walk slowly.

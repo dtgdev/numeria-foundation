@@ -9,6 +9,7 @@ import type { BookSceneAppearance } from "../../storyProfile";
 import {
   buildLibraryEntityIndex,
   resolveLibraryPortrait,
+  resolveCharacterPresence,
 } from "../../../CharacterStudio/characterProfile";
 import {
   AUDIENCE_OPTIONS,
@@ -26,6 +27,7 @@ import {
   resolveHeroTagline,
   resolveWelcomeGreeting,
   resolveLivingWelcomeLines,
+  resolveIllustrationArrival,
   LAST_SEEN_ILLUSTRATION_KEY,
   resolveHeroSignatureLine,
   resolveContinueJourney,
@@ -320,8 +322,22 @@ export default function StoryMissionControl({
       return;
     }
     if (lastSeen && lastSeen !== latestIllustration.takeId) {
+      // v4.33.0 -- the celebration speaks with the character's own
+      // governed signature_phrase when the newest take resolves to a
+      // hero with authored presence. Deterministic, never invented.
+      const arrival = resolveIllustrationArrival(entities);
+      const heroEntity = arrival?.characterName
+        ? entities.find(
+            (e) => e.type === "Character" && e.name === arrival.characterName,
+          ) ?? null
+        : null;
+      const phrase = heroEntity
+        ? resolveCharacterPresence(heroEntity)?.signaturePhrase
+        : null;
       setCelebration(
-        `New since your last visit: “${latestIllustration.name}”`,
+        phrase
+          ? `${heroEntity!.name}: “${phrase}” -- new since your last visit: “${latestIllustration.name}”`
+          : `New since your last visit: “${latestIllustration.name}”`,
       );
     }
     try {
@@ -334,7 +350,8 @@ export default function StoryMissionControl({
     }
   }, [latestIllustration]);
   const featuredSignatureLine = featuredHeroEntity
-    ? resolveHeroSignatureLine(featuredHeroEntity)
+    ? resolveCharacterPresence(featuredHeroEntity)?.greeting ||
+      resolveHeroSignatureLine(featuredHeroEntity)
     : "";
 
   const inspirationRef = useRef<HTMLDivElement | null>(null);

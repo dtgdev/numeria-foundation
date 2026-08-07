@@ -1,136 +1,107 @@
 id: NUM-CHR-000011
-# v3.1.0 -- "Task 2: Galaxy Canon System". Mirrors (never
-# reassigns) this Character's existing frontend-only galaxy
-# assignment from universeProfile.ts's IDENTITY_BY_CHARACTER_ID,
-# now promoted into real, queryable Canon -- the field
-# numeria_forge.galaxy.resolver.compute_exploration_state() reads
-# to tell whether a galaxy is Active/Emerging/Unexplored. See
-# docs/architecture/GALAXY_CANON_SYSTEM.md.
 galaxy: linear-algebra
 name: Matrix
 title: The Grid Architect
 type: Character
 status: CANON
 version: 1.0.0
-
 world: Numeria
-
 role: Guardian of Transformation
+summary: 'Matrix designs the grids that reshape Numeria itself -- stretching, rotating, and
+  rebuilding space with disciplined, structured precision. Nothing moves through Numeria''s
+  geometry without passing through one of her grids.
 
-summary: >
-  Matrix designs the grids that reshape Numeria itself -- stretching,
-  rotating, and rebuilding space with disciplined, structured precision.
-  Nothing moves through Numeria's geometry without passing through one of her
-  grids.
-
+  '
 mathematical_domain:
-  - matrices
-  - transformations
-  - linear algebra
-  - systems
-
+- matrices
+- transformations
+- linear algebra
+- systems
 personality:
   strategic: true
   methodical: true
   precise: true
   confident: true
   inventive: true
-
 symbol: A perfectly ruled grid, glowing at each intersection point.
-
-visual_design: >
-  A sleek architect built from interlocking rectangular panels of light, each
+visual_design: 'A sleek architect built from interlocking rectangular panels of light, each
   row and column labeled in fine silver script. Moves like a living blueprint.
 
+  '
 signature_abilities:
-  - Reshaping an entire space at once -- rotating, stretching, or flipping it with a single grid.
-  - Solving tangled systems of equations by organizing them into clean rows and columns.
-  - Combining two transformations into one, seamlessly, through matrix multiplication.
-
+- Reshaping an entire space at once -- rotating, stretching, or flipping it with a single
+  grid.
+- Solving tangled systems of equations by organizing them into clean rows and columns.
+- Combining two transformations into one, seamlessly, through matrix multiplication.
 weaknesses:
-  - A single mismatched row or column dimension can stop her cold.
-  - Order matters intensely to her -- reversing a sequence of transformations changes everything, and she never lets that slide.
-
+- A single mismatched row or column dimension can stop her cold.
+- Order matters intensely to her -- reversing a sequence of transformations changes everything,
+  and she never lets that slide.
 catchphrases:
-  - Every transformation fits in a grid.
-  - Rows and columns first. Chaos never.
-  - Multiply carefully -- order changes the outcome.
-
+- Every transformation fits in a grid.
+- Rows and columns first. Chaos never.
+- Multiply carefully -- order changes the outcome.
 relationships:
-  - character: NUM-CHR-000012
-    dynamic: Closest collaborator -- Vector supplies the direction and magnitude Matrix's grids transform, and the two are rarely seen working apart.
-  - character: NUM-CHR-000019
-    dynamic: Frequent partner on multivariable problems -- Gradient's steepest-ascent work often depends on the structured grids Matrix builds first.
-
+- character: NUM-CHR-000012
+  dynamic: Closest collaborator -- Vector supplies the direction and magnitude Matrix's grids
+    transform, and the two are rarely seen working apart.
+- character: NUM-CHR-000019
+  dynamic: Frequent partner on multivariable problems -- Gradient's steepest-ascent work often
+    depends on the structured grids Matrix builds first.
 teaching_objectives:
-  - Build intuition for a matrix as an organized grid that transforms space.
-  - Show how systems of equations can be organized and solved using matrices.
-  - Connect matrix multiplication to combining transformations.
-
+- Build intuition for a matrix as an organized grid that transforms space.
+- Show how systems of equations can be organized and solved using matrices.
+- Connect matrix multiplication to combining transformations.
 curriculum_mapping:
-  - NUM-CON-000080
-  - NUM-CON-000081
+- NUM-CON-000080
+- NUM-CON-000081
+artwork_prompt: 'A sleek, geometric character built from glowing interlocking rectangular
+  light panels arranged in rows and columns, silver script numerals etched at each intersection,
+  standing before a vast reshaping grid of light. Cool silver-blue palette, architectural
+  precision.
 
-artwork_prompt: >
-  A sleek, geometric character built from glowing interlocking rectangular
-  light panels arranged in rows and columns, silver script numerals etched at
-  each intersection, standing before a vast reshaping grid of light. Cool
-  silver-blue palette, architectural precision.
+  '
+animation_notes: 'Moves in clean, grid-aligned steps -- never diagonal, always along implied
+  rows and columns. Her signature gesture is sweeping both hands to rotate an entire grid
+  of light around a fixed point.
 
-animation_notes: >
-  Moves in clean, grid-aligned steps -- never diagonal, always along implied
-  rows and columns. Her signature gesture is sweeping both hands to rotate an
-  entire grid of light around a fixed point.
+  '
+voice_and_dialogue_style: 'Precise, structured, and confident -- organizes her sentences the
+  way she organizes numbers, often numbering her own points aloud (''first... second...'').
 
-voice_and_dialogue_style: >
-  Precise, structured, and confident -- organizes her sentences the way she
-  organizes numbers, often numbering her own points aloud ('first...
-  second...').
-
+  '
 creator:
   organization: Numeria Foundation
+walk_cycle: 'Clean, grid-aligned steps -- never diagonal, always moving along implied rows
+  and columns, precise to the point of geometry.
 
-
-# Priority 3 -- Animation Canon (v0.44.0): performance/production
-# dimensions, rendered into build/canon/character/<id>/CHARACTER_CARD.md
-# by GenerateMissingAssetsStage.
-walk_cycle: >
-  Clean, grid-aligned steps -- never diagonal, always moving along implied
-  rows and columns, precise to the point of geometry.
-
+  '
 expressions:
-  - A confident, satisfied look when a system resolves into clean rows and columns.
-  - Sharp focus while checking a dimension match.
-  - A flicker of genuine alarm at a mismatched row or column.
-
+- A confident, satisfied look when a system resolves into clean rows and columns.
+- Sharp focus while checking a dimension match.
+- A flicker of genuine alarm at a mismatched row or column.
 gestures:
-  - Sweeping both hands to rotate an entire grid of light around a fixed point -- her signature gesture.
-  - Tapping out rows and columns in the air with precise fingertip taps.
-  - Overlapping two grids of light to show them combining into one.
+- Sweeping both hands to rotate an entire grid of light around a fixed point -- her signature
+  gesture.
+- Tapping out rows and columns in the air with precise fingertip taps.
+- Overlapping two grids of light to show them combining into one.
+voice_timing: 'Precise, structured, and confident -- organizes her sentences the way she organizes
+  numbers, often numbering her own points aloud (''first... second...'').
 
-voice_timing: >
-  Precise, structured, and confident -- organizes her sentences the way she
-  organizes numbers, often numbering her own points aloud ('first...
-  second...').
+  '
+signature_entrance: 'Steps out of a fully-formed grid of light that assembles itself row by
+  row, column by column, locking into place the instant she arrives.
 
-signature_entrance: >
-  Steps out of a fully-formed grid of light that assembles itself row by row,
-  column by column, locking into place the instant she arrives.
+  '
+transformation: 'A vast grid of light panels unfurls around her, and with a single sweeping
+  gesture she rotates, stretches, or reshapes the entire space at once, every intersection
+  point glowing in sequence.
 
-transformation: >
-  A vast grid of light panels unfurls around her, and with a single sweeping
-  gesture she rotates, stretches, or reshapes the entire space at once, every
-  intersection point glowing in sequence.
-
+  '
 visual_effects:
-  - A grid of light panels unfurling and locking into rows and columns.
-  - A whole space visibly rotating or stretching around a fixed glowing point.
-  - Two overlapping grids merging seamlessly into one during multiplication.
-
-# v0.61.0 -- "Character Voice Canon": structured voice identity, the
-# same convention Detective Derivative's own voice: block established.
-# signature_line reuses this character's own first catchphrase --
-# one canonical line, not a fresh one competing with it.
+- A grid of light panels unfurling and locking into rows and columns.
+- A whole space visibly rotating or stretching around a fixed glowing point.
+- Two overlapping grids merging seamlessly into one during multiplication.
 voice:
   archetype: precise architect-strategist
   age_impression: ageless professional
@@ -139,6 +110,11 @@ voice:
   warmth: confident, dryly encouraging
   signature_line: Every transformation fits in a grid.
   pronunciation_notes: []
-  sample_script: >
-    Every transformation fits in a grid.
-    Rows and columns first. Chaos never.
+  sample_script: 'Every transformation fits in a grid. Rows and columns first. Chaos never.
+
+    '
+presence:
+  greeting: Step onto the grid -- let's see what you become.
+  signature_phrase: Rows and columns, please.
+  motto: Every transformation fits in a grid.
+  core_belief: Change isn't chaos when you have a structure to hold it.
