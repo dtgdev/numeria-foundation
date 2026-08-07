@@ -5066,3 +5066,34 @@ lines incl. story hook + beats; empty draft blocked; targeted persist
 leaves beats/summary/book intact -- temp copy, real Canon untouched);
 `npx tsc -b --force` x2 clean; CSS balance 27/27; className cross-refs
 complete.
+
+## v4.38.1 -- Stories Tab Truth + Open Story Contract (bugfix)
+
+### Bugs (from user screenshots)
+1. Hero Forge's Stories tab showed Vector's published book as "0
+   scenes" with "No resolved Scene participation": participation
+   resolved ONLY through FEATURES_CHARACTER relationship entities,
+   which Book 5's scenes were authored without -- even though all its
+   scenes carry Vector in the governed `participants` list.
+2. "Open Story in Story Forge" landed on the Mission Control landing
+   ("Fresh from the Art Department"), not the drafted story.
+
+### Fixes
+- `storyAppearances` now resolves the governed source of truth first:
+  every Scene whose `participants` names the hero, unioned with the
+  relationship-derived list (dedup by id, ordered). Vector: 0 -> 9
+  scenes (8 Book-5 chapters + his standalone draft scene
+  NUM-SCN-000019).
+- `handleBookTransitionComplete` follows the v4.38.0 contract:
+  `setPendingWrite(bookId)` before navigating, so Story Forge's
+  writing resolver opens the exact chapter directly.
+
+### Note
+NUM-SCN-000019 ("The Boy Who Always Knew the Way") is a standalone
+draft scene (no book pointer) from an earlier blank-start session; it
+entered version control with v4.37.0's scenes sweep. Left in place --
+it is honest draft Canon, discoverable via My Drafts.
+
+### Verification
+tsc x2 clean; determinism suite 51/51; real-data check: 9 scenes name
+Vector in `participants`.

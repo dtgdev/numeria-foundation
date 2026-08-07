@@ -17,6 +17,7 @@ import { HeroBanner } from "./components/HeroBanner";
 import { resolveHeroWorkflow } from "../../workflow";
 import { resolveCharacterPresence } from "./characterProfile";
 import { resolveHeroHome } from "../WorldStudio/locationAtlas";
+import { setPendingWrite } from "../StoryStudio/writingSession";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
@@ -495,16 +496,43 @@ export default function CharacterStudio({
   }, [selectedCharacter, entitiesById]);
 
   const storyAppearances = useMemo(() => {
-    if (!selectedCharacter || !neighborData) {
+    if (!selectedCharacter) {
       return [];
     }
 
-    return getStoryAppearances(
-      selectedCharacter.id,
-      neighborData.relationships,
-      neighborData.neighbors,
-    );
-  }, [selectedCharacter, neighborData]);
+    // v4.38.1 -- participation resolves the governed source of truth
+    // FIRST: every Scene whose `participants` list names this hero
+    // (the field the whole authoring pipeline writes), merged with
+    // the FEATURES_CHARACTER relationship-derived list (books whose
+    // relationship entities exist). Book 5's scenes carry Vector in
+    // `participants` but were authored without relationship
+    // entities -- the tab showed "0 scenes" for a hero with a whole
+    // published book. Union by id, ordered by id.
+    const fromRelationships = neighborData
+      ? getStoryAppearances(
+          selectedCharacter.id,
+          neighborData.relationships,
+          neighborData.neighbors,
+        )
+      : [];
+
+    const byId = new Map<string, CanonEntity>();
+    for (const scene of fromRelationships) {
+      byId.set(scene.id, scene);
+    }
+    for (const entity of entities) {
+      if (entity.type !== "Scene") continue;
+      const participants = entity.data.participants;
+      if (
+        Array.isArray(participants) &&
+        participants.includes(selectedCharacter.id)
+      ) {
+        byId.set(entity.id, entity);
+      }
+    }
+
+    return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+  }, [selectedCharacter, neighborData, entities]);
 
   const primaryBook = useMemo(
     () => getPrimaryBook(storyAppearances),
@@ -745,6 +773,12 @@ export default function CharacterStudio({
     // that actually knows a transition just played.
     markStorybookOpened(bookId);
     setBookTransitionBookId(null);
+    // v4.38.1 -- "Open Story in Story Forge" follows the Contextual
+    // Writing contract: hand the book to Story Forge's writing
+    // resolver so the learner lands in the exact chapter (or the
+    // Book page when no chapters exist) -- never the Mission Control
+    // landing, never Story Vision.
+    setPendingWrite(bookId);
     selectEntity(bookId);
     setActiveSection("stories");
   }
