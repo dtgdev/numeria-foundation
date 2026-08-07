@@ -158,15 +158,24 @@ def _entities_of_type(entity_type: str) -> list[Any]:
 
 
 def _guarded_concepts_for_hero(hero_id: str) -> list[Any]:
-    """Concepts this Hero actually guards, via the real `GUARDED_BY`
-    relationship (Concept -> Character) -- the same edge
-    `storyLearningIdentity.ts` reads Symbol grounding from
-    (v4.7.2)."""
+    """Concepts linked to this Hero through the real Canon graph:
+    `GUARDED_BY` (Concept -> Character) plus `REPRESENTED_BY`
+    (Concept -> Character).
+
+    v4.38.2 -- REPRESENTED_BY added after the Subtraction miswiring:
+    Vector (NUM-CHR-000012) guards nothing via GUARDED_BY, so his
+    blueprint session offered only the first 30 generic concepts --
+    NUM-CON-000079 (Vector) never appeared in the model's context,
+    and it picked NUM-CON-000012 (Subtraction, the hero's own
+    number). Every hero's REPRESENTED_BY concept is now always
+    offered with "strongly prefer", so the hero's actual mathematics
+    can't fall out of the enum context again."""
 
     concept_ids = {
         r.source
         for r in graph_service.get_relationships()
-        if r.type == "GUARDED_BY" and r.target == hero_id
+        if r.type in ("GUARDED_BY", "REPRESENTED_BY")
+        and r.target == hero_id
     }
 
     return [e for e in graph_service.get_entities() if e.id in concept_ids]

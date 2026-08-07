@@ -14,7 +14,7 @@ summary: 'Deep in the Mathematical Galaxy, a curious boy named Vector explores t
 primary_characters:
 - NUM-CHR-000012
 educational_concepts:
-- subtraction
+- vector
 target_age:
   min: 14
   max: 18

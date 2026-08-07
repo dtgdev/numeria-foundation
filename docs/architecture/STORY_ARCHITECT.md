@@ -5097,3 +5097,37 @@ it is honest draft Canon, discoverable via My Drafts.
 ### Verification
 tsc x2 clean; determinism suite 51/51; real-data check: 9 scenes name
 Vector in `participants`.
+
+## v4.38.2 -- The Last Subtraction (Canon correction + Architect hardening)
+
+### Bug (user diagnosis, correct on all counts)
+The Concept Grounding Coach warned "Subtraction is never mentioned in
+9 of 9 written chapters" on the Vector book. Not a writing problem --
+the same NUM-CON-000012/NUM-CHR-000012 miswiring class as v4.37.0,
+surviving in exactly the user's predicted spot #3:
+
+- `NUM-LO-000005` (the textually-correct vector learning goal) had
+  `teaches.concept: NUM-CON-000012 (Subtraction)` -> corrected to
+  `NUM-CON-000079 (Vector)`.
+- Book 5's `educational_concepts: [subtraction]` -> `[vector]`.
+- Audited the rest of the list: Scene 19 carries no concepts;
+  no relationship entity ties NUM-CON-000012 to Vector
+  (REPRESENTED_BY correctly links NUM-CON-000079 <-> NUM-CHR-000012);
+  the Coach checks only the single PRIMARY concept per chapter, so
+  the suspected "union of all concepts demanded in every chapter"
+  bug does not exist -- the wording was honest, the metadata wasn't.
+
+### Root cause + systemic fix
+Vector guards nothing via GUARDED_BY, so his blueprint session's
+model context offered only the first 30 generic concepts --
+NUM-CON-000079 never appeared, and the model picked the hero-numbered
+NUM-CON-000012. `_guarded_concepts_for_hero()` now also resolves
+`REPRESENTED_BY` edges, so every hero's own concept is always offered
+with "strongly prefer" -- this mistake is structurally unrepeatable
+for represented heroes.
+
+### Verification
+Canon reloads 0 errors; LO-5 teaches {NUM-CON-000079, Vector}; zero
+NUM-CON-000012 references remain in scenes/books/learning-objectives/
+relationships; REPRESENTED_BY proof: NUM-CON-000079 -> NUM-CHR-000012
+resolves for the architect; ast.parse + tsc clean.
