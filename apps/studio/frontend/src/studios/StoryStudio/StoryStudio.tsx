@@ -75,6 +75,11 @@ import {
   resolveStoryReadiness,
 } from "./storyLearningIdentity";
 import GalaxyLibrary from "./components/GalaxyLibrary/GalaxyLibrary";
+import SceneDirector from "./components/SceneDirector/SceneDirector";
+import { resolveSceneContext } from "./sceneContext";
+import { resolveHeroPortrait } from "./storyGalaxyProfile";
+import { resolveLocationProfile } from "../WorldStudio/locationAtlas";
+import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
 import StoryMissionControl from "./components/StoryMissionControl/StoryMissionControl";
 import type { StoryEntryIntent } from "./storyMissionControl";
 
@@ -435,6 +440,20 @@ export default function StoryStudio({
         null;
 
   const isBook = selectedStory?.type === "Book";
+  const isScene = selectedStory?.type === "Scene";
+
+  // v4.35.0 -- "Scene Context & Assisted Story Direction": resolve
+  // the selected Scene's real Canon connections (participants,
+  // governed location + Living Place identity, sibling scenes) so no
+  // "will appear here" placeholder survives where the Canon already
+  // knows the answer.
+  const sceneContext = useMemo(
+    () =>
+      isScene && selectedStory
+        ? resolveSceneContext(selectedStory, entities)
+        : null,
+    [isScene, selectedStory, entities],
+  );
 
   useEffect(() => {
     setAnalysis(null);
@@ -1425,11 +1444,65 @@ export default function StoryStudio({
                     </li>
                   ))}
                 </ul>
+              ) : sceneContext &&
+                sceneContext.characters.length > 0 ? (
+                /* v4.35.0 -- real Canon participants, never a
+                   placeholder: portrait when published, governed
+                   signature phrase, deep link into the exact hero. */
+                <ul className="story-forge-entity-list scene-context-characters">
+                  {sceneContext.characters.map((character) => {
+                    const portrait = resolveHeroPortrait(
+                      character.id,
+                      entities,
+                    );
+                    const presence =
+                      resolveCharacterPresence(character);
+                    return (
+                      <li key={character.id}>
+                        <button
+                          type="button"
+                          className="story-forge-entity-list-button scene-context-character"
+                          onClick={() =>
+                            onOpenEntity
+                              ? onOpenEntity(
+                                  toNumeriaEntity(character),
+                                )
+                              : selectEntity(character.id)
+                          }
+                        >
+                          {portrait ? (
+                            <img
+                              className="scene-context-portrait"
+                              src={portrait.imageUrl}
+                              alt=""
+                            />
+                          ) : (
+                            <GeometricAvatar
+                              size={28}
+                              accent={getEntityAccent(character)}
+                            />
+                          )}
+                          <span className="scene-context-character-body">
+                            <strong>{character.name}</strong>
+                            {presence?.signaturePhrase && (
+                              <small>
+                                “{presence.signaturePhrase}”
+                              </small>
+                            )}
+                          </span>
+                          <span className="scene-context-open">
+                            Open Hero →
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               ) : (
                 <p>
-                  {isBook
-                    ? "No characters resolved from this story's Canon data yet."
-                    : "Character connections will appear here."}
+                  {isScene
+                    ? "This scene has no governed participants yet."
+                    : "No characters resolved from this story's Canon data yet."}
                 </p>
               )}
             </Card>
@@ -1457,11 +1530,53 @@ export default function StoryStudio({
                     </li>
                   ))}
                 </ul>
+              ) : sceneContext?.location ? (
+                /* v4.35.0 -- the governed setting resolved through
+                   the Living World (v4.34.0): greeting, concept,
+                   landmark, connected places, deep link into the
+                   Mathematical Atlas. Only what the model supports;
+                   Region isn't governed Canon, so it isn't shown. */
+                (() => {
+                  const place = sceneContext.location;
+                  const profile = resolveLocationProfile(place);
+                  return (
+                    <div className="scene-context-location">
+                      <h4>{place.name}</h4>
+                      {profile?.greeting && (
+                        <blockquote>
+                          “{profile.greeting}”
+                        </blockquote>
+                      )}
+                      {profile && profile.concepts.length > 0 && (
+                        <p className="scene-context-location-row">
+                          <span>Primary concept</span>
+                          {profile.concepts.join(", ")}
+                        </p>
+                      )}
+                      {profile?.landmarkName && (
+                        <p className="scene-context-location-row">
+                          <span>Landmark</span>
+                          {profile.landmarkName}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        className="story-forge-entity-list-button"
+                        onClick={() => {
+                          selectEntity(place.id);
+                          setActiveSection("world");
+                        }}
+                      >
+                        Open in World Forge →
+                      </button>
+                    </div>
+                  );
+                })()
               ) : (
                 <p>
-                  {isBook
-                    ? "No location resolved from this story's Canon data yet."
-                    : "World and region connections will appear here."}
+                  {isScene
+                    ? "This scene has no governed location yet -- the Story Director below can help set one."
+                    : "No location resolved from this story's Canon data yet."}
                 </p>
               )}
             </Card>
@@ -1575,23 +1690,65 @@ export default function StoryStudio({
             )}
           </section>
 
-          <DirectorPanel
-            analysis={analysis}
-            loading={analysisLoading}
-            error={analysisError}
-            onAnalyze={() =>
-              void analyzeSelectedStory()
-            }
-          />
+          {isScene && selectedStory ? (
+            /* v4.35.0 -- Scenes get the field-targeted Story
+               Director with the Help Me flow; the analysis-based
+               panel remains for Books/Stories. */
+            <SceneDirector
+              scene={selectedStory}
+              entities={entities}
+              onApplied={() => void refreshStudio(selectedStory.id)}
+            />
+          ) : (
+            <DirectorPanel
+              analysis={analysis}
+              loading={analysisLoading}
+              error={analysisError}
+              onAnalyze={() =>
+                void analyzeSelectedStory()
+              }
+            />
+          )}
 
           <Card
             title="Story Timeline"
             description={
               isBook
                 ? "This story's real scenes, placed on the eight-beat dramatic arc."
-                : "Scenes will eventually appear here as a visual sequence."
+                : sceneContext && sceneContext.siblings.length > 0
+                  ? "This scene's real place in its book -- every sibling scene, in order."
+                  : "This scene isn't part of a book yet, so no timeline can be resolved."
             }
           >
+            {/* v4.35.0 -- real sibling scenes, navigable. */}
+            {!isBook &&
+              sceneContext &&
+              sceneContext.siblings.length > 0 && (
+                <ol className="scene-context-timeline">
+                  {sceneContext.siblings.map((sibling, index) => (
+                    <li key={sibling.id}>
+                      <button
+                        type="button"
+                        className={[
+                          "scene-context-timeline-item",
+                          sibling.id === selectedStory?.id
+                            ? "current"
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        onClick={() => selectEntity(sibling.id)}
+                      >
+                        <span>{index + 1}.</span>
+                        {sibling.name}
+                        {sibling.id === selectedStory?.id && (
+                          <em>← current</em>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
             {isBook ? (
               <div className="story-timeline">
                 {neighborsLoading && bookScenes.length === 0 ? (

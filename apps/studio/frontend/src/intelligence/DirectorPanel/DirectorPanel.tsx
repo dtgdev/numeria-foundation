@@ -31,18 +31,6 @@ function severityTone(
   return "neutral";
 }
 
-function scoreLabel(score: number): string {
-  if (score >= 85) {
-    return "Strong";
-  }
-
-  if (score >= 60) {
-    return "Developing";
-  }
-
-  return "Needs Attention";
-}
-
 export default function DirectorPanel({
   analysis,
   loading,
@@ -88,31 +76,33 @@ export default function DirectorPanel({
 
         {analysis && (
           <>
+            {/* v4.35.0 -- findings over scores: the numeric
+                "Story Health" ring is gone because the score was a
+                simple penalty sum, not a rigorously governed
+                formula. The real findings below are the signal. */}
             <section className="director-score">
-              <div className="director-score-ring">
-                <strong>
-                  {analysis.score}
-                </strong>
-
-                <span>/ 100</span>
-              </div>
-
               <div>
                 <Badge
                   tone={
-                    analysis.score >= 85
+                    analysis.suggestions.length === 0
                       ? "success"
-                      : analysis.score >= 60
-                        ? "warning"
-                        : "danger"
+                      : "warning"
                   }
                 >
-                  {scoreLabel(
-                    analysis.score,
-                  )}
+                  {analysis.suggestions.length === 0
+                    ? "All clear"
+                    : "Review needed"}
                 </Badge>
 
-                <h3>Story Health</h3>
+                <h3>
+                  {analysis.suggestions.length === 0
+                    ? "No structural findings"
+                    : `${analysis.suggestions.length} ${
+                        analysis.suggestions.length === 1
+                          ? "finding"
+                          : "findings"
+                      }`}
+                </h3>
 
                 <p>
                   A structured review of this

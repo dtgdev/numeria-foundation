@@ -16,6 +16,10 @@ import {
   resolveLocationChronicle,
   resolveLocationProfile,
 } from "../src/studios/WorldStudio/locationAtlas";
+import {
+  resolveSceneContext,
+  resolveSceneFindings,
+} from "../src/studios/StoryStudio/sceneContext";
 
 let failures = 0;
 function check(name: string, condition: boolean, detail?: string) {
@@ -263,6 +267,46 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
       JSON.stringify(
         resolveBookGeography(testBook, world).visited.map((v) => v.id),
       ));
+}
+
+// -------------------------------------- v4.35.0 Scene Context
+{
+  const sceneBook = entity("NUM-BOOK-000950", "Book", { book_number: 9 });
+  const participant = entity("NUM-CHR-000950", "Character", {}, "Testa");
+  const setting = entity("NUM-LOC-000950", "Location", {}, "Test Grounds");
+  const complete = entity("NUM-SCN-000950", "Scene", {
+    book: { id: "NUM-BOOK-000950" },
+    participants: ["NUM-CHR-000950"],
+    location: { id: "NUM-LOC-000950" },
+    atmosphere: { time_of_day: "Morning", weather: "Clear", mood: ["Curiosity"] },
+    learning: {
+      learning_objective: "Do the thing.",
+      mathematical_focus: "Things",
+      misconception: "Things are scary.",
+    },
+  });
+  const bare = entity("NUM-SCN-000951", "Scene", {
+    book: { id: "NUM-BOOK-000950" },
+  });
+  const world = [sceneBook, participant, setting, complete, bare];
+
+  const context = resolveSceneContext(complete, world);
+  check("scene: context resolves participants + location + siblings",
+    context.characters.length === 1 &&
+      context.location?.id === "NUM-LOC-000950" &&
+      context.siblings.length === 2 &&
+      context.siblings[0].id === "NUM-SCN-000950");
+  check("scene: complete scene -> zero findings",
+    resolveSceneFindings(complete).length === 0);
+  const findings = resolveSceneFindings(bare);
+  check("scene: bare scene -> all five field findings",
+    findings.length === 5 &&
+      findings.every((finding) => finding.authorable) &&
+      findings.some((f) => f.field === "learning.learning_objective") &&
+      findings.some((f) => f.field === "location"));
+  check("scene: identical state -> identical findings",
+    JSON.stringify(resolveSceneFindings(bare)) ===
+      JSON.stringify(resolveSceneFindings(bare)));
 }
 
 if (failures > 0) {

@@ -692,3 +692,116 @@
 .story-forge-readiness-item-met .story-forge-readiness-glyph {
   color: var(--numeria-canon-blue);
 }
+
+/* ============================================================== */
+/* v4.35.0 -- "Scene Context & Assisted Story Direction": the      */
+/* Scene page as a contextual command center. Characters, the       */
+/* Living World location, and the sibling timeline resolve from     */
+/* real Canon and navigate -- no decorative placeholders.           */
+/* ============================================================== */
+
+.scene-context-characters .scene-context-character {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.scene-context-portrait {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.scene-context-character-body {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.scene-context-character-body small {
+  color: var(--numeria-text-muted);
+  font-style: italic;
+}
+
+.scene-context-open {
+  margin-left: auto;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  white-space: nowrap;
+}
+
+.scene-context-location {
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.scene-context-location h4 {
+  margin: 0;
+}
+
+.scene-context-location blockquote {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: var(--numeria-text-muted);
+}
+
+.scene-context-location-row {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.scene-context-location-row span {
+  display: block;
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.scene-context-timeline {
+  display: grid;
+  gap: var(--numeria-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene-context-timeline-item {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  text-align: left;
+  cursor: pointer;
+}
+
+.scene-context-timeline-item:hover {
+  border-color: var(--numeria-border);
+}
+
+.scene-context-timeline-item.current {
+  border-color: var(--numeria-brand, #4f7cff);
+  background: color-mix(
+    in srgb,
+    var(--numeria-brand, #4f7cff) 6%,
+    transparent
+  );
+}
+
+.scene-context-timeline-item span {
+  color: var(--numeria-text-muted);
+}
+
+.scene-context-timeline-item em {
+  margin-left: auto;
+  font-size: var(--numeria-font-size-xs);
+  font-style: normal;
+  color: var(--numeria-brand, #4f7cff);
+}

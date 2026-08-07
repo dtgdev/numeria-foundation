@@ -4833,3 +4833,66 @@ LivingPlaceValidator 0 findings, Canon 0 load errors; `npx tsc -b
 --force` x2 clean; CSS balances (WorldStudio 99/99, BookStudio 143/143,
 GalaxyLibrary 142/142); className cross-refs 1:1; determinism suite
 34/34 (8 new atlas tests).
+
+## v4.35.0 -- Scene Context & Assisted Story Direction
+
+### Request
+Make the Scene page an actionable hub: real character/location/timeline
+resolution (no placeholders), navigational cards, Story Director
+findings with a Help Me flow (proposal -> review -> validate -> write),
+clear deterministic-vs-AI distinction, de-emphasized health score,
+"help with all findings".
+
+### Core Release (shipped)
+- **All three placeholders eliminated.** Characters card resolves
+  governed `participants` (portrait when published, signature phrase,
+  "Open Hero ->" deep link); Location card resolves the governed
+  setting through the Living World (greeting, primary concept,
+  landmark, "Open in World Forge ->"); Story Timeline lists real
+  sibling scenes, current-marked and clickable. Honest empties where
+  Canon is silent; Region not shown because Region isn't governed.
+- **sceneContext.ts** pure resolvers + 4 determinism tests (38/38).
+- **SceneDirector** (frontend) + **scene_context backend**
+  (models/service/router, `/api/scenes/{id}/assist` +
+  `/apply-context`): five field-targeted findings, each with Help Me;
+  AI proposals grounded in the scene's real Canon context; the
+  location proposal is derived (most-common sibling setting) -- the
+  model never picks Canon IDs; accepted values pass deterministic
+  validation (bounded text, STORY_MOODS vocabulary, existing Location
+  id) before a targeted YAML write; failures return diagnostics and
+  write nothing. AI-unconfigured -> honest 503, findings still work.
+- **Findings over scores**: the 80/100 Story Health ring removed from
+  DirectorPanel (penalty sum, not a governed formula); both surfaces
+  lead with "Review needed - n findings" / "All clear".
+- Spec: docs/architecture/ASSISTED_STORY_DIRECTION.md.
+
+### Declined, with reasons
+- **"Help With All Findings" (item 11).** The PRD's own precondition
+  ("once individual assistance works reliably") isn't met until this
+  release has been used; single-finding flow ships first, the batch
+  proposal set is the natural v-next.
+- **Per-character role-in-scene lines (item 1).** No governed role
+  field exists on participants; showing the governed signature phrase
+  instead of inventing roles.
+- **Concept/artwork portal cards (item 3, partially).** Characters,
+  Location, Book, and sibling Scenes are portals now; Concept and
+  Artwork already navigate from other Scene surfaces (Learning panel,
+  Artwork Studio deep links) and were left to their existing homes
+  rather than duplicated.
+- **Full-canon validator run on accept (item 10).** Loading the whole
+  Canon + registry per keystroke-level write is disproportionate; the
+  apply path runs the same deterministic field rules the validators
+  encode (mood vocabulary, dangling-reference refusal, bounded text).
+  The opt-in validators still audit the result on the next sweep.
+
+### Verification
+Backend proven against real Canon in-sandbox: location proposal for
+Scene 1 derives Observatory of Change (5 sibling scenes); 7-line real
+grounding context; all validation rules block bad writes (empty text,
+non-vocabulary mood, dangling location) and pass good ones; apply
+persists the field and leaves every other key intact (run against a
+temp copy -- real Canon untouched); AI endpoints gate with a clear 503
+when unconfigured. ast.parse clean; `npx tsc -b --force` x2 clean; CSS
+balances (StoryStudio 104/104, SceneDirector 23/23); className
+cross-refs 1:1; determinism suite 38/38; zero "will appear here"
+strings remain in StoryStudio.tsx.

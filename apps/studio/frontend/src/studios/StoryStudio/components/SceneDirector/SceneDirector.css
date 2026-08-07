@@ -1,0 +1,155 @@
+/* v4.35.0 -- Story Director for Scenes: deterministic findings +
+   the Help Me proposal flow. The visual language keeps the trust
+   boundary legible: findings look like facts, proposals look like
+   drafts under review. */
+
+.scene-director {
+  display: grid;
+  gap: var(--numeria-space-3);
+}
+
+.scene-director-state {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.scene-director-saved {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: 10px;
+  background: color-mix(in srgb, #22a06b 12%, var(--numeria-surface));
+  color: #1a7a52;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.scene-director-error {
+  margin: 0;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: 10px;
+  background: color-mix(in srgb, #d5433c 10%, var(--numeria-surface));
+  color: #a83232;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.scene-director-finding {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-left: 3px solid var(--numeria-border);
+  border-radius: 10px;
+}
+
+.scene-director-finding.warning {
+  border-left-color: #d9822b;
+}
+
+.scene-director-finding p {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  line-height: 1.5;
+}
+
+.scene-director-finding-head {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+}
+
+.scene-director-target {
+  color: var(--numeria-text-muted);
+}
+
+.scene-director-target code {
+  font-size: var(--numeria-font-size-xs);
+}
+
+.scene-director-proposal {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px dashed
+    color-mix(in srgb, var(--numeria-brand, #4f7cff) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--numeria-brand, #4f7cff) 4%,
+    var(--numeria-surface)
+  );
+}
+
+.scene-director-proposal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--numeria-space-2);
+}
+
+.scene-director-proposal-kicker {
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--numeria-brand, #4f7cff);
+}
+
+.scene-director-proposal-head small {
+  color: var(--numeria-text-muted);
+}
+
+.scene-director-proposal-text {
+  width: 100%;
+  padding: var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+  resize: vertical;
+}
+
+.scene-director-atmosphere-edit {
+  display: grid;
+  gap: var(--numeria-space-2);
+}
+
+.scene-director-atmosphere-edit label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.scene-director-atmosphere-edit input {
+  padding: 6px 10px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.scene-director-location-proposal {
+  margin: 0;
+}
+
+.scene-director-based-on,
+.scene-director-diagnostics {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.scene-director-diagnostics {
+  color: #a83232;
+}
+
+.scene-director-based-on ul,
+.scene-director-diagnostics ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.scene-director-proposal-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+}

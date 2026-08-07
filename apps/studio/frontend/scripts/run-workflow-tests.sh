@@ -13,6 +13,7 @@ cp src/workflow/types.ts src/workflow/bookWorkflow.ts \
    src/workflow/draftInventory.ts \
    src/studios/BookStudio/bookExperience.ts src/api/media.ts \
    src/studios/WorldStudio/locationAtlas.ts \
+   src/studios/StoryStudio/sceneContext.ts \
    scripts/workflow.determinism.test.ts "$T/"
 python3 - "$T" <<'PY'
 import sys, pathlib
@@ -30,6 +31,7 @@ rules = {
         '"../src/workflow/artworkWorkflow"': '"./artworkWorkflow.ts"',
         '"../src/workflow/draftInventory"': '"./draftInventory.ts"',
         '"../src/studios/WorldStudio/locationAtlas"': '"./locationAtlas.ts"',
+        '"../src/studios/StoryStudio/sceneContext"': '"./sceneContext.ts"',
     },
 }
 for name, mapping in rules.items():
