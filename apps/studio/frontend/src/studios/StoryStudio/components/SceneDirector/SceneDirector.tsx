@@ -76,14 +76,26 @@ export default function SceneDirector({
     [],
   );
   const [savedField, setSavedField] = useState<string | null>(null);
+  const [savedPreview, setSavedPreview] = useState("");
 
+  /* Findings re-derive whenever the scene data refreshes (v4.39.1:
+     the backend now invalidates its Canon cache after a write, so a
+     refresh genuinely resolves the finding). */
   useEffect(() => {
     setFindings(resolveSceneFindings(scene));
+  }, [scene]);
+
+  /* Transient UI state resets only when the user moves to a
+     different scene -- not on every refetch of the same scene,
+     which would wipe the "Saved to Canon" confirmation right after
+     an accepted suggestion (v4.39.1). */
+  useEffect(() => {
     setProposal(null);
     setError("");
     setApplyDiagnostics([]);
     setSavedField(null);
-  }, [scene]);
+    setSavedPreview("");
+  }, [scene.id]);
 
   async function helpMe(finding: SceneFinding) {
     setError("");
@@ -155,6 +167,13 @@ export default function SceneDirector({
         return;
       }
       setSavedField(finding.field);
+      setSavedPreview(
+        typeof value === "string"
+          ? value.length > 120
+            ? `${value.slice(0, 120)}...`
+            : value
+          : "",
+      );
       setProposal(null);
       setFindings((current) =>
         current.filter((item) => item.id !== finding.id),
@@ -198,10 +217,18 @@ export default function SceneDirector({
         </div>
 
         {savedField && (
-          <p className="scene-director-saved">
-            ✓ Saved to Canon ({savedField}) -- validated before the
-            write.
-          </p>
+          <div className="scene-director-saved">
+            <p>
+              ✓ Saved to Canon -- written to this scene's{" "}
+              <code>{savedField}</code> field (validated before the
+              write). The matching finding above is resolved.
+            </p>
+            {savedPreview && (
+              <p className="scene-director-saved-value">
+                &ldquo;{savedPreview}&rdquo;
+              </p>
+            )}
+          </div>
         )}
 
         {error && <p className="scene-director-error">{error}</p>}

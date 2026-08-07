@@ -15,6 +15,13 @@
   font-size: var(--numeria-font-size-sm, 0.9rem);
 }
 
+.scene-director-saved-value {
+  margin: 4px 0 0;
+  font-style: italic;
+  color: var(--color-text-secondary, #555);
+  font-size: 0.85rem;
+}
+
 .scene-director-saved {
   margin: 0;
   padding: var(--numeria-space-2) var(--numeria-space-3);

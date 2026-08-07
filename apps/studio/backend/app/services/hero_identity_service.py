@@ -145,6 +145,14 @@ class HeroIdentityService:
             ),
             encoding="utf-8",
         )
+
+        # v4.39.1: invalidate the cached Canon graph so the refreshed
+        # Studio immediately sees the identity write (same contract as
+        # creator_service / story_architect_service).
+        from app.services import graph_service
+
+        graph_service.refresh()
+
         return HeroIdentityApplyResponse(
             character_id=character_id,
             field=field,  # type: ignore[arg-type]

@@ -628,6 +628,16 @@ class SceneContextService:
             ),
             encoding="utf-8",
         )
+
+        # v4.39.1: invalidate the cached Canon graph so the next
+        # /api/graph/entities fetch reflects this write. Without this,
+        # accepted Story Director suggestions and saved drafts looked
+        # like they never happened (findings recomputed from the stale
+        # cached scene) until a backend restart.
+        from app.services import graph_service
+
+        graph_service.refresh()
+
         return SceneContextApplyResponse(
             scene_id=scene_id,
             field=field,  # type: ignore[arg-type]

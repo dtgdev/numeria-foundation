@@ -5191,3 +5191,27 @@ age_range + presence.motto writes persist with all sibling fields
 intact. Validator real-Canon run: 38 findings, breakdown above.
 ast.parse clean; `npx tsc -b --force` x2 clean; CSS balance 19/19;
 className cross-refs 1:1; determinism suite 51/51.
+
+## v4.39.1 -- Canon Cache Invalidation After Targeted Writes (bugfix)
+
+User-reported: accepting a Story Director suggestion showed the value
+was accepted, yet the warning finding stayed and nothing visibly
+changed. Root cause: `GraphService.graph()` is an `lru_cache`d Canon
+load, and the targeted-write services introduced in v4.35/v4.39
+(`scene_context_service`, `hero_identity_service`) wrote YAML without
+invalidating it -- unlike `creator_service` and
+`story_architect_service`, which already call
+`graph_service.refresh()` after writes. The accept DID persist to
+Canon; every subsequent fetch just served the pre-write snapshot, so
+the finding recomputed as "missing" and the saved confirmation was
+wiped by the stale refresh. Affected: Story Director accepts, Chapter
+Writing Workspace draft saves, Hero Identity saves.
+
+Fix: both services now call `graph_service.refresh()` after every
+successful write -- the platform contract is explicit: **any service
+that writes Canon YAML must invalidate the graph cache.** Frontend:
+SceneDirector's transient state now resets on scene *id* change (not
+object identity), so the "Saved to Canon" confirmation survives the
+refresh, and it now names the exact field written plus a preview of
+the saved value. With fresh data, the finding disappearing is the
+truthful signal that the gap is closed.
