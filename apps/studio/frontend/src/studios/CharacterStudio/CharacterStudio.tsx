@@ -848,6 +848,12 @@ export default function CharacterStudio({
       // their own Stories tab already knows what they're opening.
       setStorybookReturnHero(target.bookId, selectedCharacter.id);
       markStorybookOpened(target.bookId);
+      // v4.39.2 -- the Stories tab's "Continue Writing" is the same
+      // promise as the Story Invitation path (v4.38.1): hand the book
+      // to Story Forge's writing resolver so the learner lands in the
+      // exact chapter's writing workspace -- never Mission Control.
+      // This path was missed when v4.38.1 fixed the invitation path.
+      setPendingWrite(target.bookId);
       selectEntity(target.bookId);
     } else if (target.action === "create") {
       onCreateStoryForHero?.(selectedCharacter);

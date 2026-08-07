@@ -5215,3 +5215,17 @@ object identity), so the "Saved to Canon" confirmation survives the
 refresh, and it now names the exact field written plus a preview of
 the saved value. With fresh data, the finding disappearing is the
 truthful signal that the gap is closed.
+
+## v4.39.2 -- Stories Tab "Continue Writing" Lands in the Writing Workspace (bugfix)
+
+User-reported: the Story Forge panel's "Continue Writing" buttons (on
+a hero's Stories tab) dropped the learner on Story Mission Control
+instead of the chapter's writing workspace. Cause: Character Studio
+has two open-a-book paths -- the Story Invitation cinematic
+(`handleBookTransitionComplete`, fixed in v4.38.1) and the Stories
+tab's quick-open (`handleQuickTransitionComplete`), and only the
+first set the `setPendingWrite` handoff that Story Forge's writing
+resolver consumes. Fix: the quick-open path now sets the same
+handoff, so both doors keep the v4.38.0 invariant -- Continue
+Writing resolves to the exact chapter, never Mission Control, never
+Story Vision.
