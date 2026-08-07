@@ -11,7 +11,9 @@ export type SceneContextField =
   | "learning.mathematical_focus"
   | "learning.misconception"
   | "atmosphere"
-  | "location";
+  | "location"
+  /* v4.38.0 -- the manuscript itself (Contextual Writing Workflow). */
+  | "draft";
 
 export interface SceneAtmosphereValue {
   time_of_day: string;

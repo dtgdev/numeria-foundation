@@ -76,6 +76,12 @@ import {
 } from "./storyLearningIdentity";
 import GalaxyLibrary from "./components/GalaxyLibrary/GalaxyLibrary";
 import SceneDirector from "./components/SceneDirector/SceneDirector";
+import ChapterWritingWorkspace from "./components/ChapterWritingWorkspace/ChapterWritingWorkspace";
+import { resolveWritingTarget } from "../../workflow/writingTarget";
+import {
+  consumePendingWrite,
+  lastWritingScene,
+} from "./writingSession";
 import { resolveSceneContext } from "./sceneContext";
 import { resolveHeroPortrait } from "./storyGalaxyProfile";
 import { resolveLocationProfile } from "../WorldStudio/locationAtlas";
@@ -215,6 +221,40 @@ export default function StoryStudio({
   // to be selected in a previous visit.
   const [missionControlDismissed, setMissionControlDismissed] = useState(false);
 
+  // v4.38.0 -- "Contextual Writing Workflow". When set, the Chapter
+  // Writing Workspace is the whole Studio surface: the creator is
+  // writing an existing chapter, with planning long finished.
+  const [writingSceneId, setWritingSceneId] = useState<string | null>(
+    null,
+  );
+
+  // Consume a cross-studio "go write this" handoff (Book Studio,
+  // My Drafts, Continue Journey). One-shot per navigation; resolved
+  // through the deterministic writing ladder once entities exist.
+  const [pendingWrite, setPendingWrite] = useState(() =>
+    consumePendingWrite(),
+  );
+
+  useEffect(() => {
+    if (!pendingWrite || entities.length === 0) return;
+    const book = entities.find(
+      (entity) => entity.id === pendingWrite.bookId,
+    );
+    setPendingWrite(null);
+    if (!book) return;
+    setMissionControlDismissed(true);
+    selectEntity(book.id);
+    const target = resolveWritingTarget(book, entities, {
+      requestedSceneId: pendingWrite.sceneId,
+      persistedSceneId: lastWritingScene(),
+    });
+    if (target.sceneId) {
+      setWritingSceneId(target.sceneId);
+    }
+    // mode "revise-structure": land on the Book page (its structure
+    // is the problem to solve) -- never silently open Story Vision.
+  }, [pendingWrite, entities, selectEntity]);
+
   // v4.14.0 -- "Story Mission Control" (Task 4/5/6/7). The single
   // dispatcher every Mission Control action funnels through --
   // translates the neutral `StoryEntryIntent` into this Studio's own
@@ -225,10 +265,21 @@ export default function StoryStudio({
   function handleMissionControlIntent(intent: StoryEntryIntent) {
     switch (intent.type) {
       case "continue-writing": {
+        // v4.38.0 -- continuation begins with context: resolve the
+        // exact chapter through the deterministic writing ladder and
+        // open the Chapter Writing Workspace directly. Never Story
+        // Vision -- that belongs exclusively to new-story creation.
         selectEntity(intent.bookId);
         setMissionControlDismissed(true);
-        if (intent.sceneId) {
-          handleOpenChapter(intent.sceneId);
+        const book = entitiesById.get(intent.bookId);
+        if (book) {
+          const target = resolveWritingTarget(book, entities, {
+            requestedSceneId: intent.sceneId ?? null,
+            persistedSceneId: lastWritingScene(),
+          });
+          if (target.sceneId) {
+            setWritingSceneId(target.sceneId);
+          }
         }
         break;
       }
@@ -947,6 +998,16 @@ export default function StoryStudio({
               onClick={() => {
                 selectEntity(resumeTarget.book.id);
                 setResumeDismissed(true);
+                // v4.38.0 -- "Continue Writing" means writing: open
+                // the exact chapter, not the Book overview.
+                const target = resolveWritingTarget(
+                  resumeTarget.book,
+                  entities,
+                  { persistedSceneId: lastWritingScene() },
+                );
+                if (target.sceneId) {
+                  setWritingSceneId(target.sceneId);
+                }
               }}
             >
               Continue Writing: {resumeTarget.book.name}
@@ -994,6 +1055,43 @@ export default function StoryStudio({
         onComplete={handleArchitectCinematicComplete}
       />
     );
+  }
+
+  // v4.38.0 -- an active chapter-writing session is the whole
+  // surface. Gated before Mission Control so cross-studio handoffs
+  // land directly in the editor.
+  if (writingSceneId) {
+    const writingScene = entitiesById.get(writingSceneId);
+    const writingBookId = writingScene
+      ? (writingScene.data.book as { id?: string } | undefined)?.id
+      : undefined;
+    const writingBook = writingBookId
+      ? entitiesById.get(writingBookId)
+      : undefined;
+    if (writingScene && writingBook) {
+      return (
+        <ChapterWritingWorkspace
+          book={writingBook}
+          scene={writingScene}
+          entities={entities}
+          onNavigateChapter={(sceneId) => setWritingSceneId(sceneId)}
+          onReviseStructure={() => {
+            // Explicit structural revision -- the ONLY door from
+            // writing back into planning.
+            setWritingSceneId(null);
+            setMissionControlDismissed(true);
+            handleOpenStoryArchitect();
+          }}
+          onClose={() => {
+            setWritingSceneId(null);
+            setMissionControlDismissed(true);
+          }}
+          onSaved={() => void refreshStudio(writingSceneId)}
+        />
+      );
+    }
+    // Scene reference didn't resolve from Canon -- fall through to
+    // the normal Studio surface (never silently to Story Vision).
   }
 
   if (architectOpen) {

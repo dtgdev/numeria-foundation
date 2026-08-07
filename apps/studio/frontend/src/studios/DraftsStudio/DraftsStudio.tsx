@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { setPendingWrite } from "../StoryStudio/writingSession";
 
 import { Badge, Button, EmptyState } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
@@ -68,6 +69,14 @@ export default function DraftsStudio() {
   }, [inventory]);
 
   function handleContinue(item: WorkInProgress) {
+    // v4.38.0 -- book drafts resume in the exact chapter: hand the
+    // writing target to Story Forge's Chapter Writing Workspace.
+    if (item.kind === "book" && item.deepLink.section === "stories") {
+      setPendingWrite(item.entity.id, item.deepLink.entityId ?? null);
+      selectEntity(item.entity.id);
+      setActiveSection("stories");
+      return;
+    }
     if (item.deepLink.entityId) selectEntity(item.deepLink.entityId);
     setActiveSection(item.deepLink.section);
   }

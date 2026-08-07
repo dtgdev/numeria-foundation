@@ -54,6 +54,10 @@ STORY_MOODS = (
 )
 
 MAX_TEXT_LENGTH = 600
+# The manuscript field is prose, not a metadata sentence -- sized for
+# a full picture-book chapter with headroom (matches AiDraftRequest's
+# v4.8.3 reasoning).
+MAX_DRAFT_LENGTH = 20000
 
 TEXT_FIELDS = {
     "learning.learning_objective": (
@@ -167,6 +171,26 @@ class SceneContextService:
                 book_name = book.get("title") or book.get("name")
                 lines.append(f"Book: {book_name}")
                 based_on.append(f"Book: {book_name}")
+                hook = _text(book.get("story_hook"))
+                if hook:
+                    lines.append(f"Book story hook: {hook}")
+                    based_on.append("Book story hook")
+                synopsis = _text(book.get("summary"))
+                if synopsis:
+                    lines.append(f"Book synopsis: {synopsis}")
+
+        # v4.38.0 -- the approved blueprint's own beats ground the
+        # chapter prose; drafting must serve the structure, never
+        # replan it.
+        for key, label in (
+            ("narrative_beat", "Narrative beat"),
+            ("emotional_beat", "Emotional beat"),
+            ("dialogue_objective", "Dialogue objective"),
+        ):
+            value = _text(scene.get(key))
+            if value:
+                lines.append(f"{label}: {value}")
+                based_on.append(label)
 
         for concept_id in scene.get("concepts") or []:
             concept = self._load_entity(root, str(concept_id))
@@ -239,9 +263,56 @@ class SceneContextService:
             return self._assist_location(scene_id, scene)
         if field == "atmosphere":
             return self._assist_atmosphere(scene_id, scene)
+        if field == "draft":
+            return self._assist_draft(scene_id, scene)
         if field in TEXT_FIELDS:
             return self._assist_text(scene_id, scene, field)
         raise ValueError(f"Unknown assistable field '{field}'.")
+
+    def _assist_draft(
+        self, scene_id: str, scene: dict
+    ) -> SceneAssistResponse:
+        """Draft chapter prose from the scene's real Canon context --
+        the creator never restates the story. The proposal serves the
+        approved blueprint (title, beats, participants, learning
+        block); it must not rename, reorder, or replan anything --
+        those are explicit structural actions, not writing."""
+        suggestion = self._ai_field(
+            scene,
+            field_label="chapter manuscript",
+            instruction=(
+                "Write this chapter's manuscript prose for a "
+                "children's picture book: short paragraphs, warm and "
+                "concrete, serving the scene's narrative and "
+                "emotional beats and its learning block exactly as "
+                "given. Do NOT rename the chapter, introduce new "
+                "characters, or change the story structure. Respond "
+                "with JSON {\"value\": \"...\"} -- the prose only, "
+                f"under {MAX_DRAFT_LENGTH} characters."
+            ),
+            schema={
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "type": "string",
+                        "maxLength": MAX_DRAFT_LENGTH,
+                    }
+                },
+                "required": ["value"],
+            },
+        )
+        value = suggestion["value"]
+        if isinstance(value, dict):
+            value = _text(value.get("value"))
+        _, based_on = self._gather_context(scene)
+        return SceneAssistResponse(
+            scene_id=scene_id,
+            field="draft",
+            suggestion=value,
+            based_on=based_on,
+            source="ai",
+            model=suggestion["model"],
+        )
 
     def _assist_location(
         self, scene_id: str, scene: dict
@@ -443,7 +514,19 @@ class SceneContextService:
         self, field: str, value: Any
     ) -> list[str]:
         diagnostics: list[str] = []
-        if field in TEXT_FIELDS:
+        if field == "draft":
+            text = _text(value)
+            if not text:
+                diagnostics.append(
+                    "draft must be a non-empty string -- to clear a "
+                    "chapter, revise the story structure explicitly."
+                )
+            elif len(text) > MAX_DRAFT_LENGTH:
+                diagnostics.append(
+                    f"draft must stay under {MAX_DRAFT_LENGTH} "
+                    "characters."
+                )
+        elif field in TEXT_FIELDS:
             text = _text(value)
             if not text:
                 diagnostics.append(
@@ -517,7 +600,9 @@ class SceneContextService:
         scene_path = self._scene_path(scene_id)
         data = yaml.safe_load(scene_path.read_text(encoding="utf-8"))
 
-        if field.startswith("learning."):
+        if field == "draft":
+            data["draft"] = _text(value)
+        elif field.startswith("learning."):
             key = field.split(".", 1)[1]
             learning = data.get("learning")
             if not isinstance(learning, dict):

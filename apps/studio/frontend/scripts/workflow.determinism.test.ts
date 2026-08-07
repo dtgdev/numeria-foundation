@@ -21,6 +21,7 @@ import {
   resolveSceneFindings,
 } from "../src/studios/StoryStudio/sceneContext";
 import { resolveConceptCodex } from "../src/studios/UniverseExplorer/conceptCodex";
+import { resolveWritingTarget } from "../src/workflow/writingTarget";
 
 let failures = 0;
 function check(name: string, condition: boolean, detail?: string) {
@@ -357,6 +358,73 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   check("codex: identical state -> identical codex",
     JSON.stringify(resolveConceptCodex(concept, world)) ===
       JSON.stringify(resolveConceptCodex(concept, world)));
+}
+
+// -------------------------------- v4.38.0 Contextual Writing
+{
+  const wBook = entity("NUM-BOOK-000970", "Book", {});
+  const ch = (n: number, draft?: string) =>
+    entity(`NUM-SCN-00097${n}`, "Scene", {
+      book: { id: "NUM-BOOK-000970" },
+      ...(draft ? { draft } : {}),
+    });
+
+  // Existing Book + first Scene unwritten -> Chapter 1 editor.
+  const fresh = [wBook, ch(1), ch(2), ch(3)];
+  const t1 = resolveWritingTarget(wBook, fresh);
+  check("writing: unwritten book -> Chapter 1, mode write",
+    t1.mode === "write" && t1.chapterNumber === 1 &&
+      t1.sceneId === "NUM-SCN-000971");
+
+  // Chapter 1 written + Chapter 2 unwritten -> Chapter 2 editor.
+  const partial = [wBook, ch(1, "Prose."), ch(2), ch(3)];
+  const t2 = resolveWritingTarget(wBook, partial);
+  check("writing: chapter 1 written -> Chapter 2 editor",
+    t2.mode === "write" && t2.chapterNumber === 2);
+
+  // Explicit deep link -> requested Scene, even if written.
+  const t3 = resolveWritingTarget(wBook, partial, {
+    requestedSceneId: "NUM-SCN-000971",
+  });
+  check("writing: explicit deep link wins",
+    t3.sceneId === "NUM-SCN-000971" && t3.mode === "write");
+
+  // Persisted destination resumes -- unless that chapter is done.
+  const t4 = resolveWritingTarget(wBook, partial, {
+    persistedSceneId: "NUM-SCN-000973",
+  });
+  check("writing: persisted unwritten destination resumes",
+    t4.sceneId === "NUM-SCN-000973");
+  const t4b = resolveWritingTarget(wBook, partial, {
+    persistedSceneId: "NUM-SCN-000971",
+  });
+  check("writing: persisted-but-finished chapter advances instead",
+    t4b.sceneId === "NUM-SCN-000972");
+
+  // Every chapter written -> review the final chapter (forward,
+  // never back to planning).
+  const done = [wBook, ch(1, "A."), ch(2, "B."), ch(3, "C.")];
+  const t5 = resolveWritingTarget(wBook, done);
+  check("writing: complete book -> review final chapter",
+    t5.mode === "review" && t5.chapterNumber === 3);
+
+  // No Scenes -> structural-revision state, never Story Vision.
+  const t6 = resolveWritingTarget(wBook, [wBook]);
+  check("writing: no chapters -> revise-structure (never Story Vision)",
+    t6.mode === "revise-structure" && t6.sceneId === null);
+
+  // The invariant: continuation on an existing book is NEVER a
+  // creation mode -- the resolver's mode vocabulary cannot express
+  // "story vision" at all, and every branch lands write/review/
+  // revise-structure.
+  const modes = [t1, t2, t3, t4, t4b, t5, t6].map((t) => t.mode);
+  check("writing: Continue Writing can never mean Story Vision",
+    modes.every((mode) =>
+      ["write", "review", "revise-structure"].includes(mode)));
+
+  check("writing: identical state -> identical target",
+    JSON.stringify(resolveWritingTarget(wBook, partial)) ===
+      JSON.stringify(resolveWritingTarget(wBook, partial)));
 }
 
 if (failures > 0) {

@@ -20,6 +20,11 @@ SceneContextField = Literal[
     "learning.misconception",
     "atmosphere",
     "location",
+    # v4.38.0 -- "Contextual Writing Workflow": the manuscript itself.
+    # Same targeted-write + validate-before-persist contract; the
+    # assist variant drafts chapter prose from the scene's real Canon
+    # context (never from a restated idea).
+    "draft",
 ]
 
 

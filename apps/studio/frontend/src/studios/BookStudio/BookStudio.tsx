@@ -25,6 +25,7 @@ import {
   resolveBookGeography,
   resolveLocationProfile,
 } from "../WorldStudio/locationAtlas";
+import { setPendingWrite } from "../StoryStudio/writingSession";
 
 import "./BookStudio.css";
 
@@ -132,6 +133,14 @@ export default function BookStudio() {
   function handleNextStep(rec: WorkflowRecommendation) {
     if (!selectedBook) return;
     if (rec.actionId === "book.write") {
+      // v4.38.0 -- "Contextual Writing Workflow": continuation
+      // begins with context. Hand the exact writing target to Story
+      // Forge; it opens the Chapter Writing Workspace directly --
+      // never Story Vision.
+      setPendingWrite(
+        selectedBook.id,
+        rec.deepLink?.entityId ?? null,
+      );
       selectEntity(selectedBook.id);
       setActiveSection("stories");
     } else if (rec.actionId === "book.illustrate" && rec.deepLink?.entityId) {

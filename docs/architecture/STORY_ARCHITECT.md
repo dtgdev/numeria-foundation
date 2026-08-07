@@ -5002,3 +5002,67 @@ Determinism suite 42/42 (4 new codex tests); real-Canon spot check
 above (python mirror of the resolver); Canon 0 load errors after the
 concept-id correction; `npx tsc -b --force` x2 clean; CSS balance
 66/66; className cross-refs complete.
+
+## v4.38.0 -- Contextual Writing Workflow
+
+### Request
+Separate Create (Story Vision) from Continue (existing Book): Continue
+Writing must resolve the exact chapter and open a focused writing
+workspace with all governed context loaded -- never Story Vision;
+deterministic resolver + deep-link contract + memory + AI drafting
+from existing context + explicit structural revision + tests + docs.
+
+### Core Release (shipped)
+- **The bug, precisely**: no writing surface existed for an EXISTING
+  scene -- "continue" paths landed on the Scene detail page or Mission
+  Control, one click from the Story Architect. Now continuation lands
+  in the new **Chapter Writing Workspace**: Book / "Chapter N of M" /
+  title header, manuscript-first editor (word count, unsaved marker),
+  Canon context rail (hook, synopsis, beats, participants + signature
+  phrases, Living World setting, learning block), prev/next chapter
+  nav with unsaved-change protection, Not Started/Draft status (the
+  only governed states).
+- **resolveWritingTarget()** deterministic ladder (requested ->
+  persisted-if-unwritten -> first unwritten -> review-final ->
+  revise-structure) + 9 tests (suite 51/51), including the invariant
+  test "Continue Writing can never mean Story Vision".
+- **One contract, every entry point**: Book Studio What's-Next
+  `book.write` and My Drafts book cards hand off via
+  `setPendingWrite()` (sessionStorage, one-shot); Mission Control's
+  Continue Journey/Build-with-AI-on-existing-book intents and the
+  toolbar Continue Writing button route through the same resolver.
+  `rememberWritingScene()` persists the resume destination.
+- **Targeted saves + grounded AI**: backend `draft` field added to the
+  v4.35 assist/apply contract -- Save writes only `Scene.draft` after
+  validation; Draft with AI grounds in 12 real context lines (proven
+  against the PRD's own example, Book 2 "The Bridge That Never
+  Lies") with an explicit no-replanning instruction; proposals carry
+  the established provenance labeling and never touch Canon until
+  inserted AND saved.
+- **Explicit structural revision**: "Revise Story Structure" in the
+  workspace is the only door back into the Architect.
+- Spec: docs/architecture/CONTEXTUAL_WRITING_WORKFLOW.md.
+
+### Declined, with reasons
+- **Ready for Review / Approved scene states (item 14).** No governed
+  Scene field backs them -- the PRD's own rule ("use only states
+  genuinely backed by Canon") decides; Not Started/Draft only.
+- **URL-based routing (item 9).** The app has no router; the contract
+  ships as persisted state (sessionStorage handoff + localStorage
+  resume), which satisfies reload/cross-studio/resume. True URLs are
+  an app-architecture change.
+- **In-workspace review/approval flow (item 16).** StoryReviewStudio
+  (v4.16) remains the review surface; wiring it into this workspace
+  is follow-up, not workflow correctness.
+- **Homepage (Dashboard) Continue Journey rewire.** Story Forge's own
+  Continue Journey follows the contract; the Universe Dashboard's
+  Smart Continue still routes to Stories where the pending-write
+  path picks up -- dedicated wiring deferred.
+
+### Verification
+Determinism suite 51/51 (9 new writing tests, invariant locked);
+backend draft field proven in-sandbox on NUM-SCN-000007 (12 grounding
+lines incl. story hook + beats; empty draft blocked; targeted persist
+leaves beats/summary/book intact -- temp copy, real Canon untouched);
+`npx tsc -b --force` x2 clean; CSS balance 27/27; className cross-refs
+complete.

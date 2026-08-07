@@ -11,6 +11,7 @@ trap 'rm -rf "$T"' EXIT
 cp src/workflow/types.ts src/workflow/bookWorkflow.ts \
    src/workflow/heroWorkflow.ts src/workflow/artworkWorkflow.ts \
    src/workflow/draftInventory.ts \
+   src/workflow/writingTarget.ts \
    src/studios/BookStudio/bookExperience.ts src/api/media.ts \
    src/studios/WorldStudio/locationAtlas.ts \
    src/studios/StoryStudio/sceneContext.ts \
@@ -34,6 +35,7 @@ rules = {
         '"../src/studios/WorldStudio/locationAtlas"': '"./locationAtlas.ts"',
         '"../src/studios/StoryStudio/sceneContext"': '"./sceneContext.ts"',
         '"../src/studios/UniverseExplorer/conceptCodex"': '"./conceptCodex.ts"',
+        '"../src/workflow/writingTarget"': '"./writingTarget.ts"',
     },
 }
 for name, mapping in rules.items():
