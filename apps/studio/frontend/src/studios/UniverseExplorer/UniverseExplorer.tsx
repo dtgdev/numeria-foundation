@@ -71,6 +71,9 @@ interface UniverseExplorerProps {
   ) => void;
 }
 
+import { useStudio } from "../../hooks";
+import { resolveConceptCodex } from "./conceptCodex";
+
 export default function UniverseExplorer({
   onOpenEntity,
   onViewRelationships,
@@ -94,6 +97,21 @@ export default function UniverseExplorer({
 
   const [copiedId, setCopiedId] =
     useState(false);
+
+  // v4.37.0 -- honor deep links: when another studio selects an
+  // entity and routes here (e.g. an Observatory "Learn Vectors"
+  // concept link, v4.36.0), adopt that selection instead of opening
+  // blank. Local browsing afterwards still works normally.
+  const { selectedId: contextSelectedId } = useStudio();
+
+  useEffect(() => {
+    if (
+      contextSelectedId &&
+      entities.some((entity) => entity.id === contextSelectedId)
+    ) {
+      setSelectedId(contextSelectedId);
+    }
+  }, [contextSelectedId, entities]);
 
   useEffect(() => {
     let cancelled = false;
@@ -395,17 +413,161 @@ export default function UniverseExplorer({
                 </button>
               </div>
 
-              <div className="universe-explorer-inspector-section">
-                <strong>
-                  Description
-                </strong>
+              {(() => {
+                /* v4.37.0 -- "The Concept Codex": for Concepts the
+                   inspector becomes an encyclopedia entry -- every
+                   fact derived from the real Canon graph, every row
+                   a portal. Other types keep the generic hint. */
+                const codex = resolveConceptCodex(
+                  selectedEntity,
+                  entities,
+                );
+                if (!codex) {
+                  return (
+                    <div className="universe-explorer-inspector-section">
+                      <strong>Description</strong>
+                      <p>
+                        Explore this entity’s canon details,
+                        relationships, stories, lessons, and
+                        creative history.
+                      </p>
+                    </div>
+                  );
+                }
+                const linkRow = (entity: NumeriaEntity) => (
+                  <li key={entity.id}>
+                    <button
+                      type="button"
+                      className="concept-codex-link"
+                      onClick={() => onOpenEntity(entity)}
+                    >
+                      {entity.name} →
+                    </button>
+                  </li>
+                );
+                return (
+                  <div className="concept-codex">
+                    {codex.subtitle && (
+                      <p className="concept-codex-subtitle">
+                        {codex.subtitle}
+                      </p>
+                    )}
+                    {codex.definition && (
+                      <div className="universe-explorer-inspector-section">
+                        <strong>Definition</strong>
+                        <p>{codex.definition}</p>
+                      </div>
+                    )}
 
-                <p>
-                  Explore this entity’s canon
-                  details, relationships, stories,
-                  lessons, and creative history.
-                </p>
-              </div>
+                    {codex.books.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>
+                          📖 Books ({codex.books.length})
+                        </strong>
+                        <ul>{codex.books.map(linkRow)}</ul>
+                      </div>
+                    )}
+
+                    {codex.scenes.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>
+                          🎬 Scenes ({codex.scenes.length})
+                        </strong>
+                        <ul>
+                          {codex.scenes.slice(0, 8).map(linkRow)}
+                        </ul>
+                      </div>
+                    )}
+
+                    {codex.heroes.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>
+                          🦸 Heroes ({codex.heroes.length})
+                        </strong>
+                        <ul>{codex.heroes.map(linkRow)}</ul>
+                      </div>
+                    )}
+
+                    {codex.places.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>
+                          🌍 Places ({codex.places.length})
+                        </strong>
+                        <ul>{codex.places.map(linkRow)}</ul>
+                      </div>
+                    )}
+
+                    {codex.vocabulary.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>📚 Vocabulary</strong>
+                        <dl className="concept-codex-vocab">
+                          {codex.vocabulary.map((entry) => (
+                            <div key={entry.term}>
+                              <dt>{entry.term}</dt>
+                              <dd>{entry.definition}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    )}
+
+                    {codex.misconceptions.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>❌ Misconceptions</strong>
+                        <ul className="concept-codex-text-list">
+                          {codex.misconceptions.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {codex.discoveries.length > 0 && (
+                      <div className="concept-codex-section">
+                        <strong>💡 Discovery Moments</strong>
+                        <ul className="concept-codex-text-list">
+                          {codex.discoveries.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {(codex.publishedIllustrations > 0 ||
+                      codex.gradeBands.length > 0) && (
+                      <div className="concept-codex-section">
+                        <strong>At a Glance</strong>
+                        <p className="concept-codex-glance">
+                          {[
+                            codex.publishedIllustrations > 0
+                              ? `🎨 ${codex.publishedIllustrations} published ${
+                                  codex.publishedIllustrations === 1
+                                    ? "illustration"
+                                    : "illustrations"
+                                }`
+                              : null,
+                            codex.gradeBands.length > 0
+                              ? `🎓 ${codex.gradeBands.join(", ")}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      </div>
+                    )}
+
+                    {codex.scenes.length === 0 && (
+                      <div className="concept-codex-section">
+                        <p className="concept-codex-empty">
+                          No scene teaches this concept yet -- when a
+                          story does, its books, heroes, places, and
+                          vocabulary will assemble here automatically.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="universe-explorer-inspector-actions">
                 <button

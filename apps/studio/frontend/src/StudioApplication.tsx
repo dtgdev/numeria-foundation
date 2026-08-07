@@ -525,6 +525,10 @@ export default function StudioApplication() {
 
               case "World":
               case "Region":
+              // v4.37.0 -- Locations open the Mathematical Atlas
+              // (World Forge), not the generic Canon browser --
+              // same intent-correctness rule as v4.36.0.
+              case "Location":
                 setActiveSection(
                   "world",
                 );

@@ -4941,3 +4941,64 @@ above), Graph Theory correctly falls back; `npx tsc -b --force` x2
 clean; CSS balance 189/189; new className cross-refs 1:1; card
 structure valid (no nested buttons -- the card is a div hosting two
 independent buttons).
+
+## v4.37.0 -- The Concept Codex
+
+### Request
+("One thing I'd build next") Universe Explorer should stop answering
+only "what is a Vector?" and answer "show me everything about
+Vectors" -- stories, heroes, places, vocabulary, misconceptions,
+discovery moments, artwork, books, grade bands. The Explorer becomes
+the encyclopedia of the Mathematical Universe.
+
+### Core Release (shipped)
+- **resolveConceptCodex()** (`UniverseExplorer/conceptCodex.ts`, pure,
+  4 determinism tests -- suite 42/42): from one Concept, derive from
+  the Canon graph -- teaching scenes (Scene.concepts), their books,
+  heroes (participants, first-appearance order), Living World places,
+  learning-block vocabulary (dedup by term), misconceptions (concept's
+  own common_misconceptions + scene learning.misconception lines),
+  discovery moments, published-illustration count (honest image rule),
+  and books' governed target_age ranges. Derived, never curated;
+  never AI.
+- **Explorer inspector becomes the encyclopedia entry.** Selecting a
+  Concept replaces the canned "Explore this entity's canon details..."
+  line with the real kid-friendly definition + Codex sections -- every
+  row a portal (books -> Book Studio, scenes -> Story Forge, heroes ->
+  Hero Forge, places -> the Mathematical Atlas). A concept no scene
+  teaches says so honestly and explains how the entry will assemble
+  itself.
+- **Deep links now land.** Explorer adopts the studio-wide selection
+  on arrival, so v4.36.0's "Learn Vectors" opens Explorer *focused on
+  Vector* (it previously selected in context but opened blank).
+  Locations also now route to World Forge from Open Studio -- the same
+  intent-correctness rule.
+- **Canon correction (found by building this).** All 8 Vector-book
+  scenes declared concept NUM-CON-000012 (*Subtraction*) -- the Vector
+  CHARACTER's number (NUM-CHR-000012) mistakenly reused as a concept
+  id at authoring time. Corrected to NUM-CON-000079 (Vector); Canon
+  reloads 0 errors. The Codex's own graph assembly is what exposed
+  the miswiring -- encyclopedias are audits.
+
+### Real-data proof (the Vector Codex, live Canon)
+8 scenes · book "Vector: Finding the Way Home" · hero Vector · place
+The Whispering Woods · 6 governed vocabulary terms (direction,
+magnitude, displacement, difference, distance remaining, arrow symbol)
+· 10 misconceptions · 8 discovery moments.
+
+### Declined, with reasons
+- **Animation section.** AnimationDirection targets reels, not scenes
+  or concepts -- no honest linkage exists yet; no invented counts.
+- **Curriculum grade-band labels.** Books carry governed target_age
+  ranges (shown as "Ages n-m"); mapping onto the curriculum band names
+  duplicates resolveGradeBand and belongs to a backend-resolved page
+  if the Codex ever grows one.
+- **A bespoke concept page outside Explorer.** The inspector-as-entry
+  keeps one navigation model; a dedicated route is a future product
+  decision.
+
+### Verification
+Determinism suite 42/42 (4 new codex tests); real-Canon spot check
+above (python mirror of the resolver); Canon 0 load errors after the
+concept-id correction; `npx tsc -b --force` x2 clean; CSS balance
+66/66; className cross-refs complete.

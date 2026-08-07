@@ -20,6 +20,7 @@ import {
   resolveSceneContext,
   resolveSceneFindings,
 } from "../src/studios/StoryStudio/sceneContext";
+import { resolveConceptCodex } from "../src/studios/UniverseExplorer/conceptCodex";
 
 let failures = 0;
 function check(name: string, condition: boolean, detail?: string) {
@@ -307,6 +308,55 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   check("scene: identical state -> identical findings",
     JSON.stringify(resolveSceneFindings(bare)) ===
       JSON.stringify(resolveSceneFindings(bare)));
+}
+
+// ------------------------------------------ v4.37.0 Concept Codex
+{
+  const concept = entity("NUM-CON-000960", "Concept", {
+    title: "Testing Together",
+    kid_friendly_definition: "Checking beats guessing.",
+    common_misconceptions: ["Tests are optional."],
+  }, "Verification");
+  const codexBook = entity("NUM-BOOK-000960", "Book", {
+    target_age: { min: 6, max: 9 },
+  });
+  const codexHero = entity("NUM-CHR-000960", "Character", {}, "Testa");
+  const codexPlace = entity("NUM-LOC-000960", "Location", {}, "Proof Gate");
+  const teaching = entity("NUM-SCN-000960", "Scene", {
+    book: { id: "NUM-BOOK-000960" },
+    participants: ["NUM-CHR-000960"],
+    location: { id: "NUM-LOC-000960" },
+    concepts: ["NUM-CON-000960"],
+    learning: {
+      misconception: "Passing once means passing forever.",
+      discovery_moment: "Rerunning finds regressions.",
+      vocabulary: [{ term: "assert", definition: "A checked claim." }],
+    },
+  });
+  const other = entity("NUM-SCN-000961", "Scene", {
+    book: { id: "NUM-BOOK-000960" },
+    concepts: ["NUM-CON-000961"],
+  });
+  const world = [concept, codexBook, codexHero, codexPlace, teaching, other];
+
+  const codex = resolveConceptCodex(concept, world);
+  check("codex: assembles scenes/books/heroes/places from the graph",
+    codex !== null &&
+      codex.scenes.length === 1 &&
+      codex.books.length === 1 &&
+      codex.heroes[0]?.name === "Testa" &&
+      codex.places[0]?.name === "Proof Gate");
+  check("codex: merges concept + scene misconceptions, keeps vocab",
+    codex !== null &&
+      codex.misconceptions.length === 2 &&
+      codex.vocabulary[0]?.term === "assert" &&
+      codex.discoveries.length === 1 &&
+      codex.gradeBands[0] === "Ages 6–9");
+  check("codex: non-concept -> null",
+    resolveConceptCodex(codexHero, world) === null);
+  check("codex: identical state -> identical codex",
+    JSON.stringify(resolveConceptCodex(concept, world)) ===
+      JSON.stringify(resolveConceptCodex(concept, world)));
 }
 
 if (failures > 0) {
