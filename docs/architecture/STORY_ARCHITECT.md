@@ -5229,3 +5229,76 @@ resolver consumes. Fix: the quick-open path now sets the same
 handoff, so both doors keep the v4.38.0 invariant -- Continue
 Writing resolves to the exact chapter, never Mission Control, never
 Story Vision.
+
+## v4.40.0 -- Manuscript Book Compile (Draft to Production)
+
+### Request
+"How do I productionize it -- it is still in Draft." The full
+manuscript of *Vector: Finding the Way Home* was written (all 8
+scenes drafted), yet no production artifact could be made from it.
+
+### Root cause
+Two book models existed with no bridge. The v0.70 compile pipeline
+requires `page_ids` -> BookPage entities, each with published
+artwork + narration + layout (the fully-illustrated picture-book
+form). Books authored through the Story Architect keep their prose
+in Scene.draft -- text-complete, but structurally invisible to the
+compiler. "Draft" wasn't a status to advance; the path out of Draft
+was missing.
+
+### Core Release (shipped)
+- **`books/manuscript.py`** -- deterministic manuscript compile for
+  Scene-draft Books: chapters = the Book's Scenes in id order, text =
+  each Scene's real draft (paragraphs split on blank lines, poetic
+  single line breaks preserved). All-or-nothing: any unwritten Scene
+  fails the compile with one `manuscript.unwritten-scene` ERROR per
+  gap -- a manuscript with a missing chapter is worse than none.
+  Outputs `manuscript.html` (styled, printable), `manuscript.pdf`
+  (text-flow PDF on the v0.70 `_PdfWriter`, page numbers, wrapped
+  Helvetica), and `manuscript.manifest.json` (per-chapter scene id,
+  word count, draft sha256). Distinct filenames so the manuscript
+  and the eventual picture book coexist per Book.
+- **Routing by real shape** in both call sites -- `forge book
+  compile` and Book Studio's Compile action: `page_ids` -> picture
+  book; Scene-draft -> manuscript. One button, both production forms.
+- **PNG filter support in the picture-book PDF decoder** (found
+  during regression): real provider-generated published artwork uses
+  standard PNG row filters (Sub/Up/Average/Paeth), which the v0.70
+  filter-0-only decoder rejected -- Book I's PDF compile was broken
+  with real published illustrations. All five reverse filters now
+  implemented (still 8-bit RGB truecolor only, pure deterministic
+  byte arithmetic).
+
+### The Draft-to-Production path (the workflow answer)
+1. **Write** -- Scene drafts in the Chapter Writing Workspace
+   (Draft is the manuscript state; it is not a gate to unlock).
+2. **Compile the manuscript** -- Book Studio Compile (or `forge book
+   compile <id>`): the first real production artifact, available the
+   moment writing finishes.
+3. **Illustrate** -- Artwork Studio scene-illustration mode per
+   scene: generate -> review -> approve -> publish (human-gated).
+4. **Narrate** (optional) -- voice narration takes.
+5. **Picture book / Reel** -- the fully-produced forms, via BookPage
+   composition and Story Reel export, as assets are published.
+6. **Track** -- a Production entity rolls up readiness and next
+   steps in Production Studio.
+
+### Declined, with reasons
+- **Embedding published scene illustrations into the manuscript.**
+  None exist yet for these books; when they do, the illustrated form
+  is the picture-book pipeline's job -- duplicating partial artwork
+  logic into the manuscript would blur the two production forms.
+- **A governed "Approved" state for scene text.** v4.38's decision
+  stands: draft presence is the only genuinely-backed text state;
+  the compile itself is the meaningful production gate.
+- **Auto-creating a Production entity per book.** Production
+  tracking is an explicit creator choice (`forge production create`).
+
+### Verification
+Real Canon: NUM-BOOK-000005 -> 8 chapters, 2,443 words, 10-page PDF;
+NUM-BOOK-000006 -> 7 chapters; both x2 byte-identical (html/pdf/
+manifest sha256 equal). Negative: NUM-BOOK-000002 (0 drafts) fails
+with 4 unwritten-scene errors, writes nothing. Regression:
+NUM-BOOK-000001 full picture-book compile (html+pdf, 15 files) x2
+byte-identical -- now *passing* with the real published 1024x1024
+takes (decoded 3,145,728 RGB bytes exactly). ast.parse clean.

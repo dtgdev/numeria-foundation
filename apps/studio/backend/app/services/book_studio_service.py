@@ -25,6 +25,10 @@ from pathlib import Path
 
 from numeria_forge.books import BookCompositionError
 from numeria_forge.books import compile_book as _compile_book
+from numeria_forge.books.manuscript import (
+    compile_manuscript as _compile_manuscript,
+    is_manuscript_book as _is_manuscript_book,
+)
 from numeria_forge.knowledge import CanonicalKnowledgeModel
 
 from app.core import repository_root
@@ -67,12 +71,29 @@ def compile_book(book_id: str) -> BookCompileResult:
     root = repository_root()
     model = CanonicalKnowledgeModel.build_from_root(root / "knowledge")
 
+    # v4.40.0 -- same routing contract as `forge book compile`:
+    # `page_ids` books -> picture-book pipeline; Scene-draft books
+    # (Story Architect model) -> manuscript compile. Book Studio's
+    # Compile button now works for text-complete drafted books.
+    book_entity = model.query.get(book_id)
+
     try:
-        result = _compile_book(
-            query=model.query,
-            book_id=book_id,
-            output_root=_build_directory(),
-        )
+        if (
+            book_entity is not None
+            and book_entity.type == "Book"
+            and _is_manuscript_book(book_entity)
+        ):
+            result = _compile_manuscript(
+                query=model.query,
+                book_id=book_id,
+                output_root=_build_directory(),
+            )
+        else:
+            result = _compile_book(
+                query=model.query,
+                book_id=book_id,
+                output_root=_build_directory(),
+            )
     except BookCompositionError as error:
         raise BookStudioBookNotFoundError(str(error)) from error
 

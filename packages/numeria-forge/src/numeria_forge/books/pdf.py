@@ -89,16 +89,66 @@ def _png_scanlines_to_rgb(image_bytes: bytes) -> tuple[int, int, bytes]:
     row_stride = width * 3
     pixels = bytearray(width * height * 3)
 
+    # v4.40.0: real provider-generated artwork (OpenAI takes published
+    # through the Studio) uses the standard PNG row filters, not just
+    # filter 0 like our own deterministic encoder -- so all five
+    # standard reverse filters are implemented here (still 8-bit RGB
+    # truecolor only). Pure byte arithmetic, fully deterministic.
+    bpp = 3
+
     for row in range(height):
         row_start = row * (row_stride + 1)
         filter_type = raw[row_start]
-        if filter_type != 0:
+        current = bytearray(
+            raw[row_start + 1 : row_start + 1 + row_stride]
+        )
+        previous_start = (row - 1) * row_stride
+
+        if filter_type == 0:
+            pass
+        elif filter_type == 1:  # Sub
+            for i in range(bpp, row_stride):
+                current[i] = (current[i] + current[i - bpp]) & 0xFF
+        elif filter_type == 2:  # Up
+            if row > 0:
+                for i in range(row_stride):
+                    current[i] = (
+                        current[i] + pixels[previous_start + i]
+                    ) & 0xFF
+        elif filter_type == 3:  # Average
+            for i in range(row_stride):
+                left = current[i - bpp] if i >= bpp else 0
+                up = pixels[previous_start + i] if row > 0 else 0
+                current[i] = (current[i] + ((left + up) >> 1)) & 0xFF
+        elif filter_type == 4:  # Paeth
+            for i in range(row_stride):
+                left = current[i - bpp] if i >= bpp else 0
+                up = pixels[previous_start + i] if row > 0 else 0
+                up_left = (
+                    pixels[previous_start + i - bpp]
+                    if (row > 0 and i >= bpp)
+                    else 0
+                )
+                estimate = left + up - up_left
+                distance_left = abs(estimate - left)
+                distance_up = abs(estimate - up)
+                distance_up_left = abs(estimate - up_left)
+                if (
+                    distance_left <= distance_up
+                    and distance_left <= distance_up_left
+                ):
+                    predictor = left
+                elif distance_up <= distance_up_left:
+                    predictor = up
+                else:
+                    predictor = up_left
+                current[i] = (current[i] + predictor) & 0xFF
+        else:
             raise ValueError(
-                f"unsupported PNG filter type {filter_type} on row {row} "
-                "-- only filter type 0 (None) is supported"
+                f"unsupported PNG filter type {filter_type} on row {row}"
             )
-        row_bytes = raw[row_start + 1 : row_start + 1 + row_stride]
-        pixels[row * row_stride : (row + 1) * row_stride] = row_bytes
+
+        pixels[row * row_stride : (row + 1) * row_stride] = current
 
     return width, height, bytes(pixels)
 

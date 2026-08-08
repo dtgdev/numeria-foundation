@@ -91,6 +91,10 @@ def compile_command(
     since both call the same `compile_book()`."""
 
     from numeria_forge.books import compile_book, BookCompositionError
+    from numeria_forge.books.manuscript import (
+        compile_manuscript,
+        is_manuscript_book,
+    )
     from numeria_forge.knowledge import CanonicalKnowledgeModel
 
     knowledge_root = _knowledge_root(path)
@@ -99,13 +103,26 @@ def compile_command(
 
     model = CanonicalKnowledgeModel.build_from_root(knowledge_root)
 
+    # v4.40.0 -- route by the Book's real shape: `page_ids` books take
+    # the v0.70 picture-book pipeline; Scene-draft books (Story
+    # Architect model) take the manuscript compile. One command, both
+    # production forms.
+    book_entity = model.query.get(book_id)
+
     try:
-        result = compile_book(
-            query=model.query,
-            book_id=book_id,
-            output_root=output_root,
-            formats=requested_formats,
-        )
+        if book_entity is not None and book_entity.type == "Book" and is_manuscript_book(book_entity):
+            result = compile_manuscript(
+                query=model.query,
+                book_id=book_id,
+                output_root=output_root,
+            )
+        else:
+            result = compile_book(
+                query=model.query,
+                book_id=book_id,
+                output_root=output_root,
+                formats=requested_formats,
+            )
     except BookCompositionError as error:
         console.print(f"[bold red]Error:[/bold red] {error}")
         raise typer.Exit(code=1) from error
