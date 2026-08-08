@@ -65,3 +65,63 @@ class ProductionPlanResponse(BaseModel):
     blocked_actions: list[ProductionActionModel]
     diagnostics: list[ProductionDiagnostic]
 
+
+class DepartmentSummaryModel(BaseModel):
+    """One department's (story/artwork/voice) roll-up across every
+    Scene in a Book -- real counts and a real percentage, never a
+    fabricated figure (v5.0.0, "Production Pipeline";
+    `numeria_forge.production.scene_pipeline.DepartmentSummary`)."""
+
+    name: str
+    ready_count: int
+    total_count: int
+    started: bool
+    percent: int
+    ready: bool
+
+
+class SceneProductionStatusModel(BaseModel):
+    """One Scene's Story/Artwork/Voice status, resolved directly from
+    Canon -- never through a Book/BookPage (works for both picture-book
+    and manuscript Books; see `scene_pipeline.resolve_scene_
+    production()`)."""
+
+    scene_id: str
+    book_id: str
+    title: str
+    story: str
+    artwork: str
+    voice: str
+    diagnostics: list[ProductionDiagnostic]
+
+
+class BookDepartmentProgressResponse(BaseModel):
+    """A Book's Scene-native Story/Artwork/Voice progress -- the v5.0.0
+    Production Pipeline Dashboard's data source. Works for *any* Book
+    shape (picture-book or Story-Architect manuscript), unlike
+    `ProductionStatus.stages`, which only resolves for a picture-book
+    Production (see `scene_pipeline.py`'s own module docstring for the
+    manuscript-book blindness gap this endpoint fixes)."""
+
+    book_id: str
+    scenes: list[SceneProductionStatusModel]
+    departments: list[DepartmentSummaryModel]
+
+
+class ReleaseGateModel(BaseModel):
+    name: str
+    required: bool
+    passed: bool
+    reason: str
+
+
+class ReleaseReadinessResponse(BaseModel):
+    """The v5.0.0 Release Ceremony's readiness snapshot: Story (always
+    required), Artwork/Voice (required only if started), and
+    Canon-valid. `ready` is `True` only if every required gate passed."""
+
+    production_id: str
+    book_id: str
+    gates: list[ReleaseGateModel]
+    ready: bool
+

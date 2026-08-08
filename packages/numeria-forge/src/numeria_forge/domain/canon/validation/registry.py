@@ -284,6 +284,9 @@ def build_default_registry() -> CanonValidatorRegistry:
     from numeria_forge.domain.canon.validation.production_assets import (
         ProductionAssetValidator,
     )
+    from numeria_forge.domain.canon.validation.production_pipeline import (
+        ProductionPipelineValidator,
+    )
     from numeria_forge.domain.canon.validation.permissions import (
         MembershipValidator,
     )
@@ -933,6 +936,25 @@ def build_default_registry() -> CanonValidatorRegistry:
             name="Constellation",
             category="creative",
             factory=ConstellationValidator,
+            default_enabled=False,
+        )
+    )
+
+    # v5.0.0 -- "Numeria Production Pipeline". Checks the integrity of
+    # the Scene-native production graph (orphaned SceneArtwork/
+    # Narration scene pointers, ambiguous duplicate SceneArtwork per
+    # scene+category) plus drift in a Production's own release/
+    # release_history fields (duplicate recorded version, a release
+    # whose Book has since lost written content on a Scene). Opt-in,
+    # same reasoning as every other brand-new-pipeline validator
+    # above: release_book()/record_asset()'s own hard gates already
+    # prevent most of these states through normal use.
+    registry = registry.register(
+        ValidatorDescriptor(
+            id="canon.production-pipeline.integrity",
+            name="Production Pipeline",
+            category="production",
+            factory=ProductionPipelineValidator,
             default_enabled=False,
         )
     )

@@ -27,16 +27,29 @@ from numeria_forge.commands._workspace_shared import (
 )
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.knowledge import CanonicalKnowledgeModel
-from numeria_forge.production import ProductionResolutionError, plan_production, resolve_production
+from numeria_forge.production import (
+    ProductionResolutionError,
+    ReleaseError,
+    evaluate_release_readiness,
+    plan_production,
+    release_book,
+    resolve_book_department_progress,
+    resolve_production,
+)
 
 from app.core import repository_root
 from app.models.production_studio import (
+    BookDepartmentProgressResponse,
+    DepartmentSummaryModel,
     ProductionActionModel,
     ProductionDiagnostic,
     ProductionPlanResponse,
     ProductionStageStatus,
     ProductionStatus,
     ProductionSummary,
+    ReleaseGateModel,
+    ReleaseReadinessResponse,
+    SceneProductionStatusModel,
 )
 
 REELS_BUCKET = "reels"
@@ -49,6 +62,16 @@ class ProductionStudioBookNotFoundError(LookupError):
 class ProductionStudioProductionNotFoundError(LookupError):
     """`production_id` doesn't resolve to a `Production` entity, or its
     `book` pointer is broken."""
+
+
+class ProductionStudioReleaseError(RuntimeError):
+    """A release readiness gate failed at write time, or `version`
+    repeats one already in this Production's own release history --
+    see `numeria_forge.production.release.ReleaseError`. Distinct from
+    `ProductionStudioProductionNotFoundError`: that's a lookup failure
+    (404), this is a governed refusal to write (409) -- the same
+    distinction `release_book()`'s own docstring draws between its
+    precondition checks."""
 
 
 def _knowledge_root() -> Path:
@@ -201,3 +224,105 @@ def get_production_plan(production_id: str) -> ProductionPlanResponse:
             for d in plan.diagnostics
         ],
     )
+
+
+
+def _department_progress_response(progress, *, book_id: str) -> BookDepartmentProgressResponse:
+    return BookDepartmentProgressResponse(
+        book_id=book_id,
+        scenes=[
+            SceneProductionStatusModel(
+                scene_id=scene.scene_id,
+                book_id=scene.book_id,
+                title=scene.title,
+                story=scene.story.value,
+                artwork=scene.artwork.value,
+                voice=scene.voice.value,
+                diagnostics=[
+                    ProductionDiagnostic(severity=d.severity.value, code=d.code, message=d.message)
+                    for d in scene.diagnostics
+                ],
+            )
+            for scene in progress.scenes
+        ],
+        departments=[
+            DepartmentSummaryModel(
+                name=department.name,
+                ready_count=department.ready_count,
+                total_count=department.total_count,
+                started=department.started,
+                percent=department.percent,
+                ready=department.ready,
+            )
+            for department in progress.departments
+        ],
+    )
+
+
+def get_book_department_progress(book_id: str) -> BookDepartmentProgressResponse:
+    """Scene-native Story/Artwork/Voice progress for `book_id` (v5.0.0,
+    "Production Pipeline") -- works for *any* Book shape, unlike
+    `get_production_status()`'s `stages`, which only resolves for a
+    picture-book Production (see `numeria_forge.production.
+    scene_pipeline`'s own module docstring). Read-only."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+
+    try:
+        progress = resolve_book_department_progress(book_id, query=model.query)
+    except ValueError as error:
+        raise ProductionStudioBookNotFoundError(str(error)) from error
+
+    return _department_progress_response(progress, book_id=book_id)
+
+
+def _release_readiness_response(readiness) -> ReleaseReadinessResponse:
+    return ReleaseReadinessResponse(
+        production_id=readiness.production_id,
+        book_id=readiness.book_id,
+        gates=[
+            ReleaseGateModel(name=gate.name, required=gate.required, passed=gate.passed, reason=gate.reason)
+            for gate in readiness.gates
+        ],
+        ready=readiness.ready,
+    )
+
+
+def get_release_readiness(production_id: str) -> ReleaseReadinessResponse:
+    """Evaluate `production_id`'s four Release Ceremony gates (v5.0.0)
+    without writing anything. `evaluate_release_readiness()` only ever
+    raises `ReleaseError` for a lookup failure (unknown production, or
+    a broken `book` pointer) -- "not ready" is expressed in the
+    response body's `ready: false`, never an exception."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+
+    try:
+        readiness = evaluate_release_readiness(production_id, query=model.query)
+    except ReleaseError as error:
+        raise ProductionStudioProductionNotFoundError(str(error)) from error
+
+    return _release_readiness_response(readiness)
+
+
+def release_production(production_id: str, version: str, released_by: str) -> ReleaseReadinessResponse:
+    """The v5.0.0 Release Ceremony's governed write: re-evaluates
+    readiness fresh and refuses (raising `ProductionStudioReleaseError`)
+    if a required gate hasn't passed or `version` repeats a prior
+    release. On success, invalidates the cached Canon graph -- the same
+    v4.39.1 cache-invalidation contract every other Canon-writing
+    endpoint in this backend already follows -- so the next read
+    reflects the new `release`/`release_history` fields."""
+
+    model = CanonicalKnowledgeModel.build_from_root(_knowledge_root())
+
+    try:
+        readiness = release_book(production_id, version, released_by=released_by, query=model.query)
+    except ReleaseError as error:
+        raise ProductionStudioReleaseError(str(error)) from error
+
+    from app.services import graph_service
+
+    graph_service.refresh()
+
+    return _release_readiness_response(readiness)

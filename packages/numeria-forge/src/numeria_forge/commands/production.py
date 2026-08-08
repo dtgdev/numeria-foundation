@@ -1017,3 +1017,188 @@ def asset_history_command(
         if entry.archived_at:
             console.print(f"  Archived:  {entry.archived_at}")
         console.print()
+
+
+# --------------------------------------------------------------- progress
+
+
+@production_app.command("progress")
+def progress_command(
+    book_id: str = typer.Argument(..., help="The Book id, e.g. NUM-BOOK-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Numeria Production Pipeline (v5.0.0): per-department (Story/
+    Artwork/Voice) progress for every Scene belonging to `book_id`,
+    resolved directly from `Scene.draft`/`SceneArtwork`/`Narration` --
+    never through `resolve_book()`, so this works identically for a
+    picture-book Book (`page_ids`) and a Story-Architect manuscript
+    Book (Scene-native `draft`). Real counts and percentages only --
+    no fabricated progress. Read-only."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import resolve_book_department_progress
+
+    knowledge_root = _knowledge_root(path)
+    query = CanonicalKnowledgeModel.build_from_root(knowledge_root).query
+
+    try:
+        progress = resolve_book_department_progress(book_id, query=query)
+    except ValueError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "book_id": progress.book_id,
+                "departments": [
+                    {
+                        "name": d.name,
+                        "ready_count": d.ready_count,
+                        "total_count": d.total_count,
+                        "percent": d.percent,
+                        "started": d.started,
+                    }
+                    for d in progress.departments
+                ],
+                "scenes": [
+                    {
+                        "scene_id": s.scene_id,
+                        "title": s.title,
+                        "story": s.story.value,
+                        "artwork": s.artwork.value,
+                        "voice": s.voice.value,
+                    }
+                    for s in progress.scenes
+                ],
+            }
+        )
+        return
+
+    console.print(f"[bold]Production Pipeline -- {book_id}[/bold]  ({len(progress.scenes)} Scenes)")
+    console.print()
+    for department in progress.departments:
+        color = "green" if department.ready else ("yellow" if department.started else "white")
+        console.print(
+            f"  [bold {color}]{department.name.capitalize():<8}[/bold {color}]"
+            f" {department.ready_count}/{department.total_count}"
+            f"  ({department.percent}%)"
+            + ("" if department.started else "  -- not started")
+        )
+    console.print()
+    for scene in progress.scenes:
+        console.print(
+            f"  {scene.scene_id}  {scene.title}"
+            f"  story={_STATE_LABEL[scene.story.value]}"
+            f"  artwork={_STATE_LABEL[scene.artwork.value]}"
+            f"  voice={_STATE_LABEL[scene.voice.value]}"
+        )
+
+
+# --------------------------------------------------------------- release
+
+
+@production_app.command("release-readiness")
+def release_readiness_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Numeria Production Pipeline (v5.0.0): evaluate the four
+    governed release gates (Story always-required; Artwork/Voice
+    required only if started for this Book; Canon-valid) for
+    `production_id`, without writing anything. Read-only."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import ReleaseError, evaluate_release_readiness
+
+    knowledge_root = _knowledge_root(path)
+    query = CanonicalKnowledgeModel.build_from_root(knowledge_root).query
+
+    try:
+        readiness = evaluate_release_readiness(production_id, query=query)
+    except ReleaseError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "production_id": readiness.production_id,
+                "book_id": readiness.book_id,
+                "ready": readiness.ready,
+                "gates": [
+                    {
+                        "name": g.name,
+                        "required": g.required,
+                        "passed": g.passed,
+                        "reason": g.reason,
+                    }
+                    for g in readiness.gates
+                ],
+            }
+        )
+        return
+
+    console.print(f"[bold]Release Readiness -- {production_id}[/bold]")
+    for gate in readiness.gates:
+        if not gate.required:
+            color = "white"
+        else:
+            color = "green" if gate.passed else "red"
+        console.print(f"  [bold {color}]{gate.name:<12}[/bold {color}]  {gate.reason}")
+    console.print()
+    overall_color = "green" if readiness.ready else "yellow"
+    overall_label = "Ready to release" if readiness.ready else "Not ready"
+    console.print(f"[bold {overall_color}]{overall_label}[/bold {overall_color}]")
+
+
+@production_app.command("release")
+def release_command(
+    production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
+    version: str = typer.Option(..., "--version", help="The version label for this release, e.g. 1.0."),
+    released_by: str = typer.Option(..., "--by", help="Who is releasing this Book -- recorded verbatim on the release record."),
+    path: Path = typer.Option(None, "--path", help=PATH_HELP),
+    as_json: bool = typer.Option(False, "--json", help="Emit the result as JSON."),
+) -> None:
+    """Numeria Production Pipeline (v5.0.0): the Release Ceremony.
+    Re-evaluates the four release gates fresh and, only if every
+    required gate passes, writes a `release` record (plus an appended
+    `release_history` entry) onto the Production's own `entity.yaml`.
+    Refuses if any required gate hasn't passed, or if `version`
+    repeats one already in this Production's own history."""
+
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import ReleaseError, release_book
+
+    knowledge_root = _knowledge_root(path)
+    query = CanonicalKnowledgeModel.build_from_root(knowledge_root).query
+
+    try:
+        readiness = release_book(
+            production_id, version, released_by=released_by, query=query
+        )
+    except ReleaseError as error:
+        console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+
+    if as_json:
+        console.print_json(
+            data={
+                "production_id": readiness.production_id,
+                "book_id": readiness.book_id,
+                "version": version,
+                "released_by": released_by,
+                "gates": [
+                    {"name": g.name, "required": g.required, "passed": g.passed}
+                    for g in readiness.gates
+                ],
+            }
+        )
+        return
+
+    console.print(
+        f"[bold green]Released[/bold green] {production_id} -- version {version} "
+        f"(by {released_by})"
+    )

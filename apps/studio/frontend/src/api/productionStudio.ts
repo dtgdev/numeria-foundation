@@ -111,3 +111,79 @@ export function getProductionPlan(productionId: string): Promise<ProductionPlan>
     `/api/production-studio/productions/${productionId}/plan`,
   );
 }
+
+
+//: v5.0.0 ("Production Pipeline") -- Scene-native Story/Artwork/Voice
+//: progress for a Book (works for *any* Book shape, unlike
+//: `ProductionStatus.stages`, which only resolves for a picture-book
+//: Production) plus the Release Ceremony's readiness gates and
+//: governed write.
+
+export interface DepartmentSummary {
+  name: string;
+  ready_count: number;
+  total_count: number;
+  started: boolean;
+  percent: number;
+  ready: boolean;
+}
+
+export interface SceneProductionStatus {
+  scene_id: string;
+  book_id: string;
+  title: string;
+  story: string;
+  artwork: string;
+  voice: string;
+  diagnostics: ProductionDiagnostic[];
+}
+
+export interface BookDepartmentProgress {
+  book_id: string;
+  scenes: SceneProductionStatus[];
+  departments: DepartmentSummary[];
+}
+
+export function getBookDepartmentProgress(bookId: string): Promise<BookDepartmentProgress> {
+  return request<BookDepartmentProgress>(
+    `/api/production-studio/books/${bookId}/department-progress`,
+  );
+}
+
+export interface ReleaseGate {
+  name: string;
+  required: boolean;
+  passed: boolean;
+  reason: string;
+}
+
+export interface ReleaseReadiness {
+  production_id: string;
+  book_id: string;
+  gates: ReleaseGate[];
+  ready: boolean;
+}
+
+export function getReleaseReadiness(productionId: string): Promise<ReleaseReadiness> {
+  return request<ReleaseReadiness>(
+    `/api/production-studio/productions/${productionId}/release-readiness`,
+  );
+}
+
+//: The Release Ceremony's governed write -- refuses (rejects with the
+//: server's error message) if a required gate hasn't passed or
+//: `version` repeats a prior release. Returns the readiness snapshot
+//: that was used to approve the write.
+export function releaseProduction(
+  productionId: string,
+  version: string,
+  releasedBy: string,
+): Promise<ReleaseReadiness> {
+  return request<ReleaseReadiness>(
+    `/api/production-studio/productions/${productionId}/release`,
+    {
+      method: "POST",
+      body: JSON.stringify({ version, released_by: releasedBy }),
+    },
+  );
+}

@@ -33,6 +33,7 @@ import { getBuildHistory } from "../../api/build";
 import type { BuildHistoryEntry } from "../../api/build";
 
 import { resolveBooks, resolveProductions } from "./productionProfile";
+import ProductionPipelinePanel from "./components/ProductionPipelinePanel";
 
 import "./ProductionStudio.css";
 
@@ -267,6 +268,7 @@ type WorkspaceTab =
   | "activity"
   | "timeline"
   | "diagnostics"
+  | "pipeline"
   | "publish"
   | "settings";
 
@@ -276,6 +278,7 @@ const WORKSPACE_TABS: { id: WorkspaceTab; label: string }[] = [
   { id: "activity", label: "Activity" },
   { id: "timeline", label: "Timeline" },
   { id: "diagnostics", label: "Diagnostics" },
+  { id: "pipeline", label: "Pipeline" },
   { id: "publish", label: "Publish" },
   { id: "settings", label: "Settings" },
 ];
@@ -1369,6 +1372,18 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                         </div>
                       ))}
                   </Card>
+                )}
+
+                {activeTab === "pipeline" && (
+                  <ProductionPipelinePanel
+                    bookId={status.book_id}
+                    productionId={selectedProductionId}
+                    onReleased={() => {
+                      void refreshStatus(status.production_id);
+                      void refreshPlan(status.production_id);
+                      void refreshPipelineData(status.production_id);
+                    }}
+                  />
                 )}
 
                 {activeTab === "publish" && (
