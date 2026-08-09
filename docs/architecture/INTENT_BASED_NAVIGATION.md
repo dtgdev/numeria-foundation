@@ -47,3 +47,15 @@ This confirms the PRD's own flagship examples ("Vector" opens directly, ambiguou
 - `apps/studio/frontend/src/intelligence/FrontDoor/producerConversation.ts` (disambiguation card wired to multi-match `ENTITY_LOOKUP`, not just domain-qualified LIST)
 - `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.tsx` (`runIntent` intercepts `OPEN_DEPARTMENT` for direct navigation; auto-navigates `ENTITY_LOOKUP`/`CONTINUE` single matches via `goToTask`)
 - `docs/architecture/INTENT_BASED_NAVIGATION.md` (new, this file)
+
+## v7.11.1 -- "Selection Continuity" (patch)
+
+A real bug report surfaced the day this shipped: a creator searched "Delta" at the Front Door, correctly auto-navigated to `/task/stories` with the header reading "Write Delta's next story" (v7.11.0 working exactly as designed) -- but the Story Mission Control content rendered immediately below still showed "FEATURED HERO: Vector," an unrelated Character. Root cause: `StoryMissionControl.tsx` computed its Featured Hero banner purely from `resolveFeaturedHeroOfTheDay()` (a day-rotated algorithmic pick meant for organic browsing) and had no awareness of `useStudio().selectedEntity` -- the same global selection `goToTask()` sets and `TaskWorkspace`'s header already reads from. Two different heroes could legitimately appear on the same screen.
+
+Fix: `StoryMissionControl` now also reads `selectedEntity` from `useStudio()`. A new `requestedHero` (the selected Character directly, or the first credited Character of a selected Book) wins outright over the algorithmic pick for the Featured Hero banner, and pre-fills `selectedHeroId` so the hero grid, ribbon, and "Build with AI" default all agree with it too -- not the banner alone. The banner's kicker relabels to "Continuing With" (vs. "Featured Hero") when showing a real requested hero, so it doesn't misrepresent an intentional selection as a random daily pick. When there's no real selection (organic browsing, department nav, etc.), behavior is unchanged -- `resolveFeaturedHeroOfTheDay()` still runs exactly as before.
+
+This is the same "visual context and conversation must always agree" principle v7.11.0 shipped, applied one level deeper than that release reached (the TaskWorkspace header, but not everything a workspace itself renders below it).
+
+Verified: `npx tsc -b --force` in `apps/studio/frontend` clean, no errors. No behavior change confirmed for the organic-browsing path (no `selectedEntity`, or a non-Character/non-Book selection) -- `requestedHero` resolves to `null` and `featuredHeroEntity` falls through to the original `resolveFeaturedHeroOfTheDay()` result unchanged.
+
+Files changed: `apps/studio/frontend/src/studios/StoryStudio/components/StoryMissionControl/StoryMissionControl.tsx`.

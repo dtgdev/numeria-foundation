@@ -143,7 +143,7 @@ export default function StoryMissionControl({
   // Creating section navigates across studios (My Drafts, Book
   // Studio), which the story-intent contract doesn't cover -- so it
   // uses the same cross-studio primitives every deep link uses.
-  const { selectEntity, setActiveSection } = useStudio();
+  const { selectEntity, setActiveSection, selectedEntity } = useStudio();
 
   const [idea, setIdea] = useState("");
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
@@ -243,7 +243,39 @@ export default function StoryMissionControl({
     () => resolveFeaturedHeroOfTheDay(entities, resumeBook, entitiesById),
     [entities, resumeBook, entitiesById],
   );
-  const featuredHeroEntity = featuredHero ? entitiesById.get(featuredHero.id) ?? null : null;
+
+  // v7.11.1 -- "Selection Continuity". When the creator arrived on
+  // this screen via a real cross-studio selection -- a Front Door
+  // search opening a Character directly, or a Book whose first
+  // credited Character stands in for it -- that hero is who this
+  // screen means by "Featured Hero," not the generic day-rotated
+  // pick `resolveFeaturedHeroOfTheDay` computes for organic browsing.
+  // Without this, the TaskWorkspace header above ("Write Delta's
+  // next story") and this section immediately below it could name
+  // two different heroes -- the exact "visual context and
+  // conversation must always agree" failure v7.11.0 exists to
+  // prevent, just one level deeper than that release reached.
+  const requestedHero = useMemo(() => {
+    if (!selectedEntity) return null;
+    if (selectedEntity.type === "Character") return selectedEntity;
+    if (selectedEntity.type === "Book") {
+      return getBookCharacters(selectedEntity, entitiesById)[0] ?? null;
+    }
+    return null;
+  }, [selectedEntity, entitiesById]);
+
+  // A real requested hero wins outright; an explicit chip click
+  // (`selectedHeroId`) should agree with it too, so the hero grid,
+  // ribbon, and "Build with AI" default all point at the same hero
+  // as the banner and the header above -- not just the banner alone.
+  useEffect(() => {
+    if (requestedHero) {
+      setSelectedHeroId(requestedHero.id);
+    }
+  }, [requestedHero]);
+
+  const featuredHeroEntity =
+    requestedHero ?? (featuredHero ? entitiesById.get(featuredHero.id) ?? null : null);
 
   const libraryIndex = useMemo(() => buildLibraryEntityIndex(entities), [entities]);
 
@@ -536,7 +568,9 @@ export default function StoryMissionControl({
             )}
           </button>
           <div className="story-mission-control-cinematic-copy">
-            <span className="story-mission-control-cinematic-kicker">Featured Hero</span>
+            <span className="story-mission-control-cinematic-kicker">
+              {requestedHero ? "Continuing With" : "Featured Hero"}
+            </span>
             <h3>{featuredHeroEntity.name}</h3>
             <p className="story-mission-control-cinematic-role">
               {resolveHeroTagline(featuredHeroEntity)}
