@@ -31,7 +31,7 @@ import IllustrationProductionScreen from "./IllustrationProductionScreen";
 import LearningAuthoringScreen from "./LearningAuthoringScreen";
 import { createProduction, getReleaseReadiness } from "../../api/productionStudio";
 import type { ReleaseReadiness } from "../../api/productionStudio";
-import { resolveProductions } from "../ProductionStudio/productionProfile";
+import { resolveProductionForBook } from "../ProductionStudio/productionProfile";
 import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
 import {
   resolveBookGeography,
@@ -67,7 +67,13 @@ function diagnosticTone(severity: string): BadgeTone {
  * see `bookExperience.ts` for the honest-data contract.
  */
 export default function BookStudio() {
-  const { scopedEntities: entities, selectEntity, setActiveSection, refreshStudio } = useStudio();
+  const {
+    scopedEntities: entities,
+    selectEntity,
+    setActiveSection,
+    setActiveProductionId,
+    refreshStudio,
+  } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
 
@@ -170,8 +176,8 @@ export default function BookStudio() {
       setPublishPreflight(null);
       return;
     }
-    const existing = resolveProductions(entities, selectedBook.id);
-    const productionId = existing[0]?.id;
+    const existing = resolveProductionForBook(entities, selectedBook.id);
+    const productionId = existing?.id;
     if (!productionId) {
       setPublishPreflight(null);
       return;
@@ -253,7 +259,7 @@ export default function BookStudio() {
   // Card's row opens; "publish" is the real hand-off into the
   // governed Release Ceremony (Production Studio's `release_book()`)
   // -- this screen never publishes anything itself. It finds this
-  // book's existing Production if one exists (`resolveProductions()`)
+  // book's existing Production if one exists (`resolveProductionForBook()`)
   // or creates one (`createProduction()`, the same call Production
   // Studio's own "New Production" control makes), then navigates
   // there. No gate logic is duplicated here -- Production Studio's
@@ -269,8 +275,15 @@ export default function BookStudio() {
       return;
     }
     if (step.kind === "illustrate") {
+      // v5.4.1 -- "Context-Preserving Production Handoff". Was keyed
+      // on `sceneArtworkId`, which broke the moment the ladder above
+      // started recommending chapters with *no* Artwork slot yet
+      // (multiple such chapters all share `sceneArtworkId === null`,
+      // so the old `.find()` matched whichever came first, not the
+      // one the ladder actually named). `chapterNumber` is unique and
+      // always set, the same key `"write"`/`"learning"` already use.
       const chapter = experience.chapters.find(
-        (c) => c.sceneArtworkId === step.sceneArtworkId,
+        (c) => c.number === step.chapterNumber,
       );
       if (chapter) handleIllustrateChapter(chapter);
       return;
@@ -286,11 +299,20 @@ export default function BookStudio() {
       setPublishError(null);
       setPreparingPublish(true);
       try {
-        const existing = resolveProductions(entities, selectedBook.id);
+        // v5.4.1 -- "Context-Preserving Production Handoff".
+        // `resolveProductionForBook()` (not `resolveProductions()[0]`,
+        // which sorted by name and could silently pick either of two
+        // real duplicate Productions) is the one deterministic
+        // Production for this Book. `setActiveProductionId()` -- not
+        // `selectEntity()`, the generic Inspector-selection setter
+        // that has nothing to do with which Production Studio opens
+        // -- is Production Studio's own cross-Studio "current
+        // Production" context, the thing that actually determines
+        // what's selected when the creator lands there.
+        const existing = resolveProductionForBook(entities, selectedBook.id);
         const productionId =
-          existing[0]?.id ??
-          (await createProduction(selectedBook.id)).id;
-        selectEntity(productionId);
+          existing?.id ?? (await createProduction(selectedBook.id)).id;
+        setActiveProductionId(productionId);
         setActiveSection("production");
       } catch (error) {
         setPublishError(

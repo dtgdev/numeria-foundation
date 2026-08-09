@@ -32,7 +32,7 @@ import type {
 import { getBuildHistory } from "../../api/build";
 import type { BuildHistoryEntry } from "../../api/build";
 
-import { resolveBooks, resolveProductions } from "./productionProfile";
+import { resolveBookIdForProduction, resolveBooks, resolveProductions } from "./productionProfile";
 import ProductionPipelinePanel from "./components/ProductionPipelinePanel";
 
 import "./ProductionStudio.css";
@@ -302,7 +302,17 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
   const { entities, activeProductionId, setActiveProductionId, setActiveSection } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
-  const [selectedBookId, setSelectedBookId] = useState<string>(() => books[0]?.id ?? "");
+  // v5.4.1 -- "Context-Preserving Production Handoff". Prefer the
+  // Book behind an already-set activeProductionId over the
+  // alphabetically-first Book -- otherwise Book Studio's "Prepare to
+  // Publish" hand-off can set activeProductionId correctly and this
+  // selector will still land on whichever Book sorts first
+  // ("The Adventures of Detective Derivative"), and the "prefer
+  // activeProductionId" effect below can never find a match because
+  // productions is scoped to the wrong Book from the start.
+  const [selectedBookId, setSelectedBookId] = useState<string>(
+    () => resolveBookIdForProduction(entities, activeProductionId) ?? books[0]?.id ?? "",
+  );
 
   const productions = useMemo(
     () => resolveProductions(entities, selectedBookId),
@@ -370,6 +380,30 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
     setJobs([]);
     setJobsError(null);
   }, [selectedBookId]);
+
+  // v5.4.1 -- "Context-Preserving Production Handoff". Covers the
+  // case the initial-state resolution above can't: `activeProductionId`
+  // changing *after* this component already mounted (Book Studio's
+  // "Prepare to Publish" hand-off fires while Production Studio is
+  // already the active section, or a scheduled task / another Studio
+  // updates it). Resyncs `selectedBookId` to match the incoming
+  // Production's real Book whenever it isn't already visible in the
+  // current Book's `productions` list -- without this, the
+  // "prefer activeProductionId" effect below can never find it,
+  // because `productions` stays scoped to whichever Book was selected
+  // before the hand-off happened.
+  useEffect(() => {
+    if (!activeProductionId) return;
+    const alreadyVisible = productions.some(
+      (production) => production.id === activeProductionId,
+    );
+    if (alreadyVisible) return;
+    const targetBookId = resolveBookIdForProduction(entities, activeProductionId);
+    if (targetBookId && targetBookId !== selectedBookId) {
+      setSelectedBookId(targetBookId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProductionId, entities]);
 
   // v0.90.0: auto-select -- the single biggest reported UX gap. A
   // Production existing and being visible in the list is no longer

@@ -150,8 +150,20 @@ export default function IllustrationProductionScreen({
 
   useEffect(() => {
     if (!sceneArtworkId) {
+      // v5.4.1 -- "Context-Preserving Production Handoff". Now
+      // reachable from the primary "Continue Creating" CTA (the
+      // ladder fix that made `resolveNextStep()` correctly flag
+      // chapters with no Artwork slot at all as needing
+      // illustration), so this is no longer a rare edge case -- it's
+      // the expected first stop for a freshly-drafted book. The copy
+      // and tone (rendered as "info", not "danger", below) say so
+      // plainly: nothing is broken, illustration slots are
+      // Canon-authored content that hasn't been added for this scene
+      // yet.
       setError(
-        "This chapter has no Artwork slot yet -- there is nowhere to generate an illustration.",
+        "This chapter doesn't have an illustration slot set up yet. " +
+          "Illustration slots are added during content production -- " +
+          "check back once one exists for this scene.",
       );
       setStage("error");
       return;
@@ -283,7 +295,7 @@ export default function IllustrationProductionScreen({
         )}
 
         {stage === "error" && (
-          <StatusMessage tone="danger">
+          <StatusMessage tone={sceneArtworkId ? "danger" : "info"}>
             {error ?? "Something went wrong."}
           </StatusMessage>
         )}

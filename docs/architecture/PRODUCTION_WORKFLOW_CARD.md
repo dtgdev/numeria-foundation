@@ -764,3 +764,241 @@ ever needing to understand Canon internals."
   book, confirming `artworkStatus` correctly resolves to `"none"` for
   every chapter and the workflow ladder correctly still recommends
   `book.illustrate` rather than a dead end.
+
+# v5.4.1 -- "Context-Preserving Production Handoff"
+
+## The bug report this closes
+
+A creator finishing Vector: Finding the Way Home in Book Studio saw
+Continue Creating correctly resolve to "Prepare to Publish," clicked
+it, and landed in Production Studio looking at The Adventures of
+Detective Derivative instead -- Production Studio's own default
+selection, not the book they had just been working on. The creator
+also found "Vector: Finding the Way Home" listed twice near the
+bottom of the Production dropdown. And the originating screenshot
+carried a second, independent problem: Vector showed Illustration
+0/8 at the same time Book Studio said "Prepare to Publish" -- under
+the intended write -> illustrate -> learning -> publish ladder,
+those two facts should never be true simultaneously.
+
+All three turned out to be real, and the third was the most
+consequential: it was not a display glitch, it was `resolveNextStep()`
+itself mis-scoring illustration completeness.
+
+## What shipped
+
+**Fixed the illustration/publish ladder bug (the root cause of the
+screenshot).** `resolveNextStep()`'s "does this chapter still need
+illustration" check used to be:
+
+```
+c.illustrationUrl === null && c.sceneArtworkId !== null
+```
+
+A chapter with **no `SceneArtwork` slot at all** -- `sceneArtworkId`
+already `null` -- failed the second half of that condition and was
+silently treated as "nothing to do here," identical to a chapter
+that was fully illustrated and published. Vector's 8 chapters have
+zero `SceneArtwork` entities (confirmed directly against
+`knowledge/scenes/NUM-SCN-000020..027`), so every one of them
+tripped this false negative: the ladder skipped illustration
+entirely and, since Vector's scenes already carry authored
+`learning.mathematical_focus` fields (from v5.4.0), fell straight
+through to `book.publish`. This is exactly the screenshot: 0/8
+illustrated, "Prepare to Publish" recommended anyway.
+
+The fix switches the signal to the v5.5.0 `artworkStatus` field
+(`"none" | "draft" | "approved" | "published"`), which already
+distinguishes "no slot exists" from "slot exists but isn't
+published":
+
+```
+const unillustrated = chapters.find((c) => c.artworkStatus !== "published");
+```
+
+Applied in three places for consistency: the ladder's illustrate
+check, `resolveChapterState()` (per-chapter Story/Art/Learning/Ready
+badges), and `BookStudio.tsx`'s illustrate-button handler (which
+also had its own latent bug -- it matched the target chapter by
+`sceneArtworkId`, which breaks the moment two chapters both have
+`sceneArtworkId === null`; it now matches by `chapterNumber`).
+
+Real-data verification: Vector's `resolveNextStep()` now returns
+`illustrate` for chapter 1, not `publish`. Detective Derivative
+(6/6 chapters with real published `SceneArtwork`/`ArtworkTake`
+pairs) is unaffected -- 0 unillustrated chapters both before and
+after the fix.
+
+**Fixed the duplicate Production entries (the data bug, not a
+frontend rendering bug).** Per the user's explicit instruction not
+to paper over this in React: traced it to real Canon data, not a
+selector bug. Two genuine `Production` entities existed pointing at
+the same Book -- `NUM-PROD-000002` and `NUM-PROD-000003`, both named
+"Vector: Finding the Way Home," both `book.id: NUM-BOOK-000005`.
+Established the invariant the user recommended -- one active primary
+Production per Book -- by deleting the higher-id duplicate
+(`NUM-PROD-000003`) and its corresponding `HAS_PRODUCTION`
+relationship (`NUM-REL-000807`). Neither file had ever been
+committed to git (`git log --all` returns nothing for either path),
+so removing them required no git action; a repo-wide grep after
+deletion confirms zero remaining references to either id.
+
+Added `resolveProductionForBook(entities, bookId)` in
+`productionProfile.ts`, which deterministically returns the
+lowest-id match (sorted by id, not name) rather than relying on
+`resolveProductions()`'s name-sorted list -- so even if a duplicate
+were ever reintroduced, handoff and dropdown-default behavior stay
+deterministic rather than flipping on array order.
+
+**Fixed the context-loss handoff bug (id-based, not click-order-based).**
+`BookStudio.tsx`'s publish handler used to call `selectEntity()` --
+the generic cross-Studio Inspector selection, which Production
+Studio's own view state does not read at all -- and then navigate to
+the production section. Production Studio's `selectedBookId` then
+initialized from `books[0]?.id`, and because `resolveBooks()` sorts
+alphabetically, "The Adventures of Detective Derivative" always won
+regardless of what the creator had actually been working on. Two
+independent bugs stacked on top of each other.
+
+Fixed both ends of the handoff:
+
+- `BookStudio.tsx`'s publish case now resolves the target Production
+  via `resolveProductionForBook(entities, selectedBook.id)` (creating
+  one if none exists yet) and calls `setActiveProductionId(productionId)`
+  -- the actual state Production Studio's effects read -- instead of
+  `selectEntity()`.
+- `ProductionStudio.tsx` now seeds `selectedBookId` from
+  `resolveBookIdForProduction(entities, activeProductionId)` (a new
+  inverse-lookup helper) before falling back to `books[0]?.id`, and a
+  new `useEffect` re-syncs `selectedBookId` whenever `activeProductionId`
+  changes after mount and isn't already the book currently selected --
+  covering the case where a creator is already inside Production
+  Studio when a new handoff arrives.
+
+The result: clicking Continue Creating -> Prepare to Publish from
+Vector now opens Vector's own Production, pre-selected, with no
+dropdown search required -- matching the id-based flow the user
+sketched (`bookId -> resolve -> productionId -> navigate`), using
+the app's existing `activeProductionId` context rather than adding a
+new router-state contract, since that context already is the single
+source of truth every one of Production Studio's own effects reads.
+
+**Softened the reachable "no illustration slot" message.** Because
+the ladder fix makes `IllustrationProductionScreen` newly reachable
+for chapters with zero `SceneArtwork` slots (previously this state
+was rare/theoretical), its error copy and tone were downgraded from
+an alarming danger-toned failure to an honest info-toned explanation
+("Illustration slots are added during content production -- check
+back once one exists for this scene").
+
+## Declined, with reasons
+
+- **Bootstrapping a `SceneArtwork` slot from a bare `Scene`.**
+  Confirmed via `Grep` across `packages/numeria-forge/src` and
+  `apps/studio/backend` that zero `SceneArtwork(` constructor calls
+  exist anywhere in the codebase -- every `SceneArtwork` in this
+  Canon is hand-authored YAML, never programmatically created. Given
+  the fix above, a chapter reaching "needs illustration" with no
+  slot yet is now an expected, frequent state (it's Vector's actual
+  state for all 8 chapters), and building slot-creation-on-demand is
+  a genuinely separate feature -- new Canon-authoring surface, not a
+  navigation/data-integrity bug fix. Declined for this release;
+  the softened error message keeps this an honest, non-dead-end
+  state in the meantime.
+- **A new `bookId`/`productionId` router-state contract on the
+  `WorkflowRecommendation`/`deepLink` type**, as sketched in the bug
+  report. `BookStudio.tsx`'s own Continue Creating handler already
+  executes the publish action locally (it doesn't route through a
+  generic deep-link consumer for this case), so the fix was applied
+  directly at the `setActiveProductionId` call site rather than
+  threading a new contract through the Workflow Engine's shared
+  `deepLink` type -- fewer moving parts for the same guarantee. The
+  existing `WorkflowDeepLink.entityId?: string` field remains
+  correctly optional for the separate "illustrate" case, whose deep
+  link into Artwork Studio can legitimately have no chapter
+  preselected once a chapter has no `SceneArtwork` slot yet; verified
+  this against `WhatsNextCard.tsx` (its action button is
+  `disabled={Boolean(busyLabel)}` only, never gated on `entityId`),
+  so this is an already-supported degradation, not a new dead end.
+
+## Files changed
+
+- `apps/studio/frontend/src/studios/BookStudio/bookExperience.ts` --
+  `resolveNextStep()`'s illustrate check and `resolveChapterState()`
+  now key off `artworkStatus !== "published"` instead of the buggy
+  `sceneArtworkId !== null` gate.
+- `apps/studio/frontend/src/studios/ProductionStudio/productionProfile.ts`
+  -- new `resolveProductionForBook()` (deterministic lowest-id
+  selection) and `resolveBookIdForProduction()` (inverse lookup).
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.tsx` --
+  publish handler calls `resolveProductionForBook()` +
+  `setActiveProductionId()` instead of `selectEntity()`; illustrate
+  handler matches chapters by `chapterNumber` instead of
+  `sceneArtworkId`.
+- `apps/studio/frontend/src/studios/ProductionStudio/ProductionStudio.tsx`
+  -- `selectedBookId` seeds from `resolveBookIdForProduction()`; new
+  `useEffect` re-syncs it when `activeProductionId` changes after
+  mount.
+- `apps/studio/frontend/src/studios/BookStudio/IllustrationProductionScreen.tsx`
+  -- softened no-slot error copy/tone.
+- `apps/studio/frontend/scripts/workflow.determinism.test.ts` --
+  updated three book-ladder fixtures (`written+illustrated`,
+  `story+art+learning all done`, and the draft-inventory "complete
+  book" case) to give every chapter a real `SceneArtwork` + published
+  `ArtworkTake`, not just the first one. These fixtures previously
+  relied on the exact bug this release fixes -- a second chapter with
+  no `SceneArtwork` slot at all was treated as "nothing to do," which
+  is what let them reach `book.learning`/`book.publish` in the first
+  place. That is no longer correct behavior, so the fixtures now
+  model a genuinely fully-illustrated book instead.
+- Canon data: deleted the untracked duplicate
+  `knowledge/productions/NUM-PROD-000003-vector-finding-the-way-home/`
+  and `knowledge/relationships/NUM-REL-000807-num-book-000005-has-production-vector-finding-the-way-home/`.
+  Neither was ever committed to git; no git action was required or
+  taken for this deletion.
+
+## Verification performed
+
+- `npx tsc -b --force` across the frontend workspace: clean, zero
+  errors.
+- `scripts/run-workflow-tests.sh`: all 62 workflow-engine determinism
+  assertions pass after updating the three fixtures described above.
+  Two of those fixtures were previously passing *because* they
+  exercised the exact bug this release fixes (a second, slot-less
+  chapter silently counted as "done"); they now assert the corrected
+  behavior instead of the old buggy behavior.
+- Real-data check against Vector (`NUM-BOOK-000005`): confirmed all 8
+  chapters carry `scene_artwork: null` (zero illustration slots) and
+  that `resolveNextStep()` now correctly recommends `book.illustrate`
+  for chapter 1, not `book.publish`. This directly contradicts a
+  claim in the v5.5.0 section of this document, which stated the
+  ladder "correctly still recommends `book.illustrate` rather than a
+  dead end" for Vector -- that claim was not actually exercised
+  end-to-end at the time and was incorrect; this release is the real
+  fix, verified against the real ladder output.
+- Real-data check confirming exactly one Production per Book after
+  the duplicate-removal: `NUM-PROD-000001 -> NUM-BOOK-000001`,
+  `NUM-PROD-000002 -> NUM-BOOK-000005`, and a repo-wide grep
+  confirming zero remaining references to the deleted
+  `NUM-PROD-000003` / `NUM-REL-000807`.
+- `git status --porcelain` scoped to `apps/studio/frontend/src`,
+  `apps/studio/frontend/scripts`, and this doc confirms exactly the 6
+  files listed above were touched -- nothing else in this release's
+  diff.
+
+## A discovery flagged, not investigated
+
+While auditing the working tree to confirm this release's file list,
+`git status --porcelain` surfaced roughly 116 untracked files and 21
+modified-but-uncommitted files unrelated to this bug fix -- including
+a second, real, fully-authored `Book` entity, `NUM-BOOK-000006`, also
+titled "Vector: Finding the Way Home," with its own Scenes 28-34, plus
+new character DNA entities, ArtworkTakes, and roughly 60 new
+relationship entities. This is a large, unfinished, unvetted content
+initiative that predates this release and was never mentioned in the
+bug report. It has not been touched, investigated, or committed here
+-- doing so would pull an unrelated, unreviewed content graph into a
+bug-fix release. Flagging it honestly since a second Book sharing
+Vector's exact title is the kind of thing that could itself cause
+future confusion in Book/Production selection, but it is out of scope
+for Context-Preserving Production Handoff.

@@ -101,6 +101,19 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
     artwork: { id: "NUM-SCNART-000901" },
     published: true,
   });
+  // v5.4.1 -- every chapter needs its own SceneArtwork slot (a
+  // chapter with NO slot at all is "needs illustration", not "done
+  // illustrating" -- see bookExperience.ts's artworkStatus fix).
+  // NUM-SCN-000902 is a separate chapter from NUM-SCN-000901, so it
+  // needs its own slot + published take before the book can be
+  // considered fully illustrated.
+  const sceneArt2 = entity("NUM-SCNART-000902", "SceneArtwork", {
+    scene: { id: "NUM-SCN-000902" },
+  });
+  const sceneArtTake2 = entity("NUM-ARTTAKE-000903", "ArtworkTake", {
+    artwork: { id: "NUM-SCNART-000902" },
+    published: true,
+  });
 
   const w = resolveBookWorkflow(book, [book, sceneUnwritten, sceneWritten]);
   check("book: unwritten chapter -> book.write", w.actionId === "book.write", w.actionId);
@@ -116,7 +129,7 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   // v5.4.0 -- "Book Creation Flow": with story + art complete but no
   // learning model authored yet, the ladder now recommends
   // completing learning before read/compile ever become reachable.
-  const r = resolveBookWorkflow(book, [book, writtenBoth, sceneWritten, sceneArt, sceneArtTake]);
+  const r = resolveBookWorkflow(book, [book, writtenBoth, sceneWritten, sceneArt, sceneArtTake, sceneArt2, sceneArtTake2]);
   check("book: written+illustrated, no learning -> book.learning", r.actionId === "book.learning", r.actionId);
 
   const writtenBothLearned = entity("NUM-SCN-000901", "Scene", {
@@ -129,7 +142,7 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
     draft: "Words exist here.",
     learning: { mathematical_focus: "Noticing a pattern." },
   });
-  const p = resolveBookWorkflow(book, [book, writtenBothLearned, sceneWrittenLearned, sceneArt, sceneArtTake]);
+  const p = resolveBookWorkflow(book, [book, writtenBothLearned, sceneWrittenLearned, sceneArt, sceneArtTake, sceneArt2, sceneArtTake2]);
   check("book: story+art+learning all done -> book.publish (complete)", p.actionId === "book.publish" && p.complete === true, p.actionId);
 
   // A book whose Scene entities no longer resolve to any chapter
@@ -241,13 +254,24 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   // "complete" now means story+art+learning are all done (the ladder
   // recommends Prepare to Publish), so this fixture needs a learning
   // model too, or it would (correctly) resolve to book.learning
-  // instead.
+  // instead. v5.4.1 -- it also needs a real SceneArtwork slot with a
+  // published take: a chapter with no slot at all is "needs
+  // illustration", not "done illustrating" (see bookExperience.ts's
+  // artworkStatus fix), so a truly complete/discoverable book must
+  // carry real illustration, not merely skip it.
   const doneScene = entity("NUM-SCN-000903", "Scene", {
     book: { id: "NUM-BOOK-000900" },
     draft: "Written.",
     learning: { mathematical_focus: "Noticing a pattern." },
   });
-  const inv2 = resolveDraftInventory([book, doneScene, bareHero]);
+  const doneSceneArt = entity("NUM-SCNART-000903", "SceneArtwork", {
+    scene: { id: "NUM-SCN-000903" },
+  });
+  const doneSceneArtTake = entity("NUM-ARTTAKE-000904", "ArtworkTake", {
+    artwork: { id: "NUM-SCNART-000903" },
+    published: true,
+  });
+  const inv2 = resolveDraftInventory([book, doneScene, bareHero, doneSceneArt, doneSceneArtTake]);
   check("inventory: complete book stays discoverable (complete=true)",
     inv2.some((i) => i.kind === "book" && i.complete === true));
 }

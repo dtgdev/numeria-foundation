@@ -441,14 +441,26 @@ export interface CreativeNextStep {
 /** One deterministic recommendation per book, by a fixed priority
  * ladder over real state:
  *   1. unwritten chapters  -> write (the story comes first)
- *   2. unillustrated chapters with a real SceneArtwork slot
- *                          -> illustrate (hand-off preselects it)
+ *   2. unillustrated chapters -> illustrate (hand-off preselects the
+ *                          real SceneArtwork slot when one exists)
  *   3. page-composed book  -> compile (real artifacts)
  *   4. everything above    -> read
  * Narration deliberately produces a milestone but never a next-step
  * button: no Studio surface exists to record narration for a page
  * (it's a CLI/production-job flow), and a button that opens nowhere
- * would be a dead end. */
+ * would be a dead end.
+ *
+ * v5.4.1 -- "Context-Preserving Production Handoff". Step 2 used to
+ * require `sceneArtworkId !== null` before a chapter could be
+ * flagged "unillustrated" -- meaning a chapter with *no* Artwork
+ * slot at all (never even started) was invisible to the ladder and
+ * silently treated as "fine," letting a book with zero real
+ * illustrations reach "Prepare to Publish." `artworkStatus` (v5.5.0)
+ * is the correct, complete signal: it's `"none"` for exactly that
+ * no-slot case and only `"published"` once a real take is live, so
+ * comparing against it (instead of the old `illustrationUrl`/
+ * `sceneArtworkId` pair) closes the gap without changing behavior
+ * for chapters that already had a slot. */
 export function resolveNextStep(
   book: CanonEntity,
   experience: BookExperience,
@@ -469,11 +481,11 @@ export function resolveNextStep(
     };
   }
 
-  const unillustrated = chapters.find(
-    (c) => c.illustrationUrl === null && c.sceneArtworkId !== null,
-  );
+  const unillustrated = chapters.find((c) => c.artworkStatus !== "published");
   if (unillustrated) {
-    const missing = chapters.filter((c) => c.illustrationUrl === null).length;
+    const missing = chapters.filter(
+      (c) => c.artworkStatus !== "published",
+    ).length;
     return {
       kind: "illustrate",
       label: `Illustrate Chapter ${unillustrated.number}`,
@@ -481,6 +493,7 @@ export function resolveNextStep(
         `Every chapter is written; ${missing} of ${chapters.length} ` +
         `still ${missing === 1 ? "awaits" : "await"} a published illustration.`,
       sceneArtworkId: unillustrated.sceneArtworkId ?? undefined,
+      chapterNumber: unillustrated.number,
     };
   }
 
@@ -717,18 +730,22 @@ export type ChapterProductionState = "story" | "art" | "learning" | "ready";
  * what's left. Order mirrors `resolveNextStep()`'s own ladder:
  *
  *   1. no prose yet             -> "story"
- *   2. has an Artwork slot but
- *      no published illustration -> "art"   (only when a slot exists --
- *                                    a chapter that never got a slot
- *                                    isn't penalized for a department
- *                                    nobody started, the same rule
- *                                    the Release Ceremony's Artwork
- *                                    gate already uses)
+ *   2. no published illustration -> "art"
  *   3. no learning model yet    -> "learning"
- *   4. everything above is real -> "ready" */
+ *   4. everything above is real -> "ready"
+ *
+ * v5.4.1 -- "Context-Preserving Production Handoff". Step 2 used to
+ * only fire when a real Artwork slot already existed for the
+ * chapter, so a book that never got any slots at all (Vector's exact
+ * situation) showed every chapter as "Ready" the moment its learning
+ * model was written -- directly contradicting the "Illustrate
+ * Chapter N" recommendation `resolveNextStep()` now correctly makes
+ * for the same book. Comparing `artworkStatus` (never `"published"`
+ * for a no-slot chapter) closes that gap the same way the ladder fix
+ * did, so the per-chapter badges and the primary CTA always agree. */
 export function resolveChapterState(chapter: BookChapter): ChapterProductionState {
   if (chapter.wordCount === 0) return "story";
-  if (chapter.sceneArtworkId !== null && chapter.illustrationUrl === null) {
+  if (chapter.artworkStatus !== "published") {
     return "art";
   }
   const learning = chapter.scene.data.learning;
