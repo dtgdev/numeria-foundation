@@ -96,6 +96,22 @@ export function resolveArtworkRecords(
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/** v5.7.0 -- per-category glyph for the Character Dashboard and
+ * "Today's Production" queue (critique item 1: "make the queue tell
+ * a story"). Purely decorative -- the same `group.key`/`category`
+ * strings `groupArtworkRecords()` already defines, just paired with
+ * an icon so a producer scanning the queue sees a production board,
+ * not a table. */
+export const ARTWORK_CATEGORY_EMOJI: Record<string, string> = {
+  portrait: "\u2b50",
+  turnaround: "\ud83e\udded",
+  expression: "\ud83d\ude0a",
+  pose: "\ud83d\udd25",
+  palette: "\ud83c\udfa8",
+  costume: "\ud83d\udc57",
+  prop: "\ud83e\udd16",
+};
+
 export interface ArtworkGroup {
   key: string;
   label: string;
@@ -349,13 +365,35 @@ export function resolveArtworkPreviewSource(
 }
 
 export const ARTWORK_LADDER_STEPS = [
-  "Concept",
-  "Generated",
-  "Reviewed",
+  "Creative Brief",
+  "Artwork Generated",
+  "Quality Review",
   "Approved",
   "Published",
-  "Live",
+  "Used in Books",
 ] as const;
+
+/** v5.7.0 -- "Pixar Polish" (critique item 3, verbatim: "the steps
+ * don't explain anything... now the ladder teaches the pipeline").
+ * One sentence of what each step actually means, surfaced as caption
+ * text under the ladder for whichever step is furthest-reached --
+ * same underlying index `resolveArtworkLadderStep()` already
+ * computed pre-rename, only the labels and this explanatory text are
+ * new. "Used in Books" is worded exactly as the critique asked for,
+ * but stays honest about what it covers -- see the v5.7.0 doc
+ * section's "Declined" note on why this isn't a literal per-Book
+ * cross-reference for every artwork category. */
+export const ARTWORK_LADDER_STEP_DETAILS: Record<
+  (typeof ARTWORK_LADDER_STEPS)[number],
+  string
+> = {
+  "Creative Brief": "Character, Style, and Composition Canon are ready -- nothing has been generated yet.",
+  "Artwork Generated": "A take exists and is waiting on review.",
+  "Quality Review": "Automated quality checks have run against the latest take.",
+  Approved: "An Art Director has approved this take for publishing.",
+  Published: "This take is now the record's Canon image.",
+  "Used in Books": "Live wherever this Character's portrait appears across the product.",
+};
 
 /** v5.6.0 -- the 6-step visual ladder from the critique, mapped onto
  * the same real take data `resolveArtworkStage()` reads (no new
@@ -382,6 +420,154 @@ export function resolveArtworkLadderStep(
   if (latest.approvalStatus === "approved") return 3;
   if (latest.hasQualityReview) return 2;
   return 1;
+}
+
+// -------------------------------------------------------- v5.7.0
+// "Pixar Polish" -- biggest recommendation, verbatim: "Make the
+// primary object of the Artwork Studio the Character -- not the
+// Artwork record... Artists think: 'I'm working on Vector today.'
+// They do not think: 'I'm editing Artwork Record #27.'" These two
+// resolvers back the new Character Dashboard (the Studio's new
+// default view) and the department-wide metrics strip in its
+// header -- both pure derivations of the exact same `ArtworkRecord[]`
+// / `resolveArtworkStage()` this file already computes for the
+// Queue/Preview/Production workspace; no new data source.
+
+export interface CharacterCategoryStatus {
+  key: string;
+  label: string;
+  complete: boolean;
+  total: number;
+  stage: ArtworkStage;
+}
+
+export interface CharacterArtworkSummary {
+  characterId: string;
+  characterName: string;
+  records: ArtworkRecord[];
+  categories: CharacterCategoryStatus[];
+  totalRecords: number;
+  publishedOrLiveCount: number;
+}
+
+const ARTWORK_STAGE_RANK: Record<ArtworkStage, number> = {
+  missing: 0,
+  "needs-revision": 1,
+  generated: 2,
+  published: 3,
+  live: 4,
+};
+
+/** One row per Character with at least one Artwork record, each
+ * carrying the same category buckets `groupArtworkRecords()` already
+ * defines (Portrait/Turnaround/Expression/Pose/Palette/Costume/
+ * Props) -- a category is "complete" once its furthest-advanced
+ * record reaches `published` or `live`. Characters with zero Artwork
+ * records are omitted rather than shown as an empty shelf, same
+ * convention `groupArtworkRecords()` itself already follows. */
+export function resolveCharacterArtworkSummaries(
+  records: ArtworkRecord[],
+  entities: CanonEntity[],
+): CharacterArtworkSummary[] {
+  const byCharacter = new Map<string, ArtworkRecord[]>();
+
+  for (const record of records) {
+    const key = record.characterId ?? record.characterName;
+    const bucket = byCharacter.get(key);
+    if (bucket) {
+      bucket.push(record);
+    } else {
+      byCharacter.set(key, [record]);
+    }
+  }
+
+  const summaries: CharacterArtworkSummary[] = [];
+
+  for (const [key, charRecords] of byCharacter) {
+    const groups = groupArtworkRecords(charRecords);
+
+    const categories: CharacterCategoryStatus[] = groups.map((group) => {
+      const stages = group.records.map((record) =>
+        resolveArtworkStage(record, entities),
+      );
+      const best = stages.reduce((furthest, current) =>
+        ARTWORK_STAGE_RANK[current.stage] > ARTWORK_STAGE_RANK[furthest.stage]
+          ? current
+          : furthest,
+      );
+
+      return {
+        key: group.key,
+        label: group.label,
+        complete: best.stage === "published" || best.stage === "live",
+        total: group.records.length,
+        stage: best.stage,
+      };
+    });
+
+    const publishedOrLiveCount = charRecords.filter((record) => {
+      const stage = resolveArtworkStage(record, entities).stage;
+      return stage === "published" || stage === "live";
+    }).length;
+
+    summaries.push({
+      characterId: charRecords[0].characterId ?? key,
+      characterName: charRecords[0].characterName,
+      records: charRecords,
+      categories,
+      totalRecords: charRecords.length,
+      publishedOrLiveCount,
+    });
+  }
+
+  return summaries.sort((a, b) => a.characterName.localeCompare(b.characterName));
+}
+
+export interface ArtworkDepartmentMetrics {
+  total: number;
+  missing: number;
+  generated: number;
+  needsRevision: number;
+  published: number;
+  live: number;
+  progressPercent: number;
+}
+
+/** v5.7.0 -- backs the "ART DEPARTMENT / 27 records / 13 missing /
+ * ..." metrics strip (critique item 10). `progressPercent` is
+ * (published + live) / total across the *whole* Canon, not a
+ * literal day-over-day delta -- there is no per-day time-series data
+ * in the Canon to compute a real "today's progress" figure, so this
+ * release reports honest overall completion instead of fabricating
+ * one; see the v5.7.0 doc section's "Declined" note. */
+export function resolveArtworkDepartmentMetrics(
+  records: ArtworkRecord[],
+  entities: CanonEntity[],
+): ArtworkDepartmentMetrics {
+  const metrics: ArtworkDepartmentMetrics = {
+    total: records.length,
+    missing: 0,
+    generated: 0,
+    needsRevision: 0,
+    published: 0,
+    live: 0,
+    progressPercent: 0,
+  };
+
+  for (const record of records) {
+    const stage = resolveArtworkStage(record, entities).stage;
+    if (stage === "missing") metrics.missing += 1;
+    else if (stage === "generated") metrics.generated += 1;
+    else if (stage === "needs-revision") metrics.needsRevision += 1;
+    else if (stage === "published") metrics.published += 1;
+    else if (stage === "live") metrics.live += 1;
+  }
+
+  const done = metrics.published + metrics.live;
+  metrics.progressPercent =
+    metrics.total > 0 ? Math.round((done / metrics.total) * 100) : 0;
+
+  return metrics;
 }
 
 export interface VersionChainEntry {

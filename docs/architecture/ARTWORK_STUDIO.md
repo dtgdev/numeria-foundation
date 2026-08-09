@@ -337,3 +337,200 @@ than a rewrite of already-mature, already-shipped production code.
 - **Per-Book "in use" cross-references** for non-portrait artwork
   categories -- no real relationship exists in the Canon to surface
   yet; see "Declined" above.
+
+## v5.7.0 -- "Pixar Polish"
+
+### The problem
+
+The v5.6.0 workspace fixed the structural complaint ("this feels like
+a database browser") but the user's follow-up review -- scoring it
+8.8/10 with "potential: 10/10" -- identified a mental-model problem
+underneath the layout: *"Right now I still feel like I'm managing
+Artwork records. I want to feel like I'm directing an Art
+Department."* Eleven specific items backed that up, plus one item
+called out as the most important of all:
+
+> "Make the primary object of the Artwork Studio the Character -- not
+> the Artwork record... Artists think: 'I'm working on Vector today.'
+> They do not think: 'I'm editing Artwork Record #27.'"
+
+Note on the attached PDF: as with the v5.6.0 round, the attached
+`frontend.pdf` (same file, byte-identical, 4,070,150 bytes) contains
+Book Studio screenshots of "Vector: Finding the Way Home" -- not
+Artwork Studio screens. Item 4's page citations ("pages 3-6") can't be
+visually cross-checked against the actual file for that reason. The
+work below proceeds on the strength of the detailed, specific textual
+critique, same approach as the prior round, and this mismatch is
+flagged here rather than silently ignored.
+
+### What shipped
+
+**The Character Dashboard (the headline item).** The Workspace now
+opens on a "By Character" view: one card per Character with any
+Artwork record, each card showing a small circular portrait (when a
+published/live portrait exists), the Character's name, an "X of Y
+published" line, and a checklist of every category that Character has
+work in (Portrait/Turnaround/Expression/Pose/Palette/Costume/Props),
+each row carrying its own emoji, a completion checkmark or an open
+count, and a click target that jumps straight into that category's
+records in the workspace. `resolveCharacterArtworkSummaries()` builds
+this by grouping records per Character and reusing the existing
+`groupArtworkRecords()` category logic per group -- no new
+category-detection logic, no fabricated data. A Character's category
+counts as "complete" once its furthest-advanced record reaches
+`published` or `live`, using the same `ARTWORK_STAGE_RANK` ordering
+the Production Queue already sorts by. "All Artwork" (the old
+record-first view) is still one click away via a view toggle, so nothing
+that existed before v5.7.0 was removed.
+
+**Department metrics strip.** A header bar reading `27 records / 13
+missing / 4 published / 10 live` plus a progress bar and percentage,
+computed by the new `resolveArtworkDepartmentMetrics()` (published +
+live, divided by total, rounded). This is honestly *not* a "today's
+progress" delta -- there is no per-day time-series data in the Canon to
+compute one from, so the header reads as a cumulative department
+total rather than inventing a daily figure. That's a deliberate,
+documented decline of the literal "Today's progress" wording the user
+asked for.
+
+**Production ladder relabel.** `ARTWORK_LADDER_STEPS` renamed from the
+v5.6.0 labels to the pedagogical ones the user asked for: Creative
+Brief -> Artwork Generated -> Quality Review -> Approved -> Published
+-> Used in Books. Each step now carries a one-sentence
+`ARTWORK_LADDER_STEP_DETAILS` explanation shown as a caption under the
+ladder in the Preview column, so the ladder now teaches the pipeline
+instead of just marking a position on it. The underlying step
+computation (`resolveArtworkLadderStep`) is unchanged -- only the
+labels and the added explanatory captions are new.
+
+**Preview column: "CURRENT LIVE ARTWORK".** When the selected
+record's stage is `live`, the Preview column's eyebrow now reads
+"CURRENT LIVE ARTWORK" (was "Portrait Live" in v5.6.0), matching the
+user's requested wording.
+
+**Missing information becomes an action.** `CanonRow` in
+`ArtworkGenerationPanel.tsx` no longer renders "Not authored yet" as
+dead text. An unresolved Creative Brief input now shows a `⚠` icon,
+"`{Field} missing`" text, and a "Create {Field}" button that navigates
+straight to the real Studio section that owns that field --
+Appearance and Reference Set to Character Appearance Studio, Style to
+Artwork Style Studio, Composition to Composition Bible Studio, Quality
+Profile to Quality Profile Studio, Scene to Scene Planning Studio.
+Every target section already exists; this only wires a button to an
+existing `setActiveSection` call, it doesn't invent a new destination.
+The Card itself was also renamed "Resolved Creative Brief" ->
+"Creative Brief" per item 5.
+
+**Progressive disclosure in the Production column.** The Production
+column no longer renders the full, always-expanded
+`ArtworkGenerationPanel` (2,000+ lines) the instant a record is
+selected. Level 1 shows three plain buttons -- Generate / Upload /
+History. Clicking Generate reveals the existing panel underneath
+(unchanged internals -- Target -> Creative Brief -> Provider ->
+Generate, exactly as v1.6.1-v1.6.8 built it); clicking History reveals
+a thumbnailed take list instead of the old plain-text version chain.
+Both sections collapse again when a different record is selected, so
+the panel never opens already-expanded for a fresh Artwork.
+
+**Creative History gets thumbnails.** Each entry in the version-chain
+list committed to the Canon in v5.6.0 now renders a small thumbnail
+(`mediaUrl("artwork-take", id)` for takes,
+`mediaUrl("artwork", id)` for the record itself) beside its text,
+with a broken-image fallback (`onError` hides the `<img>`) for takes
+whose asset isn't resolvable from the Preview endpoint's precedence
+rules -- same constraint documented in v5.6.0's media-resolution note.
+
+**Today's Production narrative copy.** The Queue column's eyebrow was
+renamed "TODAY'S PRODUCTION" and each queue item now pairs its
+category emoji (`ARTWORK_CATEGORY_EMOJI`) with the record's action
+verb, giving the list a lighter, less spreadsheet-like read without
+changing the underlying `resolveArtworkProductionQueue()` ranking
+logic at all.
+
+### Declined, with reasons
+
+- **Kanban board for the Production Queue (item 8).** The user's own
+  words: *"Not now. But definitely later."* Declined exactly as asked.
+- **"Generate Character Package" one-click multi-category generation
+  (item 9).** This would mean the Studio orchestrating five to seven
+  independent calls into the mature, already-shipped
+  Target -> Creative Brief -> Provider -> Generate pipeline
+  (`ArtworkGenerationPanel`), each with its own category-specific
+  prompt construction, provider readiness gating, and failure
+  handling -- a backend orchestration feature, not a frontend
+  presentation change, and risky to bolt onto a pipeline that's shipped
+  and stable across nine prior point releases (v1.6.1-v1.6.8). Declined
+  as out of scope for a UI polish pass; flagged as a real, valuable
+  follow-up.
+- **A true "cinematic, Keynote-slide" Preview treatment (item 2).**
+  The eyebrow rename ("CURRENT LIVE ARTWORK"), larger ladder, and step
+  captions shipped; a literal soft-shadow/hero-slide visual redesign of
+  the Preview frame itself did not -- no browser is available in this
+  environment to iterate on shadow/spacing values by eye, and guessing
+  at "cinematic" pixel values without visual feedback risks shipping
+  something worse than the existing frame. The structural pieces
+  (bigger ladder, explanatory captions, live-badge wording) shipped;
+  the purely visual polish is deferred to a round with browser access.
+
+### Files changed
+
+- `apps/studio/frontend/src/studios/ArtworkStudio/artworkProfile.ts`
+  -- `ARTWORK_LADDER_STEPS` relabeled + new `ARTWORK_LADDER_STEP_DETAILS`;
+  new `resolveCharacterArtworkSummaries()`, `CharacterArtworkSummary`,
+  `CharacterCategoryStatus`; new `resolveArtworkDepartmentMetrics()`,
+  `ArtworkDepartmentMetrics`; new `ARTWORK_CATEGORY_EMOJI`. Every
+  v5.6.0 resolver (`resolveArtworkStage`, `resolveArtworkProductionQueue`,
+  `resolveArtworkPreviewSource`, `resolveTakesFor`) reused unchanged.
+- `apps/studio/frontend/src/studios/ArtworkStudio/ArtworkStudio.tsx`
+  -- full rewrite (652 lines): adds the dashboard/workspace view
+  toggle, the Character Dashboard grid, the department metrics strip,
+  the workspace scope banner, progressive-disclosure Production
+  column state (`productionExpanded`/`historyExpanded`), and
+  thumbnailed Creative History. The 3-column Queue/Preview/Production
+  layout itself, and the upload/refresh wiring, carry over from
+  v5.6.0 unchanged.
+- `apps/studio/frontend/src/studios/ArtworkStudio/ArtworkStudio.css`
+  -- ~360 new lines: Character Dashboard card/category classes,
+  department metrics strip, scope banner, Level-1 action buttons,
+  version-history thumbnail. All pre-existing v5.6.0 classes
+  (`.artwork-workspace-*`) reused unchanged.
+- `apps/studio/frontend/src/components/authoring/ArtworkGenerationPanel/ArtworkGenerationPanel.tsx`
+  -- `CanonRow` gains `onFix`/`fixLabel` props, `⚠`/"missing" copy,
+  and a fix-action button; Card title renamed "Resolved Creative
+  Brief" -> "Creative Brief"; all 6 `CanonRow` call sites wired to
+  their real Studio destinations.
+- `docs/architecture/ARTWORK_STUDIO.md` -- this section.
+
+### Verification performed
+
+- `npx tsc -b --force` -- clean, exit 0, run after all four source
+  files were in their final state.
+- className cross-reference: every class referenced in the rewritten
+  `ArtworkStudio.tsx` (50 distinct literals, including both branches
+  of the `category.complete` and `stage.stage === "reached"` ternaries)
+  confirmed present in `ArtworkStudio.css`, script-checked in both
+  directions.
+- Real-Canon data verification (Python, reading the actual
+  `knowledge/artwork/*/entity.yaml` and `knowledge/artwork-takes/*/entity.yaml`
+  files, re-implementing `resolveArtworkStage`/
+  `resolveArtworkDepartmentMetrics`/`resolveCharacterArtworkSummaries`'s
+  rules directly): department metrics matched exactly -- 27 total, 13
+  missing, 4 published, 10 live, 0 generated/needs-revision,
+  `progressPercent` 52% ((4+10)/27 rounded) -- and per-character
+  published-or-live counts were spot-checked for all 19 Characters
+  with Artwork records (e.g. Detective Derivative 3/5, Vector 1/1,
+  Lady Limit 0/2), matching the resolver's rules in every case.
+
+### What's deferred
+
+- **Live browser/visual QA** of the Character Dashboard, progressive
+  disclosure, and thumbnailed history at real viewport sizes -- no
+  browser available in this environment, same limitation as every
+  prior Artwork Studio release.
+- **Kanban Production Queue** -- explicitly deferred by the user.
+- **"Generate Character Package" orchestrated multi-generation** --
+  declined above as a backend-risk item, not a presentation change.
+- **A literal Keynote-slide Preview redesign** -- structural pieces
+  shipped (bigger ladder, step captions, live-badge wording); the
+  purely visual "soft shadow / hero slide" treatment needs browser
+  iteration this environment can't provide.

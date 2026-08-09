@@ -690,3 +690,242 @@
     max-height: 420px;
   }
 }
+
+/* --------------------------------------------------------- v5.7.0
+   "Pixar Polish". Character Dashboard (the new default landing
+   view), the department metrics strip, the workspace scope banner,
+   Level-1 Production actions, and Creative History thumbnails. */
+
+.artwork-workspace-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-4);
+}
+
+.artwork-workspace-view-toggle {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-shrink: 0;
+}
+
+.artwork-department-metrics {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-5);
+  margin-top: var(--numeria-space-3);
+  padding: var(--numeria-space-3) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-soft);
+  flex-wrap: wrap;
+}
+
+.artwork-department-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.artwork-department-metric strong {
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-lg, 1.1rem);
+  font-weight: var(--numeria-font-weight-black);
+}
+
+.artwork-department-metric span {
+  color: var(--numeria-text-muted);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: var(--numeria-letter-spacing-wide);
+}
+
+.artwork-department-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 160px;
+}
+
+.artwork-department-progress-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.artwork-department-progress-track {
+  height: 6px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-border);
+  overflow: hidden;
+}
+
+.artwork-department-progress-fill {
+  height: 100%;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-canon-blue);
+  transition: width var(--numeria-transition-fast) var(--numeria-ease-emphasized);
+}
+
+/* ---- Character Dashboard ------------------------------------------ */
+
+.artwork-character-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--numeria-space-4);
+}
+
+.artwork-character-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-xl);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.artwork-character-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.artwork-character-card-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    var(--numeria-canon-blue-soft),
+    var(--numeria-discovery-purple-soft)
+  );
+  color: var(--numeria-canon-blue);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.artwork-character-card-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.artwork-character-card-header h3 {
+  margin: 0;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md, 1rem);
+}
+
+.artwork-character-card-header small {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.artwork-character-card-categories {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.artwork-character-category {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: 6px var(--numeria-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), background var(--numeria-transition-fast);
+}
+
+.artwork-character-category:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.artwork-character-category.complete {
+  background: var(--numeria-surface-selected);
+}
+
+.artwork-character-category-label {
+  flex: 1;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+  text-transform: capitalize;
+}
+
+.artwork-character-category-status {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.artwork-character-category.complete .artwork-character-category-status {
+  color: var(--numeria-canon-blue-dark);
+}
+
+/* ---- Workspace scope banner ---------------------------------------- */
+
+.artwork-workspace-scope-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-2) var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: var(--numeria-surface-selected);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-sm);
+}
+
+/* ---- Production Level-1 actions ------------------------------------ */
+
+.artwork-workspace-level1-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+/* ---- Creative History thumbnails ------------------------------------ */
+
+.artwork-studio-version-thumb {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--numeria-radius-sm);
+  background: var(--numeria-surface-soft);
+  overflow: hidden;
+}
+
+.artwork-studio-version-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 640px) {
+  .artwork-workspace-header-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .artwork-department-metrics {
+    gap: var(--numeria-space-3);
+  }
+}

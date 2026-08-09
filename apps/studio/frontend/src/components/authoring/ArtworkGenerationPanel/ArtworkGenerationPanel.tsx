@@ -92,6 +92,8 @@ function CanonRow({
   label,
   status,
   onOpenAppearanceBible,
+  onFix,
+  fixLabel,
 }: {
   label: string;
   status: ResolvedBibleStatus;
@@ -100,6 +102,13 @@ function CanonRow({
   //  row; every other row's `status.draft_id` is always absent so
   //  this branch never fires for them.
   onOpenAppearanceBible?: (draftId: string) => void;
+  //  v5.7.0 -- "Pixar Polish" (critique item 6, verbatim: "Never
+  //  tell me something is missing. Help me fix it."). Only ever
+  //  rendered for the fully-unresolved case below (no draft at all)
+  //  -- the draft-exists branch above already has its own dedicated
+  //  "Open Appearance Bible" action.
+  onFix?: () => void;
+  fixLabel?: string;
 }) {
   if (!status.resolved && status.draft_id) {
     return (
@@ -145,14 +154,19 @@ function CanonRow({
         }
         aria-hidden="true"
       >
-        {status.resolved ? "✓" : "–"}
+        {status.resolved ? "✓" : "⚠"}
       </span>
       <div className="artwork-generation-canon-text">
         <span className="artwork-generation-canon-label">{label}</span>
         <span className="artwork-generation-canon-value">
-          {status.resolved ? status.name : "Not authored yet"}
+          {status.resolved ? status.name : `${label} missing`}
         </span>
       </div>
+      {!status.resolved && onFix && (
+        <Button variant="ghost" onClick={onFix}>
+          {fixLabel ?? `Create ${label}`}
+        </Button>
+      )}
     </div>
   );
 }
@@ -1514,7 +1528,7 @@ export default function ArtworkGenerationPanel() {
 
       {/* -------------------------------------- Resolved Creative Brief */}
       <Card
-        title="Resolved Creative Brief"
+        title="Creative Brief"
         description={
           mode === "character"
             ? characterId
@@ -1562,12 +1576,47 @@ export default function ArtworkGenerationPanel() {
                     label="Appearance"
                     status={brief.appearance}
                     onOpenAppearanceBible={handleOpenAppearanceBible}
+                    onFix={() => {
+                      if (characterId) selectEntity(characterId);
+                      setActiveSection("character-appearance");
+                    }}
+                    fixLabel="Create Appearance"
                   />
-                  <CanonRow label="Style" status={brief.style} />
-                  <CanonRow label="Composition" status={brief.composition} />
-                  <CanonRow label="Reference Set" status={brief.reference_set} />
-                  <CanonRow label="Quality Profile" status={brief.quality_profile} />
-                  {scenePlanId && <CanonRow label="Scene" status={brief.scene_plan} />}
+                  <CanonRow
+                    label="Style"
+                    status={brief.style}
+                    onFix={() => setActiveSection("artwork-style")}
+                    fixLabel="Open Style Bible"
+                  />
+                  <CanonRow
+                    label="Composition"
+                    status={brief.composition}
+                    onFix={() => setActiveSection("composition-bible")}
+                    fixLabel="Open Composition Bible"
+                  />
+                  <CanonRow
+                    label="Reference Set"
+                    status={brief.reference_set}
+                    onFix={() => {
+                      if (characterId) selectEntity(characterId);
+                      setActiveSection("character-appearance");
+                    }}
+                    fixLabel="Open Reference Studio"
+                  />
+                  <CanonRow
+                    label="Quality Profile"
+                    status={brief.quality_profile}
+                    onFix={() => setActiveSection("quality-profile")}
+                    fixLabel="Open Quality Profile"
+                  />
+                  {scenePlanId && (
+                    <CanonRow
+                      label="Scene"
+                      status={brief.scene_plan}
+                      onFix={() => setActiveSection("scene-planning")}
+                      fixLabel="Open Scene Planning"
+                    />
+                  )}
                 </div>
               </>
             )}
