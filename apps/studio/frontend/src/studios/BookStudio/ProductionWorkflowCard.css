@@ -1,0 +1,88 @@
+/* v5.2.0 -- Production Workflow Card. Tokens only, mirrors
+   WhatsNextCard's surface treatment but as a stacked, per-row list
+   instead of one recommendation + a passive checklist. */
+
+.production-workflow {
+  display: grid;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4) var(--numeria-space-5);
+  border: 1px solid color-mix(in srgb, var(--numeria-dept-create) 45%, var(--numeria-border));
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    var(--numeria-surface) 60%,
+    var(--numeria-story-gold-soft) 140%
+  );
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.production-workflow-kicker {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.production-workflow-rows {
+  display: grid;
+  gap: var(--numeria-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.production-workflow-row {
+  display: grid;
+  gap: 4px;
+  padding-block: 2px;
+}
+
+.production-workflow-row-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.production-workflow-marker {
+  font-variant-numeric: tabular-nums;
+  color: var(--numeria-text-muted);
+}
+
+.production-workflow-row.done .production-workflow-marker {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.production-workflow-row.current .production-workflow-marker {
+  color: var(--numeria-dept-create, #7c5cff);
+  font-weight: 700;
+}
+
+.production-workflow-label {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.02rem;
+}
+
+.production-workflow-row.done .production-workflow-label {
+  color: var(--numeria-text-muted);
+}
+
+.production-workflow-row-body {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  padding-left: 24px;
+}
+
+.production-workflow-detail {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .production-workflow-row-body {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--numeria-space-2, 8px);
+  }
+}

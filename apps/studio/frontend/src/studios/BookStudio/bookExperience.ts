@@ -500,17 +500,65 @@ export function resolveMilestones(
     });
   }
 
+  // v5.2.0 -- "Production Workflow Card": renamed from "Published to
+  // Canon". That label read as if the finished book had gone live even
+  // at 0/7 illustrations -- it was only ever reporting the Book
+  // entity's own Canon-governance status (book.data.status === "CANON"),
+  // not a production release. "Publish Book" is reserved for the real
+  // release event: the v5.0.0 Release Ceremony's `release_book()`,
+  // surfaced by Production Studio's "Release" action. This milestone
+  // never claims that.
   const status =
     typeof book.data.status === "string"
       ? book.data.status.trim().toUpperCase()
       : "";
   milestones.push({
-    label: "Published to Canon",
+    label: "Saved to Canon",
     done: status === "CANON",
     detail: status === "CANON" ? "CANON" : status || "draft",
   });
 
   return milestones;
+}
+
+// ---------------------------------------------------------------
+// v5.2.0 -- "Production Workflow Card". Per-milestone next-chapter
+// resolution: the same "find the first chapter still missing X"
+// pattern `resolveNextStep()` already uses for its single ladder,
+// pulled out so each milestone row can carry its own independent
+// action instead of only the one highest-priority recommendation.
+// Every result is a real Scene the row's action targets, or null
+// when every chapter already has that milestone -- never guessed.
+// ---------------------------------------------------------------
+
+export function findNextUnwrittenChapter(
+  experience: BookExperience,
+): BookChapter | null {
+  return experience.chapters.find((c) => c.wordCount === 0) ?? null;
+}
+
+export function findNextUnillustratedChapter(
+  experience: BookExperience,
+): BookChapter | null {
+  return experience.chapters.find((c) => c.illustrationUrl === null) ?? null;
+}
+
+/** Same governed-field check `resolveMilestones()`'s "Learning model
+ * authored" row uses, exposed so the Production Workflow Card can
+ * name which chapter its "Complete Chapter N" action would target --
+ * even though that action has no real Studio destination yet (see
+ * `ProductionWorkflowCard.tsx`'s honest disabled-state handling). */
+export function findNextChapterMissingLearning(
+  experience: BookExperience,
+): BookChapter | null {
+  return (
+    experience.chapters.find((c) => {
+      const learning = c.scene.data.learning;
+      if (!learning || typeof learning !== "object") return true;
+      const focus = (learning as Record<string, unknown>).mathematical_focus;
+      return typeof focus !== "string" || focus.trim() === "";
+    }) ?? null
+  );
 }
 
 /** Where this book stands in the creative journey -- derived from

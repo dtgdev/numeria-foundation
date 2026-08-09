@@ -15,11 +15,12 @@ import {
   resolveBookExperience,
   resolveBookIntelligence,
   resolveJourneyStage,
+  findNextChapterMissingLearning,
   LAST_OPENED_BOOK_KEY,
 } from "./bookExperience";
-import { resolveBookWorkflow } from "../../workflow";
-import type { WorkflowRecommendation } from "../../workflow";
-import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
+import type { BookChapter } from "./bookExperience";
+import ProductionWorkflowCard from "./ProductionWorkflowCard";
+import IllustrationProductionScreen from "./IllustrationProductionScreen";
 import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
 import {
   resolveBookGeography,
@@ -55,7 +56,7 @@ function diagnosticTone(severity: string): BadgeTone {
  * see `bookExperience.ts` for the honest-data contract.
  */
 export default function BookStudio() {
-  const { scopedEntities: entities, selectEntity, setActiveSection } = useStudio();
+  const { scopedEntities: entities, selectEntity, setActiveSection, refreshStudio } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
 
@@ -88,6 +89,13 @@ export default function BookStudio() {
   const [compileResult, setCompileResult] =
     useState<BookCompileResult | null>(null);
   const [readingFrom, setReadingFrom] = useState<number | null>(null);
+  // v5.2.0 -- "Production Workflow Card": the chapter currently open
+  // in the in-Studio Illustration production screen, or null when
+  // it's closed. A real BookChapter, never just a number -- the
+  // screen needs the Scene's own summary/beat/sceneArtworkId, not a
+  // re-lookup.
+  const [illustratingChapter, setIllustratingChapter] =
+    useState<BookChapter | null>(null);
   const [showComposition, setShowComposition] = useState(false);
 
   const selectedBook =
@@ -98,15 +106,6 @@ export default function BookStudio() {
       selectedBook
         ? resolveBookExperience(selectedBook.entity, entities)
         : null,
-    [selectedBook, entities],
-  );
-
-  // v4.29.0 -- Book Studio now consumes the shared Workflow Engine.
-  // The ladder is the same v4.28.0 code (resolveNextStep, unchanged,
-  // now adapted by resolveBookWorkflow) -- behavior identical.
-  const recommendation = useMemo(
-    () =>
-      selectedBook ? resolveBookWorkflow(selectedBook.entity, entities) : null,
     [selectedBook, entities],
   );
 
@@ -125,32 +124,20 @@ export default function BookStudio() {
     [selectedBook, entities],
   );
 
-  // v4.28.0 -- one-click progression: every recommendation performs
-  // its own hand-off. "write" carries the book into Story Forge
-  // (selectEntity so the Stories surface resumes on it); "illustrate"
-  // reuses the v1.9.2 deep-link with the SceneArtwork preselected;
-  // "compile" runs the real compile; "read" opens the reader.
-  function handleNextStep(rec: WorkflowRecommendation) {
+  // v5.2.0 -- "Production Workflow Card": per-row actions. Each row
+  // targets a real chapter the row's own resolver found (see
+  // `bookExperience.ts`'s `findNextUnwrittenChapter`/
+  // `findNextUnillustratedChapter`) -- never the ladder's single
+  // highest-priority recommendation.
+  function handleWriteChapter(chapter: BookChapter) {
     if (!selectedBook) return;
-    if (rec.actionId === "book.write") {
-      // v4.38.0 -- "Contextual Writing Workflow": continuation
-      // begins with context. Hand the exact writing target to Story
-      // Forge; it opens the Chapter Writing Workspace directly --
-      // never Story Vision.
-      setPendingWrite(
-        selectedBook.id,
-        rec.deepLink?.entityId ?? null,
-      );
-      selectEntity(selectedBook.id);
-      setActiveSection("stories");
-    } else if (rec.actionId === "book.illustrate" && rec.deepLink?.entityId) {
-      selectEntity(rec.deepLink.entityId);
-      setActiveSection("artwork");
-    } else if (rec.actionId === "book.compile") {
-      void handleCompile();
-    } else if (rec.actionId === "book.read") {
-      setReadingFrom(1);
-    }
+    setPendingWrite(selectedBook.id, chapter.scene.id);
+    selectEntity(selectedBook.id);
+    setActiveSection("stories");
+  }
+
+  function handleIllustrateChapter(chapter: BookChapter) {
+    setIllustratingChapter(chapter);
   }
 
   const selectedPage: BookPageView | null =
@@ -443,18 +430,22 @@ export default function BookStudio() {
         </div>
       </section>
 
-      {/* ---- What's Next (v4.28.0 engine, v4.29.0 shared card) ---- */}
-      {recommendation && (
-        <WhatsNextCard
-          recommendation={recommendation}
-          onExecute={handleNextStep}
-          busyLabel={
-            recommendation.actionId === "book.compile" && compiling
-              ? "Compiling…"
-              : null
-          }
-        />
-      )}
+      {/* ---- Production Workflow Card (v5.2.0) ----
+          Replaces the v4.28.0/v4.29.0 single-recommendation
+          WhatsNextCard for Book Studio specifically: the readiness
+          checklist itself is now the production workflow, each
+          incomplete row carrying its own one-click action. Compile
+          still runs through the same handleCompile() the old
+          recommendation card used -- that action has no per-chapter
+          shape, so it stays reachable from the Production Center
+          section below rather than duplicated here. */}
+      <ProductionWorkflowCard
+        book={selectedBook.entity}
+        experience={experience}
+        learningAuthoredCount={intelligence?.learningAuthoredCount ?? 0}
+        onWriteChapter={handleWriteChapter}
+        onIllustrateChapter={handleIllustrateChapter}
+      />
 
       {/* ---- Story Journey ---- */}
       <Card
@@ -580,10 +571,7 @@ export default function BookStudio() {
                     {chapter.sceneArtworkId ? (
                       <Button
                         variant="ghost"
-                        onClick={() => {
-                          selectEntity(chapter.sceneArtworkId!);
-                          setActiveSection("artwork");
-                        }}
+                        onClick={() => setIllustratingChapter(chapter)}
                       >
                         {chapter.illustrationUrl
                           ? `View Illustration -- Chapter ${chapter.number}`
@@ -1039,6 +1027,46 @@ export default function BookStudio() {
           onClose={() => setReadingFrom(null)}
         />
       )}
+
+      {/* ---- Illustration production screen overlay (v5.2.0) ----
+          The "one simple production screen": Brief -> Generate/
+          Upload -> Draft -> Regenerate/Approve -> success, entirely
+          inside Book Studio. `nextChapter` is recomputed fresh every
+          render from the live `experience.chapters` (excluding the
+          chapter currently open by scene id, not by illustration
+          state) -- immune to the async refreshStudio() race between
+          approving a take and the entity list actually updating. */}
+      {illustratingChapter && (() => {
+        const nextChapter =
+          experience.chapters.find(
+            (c) =>
+              c.scene.id !== illustratingChapter.scene.id &&
+              c.illustrationUrl === null,
+          ) ?? null;
+        const learningTarget = nextChapter
+          ? null
+          : findNextChapterMissingLearning(experience);
+        return (
+          <IllustrationProductionScreen
+            bookTitle={selectedBook.title}
+            chapter={illustratingChapter}
+            chapterIntel={intelligence?.chapters.find(
+              (c) => c.sceneId === illustratingChapter.scene.id,
+            )}
+            nextChapter={nextChapter}
+            nextOverallSuggestion={
+              learningTarget
+                ? `🎓 Complete Learning for Chapter ${learningTarget.number}`
+                : null
+            }
+            onClose={() => setIllustratingChapter(null)}
+            onPublished={() => {
+              void refreshStudio(selectedBook.id);
+            }}
+            onContinueToChapter={(next) => setIllustratingChapter(next)}
+          />
+        );
+      })()}
     </div>
   );
 }

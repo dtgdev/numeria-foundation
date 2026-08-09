@@ -1,0 +1,137 @@
+/* v5.2.0 -- "one simple production screen" overlay. Mirrors
+   BookReader's full-screen overlay treatment (.book-reader) so the
+   two full-screen Book Studio experiences feel like one family. */
+
+.illustration-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--numeria-canvas, #faf7f1);
+}
+
+.illustration-screen-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-2) var(--numeria-space-4);
+  border-bottom: 1px solid rgba(28, 35, 51, 0.12);
+  background: rgba(250, 247, 241, 0.92);
+  backdrop-filter: blur(6px);
+}
+
+.illustration-screen-topbar-text {
+  display: grid;
+  gap: 1px;
+}
+
+.illustration-screen-topbar-text span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.illustration-screen-close {
+  padding: 6px 12px;
+  border: 1px solid rgba(28, 35, 51, 0.2);
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.illustration-screen-body {
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: var(--numeria-space-6, 40px) var(--numeria-space-4);
+}
+
+.illustration-brief,
+.illustration-draft,
+.illustration-success {
+  width: 100%;
+  max-width: 640px;
+  display: grid;
+  gap: var(--numeria-space-4);
+}
+
+.illustration-brief h2,
+.illustration-draft h2,
+.illustration-success h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  margin: 0;
+}
+
+.illustration-brief dl {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  row-gap: var(--numeria-space-3);
+  column-gap: var(--numeria-space-4);
+  margin: 0;
+  padding-block: var(--numeria-space-4);
+  border-top: 1px solid var(--numeria-border);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.illustration-brief dt {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.illustration-brief dd {
+  margin: 0;
+}
+
+.illustration-brief-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}
+
+.illustration-brief-or {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.illustration-upload-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 8px;
+  background: white;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.illustration-upload-label input {
+  display: none;
+}
+
+.illustration-draft img {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--numeria-border);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.illustration-draft-actions {
+  display: flex;
+  gap: var(--numeria-space-3);
+}
+
+.illustration-success {
+  text-align: center;
+  justify-items: center;
+}
+
+.illustration-success-next {
+  color: var(--numeria-text-subtle, #3f4759);
+}
