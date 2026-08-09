@@ -137,6 +137,31 @@
   line-height: 1.4;
 }
 
+/* v7.7.0 -- "Producer Truth Engine" confidence kicker. Only ever
+   rendered for the two real, deterministic ends (a detected
+   contradiction, or the fully-ready terminal state) -- never shown
+   for the ordinary in-progress case, so it stays a signal instead of
+   noise. */
+.producer-confidence {
+  display: inline-block;
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.producer-confidence-review {
+  color: var(--numeria-warning-text, #85550d);
+  background: var(--numeria-warning-bg, #fff8e9);
+}
+
+.producer-confidence-ok {
+  color: var(--numeria-success-text, #027a5c);
+  background: var(--numeria-success-bg, #e3f8ef);
+}
+
 .producer-next {
   margin: 0;
   font-size: 1rem;
@@ -260,27 +285,31 @@
   color: var(--numeria-text-subtle, #3f4759);
 }
 
-/* v7.6.0 -- "Continue Creating should evolve." Real per-department
-   progress (Writing/Illustrations/Voice/Animation), reusing the same
-   `resolveWorkflow().milestones` data the Producer card and Task
-   Workspace already read -- never a percentage, never a second,
-   disagreeing calculation. Not a dashboard: just enough for "you
-   instantly understand where the production is." */
-.front-door-continue-milestones {
-  list-style: none;
+/* v7.7.0 -- "Producer Truth Engine". Replaces v7.6.0's raw
+   milestone-list dump ("Story 0/6" next to "Illustrations 6/6") with
+   the Truth Engine's one reconciled human sentence -- "Not because we
+   want dashboards... Because you instantly understand where the
+   production is," without a side-by-side number pair that reads as a
+   contradiction to a first-time creator. */
+.front-door-continue-truth {
   margin: 2px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 2px;
   font-size: var(--numeria-font-size-xs, 0.75rem);
-}
-
-.front-door-milestone-done {
-  color: var(--numeria-success-text, #027a5c);
-}
-
-.front-door-milestone-pending {
   color: var(--numeria-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.front-door-continue-review-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--numeria-warning-text, #85550d);
+  background: var(--numeria-warning-bg, #fff8e9);
+  padding: 1px 6px;
+  border-radius: 999px;
 }
 
 .front-door-result-side {

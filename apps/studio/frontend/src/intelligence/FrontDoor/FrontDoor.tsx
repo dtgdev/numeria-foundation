@@ -13,6 +13,7 @@ import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudi
 import { parseIntent, resolveIntent } from "./intentResolver";
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
 import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
+import { resolveProductionTruth } from "../ProductionTruth";
 
 import { Button, EmptyState } from "../../components/ui";
 
@@ -94,6 +95,17 @@ export default function FrontDoor() {
     () => (topItem ? composeProducerCard(topItem, entities, userName) : null),
     [topItem, entities, userName],
   );
+  // v7.7.0 -- "Producer Truth Engine". The same `resolveWorkflow()`
+  // recommendation the Producer card and Continue Creating already
+  // read, reconciled into one human explanation instead of raw
+  // milestone numbers -- see productionTruth.ts's own module
+  // docstring for why this is a pure function over already-computed
+  // data, never a new Canon read.
+  const topTruth = useMemo(() => {
+    if (!topItem) return null;
+    const rec = resolveWorkflow(topItem.entity, entities);
+    return rec ? resolveProductionTruth(topItem.kind, rec) : null;
+  }, [topItem, entities]);
   // v7.6.0 -- unaddressed greeting for the empty ("everything caught
   // up") state -- same real time-of-day/name source, just no
   // recommendation to attach it to.
@@ -290,7 +302,15 @@ export default function FrontDoor() {
         {topItem && producerCard ? (
           <>
             <p className="producer-greeting">{producerCard.greeting}</p>
-            <p className="producer-headline">{producerCard.headline}</p>
+            {topTruth?.contradiction && (
+              <span className="producer-confidence producer-confidence-review">Needs review</span>
+            )}
+            {!topTruth?.contradiction && topItem.complete && (
+              <span className="producer-confidence producer-confidence-ok">Confirmed</span>
+            )}
+            <p className="producer-headline">
+              {topTruth?.contradiction ? topTruth.contradiction.message : producerCard.headline}
+            </p>
             <p className="producer-next">
               {producerCard.next} {producerCard.prompt}
             </p>
@@ -394,32 +414,28 @@ export default function FrontDoor() {
         ) : (
           <ul className="front-door-continue-list">
             {continueItems.map((item) => {
-              // v7.6.0 -- real per-item progress, reusing the same
-              // `resolveWorkflow()` milestones the Producer card and
-              // Task Workspace already read -- never a second,
-              // disagreeing calculation, never a percentage (real
-              // done/total counts only).
-              const milestones = resolveWorkflow(item.entity, entities)?.milestones ?? [];
+              // v7.7.0 -- "Producer Truth Engine". Raw milestone
+              // numbers ("Story 0/6" next to "Illustrations 6/6")
+              // read as a contradiction to a first-time creator even
+              // when every number is individually correct -- the
+              // Truth Engine reconciles them into one human sentence
+              // instead. Same `resolveWorkflow()` recommendation the
+              // Producer card reads -- never a second, disagreeing
+              // calculation.
+              const rec = resolveWorkflow(item.entity, entities);
+              const truth = rec ? resolveProductionTruth(item.kind, rec) : null;
               return (
                 <li key={`${item.kind}-${item.entity.id}`} className="front-door-continue-card">
                   <div className="front-door-continue-copy">
                     <span className="front-door-continue-title">{item.title}</span>
                     <span className="front-door-continue-next">Next: {item.stageLabel}</span>
-                    {milestones.length > 0 && (
-                      <ul className="front-door-continue-milestones">
-                        {milestones.map((m) => (
-                          <li
-                            key={m.label}
-                            className={
-                              m.done
-                                ? "front-door-milestone-done"
-                                : "front-door-milestone-pending"
-                            }
-                          >
-                            {m.label}: {m.detail}
-                          </li>
-                        ))}
-                      </ul>
+                    {truth && (
+                      <p className="front-door-continue-truth">
+                        {truth.stageSummary}
+                        {truth.contradiction && (
+                          <span className="front-door-continue-review-badge">Needs review</span>
+                        )}
+                      </p>
                     )}
                   </div>
                   <Button onClick={() => handleContinueItem(item)}>Continue</Button>
