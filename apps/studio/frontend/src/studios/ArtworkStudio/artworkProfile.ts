@@ -162,6 +162,228 @@ export function groupArtworkRecords(
   return groups.filter((group) => group.records.length > 0);
 }
 
+// -------------------------------------------------------- v5.6.0
+// "The Art Department". A real, data-derived production-lifecycle
+// ladder for each Artwork record -- Concept (no takes yet) ->
+// Generated (a take exists, unreviewed) -> Needs Revision (the
+// latest take was rejected) -> Published (an ArtworkTake with
+// `published: true` exists) -> Live (that published take is also
+// this Character's `portrait_slot`, so it's the image actually
+// displayed as their current portrait elsewhere in the product --
+// Character Studio's Hero Banner, the Library, etc). Every stage is
+// read directly off real `ArtworkTake` entities; nothing here is
+// estimated or fabricated.
+
+export type ArtworkStage =
+  | "missing"
+  | "generated"
+  | "needs-revision"
+  | "published"
+  | "live";
+
+export interface ArtworkStageInfo {
+  stage: ArtworkStage;
+  label: string;
+  icon: string;
+  detail: string;
+}
+
+interface TakeSummary {
+  id: string;
+  approvalStatus: string;
+  published: boolean;
+  hasQualityReview: boolean;
+}
+
+function resolveTakesFor(
+  artworkId: string,
+  entities: CanonEntity[],
+): TakeSummary[] {
+  return entities
+    .filter(
+      (entity) =>
+        entity.type === "ArtworkTake" &&
+        readPointerId(entity.data.artwork) === artworkId,
+    )
+    .map((entity) => {
+      const quality = entity.data.quality;
+      return {
+        id: entity.id,
+        approvalStatus: readText(entity, "approval_status") || "draft",
+        published: Boolean(entity.data.published),
+        hasQualityReview:
+          quality !== null &&
+          typeof quality === "object" &&
+          typeof (quality as Record<string, unknown>).status === "string",
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** The single deterministic stage a producer would point to if asked
+ * "what does this record need next" -- ties (e.g. multiple rejected
+ * takes) always resolve the same way because the take list is sorted
+ * by id first. */
+export function resolveArtworkStage(
+  record: ArtworkRecord,
+  entities: CanonEntity[],
+): ArtworkStageInfo {
+  const takes = resolveTakesFor(record.id, entities);
+
+  if (takes.length === 0) {
+    return {
+      stage: "missing",
+      label: "Missing",
+      icon: "○",
+      detail: "No take has been generated yet.",
+    };
+  }
+
+  const published = takes.find((take) => take.published);
+  if (published) {
+    if (record.portraitSlot) {
+      return {
+        stage: "live",
+        label: "Live",
+        icon: "🔵",
+        detail: "This is the Character's current live portrait.",
+      };
+    }
+    return {
+      stage: "published",
+      label: "Published",
+      icon: "🟢",
+      detail: "A published take exists in the Canon.",
+    };
+  }
+
+  const latest = takes[takes.length - 1];
+  if (latest.approvalStatus === "rejected") {
+    return {
+      stage: "needs-revision",
+      label: "Needs Revision",
+      icon: "🔴",
+      detail: "The latest take was rejected -- generate a new one.",
+    };
+  }
+
+  return {
+    stage: "generated",
+    label: "Generated",
+    icon: "🟡",
+    detail:
+      latest.approvalStatus === "approved"
+        ? "Approved and ready to publish."
+        : latest.hasQualityReview
+          ? "Reviewed -- awaiting approval."
+          : "Awaiting review.",
+  };
+}
+
+export interface ArtworkQueueItem {
+  record: ArtworkRecord;
+  stage: ArtworkStageInfo;
+  actionVerb: string;
+}
+
+/** v5.6.0 -- the Art Department's Production Queue: every Artwork
+ * record that still has real work ahead of it (Live and terminal
+ * Published records need no action and are left out), ordered
+ * Needs Revision -> Missing -> Generated, id ascending within each
+ * bucket for deterministic ordering. */
+export function resolveArtworkProductionQueue(
+  records: ArtworkRecord[],
+  entities: CanonEntity[],
+): ArtworkQueueItem[] {
+  const priority: Record<ArtworkStage, number> = {
+    "needs-revision": 0,
+    missing: 1,
+    generated: 2,
+    published: 3,
+    live: 4,
+  };
+
+  const items: ArtworkQueueItem[] = records.map((record) => {
+    const stage = resolveArtworkStage(record, entities);
+    const takes = resolveTakesFor(record.id, entities);
+    const latest = takes[takes.length - 1];
+
+    let actionVerb = "Generate";
+    if (stage.stage === "needs-revision") actionVerb = "Regenerate";
+    else if (stage.stage === "generated") {
+      actionVerb = latest?.approvalStatus === "approved" ? "Publish" : "Review";
+    }
+
+    return { record, stage, actionVerb };
+  });
+
+  return items
+    .filter((item) => item.stage.stage !== "live" && item.stage.stage !== "published")
+    .sort(
+      (a, b) =>
+        priority[a.stage.stage] - priority[b.stage.stage] ||
+        a.record.id.localeCompare(b.record.id),
+    );
+}
+
+/** v5.6.0 -- the take id the Preview column should actually render:
+ * a published take resolves through `mediaUrl("artwork", id)` (the
+ * backend's own precedence -- see `media_service._resolve_artwork`),
+ * but an unpublished take (Generated/Needs Revision stages) does
+ * NOT -- that endpoint only ever serves a published take or the
+ * legacy `image_path` fallback, so a freshly generated draft take
+ * has to be addressed directly via `mediaUrl("artwork-take", id)`
+ * instead. Returns null only for the true `missing` stage. */
+export function resolveArtworkPreviewSource(
+  record: ArtworkRecord,
+  entities: CanonEntity[],
+): { kind: "published" | "take"; id: string } | null {
+  const takes = resolveTakesFor(record.id, entities);
+  if (takes.length === 0) return null;
+
+  const published = takes.find((take) => take.published);
+  if (published) return { kind: "published", id: record.id };
+
+  const latest = takes[takes.length - 1];
+  return { kind: "take", id: latest.id };
+}
+
+export const ARTWORK_LADDER_STEPS = [
+  "Concept",
+  "Generated",
+  "Reviewed",
+  "Approved",
+  "Published",
+  "Live",
+] as const;
+
+/** v5.6.0 -- the 6-step visual ladder from the critique, mapped onto
+ * the same real take data `resolveArtworkStage()` reads (no new
+ * fields): Concept (no takes) -> Generated (a take exists) ->
+ * Reviewed (its quality evaluation has run) -> Approved
+ * (`approval_status: approved`) -> Published (a published take
+ * exists) -> Live (that published take is also the Character's
+ * `portrait_slot`). Returns the index of the furthest step reached
+ * -- a record can't skip a step backward once past it, since each
+ * later step's condition implies the earlier ones in practice (a
+ * published take was necessarily approved first). */
+export function resolveArtworkLadderStep(
+  record: ArtworkRecord,
+  entities: CanonEntity[],
+): number {
+  const takes = resolveTakesFor(record.id, entities);
+  if (takes.length === 0) return 0;
+
+  const latest = takes[takes.length - 1];
+  const published = takes.some((take) => take.published);
+
+  if (published && record.portraitSlot) return 5;
+  if (published) return 4;
+  if (latest.approvalStatus === "approved") return 3;
+  if (latest.hasQualityReview) return 2;
+  return 1;
+}
+
 export interface VersionChainEntry {
   record: ArtworkRecord;
   isCurrent: boolean;

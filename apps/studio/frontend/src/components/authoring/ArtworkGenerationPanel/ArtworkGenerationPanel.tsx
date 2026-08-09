@@ -51,6 +51,18 @@ import { useStudio } from "../../../hooks";
 
 import "./ArtworkGenerationPanel.css";
 
+/** v5.6.0 -- local pointer-id reader, mirroring the same tiny helper
+ * every other profile file in this codebase defines for itself
+ * rather than sharing (see `artworkProfile.ts`'s own `readPointerId`)
+ * -- reads a plain embedded `{ id: "..." }` pointer field. */
+function pointerId(value: unknown): string | null {
+  if (value && typeof value === "object") {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === "string" && id ? id : null;
+  }
+  return null;
+}
+
 function qualityTone(status: string | undefined): BadgeTone {
   if (status === "PASS") return "success";
   if (status === "WARNING") return "warning";
@@ -370,6 +382,31 @@ export default function ArtworkGenerationPanel() {
 
     setMode("scene");
     setSceneArtworkId(selectedEntity.id);
+    selectEntity(null);
+  }, [selectedId, selectedEntity, selectEntity]);
+
+  // v5.6.0 -- "The Art Department". The Artwork Workspace's queue
+  // column (ArtworkStudio.tsx) selects a plain `Artwork` record --
+  // not a `SceneArtwork` -- when a producer clicks a queue card, so
+  // this Studio's Production rail (this panel, embedded unchanged)
+  // opens already targeting that exact record instead of whatever
+  // Character/category happened to be selected before. Mirrors the
+  // SceneArtwork effect immediately above: keyed on `selectedId` so
+  // it fires once per click, clears the selection after consuming it
+  // so later manual Target changes are never fought over.
+  useEffect(() => {
+    if (!selectedId || !selectedEntity) return;
+    if (selectedEntity.type !== "Artwork") return;
+
+    const targetCharacterId = pointerId(selectedEntity.data.character);
+    const targetCategory =
+      typeof selectedEntity.data.category === "string" && selectedEntity.data.category
+        ? selectedEntity.data.category
+        : ARTWORK_CATEGORIES[0];
+
+    setMode("character");
+    if (targetCharacterId) setCharacterId(targetCharacterId);
+    setCategory(targetCategory);
     selectEntity(null);
   }, [selectedId, selectedEntity, selectEntity]);
 

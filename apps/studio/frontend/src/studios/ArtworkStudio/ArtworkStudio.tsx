@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Badge, Button, Card, Icon } from "../../components/ui";
 import type { BadgeTone } from "../../components/ui";
@@ -7,14 +7,20 @@ import { ArtworkAuthoringPanel } from "../../components/authoring/ArtworkAuthori
 import { ArtworkGenerationPanel } from "../../components/authoring/ArtworkGenerationPanel";
 
 import { useStudio } from "../../hooks";
-import { resolveArtworkStudioWorkflow } from "../../workflow";
-import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
+import { mediaUrl } from "../../api/media";
+import { uploadArtworkTake } from "../../api/artwork-authoring";
 
 import {
+  ARTWORK_LADDER_STEPS,
   buildVersionChain,
   groupArtworkRecords,
+  resolveArtworkLadderStep,
+  resolveArtworkPreviewSource,
+  resolveArtworkProductionQueue,
   resolveArtworkRecords,
+  resolveArtworkStage,
 } from "./artworkProfile";
+import type { ArtworkRecord } from "./artworkProfile";
 
 import "./ArtworkStudio.css";
 
@@ -22,121 +28,81 @@ function approvalTone(status: string): BadgeTone {
   return status === "approved" ? "success" : "warning";
 }
 
-type StudioMode = "generate" | "browse";
-
 /**
  * v0.54.0 -- "Artwork Studio". A Figma/Lightroom-style browser over
- * every Artwork record in the Canon: a category-grouped thumbnail
- * rail (Portrait, Turnaround, Expression, Pose, Palette, Costume,
- * Props) and a detail panel with preview, approval/portrait badges,
- * source prompt, generation metadata, and the version-history chain
- * walked through `supersedes`.
+ * every Artwork record in the Canon.
  *
- * v1.6.1 -- "Artwork Generation Experience". Before this release, the
- * only door into this Studio was the read-only gallery above -- a
- * producer with a fully-authored Character (Style, Appearance,
- * Composition, Reference Set, Quality Profile all resolved) still had
- * no visible way to actually generate a picture; that flow only
- * existed as a backend capability (`artwork_pipeline.generate_take()`)
- * and a manual authoring form under an opt-in "Author" toggle. This
- * mode toggle makes "Generate" the default surface -- Target ->
- * Resolved Canon -> Provider -> Generate -> Preview -> Approve ->
- * Publish, via `ArtworkGenerationPanel` -- while "Browse" preserves
- * the original gallery/version-history/manual-authoring experience
- * unchanged for inspecting or hand-editing existing records. Neither
- * mode depends on the other: Browse still works with zero Artwork
- * records ever generated, and Generate works identically whether or
- * not any records exist yet, which is why the old "no records" early
- * return has moved inside the Browse branch instead of gating the
- * whole Studio.
+ * v1.6.1 -- "Artwork Generation Experience". Introduced a Generate/
+ * Browse mode toggle so producers could actually run the generation
+ * pipeline, not just inspect existing records.
+ *
+ * v5.6.0 -- "The Art Department". The mode toggle is gone. A
+ * producer who opened this Studio used to land in either a
+ * generator that didn't know what was already made, or a gallery
+ * whose own detail view -- for a record it was *already showing* --
+ * said "No image generated yet... use the Generate tab above,"
+ * sending them away from the exact record they'd come to work on.
+ * That's a database-browser interaction model wearing a Studio's
+ * clothes.
+ *
+ * This release replaces both with one workspace, three columns:
+ * Artwork Queue (every record, grouped, each carrying a status icon
+ * that answers "what state is this in" without opening it) | Preview
+ * (the artwork itself, dominant, not a caption for its metadata) |
+ * Production (the same `ArtworkGenerationPanel` that has always done
+ * the real work of generating/approving/publishing, now anchored to
+ * whichever record is selected in the Queue via the cross-Studio
+ * `selectEntity` mechanism `ArtworkGenerationPanel` already consumes
+ * for Book Studio's Scene deep-links -- extended this release to
+ * also recognize a plain `Artwork` selection). A producer never
+ * changes tabs to go from "look at this" to "work on this."
+ *
+ * A real, data-derived Production Queue (`resolveArtworkProductionQueue`,
+ * `artworkProfile.ts`) replaces the old single-recommendation
+ * `WhatsNextCard` -- every record still needing work, not just the
+ * first one, ranked and labelled with a real next action.
  */
 export default function ArtworkStudio() {
-  const [mode, setMode] = useState<StudioMode>("generate");
-
-  return (
-    <div className="artwork-studio-page">
-      <div className="artwork-studio-mode-toggle" role="tablist" aria-label="Artwork Studio mode">
-        <Button
-          variant={mode === "generate" ? "primary" : "secondary"}
-          onClick={() => setMode("generate")}
-          aria-pressed={mode === "generate"}
-        >
-          Generate
-        </Button>
-        <Button
-          variant={mode === "browse" ? "primary" : "secondary"}
-          onClick={() => setMode("browse")}
-          aria-pressed={mode === "browse"}
-        >
-          Browse
-        </Button>
-      </div>
-
-      {mode === "generate" ? <ArtworkGenerationView /> : <ArtworkBrowseView />}
-    </div>
-  );
-}
-
-/**
- * v1.6.1 -- default view. A thin wrapper around `ArtworkGenerationPanel`
- * so the mode toggle above stays free of any gallery-specific state;
- * the panel is entirely self-contained (loads its own Characters/Scene
- * Plans/Creative Brief/providers).
- */
-function ArtworkGenerationView() {
-  // v1.11.0 -- "Scene Illustration Storytelling Pass". The header
-  // used to live here as static copy ("Generate Artwork / Pick a
-  // Character...") -- always wrong the moment Scene Illustration mode
-  // (v1.6.6) was active. `ArtworkGenerationPanel` now owns its own
-  // mode-aware header, since only it knows which of the two workflows
-  // is selected; this wrapper is back to being a thin shell.
-  return (
-    <div className="artwork-studio-generate">
-      <ArtworkGenerationPanel />
-    </div>
-  );
-}
-
-/**
- * v0.54.0's original gallery/detail experience, preserved as-is under
- * "Browse" -- unchanged except for moving here out of the top-level
- * component and its "no records" state now describing an empty
- * gallery rather than an empty Studio (Generate remains available
- * regardless).
- */
-function ArtworkBrowseView() {
-  // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
   const {
     scopedEntities: entities,
+    selectEntity,
+    setActiveSection,
     refreshStudio,
     refreshNeighbors,
-    setActiveSection,
   } = useStudio();
 
-  // v0.65.0 -- "Canon Authoring Studio". Off by default, same
-  // deliberate-opt-in reasoning `CharacterStudio.tsx`'s own "Author
-  // Voice" toggle uses -- this Studio's read-only gallery/detail view
-  // (v0.54.0) stays the default experience within Browse.
-  const [showAuthoring, setShowAuthoring] = useState(false);
+  const [showManualEdit, setShowManualEdit] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const records = useMemo(
-    () => resolveArtworkRecords(entities),
-    [entities],
-  );
-
-  const groups = useMemo(
-    () => groupArtworkRecords(records),
-    [records],
+  const records = useMemo(() => resolveArtworkRecords(entities), [entities]);
+  const groups = useMemo(() => groupArtworkRecords(records), [records]);
+  const queue = useMemo(
+    () => resolveArtworkProductionQueue(records, entities),
+    [records, entities],
   );
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const selected = useMemo(
-    () =>
-      records.find((record) => record.id === selectedId) ??
-      records[0] ??
-      null,
+    () => records.find((record) => record.id === selectedId) ?? records[0] ?? null,
     [records, selectedId],
+  );
+
+  const selectedStage = useMemo(
+    () => (selected ? resolveArtworkStage(selected, entities) : null),
+    [selected, entities],
+  );
+
+  const previewSource = useMemo(
+    () => (selected ? resolveArtworkPreviewSource(selected, entities) : null),
+    [selected, entities],
+  );
+
+  const ladderStep = useMemo(
+    () => (selected ? resolveArtworkLadderStep(selected, entities) : 0),
+    [selected, entities],
   );
 
   const versionChain = useMemo(
@@ -144,217 +110,323 @@ function ArtworkBrowseView() {
     [selected, records],
   );
 
+  function focusRecord(record: ArtworkRecord) {
+    setSelectedId(record.id);
+    setUploadError(null);
+    selectEntity(record.id);
+  }
+
+  function handleUploadClick() {
+    fileInputRef.current?.click();
+  }
+
+  async function handleFileSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !selected) return;
+
+    setUploadBusy(true);
+    setUploadError(null);
+
+    try {
+      await uploadArtworkTake(selected.id, file);
+      await refreshStudio();
+      if (selected.characterId) {
+        await refreshNeighbors(selected.characterId);
+      }
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      setUploadBusy(false);
+    }
+  }
+
   if (records.length === 0) {
     return (
-      <div className="artwork-studio">
+      <div className="artwork-workspace-page">
         <Card
-          title="Artwork Studio"
+          title="The Art Department"
           description="No Artwork records exist in the Canon yet."
         >
           <p>
             Artwork records are authored directly against the Canon
-            (`knowledge/artwork/`), or produced from the Generate tab
-            above -- once one exists, it appears here automatically.
+            (`knowledge/artwork/`) -- once one exists, it appears here
+            automatically and Production can generate its first take.
           </p>
         </Card>
       </div>
     );
   }
 
-  // v4.29.0 -- "Creative Workflow Engine": the art department's
-  // surface-scoped next step (focus the first Artwork record without
-  // a published take; Animation Studio once all are published).
-  const recommendation = resolveArtworkStudioWorkflow(entities);
-
   return (
-    <>
-      <WhatsNextCard
-        recommendation={recommendation}
-        onExecute={(rec) => {
-          if (rec.actionId === "artwork.publish" && rec.deepLink?.entityId) {
-            setSelectedId(rec.deepLink.entityId);
-          } else if (rec.deepLink) {
-            setActiveSection(rec.deepLink.section);
-          }
-        }}
-      />
+    <div className="artwork-workspace-page">
+      <header className="artwork-workspace-header">
+        <p className="artwork-studio-eyebrow">THE ART DEPARTMENT</p>
+        <h2>Artwork Workspace</h2>
+        <p>
+          {records.length} record{records.length === 1 ? "" : "s"} across the
+          Canon.
+        </p>
+      </header>
 
-    <div className="artwork-studio">
-      <aside className="artwork-studio-gallery">
-        <header className="artwork-studio-gallery-header">
-          <p className="artwork-studio-eyebrow">ARTWORK PIPELINE</p>
-          <h2>Artwork Studio</h2>
-          <p>
-            {records.length} record{records.length === 1 ? "" : "s"}{" "}
-            across the Canon.
-          </p>
-        </header>
-
-        {groups.map((group) => (
-          <section key={group.key} className="artwork-studio-group">
-            <h3>
-              {group.label}
-              <span>{group.records.length}</span>
-            </h3>
-
-            <div className="artwork-studio-thumb-grid">
-              {group.records.map((record) => (
-                <button
-                  key={`${group.key}-${record.id}`}
-                  type="button"
-                  className={[
-                    "artwork-studio-thumb",
-                    selected?.id === record.id ? "active" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  onClick={() => setSelectedId(record.id)}
-                >
-                  <span className="artwork-studio-thumb-preview">
-                    {record.imagePath ? (
-                      <img src={record.imagePath} alt={record.name} />
-                    ) : (
-                      <Icon name="artwork" size={20} />
-                    )}
+      {queue.length > 0 ? (
+        <section className="artwork-workspace-queue-card" aria-label="Production Queue">
+          <h3>Production Queue</h3>
+          <ol className="artwork-workspace-queue-list">
+            {queue.slice(0, 8).map((item, index) => (
+              <li key={item.record.id}>
+                <button type="button" onClick={() => focusRecord(item.record)}>
+                  <span className="artwork-workspace-queue-index">{index + 1}</span>
+                  <span className="artwork-workspace-queue-icon" aria-hidden="true">
+                    {item.stage.icon}
                   </span>
-
-                  <strong>{record.characterName}</strong>
-                  <small>{record.category}</small>
+                  <span className="artwork-workspace-queue-text">
+                    <strong>
+                      {item.actionVerb} {item.record.characterName} --{" "}
+                      {item.record.category}
+                    </strong>
+                    <small>
+                      {item.stage.label} · {item.record.name}
+                    </small>
+                  </span>
                 </button>
-              ))}
-            </div>
-          </section>
-        ))}
-      </aside>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : (
+        <section className="artwork-workspace-queue-card artwork-workspace-queue-complete">
+          <Icon name="check" size={20} />
+          <div>
+            <strong>Every Artwork record is Published or Live.</strong>
+            <p>
+              Nothing left in the queue -- head to Animation Studio to put
+              this artwork to work.
+            </p>
+          </div>
+          <Button variant="secondary" onClick={() => setActiveSection("animation")}>
+            Open Animation Studio
+          </Button>
+        </section>
+      )}
 
-      <main className="artwork-studio-detail">
-        {selected && (
-          <Card
-            title={selected.name}
-            description={`${selected.characterName} • ${selected.category}`}
-            action={
-              <div className="artwork-studio-detail-badges">
-                {selected.portraitSlot && (
-                  <Badge tone="brand">Portrait</Badge>
-                )}
-                <Badge tone={approvalTone(selected.approvalStatus)}>
-                  {selected.approvalStatus}
-                </Badge>
-                <Button
-                  variant="secondary"
-                  onClick={() => setShowAuthoring((value) => !value)}
-                >
-                  {showAuthoring ? "Hide Author" : "Author"}
-                </Button>
-              </div>
-            }
-          >
-            <div
-              key={selected.id}
-              className="artwork-studio-preview numeria-fade-in"
-            >
-              {selected.imagePath ? (
-                <img
-                  src={selected.imagePath}
-                  alt={selected.name}
-                  className="artwork-studio-preview-image"
-                />
-              ) : (
-                <div className="artwork-studio-preview-pending">
-                  <Icon name="artwork" size={28} />
-                  <p>No image generated yet</p>
-                  <small>
-                    Use the Generate tab above to produce one from this
-                    Character's governed Canon.
-                  </small>
-                </div>
-              )}
-            </div>
+      <div className="artwork-workspace-columns">
+        <aside className="artwork-workspace-queue-column">
+          <header className="artwork-studio-gallery-header">
+            <p className="artwork-studio-eyebrow">ARTWORK QUEUE</p>
+            <h2>Every Record</h2>
+          </header>
 
-            {selected.sourcePrompt && (
-              <div className="artwork-studio-field">
-                <h4>Source Prompt</h4>
-                <p>{selected.sourcePrompt}</p>
-              </div>
-            )}
+          {groups.map((group) => (
+            <section key={group.key} className="artwork-studio-group">
+              <h3>
+                {group.label}
+                <span>{group.records.length}</span>
+              </h3>
 
-            {Object.keys(selected.generationMetadata).length > 0 && (
-              <div className="artwork-studio-field">
-                <h4>Generation Metadata</h4>
-                <dl className="artwork-studio-metadata">
-                  {Object.entries(selected.generationMetadata).map(
-                    ([key, value]) => (
-                      <div key={key}>
-                        <dt>{key}</dt>
-                        <dd>{String(value)}</dd>
-                      </div>
-                    ),
-                  )}
-                </dl>
-              </div>
-            )}
-
-            {selected.notes && (
-              <div className="artwork-studio-field">
-                <h4>Notes</h4>
-                <p>{selected.notes}</p>
-              </div>
-            )}
-
-            <div className="artwork-studio-field">
-              <h4>Version History</h4>
-
-              {versionChain.length > 1 ? (
-                <ol className="artwork-studio-version-chain">
-                  {versionChain.map(({ record, isCurrent }) => (
-                    <li
-                      key={record.id}
-                      className={isCurrent ? "current" : ""}
-                    >
-                      <div>
-                        <strong>{record.name}</strong>
-                        <small>{record.id}</small>
-                      </div>
-
-                      <Badge tone={approvalTone(record.approvalStatus)}>
-                        {record.approvalStatus}
-                      </Badge>
-
-                      {isCurrent && (
-                        <span className="artwork-studio-version-current-tag">
-                          Viewing
+              <ul className="artwork-workspace-item-list">
+                {group.records.map((record) => {
+                  const stage = resolveArtworkStage(record, entities);
+                  return (
+                    <li key={`${group.key}-${record.id}`}>
+                      <button
+                        type="button"
+                        className={[
+                          "artwork-workspace-item",
+                          selected?.id === record.id ? "active" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        onClick={() => focusRecord(record)}
+                      >
+                        <span
+                          className="artwork-workspace-item-icon"
+                          aria-label={stage.label}
+                          title={stage.label}
+                        >
+                          {stage.icon}
                         </span>
-                      )}
+                        <span className="artwork-workspace-item-text">
+                          <strong>{record.characterName}</strong>
+                          <small>{record.category}</small>
+                        </span>
+                      </button>
                     </li>
-                  ))}
-                </ol>
-              ) : (
-                <p>
-                  No prior or superseding revisions -- this is the
-                  only version of this record in the Canon.
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </aside>
+
+        <main className="artwork-workspace-center">
+          {selected && (
+            <>
+              <div className="artwork-workspace-preview-frame">
+                {previewSource ? (
+                  <img
+                    key={`${previewSource.kind}-${previewSource.id}`}
+                    src={
+                      previewSource.kind === "published"
+                        ? mediaUrl("artwork", previewSource.id)
+                        : mediaUrl("artwork-take", previewSource.id)
+                    }
+                    alt={selected.name}
+                    className="artwork-workspace-preview-image"
+                  />
+                ) : (
+                  <div className="artwork-studio-preview-pending">
+                    <Icon name="artwork" size={28} />
+                    <p>No take generated yet</p>
+                    <small>
+                      Use Production, on the right, to generate the first
+                      take for this record.
+                    </small>
+                  </div>
+                )}
+              </div>
+
+              <div className="artwork-workspace-preview-meta">
+                <div>
+                  <h2>{selected.name}</h2>
+                  <p>
+                    {selected.characterName} · {selected.category}
+                  </p>
+                </div>
+                <div className="artwork-studio-detail-badges">
+                  {selected.portraitSlot && <Badge tone="brand">Portrait</Badge>}
+                  {selectedStage && (
+                    <Badge tone={approvalTone(selected.approvalStatus)}>
+                      {selectedStage.icon} {selectedStage.label}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <ol className="artwork-workspace-ladder">
+                {ARTWORK_LADDER_STEPS.map((step, index) => (
+                  <li
+                    key={step}
+                    className={
+                      index <= ladderStep
+                        ? "artwork-workspace-ladder-step reached"
+                        : "artwork-workspace-ladder-step"
+                    }
+                  >
+                    <span className="artwork-workspace-ladder-dot" />
+                    {step}
+                  </li>
+                ))}
+              </ol>
+
+              {selectedStage && (
+                <p className="artwork-workspace-stage-detail">
+                  {selectedStage.detail}
                 </p>
               )}
-            </div>
-          </Card>
-        )}
+            </>
+          )}
+        </main>
 
-        {selected && showAuthoring && (
-          <ArtworkAuthoringPanel
-            key={selected.id}
-            artworkId={selected.id}
-            characterId={selected.characterId}
-            onChanged={() => {
-              void refreshStudio();
+        <aside className="artwork-workspace-production-column">
+          {selected && (
+            <>
+              <Card
+                title="Production"
+                description="Generate, regenerate, upload, and publish -- anchored to the record selected on the left."
+                action={
+                  <div className="artwork-studio-detail-badges">
+                    <Button variant="secondary" onClick={handleUploadClick} disabled={uploadBusy}>
+                      {uploadBusy ? "Uploading..." : "Upload"}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setShowManualEdit((value) => !value)}
+                    >
+                      {showManualEdit ? "Hide Manual Edit" : "Manual Edit"}
+                    </Button>
+                  </div>
+                }
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="artwork-workspace-hidden-input"
+                  onChange={handleFileSelected}
+                />
+                {uploadError && (
+                  <p className="artwork-workspace-upload-error">{uploadError}</p>
+                )}
+              </Card>
 
-              if (selected.characterId) {
-                void refreshNeighbors(selected.characterId);
-              }
-            }}
-            onCreatedVersion={(newArtworkId) => setSelectedId(newArtworkId)}
-          />
-        )}
-      </main>
+              {selected.sourcePrompt && (
+                <div className="artwork-studio-field">
+                  <h4>Creative Direction</h4>
+                  <p>{selected.sourcePrompt}</p>
+                </div>
+              )}
+
+              {selected.notes && (
+                <div className="artwork-studio-field">
+                  <h4>Art Director Notes</h4>
+                  <p>{selected.notes}</p>
+                </div>
+              )}
+
+              <div className="artwork-studio-field">
+                <h4>Creative History</h4>
+
+                {versionChain.length > 1 ? (
+                  <ol className="artwork-studio-version-chain">
+                    {versionChain.map(({ record, isCurrent }) => (
+                      <li key={record.id} className={isCurrent ? "current" : ""}>
+                        <div>
+                          <strong>{record.name}</strong>
+                          <small>{record.id}</small>
+                        </div>
+
+                        <Badge tone={approvalTone(record.approvalStatus)}>
+                          {record.approvalStatus}
+                        </Badge>
+
+                        {isCurrent && (
+                          <span className="artwork-studio-version-current-tag">
+                            Viewing
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p>
+                    No prior or superseding revisions -- this is the only
+                    version of this record in the Canon.
+                  </p>
+                )}
+              </div>
+
+              <ArtworkGenerationPanel />
+
+              {showManualEdit && (
+                <ArtworkAuthoringPanel
+                  key={selected.id}
+                  artworkId={selected.id}
+                  characterId={selected.characterId}
+                  onChanged={() => {
+                    void refreshStudio();
+
+                    if (selected.characterId) {
+                      void refreshNeighbors(selected.characterId);
+                    }
+                  }}
+                  onCreatedVersion={(newArtworkId) => setSelectedId(newArtworkId)}
+                />
+              )}
+            </>
+          )}
+        </aside>
+      </div>
     </div>
-    </>
   );
 }
