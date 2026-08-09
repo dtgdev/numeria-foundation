@@ -56,6 +56,13 @@ export type ResolvedIntent =
   | { type: "CONTINUE"; targetName: string | null; raw: string }
   | { type: "ENTITY_LOOKUP"; targetName: string; raw: string }
   | { type: "PUBLISH_READINESS"; targetName: string | null; raw: string }
+  /** v7.11.0 -- "Intent-Based Navigation". A bare department/Studio
+   * name ("Artwork", "Animation Studio", "Hero Forge") is pure
+   * navigation -- no entity, no filter, no Producer conversation.
+   * `section` is always a real, already-registered `StudioSection`
+   * id (see `DEPARTMENT_ALIASES` below); this module never invents a
+   * destination that isn't in `StudioRegistry.ts`. */
+  | { type: "OPEN_DEPARTMENT"; section: StudioSection; raw: string }
   | { type: "UNRECOGNIZED"; raw: string };
 
 const FILTER_PHRASES: Array<[RegExp, keyof DiscoveryFilters]> = [
@@ -82,6 +89,64 @@ function detectDomain(input: string): DiscoveryDomain | null {
   if (/\bbooks?\b|\bstor(y|ies)\b|\bchapters?\b/.test(input)) return "BOOK";
   if (/\bcharacters?\b|\bheroes\b|\bhero\b/.test(input)) return "CHARACTER";
   return null;
+}
+
+/** v7.11.0 -- "Intent-Based Navigation". PRD's own worked examples:
+ * typing "Artwork", "Animation Studio", or "Hero Forge" alone should
+ * open that Studio directly -- "You never navigate Numeria. Numeria
+ * navigates you." Every value here is a real `StudioSection` id read
+ * straight off `StudioRegistry.ts` (never a fabricated route); every
+ * key is a proper-noun phrase for a *specific* Studio, matched only
+ * against the *entire* (trimmed, normalized) input -- never a
+ * substring -- so it can't misfire inside an unrelated sentence.
+ *
+ * Deliberately excluded, with reasons (see
+ * docs/architecture/INTENT_BASED_NAVIGATION.md's Declined section):
+ *   - Bare "characters"/"books"/"stories" -- these already have a
+ *     real, deliberately-designed conversational treatment
+ *     (v7.8.0 "Producer Conversation": aggregate counts + segment
+ *     chips, staying on the Front Door) that a prior release shipped
+ *     specifically *because* a flat database-style navigation answer
+ *     to those same bare words felt wrong to this product's own
+ *     Producer voice. This PRD's own Information Intent examples
+ *     ("Show unfinished books") independently agree these stay
+ *     conversational, not a hard navigation.
+ *   - "Voice" / "Voice Department" -- there is no dedicated Voice
+ *     Studio section in the real registry; voice authoring lives
+ *     inside Character Studio's own tabs. Mapping "Voice" to any
+ *     existing section would point the creator at the wrong
+ *     workspace; mapping it to a made-up one would violate this
+ *     module's own "never fabricate a target" rule. Declined this
+ *     release.
+ */
+const DEPARTMENT_ALIASES: Record<string, StudioSection> = {
+  "art department": "artwork",
+  "artwork": "artwork",
+  "artwork studio": "artwork",
+  "illustration department": "artwork",
+  "animation": "animation",
+  "animation studio": "animation",
+  "animation department": "animation",
+  "world forge": "world",
+  "canon studio": "canon",
+  "canon graph": "relationships",
+  "book studio": "books",
+  "hero forge": "characters",
+  "story forge": "stories",
+  "scene planning": "scene-planning",
+  "mission control": "dashboard",
+  "production center": "production-center",
+  "my drafts": "drafts",
+  "workspace": "workspace",
+  "explorer": "explorer",
+  "story reel": "reel",
+  "compiler": "build",
+  "diagnostics": "diagnostics",
+};
+
+function detectDepartment(input: string): StudioSection | null {
+  const normalized = input.replace(/\s+/g, " ").trim();
+  return DEPARTMENT_ALIASES[normalized] ?? null;
 }
 
 /** v7.8.0 -- "Producer Conversation". A bare domain query can also
@@ -167,6 +232,15 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     return { type: "BLOCKERS", raw };
   }
 
+  // v7.11.0 -- a bare department/Studio name, typed with no verb at
+  // all ("Artwork", "Hero Forge"), is checked early and against the
+  // *whole* input -- see `DEPARTMENT_ALIASES`'s own docstring for why
+  // this can't misfire against a filter/publish/continue phrase.
+  const bareDepartment = detectDepartment(input);
+  if (bareDepartment) {
+    return { type: "OPEN_DEPARTMENT", section: bareDepartment, raw };
+  }
+
   const publishTarget =
     extractQuotedOrTrailingName(input, /^can i publish (.+?)\??$/) ??
     extractQuotedOrTrailingName(input, /^is (.+?) ready to publish\??$/) ??
@@ -179,7 +253,14 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     /^(yesterday|today|where i (left off|stopped)|from where i (left off|stopped)|what i was doing)$/;
   const rawContinueTarget =
     extractQuotedOrTrailingName(input, /^continue (.+?)$/) ??
-    extractQuotedOrTrailingName(input, /^keep working on (.+?)$/);
+    extractQuotedOrTrailingName(input, /^keep working on (.+?)$/) ??
+    // v7.11.0 -- PRD's own Production Navigation examples ("Finish
+    // Vector", "Resume Detective Derivative") name the same real
+    // "continue this entity's next real step" action, just with a
+    // different verb -- reuses the exact same CONTINUE resolution,
+    // not a new intent type.
+    extractQuotedOrTrailingName(input, /^finish (.+?)$/) ??
+    extractQuotedOrTrailingName(input, /^resume (.+?)$/);
   // "Continue yesterday" / "Continue where I stopped" name no real
   // entity -- the same bare "Continue" the Producer's own top
   // recommendation already answers, not a lookup that should fail.
@@ -195,6 +276,16 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     extractQuotedOrTrailingName(input, /^show me (.+?)$/) ??
     extractQuotedOrTrailingName(input, /^find (.+?)$/) ??
     extractQuotedOrTrailingName(input, /^take me to (.+?)$/);
+  if (openTarget !== null) {
+    // v7.11.0 -- "Take me to Artwork" / "Open Animation Studio" name
+    // a department, not an entity -- checked before the ENTITY_LOOKUP
+    // fallback below so it doesn't get treated as a (failing) search
+    // for an entity literally named "Artwork".
+    const openDepartment = detectDepartment(openTarget);
+    if (openDepartment) {
+      return { type: "OPEN_DEPARTMENT", section: openDepartment, raw };
+    }
+  }
   if (openTarget !== null && detectDomain(openTarget) === null) {
     // "Show me all characters" has a domain word and belongs to the
     // LIST branch below, not a single-entity lookup -- only treat
@@ -226,7 +317,19 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     return { type: "LIST", domain: "CHARACTER", filters: implicitFilters, raw };
   }
 
-  return { type: "UNRECOGNIZED", raw };
+  // v7.11.0 -- "Intent-Based Navigation". The PRD's flagship case: a
+  // bare name with no verb at all ("Vector", "Detective Derivative")
+  // should open that entity directly, not require "open Vector"
+  // first. Reached only after every more specific pattern above has
+  // already failed to match (filters, WHAT_TO_WORK_ON, BLOCKERS,
+  // department, publish, continue, "open ..."/"show me ..." prefixes,
+  // domain-qualified LIST) -- so this can't shadow a real filter,
+  // navigation, or collection-browse phrase. `resolveIntent`'s
+  // ENTITY_LOOKUP case gives an honest "nothing named X was found"
+  // message for real gibberish, same as before -- this is strictly
+  // the "try searching for it" fallback the PRD asks for, never a
+  // fabricated match.
+  return { type: "ENTITY_LOOKUP", targetName: raw, raw };
 }
 
 export interface FrontDoorResultItem {
@@ -323,6 +426,36 @@ function findByName(entities: CanonEntity[], type: string, name: string): CanonE
 
 function findEntityByNameAnyType(entities: CanonEntity[], name: string): CanonEntity | null {
   return findByName(entities, "Character", name) ?? findByName(entities, "Book", name);
+}
+
+/** v7.11.0 -- "Intent-Based Navigation". Unlike `findEntityByNameAnyType`
+ * above (kept as-is for CONTINUE/PUBLISH_READINESS, which this release
+ * doesn't extend), this returns *every* real Character/Book match --
+ * the PRD's own "Multiple Matches" example ("Vector matches both a
+ * Character and a Book") needs the caller to see all of them, not
+ * silently the first.
+ *
+ * Exact-name matches win outright over partial ones: a real Character
+ * named exactly "Vector" is returned alone even though this Canon
+ * also has Book(s) titled "Vector: Finding the Way Home" (a substring
+ * match only) -- confirmed against real Canon data, not assumed. When
+ * no exact match exists, every partial match across both types comes
+ * back together -- a real ambiguity this Canon actually has ("Derivative"
+ * substring-matches both the Character "Detective Derivative" and the
+ * Book "The Adventures of Detective Derivative"), which the caller
+ * renders as a disambiguation prompt rather than guessing. */
+function findEntitiesByNameAnyType(entities: CanonEntity[], name: string): CanonEntity[] {
+  const query = name.trim().toLowerCase();
+  if (!query) return [];
+  const candidates = entities.filter((e) => e.type === "Character" || e.type === "Book");
+  const nameOf = (e: CanonEntity) =>
+    (e.type === "Book" && typeof e.data.title === "string" && e.data.title.trim()
+      ? e.data.title.trim()
+      : e.name
+    ).toLowerCase();
+  const exact = candidates.filter((e) => nameOf(e) === query);
+  if (exact.length > 0) return exact;
+  return candidates.filter((e) => nameOf(e).includes(query));
 }
 
 /** Publish readiness is a Production-level (Book-level) gate --
@@ -450,12 +583,23 @@ export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): 
     }
 
     case "ENTITY_LOOKUP": {
-      const entity = findEntityByNameAnyType(entities, intent.targetName);
-      if (!entity) {
+      // v7.11.0 -- may resolve to zero, one, or several real matches;
+      // see `findEntitiesByNameAnyType`'s own docstring for the
+      // exact-match-wins-outright rule that keeps a bare "Vector"
+      // resolving to just the Character despite the Book title
+      // collision, while still surfacing genuine ambiguity ("Derivative").
+      const matches = findEntitiesByNameAnyType(entities, intent.targetName);
+      if (matches.length === 0) {
         return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
       }
-      const item = entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities);
-      return { kind: "list", summary: `${entity.name} -- ${item.statusLabel}`, items: [item] };
+      const items = matches.map((entity) =>
+        entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities),
+      );
+      const summary =
+        items.length === 1
+          ? `${matches[0].name} -- ${items[0].statusLabel}`
+          : `I found ${items.length} matches for "${intent.targetName}".`;
+      return { kind: "list", summary, items };
     }
 
     case "PUBLISH_READINESS": {

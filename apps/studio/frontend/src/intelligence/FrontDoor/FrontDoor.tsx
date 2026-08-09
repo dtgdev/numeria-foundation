@@ -199,7 +199,51 @@ export default function FrontDoor() {
   const runIntent = useCallback(
     (text: string) => {
       const intent = parseIntent(text, lastIntent);
+
+      // v7.11.0 -- "Intent-Based Navigation". A department name is
+      // pure navigation -- no entity data, no Producer conversation,
+      // no Results section to render. Handled before `resolveIntent`
+      // even runs, and returns immediately.
+      if (intent.type === "OPEN_DEPARTMENT") {
+        navigate(`/${intent.section}`);
+        return;
+      }
+
       const resolved = resolveIntent(intent, entities);
+
+      // v7.11.0 -- the PRD's own Product Invariant: "You never
+      // navigate Numeria. Numeria navigates you." A name search or a
+      // Continue command that resolves to exactly one real entity
+      // opens that entity's Task Workspace directly -- the same real
+      // `goToTask` navigation Continue Creating/My Drafts already
+      // use, never a second, fabricated destination. Computed and
+      // navigated *before* `setResult`/`setLastIntent` so the Front
+      // Door's own state never flashes an intermediate "found a
+      // match" card the creator is immediately carried away from --
+      // "search should not end with an answer, it should end with
+      // the creator exactly where they need to be."
+      //
+      // Two or more matches (a real name collision -- see
+      // `intentResolver.ts`'s `findEntitiesByNameAnyType`) is left
+      // out of this check on purpose and falls through to the normal
+      // rendering below, which already reuses the existing
+      // disambiguation card for >1 items.
+      //
+      // PUBLISH_READINESS is deliberately NOT included here even
+      // when it resolves to one item: this release declines
+      // auto-navigating "Publish X" (see docs/architecture/
+      // INTENT_BASED_NAVIGATION.md's Declined section) because doing
+      // so would skip the real readiness-check enrichment call right
+      // below, unchanged since v7.3.0 -- that's a genuine answer this
+      // intent still owes the creator, not a workspace hop.
+      if (
+        (intent.type === "ENTITY_LOOKUP" || intent.type === "CONTINUE") &&
+        resolved.items.length === 1
+      ) {
+        goToTask(resolved.items[0].targetSection, resolved.items[0].targetEntityId);
+        return;
+      }
+
       setLastIntent(intent);
       setResult(resolved);
       setReadiness(null);
@@ -215,7 +259,7 @@ export default function FrontDoor() {
         }
       }
     },
-    [entities, lastIntent, productionByBookId],
+    [entities, lastIntent, productionByBookId, goToTask],
   );
 
   const handleSubmit = useCallback(() => {

@@ -316,5 +316,15 @@ export function composeProducerConversation(
     return entity ? composeSingleMatch(entity, result.items[0], entities, null) : null;
   }
 
+  // v7.11.0 -- "Intent-Based Navigation". A bare name that matched
+  // more than one real entity (a genuine Character/Book name
+  // collision -- see `intentResolver.ts`'s `findEntitiesByNameAnyType`)
+  // gets the PRD's own "one clarification step" treatment, reusing
+  // the exact same disambiguation card the v7.8.0 domain-qualified
+  // name search already renders -- not a second UI.
+  if (intent.type === "ENTITY_LOOKUP" && result.items.length > 1) {
+    return composeDisambiguation(result.items);
+  }
+
   return null;
 }
