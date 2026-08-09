@@ -26,7 +26,15 @@ import "./PublishedArtworkCard.css";
  * Deliberately dumb: it renders whatever `ArtworkDetail` it's given
  * and fires callbacks, exactly like `ContinueCard`/`DependencyPanel`
  * (v1.14.0) -- `ArtworkGenerationPanel.tsx` owns loading the artwork
- * and deciding what "View All Takes" and "Generate New Version" do. */
+ * and deciding what "View All Takes" and "Explore Another Version" do.
+ *
+ * v7.10.0 -- "The Art Department". Button label was "Generate New
+ * Version" -- product feedback's own words, "This wording still
+ * sounds technical." Renamed to "Explore Another Version" rather than
+ * `ArtworkGenerationPanel.tsx`'s own "Create Another Illustration":
+ * this card is shared across every artwork kind (Character Artwork,
+ * Turnaround, Scene Illustration, ...), so a generic "Version" avoids
+ * mislabeling a Character portrait as an "Illustration". */
 export interface PublishedArtworkCardProps {
   artwork: ArtworkDetail | null;
   targetName: string;
@@ -141,7 +149,7 @@ export default function PublishedArtworkCard({
           View All Takes ({takes.length})
         </Button>
         <Button variant="secondary" onClick={onGenerateNew} disabled={generating}>
-          {generating ? "Generating..." : "Generate New Version"}
+          {generating ? "Generating..." : "Explore Another Version"}
         </Button>
       </div>
 

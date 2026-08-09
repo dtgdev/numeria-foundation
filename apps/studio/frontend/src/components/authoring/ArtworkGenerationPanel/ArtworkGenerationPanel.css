@@ -685,32 +685,82 @@
   line-height: 1.5;
 }
 
-/* ------------------------------------- Production Pipeline (v1.11.0) */
+/* ---------------------------------------- Creative Journey (v7.10.0) */
+/* "The Art Department" -- was "Production Pipeline (v1.11.0)", a
+   wrapped pill list. Restyled into a connected horizontal stepper:
+   each stage is a dot on a line, done stages fill in and the
+   connecting line to their right fills too, matching the "more
+   cinematic" Creative Journey feedback. Same real per-stage `done`
+   boolean drives the fill -- no new state. */
 
-.artwork-generation-pipeline-list {
+.artwork-generation-journey-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0;
+  align-items: flex-start;
+  gap: 0;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
+  overflow-x: auto;
 }
 
-.artwork-generation-pipeline-stage {
+.artwork-generation-journey-stage {
+  position: relative;
+  display: flex;
+  flex: 1 0 0;
+  min-width: 84px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.artwork-generation-journey-stage::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--numeria-border, #d8dce3);
+  z-index: 0;
+}
+
+.artwork-generation-journey-stage:first-child::before {
+  content: none;
+}
+
+.artwork-generation-journey-stage.is-done::before {
+  background: var(--numeria-success, #2e8b57);
+}
+
+.artwork-generation-journey-dot {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--numeria-radius-pill, 999px);
-  border: 1px solid var(--numeria-border, #d8dce3);
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid var(--numeria-border, #d8dce3);
   background: var(--numeria-surface, #ffffff);
-  color: var(--numeria-text-muted, #6b7280);
-  font-size: 0.85rem;
+  color: var(--numeria-success, #2e8b57);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
-.artwork-generation-pipeline-stage.is-done {
+.artwork-generation-journey-stage.is-done .artwork-generation-journey-dot {
   border-color: var(--numeria-success, #2e8b57);
   background: var(--numeria-success-tint, #eafaf1);
+}
+
+.artwork-generation-journey-label {
+  font-size: 0.78rem;
+  color: var(--numeria-text-muted, #6b7280);
+  line-height: 1.3;
+}
+
+.artwork-generation-journey-stage.is-done .artwork-generation-journey-label {
   color: var(--numeria-success, #2e8b57);
   font-weight: 600;
 }

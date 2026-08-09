@@ -1406,7 +1406,7 @@ export default function ArtworkGenerationPanel() {
                     onClick={handleGenerate}
                     disabled={generating || readiness.overall === "block"}
                   >
-                    Generate New Version
+                    Create Another Illustration
                   </Button>
                 )}
               </div>
@@ -1467,21 +1467,30 @@ export default function ArtworkGenerationPanel() {
         </Card>
       )}
 
-      {/* ------------------------------------------ Production Pipeline */}
+      {/* ------------------------------------------ Creative Journey */}
+      {/* v7.10.0 -- "The Art Department". Renamed from "Production
+          Pipeline" and restyled from a wrapped pill list into a
+          connected horizontal stepper, per product feedback: "Creative
+          Journey / Idea / Sketch / Illustration / Review / Approved /
+          Published... more cinematic." Same 7 real stages, same real
+          `done` state from `scenePipeline` -- only presentation
+          changed. */}
       {mode === "scene" && scenePipeline.length > 0 && (
-        <Card title="Production Pipeline" className="artwork-generation-pipeline-card">
-          <ol className="artwork-generation-pipeline-list">
+        <Card title="Creative Journey" className="artwork-generation-journey-card">
+          <ol className="artwork-generation-journey-list">
             {scenePipeline.map((stage) => (
               <li
                 key={stage.key}
                 className={
                   stage.done
-                    ? "artwork-generation-pipeline-stage is-done"
-                    : "artwork-generation-pipeline-stage"
+                    ? "artwork-generation-journey-stage is-done"
+                    : "artwork-generation-journey-stage"
                 }
               >
-                <span aria-hidden="true">{stage.done ? "\u2713" : "\u25CB"}</span>
-                {stage.label}
+                <span className="artwork-generation-journey-dot" aria-hidden="true">
+                  {stage.done ? "\u2713" : ""}
+                </span>
+                <span className="artwork-generation-journey-label">{stage.label}</span>
               </li>
             ))}
           </ol>
@@ -1788,12 +1797,12 @@ export default function ArtworkGenerationPanel() {
               distinction on top -- "Replace 'Generate Character
               Artwork.' The page should understand state": once this
               Target already has at least one take, the button reads
-              "Generate New Version" instead of implying nothing has
+              "Create Another Illustration" instead of implying nothing has
               been made yet. */}
           {generating
             ? "Generating..."
             : (artwork?.takes.length ?? 0) > 0
-              ? "Generate New Version"
+              ? "Create Another Illustration"
               : mode === "scene"
                 ? "Generate Scene Illustration"
                 : "Generate Character Artwork"}

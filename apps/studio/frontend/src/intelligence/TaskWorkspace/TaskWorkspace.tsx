@@ -111,7 +111,7 @@ export default function TaskWorkspace({ section }: TaskWorkspaceProps) {
           className="task-workspace-back-link"
           onClick={handleBackToProducer}
         >
-          &larr; Back to Producer
+          &larr; Return to Producer
         </button>
       </header>
 
@@ -173,7 +173,7 @@ export default function TaskWorkspace({ section }: TaskWorkspaceProps) {
 
       <footer className="task-workspace-nav">
         <Button variant="secondary" onClick={handleBackToProducer}>
-          Back to Producer
+          Return to Producer
         </Button>
         <button
           type="button"

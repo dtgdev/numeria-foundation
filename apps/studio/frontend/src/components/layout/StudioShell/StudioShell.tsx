@@ -36,7 +36,12 @@ const SHELL_HEADING_OVERRIDES: Partial<Record<StudioSection, string>> = {
   world: "World Studio",
   characters: "Character Studio",
   relationships: "Relationship Studio",
-  artwork: "Artwork Studio",
+  // v7.10.0 -- "The Art Department". Kept as an explicit override
+  // (not just deleted to fall through to `getStudio("artwork").title`)
+  // so this file's own single-source-of-truth comment above stays
+  // accurate about *why* an override exists here -- this section's
+  // shell heading and its nav title are meant to read identically.
+  artwork: "Art Department",
   canon: "Canon Explorer",
   dashboard: "Universe Dashboard",
 };

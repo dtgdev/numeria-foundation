@@ -147,13 +147,18 @@ export function buildScenePipeline(params: {
     (currentArtwork!.approval_status === "approved" || currentArtwork!.published);
   const published = Boolean(currentArtwork?.published);
 
+  // v7.10.0 -- "The Art Department". Relabeled to cinematic language
+  // per product feedback ("Creative Journey: Idea -> Sketch ->
+  // Illustration -> Review -> Approved -> Published... more
+  // cinematic"). Same 7 real stages, same real `done` derivation --
+  // only the display label changed, never the underlying signal.
   return [
-    { key: "planned", label: "Scene Planned", done: scenePlanned },
-    { key: "brief", label: "Creative Brief", done: briefResolved },
-    { key: "generate", label: "Generate", done: generated },
+    { key: "planned", label: "Idea", done: scenePlanned },
+    { key: "brief", label: "Creative Direction", done: briefResolved },
+    { key: "generate", label: "Illustration", done: generated },
     { key: "review", label: "Review", done: reviewed },
-    { key: "approve", label: "Approve", done: approved },
-    { key: "publish", label: "Publish", done: published },
-    { key: "book", label: "Book Updates Automatically", done: published && bookPlaced },
+    { key: "approve", label: "Approved", done: approved },
+    { key: "publish", label: "Published", done: published },
+    { key: "book", label: "Live in the Book", done: published && bookPlaced },
   ];
 }

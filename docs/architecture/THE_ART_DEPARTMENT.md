@@ -1,0 +1,45 @@
+# The Art Department (v7.10.0)
+
+## The feedback that drove this release
+
+After walking through eight pages of the app, the rating was strong (Visual Design 9.2/10, Workflow 8/10, Creative Feeling 7.5/10, Future Potential 10/10) but the core critique was structural, in the user's own words: "You're still designing an Artwork Studio instead of an Art Department. There is a huge difference." Current chrome -- "Artwork Studio / Queue / Generate / History / Provider / Ready / Generate New Version" -- "feels like software." The imagined redesign reads instead as "The Art Department / Today's Mission / Illustrate Chapter 4 / Producer ... / Art Director ... / Current Illustration / Generate New Illustration / Approve / Continue" -- "Now it feels like Disney."
+
+The user also named the larger idea this is a proof of concept for: "You don't have Character Studio / Book Studio / Animation Studio / Artwork Studio / Voice Studio. You have Numeria Studios. Inside Numeria Studios are departments." This release ships one department for real, rather than renaming everything at once.
+
+## What shipped
+
+- **Nav + page header rename.** `StudioRegistry.ts`'s `artwork` entry: `title` "Artwork Studio" -> "Art Department", `description` "The art department" -> "Where illustrations come to life" (the old description was now redundant with the new title). `StudioShell.tsx`'s `SHELL_HEADING_OVERRIDES.artwork` updated to match, so the page's main heading and the sidebar nav item read identically. Both changes are copy-only -- the routing `id` (`"artwork"`) is untouched everywhere.
+- **"Generate New Version" wording, fixed everywhere it appeared.** The user's own words: "This wording still sounds technical." Two real, independent locations:
+  - `ArtworkGenerationPanel.tsx`'s Generate CTA -- 3 literal occurrences (the button label, plus a code comment referencing it) -- became "Create Another Illustration", one of the user's own three suggested phrasings.
+  - `PublishedArtworkCard.tsx` -- the large hero-image card the user specifically praised on "Page 2/5" ("The artwork dominates the page... That single illustration fills almost the page. It feels amazing.") -- has its own, separate "Generate New Version" button, found during verification, not in the original grep sweep. Renamed to "Explore Another Version" rather than "Create Another Illustration": this card is shared by every artwork kind (Character Artwork, Turnaround, Scene Illustration, ...), and "Illustration" would mislabel a Character portrait.
+- **"Creative Journey" pipeline redesign.** `sceneStoryProfile.ts`'s `buildScenePipeline()` -- same 7 real stages, same real `done` booleans (`scenePlanned`, `briefResolved`, generated/reviewed/approved/published state, `bookPlaced`) -- relabeled to cinematic language: Scene Planned -> Idea, Creative Brief -> Creative Direction, Generate -> Illustration, Approve -> Approved, Publish -> Published, Book Updates Automatically -> Live in the Book. (Review stays Review.) `ArtworkGenerationPanel.tsx`'s `Card title="Production Pipeline"` renamed to `"Creative Journey"`, and its rendering changed from a wrapped pill list to a connected horizontal stepper -- each stage a dot on a line, done stages and their trailing connector fill in green -- matching the user's own mockup: "Creative Journey / ○ Idea / ○ Sketch / ○ Illustration / ○ Review / ○ Approved / ○ Published... More cinematic."
+- **"Return to Producer" wording.** `TaskWorkspace.tsx`'s existing "Back to Producer" control (the header link and the secondary button) -- the one the user explicitly praised: "I love this. Don't remove it. Eventually it should become '← Return to Producer' because that's where the relationship is." -- both occurrences updated to "Return to Producer". The underlying `handleBackToProducer` function and its `navigate("/")` behavior are untouched.
+
+## What was already true and needed no work
+
+`ArtworkStudio.tsx` already carries an eyebrow label reading "THE ART DEPARTMENT" above its "Artwork Workspace" heading, dating to the v5.6.0/v5.7.0 "Art Department redesign" releases. This release's nav/header rename makes the outer chrome (sidebar, page title) match language the page's own content already used -- not a new invention.
+
+## Declined / scoped out (with reasons)
+
+- **Renaming every other "Studio" to a "Department"** (Voice Studio -> Sound Department, Animation Studio -> Animation Department, Book Studio -> Story Department, and the rest of the ~15 `StudioRegistry` nav entries). The user's own proposed 6-department org chart (Story/Art/Sound/Animation/Publishing/Learning, under a single "Numeria Studios") doesn't map cleanly 1:1 onto the app's actual nav surface (Character Studio, Book Studio, Animation Studio, Artwork Studio, Artwork Style, Character Appearance, Composition, Quality, Hero Forge, Story Forge, Scene Planning, World Forge, Story Reel, Mission Control, My Drafts, Workspace, Explorer, Canon Studio, Canon Graph, Production Center, and more) -- a full rename would require resolving that mapping first, which is design work this release didn't do. Art Department ships as the flagship, concrete proof of the direction; the rest is a deliberate next step, not an oversight.
+- **A full "Numeria Studios" top-level information-architecture restructuring** (grouping every nav entry under department headers). Same reasoning -- the org chart needs to be designed against the real ~20-entry nav surface before it can be built, not assumed.
+- **Rebuilding every other production page (Book Studio, Animation Studio, ...) into the same "less UI, more art" cinematic minimal treatment.** The user's critique -- "boxy sections," "Software Sections," "no visible software, just the production" -- was specifically about the Artwork Generation Panel (their "Page 3"). Extending that same de-boxing/hero-first treatment to every other Studio is a much larger, page-by-page redesign effort this release doesn't attempt.
+- **Removing the functional `Card title="Generation Mode"` / `Card title="Target"` selectors.** These are real, necessary controls (Character Artwork vs. Scene Illustration mode; which Character/Scene/artwork-type to generate for) -- not decorative chrome. The critique's "no visible software" ideal has to coexist with the panel still needing to know what to generate; this release addresses the wording and the pipeline's visual weight, not removing functional controls that have no non-software equivalent.
+- **A CSS "de-boxing" pass across `ArtworkGenerationPanel.css`** (removing card borders/backgrounds generally, beyond the Creative Journey stepper). The Creative Journey section's own visual redesign (pills -> connected stepper) is the one concrete instance of "more cinematic" this release ships; a broader stylistic pass on every other card in the panel is deferred rather than attempted piecemeal.
+
+## Verification
+
+`npx tsc -b --force` in `apps/studio/frontend`: clean, no errors, run twice (once after the initial edit set, once after the additional `PublishedArtworkCard.tsx` fix found during verification). CSS brace balance on `ArtworkGenerationPanel.css`: 115 open / 115 close. className cross-reference: every `artwork-generation-journey-*` class referenced in the new `ArtworkGenerationPanel.tsx` JSX has a matching CSS rule. Repo-wide grep confirms zero remaining `"Generate New Version"` / `"Production Pipeline"` / `"Scene Planned"` / `"Book Updates Automatically"` literal strings outside of this file's own explanatory history comments.
+
+**Real-data trace.** `sceneStoryProfile.ts`'s `buildScenePipeline()` reads real Scene/ScenePlan/ArtworkTake/Book state (`scenePlanned`, `briefResolved`, generation/review/approval/publish status, `bookPlaced`) -- unchanged this release, only the 6 display `label` strings changed. `StudioShell.tsx`'s heading and `StudioRegistry.ts`'s nav title now both read "Art Department" for the `artwork` section -- confirmed by reading both files' final state directly.
+
+## Files changed
+
+- `apps/studio/frontend/src/app/StudioRegistry.ts` (artwork entry: title + description)
+- `apps/studio/frontend/src/components/layout/StudioShell/StudioShell.tsx` (SHELL_HEADING_OVERRIDES.artwork)
+- `apps/studio/frontend/src/intelligence/TaskWorkspace/TaskWorkspace.tsx` ("Back to Producer" -> "Return to Producer", both occurrences)
+- `apps/studio/frontend/src/components/authoring/ArtworkGenerationPanel/sceneStoryProfile.ts` (7 pipeline stage labels)
+- `apps/studio/frontend/src/components/authoring/ArtworkGenerationPanel/ArtworkGenerationPanel.tsx` ("Generate New Version" -> "Create Another Illustration" x3; Card title + JSX restructure for Creative Journey)
+- `apps/studio/frontend/src/components/authoring/ArtworkGenerationPanel/ArtworkGenerationPanel.css` (Creative Journey stepper styles, replacing the pill-list styles)
+- `apps/studio/frontend/src/components/artwork/PublishedArtworkCard.tsx` ("Generate New Version" -> "Explore Another Version")
+- `docs/architecture/THE_ART_DEPARTMENT.md` (new, this file)

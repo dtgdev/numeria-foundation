@@ -245,11 +245,22 @@ export const STUDIOS: StudioDefinition[] = [
     // v0.68.0 -- relabeled "Artwork" -> "Art" (creative-discipline
     // nav language pass). v0.98.1 -- reverted per product feedback
     // ("Everything else uses domain terminology. 'Art' feels
-    // informal.") -- back to "Artwork". `id` stays "artwork" -- a
-    // routing key used elsewhere unchanged either way.
-    title: "Artwork Studio",
+    // informal.") -- back to "Artwork". v7.10.0 -- "The Art
+    // Department". Renamed again, this time deliberately: product
+    // feedback's own words, "You don't have Character Studio / Book
+    // Studio / ... You have Numeria Studios. Inside Numeria Studios
+    // are departments." This is the flagship department -- proof of
+    // concept for that vision, not a repeat of the v0.68.0 "Art"
+    // flip (a bare discipline name the user called "informal"). "Art
+    // Department" reads as a place with a team, matching the
+    // production-company framing without dropping the earlier
+    // "Everything else uses domain terminology" lesson: the fuller
+    // "Art Department" avoids the bare-word informality that reason
+    // objected to. `id` stays "artwork" -- a routing key used
+    // elsewhere unchanged either way.
+    title: "Art Department",
     icon: "artwork",
-    description: "The art department",
+    description: "Where illustrations come to life",
     group: "produce",
   },
   {
