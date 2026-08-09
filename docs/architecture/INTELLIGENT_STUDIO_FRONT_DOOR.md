@@ -206,3 +206,153 @@ Book entities, 2 Production entities) rather than assumed:
 - `apps/studio/frontend/src/app/AppRouter.tsx` (edited — new
   `frontdoor` render branch)
 - `docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md` (new, this file)
+
+---
+
+## v7.4.0 -- "One Page. One Producer. One Next Step." (Producer Experience)
+
+### What this is
+
+v7.4.0's PRD asked for a specific redesign of the front door itself:
+exactly four sections (Intent Bar, one Producer Recommendation,
+Continue Creating, Results-after-asking), one recommendation at a
+time, plain human sentences instead of technical workflow vocabulary
+("Next we'll..." never "Stage: Resolver: Workflow:"), progress
+communicated as completed/remaining work rather than raw percentages,
+and technical detail hidden behind a single "Advanced" disclosure.
+The PRD's own test: "If a user's grandmother can sit down, type 'I
+want to publish Vector,' and reach publication without ever asking
+'Where do I go next?'"
+
+Research before writing anything: v7.3.0's `FrontDoor.tsx` had no
+Producer Recommendation section at all yet -- only the intent bar,
+Results, and a Continue Creating list that already showed a raw
+`{percent}% complete` figure per item. `producerVoice.ts` (v7.1.0)
+already established this app's real "one persona" architecture and a
+reusable `composeWelcomeBack()` for Characters, but it depends on
+`characterActivity.ts`'s real last-approved-take signal and the
+richer 11-step `characterProductionLadder.ts` (which itself needs
+readiness/artwork/story-appearance inputs this front door doesn't
+otherwise compute for every Character on every page load) -- too
+heavy to pull onto a page that renders on every visit. `resolveDraft
+Inventory()` (v4.30.0) was already the one deterministic "what's next,
+across every kind of work" signal every Studio agrees on, so it
+became this release's source for the Producer's single recommendation
+instead.
+
+### What shipped
+
+- **`producerNarration.ts`** (new) -- the front door's own natural-
+  language layer. `composeProducerCard(item, entities)` builds the
+  "Welcome back..." / "Next: ..." sentence pair, reusing
+  `composeWelcomeBack()` + `characterActivity.ts`'s real memory signal
+  for the one case where a real "yesterday" exists (a Character), and
+  falling back to an honest, memory-free continuity line for every
+  other kind (book, artwork, voice) -- never a fabricated "yesterday."
+  `composeResultsSummary(items, noun)` builds the "You have 6 books.
+  3 are finished. Next up: ..." line for Results, deterministically
+  from each item's own `complete` flag and title/`actionLabel` --
+  no percentage, no new classification resolver.
+- **`FrontDoor.tsx`** rewritten to the strict four-section layout:
+  - Section 2, Producer Recommendation: exactly one card, sourced from
+    `resolveDraftInventory()`'s top-priority unfinished item (or a
+    single calm "everything is caught up" line when there is none).
+    One Continue button. One "Advanced ▸" disclosure revealing the
+    real structural reason and, for a Book-backed item, the real
+    production percent (fetched lazily, only on first expand, from
+    the same `getProductionPlan()` endpoint v7.3.0 already used).
+  - Section 3, Continue Creating: each card now renders only a title,
+    one next-step line, and a Continue button -- the subtitle and the
+    `{percent}% complete` figure v7.3.0 rendered here are gone from
+    this view (the real numbers still exist; they're one click away
+    on the Producer card, never here).
+  - Section 4, Results: still only renders after a query. The
+    intentResolver's own summary is now replaced by
+    `composeResultsSummary()`'s natural sentence for `LIST` queries;
+    every other intent type's summary was already a plain sentence
+    and renders unchanged. Result item cards dropped their percent
+    display the same way Continue Creating did.
+- **Vocabulary pass**: fixed a literal "Which production?" string in
+  `intentResolver.ts` (now "Which one?"), softened "Checking real
+  production status..." to "Checking on that for you...", renamed the
+  footer's "Open Studio navigation" to "Browse all Studios". Swept
+  every rendered string in `FrontDoor.tsx`/`FrontDoor.css`/
+  `producerNarration.ts` against the PRD's own avoid-list (Production,
+  Resolver, Workflow, Dependency, Stage, Pipeline) -- the only
+  remaining matches are import paths, code comments, and one internal
+  `entity.type !== "Production"` type discriminator, never rendered
+  text.
+- **Visual pass**: wider intent bar, larger tagline ("What would you
+  like to create today?", the PRD's own phrasing), a single calm
+  Producer card as the clear focal point directly under the intent
+  bar, generous section spacing -- Google/TurboTax-quiet, one focal
+  point per screen.
+
+### Verified
+
+- `npx tsc -b --force`: clean, exit 0.
+- CSS brace balance (41 open / 41 close) and a className cross-
+  reference sweep between `FrontDoor.tsx` and `FrontDoor.css`
+  (the two apparent misses were a compound selector and an
+  intentionally unstyled semantic wrapper -- confirmed by direct
+  grep, not a real gap).
+- A direct grep sweep of every rendered string in `FrontDoor.tsx`,
+  `FrontDoor.css`, and `producerNarration.ts` against the PRD's own
+  avoid-list, confirmed clean (see Vocabulary pass, above).
+- Re-traced the "Publish Vector" flagship journey end to end against
+  real data: typing "Publish Vector" (no "Can I" prefix -- the PRD's
+  own literal phrasing) matches `PUBLISH_READINESS`'s
+  `/^publish (.+?)$/` pattern, resolves through the same Character ->
+  Book -> Production chain v7.3.0 fixed, and reaches a real "ready to
+  publish" / Publish button in the Results section -- unchanged by
+  this release's copy/layout changes, confirmed still intact.
+- Confirmed via code trace that the Producer Recommendation section
+  is always exactly one card (or one calm empty-state line): it is
+  never unmounted or duplicated when a query is answered, and Results
+  never renders a second Continue-style recommendation of its own.
+
+### Declined (and why)
+
+- **Fabricated time estimates** ("This should take about five
+  minutes.", the PRD's own worked example). No real data source for
+  task duration exists anywhere in this Canon or backend; inventing
+  one would violate this project's standing no-fabrication discipline.
+- **The rich 11-step ladder narrative for every recommendation kind.**
+  `characterProductionLadder.ts` (and its `composeMilestoneMoment()`
+  celebration banners) needs readiness/artwork/story-appearance inputs
+  this front door doesn't compute for every Character on every visit.
+  The Producer's front-door recommendation intentionally stays on the
+  lighter `resolveDraftInventory()` signal; the full ladder experience
+  remains one Continue-click away, inside Character Studio itself.
+- **A real status-category classifier for Results summaries.** The
+  PRD's own richer worked example buckets unfinished books into named
+  categories ("two ready for publication, one waiting for artwork").
+  This release's `composeResultsSummary()` instead names the single
+  next concrete item -- accurate and deterministic over data that
+  already exists, but not a full category breakdown, which would
+  require new classification logic across `bookExperience.ts`'s
+  internal stage taxonomy. Flagged as a future refinement.
+- **Backend `ReleaseGate.name` copy.** The gate names shown inside a
+  direct "Can I publish X?" answer come from the existing backend
+  release-readiness endpoint (pre-v7.4.0, outside this frontend-only
+  release's scope) and weren't renamed -- they're technical labels
+  shown only in direct response to an explicit, already-technical
+  question, not part of the Producer's own default-view sentences.
+- **Dashboard (`/dashboard`) and Production Center.** The PRD's
+  success criteria concern the home page specifically; those remain
+  valid, unmodified Studio-nav-reachable "advanced" surfaces, each
+  already satisfying "one recommendation per screen" as of v7.0.0.
+- **A literal Agent-reasoning / workflow-graph / providers / logs /
+  versions panel** behind "Advanced." The Producer card's Advanced
+  disclosure only ever reveals data this app already computed
+  honestly (the real reason string, the real production percent) --
+  never a fabricated diagnostics view.
+
+### Files changed (v7.4.0)
+
+- `apps/studio/frontend/src/intelligence/FrontDoor/producerNarration.ts` (new)
+- `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.tsx` (rewritten)
+- `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.css` (rewritten)
+- `apps/studio/frontend/src/intelligence/FrontDoor/intentResolver.ts`
+  (one-line copy fix -- "Which production?" -> "Which one?")
+- `docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md` (this section)

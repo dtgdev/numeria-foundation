@@ -388,7 +388,7 @@ export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): 
       // Production before rendering a Publish button -- this module
       // never claims something is publishable on its own.
       if (!intent.targetName) {
-        return { kind: "message", summary: "Which production? Try “Can I publish Vector?”", items: [] };
+        return { kind: "message", summary: "Which one? Try “Can I publish Vector?”", items: [] };
       }
       const matched = findEntityByNameAnyType(entities, intent.targetName);
       if (!matched) {

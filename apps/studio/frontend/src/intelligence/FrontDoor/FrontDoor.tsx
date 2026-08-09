@@ -12,33 +12,48 @@ import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudi
 
 import { parseIntent, resolveIntent } from "./intentResolver";
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
+import { composeProducerCard, composeResultsSummary } from "./producerNarration";
 
-import { Badge, Button, EmptyState } from "../../components/ui";
+import { Button, EmptyState } from "../../components/ui";
 
 import "./FrontDoor.css";
 
 /**
- * v7.3.0 -- "Intelligent Studio Front Door". The PRD's central ask,
- * scoped to what's real: one calm entry point with a single intent
- * box ("Ask Numeria anything...") and a small "Continue creating"
- * section, both answered from the same Canon graph and the same
- * deterministic resolvers (`src/workflow/`) every Studio already
- * reads from -- never a second, independent calculation.
+ * v7.3.0 -- "Intelligent Studio Front Door", redesigned v7.4.0 --
+ * "One Page. One Producer. One Next Step." The page is now exactly
+ * the four sections the PRD names and nothing else: the intent bar,
+ * one Producer recommendation, a simplified Continue Creating list,
+ * and Results that only appear after asking something. Both releases
+ * share the same discipline: every answer comes from the same Canon
+ * graph and the same deterministic resolvers (`src/workflow/`,
+ * `intentResolver.ts`) every Studio already reads from -- never a
+ * second, independent calculation, never a fabricated percentage or
+ * time estimate.
  *
- * What this release deliberately is NOT (see
- * docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md's Declined
- * section for the full reasoning): a chat app, a free-form
- * AI-understands-anything box, a replacement for Cosmos or the
- * existing Studio navigation, or a UI that exposes the Agent
- * Registry. The single input here resolves through
+ * v7.4.0's actual work is almost entirely about *saying it well*, not
+ * computing something new: `producerNarration.ts` turns the same
+ * `WorkInProgress`/`FrontDoorResultItem` data this page already had
+ * into the PRD's plain, human sentences ("Welcome back. Next: Create
+ * expressions.") instead of technical labels, and every raw
+ * percentage/readiness-gate/reason string that used to render inline
+ * now sits behind a single "Advanced" disclosure on the Producer
+ * card -- Progressive Disclosure, not deletion. See
+ * docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md's v7.4.0 section
+ * for the full list of what's deliberately NOT built this release
+ * (fabricated time estimates, a Character-only rich ladder narrative
+ * for every kind of recommendation, a real status-category
+ * classifier for Results summaries).
+ *
+ * What this release deliberately is NOT (unchanged from v7.3.0): a
+ * chat app, a free-form AI-understands-anything box, a replacement
+ * for Cosmos or the existing Studio navigation, or a UI that exposes
+ * the Agent Registry. The single input still resolves through
  * `intentResolver.ts` -- pattern matching over a bounded, enumerable
  * vocabulary, then real computation over already-loaded Canon data.
- * No network call happens just to understand what the creator typed.
  *
  * Mounted at `/` by `AppRouter.tsx` (see `app/router.ts`) --
  * `/universe` remains a first-class, undiminished path straight to
- * the Cosmos experience; nothing about Cosmos was removed or
- * replaced, only which URL is the default landing.
+ * the Cosmos experience.
  */
 export default function FrontDoor() {
   const { entities, loading, error, loadStudio, selectEntity, setActiveSection } = useStudio();
@@ -46,14 +61,32 @@ export default function FrontDoor() {
   const [input, setInput] = useState("");
   const [lastIntent, setLastIntent] = useState<ResolvedIntent | null>(null);
   const [result, setResult] = useState<FrontDoorResult | null>(null);
-  const [enrichment, setEnrichment] = useState<Map<string, ProductionPlan>>(new Map());
   const [readiness, setReadiness] = useState<{ item: FrontDoorResultItem; readiness: ReleaseReadiness } | null>(null);
   const [enrichmentBusy, setEnrichmentBusy] = useState(false);
+
+  // v7.4.0 -- "Progress Philosophy: do not show meaningless
+  // percentages." Real production percent/readiness are still fetched
+  // from the same canonical backend endpoints v7.3.0 established, but
+  // now only ever rendered inside a Progressive Disclosure toggle --
+  // never in the default Producer/Continue Creating/Results view.
+  const [producerAdvancedOpen, setProducerAdvancedOpen] = useState(false);
+  const [producerPlan, setProducerPlan] = useState<ProductionPlan | null>(null);
+  const [producerPlanLoading, setProducerPlanLoading] = useState(false);
 
   const inventory = useMemo(() => resolveDraftInventory(entities), [entities]);
   const continueItems = useMemo(
     () => inventory.filter((item) => !item.complete).slice(0, 4),
     [inventory],
+  );
+  // v7.4.0 -- "Only one recommendation exists." The single highest-
+  // priority unfinished item is the entire content of Section 2; it
+  // may also appear again inside Section 3's list (the PRD's own
+  // worked example does this too -- Detective Derivative is both the
+  // Producer's pick and a Continue Creating card), so no de-dup here.
+  const topItem: WorkInProgress | null = continueItems[0] ?? null;
+  const producerCard = useMemo(
+    () => (topItem ? composeProducerCard(topItem, entities) : null),
+    [topItem, entities],
   );
 
   const productionByBookId = useMemo(() => {
@@ -75,33 +108,6 @@ export default function FrontDoor() {
     [selectEntity, setActiveSection],
   );
 
-  const enrichBookPercent = useCallback(
-    async (items: FrontDoorResultItem[]) => {
-      const bookItems = items.filter((item) => productionByBookId.has(item.id));
-      if (bookItems.length === 0) return;
-      setEnrichmentBusy(true);
-      const next = new Map(enrichment);
-      await Promise.all(
-        bookItems.map(async (item) => {
-          const productionId = productionByBookId.get(item.id);
-          if (!productionId || next.has(productionId)) return;
-          try {
-            const plan = await getProductionPlan(productionId);
-            next.set(productionId, plan);
-          } catch {
-            // Honest silence -- if the real plan can't be fetched, the
-            // item keeps its Workflow Engine stage label instead of a
-            // fabricated percentage.
-          }
-        }),
-      );
-      setEnrichment(next);
-      setEnrichmentBusy(false);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [productionByBookId],
-  );
-
   const runIntent = useCallback(
     (text: string) => {
       const intent = parseIntent(text, lastIntent);
@@ -109,18 +115,19 @@ export default function FrontDoor() {
       setLastIntent(intent);
       setResult(resolved);
       setReadiness(null);
-      if (resolved.kind === "list") void enrichBookPercent(resolved.items);
       if (intent.type === "PUBLISH_READINESS" && resolved.items[0]) {
         const item = resolved.items[0];
         const productionId = productionByBookId.get(item.id);
         if (productionId) {
+          setEnrichmentBusy(true);
           void getReleaseReadiness(productionId)
             .then((r) => setReadiness({ item, readiness: r }))
-            .catch(() => setReadiness(null));
+            .catch(() => setReadiness(null))
+            .finally(() => setEnrichmentBusy(false));
         }
       }
     },
-    [entities, enrichBookPercent, lastIntent, productionByBookId],
+    [entities, lastIntent, productionByBookId],
   );
 
   const handleSubmit = useCallback(() => {
@@ -150,6 +157,20 @@ export default function FrontDoor() {
     [goTo],
   );
 
+  const toggleProducerAdvanced = useCallback(() => {
+    setProducerAdvancedOpen((open) => !open);
+    if (!producerAdvancedOpen && !producerPlan && topItem?.kind === "book") {
+      const productionId = productionByBookId.get(topItem.entity.id);
+      if (productionId) {
+        setProducerPlanLoading(true);
+        void getProductionPlan(productionId)
+          .then(setProducerPlan)
+          .catch(() => setProducerPlan(null))
+          .finally(() => setProducerPlanLoading(false));
+      }
+    }
+  }, [producerAdvancedOpen, producerPlan, topItem, productionByBookId]);
+
   if (loading) {
     return (
       <div className="front-door-state" role="status">
@@ -174,24 +195,38 @@ export default function FrontDoor() {
     );
   }
 
+  // v7.4.0 -- when the Producer's own recommendation names a query
+  // that produced a LIST result, replace the intentResolver's
+  // structural summary with the natural-language one; every other
+  // intent type's `result.summary` is already a plain sentence
+  // (`intentResolver.ts` was written that way from the start), so it
+  // renders unchanged.
+  const resultsSummary =
+    lastIntent?.type === "LIST" && result?.kind === "list"
+      ? composeResultsSummary(
+          result.items,
+          lastIntent.domain === "CHARACTER" ? "character" : "book",
+        ) ?? result.summary
+      : (result?.summary ?? "");
+
   return (
     <div className="front-door">
       <header className="front-door-header">
         <p className="front-door-mark">Numeria</p>
-        <p className="front-door-tagline">Tell Numeria what you want. Numeria figures out the rest.</p>
+        <p className="front-door-tagline">What would you like to create today?</p>
       </header>
 
       <div className="front-door-input-row">
         <input
           type="text"
           className="front-door-input"
-          placeholder="Ask Numeria anything..."
+          placeholder="Tell Numeria what you want..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSubmit();
           }}
-          aria-label="Ask Numeria anything"
+          aria-label="Tell Numeria what you want"
         />
         <Button onClick={handleSubmit}>Ask</Button>
       </div>
@@ -210,15 +245,60 @@ export default function FrontDoor() {
         ))}
       </div>
 
+      {/* Section 2 -- Producer Recommendation. Exactly one, always
+          present when there's real unfinished work; a single calm
+          "everything is ready" line when there isn't. Never a second
+          competing card. */}
+      <section className="producer-card" aria-label="Your Producer">
+        <span className="producer-kicker">Your Producer</span>
+        {topItem && producerCard ? (
+          <>
+            <p className="producer-headline">{producerCard.headline}</p>
+            {producerCard.next && <p className="producer-next">{producerCard.next}</p>}
+            <Button className="producer-continue" onClick={() => handleContinueItem(topItem)}>
+              Continue
+            </Button>
+            <button
+              type="button"
+              className="producer-advanced-toggle"
+              onClick={toggleProducerAdvanced}
+              aria-expanded={producerAdvancedOpen}
+            >
+              {producerAdvancedOpen ? "Hide advanced ▾" : "Advanced ▸"}
+            </button>
+            {producerAdvancedOpen && (
+              <div className="producer-advanced">
+                <p className="producer-advanced-why">{producerCard.why}</p>
+                {producerPlanLoading && <p className="producer-advanced-loading">Checking on that for you&hellip;</p>}
+                {producerPlan && (
+                  <p className="producer-advanced-detail">
+                    {producerPlan.completion_percent}% of the real production plan is complete.
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="producer-headline">
+            Everything is caught up. Ask Numeria to start something new.
+          </p>
+        )}
+      </section>
+
+      {/* Section 4 -- Results. Only appears after asking something;
+          the Producer's own voice narrates the answer above the
+          list, but this is commentary on the answer, not a second
+          competing recommendation -- there is no second Continue
+          button attached to it. */}
       {result && (
         <section className="front-door-results" aria-live="polite">
-          <p className="front-door-results-summary">{result.summary}</p>
-          {enrichmentBusy && <p className="front-door-enriching">Checking real production status&hellip;</p>}
+          <p className="front-door-results-summary">{resultsSummary}</p>
+          {enrichmentBusy && <p className="front-door-enriching">Checking on that for you&hellip;</p>}
           {readiness && (
             <div className="front-door-readiness">
               <p>
                 {readiness.readiness.ready
-                  ? `${readiness.item.title} is ready for publication. This will publish the current approved production.`
+                  ? `${readiness.item.title} is ready to publish.`
                   : `${readiness.item.title} isn't ready to publish yet.`}
               </p>
               <ul>
@@ -237,39 +317,30 @@ export default function FrontDoor() {
           )}
           {result.items.length > 0 && (
             <ul className="front-door-result-list">
-              {result.items.map((item) => {
-                const productionId = productionByBookId.get(item.id);
-                const plan = productionId ? enrichment.get(productionId) : undefined;
-                return (
-                  <li key={item.id} className="front-door-result-card">
-                    <div className="front-door-result-copy">
-                      <span className="front-door-result-title">{item.title}</span>
-                      <span className="front-door-result-subtitle">{item.subtitle}</span>
-                      <span className="front-door-result-status">
-                        <Badge tone={item.complete ? "success" : "brand"}>{item.statusLabel}</Badge>
-                        {plan && (
-                          <span className="front-door-result-percent">
-                            {plan.completion_percent}% complete
-                          </span>
-                        )}
-                      </span>
-                      <span className="front-door-result-detail">{item.detail}</span>
-                    </div>
-                    <div className="front-door-result-side">
-                      <Button onClick={() => handleResultAction(item)}>
-                        {item.complete ? "View" : item.actionLabel}
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
+              {result.items.map((item) => (
+                <li key={item.id} className="front-door-result-card">
+                  <div className="front-door-result-copy">
+                    <span className="front-door-result-title">{item.title}</span>
+                    <span className="front-door-result-detail">
+                      {item.complete ? "Finished" : item.actionLabel}
+                    </span>
+                  </div>
+                  <div className="front-door-result-side">
+                    <Button onClick={() => handleResultAction(item)}>
+                      {item.complete ? "View" : "Continue"}
+                    </Button>
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </section>
       )}
 
+      {/* Section 3 -- Continue Creating. Each card is only a title,
+          one next task, and a Continue button -- nothing else. */}
       <section className="front-door-continue">
-        <h2 className="front-door-section-heading">Continue creating</h2>
+        <h2 className="front-door-section-heading">Continue Creating</h2>
         {continueItems.length === 0 ? (
           <EmptyState
             icon="✨"
@@ -278,23 +349,15 @@ export default function FrontDoor() {
           />
         ) : (
           <ul className="front-door-continue-list">
-            {continueItems.map((item) => {
-              const productionId = productionByBookId.get(item.entity.id);
-              const plan = productionId ? enrichment.get(productionId) : undefined;
-              return (
-                <li key={`${item.kind}-${item.entity.id}`} className="front-door-continue-card">
-                  <div className="front-door-continue-copy">
-                    <span className="front-door-continue-title">{item.title}</span>
-                    <span className="front-door-continue-subtitle">{item.subtitle}</span>
-                    <span className="front-door-continue-next">
-                      Next: {item.stageLabel}
-                      {plan && ` (${plan.completion_percent}% complete)`}
-                    </span>
-                  </div>
-                  <Button onClick={() => handleContinueItem(item)}>Continue</Button>
-                </li>
-              );
-            })}
+            {continueItems.map((item) => (
+              <li key={`${item.kind}-${item.entity.id}`} className="front-door-continue-card">
+                <div className="front-door-continue-copy">
+                  <span className="front-door-continue-title">{item.title}</span>
+                  <span className="front-door-continue-next">Next: {item.stageLabel}</span>
+                </div>
+                <Button onClick={() => handleContinueItem(item)}>Continue</Button>
+              </li>
+            ))}
           </ul>
         )}
       </section>
@@ -304,7 +367,7 @@ export default function FrontDoor() {
           Explore the Cosmos
         </button>
         <button type="button" className="front-door-link" onClick={() => navigate("/studio")}>
-          Open Studio navigation
+          Browse all Studios
         </button>
       </footer>
     </div>

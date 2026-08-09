@@ -1,24 +1,26 @@
-/* v7.3.0 -- "Intelligent Studio Front Door". Deliberately quiet:
-   one column, generous whitespace, no dashboard-density metrics.
-   Tokens only, matching every other Studio surface. */
+/* v7.3.0 -- "Intelligent Studio Front Door", redesigned v7.4.0 --
+   "One Page. One Producer. One Next Step." Google/TurboTax-quiet:
+   one column, one focal point at a time, generous whitespace, no
+   dashboard-density metrics anywhere in the default view. Tokens
+   only, matching every other Studio surface. */
 
 .front-door {
-  max-width: 720px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: var(--numeria-space-6, 48px) var(--numeria-space-5, 24px) var(--numeria-space-6, 48px);
+  padding: var(--numeria-space-6, 56px) var(--numeria-space-5, 24px) var(--numeria-space-6, 56px);
   display: grid;
-  gap: var(--numeria-space-6, 40px);
+  gap: var(--numeria-space-6, 48px);
 }
 
 .front-door-header {
   text-align: center;
   display: grid;
-  gap: var(--numeria-space-2, 8px);
+  gap: var(--numeria-space-3, 12px);
 }
 
 .front-door-mark {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   color: var(--numeria-text-muted);
   margin: 0;
   letter-spacing: 0.02em;
@@ -26,8 +28,9 @@
 
 .front-door-tagline {
   margin: 0;
-  color: var(--numeria-text-subtle, #3f4759);
-  font-size: var(--numeria-font-size-sm, 0.95rem);
+  color: var(--numeria-text);
+  font-size: 1.1rem;
+  font-weight: 500;
 }
 
 .front-door-input-row {
@@ -37,11 +40,11 @@
 
 .front-door-input {
   flex: 1;
-  padding: 14px 18px;
-  border-radius: 14px;
+  padding: 16px 20px;
+  border-radius: 16px;
   border: 1px solid var(--numeria-border);
   background: var(--numeria-surface);
-  font-size: 1rem;
+  font-size: 1.05rem;
   color: var(--numeria-text);
 }
 
@@ -79,6 +82,79 @@
   letter-spacing: 0.14em;
   color: var(--numeria-text-muted);
   margin: 0 0 var(--numeria-space-3, 12px);
+}
+
+/* v7.4.0 -- "One Page. One Producer. One Next Step." Exactly one
+   recommendation card, always present, the clear focal point of the
+   page after the intent bar. No badges, no percent, no second
+   competing card -- the real percent/readiness numbers this app
+   already computes honestly still exist, but only inside "Advanced". */
+.producer-card {
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-5, 28px) var(--numeria-space-5, 28px);
+  border: 1px solid var(--numeria-border);
+  border-radius: 18px;
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+  text-align: center;
+}
+
+.producer-kicker {
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--numeria-text-muted);
+}
+
+.producer-headline {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 500;
+  color: var(--numeria-text);
+  line-height: 1.4;
+}
+
+.producer-next {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.producer-continue {
+  justify-self: center;
+  margin-top: var(--numeria-space-2, 8px);
+}
+
+.producer-advanced-toggle {
+  justify-self: center;
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  padding: 4px;
+}
+
+.producer-advanced-toggle:hover,
+.producer-advanced-toggle:focus-visible {
+  color: var(--numeria-canon-blue-dark);
+}
+
+.producer-advanced {
+  text-align: left;
+  border-top: 1px solid var(--numeria-border);
+  padding-top: var(--numeria-space-3, 12px);
+  display: grid;
+  gap: 4px;
+}
+
+.producer-advanced-why,
+.producer-advanced-detail,
+.producer-advanced-loading {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
 }
 
 .front-door-results {
@@ -154,24 +230,6 @@
   font-weight: 600;
   font-size: 1rem;
   color: var(--numeria-text);
-}
-
-.front-door-result-subtitle,
-.front-door-continue-subtitle {
-  font-size: var(--numeria-font-size-xs);
-  color: var(--numeria-text-muted);
-}
-
-.front-door-result-status {
-  display: flex;
-  align-items: center;
-  gap: var(--numeria-space-2, 8px);
-}
-
-.front-door-result-percent {
-  font-size: var(--numeria-font-size-xs);
-  color: var(--numeria-text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .front-door-result-detail,
