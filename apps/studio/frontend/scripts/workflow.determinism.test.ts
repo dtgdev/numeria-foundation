@@ -113,12 +113,32 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   check("book: written, slot unpublished -> book.illustrate", i.actionId === "book.illustrate", i.actionId);
   check("book: illustrate preselects the SceneArtwork", i.deepLink?.entityId === "NUM-SCNART-000901");
 
+  // v5.4.0 -- "Book Creation Flow": with story + art complete but no
+  // learning model authored yet, the ladder now recommends
+  // completing learning before read/compile ever become reachable.
   const r = resolveBookWorkflow(book, [book, writtenBoth, sceneWritten, sceneArt, sceneArtTake]);
-  check("book: all written, no pages -> book.read (complete)", r.actionId === "book.read" && r.complete === true, r.actionId);
+  check("book: written+illustrated, no learning -> book.learning", r.actionId === "book.learning", r.actionId);
 
+  const writtenBothLearned = entity("NUM-SCN-000901", "Scene", {
+    book: { id: "NUM-BOOK-000900" },
+    draft: "Now written.",
+    learning: { mathematical_focus: "Comparing rates of change." },
+  }, "The Empty Chapter");
+  const sceneWrittenLearned = entity("NUM-SCN-000902", "Scene", {
+    book: { id: "NUM-BOOK-000900" },
+    draft: "Words exist here.",
+    learning: { mathematical_focus: "Noticing a pattern." },
+  });
+  const p = resolveBookWorkflow(book, [book, writtenBothLearned, sceneWrittenLearned, sceneArt, sceneArtTake]);
+  check("book: story+art+learning all done -> book.publish (complete)", p.actionId === "book.publish" && p.complete === true, p.actionId);
+
+  // A book whose Scene entities no longer resolve to any chapter
+  // (e.g. a stale page_ids stub with no live chapters) still falls
+  // through to the old compile fallback -- real defensive behavior,
+  // not a case any live book actually reaches once it has chapters.
   const pagedBook = entity("NUM-BOOK-000900", "Book", { title: "Test Book", page_ids: ["NUM-PAGE-1"] });
-  const c = resolveBookWorkflow(pagedBook, [pagedBook, writtenBoth, sceneWritten, sceneArt, sceneArtTake]);
-  check("book: page-composed -> book.compile", c.actionId === "book.compile", c.actionId);
+  const c = resolveBookWorkflow(pagedBook, [pagedBook]);
+  check("book: page_ids with zero live chapters -> book.compile", c.actionId === "book.compile", c.actionId);
 
   const d1 = JSON.stringify(resolveBookWorkflow(book, [book, sceneUnwritten, sceneWritten]));
   const d2 = JSON.stringify(resolveBookWorkflow(book, [book, sceneUnwritten, sceneWritten]));
@@ -217,10 +237,15 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
       JSON.stringify(resolveDraftInventory(all)));
 
   // The gap that motivated this release: a fully published book must
-  // still be discoverable (complete=true), never hidden.
+  // still be discoverable (complete=true), never hidden. v5.4.0 --
+  // "complete" now means story+art+learning are all done (the ladder
+  // recommends Prepare to Publish), so this fixture needs a learning
+  // model too, or it would (correctly) resolve to book.learning
+  // instead.
   const doneScene = entity("NUM-SCN-000903", "Scene", {
     book: { id: "NUM-BOOK-000900" },
     draft: "Written.",
+    learning: { mathematical_focus: "Noticing a pattern." },
   });
   const inv2 = resolveDraftInventory([book, doneScene, bareHero]);
   check("inventory: complete book stays discoverable (complete=true)",

@@ -1,0 +1,164 @@
+/* v5.4.0 -- "Book Creation Flow" Learning Model authoring screen.
+   Mirrors IllustrationProductionScreen.css's overlay shape exactly so
+   the two production screens Book Studio opens feel like one family. */
+
+.learning-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--numeria-canvas, #faf7f1);
+}
+
+.learning-screen-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-2) var(--numeria-space-4);
+  border-bottom: 1px solid rgba(28, 35, 51, 0.12);
+  background: rgba(250, 247, 241, 0.92);
+  backdrop-filter: blur(6px);
+}
+
+.learning-screen-topbar-text {
+  display: grid;
+  gap: 1px;
+}
+
+.learning-screen-topbar-text span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.learning-screen-close {
+  padding: 6px 12px;
+  border: 1px solid rgba(28, 35, 51, 0.2);
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.learning-screen-body {
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: var(--numeria-space-6, 40px) var(--numeria-space-4);
+}
+
+.learning-form,
+.learning-success {
+  width: 100%;
+  max-width: 640px;
+  display: grid;
+  gap: var(--numeria-space-4);
+}
+
+.learning-form h2,
+.learning-success h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  margin: 0;
+}
+
+.learning-form-intro {
+  margin: 0;
+  color: var(--numeria-text-subtle, #3f4759);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.learning-field {
+  display: grid;
+  gap: 6px;
+}
+
+.learning-field span {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.learning-field input,
+.learning-field textarea {
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 8px;
+  background: white;
+  resize: vertical;
+}
+
+.learning-vocab {
+  display: grid;
+  gap: 8px;
+  padding-top: var(--numeria-space-2);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.learning-vocab-label {
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.learning-vocab-row {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.learning-vocab-row input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 8px;
+  background: white;
+}
+
+.learning-vocab-remove {
+  border: 1px solid var(--numeria-border);
+  border-radius: 8px;
+  background: white;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  color: var(--numeria-text-muted);
+}
+
+.learning-vocab-add {
+  justify-self: start;
+  border: 1px dashed var(--numeria-border);
+  border-radius: 8px;
+  background: transparent;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.learning-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.learning-success {
+  text-align: center;
+  justify-items: center;
+}
+
+.learning-success-next {
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+@media (max-width: 640px) {
+  .learning-vocab-row {
+    grid-template-columns: 1fr;
+  }
+}

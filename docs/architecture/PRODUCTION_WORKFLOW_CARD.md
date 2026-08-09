@@ -392,3 +392,203 @@ already-praised section, not a redesign of it.
   and `resolveNextStep()`'s field assumptions (`status`, chapter/scene
   relationships, `page_ids` presence) without any placeholder or
   fabricated fallback.
+
+
+# v5.4.0 -- "Book Creation Flow"
+
+## The critique this closes
+
+The user's own words, in praise of v5.3.0's honesty about what it
+declined to fake, then in specifying the next real gap: "Open Book ->
+Continue Creating -> do the next real piece of work -> return ->
+progress advances -> Continue Creating points to the next thing."
+Five concrete points followed. v5.3.0 shipped the interface for this
+loop (the Hero, the single Continue Creating button, the progress
+bars); v5.4.0 closes the workflow gaps underneath it that v5.3.0's own
+Declined section named:
+
+1. The Illustration workflow needed to hand off to a real production
+   screen with characters, canonical appearances, and a Generate /
+   Upload / Review / Publish sequence.
+2. Book Studio had no write capability for the Learning Model --
+   "the biggest functional hole in the resolver" (the user's words;
+   `ProductionWorkflowCard`'s Learning row had shipped as an honestly
+   disabled dead end since v5.2.0, explicitly declined for exactly
+   this reason).
+3. Returning to Book Studio after publishing artwork or completing
+   learning data needed to reflect the new state immediately.
+4. Each chapter needed one understandable production state instead of
+   requiring the creator to interpret Story/Artwork/Learning entities
+   separately.
+5. Once every chapter is ready, Continue Creating needed to become
+   "Prepare to Publish" and hand off into the real, governed Release
+   Ceremony -- never publish silently.
+
+## What shipped
+
+1. **Learning Model write endpoint** (backend, closes point 2). New
+   `GET`/`PUT /api/book-studio/scenes/{scene_id}/learning`, backed by
+   `book_studio_service.get_learning_block()` /
+   `update_learning_block()`. The write path is a direct
+   read-modify-write against the Scene's own `entity.yaml` --
+   `load_yaml_mapping()` -> mutate the `learning:` block -> `yaml.safe_dump()`
+   -> `graph_service.refresh()` -- the exact architectural template
+   `voice_authoring_service.update_voice_block()` already established
+   for small, self-contained governed blocks. The Pydantic schema
+   (`LearningBlock`: `mathematical_focus`, `learning_objective`,
+   `misconception`, `vocabulary: [{term, definition}]`) mirrors
+   `EducationalCompletenessValidator`'s actual checked fields exactly
+   -- it deliberately excludes the client-only `ChapterLearning`
+   fields (`discoveryMoment`/`keyTakeaway`/`realWorldConnection`)
+   nothing governs yet, so the write surface never promises more than
+   the validator can confirm.
+
+2. **`LearningAuthoringScreen`** (frontend, closes point 2). A new
+   full-screen production screen mirroring
+   `IllustrationProductionScreen`'s exact shape (topbar -> body ->
+   success, `nextChapter`/`nextOverallSuggestion` hand-off) for family
+   consistency between the two production screens Book Studio opens.
+   Plain form fields for Math Idea / Learning Goal / Common Mistake
+   plus a repeatable vocabulary-word list; Save is disabled until the
+   three required fields are non-empty, matching the validator's own
+   requirement. `ProductionWorkflowCard`'s Learning row, which had
+   carried an honest `disabledAction` explaining the missing surface
+   since v5.2.0, now carries a real `onEditLearning` action instead.
+
+3. **Return-to-Book continuity** (closes point 3). The Learning save
+   flow's `onSaved` calls `void refreshStudio(selectedBook.id)` --
+   the identical hand-off `IllustrationProductionScreen`'s
+   `onPublished` already used. Research this release confirmed
+   `refreshStudio()` itself (`await Promise.all([getSummary(),
+   getEntities()])` + `refreshNeighbors`) was already solid with no
+   staleness bug; the gap was only that the Learning flow had no save
+   action to wire it to. Both production screens' `nextChapter`
+   lookups are also computed fresh from the live `experience` on every
+   render (excluding the currently-open chapter by scene id, not by
+   completion state), so the async refresh race between saving and the
+   entity list updating can never point Continue back at a chapter
+   that was just finished.
+
+4. **`resolveChapterState()`** (closes point 4). A new pure function
+   in `bookExperience.ts` collapsing a chapter's Story/Artwork/Learning
+   entities into one of four states -- `story` (no prose yet), `art`
+   (has an Artwork slot but no published illustration -- a chapter
+   with no slot at all is never penalized, the same rule the Release
+   Ceremony's own Artwork gate uses), `learning` (no learning model
+   yet), or `ready`. Rendered as the lead badge on every Story Journey
+   chapter card (`CHAPTER_STATE_ICON`/`CHAPTER_STATE_LABEL`), so a
+   creator reads one word per chapter instead of interpreting three
+   separate progress signals.
+
+5. **The "publish" step** (closes point 5). `resolveNextStep()`'s
+   ladder is extended from `write -> illustrate -> compile -> read` to
+   `write -> illustrate -> learning -> publish -> compile -> read`: once
+   every chapter is written, illustrated (where an Artwork slot was
+   ever started), and has a learning model, the recommendation becomes
+   `kind: "publish"`, labelled "Prepare to Publish." Clicking Continue
+   Creating at that point finds this book's existing Production via
+   `resolveProductions()` (Production Studio's own helper) or creates
+   one via `createProduction()` (the identical call Production
+   Studio's own "New Production" control makes), then navigates there
+   with `selectEntity()`/`setActiveSection("production")`. No gate
+   logic is duplicated in Book Studio -- Production Studio's own
+   `get_release_readiness()` 4-gate check runs when the creator lands,
+   exactly as it always has. `resolveBookWorkflow()` (the Workflow
+   Engine adapter every other Studio's WhatsNextCard reads) was
+   updated in lockstep so its `book.learning`/`book.publish` action ids
+   deep-link into Book Studio (`section: "books"`) rather than falling
+   through to the old `book.read` default -- the same honesty rule
+   applied everywhere else in this codebase: a recommendation is never
+   allowed to silently mean something it doesn't.
+
+## Declined, with reasons
+
+- **Animation as a department in this flow.** The user's own scope
+  boundary: "Animation should remain outside this flow until the Book
+  actually has a trustworthy Book -> Reel/Animation relationship."
+  No such relationship exists yet (a Book has no governed pointer to
+  the Reel(s) built from it), so adding an Animation row or state
+  would either fabricate that relationship or silently ignore it.
+  Left alone, to become a fifth department once that link is real.
+- **Auto-navigating into the Release Ceremony's confirm screen.**
+  Continue Creating opens Production Studio with the Production
+  selected -- it does not click "Release" for the creator.
+  Publication stays a deliberate, reviewed action; automating it would
+  contradict the same "don't fake automation the backend can't
+  support" principle the user praised in v5.3.0.
+- **A richer vocabulary/definition editor (drag-reorder, duplicate
+  detection).** The validator only requires "at least one valid
+  entry"; a plain add/remove list satisfies that honestly without
+  inventing UI for constraints that don't exist yet.
+- **Extending `ChapterProductionState` past four states** (e.g. a
+  distinct "art-in-review" state for a draft-but-unpublished take).
+  The validator/resolver layer doesn't distinguish "no take yet" from
+  "take drafted but not published" for the *chapter's own* readiness
+  question the way `IllustrationProductionScreen` does internally --
+  collapsing both into `art` keeps this badge's claim exactly as
+  strong as what's actually governed.
+
+## Files changed
+
+- `apps/studio/backend/app/models/book_studio.py` -- `LearningVocabularyEntry`,
+  `LearningBlock`, `LearningBlockUpdate`.
+- `apps/studio/backend/app/services/book_studio_service.py` --
+  `BookStudioSceneNotFoundError`, `get_learning_block()`,
+  `update_learning_block()`.
+- `apps/studio/backend/app/routers/book_studio.py` -- `GET`/`PUT
+  /api/book-studio/scenes/{scene_id}/learning`.
+- `apps/studio/frontend/src/api/bookStudio.ts` -- `LearningBlock`/
+  `LearningVocabularyEntry` types, `getLearningBlock()`/
+  `updateLearningBlock()`.
+- `apps/studio/frontend/src/studios/BookStudio/LearningAuthoringScreen.tsx`
+  (new), `LearningAuthoringScreen.css` (new).
+- `apps/studio/frontend/src/studios/BookStudio/bookExperience.ts` --
+  `NextStepKind` extended with `"learning"`/`"publish"`,
+  `resolveNextStep()`'s ladder extended, new
+  `resolveChapterState()`/`ChapterProductionState`/
+  `CHAPTER_STATE_LABEL`/`CHAPTER_STATE_ICON`.
+- `apps/studio/frontend/src/studios/BookStudio/ProductionWorkflowCard.tsx`
+  -- Learning row gets a real `onEditLearning` action instead of a
+  disabled one.
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.tsx` --
+  `editingLearningChapter` state, `handleEditLearning()`,
+  `handleContinueCreating()` made async with `"learning"`/`"publish"`
+  branches, `LearningAuthoringScreen` overlay render, per-chapter state
+  badge on Story Journey cards.
+- `apps/studio/frontend/src/workflow/bookWorkflow.ts` --
+  `book.learning`/`book.publish` action ids with `books`-section deep
+  links, `complete: true` on `book.publish`.
+- `apps/studio/frontend/scripts/workflow.determinism.test.ts` -- updated
+  fixtures/assertions for the extended ladder (3 tests replaced/added:
+  the old "book.read (complete)"/"book.compile" assertions no longer
+  apply to a book with live chapters and no learning model; new
+  assertions cover `book.learning`, `book.publish` with
+  `complete: true`, and the now-defensive-only `book.compile` fallback
+  for a book with zero live chapters).
+
+## Verification performed
+
+- `npx tsc -b --force` across the frontend workspace: clean, zero
+  errors, twice (once after the backend+screen work, once after the
+  full `BookStudio.tsx`/`bookWorkflow.ts` wiring).
+- `python3 -c "import ast; ast.parse(...)"` clean for all three edited
+  backend files (`models/book_studio.py`,
+  `services/book_studio_service.py`, `routers/book_studio.py`); live
+  import-based execution was not possible in this environment (no
+  network access to install `pydantic`/`fastapi`), so this release
+  relies on `ast.parse` plus the frontend's `tsc` type-checking against
+  the API client's matching request/response shapes as its backend
+  verification, consistent with the rest of this session's pattern
+  when a dependency-free sandbox check isn't available.
+- `scripts/run-workflow-tests.sh`: all 64 workflow-engine determinism
+  assertions pass (61 pre-existing behaviors preserved or correctly
+  updated for the new ladder, 3 new assertions for
+  `book.learning`/`book.publish`/the compile fallback).
+- CSS brace balance (23/23) and full className cross-reference between
+  `LearningAuthoringScreen.tsx` and `LearningAuthoringScreen.css`: zero
+  misses.
+- Real-data check: confirmed `NUM-SCN-000020-the-boy-who-never-gets-lost`
+  (a real Vector chapter) already carries a governed `learning:` block
+  with `mathematical_focus`/`learning_objective`/`misconception`,
+  confirming the new read/write schema matches real Canon content
+  rather than an invented shape.

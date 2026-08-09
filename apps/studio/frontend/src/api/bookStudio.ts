@@ -67,3 +67,38 @@ export function compileBook(bookId: string): Promise<BookCompileResult> {
 export function bookArtifactUrl(bookId: string, artifactPath: string): string {
   return `${API_BASE_URL}/api/book-studio/books/${bookId}/artifacts/${artifactPath}`;
 }
+
+
+// ---------------------------------------------------- v5.4.0 -- Learning Model
+//
+// "Book Creation Flow": closes the editing gap `ProductionWorkflowCard`
+// has declined since v5.2.0. Same full-replace shape
+// `api/voice-authoring.ts`'s `getVoiceBlock`/`updateVoiceBlock`
+// established for a Character's `voice:` block, one level down for a
+// Scene's `learning:` block.
+
+export interface LearningVocabularyEntry {
+  term: string;
+  definition: string;
+}
+
+export interface LearningBlock {
+  mathematical_focus: string;
+  learning_objective: string;
+  misconception: string;
+  vocabulary: LearningVocabularyEntry[];
+}
+
+export function getLearningBlock(sceneId: string): Promise<LearningBlock> {
+  return request<LearningBlock>(`/api/book-studio/scenes/${sceneId}/learning`);
+}
+
+export function updateLearningBlock(
+  sceneId: string,
+  update: LearningBlock,
+): Promise<LearningBlock> {
+  return request<LearningBlock>(
+    `/api/book-studio/scenes/${sceneId}/learning`,
+    { method: "PUT", body: JSON.stringify(update) },
+  );
+}

@@ -40,6 +40,7 @@ interface ProductionWorkflowCardProps {
   learningAuthoredCount: number;
   onWriteChapter: (chapter: BookChapter) => void;
   onIllustrateChapter: (chapter: BookChapter) => void;
+  onEditLearning: (chapter: BookChapter) => void;
 }
 
 /** v5.2.0/v5.3.0 -- "Production Workflow Card". Book Studio's
@@ -79,6 +80,7 @@ export default function ProductionWorkflowCard({
   learningAuthoredCount,
   onWriteChapter,
   onIllustrateChapter,
+  onEditLearning,
 }: ProductionWorkflowCardProps) {
   const total = experience.chapters.length;
   if (total === 0) return null;
@@ -140,10 +142,11 @@ export default function ProductionWorkflowCard({
     rows.push(row);
   }
 
-  // -- Learning model authored. No Studio surface (and no backend
-  // endpoint) exists yet to edit a Scene's `learning` block -- see
-  // PRODUCTION_WORKFLOW_CARD.md's Declined section. Honest disabled
-  // state, not a fabricated destination.
+  // -- Learning model authored. v5.4.0 closes the write gap this row
+  // used to decline: `LearningAuthoringScreen` now exists, backed by
+  // a real `PUT /api/book-studio/scenes/{id}/learning` endpoint, so
+  // the row finally points somewhere real instead of an explained
+  // dead end.
   {
     const target = learningDone
       ? null
@@ -158,10 +161,7 @@ export default function ProductionWorkflowCard({
         total > 0 ? Math.round((learningAuthoredCount / total) * 100) : 0,
     };
     if (target) {
-      row.disabledAction = {
-        reason:
-          "No Learning Model editing surface exists yet in Numeria Studio -- this is real, planned future work, not a dead click hidden as a live one.",
-      };
+      row.action = { onClick: () => onEditLearning(target) };
     }
     rows.push(row);
   }

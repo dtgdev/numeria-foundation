@@ -43,6 +43,28 @@ export function resolveBookWorkflow(
       deepLink: { section: "artwork", entityId: step.sceneArtworkId },
     };
   }
+  // v5.4.0 -- "Book Creation Flow": "learning" and "publish" both
+  // resolve to real Book Studio surfaces (`LearningAuthoringScreen`,
+  // and the Continue Creating hand-off into Production Studio's
+  // Release Ceremony) that only exist inside Book Studio itself --
+  // this deep link lands the creator there with the book preselected,
+  // same as "write" does, rather than duplicating the async
+  // find-or-create-Production logic in this pure resolver.
+  if (step.kind === "learning") {
+    return {
+      ...base,
+      actionId: "book.learning",
+      deepLink: { section: "books", entityId: book.id },
+    };
+  }
+  if (step.kind === "publish") {
+    return {
+      ...base,
+      actionId: "book.publish",
+      deepLink: { section: "books", entityId: book.id },
+      complete: true,
+    };
+  }
   if (step.kind === "compile") {
     return { ...base, actionId: "book.compile" };
   }

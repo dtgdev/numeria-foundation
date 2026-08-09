@@ -22,6 +22,9 @@ can't produce on its own:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 from numeria_forge.books import BookCompositionError
 from numeria_forge.books import compile_book as _compile_book
@@ -32,7 +35,13 @@ from numeria_forge.books.manuscript import (
 from numeria_forge.knowledge import CanonicalKnowledgeModel
 
 from app.core import repository_root
-from app.models.book_studio import BookCompileDiagnostic, BookCompileResult
+from app.models.book_studio import (
+    BookCompileDiagnostic,
+    BookCompileResult,
+    LearningBlockUpdate,
+)
+from app.services import graph_service
+from app.services.creator_service import load_yaml_mapping
 
 #: Matches `numeria_forge.compiler.stages.compile_books.BOOKS_BUCKET`
 #: -- the real bucket name `CompileBooksStage` itself writes under
@@ -58,8 +67,60 @@ class BookStudioPathTraversalError(RuntimeError):
     this book's own `build/books/<book_id>/` directory."""
 
 
+class BookStudioSceneNotFoundError(LookupError):
+    """No Scene exists with the requested id -- raised by the
+    Learning Model read/write endpoints below."""
+
+
 def _build_directory() -> Path:
     return repository_root() / "build" / BOOKS_BUCKET
+
+
+def _dump_yaml(data: dict[str, Any]) -> str:
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=88)
+
+
+def _scene_entity_path(scene_id: str) -> Path:
+    entity = graph_service.get_entity(scene_id)
+
+    if entity is None or entity.type != "Scene":
+        raise BookStudioSceneNotFoundError(
+            f"No Scene found with id '{scene_id}'."
+        )
+
+    return repository_root() / entity.path
+
+
+# -------------------------------------------- Learning Model (v5.4.0)
+#
+# "Book Creation Flow": the Learning Model editing gap `ProductionWorkflowCard`
+# has declined since v5.2.0 ("No Learning Model editing surface exists
+# yet in Numeria Studio") closes here. Same shape as
+# `voice_authoring_service.update_voice_block()` -- a direct
+# read-modify-write against the Scene's own `entity.yaml`, not a new
+# governed-write module in numeria_forge, since a Scene's `learning:`
+# block is exactly as small and self-contained as a Character's
+# `voice:` block was. `graph_service.refresh()` after every write, so
+# `useStudio()` and every Studio surface built on it see the change
+# immediately -- the same convention every other Studio authoring
+# service already follows.
+
+
+def get_learning_block(scene_id: str) -> dict[str, Any]:
+    data = load_yaml_mapping(_scene_entity_path(scene_id))
+    block = data.get("learning")
+    return block if isinstance(block, dict) else {}
+
+
+def update_learning_block(
+    scene_id: str, update: LearningBlockUpdate
+) -> dict[str, Any]:
+    path = _scene_entity_path(scene_id)
+    data = load_yaml_mapping(path)
+    data["learning"] = update.model_dump()
+    path.write_text(_dump_yaml(data), encoding="utf-8")
+    graph_service.refresh()
+    return data["learning"]
 
 
 def compile_book(book_id: str) -> BookCompileResult:

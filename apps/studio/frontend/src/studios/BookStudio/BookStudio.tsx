@@ -18,11 +18,19 @@ import {
   resolveProductionStats,
   describeFinding,
   findNextChapterMissingLearning,
+  findNextUnwrittenChapter,
+  findNextUnillustratedChapter,
+  resolveChapterState,
+  CHAPTER_STATE_LABEL,
+  CHAPTER_STATE_ICON,
   LAST_OPENED_BOOK_KEY,
 } from "./bookExperience";
 import type { BookChapter } from "./bookExperience";
 import ProductionWorkflowCard from "./ProductionWorkflowCard";
 import IllustrationProductionScreen from "./IllustrationProductionScreen";
+import LearningAuthoringScreen from "./LearningAuthoringScreen";
+import { createProduction } from "../../api/productionStudio";
+import { resolveProductions } from "../ProductionStudio/productionProfile";
 import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
 import {
   resolveBookGeography,
@@ -98,6 +106,18 @@ export default function BookStudio() {
   // re-lookup.
   const [illustratingChapter, setIllustratingChapter] =
     useState<BookChapter | null>(null);
+  // v5.4.0 -- "Book Creation Flow": the chapter currently open in the
+  // Learning Model authoring screen, mirroring `illustratingChapter`
+  // exactly.
+  const [editingLearningChapter, setEditingLearningChapter] =
+    useState<BookChapter | null>(null);
+  // v5.4.0 -- true while Continue Creating is finding-or-creating the
+  // book's Production and handing off to Production Studio for the
+  // "publish" step. A real async operation (a Production entity may
+  // need to be created), so the button needs a busy state rather than
+  // pretending the hand-off is instant.
+  const [preparingPublish, setPreparingPublish] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [showComposition, setShowComposition] = useState(false);
 
   const selectedBook =
@@ -137,6 +157,10 @@ export default function BookStudio() {
     setIllustratingChapter(chapter);
   }
 
+  function handleEditLearning(chapter: BookChapter) {
+    setEditingLearningChapter(chapter);
+  }
+
   const selectedPage: BookPageView | null =
     selectedBook?.pages.find((page) => page.id === selectedPageId) ??
     selectedBook?.pages[0] ??
@@ -169,18 +193,24 @@ export default function BookStudio() {
     }
   }
 
-  // v5.3.0 -- "The Creative Producer": one deterministic "Continue
-  // Creating" button, reusing the exact `resolveNextStep()` ladder
-  // (write > illustrate > compile > read) that's existed since
-  // v4.28.0 but was orphaned when v5.2.0 replaced WhatsNextCard with
-  // the per-row ProductionWorkflowCard. It's real again here as the
-  // Hero's single smart action -- clicking it performs whichever real
-  // step the ladder finds next, through the exact same handlers the
-  // per-row buttons use. See PRODUCTION_WORKFLOW_CARD_v5_3.md's
-  // Declined section for why this stops at write/illustrate/compile/
-  // read rather than the full write->learning->cover->publish chain
-  // the request envisioned.
-  function handleContinueCreating() {
+  // v5.3.0/v5.4.0 -- "The Creative Producer" / "Book Creation Flow":
+  // one deterministic "Continue Creating" button, reusing the exact
+  // `resolveNextStep()` ladder (write > illustrate > learning >
+  // publish > compile > read). It's the Hero's single smart action --
+  // clicking it performs whichever real step the ladder finds next,
+  // through the exact same handlers the per-row buttons use.
+  //
+  // v5.4.0 adds the "learning" and "publish" branches: "learning"
+  // opens the same `LearningAuthoringScreen` the Production Workflow
+  // Card's row opens; "publish" is the real hand-off into the
+  // governed Release Ceremony (Production Studio's `release_book()`)
+  // -- this screen never publishes anything itself. It finds this
+  // book's existing Production if one exists (`resolveProductions()`)
+  // or creates one (`createProduction()`, the same call Production
+  // Studio's own "New Production" control makes), then navigates
+  // there. No gate logic is duplicated here -- Production Studio's
+  // own readiness check runs when the creator lands.
+  async function handleContinueCreating() {
     if (!selectedBook || !experience) return;
     const step = resolveNextStep(selectedBook.entity, experience);
     if (step.kind === "write") {
@@ -195,6 +225,34 @@ export default function BookStudio() {
         (c) => c.sceneArtworkId === step.sceneArtworkId,
       );
       if (chapter) handleIllustrateChapter(chapter);
+      return;
+    }
+    if (step.kind === "learning") {
+      const chapter = experience.chapters.find(
+        (c) => c.number === step.chapterNumber,
+      );
+      if (chapter) handleEditLearning(chapter);
+      return;
+    }
+    if (step.kind === "publish") {
+      setPublishError(null);
+      setPreparingPublish(true);
+      try {
+        const existing = resolveProductions(entities, selectedBook.id);
+        const productionId =
+          existing[0]?.id ??
+          (await createProduction(selectedBook.id)).id;
+        selectEntity(productionId);
+        setActiveSection("production");
+      } catch (error) {
+        setPublishError(
+          error instanceof Error
+            ? error.message
+            : "Could not open Production Studio.",
+        );
+      } finally {
+        setPreparingPublish(false);
+      }
       return;
     }
     if (step.kind === "compile") {
@@ -405,8 +463,12 @@ export default function BookStudio() {
               stay -- this doesn't remove manual control, it adds the
               one-click path on top of it. */}
           <div className="book-hero-continue">
-            <Button onClick={handleContinueCreating} title={nextStep.reason}>
-              🚀 Continue Creating
+            <Button
+              onClick={() => void handleContinueCreating()}
+              disabled={preparingPublish}
+              title={nextStep.reason}
+            >
+              {preparingPublish ? "Opening Production Studio…" : "🚀 Continue Creating"}
             </Button>
             <span className="book-hero-continue-reason">{nextStep.label}</span>
           </div>
@@ -494,7 +556,12 @@ export default function BookStudio() {
         learningAuthoredCount={intelligence?.learningAuthoredCount ?? 0}
         onWriteChapter={handleWriteChapter}
         onIllustrateChapter={handleIllustrateChapter}
+        onEditLearning={handleEditLearning}
       />
+
+      {publishError && (
+        <StatusMessage tone="danger">{publishError}</StatusMessage>
+      )}
 
       {/* ---- Production Center ---- */}
       <Card
@@ -819,6 +886,14 @@ export default function BookStudio() {
                   <div className="book-journey-head">
                     <h3>{chapter.title}</h3>
                     <div className="book-journey-chips">
+                      {(() => {
+                        const state = resolveChapterState(chapter);
+                        return (
+                          <Badge tone={state === "ready" ? "success" : "neutral"}>
+                            {CHAPTER_STATE_ICON[state]} {CHAPTER_STATE_LABEL[state]}
+                          </Badge>
+                        );
+                      })()}
                       {chapter.narrativeBeat && (
                         <Badge tone="learning">{chapter.narrativeBeat}</Badge>
                       )}
@@ -1141,6 +1216,61 @@ export default function BookStudio() {
               void refreshStudio(selectedBook.id);
             }}
             onContinueToChapter={(next) => setIllustratingChapter(next)}
+          />
+        );
+      })()}
+
+      {/* ---- Learning Model authoring screen overlay (v5.4.0) ----
+          "Book Creation Flow": closes the write gap the Production
+          Workflow Card's Learning row used to decline. Mirrors the
+          Illustration screen's own hand-off contract exactly --
+          `nextChapter` is recomputed fresh from live `experience`
+          data (excluding the chapter currently open by scene id), and
+          `onSaved` refreshes the shared entity list through the same
+          `refreshStudio()` call the Illustration screen's
+          `onPublished` uses, so returning to Book Studio reflects the
+          new state immediately (PRD point 3, Return-to-Book
+          continuity). When no other chapter is missing a learning
+          model, the hand-off looks ahead to whatever department is
+          still incomplete (write -> illustrate -> Prepare to
+          Publish) using the same resolvers the ladder itself uses --
+          never a made-up suggestion. */}
+      {editingLearningChapter && (() => {
+        const nextChapter =
+          experience.chapters.find(
+            (c) => {
+              if (c.scene.id === editingLearningChapter.scene.id) return false;
+              const learning = c.scene.data.learning;
+              const focus =
+                learning && typeof learning === "object"
+                  ? (learning as Record<string, unknown>).mathematical_focus
+                  : undefined;
+              return typeof focus !== "string" || focus.trim() === "";
+            },
+          ) ?? null;
+        let nextOverallSuggestion: string | null = null;
+        if (!nextChapter) {
+          const unwritten = findNextUnwrittenChapter(experience);
+          const unillustrated = findNextUnillustratedChapter(experience);
+          if (unwritten) {
+            nextOverallSuggestion = `✍ Continue writing -- Chapter ${unwritten.number}`;
+          } else if (unillustrated && unillustrated.sceneArtworkId) {
+            nextOverallSuggestion = `🎨 Illustrate Chapter ${unillustrated.number}`;
+          } else {
+            nextOverallSuggestion = "Prepare to Publish";
+          }
+        }
+        return (
+          <LearningAuthoringScreen
+            bookTitle={selectedBook.title}
+            chapter={editingLearningChapter}
+            nextChapter={nextChapter}
+            nextOverallSuggestion={nextOverallSuggestion}
+            onClose={() => setEditingLearningChapter(null)}
+            onSaved={() => {
+              void refreshStudio(selectedBook.id);
+            }}
+            onContinueToChapter={(next) => setEditingLearningChapter(next)}
           />
         );
       })()}

@@ -360,7 +360,13 @@ export function resolveBookExperience(
 // the real fact that produced the recommendation.
 // ---------------------------------------------------------------
 
-export type NextStepKind = "write" | "illustrate" | "compile" | "read";
+export type NextStepKind =
+  | "write"
+  | "illustrate"
+  | "learning"
+  | "publish"
+  | "compile"
+  | "read";
 
 export interface CreativeNextStep {
   kind: NextStepKind;
@@ -419,6 +425,38 @@ export function resolveNextStep(
         `Every chapter is written; ${missing} of ${chapters.length} ` +
         `still ${missing === 1 ? "awaits" : "await"} a published illustration.`,
       sceneArtworkId: unillustrated.sceneArtworkId ?? undefined,
+    };
+  }
+
+  const missingLearning = chapters.find((c) => {
+    const learning = c.scene.data.learning;
+    if (!learning || typeof learning !== "object") return true;
+    const focus = (learning as Record<string, unknown>).mathematical_focus;
+    return typeof focus !== "string" || focus.trim() === "";
+  });
+  if (missingLearning) {
+    const missing = chapters.filter((c) => {
+      const learning = c.scene.data.learning;
+      if (!learning || typeof learning !== "object") return true;
+      const focus = (learning as Record<string, unknown>).mathematical_focus;
+      return typeof focus !== "string" || focus.trim() === "";
+    }).length;
+    return {
+      kind: "learning",
+      label: `Complete Learning -- Chapter ${missingLearning.number}`,
+      reason:
+        missing === 1
+          ? `Chapter ${missingLearning.number} ("${missingLearning.title}") has no learning model yet.`
+          : `${missing} of ${chapters.length} chapters have no learning model yet.`,
+      chapterNumber: missingLearning.number,
+    };
+  }
+
+  if (chapters.length > 0) {
+    return {
+      kind: "publish",
+      label: "Prepare to Publish",
+      reason: `Every chapter is written, illustrated (where started), and has its learning model -- ${chapters.length} of ${chapters.length} chapters are ready for release.`,
     };
   }
 
@@ -614,6 +652,51 @@ export function findNextChapterMissingLearning(
     }) ?? null
   );
 }
+
+export type ChapterProductionState = "story" | "art" | "learning" | "ready";
+
+/** v5.4.0 -- "Book Creation Flow": one understandable production
+ * state per chapter, so a creator never has to interpret the
+ * underlying Scene/SceneArtwork/learning-block entities to know
+ * what's left. Order mirrors `resolveNextStep()`'s own ladder:
+ *
+ *   1. no prose yet             -> "story"
+ *   2. has an Artwork slot but
+ *      no published illustration -> "art"   (only when a slot exists --
+ *                                    a chapter that never got a slot
+ *                                    isn't penalized for a department
+ *                                    nobody started, the same rule
+ *                                    the Release Ceremony's Artwork
+ *                                    gate already uses)
+ *   3. no learning model yet    -> "learning"
+ *   4. everything above is real -> "ready" */
+export function resolveChapterState(chapter: BookChapter): ChapterProductionState {
+  if (chapter.wordCount === 0) return "story";
+  if (chapter.sceneArtworkId !== null && chapter.illustrationUrl === null) {
+    return "art";
+  }
+  const learning = chapter.scene.data.learning;
+  const focus =
+    learning && typeof learning === "object"
+      ? (learning as Record<string, unknown>).mathematical_focus
+      : undefined;
+  if (typeof focus !== "string" || focus.trim() === "") return "learning";
+  return "ready";
+}
+
+export const CHAPTER_STATE_LABEL: Record<ChapterProductionState, string> = {
+  story: "Story",
+  art: "Art",
+  learning: "Learning",
+  ready: "Ready",
+};
+
+export const CHAPTER_STATE_ICON: Record<ChapterProductionState, string> = {
+  story: "✍",
+  art: "🎨",
+  learning: "🎓",
+  ready: "✓",
+};
 
 /** Where this book stands in the creative journey -- derived from
  * the same milestones, for the workflow strip. */
