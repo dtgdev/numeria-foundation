@@ -1,4 +1,5 @@
 import DashboardStudio from "../studios/DashboardStudio";
+import ProductionCenter from "../studios/ProductionCenter";
 import { ArtworkStudio } from "../studios/ArtworkStudio";
 import { ArtworkStyleStudio } from "../studios/ArtworkStyleStudio";
 import { CharacterAppearanceStudio } from "../studios/CharacterAppearanceStudio";
@@ -148,6 +149,9 @@ export default function StudioRouter({
 
     case "build":
       return <BuildStudio onOpenEntity={onOpenEntity} />;
+
+    case "production-center":
+      return <ProductionCenter />;
 
     case "dashboard":
     default:

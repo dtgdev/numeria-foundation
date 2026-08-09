@@ -86,24 +86,33 @@ const STUDIO_SECTION_IDS = new Set<string>(STUDIOS.map((studio) => studio.id));
 
 /** v2.6.1 Task 1 -- "Opening the root URL must enter the Cosmos
  * Landing Experience... `/` should render or redirect to `/universe`
- * or the existing route that owns FocusCosmosShell." `/studio`
- * (Task 2's recommended entry point) and `/dashboard` (its own
- * recommended initial destination, and Universe Mission Control's own
- * real section id) both resolve to the "dashboard" section -- "Do not
- * send users directly to Canon Explorer unless Canon Explorer is
- * explicitly defined as the application-wide Studio home," and it
- * never was.
+ * or the existing route that owns FocusCosmosShell." `/dashboard`
+ * (Universe Mission Control's own real section id) keeps resolving to
+ * "dashboard" -- "Do not send users directly to Canon Explorer unless
+ * Canon Explorer is explicitly defined as the application-wide Studio
+ * home," and it never was.
+ *
+ * v6.0.0 -- "Producer-First Architecture" split what used to be a
+ * shared `/studio`+`/dashboard` branch: `/studio`, the app's own
+ * recommended entry point after Cosmos, now resolves to
+ * "production-center" instead of "dashboard". The PRD's core UX
+ * principle -- "Creators think in outcomes, not departments" -- is a
+ * question of what the *first* screen after Cosmos asks ("What would
+ * you like to continue creating?" vs. a generic mission-control
+ * summary). `/dashboard` itself is untouched and still reaches
+ * Mission Control exactly as before, from the nav rail or a direct
+ * link.
  *
  * Every other `/<id>` where `id` is a real `StudioSection` (from the
  * same `STUDIOS` registry `StudioNavigation` renders from) resolves
  * generically -- this is what makes "existing Studio deep links
- * continue to work" true for all 22 sections, not just the 5 the
- * PRD's own "recommended route model" lists by name, without
+ * continue to work" true for every section, not just the ones any
+ * single PRD's "recommended route model" lists by name, without
  * hardcoding each one here.
  *
  * Anything else (a typo, an old bookmark, a path this release never
- * heard of) falls back to Cosmos -- the new front door -- rather than
- * an arbitrary Studio section landing silently on whatever
+ * heard of) falls back to Cosmos -- the front door -- rather than an
+ * arbitrary Studio section landing silently on whatever
  * `activeSection` happened to default to. */
 export function resolveRoute(pathname: string): ResolvedRoute {
   const path = pathname.replace(/\/+$/, "") || "/";
@@ -112,7 +121,11 @@ export function resolveRoute(pathname: string): ResolvedRoute {
     return { view: "cosmos" };
   }
 
-  if (path === "/studio" || path === "/dashboard") {
+  if (path === "/studio") {
+    return { view: "studio", section: "production-center" };
+  }
+
+  if (path === "/dashboard") {
     return { view: "studio", section: "dashboard" };
   }
 

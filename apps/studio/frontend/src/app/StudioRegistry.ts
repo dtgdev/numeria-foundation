@@ -1,6 +1,7 @@
 import type { IconName } from "../components/ui";
 
 export type StudioSection =
+  | "production-center"
   | "dashboard"
   | "workspace"
   | "production"
@@ -102,6 +103,20 @@ export interface StudioDefinition {
 }
 
 export const STUDIOS: StudioDefinition[] = [
+  {
+    // v6.0.0 -- "Producer-First Architecture". The new front door:
+    // `/studio` now resolves here instead of Mission Control (see
+    // `app/router.ts`). "Users create Productions. Studios simply
+    // help complete them." -- one "Continue Creating" list of
+    // Characters and Books, each with one Continue action that opens
+    // the right specialist Studio. Mission Control is untouched and
+    // still reachable at `/dashboard` and from this same rail below.
+    id: "production-center",
+    title: "Production Center",
+    icon: "production",
+    description: "Continue creating",
+    group: "discover",
+  },
   {
     id: "dashboard",
     title: "Mission Control",

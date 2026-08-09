@@ -1,0 +1,71 @@
+/* v6.0.0 -- "Producer-First Architecture". Hero Command Deck mission
+   checklist ("Publish {Name}"). */
+
+.production-mission-progress-track {
+  height: 6px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-border);
+  overflow: hidden;
+  margin-bottom: var(--numeria-space-3);
+}
+
+.production-mission-progress-fill {
+  height: 100%;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-canon-blue);
+  transition: width var(--numeria-transition-fast) var(--numeria-ease-emphasized);
+}
+
+.production-mission-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--numeria-space-2);
+  margin: 0 0 var(--numeria-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.production-mission-step-button {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  width: 100%;
+  padding: 6px var(--numeria-space-2);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--numeria-transition-fast), background var(--numeria-transition-fast);
+}
+
+.production-mission-step-button:hover {
+  border-color: var(--numeria-border-strong);
+}
+
+.production-mission-step--done .production-mission-step-button {
+  background: var(--numeria-surface-selected);
+  color: var(--numeria-canon-blue-dark);
+}
+
+.production-mission-step--blocked .production-mission-step-button {
+  border-color: var(--numeria-caution, #d97706);
+}
+
+.production-mission-step-icon {
+  flex-shrink: 0;
+  font-size: var(--numeria-font-size-sm);
+}
+
+.production-mission-step-label {
+  flex: 1;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-primary);
+}
+
+.production-mission-step-reason {
+  margin: 4px 0 0;
+  padding: 0 var(--numeria-space-1);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}

@@ -20,6 +20,8 @@ import { resolveHeroHome } from "../WorldStudio/locationAtlas";
 import { setPendingWrite } from "../StoryStudio/writingSession";
 import HeroIdentityStudio from "./components/HeroIdentityStudio/HeroIdentityStudio";
 import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
+import { resolveCharacterProductionLadder } from "./characterProductionLadder";
+import ProductionMissionCard from "./components/ProductionMissionCard/ProductionMissionCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
 } from "./components/HeroIntroduction/HeroIntroduction";
@@ -664,6 +666,27 @@ export default function CharacterStudio({
 
     return computePortraitLifecycle(readiness, artworks);
   }, [readiness, artworks]);
+
+  // v6.0.0 -- "Producer-First Architecture". "Publish {Name}" as one
+  // production ladder, reprojecting the same readiness/artworks data
+  // above into the PRD's own step vocabulary -- see
+  // characterProductionLadder.ts for the full reasoning and honesty
+  // notes (particularly around "Book Illustrations" and "Publish",
+  // neither of which had an existing per-Character signal before this
+  // release).
+  const productionLadder = useMemo(() => {
+    if (!selectedCharacter || !readiness) {
+      return null;
+    }
+
+    return resolveCharacterProductionLadder(
+      selectedCharacter,
+      readiness,
+      artworks,
+      storyAppearances,
+      entities,
+    );
+  }, [selectedCharacter, readiness, artworks, storyAppearances, entities]);
 
   // v3.7.1 -- "Hero Signature Portrait Experience" (Tasks 2/3/6). A
   // lightweight per-character `CharacterDna` fetch -- the same
@@ -1673,6 +1696,17 @@ export default function CharacterStudio({
                   }
                 }}
               />
+
+              {/* v6.0.0 -- "Producer-First Architecture": the full
+                  "Publish {Name}" mission ladder underneath the single
+                  next-step card above -- WhatsNextCard answers "what's
+                  next", this answers "what's the whole plan". */}
+              {productionLadder && (
+                <ProductionMissionCard
+                  ladder={productionLadder}
+                  onStepClick={(section) => setActiveSection(section)}
+                />
+              )}
 
               {/* v4.33.0 -- the hero's governed Presence: the
                   definitive identity reference every other surface

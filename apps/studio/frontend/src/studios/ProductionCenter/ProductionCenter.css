@@ -1,0 +1,133 @@
+/* v6.0.0 -- "Producer-First Architecture". Numeria's new front door
+   into the Studio shell: "Continue Creating". */
+
+.production-center-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-5);
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--numeria-space-6) var(--numeria-space-4);
+}
+
+.production-center-header {
+  text-align: center;
+}
+
+.production-center-eyebrow {
+  margin: 0 0 var(--numeria-space-1);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-black);
+  letter-spacing: var(--numeria-letter-spacing-wide);
+}
+
+.production-center-header h2 {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-xl, 1.6rem);
+}
+
+.production-center-subtitle {
+  margin: 0;
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.production-center-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.production-center-card {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-4);
+  padding: var(--numeria-space-4);
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-xl);
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.production-center-card-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--numeria-surface-soft);
+  font-size: 1.5rem;
+}
+
+.production-center-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.production-center-card-body h3 {
+  margin: 0 0 2px;
+  color: var(--numeria-text-primary);
+  font-size: var(--numeria-font-size-md, 1rem);
+}
+
+.production-center-card-status {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.production-center-card-progress-track {
+  height: 6px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-border);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.production-center-card-progress-fill {
+  height: 100%;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-canon-blue);
+  transition: width var(--numeria-transition-fast) var(--numeria-ease-emphasized);
+}
+
+.production-center-card-percent {
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.production-center-new {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-4);
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.production-center-new-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+}
+
+@media (max-width: 640px) {
+  .production-center-card {
+    flex-wrap: wrap;
+  }
+
+  .production-center-new {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+}
