@@ -10,6 +10,7 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 cp src/workflow/types.ts src/workflow/bookWorkflow.ts \
    src/workflow/heroWorkflow.ts src/workflow/artworkWorkflow.ts \
+   src/workflow/reelWorkflow.ts \
    src/workflow/draftInventory.ts \
    src/workflow/writingTarget.ts \
    src/studios/BookStudio/bookExperience.ts src/api/media.ts \
@@ -24,6 +25,7 @@ rules = {
     "bookWorkflow.ts": {'"../studios/BookStudio/bookExperience"': '"./bookExperience.ts"', '"./types"': '"./types.ts"'},
     "heroWorkflow.ts": {'"./types"': '"./types.ts"'},
     "artworkWorkflow.ts": {'"./types"': '"./types.ts"'},
+    "reelWorkflow.ts": {'"./types"': '"./types.ts"'},
     "draftInventory.ts": {'"./bookWorkflow"': '"./bookWorkflow.ts"', '"./heroWorkflow"': '"./heroWorkflow.ts"', '"./types"': '"./types.ts"'},
     "bookExperience.ts": {'"../../api/media"': '"./media.ts"'},
     "locationAtlas.ts": {'"../../api/media"': '"./media.ts"'},
@@ -31,6 +33,7 @@ rules = {
         '"../src/workflow/bookWorkflow"': '"./bookWorkflow.ts"',
         '"../src/workflow/heroWorkflow"': '"./heroWorkflow.ts"',
         '"../src/workflow/artworkWorkflow"': '"./artworkWorkflow.ts"',
+        '"../src/workflow/reelWorkflow"': '"./reelWorkflow.ts"',
         '"../src/workflow/draftInventory"': '"./draftInventory.ts"',
         '"../src/studios/WorldStudio/locationAtlas"': '"./locationAtlas.ts"',
         '"../src/studios/StoryStudio/sceneContext"': '"./sceneContext.ts"',

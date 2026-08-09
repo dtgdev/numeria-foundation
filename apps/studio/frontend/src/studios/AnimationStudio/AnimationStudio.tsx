@@ -6,6 +6,10 @@ import type { BadgeTone } from "../../components/ui";
 import { useStudio } from "../../hooks";
 import { mediaUrl } from "../../api/media";
 
+import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
+import { resolveReelWorkflow } from "../../workflow/reelWorkflow";
+import type { WorkflowRecommendation } from "../../workflow/types";
+
 import {
   CAMERA_MODES,
   CAPTION_POSITIONS,
@@ -183,11 +187,39 @@ const PRODUCTION_PIPELINE_STAGES = [
  */
 export default function AnimationStudio() {
   // v0.93.0 -- "scopedEntities" instead of "entities": when a Canon Summary chip's project filter is active, narrows to just that Project's ids -- a no-op otherwise.
-  const { scopedEntities: entities } = useStudio();
+  const { scopedEntities: entities, selectedId, selectedEntity, selectEntity } = useStudio();
 
   const reels = useMemo(() => resolveReels(entities), [entities]);
   const [selectedReelId, setSelectedReelId] = useState<string>(() => reels[0]?.id ?? "");
   const selectedReel = reels.find((reel) => reel.id === selectedReelId) ?? null;
+
+  // v5.1.0 -- "Intent-Driven Navigation & One-Click Production". Until
+  // this release, `selectedReelId` only ever defaulted to `reels[0]`
+  // -- a cross-Studio deep link (Book Studio's "Direct the Animation"
+  // action, or `reelWorkflow.ts`'s own recommendation) landed here and
+  // was silently ignored, showing whichever Reel happened to sort
+  // first instead of the one the producer actually came to direct.
+  // Mirrors the exact `selectedId`-consuming pattern
+  // `ArtworkGenerationPanel.tsx` (v1.9.2) already established: keyed
+  // on `selectedId` (fires once per incoming navigation, not on every
+  // unrelated `selectedEntity` change), only acts when the incoming
+  // entity really is a Reel this Studio actually has, and clears the
+  // selection immediately after consuming it.
+  useEffect(() => {
+    if (!selectedId || !selectedEntity) return;
+    if (selectedEntity.type !== "Reel") return;
+    if (!reels.some((reel) => reel.id === selectedEntity.id)) return;
+    setSelectedReelId(selectedEntity.id);
+    selectEntity(null);
+  }, [selectedId, selectedEntity, reels, selectEntity]);
+
+  const selectedReelEntity = useMemo(
+    () => entities.find((entity) => entity.type === "Reel" && entity.id === selectedReelId) ?? null,
+    [entities, selectedReelId],
+  );
+  const reelRecommendation: WorkflowRecommendation | null = selectedReelEntity
+    ? resolveReelWorkflow(selectedReelEntity, entities)
+    : null;
 
   const directions = useMemo(
     () => resolveAnimationDirections(entities, selectedReelId),
@@ -728,6 +760,29 @@ export default function AnimationStudio() {
         </FormField>
       </header>
 
+      {reelRecommendation && (
+        <WhatsNextCard
+          recommendation={reelRecommendation}
+          onExecute={(rec) => {
+            // Same-Studio recommendation: the "deep link" is already
+            // where the producer is standing (this Reel is already
+            // selected -- the v5.1.0 fix above made sure of that), so
+            // executing it scrolls/focuses the real control that
+            // performs the action instead of navigating nowhere.
+            if (rec.actionId === "reel.animate") {
+              document.getElementById("animation-new-direction-name")?.focus();
+              document
+                .getElementById("animation-new-direction-name")
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            } else {
+              document
+                .getElementById("animation-direction-list")
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          }}
+        />
+      )}
+
       <nav className="numeria-animation-pipeline" aria-label="Production pipeline">
         {PRODUCTION_PIPELINE_STAGES.map((stage, index) => (
           <div key={stage} className="numeria-animation-pipeline-stage-group">
@@ -1112,7 +1167,7 @@ export default function AnimationStudio() {
             </StatusMessage>
           )}
 
-          <ul className="numeria-animation-direction-list">
+          <ul id="animation-direction-list" className="numeria-animation-direction-list">
             {directions.map((direction) => (
               <li key={direction.id}>
                 <button
@@ -1137,6 +1192,7 @@ export default function AnimationStudio() {
 
           <div className="numeria-animation-create-row">
             <input
+              id="animation-new-direction-name"
               type="text"
               placeholder="New direction name (optional)"
               value={creatingName}

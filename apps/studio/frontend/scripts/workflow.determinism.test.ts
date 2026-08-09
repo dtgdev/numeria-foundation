@@ -9,6 +9,7 @@ import type { CanonEntity } from "../src/api";
 import { resolveBookWorkflow } from "../src/workflow/bookWorkflow";
 import { resolveHeroWorkflow } from "../src/workflow/heroWorkflow";
 import { resolveArtworkStudioWorkflow } from "../src/workflow/artworkWorkflow";
+import { resolveReelWorkflow } from "../src/workflow/reelWorkflow";
 import { resolveDraftInventory } from "../src/workflow/draftInventory";
 import {
   resolveBookGeography,
@@ -148,6 +149,27 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   const s1 = JSON.stringify(resolveArtworkStudioWorkflow([art2, art1, take1]));
   const s2 = JSON.stringify(resolveArtworkStudioWorkflow([art1, art2, take1]));
   check("artwork: order-independent determinism", s1 === s2);
+}
+
+// ---------------------------------------------------------- reel ladder
+{
+  const reel = entity("NUM-REEL-000900", "Reel", { book: { id: "NUM-BOOK-000900" } }, "Test Reel");
+
+  const noDirection = resolveReelWorkflow(reel, [reel]);
+  check("reel: no AnimationDirection -> reel.animate", noDirection.actionId === "reel.animate", noDirection.actionId);
+  check("reel: animate deep-links to this exact reel", noDirection.deepLink?.section === "animation" && noDirection.deepLink?.entityId === "NUM-REEL-000900");
+  check("reel: incomplete state is not marked complete", noDirection.complete !== true);
+
+  const direction = entity("NUM-ANIMDIR-000900", "AnimationDirection", { reel: { id: "NUM-REEL-000900" } });
+  const otherReelDirection = entity("NUM-ANIMDIR-000901", "AnimationDirection", { reel: { id: "NUM-REEL-000999" } });
+  const withDirection = resolveReelWorkflow(reel, [reel, direction, otherReelDirection]);
+  check("reel: AnimationDirection exists -> complete", withDirection.complete === true, withDirection.actionId);
+  check("reel: ignores AnimationDirections belonging to a different reel", withDirection.milestones[0]?.detail === "1 direction(s)", withDirection.milestones[0]?.detail);
+  check("reel: complete state still deep-links (one-click, not a dead end)", withDirection.deepLink?.section === "animation" && withDirection.deepLink?.entityId === "NUM-REEL-000900");
+
+  const s1 = JSON.stringify(resolveReelWorkflow(reel, [reel, direction, otherReelDirection]));
+  const s2 = JSON.stringify(resolveReelWorkflow(reel, [otherReelDirection, direction, reel]));
+  check("reel: order-independent determinism", s1 === s2);
 }
 
 // ------------------------------------------------- draft inventory

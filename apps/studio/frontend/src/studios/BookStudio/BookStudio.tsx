@@ -577,7 +577,7 @@ export default function BookStudio() {
                     >
                       Read from here
                     </Button>
-                    {chapter.sceneArtworkId && (
+                    {chapter.sceneArtworkId ? (
                       <Button
                         variant="ghost"
                         onClick={() => {
@@ -585,7 +585,27 @@ export default function BookStudio() {
                           setActiveSection("artwork");
                         }}
                       >
-                        Open in Artwork Studio
+                        {chapter.illustrationUrl
+                          ? `View Illustration -- Chapter ${chapter.number}`
+                          : `🎨 Illustrate Chapter ${chapter.number}`}
+                      </Button>
+                    ) : (
+                      // v5.1.0 -- "Intent-Driven Navigation & One-Click
+                      // Production". Honest dead-end handling: rather
+                      // than silently showing no Artwork action at all
+                      // (the pre-v5.1.0 behavior), an explainable
+                      // disabled state names the real reason -- no
+                      // governed SceneArtwork slot exists yet for this
+                      // chapter, so there is genuinely nowhere for a
+                      // working "Illustrate" action to deep-link to
+                      // (creating that slot is Canon-authoring work,
+                      // out of this release's scope).
+                      <Button
+                        variant="ghost"
+                        disabled
+                        title="No Artwork slot exists yet for this chapter -- it has not been assigned to a SceneArtwork record."
+                      >
+                        🎨 Illustrate Chapter {chapter.number}
                       </Button>
                     )}
                   </div>
