@@ -31,6 +31,12 @@
   color: var(--numeria-text-muted);
 }
 
+.whats-next-specialist {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  font-weight: 600;
+}
+
 .whats-next-copy strong {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.15rem;

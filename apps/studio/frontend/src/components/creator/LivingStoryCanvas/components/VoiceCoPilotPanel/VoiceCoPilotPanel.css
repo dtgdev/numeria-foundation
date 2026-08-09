@@ -106,9 +106,20 @@
   border-color: #f6f1e4;
 }
 
-.voice-copilot-grounding {
+.voice-copilot-specialist {
   position: absolute;
   top: var(--numeria-space-4);
+  left: var(--numeria-space-4);
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(246, 241, 228, 0.55);
+}
+
+.voice-copilot-grounding {
+  position: absolute;
+  top: calc(var(--numeria-space-4) + 14px);
   left: var(--numeria-space-4);
   margin: 0;
   font-size: 11px;

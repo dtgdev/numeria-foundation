@@ -5,3 +5,10 @@ export { resolveArtworkStudioWorkflow } from "./artworkWorkflow";
 export { resolveReelWorkflow, reelWorkflowResolver } from "./reelWorkflow";
 export { resolveDraftInventory } from "./draftInventory";
 export type { WorkInProgress, WorkKind } from "./draftInventory";
+export {
+  PRODUCER_LABEL,
+  specialistForActionId,
+  specialistForLadderStep,
+  composeWelcomeBack,
+  composeMilestoneMoment,
+} from "./producerVoice";

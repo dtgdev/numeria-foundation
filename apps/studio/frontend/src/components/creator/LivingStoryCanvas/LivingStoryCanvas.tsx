@@ -1448,6 +1448,7 @@ export default function LivingStoryCanvas({
                 disabled={!groundingResolved}
                 disabledReason={groundingDisabledReason}
                 groundedInLabel={groundedInLabel}
+                specialistLabel="Story Team"
                 renderPanel={({ close }) => (
                   <TitleCoPilotPanel
                     context={titleContext}
@@ -1522,6 +1523,7 @@ export default function LivingStoryCanvas({
                 disabled={!groundingResolved}
                 disabledReason={groundingDisabledReason}
                 groundedInLabel={groundedInLabel}
+                specialistLabel="Story Team"
                 renderPanel={({ close }) => (
                   <OpeningCoPilotPanel
                     context={openingContext}
@@ -1552,6 +1554,7 @@ export default function LivingStoryCanvas({
                 disabled={!groundingResolved}
                 disabledReason={groundingDisabledReason}
                 groundedInLabel={groundedInLabel}
+                specialistLabel="Story Team"
                 renderPanel={({ close }) => (
                   <DialogueCoPilotPanel
                     context={dialogueContext}
@@ -1586,6 +1589,7 @@ export default function LivingStoryCanvas({
                 disabled={!groundingResolved}
                 disabledReason={groundingDisabledReason}
                 groundedInLabel={groundedInLabel}
+                specialistLabel="Story Team"
                 renderPanel={({ close }) => (
                   <RefineCoPilotPanel
                     context={refineContext}
@@ -1619,6 +1623,7 @@ export default function LivingStoryCanvas({
                 mathematicalSymbol={grounding.symbol}
                 targetAgeLabel={bookMeta?.ageGroupLabel ?? ""}
                 groundedInLabel={groundedInLabel}
+                specialistLabel="Voice Director"
                 onInsert={(composed) => applySuggestedValue("voice-insert", composed, "summary")}
               />
             </div>

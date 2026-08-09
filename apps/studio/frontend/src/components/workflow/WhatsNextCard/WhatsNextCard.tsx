@@ -1,6 +1,7 @@
 import { Button } from "../../ui";
 
 import type { WorkflowRecommendation } from "../../../workflow";
+import { PRODUCER_LABEL, specialistForActionId } from "../../../workflow";
 
 import "./WhatsNextCard.css";
 
@@ -17,17 +18,35 @@ interface WhatsNextCardProps {
  * renders (extracted from Book Studio's v4.28.0 card, visuals and
  * behavior unchanged there). Primary action, structural reason,
  * one-click execute, milestone checklist -- only the content
- * differs between Studios. */
+ * differs between Studios.
+ *
+ * v7.1.0 -- "One Guide, Many Agents". This card is, and always was,
+ * the single rendering surface for every domain-specialized workflow
+ * resolver (`bookWorkflow.ts`, `heroWorkflow.ts`, `artworkWorkflow.ts`,
+ * `reelWorkflow.ts` -- see `producerVoice.ts` for why that's this
+ * app's real "many specialists, one guide" architecture, not a new
+ * AI system). This release gives it the PRD's own persona ("Your
+ * Producer") and a contextual specialist credit line (PRD §16 --
+ * "Art Director's Recommendation") derived from the resolver's own
+ * `actionId`, purely a display label over data this card already
+ * had. The structural `reason` line right below it already answers
+ * "why are we doing this next" (PRD §12) -- it was never hidden
+ * behind a click. */
 export default function WhatsNextCard({
   recommendation,
   onExecute,
   busyLabel,
 }: WhatsNextCardProps) {
+  const specialist = specialistForActionId(recommendation.actionId);
+
   return (
     <section className="whats-next">
       <div className="whats-next-copy">
-        <span className="whats-next-kicker">
-          {recommendation.complete ? "Everything is ready" : "What's next?"}
+        <span className="whats-next-kicker">{PRODUCER_LABEL}</span>
+        <span className="whats-next-specialist">
+          {recommendation.complete
+            ? "Everything is ready"
+            : `${specialist}'s recommendation`}
         </span>
         <strong>{recommendation.title}</strong>
         <span className="whats-next-reason">{recommendation.reason}</span>

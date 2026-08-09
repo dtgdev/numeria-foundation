@@ -134,3 +134,46 @@
 .production-mission-toggle:hover {
   color: var(--numeria-text-secondary);
 }
+
+/* v7.1.0 -- "One Guide, Many Agents". */
+
+.production-mission-kicker {
+  display: block;
+  margin-bottom: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--numeria-text-muted);
+}
+
+.production-mission-milestone {
+  margin: 0 0 var(--numeria-space-2);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-selected);
+  color: var(--numeria-canon-blue-dark);
+  font-weight: var(--numeria-font-weight-bold);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.production-mission-specialist {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: 600;
+}
+
+.production-mission-why {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.production-mission-step-advanced {
+  margin: 2px 0 0;
+  padding: 0 var(--numeria-space-1);
+  color: var(--numeria-text-muted);
+  font-size: 10px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}

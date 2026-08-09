@@ -36,6 +36,16 @@ interface FieldCoPilotProps {
    * can see why a suggestion turned out the way it did before reading
    * a single idea. */
   groundedInLabel?: string;
+  /** v7.1.0 -- "One Guide, Many Agents" (PRD §16, "Specialist
+   * identity may appear contextually"). A small credit line in the
+   * panel header ("Story Team"), naming which of this app's real
+   * domain-specialized surfaces this suggestion came from -- not a
+   * separate agent or a separate call, just the same honest framing
+   * `producerVoice.ts` gives `WhatsNextCard`/`ProductionMissionCard`,
+   * extended to the Story Co-Pilot family so the persona feels
+   * consistent everywhere a creator gets a suggestion. Optional --
+   * omitted, this renders nothing, same as before this version. */
+  specialistLabel?: string;
   /** v4.12.6 -- opt-in. Instead of the default small popover anchored
    * beside the trigger (fixed `width: min(360px, 88vw)` /
    * `max-height: 420px`, prone to the left/right clipping the
@@ -101,6 +111,7 @@ export default function FieldCoPilot({
   disabled,
   disabledReason,
   groundedInLabel,
+  specialistLabel,
   centered = false,
   renderPanel,
 }: FieldCoPilotProps) {
@@ -218,6 +229,11 @@ export default function FieldCoPilot({
               consumer (Title/Opening/Dialogue) gets for free. */}
           <div className="field-copilot-panel-header">
             <div className="field-copilot-panel-heading">
+              {specialistLabel && (
+                <span className="field-copilot-panel-specialist">
+                  {specialistLabel}
+                </span>
+              )}
               <span className="field-copilot-panel-title">{panelAriaLabel}</span>
               {groundedInLabel && (
                 <span className="field-copilot-panel-grounding">

@@ -146,6 +146,13 @@
   min-width: 0;
 }
 
+.field-copilot-panel-specialist {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8a8468;
+}
+
 .field-copilot-panel-title {
   font-size: var(--numeria-font-size-xs);
   font-weight: var(--numeria-font-weight-semibold);

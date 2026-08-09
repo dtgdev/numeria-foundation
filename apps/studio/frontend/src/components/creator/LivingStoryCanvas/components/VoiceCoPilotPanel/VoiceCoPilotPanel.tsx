@@ -42,6 +42,12 @@ interface VoiceCoPilotPanelProps {
   /** Task 6 -- shown verbatim, same "Grounded in: ..." convention
    * `FieldCoPilot` already uses for Title/Opening/Dialogue/Refine. */
   groundedInLabel: string;
+  /** v7.1.0 -- "One Guide, Many Agents" (PRD §16). Same optional
+   * specialist credit line `FieldCoPilot` gained -- "Voice Director"
+   * for this panel, since Voice is its own real ladder step
+   * (`characterProductionLadder.ts`) with its own specialist label in
+   * `producerVoice.ts`. */
+  specialistLabel?: string;
   /** Hands the composed manuscript text to the caller, which applies
    * it through the existing `applySuggestedValue()` -- Voice gets a
    * real, single undo step for free, no new undo plumbing here. */
@@ -104,6 +110,7 @@ export default function VoiceCoPilotPanel({
   mathematicalSymbol,
   targetAgeLabel,
   groundedInLabel,
+  specialistLabel,
   onInsert,
 }: VoiceCoPilotPanelProps) {
   const [open, setOpen] = useState(false);
@@ -527,6 +534,10 @@ export default function VoiceCoPilotPanel({
           >
             ×
           </button>
+
+          {specialistLabel && (
+            <p className="voice-copilot-specialist">{specialistLabel}</p>
+          )}
 
           {groundedInLabel && (
             <p className="voice-copilot-grounding">Grounded in: {groundedInLabel}</p>

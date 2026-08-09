@@ -200,6 +200,7 @@ export default function BookSummaryCoPilot({ context, onApply }: BookSummaryCoPi
         centered
         panelAriaLabel="Refine Book Summary"
         groundedInLabel={buildBookSummaryGroundingLabel(context)}
+        specialistLabel="Story Team"
         renderPanel={({ close }) => {
           ensureAiStatus();
           const aiUnavailable = aiStatus !== null && !aiStatus.configured;
