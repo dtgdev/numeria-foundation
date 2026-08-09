@@ -13,36 +13,29 @@
   position: relative;
   isolation: isolate;
 
-  /* v7.9.0 -- "Living Creative Studio". A warm, well-defined palette
-     scoped to this page only (never the global `tokens.css`). Every
-     value here is a real fallback-bearing custom property, never a
-     reference to the pre-existing undefined `--numeria-text` /
+  /* v7.9.1 -- "Calm Canvas". Design direction locked in: "calm
+     white/off-white canvas + real Numeria art + one Producer + one
+     obvious action." v7.9.0's warm ivory/paper/linen/wood/gold/navy
+     studio palette is replaced with the app's own real, already-
+     defined neutral tokens -- FrontDoor no longer reskins itself,
+     it simply uses the same calm surface every other Studio page
+     already uses. `--studio-ink`/`--studio-ink-soft` remain as the
+     only two named accents (for the few places -- book spines,
+     stat counts -- that need one consistent, quiet accent color),
+     both real fallback-bearing custom properties, never a reference
+     to the pre-existing undefined `--numeria-text` /
      `--numeria-shadow-card` custom properties (confirmed by grep to
      have no definition anywhere in the codebase -- a pre-existing
-     bug this release does not touch). Overriding `--numeria-surface`
-     / `--numeria-border` / `--numeria-shadow-card` here cascades
-     automatically to every already-existing descendant component
-     (`.producer-card`, `.front-door-result-card`, ...) that already
-     reads those same tokens -- no other component's CSS changes. */
-  --studio-ivory: #fbf7ef;
-  --studio-paper: #f4ecdd;
-  --studio-linen: #ece1cc;
-  --studio-wood: #8a6a4b;
-  --studio-graphite: #3a352c;
-  --studio-graphite-soft: #6b6255;
-  --studio-gold: #c8963e;
-  --studio-navy: #2c3a52;
-  --studio-green: #5c7a63;
-
-  --numeria-surface: var(--studio-ivory);
-  --numeria-border: var(--studio-linen);
-  --numeria-shadow-card: 0 2px 10px rgba(58, 53, 44, 0.1);
+     bug this release does not touch). */
+  --studio-ink: var(--numeria-canon-blue-dark, #2b4c9b);
+  --studio-ink-soft: var(--numeria-text-muted);
 }
 
-/* v7.9.0 -- "Living Background". A full-viewport atmosphere layer
-   behind everything on the page, shifting with the creator's own
-   local clock -- never a live-ticking clock, computed once per
-   visit. A soft gradient wash only; no imagery is fabricated for it. */
+/* v7.9.1 -- "Living Background", recalibrated to Calm Canvas. Still a
+   real, once-per-visit time-of-day signal (never a live-ticking
+   clock), but now an almost-imperceptible off-white/gray tonal shift
+   instead of a saturated warm/night gradient -- atmosphere without
+   competing with the Producer card for attention. */
 .front-door::before {
   content: "";
   position: fixed;
@@ -53,24 +46,19 @@
 }
 
 .front-door.front-door-time-morning::before {
-  background: linear-gradient(180deg, #fdf6e8 0%, #f7ecd6 55%, #f2e6cd 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #fbfbfa 100%);
 }
 
 .front-door.front-door-time-afternoon::before {
-  background: linear-gradient(180deg, #faf4e6 0%, #f3e9d3 55%, #ede0c6 100%);
+  background: linear-gradient(180deg, #fefefe 0%, #f9f9f8 100%);
 }
 
 .front-door.front-door-time-evening::before {
-  background: linear-gradient(180deg, #f3e3d0 0%, #ecd6bd 55%, #ddc4a9 100%);
+  background: linear-gradient(180deg, #fbfbfa 0%, #f5f5f3 100%);
 }
 
 .front-door.front-door-time-night::before {
-  background: linear-gradient(180deg, #232538 0%, #2c3049 55%, #34324a 100%);
-}
-
-.front-door.front-door-time-night .front-door-mark,
-.front-door.front-door-time-night .front-door-tagline {
-  color: var(--studio-ivory);
+  background: linear-gradient(180deg, #f7f7f6 0%, #f0f0ee 100%);
 }
 
 .front-door-header {
@@ -544,28 +532,28 @@
   height: 56px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--studio-paper);
-  box-shadow: var(--numeria-shadow-card);
+  border: 2px solid var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
 }
 
 .front-door-cast-name {
   font-size: 0.65rem;
-  color: var(--studio-graphite-soft);
+  color: var(--studio-ink-soft);
   text-align: center;
   line-height: 1.2;
 }
 
-/* "The Search Box becomes the Studio Desk." A warm wooden-toned
-   frame around the unchanged input row and chips -- the desk itself,
-   never a new input or a second search box. */
+/* "The Search Box becomes the Studio Desk," recalibrated to Calm
+   Canvas -- a quiet, off-white panel (same surface/border tokens as
+   every other card on this page), never a colored wood/linen frame,
+   around the unchanged input row and chips. */
 .front-door-desk {
   display: grid;
   gap: var(--numeria-space-3, 12px);
   padding: var(--numeria-space-5, 24px);
   border-radius: 20px;
-  background: linear-gradient(180deg, var(--studio-paper) 0%, var(--studio-linen) 100%);
-  border: 1px solid var(--studio-linen);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), var(--numeria-shadow-card);
+  background: var(--numeria-surface);
+  border: 1px solid var(--numeria-border);
 }
 
 .producer-hero-moment {
@@ -621,34 +609,37 @@
   justify-content: flex-end;
   gap: 6px;
   padding: var(--numeria-space-3, 12px) 10px;
-  border-radius: 6px 10px 10px 6px;
-  border: 1px solid var(--studio-linen);
-  background: linear-gradient(135deg, var(--studio-navy) 0%, #3a4a68 100%);
-  color: var(--studio-ivory);
+  border-radius: 10px;
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  color: var(--numeria-text);
   cursor: pointer;
-  box-shadow: var(--numeria-shadow-card);
-  transition: transform 200ms ease;
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+  transition: transform 200ms ease, border-color 200ms ease;
   text-align: left;
+  border-left: 3px solid var(--studio-ink-soft);
 }
 
 .front-door-book-spine-complete {
-  background: linear-gradient(135deg, var(--studio-green) 0%, #6f8f77 100%);
+  border-left-color: var(--studio-ink);
 }
 
 .front-door-book-spine:hover,
 .front-door-book-spine:focus-visible {
   transform: translateY(-4px);
+  border-color: var(--numeria-canon-blue);
 }
 
 .front-door-book-spine-title {
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.25;
+  color: var(--numeria-text);
 }
 
 .front-door-book-spine-stage {
   font-size: 0.6rem;
-  opacity: 0.85;
+  color: var(--numeria-text-muted);
 }
 
 .front-door-universe-window {
@@ -672,7 +663,7 @@
 .front-door-universe-stat-count {
   font-size: 1.6rem;
   font-weight: 700;
-  color: var(--studio-navy);
+  color: var(--studio-ink);
   font-family: Georgia, "Times New Roman", serif;
 }
 
@@ -680,7 +671,7 @@
   font-size: var(--numeria-font-size-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--studio-graphite-soft);
+  color: var(--studio-ink-soft);
 }
 
 /* "Every visit should quietly showcase existing artwork... slowly
@@ -695,8 +686,9 @@
   height: 180px;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: var(--numeria-shadow-card);
-  background: var(--studio-linen);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+  background: var(--numeria-border);
+  border: 1px solid var(--numeria-border);
 }
 
 .front-door-carousel-frame {

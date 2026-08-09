@@ -1,4 +1,27 @@
-# Living Creative Studio (v7.9.0)
+# Living Creative Studio (v7.9.0, palette corrected in v7.9.1)
+
+## v7.9.1 -- "Calm Canvas" (design direction locked in)
+
+Immediate follow-up feedback after v7.9.0 shipped: "I would treat the visual direction as established: calm white/off-white canvas + real Numeria art + one Producer + one obvious action." v7.9.0's warm ivory/paper/linen/wood/gold/navy/green studio palette (the "atelier" treatment -- a wood-toned Studio Desk, navy/green book spines, a saturated peach-to-navy time-of-day gradient) is corrected here to the calm neutral canvas this statement establishes as the standing direction for FrontDoor and its future iterations.
+
+**What changed (CSS only -- no structural, data, or behavioral change):**
+
+- `.front-door`'s scoped `--numeria-surface` / `--numeria-border` / `--numeria-shadow-card` overrides are removed entirely. FrontDoor no longer reskins itself; it uses the exact same real, already-defined neutral tokens every other Studio page uses.
+- The seven warm `--studio-*` tokens (`ivory`/`paper`/`linen`/`wood`/`graphite`/`gold`/`navy`/`green`) are replaced with exactly two calm, real-token-backed accents: `--studio-ink` (`--numeria-canon-blue-dark`, the same accent already used for the Producer persona line and chip hover) and `--studio-ink-soft` (`--numeria-text-muted`). No new colors are invented.
+- The time-of-day Living Background is recalibrated from a saturated peach/tan/navy-night gradient to an almost-imperceptible off-white/gray tonal shift -- still a real, once-per-visit clock signal, now atmosphere rather than a competing visual event.
+- The Studio Desk wrapper drops its wood/linen gradient for a plain off-white panel (same surface/border tokens as every card on the page).
+- Book spines drop their navy/green colored blocks for calm off-white cards with a single thin accent-colored left border (`--studio-ink` for finished, `--studio-ink-soft` for in-progress) -- real state signal without color-blocking competing with the Producer card.
+- Cast-portrait ring, universe-stat count color, and the carousel's resting background all move from warm tones to the same calm neutral/accent pair.
+
+**Why this is the right correction.** "One Producer + one obvious action" only reads clearly when nothing else on the page fights it for visual weight. A wood-grain desk and colored book spines are exactly that kind of competition. Removing the custom palette and inheriting the app's real global tokens also means FrontDoor can never visually drift from the rest of Studio again -- there is no second palette to keep in sync.
+
+**Verification.** `npx tsc -b --force`: clean. CSS brace balance: 97 open / 97 close. `grep` confirms zero remaining references to any removed `--studio-paper`/`-linen`/`-wood`/`-graphite`/`-navy`/`-green`/`-ivory` token. All structural markup, `livingStudio.ts` data logic, and motion timing from v7.9.0 are untouched -- this is a palette-only pass.
+
+**Files changed:** `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.css` only.
+
+---
+
+## v7.9.0 original release
 
 ## What shipped
 
