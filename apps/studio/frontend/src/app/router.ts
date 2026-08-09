@@ -79,6 +79,7 @@ export function useRoutePath(): string {
 }
 
 export type ResolvedRoute =
+  | { view: "frontdoor" }
   | { view: "cosmos" }
   | { view: "studio"; section: StudioSection };
 
@@ -111,13 +112,23 @@ const STUDIO_SECTION_IDS = new Set<string>(STUDIOS.map((studio) => studio.id));
  * hardcoding each one here.
  *
  * Anything else (a typo, an old bookmark, a path this release never
- * heard of) falls back to Cosmos -- the front door -- rather than an
- * arbitrary Studio section landing silently on whatever
+ * heard of) falls back to the front door (v7.3.0 -- see below) rather
+ * than an arbitrary Studio section landing silently on whatever
  * `activeSection` happened to default to. */
 export function resolveRoute(pathname: string): ResolvedRoute {
   const path = pathname.replace(/\/+$/, "") || "/";
 
-  if (path === "/" || path === "/universe") {
+  // v7.3.0 -- "Intelligent Studio Front Door". `/` now resolves to
+  // the calm, single-intent-box front door (PRD: "This should become
+  // the preferred creator entry point") -- `/universe` remains its
+  // own explicit, undiminished path straight to the Cosmos landing
+  // experience (nothing about Cosmos was removed, replaced, or even
+  // touched; only which URL is the default landing changed).
+  if (path === "/") {
+    return { view: "frontdoor" };
+  }
+
+  if (path === "/universe") {
     return { view: "cosmos" };
   }
 
@@ -134,5 +145,5 @@ export function resolveRoute(pathname: string): ResolvedRoute {
     return { view: "studio", section: candidate as StudioSection };
   }
 
-  return { view: "cosmos" };
+  return { view: "frontdoor" };
 }

@@ -1,0 +1,233 @@
+/* v7.3.0 -- "Intelligent Studio Front Door". Deliberately quiet:
+   one column, generous whitespace, no dashboard-density metrics.
+   Tokens only, matching every other Studio surface. */
+
+.front-door {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--numeria-space-6, 48px) var(--numeria-space-5, 24px) var(--numeria-space-6, 48px);
+  display: grid;
+  gap: var(--numeria-space-6, 40px);
+}
+
+.front-door-header {
+  text-align: center;
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.front-door-mark {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.4rem;
+  color: var(--numeria-text-muted);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.front-door-tagline {
+  margin: 0;
+  color: var(--numeria-text-subtle, #3f4759);
+  font-size: var(--numeria-font-size-sm, 0.95rem);
+}
+
+.front-door-input-row {
+  display: flex;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.front-door-input {
+  flex: 1;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  font-size: 1rem;
+  color: var(--numeria-text);
+}
+
+.front-door-input:focus-visible {
+  outline: 2px solid var(--numeria-canon-blue);
+  outline-offset: 1px;
+}
+
+.front-door-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2, 8px);
+  justify-content: center;
+}
+
+.front-door-chip {
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  cursor: pointer;
+}
+
+.front-door-chip:hover,
+.front-door-chip:focus-visible {
+  border-color: var(--numeria-canon-blue);
+  color: var(--numeria-canon-blue-dark);
+}
+
+.front-door-section-heading {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--numeria-text-muted);
+  margin: 0 0 var(--numeria-space-3, 12px);
+}
+
+.front-door-results {
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.front-door-results-summary {
+  margin: 0;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.front-door-enriching {
+  margin: 0;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.front-door-readiness {
+  border: 1px solid var(--numeria-border);
+  border-radius: 12px;
+  padding: var(--numeria-space-4, 16px);
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.front-door-readiness ul {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 4px;
+}
+
+.gate-passed {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.gate-pending {
+  color: var(--numeria-warning-text, #85550d);
+}
+
+.front-door-result-list,
+.front-door-continue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.front-door-result-card,
+.front-door-continue-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-4, 16px);
+  padding: var(--numeria-space-4, 16px) var(--numeria-space-5, 20px);
+  border: 1px solid var(--numeria-border);
+  border-radius: 14px;
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.front-door-result-copy,
+.front-door-continue-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.front-door-result-title,
+.front-door-continue-title {
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--numeria-text);
+}
+
+.front-door-result-subtitle,
+.front-door-continue-subtitle {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
+.front-door-result-status {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.front-door-result-percent {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.front-door-result-detail,
+.front-door-continue-next {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.front-door-result-side {
+  flex: none;
+}
+
+.front-door-footer {
+  display: flex;
+  justify-content: center;
+  gap: var(--numeria-space-4, 16px);
+  padding-top: var(--numeria-space-4, 16px);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.front-door-link {
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.front-door-link:hover,
+.front-door-link:focus-visible {
+  color: var(--numeria-canon-blue-dark);
+}
+
+.front-door-state {
+  min-height: 60vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--numeria-space-3, 12px);
+  text-align: center;
+}
+
+.front-door-state-error .front-door-message {
+  color: var(--numeria-danger-text, #8a2f2a);
+}
+
+.front-door-actions {
+  display: flex;
+  gap: var(--numeria-space-3, 12px);
+}
+
+@media (max-width: 640px) {
+  .front-door-result-card,
+  .front-door-continue-card {
+    flex-direction: column;
+  }
+}

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useStudio } from "../hooks";
 import StudioApplication from "../StudioApplication";
 import CosmosLandingRoute from "./CosmosLandingRoute";
+import FrontDoor from "../intelligence/FrontDoor";
 import { navigate, resolveRoute, useRoutePath } from "./router";
 
 /**
@@ -53,6 +54,10 @@ export default function AppRouter() {
     navigate(`/${activeSection}`, { replace: pathname === "/studio" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection]);
+
+  if (route.view === "frontdoor") {
+    return <FrontDoor />;
+  }
 
   if (route.view === "cosmos") {
     return <CosmosLandingRoute />;

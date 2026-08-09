@@ -1,0 +1,446 @@
+import type { CanonEntity } from "../../api";
+import { resolveDraftInventory } from "../../workflow";
+import type { WorkInProgress } from "../../workflow";
+import { resolveHeroWorkflow, resolveBookWorkflow } from "../../workflow";
+import type { StudioSection } from "../../app/StudioRegistry";
+
+/**
+ * v7.3.0 -- "Intelligent Studio Front Door". This is the Producer's
+ * intent resolver for the front door's one input box -- the PRD's
+ * own architectural mandate, taken literally: "The Producer may use
+ * AI to understand language. Actual entity retrieval must come from
+ * real domain services / Canon" and "Prefer deterministic intent
+ * execution where possible."
+ *
+ * This release's honest scope: EVERY intent this module supports is
+ * resolved with zero AI calls -- plain keyword/pattern matching over
+ * a bounded, enumerable vocabulary (PRD's own "initial supported
+ * discovery intents" list), then real computation over the same
+ * already-loaded Canon graph (`entities: CanonEntity[]`) every other
+ * Studio already reads from. No new fetch, no fabricated entity, no
+ * invented percentage -- filters are answered by calling straight
+ * into the same deterministic resolvers Hero Forge/Book Studio/My
+ * Drafts already ship (`resolveHeroWorkflow`, `resolveBookWorkflow`,
+ * `resolveDraftInventory`), so "characters missing artwork" can never
+ * disagree with what Hero Forge's own ladder says about that same
+ * Character.
+ *
+ * A real LLM-backed free-form understanding layer (the PRD's own
+ * "Producer may use AI to understand language" half of that sentence)
+ * is declined for this Core Release -- documented in
+ * docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md's Declined
+ * section. The existing `/api/ai/*` surface (`ai_assist_service.py`)
+ * is a real, single-call-per-request draft-generation service, not
+ * an intent classifier, and wiring free-form NL parsing through it
+ * this release would be exactly the kind of "propagate raw natural
+ * language through every backend subsystem" the PRD itself warns
+ * against (§14) without a queryable, testable contract behind it.
+ * This resolver *is* that contract -- typed, enumerable, and provable
+ * against real Canon data without a network call.
+ */
+
+export type DiscoveryDomain = "CHARACTER" | "BOOK";
+
+export interface DiscoveryFilters {
+  unfinished?: boolean;
+  published?: boolean;
+  missingArtwork?: boolean;
+  missingVoice?: boolean;
+  missingIllustrations?: boolean;
+}
+
+export type ResolvedIntent =
+  | { type: "LIST"; domain: DiscoveryDomain; filters: DiscoveryFilters; raw: string }
+  | { type: "WHAT_TO_WORK_ON"; raw: string }
+  | { type: "BLOCKERS"; raw: string }
+  | { type: "CONTINUE"; targetName: string | null; raw: string }
+  | { type: "ENTITY_LOOKUP"; targetName: string; raw: string }
+  | { type: "PUBLISH_READINESS"; targetName: string | null; raw: string }
+  | { type: "UNRECOGNIZED"; raw: string };
+
+const FILTER_PHRASES: Array<[RegExp, keyof DiscoveryFilters]> = [
+  [/missing (their |its )?artwork|no artwork|without artwork|no portrait|missing (a |their )?portrait/, "missingArtwork"],
+  [/missing (their |its )?voice|no voice|without voice/, "missingVoice"],
+  [/missing illustrations?|no illustrations?|not illustrated|unillustrated/, "missingIllustrations"],
+  [/unfinished|in progress|incomplete|not (yet )?(done|finished|complete)/, "unfinished"],
+  [/published|finished|complete(d)?|ready/, "published"],
+];
+
+function detectFilters(input: string): DiscoveryFilters {
+  const filters: DiscoveryFilters = {};
+  for (const [pattern, key] of FILTER_PHRASES) {
+    if (pattern.test(input)) filters[key] = true;
+  }
+  // "published" and "unfinished" are mutually exclusive -- the more
+  // specific-sounding phrase (containing "unfinished"/"in progress")
+  // wins if both somehow matched the same input.
+  if (filters.unfinished && filters.published) delete filters.published;
+  return filters;
+}
+
+function detectDomain(input: string): DiscoveryDomain | null {
+  if (/\bbooks?\b|\bstor(y|ies)\b|\bchapters?\b/.test(input)) return "BOOK";
+  if (/\bcharacters?\b|\bheroes\b|\bhero\b/.test(input)) return "CHARACTER";
+  return null;
+}
+
+/** A bare filter phrase carries no domain/verb of its own ("only the
+ * ones missing artwork") -- true when the input is *just* a filter
+ * clause, no "show"/"list"/"open"/"continue" verb attached. This is
+ * the contextual follow-up PRD's §17 asks for: refine the previous
+ * LIST result instead of resolving a brand new intent from scratch. */
+function looksLikeBareFilter(input: string): boolean {
+  const hasVerb = /\b(show|list|find|open|continue|publish|what|is |are |can i)\b/.test(input);
+  return !hasVerb;
+}
+
+function extractQuotedOrTrailingName(input: string, verbPattern: RegExp): string | null {
+  const match = input.match(verbPattern);
+  if (!match) return null;
+  const rest = match[1]?.trim();
+  return rest && rest.length > 0 ? rest : null;
+}
+
+/**
+ * Parses free text into a structured intent. `previous` is the last
+ * *resolved* intent (if any) -- used only to support bare
+ * filter-phrase refinement ("Only the ones missing artwork" after
+ * "Show me all characters"). Every other input is parsed fresh: this
+ * is deliberately not a general conversational memory, matching the
+ * PRD's own "front-door conversation stays lightweight" instruction
+ * (§21).
+ */
+export function parseIntent(rawInput: string, previous: ResolvedIntent | null): ResolvedIntent {
+  const raw = rawInput.trim();
+  const input = raw.toLowerCase();
+
+  if (!input) return { type: "UNRECOGNIZED", raw };
+
+  // Contextual refinement: a bare filter phrase following a LIST
+  // result narrows that same list rather than starting over.
+  if (previous?.type === "LIST" && looksLikeBareFilter(input)) {
+    const additional = detectFilters(input);
+    if (Object.keys(additional).length > 0) {
+      return {
+        type: "LIST",
+        domain: previous.domain,
+        filters: { ...previous.filters, ...additional },
+        raw,
+      };
+    }
+  }
+
+  if (/what should i work on|what('s| is) next|what do i do next/.test(input)) {
+    return { type: "WHAT_TO_WORK_ON", raw };
+  }
+
+  if (/what('s| is) blocking me|what('s| is) blocked|blockers?/.test(input)) {
+    return { type: "BLOCKERS", raw };
+  }
+
+  const publishTarget =
+    extractQuotedOrTrailingName(input, /^can i publish (.+?)\??$/) ??
+    extractQuotedOrTrailingName(input, /^is (.+?) ready to publish\??$/) ??
+    extractQuotedOrTrailingName(input, /^publish (.+?)$/);
+  if (publishTarget !== null || /can i publish|ready to publish/.test(input)) {
+    return { type: "PUBLISH_READINESS", targetName: publishTarget, raw };
+  }
+
+  const continueTarget =
+    extractQuotedOrTrailingName(input, /^continue (.+?)$/) ??
+    extractQuotedOrTrailingName(input, /^keep working on (.+?)$/);
+  if (continueTarget !== null || /^continue$/.test(input)) {
+    return { type: "CONTINUE", targetName: continueTarget, raw };
+  }
+
+  const openTarget =
+    extractQuotedOrTrailingName(input, /^open (.+?)$/) ??
+    extractQuotedOrTrailingName(input, /^show me (.+?)$/) ??
+    extractQuotedOrTrailingName(input, /^find (.+?)$/);
+  if (openTarget !== null && detectDomain(openTarget) === null) {
+    // "Show me all characters" has a domain word and belongs to the
+    // LIST branch below, not a single-entity lookup -- only treat
+    // this as ENTITY_LOOKUP when the remainder doesn't itself read as
+    // a domain-wide discovery phrase ("all ...", "every ...").
+    if (!/^(all|every|any)\b/.test(openTarget)) {
+      return { type: "ENTITY_LOOKUP", targetName: openTarget, raw };
+    }
+  }
+
+  const domain = detectDomain(input);
+  if (domain) {
+    return { type: "LIST", domain, filters: detectFilters(input), raw };
+  }
+
+  return { type: "UNRECOGNIZED", raw };
+}
+
+export interface FrontDoorResultItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  statusLabel: string;
+  detail: string;
+  actionLabel: string;
+  targetSection: StudioSection;
+  targetEntityId: string | null;
+  complete: boolean;
+}
+
+export interface FrontDoorResult {
+  kind: "list" | "message" | "unrecognized";
+  summary: string;
+  items: FrontDoorResultItem[];
+}
+
+function characterToItem(character: CanonEntity, entities: CanonEntity[]): FrontDoorResultItem {
+  const rec = resolveHeroWorkflow(character, entities);
+  return {
+    id: character.id,
+    title: character.name,
+    subtitle: typeof character.data.role === "string" ? (character.data.role as string) : "Character",
+    statusLabel: rec.complete ? "Active in story" : rec.title,
+    detail: rec.reason,
+    actionLabel: rec.complete ? "View" : rec.title,
+    targetSection: rec.deepLink?.section ?? "characters",
+    targetEntityId: rec.deepLink?.entityId ?? character.id,
+    complete: Boolean(rec.complete),
+  };
+}
+
+function bookToItem(book: CanonEntity, entities: CanonEntity[]): FrontDoorResultItem {
+  const rec = resolveBookWorkflow(book, entities);
+  const title = typeof book.data.title === "string" && book.data.title.trim() ? book.data.title.trim() : book.name;
+  return {
+    id: book.id,
+    title,
+    subtitle: "Book",
+    statusLabel: rec.complete ? "Published" : rec.title,
+    detail: rec.reason,
+    actionLabel: rec.complete ? "View" : rec.title,
+    targetSection: rec.deepLink?.section ?? "books",
+    targetEntityId: rec.deepLink?.entityId ?? book.id,
+    complete: Boolean(rec.complete),
+  };
+}
+
+function hasMilestone(item: ReturnType<typeof resolveHeroWorkflow>, label: string): boolean {
+  return item.milestones.find((m) => m.label === label)?.done === true;
+}
+
+function applyCharacterFilters(
+  character: CanonEntity,
+  entities: CanonEntity[],
+  filters: DiscoveryFilters,
+): boolean {
+  const rec = resolveHeroWorkflow(character, entities);
+  if (filters.missingArtwork && hasMilestone(rec, "Portrait published")) return false;
+  if (filters.missingVoice && hasMilestone(rec, "Voice authored")) return false;
+  if (filters.unfinished && rec.complete) return false;
+  if (filters.published && !rec.complete) return false;
+  return true;
+}
+
+function applyBookFilters(book: CanonEntity, entities: CanonEntity[], filters: DiscoveryFilters): boolean {
+  const rec = resolveBookWorkflow(book, entities);
+  if (filters.missingIllustrations && rec.actionId !== "book.illustrate") return false;
+  if (filters.unfinished && rec.complete) return false;
+  if (filters.published && !rec.complete) return false;
+  return true;
+}
+
+function findByName(entities: CanonEntity[], type: string, name: string): CanonEntity | null {
+  const query = name.trim().toLowerCase();
+  if (!query) return null;
+  const exact = entities.find((e) => e.type === type && e.name.toLowerCase() === query);
+  if (exact) return exact;
+  return entities.find((e) => e.type === type && e.name.toLowerCase().includes(query)) ?? null;
+}
+
+function findEntityByNameAnyType(entities: CanonEntity[], name: string): CanonEntity | null {
+  return findByName(entities, "Character", name) ?? findByName(entities, "Book", name);
+}
+
+/** Publish readiness is a Production-level (Book-level) gate --
+ * `getReleaseReadiness()` takes a Production id, and
+ * `FrontDoor.tsx`'s `productionByBookId` map is keyed by Book id, not
+ * Character id. "Can I publish Vector?" names a Character, so this
+ * resolves to the real Book that Character stars in (`Book.data.
+ * primary_characters`, the same pointer `draftInventory.ts`'s own
+ * `heroNamesForBook()` already reads) before the caller looks up a
+ * Production for it. Falls back to the Character itself (no
+ * production-percent enrichment, no fabricated readiness) if this
+ * Character doesn't appear as a primary character on any Book --
+ * an honest "nothing to check yet" rather than a wrong book. */
+function resolvePublishTarget(entity: CanonEntity, entities: CanonEntity[]): CanonEntity {
+  if (entity.type !== "Character") return entity;
+  const book = entities
+    .filter((e) => e.type === "Book")
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .find((b) => {
+      const ids = Array.isArray(b.data.primary_characters)
+        ? (b.data.primary_characters as unknown[]).filter(
+            (id): id is string => typeof id === "string",
+          )
+        : [];
+      return ids.includes(entity.id);
+    });
+  return book ?? entity;
+}
+
+/** Resolves a structured intent into real, actionable results. Pure
+ * and synchronous -- everything here is a function of the
+ * already-loaded `entities` graph, the same "no new fetch" contract
+ * every resolver in `src/workflow/` already follows. Production-scoped
+ * questions this release deliberately routes through the real backend
+ * (`getProductionPlan`/`getReleaseReadiness`, both already canonical
+ * -- see productionStudio.ts) are handled by the caller (`FrontDoor.tsx`),
+ * not here; this module never fabricates a percentage or a blocker. */
+export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): FrontDoorResult {
+  switch (intent.type) {
+    case "LIST": {
+      if (intent.domain === "CHARACTER") {
+        const items = entities
+          .filter((e) => e.type === "Character")
+          .filter((c) => applyCharacterFilters(c, entities, intent.filters))
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((c) => characterToItem(c, entities));
+        return {
+          kind: "list",
+          summary: describeListSummary("character", items.length, intent.filters),
+          items,
+        };
+      }
+      const items = entities
+        .filter((e) => e.type === "Book")
+        .filter((b) => applyBookFilters(b, entities, intent.filters))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((b) => bookToItem(b, entities));
+      return {
+        kind: "list",
+        summary: describeListSummary("book", items.length, intent.filters),
+        items,
+      };
+    }
+
+    case "WHAT_TO_WORK_ON": {
+      const inventory = resolveDraftInventory(entities).filter((i) => !i.complete);
+      if (inventory.length === 0) {
+        return { kind: "message", summary: "Everything in progress is finished. Nothing needs attention right now.", items: [] };
+      }
+      const top = inventory[0];
+      return {
+        kind: "list",
+        summary: `${workKindLabel(top)}: ${top.stageLabel}. ${top.reason}`,
+        items: [workItemToResultItem(top)],
+      };
+    }
+
+    case "BLOCKERS": {
+      // Frontend-deterministic blockers: the only real, always-true
+      // blocking dependency this app's own resolvers document (see
+      // characterProductionLadder.ts's own "blockedReason" notes) is
+      // Book Illustrations needing a written Scene first, and a
+      // Character's Publish step needing a published Portrait first.
+      // Anything Production-job-level (a failed generation, a
+      // governance gate) is real too, but lives behind the backend
+      // Release Ceremony/production-jobs endpoints -- FrontDoor.tsx
+      // layers that in separately rather than this module guessing.
+      const inventory = resolveDraftInventory(entities).filter((i) => !i.complete);
+      if (inventory.length === 0) {
+        return { kind: "message", summary: "Nothing is blocked right now.", items: [] };
+      }
+      return {
+        kind: "list",
+        summary: `${inventory.length} unfinished ${inventory.length === 1 ? "item needs" : "items need"} attention.`,
+        items: inventory.slice(0, 5).map(workItemToResultItem),
+      };
+    }
+
+    case "CONTINUE": {
+      if (intent.targetName) {
+        const entity = findEntityByNameAnyType(entities, intent.targetName);
+        if (!entity) {
+          return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
+        }
+        const item = entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities);
+        return { kind: "list", summary: item.statusLabel, items: [item] };
+      }
+      const inventory = resolveDraftInventory(entities).filter((i) => !i.complete);
+      if (inventory.length === 0) {
+        return { kind: "message", summary: "Nothing is in progress right now.", items: [] };
+      }
+      return { kind: "list", summary: workItemToResultItem(inventory[0]).statusLabel, items: [workItemToResultItem(inventory[0])] };
+    }
+
+    case "ENTITY_LOOKUP": {
+      const entity = findEntityByNameAnyType(entities, intent.targetName);
+      if (!entity) {
+        return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
+      }
+      const item = entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities);
+      return { kind: "list", summary: `${entity.name} -- ${item.statusLabel}`, items: [item] };
+    }
+
+    case "PUBLISH_READINESS": {
+      // Resolved as a plain lookup here; FrontDoor.tsx follows up with
+      // the real `getReleaseReadiness()` backend call for the matched
+      // Production before rendering a Publish button -- this module
+      // never claims something is publishable on its own.
+      if (!intent.targetName) {
+        return { kind: "message", summary: "Which production? Try “Can I publish Vector?”", items: [] };
+      }
+      const matched = findEntityByNameAnyType(entities, intent.targetName);
+      if (!matched) {
+        return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
+      }
+      const entity = resolvePublishTarget(matched, entities);
+      const item = entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities);
+      return { kind: "list", summary: `Checking ${matched.name}'s publish readiness...`, items: [item] };
+    }
+
+    case "UNRECOGNIZED":
+    default:
+      return {
+        kind: "unrecognized",
+        summary: "I don't have a way to answer that yet. Try one of the suggestions below.",
+        items: [],
+      };
+  }
+}
+
+function workKindLabel(item: WorkInProgress): string {
+  const labels: Record<WorkInProgress["kind"], string> = {
+    book: "Book",
+    hero: "Character",
+    artwork: "Artwork",
+    voice: "Voice",
+  };
+  return labels[item.kind];
+}
+
+function workItemToResultItem(item: WorkInProgress): FrontDoorResultItem {
+  return {
+    id: item.entity.id,
+    title: item.title,
+    subtitle: item.subtitle,
+    statusLabel: item.stageLabel,
+    detail: item.reason,
+    actionLabel: item.stageLabel,
+    targetSection: item.deepLink.section,
+    targetEntityId: item.deepLink.entityId ?? item.entity.id,
+    complete: item.complete,
+  };
+}
+
+function describeListSummary(noun: "character" | "book", count: number, filters: DiscoveryFilters): string {
+  const filterWords: string[] = [];
+  if (filters.missingArtwork) filterWords.push("missing artwork");
+  if (filters.missingVoice) filterWords.push("missing voice");
+  if (filters.missingIllustrations) filterWords.push("missing illustrations");
+  if (filters.unfinished) filterWords.push("unfinished");
+  if (filters.published) filterWords.push("published");
+  const plural = count === 1 ? noun : `${noun}s`;
+  const filterText = filterWords.length > 0 ? ` (${filterWords.join(", ")})` : "";
+  return `${count} ${plural}${filterText}.`;
+}
