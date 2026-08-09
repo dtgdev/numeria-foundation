@@ -4,6 +4,7 @@ import { useStudio } from "../hooks";
 import StudioApplication from "../StudioApplication";
 import CosmosLandingRoute from "./CosmosLandingRoute";
 import FrontDoor from "../intelligence/FrontDoor";
+import TaskWorkspace from "../intelligence/TaskWorkspace";
 import { navigate, resolveRoute, useRoutePath } from "./router";
 
 /**
@@ -61,6 +62,10 @@ export default function AppRouter() {
 
   if (route.view === "cosmos") {
     return <CosmosLandingRoute />;
+  }
+
+  if (route.view === "task") {
+    return <TaskWorkspace section={route.section} />;
   }
 
   return <StudioApplication />;

@@ -81,7 +81,8 @@ export function useRoutePath(): string {
 export type ResolvedRoute =
   | { view: "frontdoor" }
   | { view: "cosmos" }
-  | { view: "studio"; section: StudioSection };
+  | { view: "studio"; section: StudioSection }
+  | { view: "task"; section: StudioSection };
 
 const STUDIO_SECTION_IDS = new Set<string>(STUDIOS.map((studio) => studio.id));
 
@@ -138,6 +139,22 @@ export function resolveRoute(pathname: string): ResolvedRoute {
 
   if (path === "/dashboard") {
     return { view: "studio", section: "dashboard" };
+  }
+
+  // v7.5.0 -- "Intelligent Task Workspace". `/task/<section>` is the
+  // Task Workspace's own route, checked before the generic `/<section>`
+  // match below so `/task/artwork` never gets mistaken for a literal
+  // (non-existent) "task" StudioSection -- it opens the same "artwork"
+  // Studio content, just inside the lighter Task Workspace shell rather
+  // than full Studio navigation. Entity focus is carried the same way
+  // every other route here carries it: `selectEntity()` beforehand,
+  // never an id in the URL (see this file's own docstring).
+  if (path.startsWith("/task/")) {
+    const taskCandidate = path.slice(6);
+    if (STUDIO_SECTION_IDS.has(taskCandidate)) {
+      return { view: "task", section: taskCandidate as StudioSection };
+    }
+    return { view: "frontdoor" };
   }
 
   const candidate = path.slice(1);

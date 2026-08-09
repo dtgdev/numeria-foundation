@@ -1,0 +1,188 @@
+/* v7.5.0 -- "Intelligent Task Workspace". One shell, reused for every
+   task kind -- the Working Area's own Studio content supplies its own
+   internal layout; this file only styles the chrome around it (Task
+   Header, persistent Producer strip, Advanced disclosure, three-control
+   nav footer). Tokens only, matching every other Studio surface. */
+
+.task-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--numeria-surface-soft);
+}
+
+.task-workspace-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-4, 16px);
+  padding: var(--numeria-space-4, 20px) var(--numeria-space-5, 28px);
+  border-bottom: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+}
+
+.task-workspace-header-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.task-workspace-eyebrow {
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--numeria-text-muted);
+}
+
+.task-workspace-title {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--numeria-text);
+}
+
+.task-workspace-back-link {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+  padding: 4px;
+  white-space: nowrap;
+}
+
+.task-workspace-back-link:hover,
+.task-workspace-back-link:focus-visible {
+  color: var(--numeria-canon-blue-dark);
+}
+
+/* Persistent Producer strip -- unlike a Studio's own nav, this never
+   disappears while a task is open (PRD: "the Producer stays visible
+   throughout"). Explains *why*, never *how*. */
+.task-workspace-producer {
+  display: flex;
+  align-items: baseline;
+  gap: var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-3, 12px) var(--numeria-space-5, 28px);
+  background: var(--numeria-surface-silver);
+  border-bottom: 1px solid var(--numeria-border);
+}
+
+.task-workspace-producer-kicker {
+  flex: none;
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--numeria-text-muted);
+  font-weight: 600;
+}
+
+.task-workspace-producer-copy {
+  margin: 0;
+  color: var(--numeria-text-subtle, #3f4759);
+  font-size: var(--numeria-font-size-sm, 0.9rem);
+}
+
+.task-workspace-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.task-workspace-working-area {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.task-workspace-advanced {
+  padding: var(--numeria-space-4, 16px) var(--numeria-space-5, 28px);
+  border-top: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+}
+
+.task-workspace-advanced-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px var(--numeria-space-4, 16px);
+  margin: 0 0 var(--numeria-space-3, 12px);
+}
+
+.task-workspace-advanced-grid dt {
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--numeria-text-muted);
+}
+
+.task-workspace-advanced-grid dd {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text);
+}
+
+.task-workspace-advanced-milestones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.milestone-done {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.milestone-pending {
+  color: var(--numeria-text-muted);
+}
+
+.task-workspace-advanced-links {
+  display: flex;
+  gap: var(--numeria-space-3, 12px);
+  margin: 0;
+}
+
+.task-workspace-link {
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.task-workspace-link:hover,
+.task-workspace-link:focus-visible {
+  color: var(--numeria-canon-blue-dark);
+}
+
+/* Exactly three persistent nav controls -- Continue / Back to
+   Producer / Advanced -- nothing else (PRD: "no menus, no routing
+   decisions"). */
+.task-workspace-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--numeria-space-3, 12px);
+  padding: var(--numeria-space-4, 16px) var(--numeria-space-5, 28px);
+  border-top: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+}
+
+.task-workspace-advanced-toggle {
+  margin-right: auto;
+  background: none;
+  border: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.task-workspace-advanced-toggle:hover,
+.task-workspace-advanced-toggle:focus-visible {
+  color: var(--numeria-canon-blue-dark);
+}

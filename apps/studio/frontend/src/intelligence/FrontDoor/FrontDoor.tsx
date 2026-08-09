@@ -56,7 +56,7 @@ import "./FrontDoor.css";
  * the Cosmos experience.
  */
 export default function FrontDoor() {
-  const { entities, loading, error, loadStudio, selectEntity, setActiveSection } = useStudio();
+  const { entities, loading, error, loadStudio, selectEntity } = useStudio();
 
   const [input, setInput] = useState("");
   const [lastIntent, setLastIntent] = useState<ResolvedIntent | null>(null);
@@ -99,13 +99,36 @@ export default function FrontDoor() {
     return map;
   }, [entities]);
 
-  const goTo = useCallback(
+  // v7.5.0 -- "Intelligent Task Workspace". Every Continue action from
+  // the Producer now opens the single, focused Task Workspace instead
+  // of raw Studio navigation -- "Studios are implementation details.
+  // Tasks are the user experience." Reuses the same
+  // selectEntity()-then-navigate() convention the pre-v7.5.0 `goTo`
+  // helper used (see `app/router.ts`'s own docstring on how entity
+  // focus is carried); only the destination path changes, from
+  // `/<section>` (full Studio chrome) to `/task/<section>` (the
+  // lighter Task Workspace shell hosting the same Studio content).
+  //
+  // Scoped to Front Door's own Continue actions only this release --
+  // every in-Studio "Continue" card (`WhatsNextCard`/
+  // `ProductionMissionCard`, rendered inside Character Studio, Book
+  // Studio, Animation Studio, ...) still opens its target Studio
+  // directly, unchanged. Rewiring those project-wide would mean
+  // auditing every one of those mount points for a "workspace inside
+  // a workspace" nesting risk (a Task Workspace opened from inside
+  // Character Studio's own WhatsNextCard, for instance, still needs a
+  // real "Back to Producer" exit) -- real work this release doesn't
+  // do. Front Door is the one surface the PRD's "Continue Means
+  // Continue" flow actually describes end to end (Front Door ->
+  // Producer -> Task Workspace -> Producer), so it's the one wired
+  // this release; see docs/architecture/INTELLIGENT_TASK_WORKSPACE.md's
+  // Declined section.
+  const goToTask = useCallback(
     (section: FrontDoorResultItem["targetSection"], entityId: string | null) => {
       selectEntity(entityId);
-      setActiveSection(section);
-      navigate(`/${section}`);
+      navigate(`/task/${section}`);
     },
-    [selectEntity, setActiveSection],
+    [selectEntity],
   );
 
   const runIntent = useCallback(
@@ -145,16 +168,16 @@ export default function FrontDoor() {
 
   const handleContinueItem = useCallback(
     (item: WorkInProgress) => {
-      goTo(item.deepLink.section, item.deepLink.entityId ?? item.entity.id);
+      goToTask(item.deepLink.section, item.deepLink.entityId ?? item.entity.id);
     },
-    [goTo],
+    [goToTask],
   );
 
   const handleResultAction = useCallback(
     (item: FrontDoorResultItem) => {
-      goTo(item.targetSection, item.targetEntityId);
+      goToTask(item.targetSection, item.targetEntityId);
     },
-    [goTo],
+    [goToTask],
   );
 
   const toggleProducerAdvanced = useCallback(() => {
@@ -309,7 +332,9 @@ export default function FrontDoor() {
                 ))}
               </ul>
               {readiness.readiness.ready && (
-                <Button onClick={() => goTo(readiness.item.targetSection, readiness.item.targetEntityId)}>
+                <Button
+                  onClick={() => goToTask(readiness.item.targetSection, readiness.item.targetEntityId)}
+                >
                   Publish
                 </Button>
               )}
