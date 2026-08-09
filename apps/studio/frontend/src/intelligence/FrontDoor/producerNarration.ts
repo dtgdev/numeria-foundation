@@ -1,19 +1,26 @@
 import type { CanonEntity } from "../../api";
 import type { WorkInProgress } from "../../workflow";
-import { composeWelcomeBack } from "../../workflow";
 import { resolveCharacterLastActivity } from "../../studios/CharacterStudio/characterActivity";
 
 import type { FrontDoorResultItem } from "./intentResolver";
 
 /**
- * v7.4.0 -- "One Page. One Producer. One Next Step." This module is
- * the front door's own persona voice -- the natural-language layer
- * the PRD asks for ("Next we'll..." / "Almost done..." never "Stage:
- * Resolver: Workflow:"). It composes sentences purely from data this
- * app already computed honestly (`WorkInProgress`'s own
+ * v7.4.0 -- "One Page. One Producer. One Next Step." v7.6.0 -- "The
+ * Producer's Voice" rewrote this module's sentences to read like a
+ * creative producer talking to the person, not a status panel
+ * reporting on them: a real time-of-day greeting (`now.getHours()`,
+ * the actual client clock -- never a fabricated "good morning" when
+ * it's midnight), the real signed-in user's first name when one
+ * exists (`AuthContext`'s own `UserSummary.display_name`, never a
+ * hardcoded name), and a "Today we'll..." / "Ready?" cadence instead
+ * of a "Welcome back. Next:" label pair. Every fact still comes from
+ * data this app already computed honestly (`WorkInProgress`'s own
  * `title`/`stageLabel`/`reason`, `characterActivity.ts`'s real
- * last-approved-take timestamp) -- no new fetch, no fabricated time
- * estimate, no invented percentage.
+ * last-approved-take timestamp) -- still no new fetch, still no
+ * fabricated time estimate ("this should take 15 minutes" -- no real
+ * data source for that exists in this Canon, so this release doesn't
+ * fabricate one, same declined item as v7.4.0), still no invented
+ * percentage.
  *
  * Deliberately narrower than `producerVoice.ts` (v7.1.0): that module
  * speaks over the *richer* 11-step Character Production Ladder
@@ -22,47 +29,82 @@ import type { FrontDoorResultItem } from "./intentResolver";
  * for every Character on every page load. The front door's single
  * recommendation instead sources from `resolveDraftInventory()`'s own
  * top-priority item -- already the one real "what's next" signal
- * every Studio agrees on -- and narrates *that*, reusing
- * `composeWelcomeBack()` for the one case (a Character) where a real
- * "yesterday" memory already exists. For every other kind (book,
- * artwork, voice), this is an honest continuity line with no
- * fabricated memory, not a guess dressed up as one.
+ * every Studio agrees on -- and narrates *that*.
  */
 
+function timeOfDayGreeting(now: Date): string {
+  const hour = now.getHours();
+  if (hour < 5) return "Good evening";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+/** v7.6.0 -- built from `AuthContext`'s real `UserSummary.display_name`
+ * when the creator is actually signed in; `null` (an unaddressed
+ * "Good afternoon.") when signed out or still loading -- an honest
+ * omission rather than a fabricated name. First token only ("Dawit
+ * G." -> "Dawit"), matching the PRD's own worked example's informal
+ * address. */
+export function composeGreeting(userName: string | null, now: Date = new Date()): string {
+  const word = timeOfDayGreeting(now);
+  const firstName = userName?.trim().split(/\s+/)[0] ?? null;
+  return firstName ? `${word}, ${firstName}.` : `${word}.`;
+}
+
 /** PRD's own worked example ("Welcome back. Yesterday we finished
- * Vector's portrait. Next: Create expressions.") -- built from
- * `characterActivity.ts`'s real signal when the recommendation is a
- * Character, honest fallback otherwise. Never invents a duration
- * estimate ("about five minutes") -- no real data source for that
- * exists in this Canon, so this release doesn't fabricate one. */
+ * Vector's portrait. Next: Create expressions.") rewritten in v7.6.0
+ * to the PRD's newer, warmer shape ("Good afternoon. X is waiting for
+ * us. Today we'll Y. Ready?"), built from `characterActivity.ts`'s
+ * real signal when the recommendation is a Character, an honest
+ * fallback otherwise. Never invents a duration estimate ("about five
+ * minutes") -- no real data source for that exists in this Canon, so
+ * this release doesn't fabricate one. */
 export interface ProducerCardContent {
-  /** The full "Welcome back..." sentence, already including the next
-   * step when `composeWelcomeBack` had a real memory to fold it into. */
+  /** "Good afternoon, Dawit." / "Good afternoon." -- always present. */
+  greeting: string;
+  /** The real continuity fact -- either "X is waiting for us." or,
+   * when a real Character last-activity memory exists, "Yesterday we
+   * finished X's Y, <relative time>." */
   headline: string;
-  /** A standalone "Next: ..." sentence -- only non-empty when
-   * `headline` didn't already state the next step itself. */
+  /** "Today we'll <the real next step, in plain language>." */
   next: string;
-  /** The underlying structural reason -- shown only behind "Why this
-   * next?" (Progressive Disclosure), never in the primary sentence. */
+  /** "Ready?" -- only ever this literal word; never a fabricated time
+   * estimate or false urgency. */
+  prompt: string;
+  /** The underlying structural reason -- shown only behind "Advanced"
+   * (Progressive Disclosure), never in the primary sentence. */
   why: string;
 }
 
 export function composeProducerCard(
   item: WorkInProgress,
   entities: CanonEntity[],
+  userName: string | null = null,
   now: Date = new Date(),
 ): ProducerCardContent {
+  const greeting = composeGreeting(userName, now);
+  const next = `Today we'll ${item.stageLabel.toLowerCase()}.`;
+
   if (item.kind === "hero") {
     const lastActivity = resolveCharacterLastActivity(item.entity.id, entities, now);
-    const welcomeBack = composeWelcomeBack(lastActivity, item.stageLabel, item.title);
-    if (welcomeBack) {
-      return { headline: welcomeBack, next: "", why: item.reason };
+    if (lastActivity) {
+      const name = item.title.replace(/^Publish /, "");
+      return {
+        greeting,
+        headline: `Yesterday we finished ${name}'s ${lastActivity.stepLabel.toLowerCase()}, ${lastActivity.relativeLabel}.`,
+        next,
+        prompt: "Ready?",
+        why: item.reason,
+      };
     }
   }
 
   return {
-    headline: `Welcome back. Let's continue with ${item.title}.`,
-    next: `Next: ${item.stageLabel}.`,
+    greeting,
+    headline: `${item.title} is waiting for us.`,
+    next,
+    prompt: "Ready?",
     why: item.reason,
   };
 }

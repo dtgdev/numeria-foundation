@@ -356,3 +356,194 @@ instead.
 - `apps/studio/frontend/src/intelligence/FrontDoor/intentResolver.ts`
   (one-line copy fix -- "Which production?" -> "Which one?")
 - `docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md` (this section)
+
+
+## v7.6.0 -- "The Producer's Voice"
+
+### What this is
+
+After v7.5.0 shipped, the user reviewed the running Front Door and
+sent detailed feedback: the page's layout and focus were working, but
+"the Producer is still behaving like a status panel" -- its copy read
+like software ("Welcome back. Let's continue with X. Next: Continue
+writing -- Chapter 1.") rather than "a creative producer... sitting
+down with a knowledgeable creative partner." The feedback laid out,
+with worked examples, a warmer voice, a richer search vocabulary, a
+proactive opening line, fewer/smarter suggestion chips, real per-item
+production progress on Continue Creating, and a "Your Creative
+Producer" identity line in the header.
+
+This release scopes that feedback to what's honestly buildable from
+data this app already computes -- the same discipline every release
+this session has followed. Two items from the feedback are explicitly
+declined below rather than faked.
+
+### What shipped
+
+**Warmer, time-aware, personally-addressed narration.**
+`producerNarration.ts` gained `composeGreeting()` (a real
+`now.getHours()` time-of-day greeting -- "Good morning"/"Good
+afternoon"/"Good evening", never a fabricated one) and
+`composeProducerCard()`, which restructures the Producer card into
+`greeting` / `headline` / `next` / `prompt` / `why` fields matching
+the PRD's own worked cadence ("Good afternoon, Dawit. X is waiting for
+us. Today we'll Y. Ready?"). The greeting is addressed by first name
+only when a creator is actually signed in (`AuthContext`'s real
+`UserSummary.display_name`, read via `useAuth()` in `FrontDoor.tsx` --
+`null` while loading or signed out, so the greeting stays
+unaddressed rather than guessing a name). When the top recommendation
+is a Character with a real last-approved-take timestamp
+(`characterActivity.ts`'s `resolveCharacterLastActivity()`, already
+built for the Hero Command Deck), the headline becomes "Yesterday we
+finished X's <step>, <real relative time>." instead of the generic "X
+is waiting for us." -- real continuity, not an invented one.
+`producerVoice.ts`'s shared `composeWelcomeBack()` (consumed elsewhere
+by the Character Production Ladder) was left untouched; this release's
+warmer phrasing lives entirely in `producerNarration.ts` to avoid
+unintended blast radius on that other consumer.
+
+**Header identity line.** `FrontDoor.tsx`'s header gained a "Your
+Creative Producer" line between the "Numeria" mark and the tagline
+(`.front-door-persona` in `FrontDoor.css`), addressing the PRD's ask
+to signal "this isn't just another search page" without discarding the
+existing tagline question.
+
+**Fewer, smarter suggestion chips.** The old static 6-chip
+`SUGGESTED_PROMPTS` constant is replaced by `buildSuggestedPrompts()`,
+a pure function returning 3-4 chips: one dynamic and real ("Continue
+<the actual top recommendation's title>", omitted entirely when
+nothing is in progress) plus three curated, still-generic prompts.
+"Fewer. Smarter," per the PRD's own framing -- never a fabricated
+cross-production ranking chip.
+
+**Real per-item progress on Continue Creating.** Each Continue
+Creating card now renders a small milestone list under its title,
+reusing `resolveWorkflow(item.entity, entities).milestones` -- the
+exact same real per-department data (`CreativeMilestone[]`, e.g.
+"Portrait published: live", "Voice authored: no voice block" for
+Characters; "Story written: 6/8 chapters" for Books) the Producer card
+and Task Workspace already read from. No new computation, no
+percentage -- real label/detail pairs only, styled with a done/pending
+color split (`.front-door-milestone-done` / `-pending`).
+
+**Search vocabulary expansion.** `intentResolver.ts` gained five
+deterministic pattern fixes, each traced against the PRD's own 13
+example phrases:
+
+1. **Bare-CONTINUE trailing phrases.** "Continue yesterday" and
+   "Continue where I stopped" no longer resolve as a failed
+   entity-name lookup ("Nothing named 'yesterday' was found."). A
+   small closed vocabulary of non-entity trailers
+   (`yesterday`/`today`/`where i (left off|stopped)`/etc.) is checked
+   before treating the trailing text as a name; a match falls through
+   to bare `CONTINUE` (the Producer's own top recommendation), same as
+   typing "Continue" alone.
+2. **Character-domain default for voice/artwork-only filters.** "Who
+   still needs a voice?" has no domain word ("characters"/"books"),
+   so it previously fell through to `UNRECOGNIZED`. Since
+   `missingVoice`/`missingArtwork` are filters `applyBookFilters()`
+   never consumes, a `LIST` intent with domain defaulted to
+   `CHARACTER` is now returned whenever one of those two filters is
+   detected without an explicit domain word. `missingVoice`'s own
+   regex was also widened to catch "needs/needing a voice" phrasing,
+   not just "no voice"/"without voice".
+3. **"Take me to X" -> ENTITY_LOOKUP.** Added alongside the existing
+   "open X"/"show me X"/"find X" patterns.
+4. **Widened `missingArtwork` regex** to catch "without portraits"
+   (plural) in addition to the existing "without artwork"/"no
+   portrait" (singular) phrasings.
+5. **Widened `BLOCKERS` regex** to drop the literal requirement for
+   the word "me" -- "What's blocking publication?" now matches, not
+   just "What's blocking me?".
+
+All 13 of the PRD's own example phrases were traced against the final
+resolver (script output below, Verification section) to confirm each
+either resolves correctly or fails gracefully to `UNRECOGNIZED` (never
+a wrong, silent mis-resolution).
+
+### Verification performed
+
+- `npx tsc -b --force` in `apps/studio/frontend`: clean, zero errors,
+  run twice -- once after `FrontDoor.tsx`/`producerNarration.ts`
+  changes, again after the `intentResolver.ts` vocabulary changes.
+- CSS brace-balance (46 open / 46 close) and full `className`
+  cross-reference between `FrontDoor.tsx` and `FrontDoor.css` for
+  every class this release added
+  (`front-door-persona`/`producer-greeting`/`front-door-continue-milestones`/
+  `front-door-milestone-done`/`-pending`) -- all defined, all used.
+  (One pre-existing, unrelated gap noted and left alone: the bare
+  `.front-door-continue` section wrapper class has no CSS rule of its
+  own; that predates this release and isn't part of this feedback.)
+- Traced all 13 of the PRD's own example search phrases against the
+  final `intentResolver.ts` via a standalone Node reimplementation of
+  its regex logic (kept deterministic and dependency-free for the
+  trace): `Publish Vector` -> `PUBLISH_READINESS`; `Continue yesterday`
+  / `Continue where I stopped` -> bare `CONTINUE`; `Show unfinished
+  books` -> `LIST` (BOOK, unfinished); `Who still needs a voice?` ->
+  `LIST` (CHARACTER, missingVoice); `Take me to Detective Derivative`
+  -> `ENTITY_LOOKUP`; `Show characters without portraits` -> `LIST`
+  (CHARACTER, missingArtwork); `What's blocking publication?` ->
+  `BLOCKERS`. Three phrases correctly fall through to `UNRECOGNIZED`
+  as designed (declined, below): `Show all villains` (no
+  villain/role taxonomy in this Canon), `Animate Vector` /
+  `Generate a new expression` (action-execution verbs, out of scope).
+  `Illustrate Chapter 4` and `Publish everything ready` resolve to
+  pre-existing (not newly introduced) behavior unchanged by this
+  release -- flagged, not fixed, since they're outside the 5 designed
+  fixes for this Core Release.
+- Confirmed `resolveCharacterLastActivity()` (used by the new headline
+  branch) and `AuthContext`'s `UserSummary.display_name` (used by
+  `composeGreeting()`) are both real, already-shipped signals -- no
+  new backend call.
+- Confirmed `resolveWorkflow(entity, entities).milestones` used on
+  Continue Creating cards is the exact same call already made by the
+  Producer card and Task Workspace -- never a second, disagreeing
+  calculation.
+
+### Declined (and why)
+
+- **A real proactive cross-production ranking on open** ("You have
+  three active productions. The closest to publication is Vector.").
+  No cheap-enough-to-compute-on-every-page-load data source for
+  "closest to publication across all productions" exists; the same
+  category of decline already made in v7.3.0/v7.4.0 for the same
+  reason (computing full readiness for every production on every page
+  load is real, uncomputed work this release doesn't do). The
+  existing single top-priority recommendation (`resolveDraftInventory()`'s
+  own ranking) remains the real, honest proxy.
+- **Fabricated time estimates** ("This should take about 15
+  minutes."). Explicitly re-declined, consistent with the identical
+  decline already made in v7.4.0 -- no real duration data source
+  exists in this Canon.
+- **The Producer "explaining" causal chains** ("Because the story
+  can't be illustrated until its prose is finished. After Chapter 1
+  we'll automatically move to artwork."). The `why` field already
+  surfaces the real structural reason a resolver computed (behind
+  Advanced); a predictive "and then automatically X" sentence would
+  require a resolver that computes the *next* recommendation after
+  the current one completes, which none of this app's workflow
+  resolvers do today -- flagged as a future refinement, not built
+  here.
+- **Full free-form vocabulary coverage for every worked example.**
+  `Illustrate Chapter 4`, `Animate Vector`, `Publish everything ready`,
+  `Generate a new expression`, and `Show all villains` remain out of
+  scope this release -- action-execution verbs, bulk operations, and a
+  villain/role taxonomy this Canon's data model doesn't have, the same
+  category of decline `intentResolver.ts`'s own module docstring has
+  documented since v7.3.0.
+
+### Files changed (v7.6.0)
+
+- `apps/studio/frontend/src/intelligence/FrontDoor/producerNarration.ts`
+  (rewritten -- `composeGreeting()`, `composeProducerCard()`)
+- `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.tsx`
+  (edited -- persona header line, `useAuth()` wiring, restructured
+  Producer card JSX, dynamic `buildSuggestedPrompts()`, per-item
+  milestone rendering on Continue Creating)
+- `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.css`
+  (edited -- new classes for the above)
+- `apps/studio/frontend/src/intelligence/FrontDoor/intentResolver.ts`
+  (edited -- 5 vocabulary fixes: bare-CONTINUE trailers,
+  Character-domain default, "take me to X", widened
+  missingArtwork/BLOCKERS regexes)
+- `docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md` (this section)

@@ -59,8 +59,8 @@ export type ResolvedIntent =
   | { type: "UNRECOGNIZED"; raw: string };
 
 const FILTER_PHRASES: Array<[RegExp, keyof DiscoveryFilters]> = [
-  [/missing (their |its )?artwork|no artwork|without artwork|no portrait|missing (a |their )?portrait/, "missingArtwork"],
-  [/missing (their |its )?voice|no voice|without voice/, "missingVoice"],
+  [/missing (their |its )?artwork|no artwork|without artwork|no portraits?|missing (a |their )?portraits?|without portraits?/, "missingArtwork"],
+  [/missing (their |its )?voice|no voice|without voice|(needs?|needing) (a |their )?voice/, "missingVoice"],
   [/missing illustrations?|no illustrations?|not illustrated|unillustrated/, "missingIllustrations"],
   [/unfinished|in progress|incomplete|not (yet )?(done|finished|complete)/, "unfinished"],
   [/published|finished|complete(d)?|ready/, "published"],
@@ -134,7 +134,7 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     return { type: "WHAT_TO_WORK_ON", raw };
   }
 
-  if (/what('s| is) blocking me|what('s| is) blocked|blockers?/.test(input)) {
+  if (/what('s| is) blocking|what('s| is) blocked|blockers?/.test(input)) {
     return { type: "BLOCKERS", raw };
   }
 
@@ -146,17 +146,26 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     return { type: "PUBLISH_READINESS", targetName: publishTarget, raw };
   }
 
-  const continueTarget =
+  const BARE_CONTINUE_TRAILERS =
+    /^(yesterday|today|where i (left off|stopped)|from where i (left off|stopped)|what i was doing)$/;
+  const rawContinueTarget =
     extractQuotedOrTrailingName(input, /^continue (.+?)$/) ??
     extractQuotedOrTrailingName(input, /^keep working on (.+?)$/);
-  if (continueTarget !== null || /^continue$/.test(input)) {
+  // "Continue yesterday" / "Continue where I stopped" name no real
+  // entity -- the same bare "Continue" the Producer's own top
+  // recommendation already answers, not a lookup that should fail.
+  const isBareContinueTrailer =
+    rawContinueTarget !== null && BARE_CONTINUE_TRAILERS.test(rawContinueTarget);
+  const continueTarget = isBareContinueTrailer ? null : rawContinueTarget;
+  if (continueTarget !== null || isBareContinueTrailer || /^continue$/.test(input)) {
     return { type: "CONTINUE", targetName: continueTarget, raw };
   }
 
   const openTarget =
     extractQuotedOrTrailingName(input, /^open (.+?)$/) ??
     extractQuotedOrTrailingName(input, /^show me (.+?)$/) ??
-    extractQuotedOrTrailingName(input, /^find (.+?)$/);
+    extractQuotedOrTrailingName(input, /^find (.+?)$/) ??
+    extractQuotedOrTrailingName(input, /^take me to (.+?)$/);
   if (openTarget !== null && detectDomain(openTarget) === null) {
     // "Show me all characters" has a domain word and belongs to the
     // LIST branch below, not a single-entity lookup -- only treat
@@ -170,6 +179,15 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
   const domain = detectDomain(input);
   if (domain) {
     return { type: "LIST", domain, filters: detectFilters(input), raw };
+  }
+
+  // Character-only filters (voice/portrait/artwork) carry an implicit
+  // domain even without the word "characters" -- "Who still needs a
+  // voice?" only ever makes sense as a Character question, since
+  // `applyBookFilters` never consumes `missingVoice`/`missingArtwork`.
+  const implicitFilters = detectFilters(input);
+  if (implicitFilters.missingVoice || implicitFilters.missingArtwork) {
+    return { type: "LIST", domain: "CHARACTER", filters: implicitFilters, raw };
   }
 
   return { type: "UNRECOGNIZED", raw };

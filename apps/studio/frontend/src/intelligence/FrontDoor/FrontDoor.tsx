@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useStudio } from "../../hooks";
+import { useAuth, useStudio } from "../../hooks";
 import { navigate } from "../../app/router";
-import { resolveDraftInventory } from "../../workflow";
+import { resolveDraftInventory, resolveWorkflow } from "../../workflow";
 import type { WorkInProgress } from "../../workflow";
 import {
   getProductionPlan,
@@ -12,7 +12,7 @@ import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudi
 
 import { parseIntent, resolveIntent } from "./intentResolver";
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
-import { composeProducerCard, composeResultsSummary } from "./producerNarration";
+import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
 
 import { Button, EmptyState } from "../../components/ui";
 
@@ -57,6 +57,12 @@ import "./FrontDoor.css";
  */
 export default function FrontDoor() {
   const { entities, loading, error, loadStudio, selectEntity } = useStudio();
+  // v7.6.0 -- "The Producer's Voice". The real signed-in user's first
+  // name, when one exists -- `AuthContext`'s own `UserSummary.
+  // display_name` (never a hardcoded name). `null` while loading or
+  // signed out, so the greeting stays unaddressed rather than guessing.
+  const { user, status: authStatus } = useAuth();
+  const userName = authStatus === "signed-in" ? (user?.display_name ?? null) : null;
 
   const [input, setInput] = useState("");
   const [lastIntent, setLastIntent] = useState<ResolvedIntent | null>(null);
@@ -85,9 +91,13 @@ export default function FrontDoor() {
   // Producer's pick and a Continue Creating card), so no de-dup here.
   const topItem: WorkInProgress | null = continueItems[0] ?? null;
   const producerCard = useMemo(
-    () => (topItem ? composeProducerCard(topItem, entities) : null),
-    [topItem, entities],
+    () => (topItem ? composeProducerCard(topItem, entities, userName) : null),
+    [topItem, entities, userName],
   );
+  // v7.6.0 -- unaddressed greeting for the empty ("everything caught
+  // up") state -- same real time-of-day/name source, just no
+  // recommendation to attach it to.
+  const emptyGreeting = useMemo(() => composeGreeting(userName), [userName]);
 
   const productionByBookId = useMemo(() => {
     const map = new Map<string, string>();
@@ -232,10 +242,13 @@ export default function FrontDoor() {
         ) ?? result.summary
       : (result?.summary ?? "");
 
+  const suggestedPrompts = buildSuggestedPrompts(topItem);
+
   return (
     <div className="front-door">
       <header className="front-door-header">
         <p className="front-door-mark">Numeria</p>
+        <p className="front-door-persona">Your Creative Producer</p>
         <p className="front-door-tagline">What would you like to create today?</p>
       </header>
 
@@ -255,7 +268,7 @@ export default function FrontDoor() {
       </div>
 
       <div className="front-door-chips" role="list" aria-label="Suggested questions">
-        {SUGGESTED_PROMPTS.map((prompt) => (
+        {suggestedPrompts.map((prompt) => (
           <button
             key={prompt}
             type="button"
@@ -276,8 +289,11 @@ export default function FrontDoor() {
         <span className="producer-kicker">Your Producer</span>
         {topItem && producerCard ? (
           <>
+            <p className="producer-greeting">{producerCard.greeting}</p>
             <p className="producer-headline">{producerCard.headline}</p>
-            {producerCard.next && <p className="producer-next">{producerCard.next}</p>}
+            <p className="producer-next">
+              {producerCard.next} {producerCard.prompt}
+            </p>
             <Button className="producer-continue" onClick={() => handleContinueItem(topItem)}>
               Continue
             </Button>
@@ -302,9 +318,12 @@ export default function FrontDoor() {
             )}
           </>
         ) : (
-          <p className="producer-headline">
-            Everything is caught up. Ask Numeria to start something new.
-          </p>
+          <>
+            <p className="producer-greeting">{emptyGreeting}</p>
+            <p className="producer-headline">
+              Everything is caught up. Ask Numeria to start something new.
+            </p>
+          </>
         )}
       </section>
 
@@ -374,15 +393,39 @@ export default function FrontDoor() {
           />
         ) : (
           <ul className="front-door-continue-list">
-            {continueItems.map((item) => (
-              <li key={`${item.kind}-${item.entity.id}`} className="front-door-continue-card">
-                <div className="front-door-continue-copy">
-                  <span className="front-door-continue-title">{item.title}</span>
-                  <span className="front-door-continue-next">Next: {item.stageLabel}</span>
-                </div>
-                <Button onClick={() => handleContinueItem(item)}>Continue</Button>
-              </li>
-            ))}
+            {continueItems.map((item) => {
+              // v7.6.0 -- real per-item progress, reusing the same
+              // `resolveWorkflow()` milestones the Producer card and
+              // Task Workspace already read -- never a second,
+              // disagreeing calculation, never a percentage (real
+              // done/total counts only).
+              const milestones = resolveWorkflow(item.entity, entities)?.milestones ?? [];
+              return (
+                <li key={`${item.kind}-${item.entity.id}`} className="front-door-continue-card">
+                  <div className="front-door-continue-copy">
+                    <span className="front-door-continue-title">{item.title}</span>
+                    <span className="front-door-continue-next">Next: {item.stageLabel}</span>
+                    {milestones.length > 0 && (
+                      <ul className="front-door-continue-milestones">
+                        {milestones.map((m) => (
+                          <li
+                            key={m.label}
+                            className={
+                              m.done
+                                ? "front-door-milestone-done"
+                                : "front-door-milestone-pending"
+                            }
+                          >
+                            {m.label}: {m.detail}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <Button onClick={() => handleContinueItem(item)}>Continue</Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -399,11 +442,14 @@ export default function FrontDoor() {
   );
 }
 
-const SUGGESTED_PROMPTS = [
-  "What should I work on today?",
-  "Show me all characters",
-  "What's blocking me?",
-  "Continue Vector",
-  "Show me all books",
-  "Characters missing voice",
-];
+/** v7.6.0 -- "Fewer. Smarter." Down from six generic chips to four,
+ * one of which is dynamic and real: the same top-priority item the
+ * Producer card itself recommends, named directly ("Continue Detective
+ * Derivative") rather than a generic "Continue Vector" placeholder --
+ * never shown when there's nothing real to continue. */
+function buildSuggestedPrompts(topItem: WorkInProgress | null): string[] {
+  const prompts: string[] = [];
+  if (topItem) prompts.push(`Continue ${topItem.title}`);
+  prompts.push("What should I work on today?", "What's blocking me?", "Show me all characters");
+  return prompts;
+}
