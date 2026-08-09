@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { Button, StatusMessage } from "../../components/ui";
+import { Badge, Button, StatusMessage } from "../../components/ui";
 
 import { mediaUrl } from "../../api/media";
 import {
@@ -10,7 +10,11 @@ import {
   publishArtworkTake,
   uploadArtworkTake,
 } from "../../api/artwork-authoring";
-import type { SceneIllustrationBriefResponse } from "../../api/artwork-authoring";
+import type {
+  ArtworkPreview,
+  SceneIllustrationBriefResponse,
+  SceneParticipant,
+} from "../../api/artwork-authoring";
 
 import type { BookChapter, ChapterIntelligence } from "./bookExperience";
 
@@ -63,6 +67,67 @@ interface IllustrationProductionScreenProps {
  * them to it. Approve here performs the real two-step
  * approve-then-publish sequence behind one button, matching the
  * mockup's single [Approve]. */
+/** v5.5.0 -- "Creative Continuity & Production Confidence". The same
+ * draft/approved/published distinction `ArtworkPreview` already
+ * carries on the wire (`approval_status` + `published`), collapsed
+ * to one label so a producer never has to reason about the two
+ * fields separately. Null when there is no current take at all --
+ * the Brief stage's own empty state already covers that. */
+function describeArtworkStatus(
+  preview: ArtworkPreview | null,
+): { label: string; tone: "success" | "warning" | "neutral" | "danger" } | null {
+  if (!preview) return null;
+  if (preview.published) return { label: "Published", tone: "success" };
+  if (preview.approval_status === "approved") {
+    return { label: "Approved -- ready to publish", tone: "warning" };
+  }
+  if (preview.approval_status === "rejected") {
+    return { label: "Needs changes", tone: "danger" };
+  }
+  return { label: "Draft -- not yet approved", tone: "neutral" };
+}
+
+/** v5.5.0 -- "Creative Continuity & Production Confidence". The
+ * automatic reference carry-through (`SceneParticipant.reference_
+ * set_id`/`reference_take_id`, v1.17.0's "Visual Reference-Driven
+ * Scene Generation") already happens on generation regardless of
+ * this screen -- the pipeline resolves it server-side. What was
+ * actually missing was trust: the Brief stage showed it once, then
+ * it vanished for the rest of the flow, so a producer approving or
+ * publishing a take had no visible confirmation faces/clothing were
+ * actually anchored to canon. This strip renders the same
+ * participant list persistently across every stage instead. */
+function VisualReferenceStrip({
+  participants,
+}: {
+  participants: SceneParticipant[];
+}) {
+  if (participants.length === 0) return null;
+
+  return (
+    <div className="illustration-reference-strip">
+      <span className="illustration-reference-strip-label">
+        Visual references
+      </span>
+      <ul>
+        {participants.map((participant) => (
+          <li key={participant.id}>
+            {participant.reference_take_id ? (
+              <img
+                src={mediaUrl("artwork-take", participant.reference_take_id)}
+                alt={`${participant.name} reference`}
+              />
+            ) : (
+              <span className="illustration-reference-strip-missing">○</span>
+            )}
+            <span>{participant.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function IllustrationProductionScreen({
   bookTitle,
   chapter,
@@ -292,7 +357,14 @@ export default function IllustrationProductionScreen({
         {(stage === "draft" || stage === "publishing") && imageUrl && (
           <div className="illustration-draft">
             <h2>Illustration Draft</h2>
+            {(() => {
+              const status = describeArtworkStatus(brief?.current_artwork ?? null);
+              return status ? (
+                <Badge tone={status.tone}>{status.label}</Badge>
+              ) : null;
+            })()}
             <img src={imageUrl} alt={`Illustration for ${chapter.title}`} />
+            {brief && <VisualReferenceStrip participants={brief.participants} />}
             {error && <StatusMessage tone="danger">{error}</StatusMessage>}
             <div className="illustration-draft-actions">
               <Button
@@ -315,6 +387,8 @@ export default function IllustrationProductionScreen({
         {stage === "success" && (
           <div className="illustration-success">
             <h2>✓ Chapter {chapter.number} illustrated</h2>
+            <Badge tone="success">Published</Badge>
+            {brief && <VisualReferenceStrip participants={brief.participants} />}
             {nextChapter ? (
               <>
                 <p className="illustration-success-next">

@@ -49,6 +49,16 @@ export interface BookChapter {
    * at all (published or not) -- what the Artwork Studio deep-link
    * targets. */
   sceneArtworkId: string | null;
+  /** v5.5.0 -- "Creative Continuity & Production Confidence". The
+   * real state of this chapter's Artwork slot, computed from every
+   * ArtworkTake pointing at its SceneArtwork -- not just whether one
+   * happens to be published. "approved" is the trust-gap case the
+   * PRD calls out by name: a take has cleared review and is ready to
+   * go live, but the Book a reader opens still shows the *previous*
+   * published take (or nothing) until someone actually publishes it.
+   * "none" when the chapter has no Artwork slot yet, or a slot with
+   * zero takes. */
+  artworkStatus: "none" | "draft" | "approved" | "published";
 }
 
 export interface BookConceptView {
@@ -144,11 +154,51 @@ function collectPublishedArtworkIds(entities: CanonEntity[]): Set<string> {
   return ids;
 }
 
+/** v5.5.0 -- "Creative Continuity & Production Confidence". Every
+ * SceneArtwork id that has at least one `ArtworkTake` whose
+ * `approval_status` is `"approved"` -- used alongside
+ * `collectPublishedArtworkIds()` to tell "published" apart from
+ * "approved but not published yet" instead of collapsing both into
+ * one boolean, the same distinction `ArtworkPreview.approval_status`/
+ * `.published` already carry on the wire but `BookChapter` never
+ * surfaced until now. */
+function collectApprovedArtworkIds(entities: CanonEntity[]): Set<string> {
+  const ids = new Set<string>();
+  for (const entity of entities) {
+    if (entity.type !== "ArtworkTake") continue;
+    if (entity.data.approval_status !== "approved") continue;
+    const artworkId = pointerId(entity.data.artwork);
+    if (artworkId) ids.add(artworkId);
+  }
+  return ids;
+}
+
+function resolveArtworkStatus(
+  sceneArtwork: CanonEntity | null,
+  publishedArtworkIds: Set<string>,
+  approvedArtworkIds: Set<string>,
+  takeCountsByArtwork: Map<string, number>,
+): BookChapter["artworkStatus"] {
+  if (!sceneArtwork) return "none";
+  if (publishedArtworkIds.has(sceneArtwork.id)) return "published";
+  if (approvedArtworkIds.has(sceneArtwork.id)) return "approved";
+  if ((takeCountsByArtwork.get(sceneArtwork.id) ?? 0) > 0) return "draft";
+  return "none";
+}
+
 export function resolveBookExperience(
   book: CanonEntity,
   entities: CanonEntity[],
 ): BookExperience {
   const publishedArtworkIds = collectPublishedArtworkIds(entities);
+  const approvedArtworkIds = collectApprovedArtworkIds(entities);
+  const takeCountsByArtwork = new Map<string, number>();
+  for (const entity of entities) {
+    if (entity.type !== "ArtworkTake") continue;
+    const artworkId = pointerId(entity.data.artwork);
+    if (!artworkId) continue;
+    takeCountsByArtwork.set(artworkId, (takeCountsByArtwork.get(artworkId) ?? 0) + 1);
+  }
 
   const sceneArtworksByScene = new Map<string, CanonEntity>();
   for (const entity of entities) {
@@ -184,6 +234,12 @@ export function resolveBookExperience(
         ? mediaUrl("artwork", sceneArtwork.id)
         : null,
       sceneArtworkId: sceneArtwork?.id ?? null,
+      artworkStatus: resolveArtworkStatus(
+        sceneArtwork,
+        publishedArtworkIds,
+        approvedArtworkIds,
+        takeCountsByArtwork,
+      ),
     };
   });
 

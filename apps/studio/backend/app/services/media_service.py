@@ -36,7 +36,11 @@ entity" or "any file under knowledge/"):
   falls back to the record's own legacy `image_path` (v0.65.0's
   manual-upload path) when no take has been published yet, so the 25
   real hand-authored Artwork records with no takes keep resolving
-  exactly as they did before v0.67.0.
+  exactly as they did before v0.67.0. Accepts either a Character's
+  own `Artwork` slot id or a Book's own `SceneArtwork` slot id
+  (v5.5.0) -- both are real, distinct Canon entity types, and a
+  producer's browser never knows or cares which kind of slot it's
+  asking for a picture of.
 - `artwork-take` -- resolves directly to one specific take's own
   image, regardless of `approval_status` -- the ArtworkTake
   counterpart to `voice-take`, needed for Studio's take review/
@@ -163,8 +167,39 @@ def _resolve_take_entity(take) -> ResolvedMedia:
     )
 
 
+#: v5.5.0 -- "Creative Continuity & Production Confidence". A
+#: Character's own `Artwork` slot and a Book's own `SceneArtwork`
+#: slot are both "an Artwork slot an `ArtworkTake` can fulfill" in
+#: every way `_resolve_artwork()` actually cares about -- the same
+#: precedent `numeria_forge.artwork.pipeline.list_takes()` already
+#: established for the generation/CLI side ("both are 'an Artwork
+#: slot' ... narrowed to these two known slot types"). Before this
+#: fix, `_resolve_artwork()` hard-required Canon `type == "Artwork"`,
+#: so every `mediaUrl("artwork", sceneArtwork.id)` call Book Studio,
+#: World Studio, and Story Studio all make for a Scene's own
+#: illustration slot 404'd unconditionally -- the take-selection
+#: logic below (and `publish_take_with_result()`'s single-published-
+#: take exclusivity upstream) was always correct, but the entity-type
+#: gate in front of it never let a `SceneArtwork` id through to reach
+#: it. This is why a chapter could show "illustrated" in Book Studio
+#: (the frontend's own existence check passed) while its actual
+#: `<img>` never loaded.
+_ARTWORK_SLOT_TYPES = ("Artwork", "SceneArtwork")
+
+
+def _get_artwork_slot_entity(entity_id: str):
+    entity = graph_service.get_entity(entity_id)
+
+    if entity is None or entity.type not in _ARTWORK_SLOT_TYPES:
+        raise MediaEntityNotFoundError(
+            f"No Artwork or SceneArtwork found with id '{entity_id}'."
+        )
+
+    return entity
+
+
 def _resolve_artwork(artwork_id: str) -> ResolvedMedia:
-    artwork = _get_entity(artwork_id, "Artwork")
+    artwork = _get_artwork_slot_entity(artwork_id)
 
     published_take = next(
         (

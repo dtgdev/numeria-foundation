@@ -132,6 +132,45 @@
   color: var(--numeria-text-muted);
 }
 
+/* v5.5.0 -- "Creative Continuity & Production Confidence".
+   Prepare to Publish preflight: the exact four Release Ceremony
+   gates, surfaced early so a creator never has to guess what is
+   blocking publication. */
+.book-hero-preflight {
+  display: grid;
+  gap: var(--numeria-space-2);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: 12px;
+  background: var(--numeria-surface);
+}
+
+.book-hero-preflight h4 {
+  margin: 0;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  font-weight: 600;
+}
+
+.book-hero-preflight ul {
+  display: grid;
+  gap: var(--numeria-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-hero-preflight li {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  flex-wrap: wrap;
+}
+
+.book-hero-preflight li span {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+}
+
 .book-hero-cover img {
   width: 100%;
   height: 100%;

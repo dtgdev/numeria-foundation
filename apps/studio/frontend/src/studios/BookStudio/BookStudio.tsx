@@ -29,7 +29,8 @@ import type { BookChapter } from "./bookExperience";
 import ProductionWorkflowCard from "./ProductionWorkflowCard";
 import IllustrationProductionScreen from "./IllustrationProductionScreen";
 import LearningAuthoringScreen from "./LearningAuthoringScreen";
-import { createProduction } from "../../api/productionStudio";
+import { createProduction, getReleaseReadiness } from "../../api/productionStudio";
+import type { ReleaseReadiness } from "../../api/productionStudio";
 import { resolveProductions } from "../ProductionStudio/productionProfile";
 import { resolveCharacterPresence } from "../CharacterStudio/characterProfile";
 import {
@@ -118,6 +119,15 @@ export default function BookStudio() {
   // pretending the hand-off is instant.
   const [preparingPublish, setPreparingPublish] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
+  // v5.5.0 -- "Creative Continuity & Production Confidence". A
+  // concise preflight of the same governed gates Production Studio's
+  // Release Ceremony itself checks (`getReleaseReadiness()`, v5.0.0),
+  // shown here so a producer sees exactly what's complete or
+  // blocking *before* clicking through -- never a duplicated gate
+  // check, always the real endpoint. Null when there's no Production
+  // yet (nothing to preflight) or the ladder isn't at "publish" yet.
+  const [publishPreflight, setPublishPreflight] =
+    useState<ReleaseReadiness | null>(null);
   const [showComposition, setShowComposition] = useState(false);
 
   const selectedBook =
@@ -140,6 +150,44 @@ export default function BookStudio() {
         : null,
     [selectedBook, entities],
   );
+
+  // v5.5.0 -- "Creative Continuity & Production Confidence". Fetch
+  // the real preflight the moment the ladder actually reaches
+  // "publish" for this book -- re-runs whenever the book, its
+  // Production, or the underlying entities change, so the preflight
+  // never goes stale after a producer publishes another take or
+  // writes another chapter elsewhere in Book Studio. Silently clears
+  // (rather than erroring) when there's no Production yet -- that's
+  // the expected state right up until "Continue Creating" creates
+  // one, not a failure.
+  useEffect(() => {
+    if (!selectedBook || !experience) {
+      setPublishPreflight(null);
+      return;
+    }
+    const step = resolveNextStep(selectedBook.entity, experience);
+    if (step.kind !== "publish") {
+      setPublishPreflight(null);
+      return;
+    }
+    const existing = resolveProductions(entities, selectedBook.id);
+    const productionId = existing[0]?.id;
+    if (!productionId) {
+      setPublishPreflight(null);
+      return;
+    }
+    let cancelled = false;
+    getReleaseReadiness(productionId)
+      .then((readiness) => {
+        if (!cancelled) setPublishPreflight(readiness);
+      })
+      .catch(() => {
+        if (!cancelled) setPublishPreflight(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedBook, experience, entities]);
 
   // v5.2.0 -- "Production Workflow Card": per-row actions. Each row
   // targets a real chapter the row's own resolver found (see
@@ -472,6 +520,31 @@ export default function BookStudio() {
             </Button>
             <span className="book-hero-continue-reason">{nextStep.label}</span>
           </div>
+
+          {/* v5.5.0 -- "Creative Continuity & Production Confidence".
+              Real preflight, straight from `get_release_readiness()`
+              -- the exact same four gates the Release Ceremony itself
+              checks, never a second reimplementation of that logic.
+              Only rendered once the ladder has actually reached
+              "publish" and a real Production exists to check. */}
+          {nextStep.kind === "publish" && publishPreflight && (
+            <div className="book-hero-preflight">
+              <h4>
+                Prepare to Publish preflight
+                {publishPreflight.ready ? " -- ready" : " -- not ready yet"}
+              </h4>
+              <ul>
+                {publishPreflight.gates.map((gate) => (
+                  <li key={gate.name}>
+                    <Badge tone={gate.passed ? "success" : gate.required ? "danger" : "neutral"}>
+                      {gate.passed ? "✓" : gate.required ? "✗" : "–"} {gate.name}
+                    </Badge>
+                    <span>{gate.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="book-hero-actions">
             <Button
@@ -909,6 +982,21 @@ export default function BookStudio() {
                           ? "Illustrated"
                           : "Awaiting artwork"}
                       </Badge>
+                      {/* v5.5.0 -- "Creative Continuity & Production
+                          Confidence". The one case worth calling out
+                          distinctly: a take has already cleared
+                          review and is ready to go live, but the
+                          reader-facing Book still shows the previous
+                          published take (or nothing) until someone
+                          actually publishes it. Silent otherwise --
+                          "Illustrated"/"Awaiting artwork" above
+                          already say everything true for the
+                          unambiguous published/none cases. */}
+                      {chapter.artworkStatus === "approved" && (
+                        <Badge tone="warning">
+                          🟡 New take ready to publish
+                        </Badge>
+                      )}
                     </div>
                   </div>
 

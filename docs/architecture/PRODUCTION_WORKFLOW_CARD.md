@@ -592,3 +592,175 @@ Declined section named:
   with `mathematical_focus`/`learning_objective`/`misconception`,
   confirming the new read/write schema matches real Canon content
   rather than an invented shape.
+
+# v5.5.0 -- "Creative Continuity & Production Confidence"
+
+## The critique this closes
+
+The user's own framing, issued after v5.4.0 made the Book Studio loop
+"functionally complete enough to feel like a real authoring system":
+"The goal should be to make creators trust that what they see in Book
+Studio is exactly what will appear in the finished book." Four
+concrete points followed, plus an explicit scope boundary --
+"avoid adding more navigation or dashboard features" -- and a single,
+concrete acceptance test: start a new book, write its chapters, create
+consistent illustrations, author the learning model, publish the
+artwork, prepare the book, and open the finished result, "without
+ever needing to understand Canon internals."
+
+1. Published artwork resolution must always select the correct
+   current take.
+2. Chapter illustration screens should automatically carry canonical
+   character references so faces/clothing remain consistent.
+3. The Book Studio should visibly distinguish draft/approved/published
+   artwork where ambiguity exists.
+4. The final "Prepare to Publish" experience should include a concise
+   preflight showing exactly what is complete or blocking publication.
+
+## What shipped
+
+1. **Published artwork take resolution -- a real backend bug, not a
+   staleness issue (closes point 1).** Research (task #1416) found the
+   actual take-selection logic was always correct:
+   `publish_take_with_result()` in
+   `numeria_forge/artwork/pipeline.py` already enforces single-
+   published-take exclusivity per Artwork slot, gates on
+   `approval_status == "approved"`, and (since v1.9.1) writes the
+   parent's `published_take` pointer atomically. The real bug was
+   categorical: `apps/studio/backend/app/services/media_service.py`'s
+   `_resolve_artwork()` rejected every request unless the target
+   entity's Canon type was exactly `"Artwork"` -- but every chapter
+   illustration in Book Studio (and every Location/Scene illustration
+   in World Studio and Story Studio) resolves through a
+   `SceneArtwork`-typed entity, a distinct, equally legitimate
+   "Artwork slot" type that `numeria_forge.artwork.pipeline.list_takes()`
+   already documents accepting generically. So `_resolve_artwork()`
+   404'd on 100% of scene illustration requests after publish, while
+   the actual compiled book (`numeria_forge/books/resolver.py`, which
+   prefers the `SceneArtwork.published_take` pointer directly) always
+   rendered correctly -- meaning the finished book was right the whole
+   time, but Book Studio's own live preview could never show it. Fixed
+   by extending the accepted type set:
+   ```python
+   _ARTWORK_SLOT_TYPES = ("Artwork", "SceneArtwork")
+   ```
+   Verified against real data: all 6 `SceneArtwork` records for
+   Detective Derivative (`NUM-SCNART-000001`..`000006`) carry a real
+   `published_take` pointer to an `ArtworkTake` with
+   `published: true, approval_status: "approved"` -- exactly the shape
+   that previously 404'd and now resolves.
+2. **Canonical reference carry-through, made visible (closes point
+   2).** Research confirmed the backend already resolves this
+   automatically -- `SceneParticipant.reference_take_id` is populated
+   server-side per v1.17.0 ("Visual Reference-Driven Scene
+   Generation") -- but the illustration screen only showed it
+   transiently, during the Brief stage, before generation. Added a
+   persistent `VisualReferenceStrip` component (small circular
+   thumbnails + names, using the existing `mediaUrl("artwork-take",
+   ...)` resolver) to `IllustrationProductionScreen.tsx`'s Draft and
+   Success stages, so a creator can see which canonical face/costume
+   reference grounded the current take at every stage, not just before
+   generating it.
+3. **Draft/approved/published visibility (closes point 3).** No new
+   backend schema -- `ArtworkPreview.{published, approval_status}`
+   already carries exactly this two-axis state on the wire. Added a
+   computed `BookChapter.artworkStatus: "none" | "draft" | "approved" |
+   "published"` field to `bookExperience.ts`, and surfaced it two
+   places: a `describeArtworkStatus()` badge on
+   `IllustrationProductionScreen` ("Published" / "Approved -- ready to
+   publish" / "Needs changes" / "Draft -- not yet approved"), and a
+   single new "New take ready to publish" warning badge on the Story
+   Journey chapter card, shown only in the genuinely ambiguous case
+   (approved-but-unpublished) -- the unambiguous published/none cases
+   were already covered by the existing "Illustrated"/"Awaiting
+   artwork" badge and did not need a second one.
+4. **Prepare to Publish preflight (closes point 4).** No new backend
+   work -- `evaluate_release_readiness()` (four gates: story, artwork,
+   voice, canon-valid) and its REST endpoint already existed and were
+   already consumed by Production Studio's own Release Ceremony.
+   `BookStudio.tsx` now calls the same `getReleaseReadiness()` client
+   function once the workflow ladder reaches `"publish"` and a real
+   Production exists for the book, and renders a `book-hero-preflight`
+   panel showing each gate's pass/fail state and reason directly
+   beneath Continue Creating -- the same governed check, reused, not
+   reimplemented.
+
+## Declined, with reasons
+
+- **New navigation or dashboard surfaces.** The user's own scope
+  boundary for this release. All four points above were implemented
+  as in-place additions to Book Studio's existing hero, chapter cards,
+  and illustration screen -- no new tab, route, or top-level view.
+- **Live end-to-end illustration generation for Vector in this
+  sandbox.** This session has no network access to a configured
+  artwork generation provider (the established constraint carried
+  through every prior release in this session). Vector
+  (`NUM-BOOK-000005`) currently has zero `SceneArtwork` entities --
+  no illustration work has been authored for it yet -- so the
+  concrete acceptance test's "publish the artwork" step cannot be run
+  live against Vector without either fabricating placeholder image
+  data (a violation of this project's honest-data rule) or installing
+  network-dependent generation providers this sandbox cannot reach.
+  Verification instead splits the acceptance test in two, matching
+  what each book's real Canon state actually supports: Vector proves
+  the write-to-illustrate handoff (all 8 chapters carry a real,
+  populated `draft` manuscript field; zero `SceneArtwork` means
+  `resolveArtworkStatus()` correctly reports `"none"` for every
+  chapter, and the workflow ladder correctly still points to
+  `book.illustrate` rather than dead-ending), while Detective
+  Derivative -- which has 6 real published `SceneArtwork`/`ArtworkTake`
+  pairs -- proves the artwork-resolution fix, the status-visibility
+  badges, and the preflight panel against genuine end-to-end published
+  data.
+- **A distinct UI state for "reference set exists but has no
+  approved take yet."** `VisualReferenceStrip` already degrades
+  honestly (a dashed placeholder circle + participant name) when
+  `reference_take_id` is absent; adding a second, more detailed empty
+  state was judged to add UI surface without a corresponding gap in
+  what the backend actually reports.
+
+## Files changed
+
+- `apps/studio/backend/app/services/media_service.py` --
+  `_ARTWORK_SLOT_TYPES`, `_get_artwork_slot_entity()`,
+  `_resolve_artwork()` now accepts `Artwork` or `SceneArtwork`.
+- `apps/studio/frontend/src/studios/BookStudio/bookExperience.ts` --
+  `BookChapter.artworkStatus`, `collectApprovedArtworkIds()`,
+  `resolveArtworkStatus()`, wired into `resolveBookExperience()`.
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.tsx` --
+  "New take ready to publish" chapter-card badge, `publishPreflight`
+  state + `useEffect` fetching `getReleaseReadiness()`, Prepare to
+  Publish preflight render block.
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.css` --
+  `.book-hero-preflight` and children.
+- `apps/studio/frontend/src/studios/BookStudio/IllustrationProductionScreen.tsx`
+  -- `describeArtworkStatus()`, `VisualReferenceStrip` component,
+  status badge + reference strip wired into the Draft/Publishing and
+  Success stages.
+- `apps/studio/frontend/src/studios/BookStudio/IllustrationProductionScreen.css`
+  -- `.illustration-reference-strip` and children.
+
+## Verification performed
+
+- `npx tsc -b --force` across the frontend workspace: clean, zero
+  errors.
+- `python3 -c "import ast; ast.parse(...)"` clean for
+  `media_service.py`.
+- `scripts/run-workflow-tests.sh`: all 62 workflow-engine determinism
+  assertions pass, including `bookExperience.ts`'s own real-module
+  copy (the script bundles the real file, not a mirror) -- confirming
+  the new `artworkStatus` field and its resolver introduced zero
+  regressions across book/hero/artwork/reel/inventory/atlas/scene/
+  codex/writing-target determinism checks.
+- Real-data check against Detective Derivative
+  (`NUM-BOOK-000001`): confirmed all 6 real `SceneArtwork` records
+  carry a `published_take` pointer to an `ArtworkTake` with
+  `published: true, approval_status: "approved"` -- the exact shape
+  that 404'd before this release's fix and resolves correctly after
+  it.
+- Real-data check against Vector (`NUM-BOOK-000005`): confirmed all 8
+  chapters carry a real, non-empty `draft` manuscript field (720-2739
+  characters each) and zero `SceneArtwork` entities exist for the
+  book, confirming `artworkStatus` correctly resolves to `"none"` for
+  every chapter and the workflow ladder correctly still recommends
+  `book.illustrate` rather than a dead end.

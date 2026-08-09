@@ -135,3 +135,61 @@
 .illustration-success-next {
   color: var(--numeria-text-subtle, #3f4759);
 }
+
+/* v5.5.0 -- "Creative Continuity & Production Confidence". Persistent
+   reference-carry-through strip, shown across draft/success stages so
+   a producer always sees which characters' faces/clothing are
+   anchored to canon references, not only during the transient Brief
+   stage. */
+.illustration-reference-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-border);
+  border-radius: 10px;
+  background: var(--numeria-surface-subtle, #f8fafc);
+}
+
+.illustration-reference-strip-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.illustration-reference-strip ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.illustration-reference-strip li {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-1);
+  font-size: 0.85rem;
+}
+
+.illustration-reference-strip img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--numeria-border);
+}
+
+.illustration-reference-strip-missing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px dashed var(--numeria-border);
+  color: var(--numeria-text-subtle, #3f4759);
+  font-size: 0.75rem;
+}
