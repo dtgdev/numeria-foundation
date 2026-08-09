@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth, useStudio } from "../../hooks";
 import { navigate } from "../../app/router";
@@ -15,6 +15,14 @@ import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./int
 import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
 import { composeProducerConversation } from "./producerConversation";
 import { resolveProductionTruth } from "../ProductionTruth";
+import {
+  resolveTimeOfDay,
+  resolveStudioHeroMoment,
+  buildBookshelf,
+  buildStudioUniverseWindow,
+  buildStudioArtworkCarousel,
+  buildStudioCast,
+} from "./livingStudio";
 
 import { Button, EmptyState } from "../../components/ui";
 
@@ -32,19 +40,25 @@ import "./FrontDoor.css";
  * second, independent calculation, never a fabricated percentage or
  * time estimate.
  *
- * v7.4.0's actual work is almost entirely about *saying it well*, not
- * computing something new: `producerNarration.ts` turns the same
- * `WorkInProgress`/`FrontDoorResultItem` data this page already had
- * into the PRD's plain, human sentences ("Welcome back. Next: Create
- * expressions.") instead of technical labels, and every raw
- * percentage/readiness-gate/reason string that used to render inline
- * now sits behind a single "Advanced" disclosure on the Producer
- * card -- Progressive Disclosure, not deletion. See
- * docs/architecture/INTELLIGENT_STUDIO_FRONT_DOOR.md's v7.4.0 section
- * for the full list of what's deliberately NOT built this release
- * (fabricated time estimates, a Character-only rich ladder narrative
- * for every kind of recommendation, a real status-category
- * classifier for Results summaries).
+ * v7.9.0 -- "Living Creative Studio". Product feedback: the page had
+ * "Google simplicity" but not "Numeria soul" -- "Google's product is
+ * search. Numeria's product is imagination." This release keeps
+ * every one of the four sections above completely unchanged in
+ * structure and data flow, and adds atmosphere around them: a real
+ * time-of-day background (the creator's own clock), the active
+ * production's real published artwork as a Hero Moment, a real
+ * bookshelf of the creator's own Books, a compact real Universe
+ * Window, an ambient carousel of real recently-published artwork,
+ * and a quiet strip of real character portraits -- all resolved by
+ * the new presentation-only `livingStudio.ts`, which itself reuses
+ * `dashboardProfile.ts`'s already-shipped Universe Statistics/Recent
+ * Artwork Gallery/Character Carousel/Hero Artwork resolvers rather
+ * than recomputing any of those aggregates a second way. See this
+ * release's Declined section in
+ * docs/architecture/LIVING_CREATIVE_STUDIO.md for what a literal
+ * "sketches pinned on the wall, brushes, coffee mug" illustrated
+ * studio room would require that this Canon has no real asset
+ * category for yet.
  *
  * What this release deliberately is NOT (unchanged from v7.3.0): a
  * chat app, a free-form AI-understands-anything box, a replacement
@@ -111,6 +125,34 @@ export default function FrontDoor() {
   // up") state -- same real time-of-day/name source, just no
   // recommendation to attach it to.
   const emptyGreeting = useMemo(() => composeGreeting(userName), [userName]);
+
+  // v7.9.0 -- "Living Creative Studio" atmosphere. Computed once per
+  // mount (the creator's own clock at the moment they opened the
+  // page -- a real signal, not a live-ticking one, so the page never
+  // re-renders mid-visit just because a minute passed).
+  const [timeOfDay] = useState(() => resolveTimeOfDay());
+  const heroMoment = useMemo(() => resolveStudioHeroMoment(topItem, entities), [topItem, entities]);
+  const bookshelf = useMemo(() => buildBookshelf(inventory), [inventory]);
+  const universeWindow = useMemo(() => buildStudioUniverseWindow(entities), [entities]);
+  const artworkFrames = useMemo(() => buildStudioArtworkCarousel(entities), [entities]);
+  const cast = useMemo(() => buildStudioCast(entities), [entities]);
+
+  // v7.9.0 -- ambient carousel: a slow, purposeful crossfade, never
+  // running when the visitor has asked for reduced motion, and
+  // paused entirely once there's only one (or zero) real frame to
+  // show -- an interval doing nothing every 24s would be pointless
+  // work for no visible effect.
+  const [carouselIndex, setCarouselIndex] = useState(0);
+  useEffect(() => {
+    if (artworkFrames.length <= 1) return undefined;
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const id = window.setInterval(() => {
+      setCarouselIndex((i) => (i + 1) % artworkFrames.length);
+    }, 24000);
+    return () => window.clearInterval(id);
+  }, [artworkFrames.length]);
+  const activeCarouselIndex = artworkFrames.length > 0 ? carouselIndex % artworkFrames.length : 0;
 
   const productionByBookId = useMemo(() => {
     const map = new Map<string, string>();
@@ -270,40 +312,67 @@ export default function FrontDoor() {
   const suggestedPrompts = buildSuggestedPrompts(topItem);
 
   return (
-    <div className="front-door">
+    <div className={`front-door front-door-time-${timeOfDay}`}>
       <header className="front-door-header">
-        <p className="front-door-mark">Numeria</p>
+        <p className="front-door-mark">
+          <span className="front-door-mark-icon" aria-hidden="true">
+            🎨
+          </span>
+          Numeria
+        </p>
         <p className="front-door-persona">Your Creative Producer</p>
-        <p className="front-door-tagline">What would you like to create today?</p>
+        <p className="front-door-tagline">Come in. Let&rsquo;s create something beautiful together.</p>
       </header>
 
-      <div className="front-door-input-row">
-        <input
-          type="text"
-          className="front-door-input"
-          placeholder="Tell Numeria what you want..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSubmit();
-          }}
-          aria-label="Tell Numeria what you want"
-        />
-        <Button onClick={handleSubmit}>Ask</Button>
-      </div>
+      {/* v7.9.0 -- "Characters quietly inhabit the studio... none are
+          interactive." A small strip of real published character
+          portraits -- decorative only, never a second navigation
+          surface (Character Library already is that). Empty until
+          real portraits exist; never a placeholder cast. */}
+      {cast.length > 0 && (
+        <div className="front-door-cast" aria-hidden="true">
+          {cast.map((member) => (
+            <div key={member.id} className="front-door-cast-member">
+              <img src={member.imageUrl} alt="" loading="lazy" />
+              <span className="front-door-cast-name">{member.name}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <div className="front-door-chips" role="list" aria-label="Suggested questions">
-        {suggestedPrompts.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            className="front-door-chip"
-            role="listitem"
-            onClick={() => handleChip(prompt)}
-          >
-            {prompt}
-          </button>
-        ))}
+      {/* v7.9.0 -- "The Search Box becomes the Studio Desk." Same
+          input, same Ask button, same suggested-question chips
+          (still the real, dynamic `buildSuggestedPrompts` list) --
+          only the surrounding frame changed. */}
+      <div className="front-door-desk">
+        <div className="front-door-input-row">
+          <input
+            type="text"
+            className="front-door-input"
+            placeholder="Tell Numeria what you want..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSubmit();
+            }}
+            aria-label="Tell Numeria what you want"
+          />
+          <Button onClick={handleSubmit}>Ask</Button>
+        </div>
+
+        <div className="front-door-chips" role="list" aria-label="Suggested questions">
+          {suggestedPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="front-door-chip"
+              role="listitem"
+              onClick={() => handleChip(prompt)}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Section 2 -- Producer Recommendation. Exactly one, always
@@ -311,6 +380,12 @@ export default function FrontDoor() {
           "everything is ready" line when there isn't. Never a second
           competing card. */}
       <section className="producer-card" aria-label="Your Producer">
+        {/* v7.9.0 -- Hero Moment: the active production's own real
+            published art (a Character's portrait or a Book's latest
+            scene illustration) -- never shown when none exists yet. */}
+        {heroMoment && (
+          <img className="producer-hero-moment" src={heroMoment.imageUrl} alt={heroMoment.alt} />
+        )}
         <span className="producer-kicker">Your Producer</span>
         {topItem && producerCard ? (
           <>
@@ -548,6 +623,73 @@ export default function FrontDoor() {
           </ul>
         )}
       </section>
+
+      {/* v7.9.0 -- "Completed productions become books... each feels
+          like something that exists." Every real Book, in-progress
+          first, finished last -- clicking a spine opens the same
+          Task Workspace Continue Creating's own cards do. */}
+      {bookshelf.length > 0 && (
+        <section className="front-door-bookshelf">
+          <h2 className="front-door-section-heading">Your Bookshelf</h2>
+          <ul className="front-door-bookshelf-list">
+            {bookshelf.map((entry) => (
+              <li key={entry.id} className="front-door-book-spine-item">
+                <button
+                  type="button"
+                  className={
+                    entry.complete
+                      ? "front-door-book-spine front-door-book-spine-complete"
+                      : "front-door-book-spine"
+                  }
+                  onClick={() => handleContinueItem(entry.item)}
+                >
+                  <span className="front-door-book-spine-title">{entry.title}</span>
+                  <span className="front-door-book-spine-stage">
+                    {entry.complete ? "Finished" : entry.stageLabel}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* v7.9.0 -- "Universe Window... not spreadsheets" + "Every
+          visit should quietly showcase existing artwork." Real
+          aggregate counts plus a slow, real-artwork crossfade -- both
+          reuse `dashboardProfile.ts`'s already-shipped resolvers. */}
+      {(universeWindow.length > 0 || artworkFrames.length > 0) && (
+        <section className="front-door-universe-window">
+          <h2 className="front-door-section-heading">Your Universe</h2>
+          {universeWindow.length > 0 && (
+            <div className="front-door-universe-stats">
+              {universeWindow.map((tile) => (
+                <div key={tile.key} className="front-door-universe-stat">
+                  <span className="front-door-universe-stat-count">{tile.count}</span>
+                  <span className="front-door-universe-stat-label">{tile.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {artworkFrames.length > 0 && (
+            <div className="front-door-carousel" aria-hidden="true">
+              {artworkFrames.map((frame, index) => (
+                <img
+                  key={frame.id}
+                  src={frame.imageUrl}
+                  alt=""
+                  loading="lazy"
+                  className={
+                    index === activeCarouselIndex
+                      ? "front-door-carousel-frame front-door-carousel-frame-active"
+                      : "front-door-carousel-frame"
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <footer className="front-door-footer">
         <button type="button" className="front-door-link" onClick={() => navigate("/universe")}>
