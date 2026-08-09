@@ -259,6 +259,44 @@ export default function FrontDoor() {
     }
   }, [producerAdvancedOpen, producerPlan, topItem, productionByBookId]);
 
+  // v7.4.0 -- when the Producer's own recommendation names a query
+  // that produced a LIST result, replace the intentResolver's
+  // structural summary with the natural-language one; every other
+  // intent type's `result.summary` is already a plain sentence
+  // (`intentResolver.ts` was written that way from the start), so it
+  // renders unchanged.
+  const resultsSummary =
+    lastIntent?.type === "LIST" && result?.kind === "list"
+      ? composeResultsSummary(
+          result.items,
+          lastIntent.domain === "CHARACTER" ? "character" : "book",
+        ) ?? result.summary
+      : (result?.summary ?? "");
+
+  // v7.8.0 -- "Producer Conversation". Reads the very same
+  // `lastIntent`/`result`/`entities` this page already computed for
+  // the plain results list -- never a second, disagreeing
+  // calculation. `null` for every case this release doesn't cover
+  // (filtered lists, WHAT_TO_WORK_ON, BLOCKERS, PUBLISH_READINESS,
+  // UNRECOGNIZED, zero-item results); the existing plain rendering
+  // below is the unchanged fallback for those.
+  //
+  // Bugfix (post-v7.10.0) -- this `useMemo`, and `resultsSummary`
+  // above it, used to sit *after* the `if (loading)` / `if (error)`
+  // early returns below. Every hook must run unconditionally on
+  // every render (Rules of Hooks) -- with the early returns above
+  // this one, React skipped this `useMemo` entirely on the loading/
+  // error renders, then called it once data arrived, producing
+  // "Rendered more hooks than during the previous render." Moving
+  // both above the early returns fixes the hook-count mismatch;
+  // neither depends on anything the early returns would have
+  // guarded (`lastIntent`/`result`/`entities` are all already
+  // available at this point in every render).
+  const conversation = useMemo(
+    () => composeProducerConversation(lastIntent, result, entities),
+    [lastIntent, result, entities],
+  );
+
   if (loading) {
     return (
       <div className="front-door-state" role="status">
@@ -282,32 +320,6 @@ export default function FrontDoor() {
       </div>
     );
   }
-
-  // v7.4.0 -- when the Producer's own recommendation names a query
-  // that produced a LIST result, replace the intentResolver's
-  // structural summary with the natural-language one; every other
-  // intent type's `result.summary` is already a plain sentence
-  // (`intentResolver.ts` was written that way from the start), so it
-  // renders unchanged.
-  const resultsSummary =
-    lastIntent?.type === "LIST" && result?.kind === "list"
-      ? composeResultsSummary(
-          result.items,
-          lastIntent.domain === "CHARACTER" ? "character" : "book",
-        ) ?? result.summary
-      : (result?.summary ?? "");
-
-  // v7.8.0 -- "Producer Conversation". Reads the very same
-  // `lastIntent`/`result`/`entities` this page already computed for
-  // the plain results list -- never a second, disagreeing
-  // calculation. `null` for every case this release doesn't cover
-  // (filtered lists, WHAT_TO_WORK_ON, BLOCKERS, PUBLISH_READINESS,
-  // UNRECOGNIZED, zero-item results); the existing plain rendering
-  // below is the unchanged fallback for those.
-  const conversation = useMemo(
-    () => composeProducerConversation(lastIntent, result, entities),
-    [lastIntent, result, entities],
-  );
 
   const suggestedPrompts = buildSuggestedPrompts(topItem);
 
