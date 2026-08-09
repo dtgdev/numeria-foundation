@@ -357,9 +357,103 @@
   gap: var(--numeria-space-3, 12px);
 }
 
+/* v7.8.0 -- "Producer Conversation". Replaces the raw search-result
+   list with a stacked, warm paragraph read plus real ✓/○ milestones,
+   a segment/disambiguation chip row (reusing the existing
+   `.front-door-chip` styling), and, for a single resolved entity,
+   one clear Continue action -- "The creator never feels like they
+   are querying a database." Tokens only, matching every other
+   section on this page. */
+.producer-conversation {
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.producer-conversation-line {
+  margin: 0;
+  color: var(--numeria-text);
+}
+
+.producer-conversation-line:first-child {
+  font-weight: 600;
+}
+
+.producer-conversation-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.producer-conversation-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+}
+
+.checklist-mark {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.checklist-done {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.checklist-done .checklist-mark {
+  color: var(--numeria-success, #00c896);
+}
+
+.checklist-pending {
+  color: var(--numeria-text-subtle, #3f4759);
+}
+
+.checklist-pending .checklist-mark {
+  color: var(--numeria-text-muted);
+}
+
+.producer-conversation-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2, 8px);
+}
+
+.producer-conversation-book-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--numeria-space-3, 12px);
+}
+
+.producer-conversation-book-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--numeria-space-4, 16px);
+  padding: var(--numeria-space-4, 16px) var(--numeria-space-5, 20px);
+  border: 1px solid var(--numeria-border);
+  border-radius: 14px;
+  background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
+}
+
+.producer-conversation-book-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.producer-conversation-continue {
+  justify-self: start;
+}
+
 @media (max-width: 640px) {
   .front-door-result-card,
-  .front-door-continue-card {
+  .front-door-continue-card,
+  .producer-conversation-book-row {
     flex-direction: column;
   }
 }

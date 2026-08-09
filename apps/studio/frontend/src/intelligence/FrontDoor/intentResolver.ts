@@ -50,7 +50,7 @@ export interface DiscoveryFilters {
 }
 
 export type ResolvedIntent =
-  | { type: "LIST"; domain: DiscoveryDomain; filters: DiscoveryFilters; raw: string }
+  | { type: "LIST"; domain: DiscoveryDomain; filters: DiscoveryFilters; nameQuery?: string; raw: string }
   | { type: "WHAT_TO_WORK_ON"; raw: string }
   | { type: "BLOCKERS"; raw: string }
   | { type: "CONTINUE"; targetName: string | null; raw: string }
@@ -82,6 +82,35 @@ function detectDomain(input: string): DiscoveryDomain | null {
   if (/\bbooks?\b|\bstor(y|ies)\b|\bchapters?\b/.test(input)) return "BOOK";
   if (/\bcharacters?\b|\bheroes\b|\bhero\b/.test(input)) return "CHARACTER";
   return null;
+}
+
+/** v7.8.0 -- "Producer Conversation". A bare domain query can also
+ * carry a name ("Limit character", "vanishing point book") -- the
+ * PRD's own worked example ("I typed Limit character... I don't
+ * really want a database query. I want a producer."). This strips
+ * the matched domain word(s) and generic sentence scaffolding
+ * ("show", "me", "all", "the", ...) from the input; whatever's left
+ * is a candidate name for `resolveIntent` to search for among real
+ * entities of that domain's type. Pure string parsing only -- no
+ * entity lookup happens here (that stays in `resolveIntent`, which
+ * already owns "real computation over already-loaded Canon data" per
+ * this module's own docstring); a bare collection query like "show
+ * me all characters" strips down to an empty leftover and correctly
+ * yields `null` (no name search attempted). */
+const DOMAIN_WORD_PATTERN: Record<DiscoveryDomain, RegExp> = {
+  CHARACTER: /\b(characters?|heroes|hero)\b/g,
+  BOOK: /\b(books?|stor(?:y|ies)|chapters?)\b/g,
+};
+const GENERIC_SCAFFOLD_WORDS =
+  /\b(show|me|open|find|take|to|list|all|every|any|the|an?|of|my)\b/g;
+
+function extractNameQuery(input: string, domain: DiscoveryDomain): string | null {
+  const leftover = input
+    .replace(DOMAIN_WORD_PATTERN[domain], " ")
+    .replace(GENERIC_SCAFFOLD_WORDS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return leftover.length > 0 ? leftover : null;
 }
 
 /** A bare filter phrase carries no domain/verb of its own ("only the
@@ -178,7 +207,14 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
 
   const domain = detectDomain(input);
   if (domain) {
-    return { type: "LIST", domain, filters: detectFilters(input), raw };
+    const filters = detectFilters(input);
+    // Only attempt a name search when no filter phrase already
+    // matched -- "unfinished characters" stays a plain filtered
+    // browse (unchanged from before), never a (wrong) name guess
+    // built from "unfinished".
+    const nameQuery =
+      Object.keys(filters).length === 0 ? extractNameQuery(input, domain) ?? undefined : undefined;
+    return { type: "LIST", domain, filters, nameQuery, raw };
   }
 
   // Character-only filters (voice/portrait/artwork) carry an implicit
@@ -209,6 +245,16 @@ export interface FrontDoorResult {
   kind: "list" | "message" | "unrecognized";
   summary: string;
   items: FrontDoorResultItem[];
+  /** v7.8.0 -- the name fragment this LIST query searched for, when
+   * one was extracted (see `extractNameQuery`). `null` for a plain
+   * collection/filtered browse. */
+  nameQuery?: string | null;
+  /** v7.8.0 -- true when `nameQuery` actually narrowed `items` to
+   * real name matches; false when no entity matched and `items`
+   * fell back to the full (unfiltered) domain list -- an honest
+   * "I didn't find that" signal for the conversational layer, never
+   * a silent wrong answer. */
+  matchedByName?: boolean;
 }
 
 function characterToItem(character: CanonEntity, entities: CanonEntity[]): FrontDoorResultItem {
@@ -317,27 +363,39 @@ function resolvePublishTarget(entity: CanonEntity, entities: CanonEntity[]): Can
 export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): FrontDoorResult {
   switch (intent.type) {
     case "LIST": {
-      if (intent.domain === "CHARACTER") {
-        const items = entities
-          .filter((e) => e.type === "Character")
-          .filter((c) => applyCharacterFilters(c, entities, intent.filters))
-          .sort((a, b) => a.id.localeCompare(b.id))
-          .map((c) => characterToItem(c, entities));
-        return {
-          kind: "list",
-          summary: describeListSummary("character", items.length, intent.filters),
-          items,
-        };
+      const isCharacter = intent.domain === "CHARACTER";
+      const typeName = isCharacter ? "Character" : "Book";
+      let candidates = entities.filter((e) => e.type === typeName);
+      // v7.8.0 -- "Producer Conversation". A name-bearing domain
+      // query ("Limit character") narrows to real name matches
+      // before filters/rendering ever run; zero matches is an honest
+      // fallback to the full domain list (never a dead end), and the
+      // caller (`producerConversation.ts`) reads `matchedByName` to
+      // know which happened -- this module itself never fabricates a
+      // match.
+      let matchedByName = false;
+      if (intent.nameQuery) {
+        const query = intent.nameQuery.toLowerCase();
+        const named = candidates.filter((e) => e.name.toLowerCase().includes(query));
+        if (named.length > 0) {
+          candidates = named;
+          matchedByName = true;
+        }
       }
-      const items = entities
-        .filter((e) => e.type === "Book")
-        .filter((b) => applyBookFilters(b, entities, intent.filters))
+      const items = candidates
+        .filter((c) =>
+          isCharacter
+            ? applyCharacterFilters(c, entities, intent.filters)
+            : applyBookFilters(c, entities, intent.filters),
+        )
         .sort((a, b) => a.id.localeCompare(b.id))
-        .map((b) => bookToItem(b, entities));
+        .map((c) => (isCharacter ? characterToItem(c, entities) : bookToItem(c, entities)));
       return {
         kind: "list",
-        summary: describeListSummary("book", items.length, intent.filters),
+        summary: describeListSummary(isCharacter ? "character" : "book", items.length, intent.filters),
         items,
+        nameQuery: intent.nameQuery ?? null,
+        matchedByName,
       };
     }
 

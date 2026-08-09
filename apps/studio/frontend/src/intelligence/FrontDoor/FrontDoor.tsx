@@ -13,6 +13,7 @@ import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudi
 import { parseIntent, resolveIntent } from "./intentResolver";
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
 import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
+import { composeProducerConversation } from "./producerConversation";
 import { resolveProductionTruth } from "../ProductionTruth";
 
 import { Button, EmptyState } from "../../components/ui";
@@ -254,6 +255,18 @@ export default function FrontDoor() {
         ) ?? result.summary
       : (result?.summary ?? "");
 
+  // v7.8.0 -- "Producer Conversation". Reads the very same
+  // `lastIntent`/`result`/`entities` this page already computed for
+  // the plain results list -- never a second, disagreeing
+  // calculation. `null` for every case this release doesn't cover
+  // (filtered lists, WHAT_TO_WORK_ON, BLOCKERS, PUBLISH_READINESS,
+  // UNRECOGNIZED, zero-item results); the existing plain rendering
+  // below is the unchanged fallback for those.
+  const conversation = useMemo(
+    () => composeProducerConversation(lastIntent, result, entities),
+    [lastIntent, result, entities],
+  );
+
   const suggestedPrompts = buildSuggestedPrompts(topItem);
 
   return (
@@ -354,49 +367,139 @@ export default function FrontDoor() {
           button attached to it. */}
       {result && (
         <section className="front-door-results" aria-live="polite">
-          <p className="front-door-results-summary">{resultsSummary}</p>
-          {enrichmentBusy && <p className="front-door-enriching">Checking on that for you&hellip;</p>}
-          {readiness && (
-            <div className="front-door-readiness">
-              <p>
-                {readiness.readiness.ready
-                  ? `${readiness.item.title} is ready to publish.`
-                  : `${readiness.item.title} isn't ready to publish yet.`}
-              </p>
-              <ul>
-                {readiness.readiness.gates.map((gate) => (
-                  <li key={gate.name} className={gate.passed ? "gate-passed" : "gate-pending"}>
-                    {gate.name}: {gate.passed ? "ready" : gate.reason}
-                  </li>
-                ))}
-              </ul>
-              {readiness.readiness.ready && (
+          {conversation ? (
+            <div className="producer-conversation">
+              {conversation.lines.map((line, index) => (
+                <p key={index} className="producer-conversation-line">
+                  {line}
+                </p>
+              ))}
+              {conversation.checklist && (
+                <ul className="producer-conversation-checklist">
+                  {conversation.checklist.map((milestone) => (
+                    <li
+                      key={milestone.label}
+                      className={milestone.done ? "checklist-done" : "checklist-pending"}
+                    >
+                      <span className="checklist-mark" aria-hidden="true">
+                        {milestone.done ? "✓" : "○"}
+                      </span>
+                      {milestone.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {conversation.matches && (
+                <div className="producer-conversation-options" role="list" aria-label="Matches">
+                  {conversation.matches.map((match) => (
+                    <button
+                      key={match.id}
+                      type="button"
+                      className="front-door-chip"
+                      role="listitem"
+                      onClick={() => handleChip(match.chipText)}
+                    >
+                      {match.name}
+                      {match.subtitle ? ` — ${match.subtitle}` : ""}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {conversation.segments && (
+                <div className="producer-conversation-options" role="list" aria-label="Refine">
+                  {conversation.segments.map((segment) => (
+                    <button
+                      key={segment.label}
+                      type="button"
+                      className="front-door-chip"
+                      role="listitem"
+                      onClick={() => handleChip(segment.chipText)}
+                    >
+                      {segment.label} ({segment.count})
+                    </button>
+                  ))}
+                </div>
+              )}
+              {conversation.bookRows && (
+                <ul className="producer-conversation-book-rows">
+                  {conversation.bookRows.map((row) => (
+                    <li key={row.id} className="producer-conversation-book-row">
+                      <div className="producer-conversation-book-copy">
+                        <span className="front-door-result-title">{row.title}</span>
+                        <span className="front-door-result-detail">{row.summary}</span>
+                      </div>
+                      <Button onClick={() => handleResultAction(row.item)}>
+                        {row.item.complete ? "View" : "Continue"}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {conversation.primaryAction && (
                 <Button
-                  onClick={() => goToTask(readiness.item.targetSection, readiness.item.targetEntityId)}
+                  className="producer-conversation-continue"
+                  onClick={() => handleResultAction(conversation.primaryAction!)}
                 >
-                  Publish
+                  Continue {conversation.primaryAction.title}
                 </Button>
               )}
+              {conversation.secondaryChip && (
+                <button
+                  type="button"
+                  className="front-door-chip"
+                  onClick={() => handleChip(conversation.secondaryChip!)}
+                >
+                  {conversation.secondaryChip}
+                </button>
+              )}
             </div>
-          )}
-          {result.items.length > 0 && (
-            <ul className="front-door-result-list">
-              {result.items.map((item) => (
-                <li key={item.id} className="front-door-result-card">
-                  <div className="front-door-result-copy">
-                    <span className="front-door-result-title">{item.title}</span>
-                    <span className="front-door-result-detail">
-                      {item.complete ? "Finished" : item.actionLabel}
-                    </span>
-                  </div>
-                  <div className="front-door-result-side">
-                    <Button onClick={() => handleResultAction(item)}>
-                      {item.complete ? "View" : "Continue"}
+          ) : (
+            <>
+              <p className="front-door-results-summary">{resultsSummary}</p>
+              {enrichmentBusy && <p className="front-door-enriching">Checking on that for you&hellip;</p>}
+              {readiness && (
+                <div className="front-door-readiness">
+                  <p>
+                    {readiness.readiness.ready
+                      ? `${readiness.item.title} is ready to publish.`
+                      : `${readiness.item.title} isn't ready to publish yet.`}
+                  </p>
+                  <ul>
+                    {readiness.readiness.gates.map((gate) => (
+                      <li key={gate.name} className={gate.passed ? "gate-passed" : "gate-pending"}>
+                        {gate.name}: {gate.passed ? "ready" : gate.reason}
+                      </li>
+                    ))}
+                  </ul>
+                  {readiness.readiness.ready && (
+                    <Button
+                      onClick={() => goToTask(readiness.item.targetSection, readiness.item.targetEntityId)}
+                    >
+                      Publish
                     </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  )}
+                </div>
+              )}
+              {result.items.length > 0 && (
+                <ul className="front-door-result-list">
+                  {result.items.map((item) => (
+                    <li key={item.id} className="front-door-result-card">
+                      <div className="front-door-result-copy">
+                        <span className="front-door-result-title">{item.title}</span>
+                        <span className="front-door-result-detail">
+                          {item.complete ? "Finished" : item.actionLabel}
+                        </span>
+                      </div>
+                      <div className="front-door-result-side">
+                        <Button onClick={() => handleResultAction(item)}>
+                          {item.complete ? "View" : "Continue"}
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </section>
       )}
