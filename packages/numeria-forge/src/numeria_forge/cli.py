@@ -6,6 +6,7 @@ from rich.console import Console
 from numeria_forge import __version__
 from numeria_forge.commands.animation import animation_app
 from numeria_forge.commands._shared import resolve_knowledge_root as _resolve_knowledge_root
+from numeria_forge.commands.agents import agents_app
 from numeria_forge.commands.artwork import artwork_app
 from numeria_forge.commands.book import book_app
 from numeria_forge.commands.curriculum import curriculum_app
@@ -115,6 +116,11 @@ app.add_typer(
     production_app,
     name="production",
     help="Author a governed Production rooted at a Book, and check its Story/Artwork/Voice/Animation status (v0.85.0).",
+)
+app.add_typer(
+    agents_app,
+    name="agents",
+    help="Developer diagnostic view over the Agent Foundation -- specialist Agents, Producer-narrated Production state, and one-step/run-loop execution (v7.2.0).",
 )
 app.add_typer(
     generation_app,
