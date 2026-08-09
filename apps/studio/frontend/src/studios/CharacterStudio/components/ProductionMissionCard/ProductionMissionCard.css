@@ -69,3 +69,68 @@
   color: var(--numeria-text-muted);
   font-size: var(--numeria-font-size-xs);
 }
+
+/* v7.0.0 -- "Numeria Navigates You": One Button Rule + Blocking Must
+   Become Guidance + Progressive Disclosure. */
+
+.production-mission-last-activity {
+  margin: 0 0 var(--numeria-space-3);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-style: italic;
+}
+
+.production-mission-guidance {
+  margin: 0 0 var(--numeria-space-3);
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px solid var(--numeria-caution, #d97706);
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-surface-soft);
+}
+
+.production-mission-guidance-lede {
+  margin: 0 0 2px;
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-bold);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.production-mission-guidance-detail {
+  margin: 0;
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.production-mission-guidance-list {
+  margin: var(--numeria-space-1) 0 0;
+  padding-left: var(--numeria-space-4);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-xs);
+}
+
+.production-mission-primary-action {
+  width: 100%;
+  margin-bottom: var(--numeria-space-2);
+}
+
+.production-mission-complete {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-sm);
+}
+
+.production-mission-toggle {
+  display: block;
+  margin: 0 0 var(--numeria-space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.production-mission-toggle:hover {
+  color: var(--numeria-text-secondary);
+}

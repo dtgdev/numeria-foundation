@@ -71,6 +71,17 @@ export interface CharacterLadderStep {
   state: CharacterLadderStepState;
   detail: string;
   blockedReason: string | null;
+  /** v7.0.0 -- "Numeria Navigates You". When `state === "blocked"`,
+   * the ladder step key that's actually stopping this one -- the
+   * PRD's "Blocking Must Become Guidance" ask ("Before we animate
+   * Vector, we need: Voice, Scene Illustrations") taken only as far
+   * as this ladder's two *real* gates go (`book_illustrations` needs
+   * `story`; `publish` needs `portrait`). Lets the UI point a single
+   * "Let's begin with {prerequisite} ->" action at the actual
+   * blocking step instead of a dead click on the blocked one. `null`
+   * for every "available" step -- there is no real prerequisite to
+   * name for those. */
+  blockedByStepKey: CharacterLadderStepKey | null;
   section: StudioSection;
 }
 
@@ -158,6 +169,7 @@ export function resolveCharacterProductionLadder(
       state: "done",
       detail: "This Character exists in the Canon.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "characters",
     },
     {
@@ -166,6 +178,7 @@ export function resolveCharacterProductionLadder(
       state: bonds && READY_STATUSES.has(bonds.status) ? "done" : "available",
       detail: bonds?.detail ?? "No character bonds authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "characters",
     },
     {
@@ -176,6 +189,7 @@ export function resolveCharacterProductionLadder(
         ? "Visual identity and symbol authored."
         : "Visual identity or symbol not fully authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "character-appearance",
     },
     {
@@ -184,6 +198,7 @@ export function resolveCharacterProductionLadder(
       state: portraitDone ? "done" : "available",
       detail: portrait?.detail ?? "No portrait artwork authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "artwork",
     },
     {
@@ -195,6 +210,7 @@ export function resolveCharacterProductionLadder(
           ? `${turnaroundArtworks.length} turnaround record${turnaroundArtworks.length === 1 ? "" : "s"} drafted.`
           : "No turnaround artwork authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "artwork",
     },
     {
@@ -206,6 +222,7 @@ export function resolveCharacterProductionLadder(
           ? `${expressionArtworks.length} expression record${expressionArtworks.length === 1 ? "" : "s"} drafted.`
           : "No expression artwork authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "artwork",
     },
     {
@@ -214,6 +231,7 @@ export function resolveCharacterProductionLadder(
       state: storyDone ? "done" : "available",
       detail: story?.detail ?? "Not yet featured in any Scene.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "stories",
     },
     {
@@ -229,6 +247,7 @@ export function resolveCharacterProductionLadder(
         illustrationsState === "blocked"
           ? "Book Illustrations need this Character to appear in a written Scene first."
           : null,
+      blockedByStepKey: illustrationsState === "blocked" ? "story" : null,
       section: "scene-planning",
     },
     {
@@ -237,6 +256,7 @@ export function resolveCharacterProductionLadder(
       state: voiceDone ? "done" : "available",
       detail: voiceLine?.detail ?? "No VoiceLines authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "characters",
     },
     {
@@ -245,6 +265,7 @@ export function resolveCharacterProductionLadder(
       state: animationDone ? "done" : "available",
       detail: animation?.detail ?? "No animation fields authored yet.",
       blockedReason: null,
+      blockedByStepKey: null,
       section: "animation",
     },
     {
@@ -258,6 +279,7 @@ export function resolveCharacterProductionLadder(
         publishState === "blocked"
           ? "Publish requires an approved, published Portrait first."
           : null,
+      blockedByStepKey: publishState === "blocked" ? "portrait" : null,
       section: "artwork",
     },
   ];

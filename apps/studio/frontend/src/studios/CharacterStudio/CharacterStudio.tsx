@@ -14,13 +14,12 @@ import { getEntityAccent } from "../../theme/characterAccent";
 import type { NumeriaEntity } from "../../engine";
 
 import { HeroBanner } from "./components/HeroBanner";
-import { resolveHeroWorkflow } from "../../workflow";
 import { resolveCharacterPresence } from "./characterProfile";
 import { resolveHeroHome } from "../WorldStudio/locationAtlas";
 import { setPendingWrite } from "../StoryStudio/writingSession";
 import HeroIdentityStudio from "./components/HeroIdentityStudio/HeroIdentityStudio";
-import WhatsNextCard from "../../components/workflow/WhatsNextCard/WhatsNextCard";
 import { resolveCharacterProductionLadder } from "./characterProductionLadder";
+import { resolveCharacterLastActivity } from "./characterActivity";
 import ProductionMissionCard from "./components/ProductionMissionCard/ProductionMissionCard";
 import HeroIntroduction, {
   hasSeenHeroIntroduction,
@@ -1680,31 +1679,27 @@ export default function CharacterStudio({
                 onEnterStory={handleEnterStory}
               />
 
-              {/* v4.29.0 -- "Creative Workflow Engine": Hero Forge's
-                  deterministic next step (portrait -> first story ->
-                  next story; voice stays a milestone -- see
-                  workflow/heroWorkflow.ts). Same shared card Book
-                  Studio renders. */}
-              <WhatsNextCard
-                recommendation={resolveHeroWorkflow(selectedCharacter, entities)}
-                onExecute={(rec) => {
-                  if (rec.deepLink) {
-                    if (rec.deepLink.entityId) {
-                      selectEntity(rec.deepLink.entityId);
-                    }
-                    setActiveSection(rec.deepLink.section);
-                  }
-                }}
-              />
-
-              {/* v6.0.0 -- "Producer-First Architecture": the full
-                  "Publish {Name}" mission ladder underneath the single
-                  next-step card above -- WhatsNextCard answers "what's
-                  next", this answers "what's the whole plan". */}
+              {/* v7.0.0 -- "Numeria Navigates You": the One
+                  Button Rule. This card used to sit next to
+                  `WhatsNextCard`'s own single-button recommendation --
+                  two cards, each with a clickable primary-looking
+                  action, on the same screen. `WhatsNextCard` no
+                  longer mounts here; this card is now the Hero
+                  Command Deck's only mission-control surface, with
+                  exactly one primary action (sourced from the fuller
+                  11-step ladder, a strictly richer signal than
+                  `WhatsNextCard`'s own 3-step `resolveHeroWorkflow()`)
+                  and the full step-by-step plan collapsed behind a
+                  "See full plan" disclosure. See
+                  `ProductionMissionCard.tsx` for the full reasoning. */}
               {productionLadder && (
                 <ProductionMissionCard
                   ladder={productionLadder}
                   onStepClick={(section) => setActiveSection(section)}
+                  lastActivity={resolveCharacterLastActivity(
+                    selectedCharacter.id,
+                    entities,
+                  )}
                 />
               )}
 

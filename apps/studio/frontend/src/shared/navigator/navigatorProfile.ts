@@ -450,6 +450,13 @@ export interface BreadcrumbSegment {
  * (e.g. Scene Planning Studio knows a Scene but not necessarily which
  * downstream Studio the creator will open next). */
 export function resolveBreadcrumbs(params: {
+  /** v7.0.0 -- "Numeria Navigates You" ("Production Awareness"):
+   * the Character currently being worked on, if any -- e.g. inside
+   * Artwork/Animation/Story Studio while a Character is selected.
+   * Rendered right after Dashboard and before Book/Scene, since a
+   * Character isn't scoped to one Book the way a Scene is scoped to
+   * one Book. */
+  character?: { id: string; name: string } | null;
   book?: { id: string; title: string } | null;
   scene?: { id: string; name: string } | null;
   currentLabel?: string | null;
@@ -457,6 +464,14 @@ export function resolveBreadcrumbs(params: {
   const crumbs: BreadcrumbSegment[] = [
     { label: "Dashboard", section: "dashboard", entityId: null },
   ];
+
+  if (params.character) {
+    crumbs.push({
+      label: params.character.name,
+      section: "characters",
+      entityId: params.character.id,
+    });
+  }
 
   if (params.book) {
     crumbs.push({ label: params.book.title, section: "books", entityId: params.book.id });

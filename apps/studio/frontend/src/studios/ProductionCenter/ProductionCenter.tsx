@@ -1,31 +1,45 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { Button, EmptyState } from "../../components/ui";
 import { useStudio } from "../../hooks";
 
 import {
+  resolveGreeting,
   resolveProductionCenterEntries,
   type ProductionCenterEntry,
 } from "./productionCenterProfile";
 
 import "./ProductionCenter.css";
 
-/** v6.0.0 -- "Producer-First Architecture". Numeria's new front door
- * into the Studio shell (see `app/router.ts` -- `/studio` now
- * resolves here, replacing Mission Control as the default landing
- * section; Mission Control itself is untouched and still reachable at
- * `/dashboard` and from the nav rail).
+/** v6.0.0 -- "Producer-First Architecture", extended v7.0.0 --
+ * "Numeria Navigates You". Numeria's new front door into the Studio
+ * shell (see `app/router.ts` -- `/studio` now resolves here,
+ * replacing Mission Control as the default landing section; Mission
+ * Control itself is untouched and still reachable at `/dashboard` and
+ * from the nav rail).
  *
- * The whole point, straight from the PRD: "Users create Productions.
- * Studios simply help complete them." This page asks one question --
- * "What would you like to continue creating?" -- and answers it with
- * one list of Productions (Characters and Books today, see
- * `productionCenterProfile.ts` for why those two and not more) and
- * one Continue action per row that routes into whichever real Studio
- * owns the next step. Nothing here is a new data model: every number
- * on this page is a reprojection of data Artwork Studio's Character
- * Dashboard (v5.7.0) and Dashboard's Current Productions (v1.10.0)
- * already compute and already show elsewhere. */
+ * The whole point, straight from the v6.0.0 PRD: "Users create
+ * Productions. Studios simply help complete them." This page asks one
+ * question -- "What would you like to continue creating?" -- and
+ * answers it with one list of Productions (Characters and Books
+ * today, see `productionCenterProfile.ts` for why those two and not
+ * more) and one Continue action per row that routes into whichever
+ * real Studio owns the next step. Nothing here is a new data model:
+ * every number on this page is a reprojection of data Artwork
+ * Studio's Character Dashboard (v5.7.0) and Dashboard's Current
+ * Productions (v1.10.0) already compute and already show elsewhere.
+ *
+ * v7.0.0 additions, all still zero-extra-fetch:
+ * - A real, time-of-day-aware greeting (`resolveGreeting()`) --
+ *   never a fabricated "Yesterday you completed..." session log.
+ * - The two "New Character" / "New Book" ghost buttons collapse into
+ *   one "+ Start New Production" control with a small inline choice,
+ *   matching the PRD's own single-entry-point mockup.
+ * - Characters at 100% published-artwork coverage get a "Published"
+ *   treatment (View, not Continue) -- see `isPublished` on
+ *   `ProductionCenterEntry`. Books keep their existing real state;
+ *   see `productionCenterProfile.ts` for why an honest Book
+ *   "Published" state is declined this pass. */
 export default function ProductionCenter() {
   const { scopedEntities: entities, selectEntity, setActiveSection } =
     useStudio();
@@ -34,6 +48,10 @@ export default function ProductionCenter() {
     () => resolveProductionCenterEntries(entities),
     [entities],
   );
+
+  const greeting = useMemo(() => resolveGreeting(), []);
+
+  const [showNewMenu, setShowNewMenu] = useState(false);
 
   function openEntry(entry: ProductionCenterEntry) {
     selectEntity(entry.id);
@@ -64,9 +82,9 @@ export default function ProductionCenter() {
     <div className="production-center-page">
       <header className="production-center-header">
         <p className="production-center-eyebrow">NUMERIA</p>
-        <h2>Continue Creating</h2>
+        <h2>{`${greeting}.`}</h2>
         <p className="production-center-subtitle">
-          Pick a Production. Numeria opens the right Studio for you.
+          What would you like to continue creating?
         </p>
       </header>
 
@@ -77,8 +95,18 @@ export default function ProductionCenter() {
               {entry.icon}
             </span>
             <div className="production-center-card-body">
-              <h3>{entry.title}</h3>
+              <h3>
+                {entry.title}
+                {entry.isPublished && (
+                  <span className="production-center-card-badge">Published</span>
+                )}
+              </h3>
               <p className="production-center-card-status">{entry.statusLabel}</p>
+              {entry.lastActivity && (
+                <p className="production-center-card-activity">
+                  {`Last time, you worked on ${entry.lastActivity.stepLabel} — ${entry.lastActivity.relativeLabel}.`}
+                </p>
+              )}
               <div
                 className="production-center-card-progress-track"
                 role="progressbar"
@@ -102,19 +130,44 @@ export default function ProductionCenter() {
         ))}
       </ul>
 
+      {/* v7.0.0 -- "Numeria Navigates You": the One Button Rule
+          applied to this page's own "start something new" area. Two
+          separate ghost buttons ("New Character" / "New Book") used
+          to sit side by side, each a plausible primary action.
+          Collapsed into one "+ Start New Production" entry point;
+          picking a kind is a deliberate second click behind it, not
+          two competing first clicks. */}
       <div className="production-center-new">
-        <p>Starting something new?</p>
-        <div className="production-center-new-actions">
-          <Button
-            variant="ghost"
-            onClick={() => setActiveSection("characters")}
-          >
-            New Character
-          </Button>
-          <Button variant="ghost" onClick={() => setActiveSection("stories")}>
-            New Book
-          </Button>
-        </div>
+        <button
+          type="button"
+          className="production-center-new-trigger"
+          onClick={() => setShowNewMenu((value) => !value)}
+          aria-expanded={showNewMenu}
+        >
+          + Start New Production
+        </button>
+        {showNewMenu && (
+          <div className="production-center-new-actions">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowNewMenu(false);
+                setActiveSection("characters");
+              }}
+            >
+              New Character
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setShowNewMenu(false);
+                setActiveSection("stories");
+              }}
+            >
+              New Book
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

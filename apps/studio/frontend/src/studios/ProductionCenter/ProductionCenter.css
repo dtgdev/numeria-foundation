@@ -103,20 +103,12 @@
   font-weight: var(--numeria-font-weight-bold);
 }
 
+/* v7.0.0 -- container simplified from a two-button flex row to a
+   single trigger + conditional menu; the dashed border now lives on
+   `.production-center-new-trigger` itself, not this wrapper. */
 .production-center-new {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--numeria-space-3);
-  padding: var(--numeria-space-4);
-  border: 1px dashed var(--numeria-border);
-  border-radius: var(--numeria-radius-lg);
-  color: var(--numeria-text-muted);
-  font-size: var(--numeria-font-size-sm);
-}
-
-.production-center-new-actions {
-  display: flex;
+  flex-direction: column;
   gap: var(--numeria-space-2);
 }
 
@@ -125,9 +117,54 @@
     flex-wrap: wrap;
   }
 
-  .production-center-new {
+  .production-center-new-actions {
     flex-direction: column;
     align-items: stretch;
-    text-align: center;
   }
+}
+
+/* v7.0.0 -- "Numeria Navigates You". */
+
+.production-center-card-badge {
+  display: inline-block;
+  margin-left: var(--numeria-space-2);
+  padding: 2px 8px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface-selected);
+  color: var(--numeria-canon-blue-dark);
+  font-size: var(--numeria-font-size-xs);
+  font-weight: var(--numeria-font-weight-bold);
+  vertical-align: middle;
+}
+
+.production-center-card-activity {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  font-style: italic;
+}
+
+.production-center-new-trigger {
+  padding: var(--numeria-space-2) var(--numeria-space-3);
+  border: 1px dashed var(--numeria-border);
+  border-radius: var(--numeria-radius-lg);
+  background: none;
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-bold);
+  cursor: pointer;
+  width: 100%;
+  text-align: center;
+}
+
+.production-center-new-trigger:hover {
+  border-color: var(--numeria-border-strong);
+  color: var(--numeria-text-primary);
+}
+
+.production-center-new-actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--numeria-space-2);
+  margin-top: var(--numeria-space-2);
 }

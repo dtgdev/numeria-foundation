@@ -5,6 +5,10 @@ import {
   resolveCharacterArtworkSummaries,
 } from "../ArtworkStudio/artworkProfile";
 import { buildCurrentProductions } from "../DashboardStudio/dashboardProfile";
+import {
+  resolveCharacterLastActivity,
+  type CharacterLastActivity,
+} from "../CharacterStudio/characterActivity";
 
 /**
  * v6.0.0 -- "Producer-First Architecture". The Production Center's
@@ -42,6 +46,25 @@ export interface ProductionCenterEntry {
   statusLabel: string;
   continueLabel: string;
   continueSection: StudioSection;
+  /** v7.0.0 -- "Numeria Navigates You". True only for Characters at
+   * 100% published-artwork-category coverage -- the same honest
+   * signal `percentComplete` already reflects, just past its own
+   * threshold. Deliberately NOT extended to Books: an honest Book
+   * "Published" state would mean checking the real Release Ceremony
+   * record (`numeria_forge.production.release`), which needs a
+   * per-Book fetch this landing page's own "entities-only, no N
+   * fetches" design (see the file header) declines to add. Declined,
+   * documented, not faked -- Books keep their existing real
+   * `statusLabel`/`continueLabel` instead of a fabricated "Published"
+   * claim. */
+  isPublished: boolean;
+  /** v7.0.0 -- real "last worked on" signal for Characters, computed
+   * from actual ArtworkTake/VoiceTake generation timestamps already
+   * in `entities` (see `characterActivity.ts`). `null` for Books
+   * (same fetch-cost reasoning as `isPublished`) and for Characters
+   * with no approved/published take yet -- an honest "nothing to
+   * report" rather than a guess. */
+  lastActivity: CharacterLastActivity | null;
 }
 
 const CHARACTER_ICON = "🧑";
@@ -64,6 +87,7 @@ export function resolveProductionCenterEntries(
               (summary.publishedOrLiveCount / summary.totalRecords) * 100,
             )
           : 0;
+      const isPublished = summary.totalRecords > 0 && percent >= 100;
 
       return {
         kind: "character",
@@ -71,9 +95,16 @@ export function resolveProductionCenterEntries(
         title: summary.characterName,
         icon: CHARACTER_ICON,
         percentComplete: percent,
-        statusLabel: `${summary.publishedOrLiveCount} of ${summary.totalRecords} artwork records published`,
-        continueLabel: "Continue",
+        statusLabel: isPublished
+          ? "All artwork records published"
+          : `${summary.publishedOrLiveCount} of ${summary.totalRecords} artwork records published`,
+        continueLabel: isPublished ? "View" : "Continue",
         continueSection: "characters",
+        isPublished,
+        lastActivity: resolveCharacterLastActivity(
+          summary.characterId,
+          entities,
+        ),
       };
     },
   );
@@ -91,9 +122,24 @@ export function resolveProductionCenterEntries(
     statusLabel: card.stateLabel,
     continueLabel: card.primaryAction.label,
     continueSection: card.primaryAction.section,
+    isPublished: false,
+    lastActivity: null,
   }));
 
   return [...characterEntries, ...bookEntries].sort((a, b) =>
     a.title.localeCompare(b.title),
   );
+}
+
+/** v7.0.0 -- "Numeria Navigates You". A real, honest time-of-day
+ * greeting ("Good morning" / "Good afternoon" / "Good evening"),
+ * computed from the caller's actual clock -- never a fabricated
+ * session log. Takes `now` as a parameter (defaulting to the real
+ * current time) purely so it stays testable without mocking global
+ * state. */
+export function resolveGreeting(now: Date = new Date()): string {
+  const hour = now.getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
 }
