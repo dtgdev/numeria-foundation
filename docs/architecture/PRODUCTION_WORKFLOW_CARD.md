@@ -200,3 +200,195 @@ decline already established. See Declined, below.
   paper over it; `voice_authoring_service.py`'s `update_voice_block()`
   read in full to confirm the cited precedent for future work actually
   exists and matches the shape described above.
+
+
+---
+
+# v5.3.0 -- "The Creative Producer"
+
+## The critique this closes
+
+A 10-point review of the post-v5.2.0 Book Studio landed with one core
+complaint, in the reviewer's own words: *"The workflow is still upside
+down... I think: I have a book. I want to finish it. The UI should
+continuously answer one question: What should I do next?"* And a second,
+sharper version of the same idea: *"Don't make me think about chapters
+individually... The author never chooses. The software chooses."*
+
+Eight more concrete asks rode alongside that core complaint: promote the
+cover into a living dashboard; move Production Center above Story
+Journey; enlarge the Story Journey cards (praised, not a complaint --
+*"I would actually make these even larger. Like Netflix episode
+cards."*); strip technical wording ("Book Artifacts," "Not compiled this
+session," "BookPages," raw `learning.misconception`-style field codes)
+down to plain language; make "What This Book Teaches" feel "magical"
+with icons and cards; and ship one big "Continue Creating" button that
+picks the next real step for the author.
+
+## What shipped
+
+### 1. The Hero becomes the dashboard
+
+`BookStudio.tsx`'s hero section gained a `book-hero-department-stats`
+column (Story / Illustration / Learning / Publishing, one row each,
+sourced from the new `resolveProductionStats()` in `bookExperience.ts`)
+stacked directly under the cover, and a single `🚀 Continue Creating`
+button (`book-hero-continue`) that replaces the old per-department
+journey strip entirely. `resolveProductionStats()` is the one place
+these four numbers are computed -- both the Hero and (conceptually) the
+per-row `ProductionWorkflowCard` counts below it read from the same
+underlying `experience` fields, so the two surfaces can never disagree.
+
+### 2. `resolveNextStep()` re-activated as the Continue Creating engine
+
+`resolveNextStep()` (the deterministic write -> illustrate -> compile ->
+read ladder built in v4.28.0) had been orphaned when v5.2.0 introduced
+`ProductionWorkflowCard`. v5.3.0 wires it back in as
+`handleContinueCreating()`'s brain: one click reads the same resolver
+the rest of the app's "what's next" surfaces already trust, and routes
+to whichever real screen (chapter editor, illustration screen, compile
+action, or the reader) that resolver names. The button's own reason
+text (`nextStep.reason`) stays visible under it, so the choice the
+software made is never hidden -- just no longer something the author
+has to make themselves.
+
+### 3. Section reorder
+
+Production Center moved from after Story Journey to directly beneath
+`ProductionWorkflowCard`, ahead of Story Journey -- matching the
+reviewer's ask verbatim (*"Production Center should move up...
+immediately under the book summary... Only after that should we show
+Story Journey"*). Confirmed by direct grep of the shipped file: hero ->
+`ProductionWorkflowCard` -> Production Center -> Story Journey ->
+Learning.
+
+### 4. `ProductionWorkflowCard` -- bars + generic Continue + Chapter Timeline
+
+The four-row checklist's Story/Illustration/Learning rows now render a
+progress bar (`production-workflow-bar`, filled to the row's real
+percent) with a generic "Continue ->" button instead of a button
+labelled "Write/Illustrate Chapter N" -- the resolver underneath
+(`findNextUnwrittenChapter`/`findNextUnillustratedChapter`) still
+targets one real chapter, the button text just no longer names it. A
+new Chapter Timeline strip (circled chapter numbers, ✓ for illustrated,
+🎨 for the one the Illustration row would open next) was added below the
+rows -- the "Pixar production wall" chapter row from the reviewer's own
+future-vision mockup, built entirely from `experience.chapters`, no new
+Canon reads.
+
+### 5. Plain-language relabels
+
+"Book Artifacts" -> "Printable Book"; "Compiled"/"Not compiled this
+session" -> "Generated"/"Not generated yet"; "Compile HTML + PDF" ->
+"Generate Printable Book"; "Compiled Artifacts" -> "Generated Files";
+compile result messages reworded ("Compiled -- N file(s) written." ->
+"Generated -- N file(s) written.", "Compile failed -- see diagnostics
+below." -> "Something went wrong -- see details below."). "Educational
+completeness" section renamed "Learning Readiness."
+
+### 6. `describeFinding()` -- no raw field codes in the UI
+
+Every `EducationalFinding.field` value the Educational Completeness /
+Learning Readiness list can produce (`"learning"`,
+`"learning.mathematical_focus"`, `"learning.misconception"`,
+`"learning.vocabulary"`, `"atmosphere"`, `"location"`) is now translated
+through a `FINDING_FIELD_LABELS` table into a plain phrase ("the Math
+Idea," "a Common Mistake it addresses," "Vocabulary words," ...) with a
+regex fallback for any field not in the table. The raw `<code>` tag that
+used to render `finding.field` verbatim is gone.
+
+### 7. Concept icon badges + Places section
+
+"What This Book Teaches" concept cards gained a colored initial-letter
+icon badge (5-color rotation over the existing token palette --
+`--numeria-canon-blue`, `--numeria-dept-create`, `--numeria-story-gold`,
+`--numeria-discovery-purple`, `--numeria-success-text`) ahead of each
+concept's name. A new "Places" section renders `resolveBookGeography()`'s
+`visited` locations as `book-place-card` chips (📍 + name) -- reusing the
+same geography resolver `WorldStudio/locationAtlas.ts` already provides
+(no new Canon reads).
+
+### 8. Enlarged Story Journey cards
+
+`.book-journey-chapter`/`.book-journey-card` grew (larger marker circle,
+bigger padding/radius/shadow, larger heading and illustration
+max-height, roomier summary line-height) toward the reviewer's own
+"Netflix episode cards" comparison -- a request to enlarge a
+already-praised section, not a redesign of it.
+
+## Declined, with reasons
+
+- **The full write -> illustrate -> learning -> cover -> publish
+  auto-pipeline behind Continue Creating.** The reviewer's most ambitious
+  ask (*"Numeria becomes the producer"*) describes one button that
+  silently completes an entire book end to end. That cannot be built
+  honestly today: Learning Model editing has no Studio surface at all
+  (declined for the same reason in v5.2.0 -- no PATCH endpoint exists
+  for a Scene's `learning` block); cover generation is not a distinct
+  capability to trigger -- the Hero cover is auto-derived from whichever
+  chapter's illustration is currently first, so there is no separate
+  "generate the cover" step to call; and "Publish" is the real v5.0.0
+  Release Ceremony, gated by Production Studio's own four-check
+  readiness computation, not something this card's Book-Scene data can
+  decide on its own. `handleContinueCreating()` therefore stays scoped
+  to the ladder that already has real, working destinations: write ->
+  illustrate -> compile -> read. Each click does one real, honest thing;
+  it does not simulate a multi-step pipeline no backend supports yet.
+- **An Animation/Reel progress row in the Hero department stats or
+  Production Workflow Card.** The reviewer's Pixar-production-wall
+  mockup (point 10) shows a fourth "Animation" bar alongside
+  Story/Illustration/Learning. Book Studio's data model
+  (`BookExperience`) has no Reel or AnimationDirection relationship for
+  manuscript books like Vector -- that progress lives in Animation
+  Studio, scoped to Reels, which are a Production-entity concept, not a
+  Book-entity one. Adding a bar with no real chapter-by-chapter data
+  behind it would mean either always showing 0% (misleading) or
+  fabricating a number -- both violate this session's no-fabricated-data
+  rule. The four stats shown (Story/Illustration/Learning/Publishing)
+  are exactly the ones `BookExperience` can compute honestly for any
+  book, manuscript or page-composed.
+- **Removing the per-chapter "Illustrate Chapter N" buttons from the
+  Story Journey list.** Point 2's "the software chooses" critique was
+  aimed at the top-level readiness/production surfaces (Hero, Production
+  Workflow Card) -- the reviewer's own point 5 praises Story Journey by
+  name (*"Story Journey is excellent... I would actually make these even
+  larger"*) and asks only for size, not a behavior change. The per-chapter
+  cards keep their explicit chapter-numbered buttons; only the
+  top-level "what should I do right now" surfaces went generic.
+
+## Files changed
+
+- `apps/studio/frontend/src/studios/BookStudio/bookExperience.ts`
+- `apps/studio/frontend/src/studios/BookStudio/ProductionWorkflowCard.tsx`
+- `apps/studio/frontend/src/studios/BookStudio/ProductionWorkflowCard.css`
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.tsx`
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.css`
+- `docs/architecture/PRODUCTION_WORKFLOW_CARD.md` (this file)
+
+## Verification performed
+
+- `npx tsc -b --force` across the frontend workspace: clean, zero errors.
+- `scripts/run-workflow-tests.sh`: all 61 existing workflow-engine
+  determinism assertions still pass unchanged -- none of them assert
+  the relabelled strings or the removed journey-strip markup.
+- CSS/TSX className cross-reference: every one of the 93 classNames used
+  across `ProductionWorkflowCard.tsx` and `BookStudio.tsx` resolves to a
+  rule in `ProductionWorkflowCard.css`/`BookStudio.css` (scripted check,
+  zero misses); brace counts balance in both stylesheets (25/25 and
+  160/160).
+- Structural grep confirms shipped section order (Hero ->
+  `ProductionWorkflowCard` -> Production Center -> Story Journey ->
+  Learning), the Continue Creating wiring, the department-stats block,
+  every relabelled string, and that every old string named in the
+  critique ("Book Artifacts," "Not compiled this session," "Compile
+  HTML + PDF," "Compiled Artifacts") is gone from the file.
+- Real-data cross-check: read both real Book entities this feature must
+  render honestly for --
+  `NUM-BOOK-000005-vector-finding-the-way-home` (`status: CANON`, no
+  `page_ids` -- manuscript book, exercises the write/illustrate path)
+  and `NUM-BOOK-000001-the-adventures-of-detective-derivative`
+  (`status: CANON`, six `page_ids` -- page-composed, exercises the
+  compile/read path) -- confirmed both satisfy `resolveProductionStats()`
+  and `resolveNextStep()`'s field assumptions (`status`, chapter/scene
+  relationships, `page_ids` presence) without any placeholder or
+  fabricated fallback.

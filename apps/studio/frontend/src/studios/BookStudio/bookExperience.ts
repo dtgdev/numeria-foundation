@@ -426,9 +426,9 @@ export function resolveNextStep(
   if (Array.isArray(pageIds) && pageIds.length > 0) {
     return {
       kind: "compile",
-      label: "Compile HTML + PDF",
+      label: "Generate Printable Book",
       reason:
-        "Chapters and illustrations are ready -- compile the real book artifacts.",
+        "Chapters and illustrations are ready -- generate the real printable book.",
     };
   }
 
@@ -519,6 +519,60 @@ export function resolveMilestones(
   });
 
   return milestones;
+}
+
+export interface ProductionStat {
+  label: string;
+  icon: string;
+  detail: string;
+  done: boolean;
+}
+
+/** v5.3.0 -- "The Creative Producer". The same four real counts
+ * `ProductionWorkflowCard` computes, reshaped for the Hero dashboard:
+ * "Story ✓ / Illustration 1/7 / Learning 1/7 / Publishing Not Ready".
+ * One shared function so the Hero and the Production Workflow Card
+ * never drift into reporting two different numbers for the same
+ * book. */
+export function resolveProductionStats(
+  book: CanonEntity,
+  experience: BookExperience,
+  learningAuthoredCount: number,
+): ProductionStat[] {
+  const total = experience.chapters.length;
+  const status =
+    typeof book.data.status === "string"
+      ? book.data.status.trim().toUpperCase()
+      : "";
+  const canonDone = status === "CANON";
+
+  return [
+    {
+      label: "Story",
+      icon: "✍",
+      detail: total > 0 ? `${experience.draftedChapterCount}/${total}` : "—",
+      done: total > 0 && experience.draftedChapterCount === total,
+    },
+    {
+      label: "Illustration",
+      icon: "🎨",
+      detail:
+        total > 0 ? `${experience.illustratedChapterCount}/${total}` : "—",
+      done: total > 0 && experience.illustratedChapterCount === total,
+    },
+    {
+      label: "Learning",
+      icon: "🎓",
+      detail: total > 0 ? `${learningAuthoredCount}/${total}` : "—",
+      done: total > 0 && learningAuthoredCount === total,
+    },
+    {
+      label: "Publishing",
+      icon: "📚",
+      detail: canonDone ? "Saved to Canon" : "Not ready",
+      done: canonDone,
+    },
+  ];
 }
 
 // ---------------------------------------------------------------
@@ -667,6 +721,29 @@ export interface BookIntelligence {
   /** Every vocabulary entry across the book, deduped by term --
    * the book's real glossary. */
   glossary: ChapterVocabulary[];
+}
+
+// v5.3.0 -- "The Creative Producer". Educational Completeness findings
+// carry the exact governed Canon field that's missing (e.g.
+// "learning.mathematical_focus") -- accurate, but compiler-report
+// language an author was never meant to read. This is the one place
+// that raw field name is ever translated to plain language; the
+// underlying finding (chapterNumber, sceneId, field) stays exactly as
+// EducationalCompletenessValidator reports it server-side.
+const FINDING_FIELD_LABELS: Record<string, string> = {
+  learning: "a Learning Model",
+  "learning.mathematical_focus": "the Math Idea",
+  "learning.misconception": "a Common Mistake it addresses",
+  "learning.vocabulary": "Vocabulary words",
+  atmosphere: "its Mood/Atmosphere",
+  location: "a Location",
+};
+
+export function describeFinding(field: string): string {
+  return (
+    FINDING_FIELD_LABELS[field] ??
+    field.replace(/^learning\./, "").replace(/_/g, " ")
+  );
 }
 
 export function resolveBookIntelligence(

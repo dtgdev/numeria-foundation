@@ -14,7 +14,9 @@ import { resolveBooks, type BookPageView } from "./bookProfile";
 import {
   resolveBookExperience,
   resolveBookIntelligence,
-  resolveJourneyStage,
+  resolveNextStep,
+  resolveProductionStats,
+  describeFinding,
   findNextChapterMissingLearning,
   LAST_OPENED_BOOK_KEY,
 } from "./bookExperience";
@@ -109,11 +111,6 @@ export default function BookStudio() {
     [selectedBook, entities],
   );
 
-  const journeyStage = useMemo(
-    () => (experience ? resolveJourneyStage(experience) : "story"),
-    [experience],
-  );
-
   // v4.31.0 -- the Chapter Learning Model + deterministic educational
   // completeness (client mirror of EducationalCompletenessValidator).
   const intelligence = useMemo(
@@ -172,6 +169,41 @@ export default function BookStudio() {
     }
   }
 
+  // v5.3.0 -- "The Creative Producer": one deterministic "Continue
+  // Creating" button, reusing the exact `resolveNextStep()` ladder
+  // (write > illustrate > compile > read) that's existed since
+  // v4.28.0 but was orphaned when v5.2.0 replaced WhatsNextCard with
+  // the per-row ProductionWorkflowCard. It's real again here as the
+  // Hero's single smart action -- clicking it performs whichever real
+  // step the ladder finds next, through the exact same handlers the
+  // per-row buttons use. See PRODUCTION_WORKFLOW_CARD_v5_3.md's
+  // Declined section for why this stops at write/illustrate/compile/
+  // read rather than the full write->learning->cover->publish chain
+  // the request envisioned.
+  function handleContinueCreating() {
+    if (!selectedBook || !experience) return;
+    const step = resolveNextStep(selectedBook.entity, experience);
+    if (step.kind === "write") {
+      const chapter = experience.chapters.find(
+        (c) => c.number === step.chapterNumber,
+      );
+      if (chapter) handleWriteChapter(chapter);
+      return;
+    }
+    if (step.kind === "illustrate") {
+      const chapter = experience.chapters.find(
+        (c) => c.sceneArtworkId === step.sceneArtworkId,
+      );
+      if (chapter) handleIllustrateChapter(chapter);
+      return;
+    }
+    if (step.kind === "compile") {
+      void handleCompile();
+      return;
+    }
+    setReadingFrom(step.chapterNumber ?? 1);
+  }
+
   if (books.length === 0) {
     return (
       <EmptyState
@@ -192,6 +224,16 @@ export default function BookStudio() {
   const readyPageCount = selectedBook.pages.filter((p) => p.ready).length;
   const totalPageCount = selectedBook.pages.length;
   const canRead = experience.draftedChapterCount > 0;
+
+  // v5.3.0 -- "The Creative Producer": the same real ladder
+  // `handleContinueCreating()` acts on, computed again here purely to
+  // label the Hero's primary button and show its real reason.
+  const nextStep = resolveNextStep(selectedBook.entity, experience);
+  const productionStats = resolveProductionStats(
+    selectedBook.entity,
+    experience,
+    intelligence?.learningAuthoredCount ?? 0,
+  );
 
   return (
     <div className="book-experience">
@@ -235,11 +277,33 @@ export default function BookStudio() {
                 {selectedBook.title}
               </span>
               <span className="book-hero-cover-hint">
-                Publish a chapter illustration in Artwork Studio and it
-                becomes this cover.
+                Illustrate a chapter and it becomes this cover.
               </span>
             </div>
           )}
+        </div>
+
+        {/* v5.3.0 -- "The cover becomes the dashboard." Real
+            department counts, the same four `resolveProductionStats()`
+            computes for `ProductionWorkflowCard` -- never a second,
+            drifting set of numbers. */}
+        <div className="book-hero-department-stats" aria-label="Production status">
+          {productionStats.map((stat) => (
+            <div
+              key={stat.label}
+              className={
+                stat.done
+                  ? "book-hero-department-stat done"
+                  : "book-hero-department-stat"
+              }
+            >
+              <span className="book-hero-department-icon" aria-hidden="true">
+                {stat.done ? "✓" : stat.icon}
+              </span>
+              <span className="book-hero-department-label">{stat.label}</span>
+              <span className="book-hero-department-detail">{stat.detail}</span>
+            </div>
+          ))}
         </div>
 
         <div className="book-hero-body">
@@ -269,35 +333,6 @@ export default function BookStudio() {
                 chapters written
               </Badge>
             )}
-          </div>
-
-          {/* v4.28.0 -- the creative journey strip: where this book
-              stands, derived from real milestones. */}
-          <div className="book-journey-strip" aria-label="Creative journey">
-            {(
-              [
-                ["story", "✍ Story"],
-                ["artwork", "🎨 Artwork"],
-                ["narration", "🎙 Narration"],
-                ["published", "📖 Published"],
-              ] as const
-            )
-              .filter(
-                ([stage]) =>
-                  stage !== "narration" || experience.narrationTrack !== null,
-              )
-              .map(([stage, label]) => (
-                <span
-                  key={stage}
-                  className={
-                    stage === journeyStage
-                      ? "book-journey-strip-stage book-journey-strip-active"
-                      : "book-journey-strip-stage"
-                  }
-                >
-                  {label}
-                </span>
-              ))}
           </div>
 
           {/* v4.32.0 -- curiosity before curriculum: the governed
@@ -363,8 +398,22 @@ export default function BookStudio() {
             <p className="book-hero-summary">{selectedBook.summary}</p>
           )}
 
+          {/* v5.3.0 -- "The biggest missing feature... one giant
+              button: Continue Creating." One deterministic primary
+              action, reusing the real write/illustrate/compile/read
+              ladder. The explicit Read/Write/Compile buttons below
+              stay -- this doesn't remove manual control, it adds the
+              one-click path on top of it. */}
+          <div className="book-hero-continue">
+            <Button onClick={handleContinueCreating} title={nextStep.reason}>
+              🚀 Continue Creating
+            </Button>
+            <span className="book-hero-continue-reason">{nextStep.label}</span>
+          </div>
+
           <div className="book-hero-actions">
             <Button
+              variant="secondary"
               onClick={() => setReadingFrom(1)}
               disabled={!canRead}
               title={
@@ -387,7 +436,7 @@ export default function BookStudio() {
                 onClick={handleCompile}
                 disabled={compiling}
               >
-                {compiling ? "Compiling…" : "Compile HTML + PDF"}
+                {compiling ? "Generating…" : "Generate Printable Book"}
               </Button>
             )}
           </div>
@@ -447,163 +496,6 @@ export default function BookStudio() {
         onIllustrateChapter={handleIllustrateChapter}
       />
 
-      {/* ---- Story Journey ---- */}
-      <Card
-        title="Story Journey"
-        description="Every chapter of this book, from its real Scenes."
-        padding="small"
-      >
-        {experience.chapters.length === 0 ? (
-          <StatusMessage tone="info">
-            This book has no chapters yet. Open Story Forge and let the Story
-            Architect turn its vision into scenes.
-          </StatusMessage>
-        ) : (
-          <ol className="book-journey">
-            {experience.chapters.map((chapter) => (
-              <li key={chapter.scene.id} className="book-journey-chapter">
-                <div className="book-journey-marker">
-                  <span className="book-journey-number">{chapter.number}</span>
-                </div>
-
-                <div className="book-journey-card">
-                  <div className="book-journey-head">
-                    <h3>{chapter.title}</h3>
-                    <div className="book-journey-chips">
-                      {chapter.narrativeBeat && (
-                        <Badge tone="learning">{chapter.narrativeBeat}</Badge>
-                      )}
-                      <Badge tone={chapter.wordCount > 0 ? "success" : "warning"}>
-                        {chapter.wordCount > 0
-                          ? `${chapter.wordCount.toLocaleString()} words`
-                          : "Not written yet"}
-                      </Badge>
-                      <Badge
-                        tone={chapter.illustrationUrl ? "success" : "neutral"}
-                      >
-                        {chapter.illustrationUrl
-                          ? "Illustrated"
-                          : "Awaiting artwork"}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  {chapter.illustrationUrl && (
-                    <img
-                      className="book-journey-illustration"
-                      src={chapter.illustrationUrl}
-                      alt={`Illustration for ${chapter.title}`}
-                    />
-                  )}
-
-                  {chapter.summary && (
-                    <p className="book-journey-summary">{chapter.summary}</p>
-                  )}
-                  {chapter.emotionalBeat && (
-                    <p className="book-journey-emotion">
-                      <em>{chapter.emotionalBeat}</em>
-                    </p>
-                  )}
-
-                  {/* v4.31.0 -- Chapter Learning Model, from the
-                      Scene's governed learning block. */}
-                  {(() => {
-                    const intel = intelligence?.chapters.find(
-                      (c) => c.sceneId === chapter.scene.id,
-                    );
-                    if (!intel?.learning?.mathematicalFocus) {
-                      return (
-                        <p className="book-journey-learning book-journey-learning-empty">
-                          🎓 This chapter's math focus hasn't been authored
-                          yet -- add a learning block to its Scene.
-                        </p>
-                      );
-                    }
-                    return (
-                      <div className="book-journey-learning">
-                        <p>
-                          <strong>Mathematical focus:</strong>{" "}
-                          {intel.learning.mathematicalFocus}
-                        </p>
-                        {intel.learning.misconception && (
-                          <p>
-                            <strong>Misconception addressed:</strong>{" "}
-                            {intel.learning.misconception}
-                          </p>
-                        )}
-                        {intel.learning.keyTakeaway && (
-                          <p>
-                            <strong>Takeaway:</strong>{" "}
-                            {intel.learning.keyTakeaway}
-                          </p>
-                        )}
-                        {(intel.atmosphere || intel.locationName) && (
-                          <p className="book-journey-learning-meta">
-                            {intel.locationName && `📍 ${intel.locationName}`}
-                            {intel.locationName && intel.atmosphere ? " · " : ""}
-                            {intel.atmosphere &&
-                              [
-                                intel.atmosphere.timeOfDay,
-                                intel.atmosphere.weather,
-                                intel.atmosphere.mood.join(", "),
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  <div className="book-journey-actions">
-                    <Button
-                      variant="ghost"
-                      disabled={chapter.wordCount === 0}
-                      title={
-                        chapter.wordCount === 0
-                          ? "This chapter has no prose yet."
-                          : undefined
-                      }
-                      onClick={() => setReadingFrom(chapter.number)}
-                    >
-                      Read from here
-                    </Button>
-                    {chapter.sceneArtworkId ? (
-                      <Button
-                        variant="ghost"
-                        onClick={() => setIllustratingChapter(chapter)}
-                      >
-                        {chapter.illustrationUrl
-                          ? `View Illustration -- Chapter ${chapter.number}`
-                          : `🎨 Illustrate Chapter ${chapter.number}`}
-                      </Button>
-                    ) : (
-                      // v5.1.0 -- "Intent-Driven Navigation & One-Click
-                      // Production". Honest dead-end handling: rather
-                      // than silently showing no Artwork action at all
-                      // (the pre-v5.1.0 behavior), an explainable
-                      // disabled state names the real reason -- no
-                      // governed SceneArtwork slot exists yet for this
-                      // chapter, so there is genuinely nowhere for a
-                      // working "Illustrate" action to deep-link to
-                      // (creating that slot is Canon-authoring work,
-                      // out of this release's scope).
-                      <Button
-                        variant="ghost"
-                        disabled
-                        title="No Artwork slot exists yet for this chapter -- it has not been assigned to a SceneArtwork record."
-                      >
-                        🎨 Illustrate Chapter {chapter.number}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
-
       {/* ---- Production Center ---- */}
       <Card
         title="Production Center"
@@ -647,13 +539,13 @@ export default function BookStudio() {
 
           <div className="book-production-track">
             <div className="book-production-track-head">
-              <strong>Book Artifacts</strong>
-              <span>{compileResult?.success ? "Compiled" : "Not compiled this session"}</span>
+              <strong>Printable Book</strong>
+              <span>{compileResult?.success ? "Generated" : "Not generated yet"}</span>
             </div>
             <small>
               {totalPageCount > 0
-                ? "Compile produces real book.html, book.pdf, and manifest.json from the composed pages."
-                : "This book isn't page-composed yet -- compiling unlocks once it has BookPages."}
+                ? "Generates the printable book: an HTML page, a PDF, and a build record."
+                : "This book doesn't have laid-out pages yet -- once it does, you can generate a printable version."}
             </small>
           </div>
         </div>
@@ -666,8 +558,8 @@ export default function BookStudio() {
           <div className="book-studio-compile-result">
             <StatusMessage tone={compileResult.success ? "success" : "danger"}>
               {compileResult.success
-                ? `Compiled -- ${compileResult.artifact_paths.length} file(s) written.`
-                : "Compile failed -- see diagnostics below."}
+                ? `Generated -- ${compileResult.artifact_paths.length} file(s) written.`
+                : "Something went wrong -- see details below."}
             </StatusMessage>
 
             {compileResult.diagnostics.length > 0 && (
@@ -687,7 +579,7 @@ export default function BookStudio() {
 
             {compileResult.success && (
               <div className="book-studio-artifacts">
-                <h4>Compiled Artifacts</h4>
+                <h4>Generated Files</h4>
 
                 <div className="book-studio-artifact-links">
                   <a
@@ -903,6 +795,164 @@ export default function BookStudio() {
         )}
       </Card>
 
+
+      {/* ---- Story Journey ---- */}
+      <Card
+        title="Story Journey"
+        description="Every chapter of this book, from its real Scenes."
+        padding="small"
+      >
+        {experience.chapters.length === 0 ? (
+          <StatusMessage tone="info">
+            This book has no chapters yet. Open Story Forge and let the Story
+            Architect turn its vision into scenes.
+          </StatusMessage>
+        ) : (
+          <ol className="book-journey">
+            {experience.chapters.map((chapter) => (
+              <li key={chapter.scene.id} className="book-journey-chapter">
+                <div className="book-journey-marker">
+                  <span className="book-journey-number">{chapter.number}</span>
+                </div>
+
+                <div className="book-journey-card">
+                  <div className="book-journey-head">
+                    <h3>{chapter.title}</h3>
+                    <div className="book-journey-chips">
+                      {chapter.narrativeBeat && (
+                        <Badge tone="learning">{chapter.narrativeBeat}</Badge>
+                      )}
+                      <Badge tone={chapter.wordCount > 0 ? "success" : "warning"}>
+                        {chapter.wordCount > 0
+                          ? `${chapter.wordCount.toLocaleString()} words`
+                          : "Not written yet"}
+                      </Badge>
+                      <Badge
+                        tone={chapter.illustrationUrl ? "success" : "neutral"}
+                      >
+                        {chapter.illustrationUrl
+                          ? "Illustrated"
+                          : "Awaiting artwork"}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {chapter.illustrationUrl && (
+                    <img
+                      className="book-journey-illustration"
+                      src={chapter.illustrationUrl}
+                      alt={`Illustration for ${chapter.title}`}
+                    />
+                  )}
+
+                  {chapter.summary && (
+                    <p className="book-journey-summary">{chapter.summary}</p>
+                  )}
+                  {chapter.emotionalBeat && (
+                    <p className="book-journey-emotion">
+                      <em>{chapter.emotionalBeat}</em>
+                    </p>
+                  )}
+
+                  {/* v4.31.0 -- Chapter Learning Model, from the
+                      Scene's governed learning block. */}
+                  {(() => {
+                    const intel = intelligence?.chapters.find(
+                      (c) => c.sceneId === chapter.scene.id,
+                    );
+                    if (!intel?.learning?.mathematicalFocus) {
+                      return (
+                        <p className="book-journey-learning book-journey-learning-empty">
+                          🎓 This chapter's math focus hasn't been authored
+                          yet -- add a learning block to its Scene.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="book-journey-learning">
+                        <p>
+                          <strong>Mathematical focus:</strong>{" "}
+                          {intel.learning.mathematicalFocus}
+                        </p>
+                        {intel.learning.misconception && (
+                          <p>
+                            <strong>Misconception addressed:</strong>{" "}
+                            {intel.learning.misconception}
+                          </p>
+                        )}
+                        {intel.learning.keyTakeaway && (
+                          <p>
+                            <strong>Takeaway:</strong>{" "}
+                            {intel.learning.keyTakeaway}
+                          </p>
+                        )}
+                        {(intel.atmosphere || intel.locationName) && (
+                          <p className="book-journey-learning-meta">
+                            {intel.locationName && `📍 ${intel.locationName}`}
+                            {intel.locationName && intel.atmosphere ? " · " : ""}
+                            {intel.atmosphere &&
+                              [
+                                intel.atmosphere.timeOfDay,
+                                intel.atmosphere.weather,
+                                intel.atmosphere.mood.join(", "),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  <div className="book-journey-actions">
+                    <Button
+                      variant="ghost"
+                      disabled={chapter.wordCount === 0}
+                      title={
+                        chapter.wordCount === 0
+                          ? "This chapter has no prose yet."
+                          : undefined
+                      }
+                      onClick={() => setReadingFrom(chapter.number)}
+                    >
+                      Read from here
+                    </Button>
+                    {chapter.sceneArtworkId ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => setIllustratingChapter(chapter)}
+                      >
+                        {chapter.illustrationUrl
+                          ? `View Illustration -- Chapter ${chapter.number}`
+                          : `🎨 Illustrate Chapter ${chapter.number}`}
+                      </Button>
+                    ) : (
+                      // v5.1.0 -- "Intent-Driven Navigation & One-Click
+                      // Production". Honest dead-end handling: rather
+                      // than silently showing no Artwork action at all
+                      // (the pre-v5.1.0 behavior), an explainable
+                      // disabled state names the real reason -- no
+                      // governed SceneArtwork slot exists yet for this
+                      // chapter, so there is genuinely nowhere for a
+                      // working "Illustrate" action to deep-link to
+                      // (creating that slot is Canon-authoring work,
+                      // out of this release's scope).
+                      <Button
+                        variant="ghost"
+                        disabled
+                        title="No Artwork slot exists yet for this chapter -- it has not been assigned to a SceneArtwork record."
+                      >
+                        🎨 Illustrate Chapter {chapter.number}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+
       {/* ---- Learning ---- */}
       <Card
         title="What This Book Teaches"
@@ -916,8 +966,14 @@ export default function BookStudio() {
           </StatusMessage>
         ) : (
           <div className="book-learning-concepts">
-            {experience.concepts.map((concept) => (
+            {experience.concepts.map((concept, index) => (
               <div key={concept.key} className="book-learning-concept">
+                <span
+                  className={`book-learning-concept-icon book-learning-concept-icon-${index % 5}`}
+                  aria-hidden="true"
+                >
+                  {concept.name.charAt(0).toUpperCase()}
+                </span>
                 <strong>{concept.name}</strong>
                 {concept.kidFriendlyDefinition ? (
                   <p>{concept.kidFriendlyDefinition}</p>
@@ -954,19 +1010,18 @@ export default function BookStudio() {
             Each finding names the exact missing Canon field. */}
         {intelligence && (
           <>
-            <h4 className="book-learning-heading">Educational completeness</h4>
+            <h4 className="book-learning-heading">Learning Readiness</h4>
             {intelligence.findings.length === 0 ? (
               <p className="book-learning-complete">
                 ✓ Every chapter carries its full learning model
-                (mathematical focus, misconception, vocabulary,
-                atmosphere, location).
+                (math idea, common mistake, vocabulary, mood, location).
               </p>
             ) : (
               <ul className="book-learning-findings">
                 {intelligence.findings.map((finding) => (
                   <li key={`${finding.sceneId}-${finding.field}`}>
-                    Chapter {finding.chapterNumber}: missing{" "}
-                    <code>{finding.field}</code>
+                    Chapter {finding.chapterNumber} is missing{" "}
+                    {describeFinding(finding.field)}
                   </li>
                 ))}
               </ul>
@@ -997,6 +1052,28 @@ export default function BookStudio() {
             </div>
           </>
         )}
+
+        {/* v5.3.0 -- "What This Book Teaches could become magical...
+            Places." Real visited locations, from the same
+            `resolveBookGeography()` the Hero's "Set in..." line
+            already uses -- no new data, just a visual card treatment. */}
+        {(() => {
+          const geography = resolveBookGeography(selectedBook.entity, entities);
+          if (geography.visited.length === 0) return null;
+          return (
+            <>
+              <h4 className="book-learning-heading">Places</h4>
+              <div className="book-places-row">
+                {geography.visited.map((place) => (
+                  <div key={place.id} className="book-place-card">
+                    <span aria-hidden="true">📍</span>
+                    <strong>{place.name}</strong>
+                  </div>
+                ))}
+              </div>
+            </>
+          );
+        })()}
 
         {experience.relatedBooks.length > 0 && (
           <>

@@ -15,17 +15,21 @@ interface ProductionWorkflowRow {
   icon: string;
   label: string;
   done: boolean;
-  detail: string;
-  /** Only set when this row has a real, working action. */
+  count: string;
+  percent: number;
+  /** Only set when this row has a real, working action. Deliberately
+   * generic ("Continue") -- v5.3.0 stopped naming the chapter number
+   * in the button itself: "The author never chooses. The software
+   * chooses." The row still targets a real chapter underneath
+   * (`onClick`), it just no longer asks the reader to think about
+   * which one. */
   action?: {
-    label: string;
     onClick: () => void;
   };
   /** Set instead of `action` when the row is conceptually
    * actionable but has no honest destination yet -- an explainable
    * disabled state, never a silently missing button. */
   disabledAction?: {
-    label: string;
     reason: string;
   };
 }
@@ -38,10 +42,10 @@ interface ProductionWorkflowCardProps {
   onIllustrateChapter: (chapter: BookChapter) => void;
 }
 
-/** v5.2.0 -- "Production Workflow Card". Book Studio's readiness
- * checklist *is* the production workflow: every incomplete row
- * carries its own one-click action instead of the reader having to
- * infer what to do from a passive status list. This deliberately
+/** v5.2.0/v5.3.0 -- "Production Workflow Card". Book Studio's
+ * readiness checklist *is* the production workflow: every incomplete
+ * row carries its own one-click action instead of the reader having
+ * to infer what to do from a passive status list. This deliberately
  * does not extend the shared `WhatsNextCard`/`WorkflowRecommendation`
  * contract (still used everywhere else -- Character/Artwork/Reel/
  * Hero Studios) -- that contract is "one recommendation, one
@@ -50,13 +54,25 @@ interface ProductionWorkflowCardProps {
  * component can express honestly without bending a shared type five
  * other Studios depend on.
  *
+ * v5.3.0 -- "The Creative Producer": per the user's own words, "Don't
+ * make me think about chapters individually... The author never
+ * chooses. The software chooses." Story/Illustration rows changed
+ * from "Write/Illustrate Chapter N" buttons to a progress bar +
+ * generic "Continue" -- the resolver underneath still finds a real
+ * chapter (`findNextUnwrittenChapter`/`findNextUnillustratedChapter`),
+ * it's just no longer named in the button. A Chapter Timeline strip
+ * (circled chapter numbers, ✓/🎨 status) was added below the rows --
+ * the "Pixar production wall" chapter row from the user's own future
+ * -vision mockup, built entirely from real chapter data already on
+ * `experience` (no new Canon, no invented state).
+ *
  * Mental model: Write -> Illustrate -> Complete Learning -> Publish.
  * "Publish" is deliberately not a row here -- it is the real v5.0.0
  * Release Ceremony (Production Studio's governed `release_book()`),
  * a distinct event from anything this card can compute from a Book's
- * own Scene data. "Saved to Canon" (renamed from the old, misleading
- * "Published to Canon") is the honest name for what this card *can*
- * see: whether the Book entity itself is governed Canon content. */
+ * own Scene data. "Saved to Canon" is the honest name for what this
+ * card *can* see: whether the Book entity itself is governed Canon
+ * content. */
 export default function ProductionWorkflowCard({
   book,
   experience,
@@ -80,50 +96,42 @@ export default function ProductionWorkflowCard({
   const rows: ProductionWorkflowRow[] = [];
 
   // -- Story written.
-  {
-    const target = storyDone ? null : findNextUnwrittenChapter(experience);
-    rows.push({
-      id: "story",
-      icon: "✍",
-      label: "Story written",
-      done: storyDone,
-      detail: `${experience.draftedChapterCount}/${total} chapters`,
-      action: target
-        ? {
-            label: `Write Chapter ${target.number}`,
-            onClick: () => onWriteChapter(target),
-          }
-        : undefined,
-    });
-  }
+  const writeTarget = storyDone ? null : findNextUnwrittenChapter(experience);
+  rows.push({
+    id: "story",
+    icon: "✍",
+    label: "Story written",
+    done: storyDone,
+    count: `${experience.draftedChapterCount} of ${total} complete`,
+    percent: total > 0 ? Math.round((experience.draftedChapterCount / total) * 100) : 0,
+    action: writeTarget ? { onClick: () => onWriteChapter(writeTarget) } : undefined,
+  });
 
-  // -- Chapters illustrated. Every chapter with a real SceneArtwork
-  // slot gets a working "Illustrate Chapter N" action that opens the
-  // in-Studio production screen (v5.2.0's IllustrationProductionScreen)
-  // -- no navigation to Artwork Studio, no Artwork/Take/Portrait Slot
-  // vocabulary surfaced. Chapters with no slot yet keep the v5.1.0
-  // honest disabled state: the reason names the real gap instead of
-  // hiding the row.
+  // -- Chapters illustrated. The chapter this points to always has a
+  // real SceneArtwork slot (`onIllustrateChapter` opens the in-Studio
+  // production screen -- no navigation to Artwork Studio, no Artwork/
+  // Take/Portrait Slot vocabulary). Chapters with no slot yet keep the
+  // honest disabled state: the reason names the real gap.
+  const illustrateTarget = illustrateDone
+    ? null
+    : findNextUnillustratedChapter(experience);
   {
-    const target = illustrateDone
-      ? null
-      : findNextUnillustratedChapter(experience);
     const row: ProductionWorkflowRow = {
       id: "illustrate",
       icon: "🎨",
       label: "Chapters illustrated",
       done: illustrateDone,
-      detail: `${experience.illustratedChapterCount}/${total} chapters`,
+      count: `${experience.illustratedChapterCount} of ${total} complete`,
+      percent:
+        total > 0
+          ? Math.round((experience.illustratedChapterCount / total) * 100)
+          : 0,
     };
-    if (target) {
-      if (target.sceneArtworkId) {
-        row.action = {
-          label: `Illustrate Chapter ${target.number}`,
-          onClick: () => onIllustrateChapter(target),
-        };
+    if (illustrateTarget) {
+      if (illustrateTarget.sceneArtworkId) {
+        row.action = { onClick: () => onIllustrateChapter(illustrateTarget) };
       } else {
         row.disabledAction = {
-          label: `Illustrate Chapter ${target.number}`,
           reason:
             "No Artwork slot exists yet for this chapter -- it has not been assigned to a SceneArtwork record.",
         };
@@ -132,17 +140,10 @@ export default function ProductionWorkflowCard({
     rows.push(row);
   }
 
-  // -- Learning model authored. v5.2.0 research confirmed there is no
-  // Studio surface (and no backend endpoint) to edit a Scene's
-  // `learning` block anywhere in Numeria today -- Story Forge's
-  // Chapter Writing Workspace only ever displays it read-only. Rather
-  // than a silently missing action (pre-v5.1.0 behavior) or a
-  // fabricated destination, this row names the real chapter and the
-  // real reason. A backend precedent for closing this gap already
-  // exists (`voice_authoring_service.update_voice_block()` edits a
-  // governed content block directly on an entity) -- real, buildable,
-  // and deliberately out of this release's scope; see
-  // PRODUCTION_WORKFLOW_CARD.md's Declined section.
+  // -- Learning model authored. No Studio surface (and no backend
+  // endpoint) exists yet to edit a Scene's `learning` block -- see
+  // PRODUCTION_WORKFLOW_CARD.md's Declined section. Honest disabled
+  // state, not a fabricated destination.
   {
     const target = learningDone
       ? null
@@ -152,11 +153,12 @@ export default function ProductionWorkflowCard({
       icon: "🎓",
       label: "Learning model authored",
       done: learningDone,
-      detail: `${learningAuthoredCount}/${total} chapters`,
+      count: `${learningAuthoredCount} of ${total} complete`,
+      percent:
+        total > 0 ? Math.round((learningAuthoredCount / total) * 100) : 0,
     };
     if (target) {
       row.disabledAction = {
-        label: `Complete Chapter ${target.number}`,
         reason:
           "No Learning Model editing surface exists yet in Numeria Studio -- this is real, planned future work, not a dead click hidden as a live one.",
       };
@@ -164,19 +166,16 @@ export default function ProductionWorkflowCard({
     rows.push(row);
   }
 
-  // -- Saved to Canon. No action: this reflects the Book entity's own
-  // governed status, not a button-driven step in this card's ladder.
+  // -- Saved to Canon. Binary, not a countable progress -- no bar.
   rows.push({
     id: "canon",
     icon: "📚",
     label: "Saved to Canon",
     done: canonDone,
-    detail: canonDone ? "CANON" : status || "draft",
+    count: canonDone ? "CANON" : status || "draft",
+    percent: canonDone ? 100 : 0,
   });
 
-  // The first not-done row among story/illustrate/learning is "where
-  // the creator is right now" -- the only row that gets the arrow
-  // marker instead of a plain checkmark/circle.
   const currentId = rows.find(
     (row) => !row.done && row.id !== "canon",
   )?.id;
@@ -203,28 +202,73 @@ export default function ProductionWorkflowCard({
               {!row.done && <span aria-hidden="true">{row.icon}</span>}
               <span className="production-workflow-label">{row.label}</span>
             </div>
-            <div className="production-workflow-row-body">
-              <span className="production-workflow-detail">
-                {row.detail}
-              </span>
-              {row.action && (
-                <Button variant="secondary" onClick={row.action.onClick}>
-                  {row.action.label}
-                </Button>
-              )}
-              {row.disabledAction && (
-                <Button
-                  variant="ghost"
-                  disabled
-                  title={row.disabledAction.reason}
+
+            {row.id === "canon" ? (
+              <div className="production-workflow-row-body">
+                <span className="production-workflow-detail">{row.count}</span>
+              </div>
+            ) : (
+              <div className="production-workflow-progress">
+                <div
+                  className="production-workflow-bar"
+                  role="progressbar"
+                  aria-valuenow={row.percent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
                 >
-                  {row.disabledAction.label}
-                </Button>
-              )}
-            </div>
+                  <div
+                    className="production-workflow-bar-fill"
+                    style={{ width: `${row.percent}%` }}
+                  />
+                </div>
+                <div className="production-workflow-progress-foot">
+                  <span className="production-workflow-detail">
+                    {row.count}
+                  </span>
+                  {row.action && (
+                    <Button variant="secondary" onClick={row.action.onClick}>
+                      Continue →
+                    </Button>
+                  )}
+                  {row.disabledAction && (
+                    <Button variant="ghost" disabled title={row.disabledAction.reason}>
+                      Continue →
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
+
+      {/* v5.3.0 -- Chapter Timeline: the "Pixar production wall"
+          chapter row, built from real chapter data only. ✓ = a real
+          published illustration exists; 🎨 = the chapter this card's
+          own Illustration row would open next; a plain number = not
+          reached yet. */}
+      <ol className="production-workflow-timeline" aria-label="Chapter timeline">
+        {experience.chapters.map((chapter) => {
+          const isIllustrated = chapter.illustrationUrl !== null;
+          const isCurrent =
+            !isIllustrated && illustrateTarget?.scene.id === chapter.scene.id;
+          return (
+            <li
+              key={chapter.scene.id}
+              className={
+                isIllustrated
+                  ? "production-workflow-timeline-node done"
+                  : isCurrent
+                    ? "production-workflow-timeline-node current"
+                    : "production-workflow-timeline-node"
+              }
+              title={`Chapter ${chapter.number} -- ${chapter.title}`}
+            >
+              {isIllustrated ? "✓" : isCurrent ? "🎨" : chapter.number}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

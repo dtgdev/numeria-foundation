@@ -86,3 +86,86 @@
     gap: var(--numeria-space-2, 8px);
   }
 }
+
+/* v5.3.0 -- "The Creative Producer". Progress bar + generic
+   "Continue" replaces per-chapter "Write/Illustrate Chapter N"
+   buttons: "The author never chooses. The software chooses." */
+.production-workflow-progress {
+  display: grid;
+  gap: 6px;
+  padding-left: 24px;
+}
+
+.production-workflow-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--numeria-border) 60%, transparent);
+  overflow: hidden;
+}
+
+.production-workflow-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--numeria-dept-create, #7c5cff),
+    var(--numeria-story-gold, #d9a441)
+  );
+  transition: width 0.3s ease;
+}
+
+.production-workflow-row.done .production-workflow-bar-fill {
+  background: var(--numeria-success-text, #027a5c);
+}
+
+.production-workflow-progress-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+}
+
+@media (max-width: 640px) {
+  .production-workflow-progress-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--numeria-space-2, 8px);
+  }
+}
+
+/* Chapter Timeline: the "Pixar production wall" chapter row. */
+.production-workflow-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.production-workflow-timeline-node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--numeria-border);
+  background: var(--numeria-surface);
+  font-size: var(--numeria-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--numeria-text-muted);
+}
+
+.production-workflow-timeline-node.done {
+  border-color: var(--numeria-success-text, #027a5c);
+  background: color-mix(in srgb, var(--numeria-success-text, #027a5c) 14%, var(--numeria-surface));
+  color: var(--numeria-success-text, #027a5c);
+  font-weight: 700;
+}
+
+.production-workflow-timeline-node.current {
+  border-color: var(--numeria-dept-create, #7c5cff);
+  background: color-mix(in srgb, var(--numeria-dept-create, #7c5cff) 14%, var(--numeria-surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--numeria-dept-create, #7c5cff) 30%, transparent);
+}

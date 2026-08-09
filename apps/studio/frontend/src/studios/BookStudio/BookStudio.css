@@ -61,6 +61,10 @@
   box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
 }
 
+/* v5.3.0 -- "The cover becomes the dashboard." Explicit grid
+   placement: cover + department stats stack in the left column,
+   the body spans both rows on the right -- the layout the old
+   2-child grid fell into by accident now holds with 3 children. */
 .book-hero-cover {
   position: relative;
   aspect-ratio: 3 / 4;
@@ -68,6 +72,64 @@
   overflow: hidden;
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
   background: var(--numeria-surface-subtle, #f4f4f5);
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.book-hero-department-stats {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  gap: var(--numeria-space-2, 8px);
+  align-content: start;
+}
+
+.book-hero-department-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 10px;
+  background: var(--numeria-surface);
+}
+
+.book-hero-department-stat.done {
+  border-color: var(--numeria-success-text, #027a5c);
+  background: color-mix(in srgb, var(--numeria-success-text, #027a5c) 10%, var(--numeria-surface));
+}
+
+.book-hero-department-icon {
+  font-size: 0.95rem;
+}
+
+.book-hero-department-stat.done .book-hero-department-icon {
+  color: var(--numeria-success-text, #027a5c);
+}
+
+.book-hero-department-label {
+  font-weight: 600;
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  flex: 1;
+}
+
+.book-hero-department-detail {
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* v5.3.0 -- "one giant button: Continue Creating." */
+.book-hero-continue {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+  flex-wrap: wrap;
+}
+
+.book-hero-continue-reason {
+  font-size: var(--numeria-font-size-sm, 0.85rem);
+  color: var(--numeria-text-muted);
 }
 
 .book-hero-cover img {
@@ -119,6 +181,8 @@
   display: grid;
   gap: var(--numeria-space-3);
   align-content: start;
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .book-hero-kicker {
@@ -183,7 +247,7 @@
 
 .book-journey {
   display: grid;
-  gap: var(--numeria-space-4);
+  gap: var(--numeria-space-6, 32px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -191,7 +255,7 @@
 
 .book-journey-chapter {
   display: grid;
-  grid-template-columns: 44px 1fr;
+  grid-template-columns: 48px 1fr;
   gap: var(--numeria-space-3);
 }
 
@@ -206,8 +270,8 @@
 .book-journey-chapter:not(:last-child) .book-journey-marker::after {
   content: "";
   position: absolute;
-  top: 44px;
-  bottom: calc(-1 * var(--numeria-space-4));
+  top: 48px;
+  bottom: calc(-1 * var(--numeria-space-6, 32px));
   width: 2px;
   background: var(--numeria-border);
 }
@@ -216,8 +280,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: var(--numeria-canon-blue-soft);
   color: var(--numeria-canon-blue-dark);
@@ -225,13 +289,16 @@
   z-index: 1;
 }
 
+/* v5.3.0 -- "I would actually make these even larger. Like Netflix
+   episode cards." Larger padding, bigger illustration, bigger type. */
 .book-journey-card {
   display: grid;
-  gap: var(--numeria-space-2);
-  padding: var(--numeria-space-3) var(--numeria-space-4);
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-5, 24px) var(--numeria-space-5, 24px);
   border: 1px solid var(--numeria-border);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--numeria-surface);
+  box-shadow: var(--numeria-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.08));
 }
 
 .book-journey-head {
@@ -245,7 +312,7 @@
 .book-journey-head h3 {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.1rem;
+  font-size: 1.4rem;
 }
 
 .book-journey-chips {
@@ -256,15 +323,16 @@
 
 .book-journey-illustration {
   width: 100%;
-  max-height: 260px;
+  max-height: 400px;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--numeria-border);
 }
 
 .book-journey-summary {
   margin: 0;
-  line-height: 1.6;
+  line-height: 1.7;
+  font-size: 1.02rem;
   color: var(--numeria-text-subtle, #3f4759);
 }
 
@@ -377,6 +445,45 @@
   border: 1px solid var(--numeria-learning-border, #c7d6ff);
   border-radius: 12px;
   background: var(--numeria-learning-bg, #eaf0ff);
+}
+
+/* v5.3.0 -- "What This Book Teaches could become magical... icons."
+   A deterministic colored badge (cycled by list position, not
+   invented per-concept data) so the concept grid reads as a set of
+   discoverable symbols instead of plain text cards. */
+.book-learning-concept-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-weight: 700;
+  color: white;
+}
+
+.book-learning-concept-icon-0 { background: var(--numeria-canon-blue, #2f5fd6); }
+.book-learning-concept-icon-1 { background: var(--numeria-dept-create, #7c5cff); }
+.book-learning-concept-icon-2 { background: var(--numeria-story-gold, #d9a441); }
+.book-learning-concept-icon-3 { background: var(--numeria-discovery-purple, #9b5de5); }
+.book-learning-concept-icon-4 { background: var(--numeria-success-text, #027a5c); }
+
+/* Places: same visual card family as the related-book row below. */
+.book-places-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--numeria-space-2);
+}
+
+.book-place-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--numeria-border);
+  border-radius: 999px;
+  background: var(--numeria-surface);
+  font-size: var(--numeria-font-size-sm, 0.85rem);
 }
 
 .book-learning-concept p {
