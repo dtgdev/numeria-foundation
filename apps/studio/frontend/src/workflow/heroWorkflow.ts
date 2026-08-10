@@ -1,5 +1,6 @@
 import type { CanonEntity } from "../api";
 
+import { resolveBookWorkflow } from "./bookWorkflow";
 import type { WorkflowRecommendation, WorkflowResolver } from "./types";
 import { registerWorkflowResolver } from "./types";
 
@@ -57,6 +58,65 @@ function appearsInAnyScene(
   );
 }
 
+/** v7.14.0 -- "Resume Existing Work Before Creating New Work". Every
+ * Book this hero is credited on, via the Book's own direct
+ * `primary_characters` field -- deliberately *not*
+ * `appearsInAnyScene()`/Scene-derived, so a Book that's real in
+ * Canon (title, summary, cast all authored) but hasn't had a single
+ * Scene written yet is still found. That gap is exactly the bug this
+ * release fixes: without it, a Book at the very start of its own
+ * real Write->Illustrate->Learning->Publish ladder was invisible to
+ * this resolver, which would recommend starting an entirely new
+ * story instead of resuming the one that already exists. */
+function booksFeaturing(hero: CanonEntity, entities: CanonEntity[]): CanonEntity[] {
+  return entities.filter(
+    (entity) =>
+      entity.type === "Book" &&
+      stringList(entity, "primary_characters").includes(hero.id),
+  );
+}
+
+/** v7.14.0 -- stage order of `resolveBookWorkflow`'s own `actionId`,
+ * used only to rank *multiple* incomplete Books against each other
+ * ("the furthest active production wins" -- an experienced producer
+ * picks the story closest to done, not the one just started). Not a
+ * new ladder: every value here is `bookWorkflow.ts`'s own real
+ * `actionId`, itself a direct reprojection of `resolveNextStep()`'s
+ * `kind` (Book Studio's own, unchanged v4.28.0 per-chapter ladder). */
+const BOOK_ACTIVITY_RANK: Record<string, number> = {
+  "book.write": 0,
+  "book.illustrate": 1,
+  "book.learning": 2,
+  "book.compile": 3,
+  "book.publish": 4,
+  "book.read": 5,
+};
+
+/** v7.14.0 -- the real production this hero should resume, or `null`
+ * when nothing is unfinished (no Book yet, or every Book this hero
+ * is credited on has already reached "book.publish"/"book.read" --
+ * `resolveBookWorkflow`'s own definition of complete, unchanged).
+ * Deliberately reuses `resolveBookWorkflow()` verbatim per Book
+ * rather than re-deriving next-step logic here -- the exact same
+ * resolver a direct Book-name lookup already calls (`bookToItem` in
+ * `intentResolver.ts`), so a Character lookup and a Book lookup can
+ * never disagree about the same Book's real state. */
+function mostActiveBookFor(
+  hero: CanonEntity,
+  entities: CanonEntity[],
+): { book: CanonEntity; rec: WorkflowRecommendation } | null {
+  const candidates = booksFeaturing(hero, entities)
+    .map((book) => ({ book, rec: resolveBookWorkflow(book, entities) }))
+    .filter(({ rec }) => !rec.complete);
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    const rank =
+      (BOOK_ACTIVITY_RANK[b.rec.actionId] ?? 0) - (BOOK_ACTIVITY_RANK[a.rec.actionId] ?? 0);
+    return rank !== 0 ? rank : a.book.id.localeCompare(b.book.id);
+  });
+  return candidates[0];
+}
+
 /** v4.29.0 -- Hero Forge deterministic ladder:
  *   1. no published portrait -> Create their portrait (Artwork
  *      Studio, hero preselected)
@@ -72,6 +132,27 @@ export function resolveHeroWorkflow(
   hero: CanonEntity,
   entities: CanonEntity[],
 ): WorkflowRecommendation {
+  // v7.14.0 -- "Resume Existing Work Before Creating New Work". Real
+  // unfinished production always wins over this ladder's own
+  // portrait/first-story/next-story recommendations below -- an
+  // experienced producer says "let's finish what we already
+  // started," never "let's start another story" while one is
+  // half-written. Only when nothing unfinished exists (no Book this
+  // hero is credited on yet, or every one has already reached
+  // publish/read) does this fall through to the original v4.29.0
+  // ladder unchanged.
+  const active = mostActiveBookFor(hero, entities);
+  if (active) {
+    const bookTitle =
+      typeof active.book.data.title === "string" && active.book.data.title.trim()
+        ? active.book.data.title.trim()
+        : active.book.name;
+    return {
+      ...active.rec,
+      reason: `${bookTitle} needs your attention next. ${active.rec.reason}`,
+    };
+  }
+
   const portrait = hasPublishedPortrait(hero, entities);
   const voice = hasVoice(hero);
   const inStory = appearsInAnyScene(hero, entities);

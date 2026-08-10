@@ -75,12 +75,34 @@ handlers. This keeps governed actions behind their own Studios.
   lives in `bookExperience.resolveNextStep()`): write -> illustrate
   (only when a governed SceneArtwork slot exists) -> compile
   (page-composed) -> read. Narration: milestone only (no Studio
-  surface records page narration).
-- **Hero**: portrait (deep-link Artwork Studio, hero preselected) ->
-  first story (deep-link Story Forge, hero preselected) -> next
-  story (complete). Voice: milestone only -- voice authoring lives
-  inside Hero Forge itself, and a next step deep-linking to the
-  Studio you are standing in is a click that performs nothing.
+  surface records page narration). **v7.14.0 fix**: a Book that
+  exists in Canon (title, summary, cast authored) but has had zero
+  Scenes written yet used to fall all the way through to the "read
+  the book" branch and claim "the book is ready to read" -- a real,
+  honest-sounding lie. `resolveNextStep()` now checks
+  `chapters.length === 0` first and returns `book.write` ("Write the
+  first chapter"), but only when the Book also has no real
+  `page_ids` -- older page-composed Books, which never had
+  Scene-based chapters in the first place, still fall through
+  correctly to `book.compile`.
+- **Hero**: **v7.14.0 -- "Resume Existing Work Before Creating New
+  Work"** -- before running its own portrait/first-story/next-story
+  ladder, `resolveHeroWorkflow()` now checks every Book the hero is
+  credited on (via the Book's own `primary_characters` field, not
+  Scene-derived, so an outline-only Book with zero Scenes is still
+  found) through `resolveBookWorkflow()`. If any of those Books has
+  real unfinished work, the *furthest-along incomplete* one wins
+  (write < illustrate < learning < compile < publish, tie-broken by
+  Book id) and its recommendation is returned verbatim, with the
+  reason prefixed by which Book needs attention. Only when the hero
+  has no incomplete Book at all does the ladder fall through to its
+  original portrait -> first story -> next story rungs. This is what
+  makes "Vector" (a bare Character lookup) resume "Journey Through
+  Space, Chapter 4 illustration" instead of proposing a new story --
+  existing work always wins over creating something new. Voice:
+  milestone only -- voice authoring lives inside Hero Forge itself,
+  and a next step deep-linking to the Studio you are standing in is
+  a click that performs nothing.
 - **Artwork Studio**: focus the lowest-id Artwork record without a
   published take (its detail panel holds the real generate/approve/
   publish controls) -> Animation Studio when all are published.
@@ -90,9 +112,11 @@ handlers. This keeps governed actions behind their own Studios.
 `scripts/workflow.determinism.test.ts`, run by
 `scripts/run-workflow-tests.sh`: the workflow modules are
 deliberately pure, erasable TypeScript, so the tests execute the
-REAL resolver code under `node --experimental-strip-types` -- 18
-assertions covering every rung of all three ladders, deep-link
-targets, milestone truth, terminal states, and
+REAL resolver code under `node --experimental-strip-types` -- 60
+assertions (grown from the original 18 as Reel, Draft Inventory,
+Location Atlas, Scene Context, Concept Codex, and Writing Target
+resolvers joined the engine) covering every rung of every shipped
+ladder, deep-link targets, milestone truth, terminal states, and
 identical-state/order-independence determinism. Run them whenever a
 resolver changes.
 

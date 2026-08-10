@@ -467,6 +467,38 @@ export function resolveNextStep(
 ): CreativeNextStep {
   const { chapters } = experience;
 
+  // v7.14.0 -- "Resume Existing Work Before Creating New Work". A
+  // Book that exists in Canon (title, summary, primary_characters
+  // all authored) but has had zero Scenes written yet used to fall
+  // through every check below to the final "read the book" branch,
+  // which claims "All 0 chapters are written -- the book is ready to
+  // read." That's a real, honest-sounding lie: a book with no
+  // chapters isn't finished, it's simply not started. Left
+  // uncorrected, this would silently defeat the new Character-level
+  // resume ranking in `heroWorkflow.ts` (`mostActiveBookFor`), which
+  // relies on `complete` to mean "no real work left" -- an
+  // outline-only Book would be misread as finished and skipped in
+  // favor of recommending a brand new one, the exact bug this
+  // release exists to fix, just one layer deeper. Checked first,
+  // before the `unwritten`/`unillustrated` scans below (which would
+  // both silently no-op on an empty array anyway).
+  //
+  // Gated on the absence of real `page_ids`: older "page-composed"
+  // books never had Scene-based chapters in the first place --
+  // `chapters.length === 0` is their normal, expected state, and
+  // they must still fall through to the `pageIds` check further
+  // down (-> `book.compile`), not be misdiagnosed as "not started."
+  const hasRealPageIds =
+    Array.isArray(book.data.page_ids) && book.data.page_ids.length > 0;
+  if (chapters.length === 0 && !hasRealPageIds) {
+    return {
+      kind: "write",
+      label: "Write the first chapter",
+      reason: "No chapters have been written yet.",
+      chapterNumber: 1,
+    };
+  }
+
   const unwritten = chapters.find((c) => c.wordCount === 0);
   if (unwritten) {
     const missing = chapters.filter((c) => c.wordCount === 0).length;

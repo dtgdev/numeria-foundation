@@ -23,7 +23,7 @@ import sys, pathlib
 d = pathlib.Path(sys.argv[1])
 rules = {
     "bookWorkflow.ts": {'"../studios/BookStudio/bookExperience"': '"./bookExperience.ts"', '"./types"': '"./types.ts"'},
-    "heroWorkflow.ts": {'"./types"': '"./types.ts"'},
+    "heroWorkflow.ts": {'"./bookWorkflow"': '"./bookWorkflow.ts"', '"./types"': '"./types.ts"'},
     "artworkWorkflow.ts": {'"./types"': '"./types.ts"'},
     "reelWorkflow.ts": {'"./types"': '"./types.ts"'},
     "draftInventory.ts": {'"./bookWorkflow"': '"./bookWorkflow.ts"', '"./heroWorkflow"': '"./heroWorkflow.ts"', '"./types"': '"./types.ts"'},
