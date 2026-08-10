@@ -1542,6 +1542,17 @@ def generate_scene_take(
             "prompt_source_fields": list(prompt.source_fields),
             "generation_params": resolved_generation_params,
             "prompt_checksum": prompt_checksum,
+            # v8.0.0 -- "Creative Story Studio". The Scene's own
+            # `content_revision` counter (apps/studio/backend's
+            # `scene_context_service.apply()` bumps it on every real
+            # content write; absent means the Scene has never been
+            # edited through that endpoint, i.e. still its originally-
+            # authored revision 1) at the exact moment this take was
+            # generated. `production.scene_pipeline.
+            # resolve_scene_production()` compares this recorded value
+            # against the Scene's *current* `content_revision` to
+            # decide whether a published take is stale.
+            "source_scene_revision": int(scene.get("content_revision") or 1),
         },
         "image": {
             "path": f"image.{generated.format}",

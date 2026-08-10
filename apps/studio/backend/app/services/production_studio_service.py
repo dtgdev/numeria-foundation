@@ -242,6 +242,7 @@ def _department_progress_response(progress, *, book_id: str) -> BookDepartmentPr
                     ProductionDiagnostic(severity=d.severity.value, code=d.code, message=d.message)
                     for d in scene.diagnostics
                 ],
+                artwork_stale=scene.artwork_stale,
             )
             for scene in progress.scenes
         ],
@@ -285,6 +286,7 @@ def _release_readiness_response(readiness) -> ReleaseReadinessResponse:
             for gate in readiness.gates
         ],
         ready=readiness.ready,
+        release_history=list(readiness.release_history),
     )
 
 

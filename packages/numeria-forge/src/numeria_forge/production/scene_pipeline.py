@@ -93,6 +93,16 @@ class SceneProductionStatus:
     artwork: StageState
     voice: StageState
     diagnostics: tuple[Diagnostic, ...]
+    #: v8.0.0 -- "Creative Story Studio". True when at least one
+    #: published `SceneArtwork` for this Scene was generated from an
+    #: earlier `content_revision` than the Scene carries right now --
+    #: i.e. the Scene's narrative/atmosphere/location changed *after*
+    #: the artwork that's currently live was made. Deliberately never
+    #: downgrades `artwork` out of `StageState.READY` (spec's own
+    #: "statuses shall not unnecessarily block creator actions" --
+    #: republishing is a creator choice, never a forced gate), it is
+    #: a second, independent signal a caller renders alongside it.
+    artwork_stale: bool = False
 
     def department(self, name: str) -> StageState:
         if name == "story":
@@ -204,6 +214,7 @@ def resolve_scene_production(scene_id: str, *, query: KnowledgeQuery) -> ScenePr
         for entity in query.entities_of_type("SceneArtwork")
         if _pointer_id(entity.get("scene")) == scene_id
     ]
+    artwork_stale = False
     if not scene_artworks:
         artwork = StageState.NOT_STARTED
     else:
@@ -221,6 +232,36 @@ def resolve_scene_production(scene_id: str, *, query: KnowledgeQuery) -> ScenePr
                     "record(s) authored but none published yet.",
                 )
             )
+
+        # v8.0.0 -- "Creative Story Studio". Compare each published
+        # take's recorded `source_scene_revision` (stamped at
+        # generation time by `generate_scene_take()`) against the
+        # Scene's *current* `content_revision`. A take generated
+        # before this release has no `source_scene_revision` at all
+        # -- treated as revision 1, same as an unedited Scene, so a
+        # pre-v8.0.0 take is never spuriously flagged stale against a
+        # Scene nobody has touched since.
+        current_revision = int(scene.get("content_revision") or 1)
+        for scene_artwork in published:
+            take_id = _pointer_id(scene_artwork.get("published_take"))
+            take = query.get(take_id) if take_id else None
+            if take is None:
+                continue
+            source_revision = int(
+                (take.get("generation") or {}).get("source_scene_revision") or 1
+            )
+            if source_revision < current_revision:
+                artwork_stale = True
+                diagnostics.append(
+                    _warn(
+                        "production.scene-artwork-stale",
+                        f"Scene '{scene_id}' changed (content revision "
+                        f"{current_revision}) since its published artwork "
+                        f"'{take_id}' was generated (revision "
+                        f"{source_revision}) -- consider generating a new "
+                        "take.",
+                    )
+                )
 
     # -- Voice: every Narration whose `scene.id` points at this Scene,
     # resolved through its own VoiceLine -> VoiceTake chain (the same
@@ -282,6 +323,7 @@ def resolve_scene_production(scene_id: str, *, query: KnowledgeQuery) -> ScenePr
         artwork=artwork,
         voice=voice,
         diagnostics=tuple(diagnostics),
+        artwork_stale=artwork_stale,
     )
 
 

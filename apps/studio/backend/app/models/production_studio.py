@@ -93,6 +93,11 @@ class SceneProductionStatusModel(BaseModel):
     artwork: str
     voice: str
     diagnostics: list[ProductionDiagnostic]
+    #: v8.0.0 -- "Creative Story Studio". True when at least one
+    #: published SceneArtwork for this Scene was generated from an
+    #: earlier content revision than the Scene carries right now --
+    #: see `scene_pipeline.SceneProductionStatus.artwork_stale`.
+    artwork_stale: bool = False
 
 
 class BookDepartmentProgressResponse(BaseModel):
@@ -124,4 +129,12 @@ class ReleaseReadinessResponse(BaseModel):
     book_id: str
     gates: list[ReleaseGateModel]
     ready: bool
+    #: v8.0.0 -- "Creative Story Studio". Every past release recorded
+    #: on this Production (oldest first) -- version, timestamp, who
+    #: released it, gate results, and the per-Scene revision/artwork
+    #: snapshot pinned at that moment. `[]` for a never-released
+    #: Production. Read-only history, unshaped here (mirrors
+    #: `release.ReleaseReadiness.release_history`'s own raw-dict
+    #: shape) since Studio only ever displays it, never edits it.
+    release_history: list[dict] = []
 

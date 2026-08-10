@@ -136,6 +136,10 @@ export interface SceneProductionStatus {
   artwork: string;
   voice: string;
   diagnostics: ProductionDiagnostic[];
+  // v8.0.0 -- "Creative Story Studio". True when this Scene's
+  // published artwork was generated from an earlier content
+  // revision than the Scene carries right now.
+  artwork_stale: boolean;
 }
 
 export interface BookDepartmentProgress {
@@ -157,11 +161,32 @@ export interface ReleaseGate {
   reason: string;
 }
 
+// v8.0.0 -- "Creative Story Studio". One past release, exactly as
+// written into the Production's own `release_history` at the moment
+// it was released -- version/timestamp/who/gates, plus a per-Scene
+// snapshot (content_revision + which ArtworkTake was published)
+// pinning what was actually live. Read-only; Studio never edits it.
+export interface ReleaseHistoryEntry {
+  version: string;
+  released_at: string;
+  released_by: string;
+  gates: { name: string; required: boolean; passed: boolean }[];
+  scenes: {
+    scene_id: string;
+    title: string;
+    content_revision: number;
+    published_take_id: string | null;
+  }[];
+}
+
 export interface ReleaseReadiness {
   production_id: string;
   book_id: string;
   gates: ReleaseGate[];
   ready: boolean;
+  // v8.0.0 -- "Creative Story Studio". Every past release on this
+  // Production, oldest first. `[]` if never released.
+  release_history: ReleaseHistoryEntry[];
 }
 
 export function getReleaseReadiness(productionId: string): Promise<ReleaseReadiness> {

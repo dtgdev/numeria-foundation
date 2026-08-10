@@ -619,6 +619,27 @@ class SceneContextService:
             location_id = _pointer_id(value) or str(value)
             data["location"] = {"id": location_id}
 
+        # v8.0.0 -- "Creative Story Studio". Every real content write
+        # this endpoint makes (draft/learning/atmosphere/location) now
+        # bumps a monotonic `content_revision` counter on the Scene
+        # itself. A Scene with no `content_revision` yet is implicitly
+        # revision 1 (its originally-authored state, same "absent
+        # means the baseline" convention `version: 1.0.0` already
+        # established on every Canon entity) -- the first real edit
+        # through this endpoint bumps it to 2, and so on. This is
+        # deliberately a bare counter, not a stored history of past
+        # content bodies: recovering *what* an old revision said is
+        # out of scope for this release (see docs/architecture/
+        # CREATIVE_STORY_STUDIO.md's Declined section) -- what this
+        # unlocks is comparability: `numeria_forge.artwork.pipeline.
+        # generate_scene_take()` now stamps the Scene's current
+        # `content_revision` onto every new ArtworkTake it generates
+        # (`generation.source_scene_revision`), and `numeria_forge.
+        # production.scene_pipeline.resolve_scene_production()` flags
+        # a Scene's artwork as stale the moment this counter moves
+        # past what a published take was actually generated from.
+        data["content_revision"] = int(data.get("content_revision") or 1) + 1
+
         scene_path.write_text(
             yaml.dump(
                 data,

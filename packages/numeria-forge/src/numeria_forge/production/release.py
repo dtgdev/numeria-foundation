@@ -104,6 +104,13 @@ class ReleaseReadiness:
     production_id: str
     book_id: str
     gates: tuple[ReleaseGate, ...]
+    #: v8.0.0 -- "Creative Story Studio". Every past `release_record`
+    #: already written to this Production's own `release_history`
+    #: (oldest first), read straight off the entity -- never
+    #: recomputed. `()` for a Production that has never been released.
+    #: Purely informational: nothing here participates in gate
+    #: evaluation, `ready`, or any write.
+    release_history: tuple[dict, ...] = ()
 
     @property
     def ready(self) -> bool:
@@ -194,8 +201,18 @@ def evaluate_release_readiness(
         )
     )
 
+    production = query.get(production_id)
+    history: tuple[dict, ...] = (
+        tuple(production.get("release_history") or ())
+        if production is not None
+        else ()
+    )
+
     return ReleaseReadiness(
-        production_id=production_id, book_id=book_id, gates=tuple(gates)
+        production_id=production_id,
+        book_id=book_id,
+        gates=tuple(gates),
+        release_history=history,
     )
 
 
@@ -257,6 +274,44 @@ def release_book(
             f"version '{version}'."
         )
 
+    # v8.0.0 -- "Creative Story Studio". A per-Scene snapshot pinning
+    # exactly what was live at the moment of this release: the
+    # Scene's own `content_revision` (absent means revision 1, the
+    # same convention `scene_pipeline.py`'s staleness check already
+    # uses) and, if illustrated, which published `ArtworkTake`
+    # fulfilled it. Re-resolved fresh here (not reused from the
+    # `readiness` snapshot above, which never carried scene-level
+    # detail) via the same `resolve_book_department_progress()` this
+    # module already calls for the gates themselves -- one extra,
+    # cheap read, no new resolution logic. This is deliberately a
+    # reference snapshot, not a content snapshot: it lets a later
+    # reader answer "what Scene revision and what Artwork Take was
+    # live for release X" precisely, without duplicating the Scene's
+    # actual prose or the artwork's image bytes into every release
+    # record.
+    book_id = readiness.book_id
+    progress = resolve_book_department_progress(book_id, query=query)
+    scene_snapshots: list[dict] = []
+    for scene_status in progress.scenes:
+        scene = query.get(scene_status.scene_id)
+        content_revision = int((scene.get("content_revision") if scene else None) or 1)
+        published_take_id = None
+        for scene_artwork in query.entities_of_type("SceneArtwork"):
+            if _pointer_id(scene_artwork.get("scene")) != scene_status.scene_id:
+                continue
+            take_id = _pointer_id(scene_artwork.get("published_take"))
+            if take_id:
+                published_take_id = take_id
+                break
+        scene_snapshots.append(
+            {
+                "scene_id": scene_status.scene_id,
+                "title": scene_status.title,
+                "content_revision": content_revision,
+                "published_take_id": published_take_id,
+            }
+        )
+
     release_record = {
         "version": version,
         "released_at": _utc_now_iso(),
@@ -265,6 +320,7 @@ def release_book(
             {"name": gate.name, "required": gate.required, "passed": gate.passed}
             for gate in readiness.gates
         ],
+        "scenes": scene_snapshots,
     }
 
     data = dict(production.data)
