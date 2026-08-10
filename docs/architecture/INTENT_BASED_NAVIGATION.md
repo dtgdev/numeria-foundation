@@ -59,3 +59,55 @@ This is the same "visual context and conversation must always agree" principle v
 Verified: `npx tsc -b --force` in `apps/studio/frontend` clean, no errors. No behavior change confirmed for the organic-browsing path (no `selectedEntity`, or a non-Character/non-Book selection) -- `requestedHero` resolves to `null` and `featuredHeroEntity` falls through to the original `resolveFeaturedHeroOfTheDay()` result unchanged.
 
 Files changed: `apps/studio/frontend/src/studios/StoryStudio/components/StoryMissionControl/StoryMissionControl.tsx`.
+
+## v7.12.0 -- "Gallery Navigation"
+
+Direct product feedback on v7.8.0's own "Producer Conversation": typing "Show me all characters" got real aggregate statistics ("19 characters. 6 are production-ready. 13 are still in development. 9 have no portrait yet.") -- technically honest, but not what the phrase means. "Show me all characters" is a request to open a Character Gallery, the same way a bare "Vector" opens Vector, not a request for a report. The generalized rule: a singular entity name opens that entity; a plural/collection phrase opens the corresponding gallery; an action opens the task; a question gets a conversational answer. This release implements the plural half of that rule for the two domains this Canon has a real gallery for.
+
+### What shipped
+
+- **`isBareCollectionQuery()`** (`intentResolver.ts`, new): true for a real `LIST` intent with no name search and no filter phrase at all -- "characters", "show me all books", "list every character". Verified against the real compiled resolver (see Real-data trace below): "unfinished characters", "characters missing artwork", "Limit character", and every other narrower phrasing all correctly evaluate to `false` and keep the exact v7.8.0 conversational treatment, unchanged.
+- **Character Gallery.** A bare Character collection query now calls a new one-shot `requestGalleryEntry()` (`StudioContext.tsx`) and navigates straight to `/characters`, before `resolveIntent`/`producerConversation.ts` ever run -- no intermediate stats paragraph. `CharacterStudio.tsx` consumes that signal on mount and switches `libraryView` to `"studio"`, landing directly on the real "Hall of Heroes" Library grid (v1.27.0's already-shipped artwork-first card grid with search, role filter, readiness filter, and published filter) instead of the default Universe starfield. That grid's own header already reads `"{total} Heroes -- {ready} Ready -- {inProgress} In Progress -- {draft} Draft"` -- a live, always-correct restatement of the exact numbers the old conversational paragraph used to compute separately, so "the Producer still introduces it" (the PRD's own ask) without a second, potentially-drifting narration surface.
+- **Book Gallery.** A bare Book collection query navigates to `/books` (Book Studio). Book Studio doesn't have a Character-Library-style filterable grid (see Declined below), so this is the real destination it already has: every book's own bookshelf strip at the top of the page, now labeled with a real one-line count ("3 Books in your library.") above it -- the same honest, always-agreeing pattern as the Character Library header, sized to this Canon's real book count (always small, per `producerConversation.ts`'s own long-standing comment on `composeBookCollection`).
+- **`producerConversation.ts` cleanup.** The bare, unfiltered, unnamed branch of `composeProducerConversation`'s `LIST` handling (which used to call `composeCharacterCollection`/`composeBookCollection` directly) is now unreachable from a fresh query -- `FrontDoor.tsx` intercepts that shape before this function is ever invoked -- so it's replaced with an explicit `return null` and a comment explaining why, rather than left as silently dead code. `composeCharacterCollection`/`composeBookCollection` themselves are unchanged and still real: `composeNoNameMatch`'s fallback (a name search that matched nothing) still legitimately calls them.
+
+### Declined (with reasons)
+
+- **Artwork Gallery / Animation Gallery.** `intentResolver.ts`'s `DiscoveryDomain` type is only ever `"CHARACTER" | "BOOK"` -- there is no `LIST` intent, no filter vocabulary, and no aggregate resolver for Artwork or Animation collections at all. More importantly, neither Studio is architected as a flat browsable entity collection today: Art Department (`artwork` section) is a Character-scoped generation workspace (queue/preview/production centered on one Character's takes at a time), and Animation Studio is a Scene/Reel-direction workspace, not a list of "Animation" entities with their own gallery cards. Building a real Artwork/Animation Gallery would mean designing that browsable-collection surface from scratch -- genuine, larger, undone work, not a routing tweak this release can honestly claim. `isBareCollectionQuery`'s own docstring documents this explicitly so a future release doesn't have to re-discover it.
+- **A true filterable Book Gallery grid matching Character Library.** The user's own mockup shows status filter chips (Ready/In Progress/Missing Portrait/...) for both domains symmetrically. Character Studio already had that grid built (v1.27.0); Book Studio has never had an equivalent -- it's built around one selected book's full immersive dashboard with a bookshelf tab strip to switch between books, not a card grid. Given this Canon's real book count is always small (a handful, per existing code comments), navigating to the real bookshelf-plus-hero view is an honest, real destination for this release; a dedicated filterable grid for Books is real, larger, future work, not fabricated here.
+- **Carrying a filter phrase into the destination gallery's own filter state** (e.g. "characters missing artwork" pre-filtering Character Library's readiness chips). Character Library's Studio View already has readiness/published filters that closely mirror this resolver's own filter vocabulary, so this is a real, plausible future enhancement -- but wiring intent filters through to a specific Studio's local filter state this release would be new state-plumbing risk beyond this PRD's core ask ("bare collection query opens a gallery"). Filtered queries keep the unchanged v7.8.0 Front Door conversational treatment this release.
+
+### Real-data trace
+
+Ran the real compiled `intentResolver.ts` (via `tsc` to a scratch CommonJS build, then `node -e`) against the exact phrasings this release's acceptance criteria care about:
+
+```
+"characters"                    -> LIST/CHARACTER, no filters, no name -> bareCollection: true
+"Characters"                    -> LIST/CHARACTER, no filters, no name -> bareCollection: true
+"show me all characters"        -> LIST/CHARACTER, no filters, no name -> bareCollection: true
+"list every character"          -> LIST/CHARACTER, no filters, no name -> bareCollection: true
+"books"                         -> LIST/BOOK,      no filters, no name -> bareCollection: true
+"show me all books"             -> LIST/BOOK,      no filters, no name -> bareCollection: true
+"unfinished characters"         -> LIST/CHARACTER, filters={unfinished}      -> bareCollection: false
+"characters missing artwork"    -> LIST/CHARACTER, filters={missingArtwork}  -> bareCollection: false
+"characters missing voice"      -> LIST/CHARACTER, filters={missingVoice}    -> bareCollection: false
+"published books"               -> LIST/BOOK,      filters={published}      -> bareCollection: false
+"Limit character"               -> LIST/CHARACTER, nameQuery="limit"        -> bareCollection: false
+"Vector"                        -> ENTITY_LOOKUP (unaffected)
+"open Artwork"                  -> OPEN_DEPARTMENT (unaffected)
+```
+
+Confirms the exact shape distinction this release depends on: only a truly bare, unfiltered, unnamed collection phrase becomes navigation; everything narrower keeps its existing v7.8.0 conversational behavior, and every other intent type (entity lookup, department navigation) is untouched.
+
+### Verification
+
+`npx tsc -b --force` in `apps/studio/frontend`: clean, no errors. `isBareCollectionQuery` real-data trace above run against the actual compiled resolver, not a re-implementation. `CharacterStudio.tsx`'s `galleryEntryRequested` consumption traced by reading current file state (sets `libraryView` to `"studio"` and calls `consumeGalleryEntry()` in one effect, so the signal never re-fires on a later unrelated re-render). `BookStudio.tsx`'s new count caption reads `books.length`, the same array the existing bookshelf strip already maps over -- no new data source.
+
+### Files changed
+
+- `apps/studio/frontend/src/intelligence/FrontDoor/intentResolver.ts` (`isBareCollectionQuery`, new)
+- `apps/studio/frontend/src/intelligence/FrontDoor/FrontDoor.tsx` (`runIntent` intercepts bare collection queries for direct gallery navigation)
+- `apps/studio/frontend/src/intelligence/FrontDoor/producerConversation.ts` (dead bare-collection branch replaced with explicit `return null` + explanation)
+- `apps/studio/frontend/src/state/StudioContext.tsx` (`galleryEntryRequested`/`requestGalleryEntry`/`consumeGalleryEntry`, new one-shot cross-route signal)
+- `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx` (consumes the gallery-entry signal to open Studio View's Library grid on arrival)
+- `apps/studio/frontend/src/studios/BookStudio/BookStudio.tsx` + `BookStudio.css` (real book-count caption above the bookshelf strip)

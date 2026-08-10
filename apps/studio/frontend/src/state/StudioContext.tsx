@@ -132,6 +132,20 @@ interface StudioContextValue {
   neighborsLoading: boolean;
   neighborsError: string;
 
+  // v7.12.0 -- "Gallery Navigation". A one-shot instruction the Front
+  // Door's plural-entity navigation ("Show me all characters") sets
+  // immediately before navigating, so the destination Studio can open
+  // directly in its real browsable-collection view (Character
+  // Studio's "Hall of Heroes" Library grid) instead of whatever view
+  // it would otherwise default to (Universe View). Deliberately not a
+  // persisted preference like `activeBookId` above -- it matters only
+  // for the one navigation that requested it, and the destination
+  // Studio consumes (resets) it the moment it acts on it, via
+  // `consumeGalleryEntry()`.
+  galleryEntryRequested: boolean;
+  requestGalleryEntry: () => void;
+  consumeGalleryEntry: () => void;
+
   loading: boolean;
   error: string;
 
@@ -204,6 +218,21 @@ export function StudioProvider({
     neighborsError,
     setNeighborsError,
   ] = useState("");
+
+  // v7.12.0 -- "Gallery Navigation". See the interface docstring
+  // above -- a one-shot flag, not persisted.
+  const [
+    galleryEntryRequested,
+    setGalleryEntryRequestedState,
+  ] = useState(false);
+
+  const requestGalleryEntry = useCallback(() => {
+    setGalleryEntryRequestedState(true);
+  }, []);
+
+  const consumeGalleryEntry = useCallback(() => {
+    setGalleryEntryRequestedState(false);
+  }, []);
 
   const [loading, setLoading] =
     useState(true);
@@ -785,6 +814,10 @@ export function StudioProvider({
       neighborsLoading,
       neighborsError,
 
+      galleryEntryRequested,
+      requestGalleryEntry,
+      consumeGalleryEntry,
+
       loading,
       error,
 
@@ -823,6 +856,9 @@ export function StudioProvider({
       neighborData,
       neighborsLoading,
       neighborsError,
+      galleryEntryRequested,
+      requestGalleryEntry,
+      consumeGalleryEntry,
       loading,
       error,
       loadStudio,

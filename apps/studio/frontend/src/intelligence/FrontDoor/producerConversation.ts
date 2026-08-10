@@ -299,12 +299,19 @@ export function composeProducerConversation(
       return null;
     }
 
-    if (!hasFilters && result.items.length > 0) {
-      return domain === "CHARACTER"
-        ? composeCharacterCollection(entities)
-        : composeBookCollection(result.items, entities);
-    }
-
+    // v7.12.0 -- "Gallery Navigation". A bare, unfiltered, unnamed
+    // collection query ("characters", "show me all books") no
+    // longer reaches this function at all -- `FrontDoor.tsx`'s
+    // `runIntent` now intercepts that exact shape and navigates
+    // straight to the real gallery destination (Character Studio's
+    // "Hall of Heroes" Library grid, or Book Studio) before
+    // `resolveIntent`/this module ever run -- see
+    // `intentResolver.ts`'s `isBareCollectionQuery`. Only a *filtered*
+    // bare-domain browse ("unfinished characters") still reaches
+    // here, and it already fell through to `null` before this release
+    // too (`composeCharacterCollection`/`composeBookCollection` are
+    // kept above only for `composeNoNameMatch`'s real fallback case --
+    // a name search that matched nothing).
     return null;
   }
 

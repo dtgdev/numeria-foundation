@@ -10,7 +10,7 @@ import {
 } from "../../api/productionStudio";
 import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudio";
 
-import { parseIntent, resolveIntent } from "./intentResolver";
+import { parseIntent, resolveIntent, isBareCollectionQuery } from "./intentResolver";
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
 import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
 import { composeProducerConversation } from "./producerConversation";
@@ -72,7 +72,7 @@ import "./FrontDoor.css";
  * the Cosmos experience.
  */
 export default function FrontDoor() {
-  const { entities, loading, error, loadStudio, selectEntity } = useStudio();
+  const { entities, loading, error, loadStudio, selectEntity, requestGalleryEntry } = useStudio();
   // v7.6.0 -- "The Producer's Voice". The real signed-in user's first
   // name, when one exists -- `AuthContext`'s own `UserSummary.
   // display_name` (never a hardcoded name). `null` while loading or
@@ -209,6 +209,30 @@ export default function FrontDoor() {
         return;
       }
 
+      // v7.12.0 -- "Gallery Navigation". The same Product Invariant
+      // one level up: "Vector" opens Vector; "Characters" opens the
+      // Character Gallery. A bare, unfiltered, unnamed collection
+      // query (`isBareCollectionQuery`) is pure navigation too -- no
+      // Producer Conversation aggregate-stats paragraph, no
+      // intermediate Front Door state. Characters has a real
+      // browsable gallery destination (Character Studio's "Hall of
+      // Heroes" Library grid -- `requestGalleryEntry()` tells it to
+      // open there instead of the default Universe View); Books
+      // navigates to the real Book Studio, whose bookshelf strip
+      // already shows every book at a glance. Artwork/Animation
+      // aren't reachable here at all -- `detectDomain` only ever
+      // returns "CHARACTER" or "BOOK" (see intentResolver.ts's own
+      // `DiscoveryDomain` type) -- declined this release, documented
+      // in docs/architecture/INTENT_BASED_NAVIGATION.md's v7.12.0
+      // addendum.
+      if (intent.type === "LIST" && isBareCollectionQuery(intent)) {
+        if (intent.domain === "CHARACTER") {
+          requestGalleryEntry();
+        }
+        navigate(intent.domain === "CHARACTER" ? "/characters" : "/books");
+        return;
+      }
+
       const resolved = resolveIntent(intent, entities);
 
       // v7.11.0 -- the PRD's own Product Invariant: "You never
@@ -259,7 +283,7 @@ export default function FrontDoor() {
         }
       }
     },
-    [entities, lastIntent, productionByBookId, goToTask],
+    [entities, lastIntent, productionByBookId, goToTask, requestGalleryEntry],
   );
 
   const handleSubmit = useCallback(() => {

@@ -12,6 +12,14 @@
 
 /* -------------------------------------------------------- Bookshelf */
 
+.book-shelf-count {
+  margin: 0 0 var(--numeria-space-2);
+  color: var(--numeria-text-muted);
+  font-size: var(--numeria-font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .book-shelf {
   display: flex;
   gap: var(--numeria-space-2);

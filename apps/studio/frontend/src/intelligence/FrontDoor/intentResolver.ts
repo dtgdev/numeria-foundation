@@ -332,6 +332,35 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
   return { type: "ENTITY_LOOKUP", targetName: raw, raw };
 }
 
+/** v7.12.0 -- "Gallery Navigation". The user's own worked feedback on
+ * v7.8.0's Producer Conversation: "Show me all characters" isn't a
+ * request for aggregate statistics ("19 characters, 6 production-
+ * ready...") -- it's a request to open a Character Gallery, the same
+ * way a bare "Vector" opens Vector instead of describing it. This is
+ * the exact test for that shape of query: a real `LIST` intent with
+ * no name search and no filter phrase at all -- "characters", "show
+ * me all books", "list every character". Anything narrower (a name
+ * search, "unfinished characters", "books missing illustrations")
+ * keeps the existing v7.8.0 conversational treatment unchanged; only
+ * this one bare shape is pure collection navigation. `FrontDoor.tsx`
+ * checks this before `resolveIntent` even runs and, for a domain this
+ * Canon has a real browsable gallery for, navigates straight there --
+ * see docs/architecture/INTENT_BASED_NAVIGATION.md's v7.12.0 addendum
+ * for which domains that is (Characters: yes, the real "Hall of
+ * Heroes" Library grid; Books: the real Book Studio bookshelf) and
+ * which are declined this release (Artwork, Animation -- this
+ * resolver has no `DiscoveryDomain` for either; both Studios are
+ * Character/Scene-scoped production workspaces today, not a flat
+ * browsable entity collection -- building that is real, larger,
+ * undone work, not a routing tweak). */
+export function isBareCollectionQuery(intent: ResolvedIntent): boolean {
+  return (
+    intent.type === "LIST" &&
+    !intent.nameQuery &&
+    Object.keys(intent.filters).length === 0
+  );
+}
+
 export interface FrontDoorResultItem {
   id: string;
   title: string;

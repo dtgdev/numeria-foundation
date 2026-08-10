@@ -366,6 +366,18 @@ export default function BookStudio() {
   return (
     <div className="book-experience">
       {/* ---- Bookshelf ---- */}
+      {/* v7.12.0 -- "Gallery Navigation". A real one-line count above
+          the shelf -- the same honest, always-agreeing summary
+          Character Studio's "Hall of Heroes" header already gives
+          ("19 Heroes..."), scaled to this Canon's real book count
+          (always small -- see producerConversation.ts's own
+          `composeBookCollection` comment). This is what "Show me all
+          books" now lands on, so the Producer's one-line introduction
+          the PRD asked for ("Here are your books") is this real
+          count, not a separate paragraph that could drift from it. */}
+      <p className="book-shelf-count">
+        {books.length} {books.length === 1 ? "Book" : "Books"} in your library.
+      </p>
       <div className="book-shelf" role="tablist" aria-label="Books">
         {books.map((book) => (
           <button

@@ -161,6 +161,8 @@ export default function CharacterStudio({
     refreshStudio,
     refreshNeighbors,
     setActiveSection,
+    galleryEntryRequested,
+    consumeGalleryEntry,
   } = useStudio();
 
   // v0.65.0 -- "Canon Authoring Studio". Off by default -- Character
@@ -238,6 +240,20 @@ export default function CharacterStudio({
   const [libraryView, setLibraryView] = useState<"universe" | "studio">(
     "universe",
   );
+
+  // v7.12.0 -- "Gallery Navigation". "Show me all characters" at the
+  // Front Door sets `galleryEntryRequested` right before navigating
+  // here -- this is the one real signal that the visitor asked for
+  // the browsable Library grid specifically, not the default Universe
+  // starfield. Consumed immediately so it never re-fires on a later,
+  // unrelated re-render (switching back to Universe View manually
+  // afterwards works exactly as before).
+  useEffect(() => {
+    if (galleryEntryRequested) {
+      setLibraryView("studio");
+      consumeGalleryEntry();
+    }
+  }, [galleryEntryRequested, consumeGalleryEntry]);
 
   // v2.1.1 -- "Focus Mode... collapse the left navigation... expand
   // the universe canvas... keep a small exit control." Scoped to this
