@@ -43,6 +43,39 @@ export interface ProducerMatchOption {
    * `ENTITY_LOOKUP`'s existing exact/substring name match, so
    * clicking a disambiguation option needs no new parsing logic. */
   chipText: string;
+  /** v8.1.0 -- "Entity-First Search". The real entity type this
+   * match came from -- `FrontDoorResultItem.entityKind`, unchanged,
+   * just carried through. Lets the disambiguation UI group by type
+   * ("Characters:" / "Books:") instead of a flat list, per the
+   * spec's own "Derivative" worked example. `null` only for a
+   * hypothetical future non-entity match; every real call site today
+   * (`composeDisambiguation`) only ever produces Character/Book
+   * matches. */
+  groupLabel: "Character" | "Book" | null;
+}
+
+/** v8.1.0 -- groups an ordered match list by `groupLabel` into
+ * contiguous runs (Characters, then Books, per
+ * `composeDisambiguation`'s own ordering below), pairing each run
+ * with a plural header ("Characters"/"Books") or `null` when the
+ * match carries no real type. Pure and separate from rendering so
+ * `FrontDoor.tsx` never re-derives the grouping itself -- a second,
+ * independent grouping pass over the same real matches would risk
+ * disagreeing with this one. */
+export function groupMatchesByType(
+  matches: ProducerMatchOption[],
+): { label: string | null; items: ProducerMatchOption[] }[] {
+  const groups: { label: string | null; items: ProducerMatchOption[] }[] = [];
+  for (const match of matches) {
+    const label = match.groupLabel ? `${match.groupLabel}s` : null;
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) {
+      last.items.push(match);
+    } else {
+      groups.push({ label, items: [match] });
+    }
+  }
+  return groups;
 }
 
 export interface ProducerSegment {
@@ -147,13 +180,25 @@ function composeSingleMatch(
 }
 
 function composeDisambiguation(items: FrontDoorResultItem[]): ProducerConversation {
+  // v8.1.0 -- "Entity-First Search". Ordered Characters-then-Books
+  // (real matches only ever come from those two real entity types
+  // today) so `groupMatchesByType()` produces contiguous, headered
+  // runs instead of an interleaved flat list -- the spec's own
+  // "Derivative" worked example (a Character and a Book sharing a
+  // name) asks for exactly this: "Characters:" / "Books:", not a
+  // list a creator has to read subtitle-by-subtitle to sort out.
+  const characters = items.filter((item) => item.entityKind === "Character");
+  const books = items.filter((item) => item.entityKind === "Book");
+  const rest = items.filter((item) => item.entityKind !== "Character" && item.entityKind !== "Book");
+  const ordered = [...characters, ...books, ...rest];
   return {
     lines: [`I found ${items.length} matches.`],
-    matches: items.map((item) => ({
+    matches: ordered.map((item) => ({
       id: item.id,
       name: item.title,
       subtitle: item.subtitle,
       chipText: `Open ${item.title}`,
+      groupLabel: item.entityKind,
     })),
   };
 }

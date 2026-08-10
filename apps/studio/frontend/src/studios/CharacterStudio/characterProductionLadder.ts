@@ -1,5 +1,6 @@
 import type { CanonEntity } from "../../api";
 import type { StudioSection } from "../../app/StudioRegistry";
+import { resolveHeroWorkflow } from "../../workflow";
 import type { CharacterArtworkSummary, ReadinessResult } from "./characterProfile";
 
 /**
@@ -26,6 +27,21 @@ import type { CharacterArtworkSummary, ReadinessResult } from "./characterProfil
  *   directly: true once any `SceneArtwork` whose `scene` pointer is
  *   one of this Character's own `storyAppearances` also carries a
  *   `published_take` pointer.
+ * - v8.1.0 -- "Intelligent Resume Workflow": when this step is
+ *   actionable (`illustrationsState === "available"`), its label and
+ *   detail are enriched with `resolveHeroWorkflow()`'s own real,
+ *   book-aware recommendation (`heroWorkflow.ts`, already computes
+ *   "Illustrate Chapter N" via `mostActiveBookFor()`/
+ *   `resolveBookWorkflow()`'s chapter-specific ladder) whenever that
+ *   recommendation genuinely is the illustration step
+ *   (`actionId === "book.illustrate"`) -- reconciling this ladder's
+ *   own generic "Book Illustrations" label with the chapter-specific
+ *   text the rest of the app (FrontDoor, Task Workspace) already
+ *   shows for the same real gap, so the Character Workspace's single
+ *   recommendation never disagrees with itself. Falls back to the
+ *   honest generic label whenever no book is actively mid-
+ *   illustration (done, blocked, or the hero's real next step lies
+ *   elsewhere) -- never a guess.
  * - "Publish" has no dedicated Character-level concept in the Canon
  *   at all -- the real "Publish" gate in this app (Release Ceremony,
  *   `numeria_forge.production.release`) is a *Book*-level gate, not a
@@ -160,6 +176,15 @@ export function resolveCharacterProductionLadder(
       ? "available"
       : "blocked";
 
+  // v8.1.0 -- "Intelligent Resume Workflow". Only consulted (and only
+  // trusted) when this step is genuinely actionable; see the module
+  // docstring's honesty note above for why "done"/"blocked" states
+  // deliberately keep their original generic text instead.
+  const heroIllustrationRec =
+    illustrationsState === "available" ? resolveHeroWorkflow(character, entities) : null;
+  const illustrationRecommendation =
+    heroIllustrationRec?.actionId === "book.illustrate" ? heroIllustrationRec : null;
+
   const publishState: CharacterLadderStepState = portraitDone ? "done" : "blocked";
 
   const steps: CharacterLadderStep[] = [
@@ -236,13 +261,15 @@ export function resolveCharacterProductionLadder(
     },
     {
       key: "book_illustrations",
-      label: "Book Illustrations",
+      label: illustrationRecommendation?.title ?? "Book Illustrations",
       state: illustrationsState,
-      detail: publishedIllustration
-        ? "A published Scene Illustration exists for a Scene this Character appears in."
-        : anyIllustration
-          ? "A Scene Illustration is drafted but not yet published."
-          : "No Scene Illustration yet for a Scene this Character appears in.",
+      detail:
+        illustrationRecommendation?.reason ??
+        (publishedIllustration
+          ? "A published Scene Illustration exists for a Scene this Character appears in."
+          : anyIllustration
+            ? "A Scene Illustration is drafted but not yet published."
+            : "No Scene Illustration yet for a Scene this Character appears in."),
       blockedReason:
         illustrationsState === "blocked"
           ? "Book Illustrations need this Character to appear in a written Scene first."

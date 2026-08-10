@@ -196,14 +196,32 @@ export function decideOutcome(intent: ResolvedIntent, entities: CanonEntity[]): 
   // the same real `WorkflowRecommendation.reason` string this app
   // already computed, not re-derived.
   if (
-    (intent.type === "ENTITY_LOOKUP" || intent.type === "CONTINUE") &&
+    (intent.type === "ENTITY_LOOKUP" || (intent.type === "CONTINUE" && Boolean(intent.targetName))) &&
     resolved.items.length === 1
   ) {
     const item = resolved.items[0];
+    // v8.1.0 -- "Entity-First Search & Intelligent Resume Workflow".
+    // A single real-entity match (a named ENTITY_LOOKUP, or a
+    // CONTINUE that named a real target -- never the bare
+    // "what should I work on next" CONTINUE, which keeps its
+    // original work-item deep-link routing below unchanged) always
+    // lands on that entity's own home Workspace, not the deep task
+    // inside it (`item.targetSection`/`item.targetEntityId`, the
+    // *destination* v7.11.0-v7.15.0 used to jump straight to). The
+    // spec's Core Principle is that search always resolves to the
+    // entity itself -- every field, every draft, every relationship
+    // -- never just the one task the recommendation engine currently
+    // points at. Step 5's real guidance sentence is still carried
+    // through unchanged via `guidance`, so the destination surface
+    // still says exactly what to do next; it just says it from the
+    // entity's own home rather than teleporting past it.
+    // `item.entityKind` is guaranteed non-null here -- this branch
+    // only ever sees `characterToItem`/`bookToItem` results.
+    const section: StudioSection = item.entityKind === "Book" ? "books" : "characters";
     return {
       kind: "navigate",
-      section: item.targetSection,
-      entityId: item.targetEntityId,
+      section,
+      entityId: item.id,
       openGallery: false,
       guidance: item.detail || null,
     };

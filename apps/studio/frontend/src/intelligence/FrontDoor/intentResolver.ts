@@ -470,6 +470,14 @@ export interface FrontDoorResultItem {
   targetSection: StudioSection;
   targetEntityId: string | null;
   complete: boolean;
+  /** v8.1.0 -- "Entity-First Search". The entity type this item was
+   * built from, when it's a real named Canon entity (Character or
+   * Book). `null` for work-item-derived results (WHAT_TO_WORK_ON /
+   * BLOCKERS) that don't name a single entity. Lets callers
+   * (`producerDecisionEngine.ts`) route a single-match lookup to the
+   * entity's own home Workspace rather than the deep task the
+   * recommendation engine points at. */
+  entityKind: "Character" | "Book" | null;
 }
 
 export interface FrontDoorResult {
@@ -500,6 +508,7 @@ function characterToItem(character: CanonEntity, entities: CanonEntity[]): Front
     targetSection: rec.deepLink?.section ?? "characters",
     targetEntityId: rec.deepLink?.entityId ?? character.id,
     complete: Boolean(rec.complete),
+    entityKind: "Character",
   };
 }
 
@@ -516,6 +525,7 @@ function bookToItem(book: CanonEntity, entities: CanonEntity[]): FrontDoorResult
     targetSection: rec.deepLink?.section ?? "books",
     targetEntityId: rec.deepLink?.entityId ?? book.id,
     complete: Boolean(rec.complete),
+    entityKind: "Book",
   };
 }
 
@@ -789,6 +799,12 @@ function workItemToResultItem(item: WorkInProgress): FrontDoorResultItem {
     targetSection: item.deepLink.section,
     targetEntityId: item.deepLink.entityId ?? item.entity.id,
     complete: item.complete,
+    // v8.1.0 -- WHAT_TO_WORK_ON / BLOCKERS results are deliberately
+    // excluded from the entity-first routing fix in
+    // producerDecisionEngine.ts (they surface a task, not a named
+    // entity lookup), but the field is still populated honestly from
+    // the underlying entity's real type rather than left to rot.
+    entityKind: item.entity.type === "Character" || item.entity.type === "Book" ? item.entity.type : null,
   };
 }
 

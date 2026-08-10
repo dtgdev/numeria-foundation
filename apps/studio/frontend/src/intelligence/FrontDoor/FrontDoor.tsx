@@ -12,7 +12,7 @@ import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudi
 
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
 import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
-import { composeProducerConversation } from "./producerConversation";
+import { composeProducerConversation, groupMatchesByType } from "./producerConversation";
 import { decide } from "../ProducerDecisionEngine";
 import { resolveProductionTruth } from "../ProductionTruth";
 import {
@@ -518,18 +518,40 @@ export default function FrontDoor() {
               )}
               {conversation.matches && (
                 <div className="producer-conversation-options" role="list" aria-label="Matches">
-                  {conversation.matches.map((match) => (
-                    <button
-                      key={match.id}
-                      type="button"
-                      className="front-door-chip"
-                      role="listitem"
-                      onClick={() => handleChip(match.chipText)}
-                    >
-                      {match.name}
-                      {match.subtitle ? ` — ${match.subtitle}` : ""}
-                    </button>
-                  ))}
+                  {/* v8.1.0 -- "Entity-First Search". Grouped by real
+                      entity type (Characters/Books) with a header --
+                      only shown when there's genuinely more than one
+                      group, so a same-type disambiguation ("two
+                      Characters named X") still renders as the
+                      original flat chip row. */}
+                  {(() => {
+                    const groups = groupMatchesByType(conversation.matches!);
+                    const showHeaders = groups.length > 1;
+                    return groups.map((group, groupIndex) => (
+                      <div
+                        key={group.label ?? `group-${groupIndex}`}
+                        className="producer-conversation-match-group"
+                      >
+                        {showHeaders && group.label && (
+                          <div className="producer-conversation-group-label">{group.label}:</div>
+                        )}
+                        <div className="producer-conversation-match-chips">
+                          {group.items.map((match) => (
+                            <button
+                              key={match.id}
+                              type="button"
+                              className="front-door-chip"
+                              role="listitem"
+                              onClick={() => handleChip(match.chipText)}
+                            >
+                              {match.name}
+                              {match.subtitle ? ` — ${match.subtitle}` : ""}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ));
+                  })()}
                 </div>
               )}
               {conversation.segments && (
