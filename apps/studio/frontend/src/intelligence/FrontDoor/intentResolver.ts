@@ -55,6 +55,20 @@ export type ResolvedIntent =
   | { type: "BLOCKERS"; raw: string }
   | { type: "CONTINUE"; targetName: string | null; raw: string }
   | { type: "ENTITY_LOOKUP"; targetName: string; raw: string }
+  /** v7.15.0 -- "Producer Decision Engine". A real question shape
+   * ("Who is Lady Limit?", "What's Vector?") is structurally the same
+   * entity search as ENTITY_LOOKUP (same `findEntitiesByNameAnyType`
+   * resolution -- see `resolveIntent`'s WHO_IS case, which delegates
+   * to ENTITY_LOOKUP's own logic rather than duplicating it), but the
+   * PRD's own worked example draws a real line on the *outcome*: "Who
+   * is Lady Limit? -> Answer from Canon without opening a Studio."
+   * Tagging this separately from ENTITY_LOOKUP is what lets the
+   * Decision Engine's outcome-selection step (Step 6) tell "Vector"
+   * (an implicit resume/continue request -- auto-navigate on a single
+   * match, unchanged since v7.11.0) apart from "Who is Vector?" (an
+   * explicit question -- always answer in place, never navigate),
+   * even though both can resolve to the exact same entity. */
+  | { type: "WHO_IS"; targetName: string; raw: string }
   | { type: "PUBLISH_READINESS"; targetName: string | null; raw: string }
   /** v7.11.0 -- "Intent-Based Navigation". A bare department/Studio
    * name ("Artwork", "Animation Studio", "Hero Forge") is pure
@@ -273,7 +287,20 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
     }
   }
 
-  if (/what should i work on|what('s| is) next|what do i do next/.test(input)) {
+  if (
+    /what should i work on|what('s| is) next|what do i do next|where did i (stop|leave off)|where('s| was) i|where i (left off|stopped)/.test(
+      input,
+    )
+  ) {
+    // v7.15.0 -- "Producer Decision Engine". The PRD's own worked
+    // example ("Where did I stop?" -> Resume yesterday's task) named
+    // a phrasing this vocabulary never actually covered -- the
+    // near-identical "where i left off"/"where i stopped" phrases
+    // already existed, but only as a `BARE_CONTINUE_TRAILERS` suffix
+    // *after* the word "continue" (see below), never reachable as a
+    // bare, verb-less question on its own. Same real outcome
+    // (`WHAT_TO_WORK_ON`, unchanged), just recognizing a phrasing
+    // real creators actually type.
     return { type: "WHAT_TO_WORK_ON", raw };
   }
 
@@ -316,7 +343,17 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
   const isBareContinueTrailer =
     rawContinueTarget !== null && BARE_CONTINUE_TRAILERS.test(rawContinueTarget);
   const continueTarget = isBareContinueTrailer ? null : rawContinueTarget;
-  if (continueTarget !== null || isBareContinueTrailer || /^continue$/.test(input)) {
+  // v7.15.0 -- trailing terminal punctuation ("Continue.") used to
+  // fall through this exact-match check entirely -- the PRD's own
+  // worked example is typed with a period. `[.!]?` is intentionally
+  // narrow (not a general punctuation-stripping pass over `input`,
+  // which would risk changing every other regex in this file in one
+  // sweep) -- it only widens this one bare-word check.
+  if (
+    continueTarget !== null ||
+    isBareContinueTrailer ||
+    /^continue[.!]?$/.test(input)
+  ) {
     return { type: "CONTINUE", targetName: continueTarget, raw };
   }
 
@@ -364,6 +401,19 @@ export function parseIntent(rawInput: string, previous: ResolvedIntent | null): 
   const implicitFilters = detectFilters(input);
   if (implicitFilters.missingVoice || implicitFilters.missingArtwork) {
     return { type: "LIST", domain: "CHARACTER", filters: implicitFilters, raw };
+  }
+
+  // v7.15.0 -- "Producer Decision Engine". A real question ("Who is
+  // Lady Limit?", "What's Vector?") -- checked after every filter/
+  // collection-query shape above (so "Who still needs a voice?" stays
+  // the filtered LIST it already was, not a mis-parsed WHO_IS with
+  // target "still needs a voice") but before the bare-name
+  // ENTITY_LOOKUP fallback below, since "who is X" would otherwise
+  // fall all the way through to that fallback with the *entire*
+  // question ("who is lady limit?") as a doomed-to-fail search term.
+  const whoIsMatch = input.match(/^(?:who|what)(?:'s| is| are)\s+(.+?)\??$/);
+  if (whoIsMatch && whoIsMatch[1].trim().length > 0) {
+    return { type: "WHO_IS", targetName: whoIsMatch[1].trim(), raw };
   }
 
   // v7.11.0 -- "Intent-Based Navigation". The PRD's flagship case: a
@@ -658,6 +708,17 @@ export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): 
         return { kind: "message", summary: "Nothing is in progress right now.", items: [] };
       }
       return { kind: "list", summary: workItemToResultItem(inventory[0]).statusLabel, items: [workItemToResultItem(inventory[0])] };
+    }
+
+    case "WHO_IS": {
+      // v7.15.0 -- deliberately delegates to the exact same resolution
+      // ENTITY_LOOKUP already uses (below) -- a question and a bare
+      // name search the same real entities the same real way; only
+      // the *outcome* (answer vs. navigate), decided one layer up by
+      // `producerDecisionEngine.ts`, is allowed to differ. Never a
+      // second, independent lookup that could disagree with
+      // ENTITY_LOOKUP's own.
+      return resolveIntent({ type: "ENTITY_LOOKUP", targetName: intent.targetName, raw: intent.raw }, entities);
     }
 
     case "ENTITY_LOOKUP": {

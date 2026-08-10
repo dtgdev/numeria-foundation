@@ -10,10 +10,10 @@ import {
 } from "../../api/productionStudio";
 import type { ProductionPlan, ReleaseReadiness } from "../../api/productionStudio";
 
-import { parseIntent, resolveIntent, isBareCollectionQuery } from "./intentResolver";
 import type { FrontDoorResult, FrontDoorResultItem, ResolvedIntent } from "./intentResolver";
 import { composeGreeting, composeProducerCard, composeResultsSummary } from "./producerNarration";
 import { composeProducerConversation } from "./producerConversation";
+import { decide } from "../ProducerDecisionEngine";
 import { resolveProductionTruth } from "../ProductionTruth";
 import {
   resolveTimeOfDay,
@@ -196,83 +196,55 @@ export default function FrontDoor() {
     [selectEntity],
   );
 
+  // v7.15.0 -- "Producer Decision Engine". `runIntent` used to be five
+  // separate branches, each re-deriving its own slice of the six-step
+  // sequence (department check, gallery check, real Canon search,
+  // single-match auto-navigate, then fall-through state for
+  // everything else). All five now come from one call to `decide()`
+  // (`../ProducerDecisionEngine`) -- the exact same
+  // `parseIntent`/`resolveIntent`/`isBareCollectionQuery` calls, in
+  // the exact same order, just named and typed in one place instead
+  // of scattered across this component. Verified behavior-identical
+  // for every pre-existing case via a real-data trace (see this
+  // release's docs); the two intentional changes -- WHO_IS answers in
+  // place instead of auto-navigating on a single match, and Step 5's
+  // real `guidance` string is now threaded through on every
+  // `navigate` outcome instead of being silently discarded -- are
+  // both scoped and explained in `producerDecisionEngine.ts`'s own
+  // module docstring.
   const runIntent = useCallback(
     (text: string) => {
-      const intent = parseIntent(text, lastIntent);
+      const { intent, outcome } = decide(text, { entities, previousIntent: lastIntent });
 
-      // v7.11.0 -- "Intent-Based Navigation". A department name is
-      // pure navigation -- no entity data, no Producer conversation,
-      // no Results section to render. Handled before `resolveIntent`
-      // even runs, and returns immediately.
-      if (intent.type === "OPEN_DEPARTMENT") {
-        navigate(`/${intent.section}`);
-        return;
-      }
-
-      // v7.12.0 -- "Gallery Navigation". The same Product Invariant
-      // one level up: "Vector" opens Vector; "Characters" opens the
-      // Character Gallery. A bare, unfiltered, unnamed collection
-      // query (`isBareCollectionQuery`) is pure navigation too -- no
-      // Producer Conversation aggregate-stats paragraph, no
-      // intermediate Front Door state. Characters has a real
-      // browsable gallery destination (Character Studio's "Hall of
-      // Heroes" Library grid -- `requestGalleryEntry()` tells it to
-      // open there instead of the default Universe View); Books
-      // navigates to the real Book Studio, whose bookshelf strip
-      // already shows every book at a glance. Artwork/Animation
-      // aren't reachable here at all -- `detectDomain` only ever
-      // returns "CHARACTER" or "BOOK" (see intentResolver.ts's own
-      // `DiscoveryDomain` type) -- declined this release, documented
-      // in docs/architecture/INTENT_BASED_NAVIGATION.md's v7.12.0
-      // addendum.
-      if (intent.type === "LIST" && isBareCollectionQuery(intent)) {
-        if (intent.domain === "CHARACTER") {
-          requestGalleryEntry();
+      if (outcome.kind === "navigate") {
+        // Gallery shape (v7.12.0): open the domain's real gallery
+        // view rather than one entity.
+        if (outcome.openGallery) {
+          if (outcome.section === "characters") {
+            requestGalleryEntry();
+          }
+          navigate(`/${outcome.section}`);
+          return;
         }
-        navigate(intent.domain === "CHARACTER" ? "/characters" : "/books");
+        // Department shape (v7.11.0): pure Studio navigation, full
+        // chrome -- no entity focus to carry.
+        if (outcome.entityId === null) {
+          navigate(`/${outcome.section}`);
+          return;
+        }
+        // Single-real-match shape: the same real Task Workspace
+        // navigation Continue Creating/My Drafts already use.
+        goToTask(outcome.section, outcome.entityId);
         return;
       }
 
-      const resolved = resolveIntent(intent, entities);
-
-      // v7.11.0 -- the PRD's own Product Invariant: "You never
-      // navigate Numeria. Numeria navigates you." A name search or a
-      // Continue command that resolves to exactly one real entity
-      // opens that entity's Task Workspace directly -- the same real
-      // `goToTask` navigation Continue Creating/My Drafts already
-      // use, never a second, fabricated destination. Computed and
-      // navigated *before* `setResult`/`setLastIntent` so the Front
-      // Door's own state never flashes an intermediate "found a
-      // match" card the creator is immediately carried away from --
-      // "search should not end with an answer, it should end with
-      // the creator exactly where they need to be."
-      //
-      // Two or more matches (a real name collision -- see
-      // `intentResolver.ts`'s `findEntitiesByNameAnyType`) is left
-      // out of this check on purpose and falls through to the normal
-      // rendering below, which already reuses the existing
-      // disambiguation card for >1 items.
-      //
-      // PUBLISH_READINESS is deliberately NOT included here even
-      // when it resolves to one item: this release declines
-      // auto-navigating "Publish X" (see docs/architecture/
-      // INTENT_BASED_NAVIGATION.md's Declined section) because doing
-      // so would skip the real readiness-check enrichment call right
-      // below, unchanged since v7.3.0 -- that's a genuine answer this
-      // intent still owes the creator, not a workspace hop.
-      if (
-        (intent.type === "ENTITY_LOOKUP" || intent.type === "CONTINUE") &&
-        resolved.items.length === 1
-      ) {
-        goToTask(resolved.items[0].targetSection, resolved.items[0].targetEntityId);
-        return;
-      }
-
+      // "answer" | "clarify": render in place, unchanged from before
+      // this refactor.
       setLastIntent(intent);
-      setResult(resolved);
+      setResult(outcome.result);
       setReadiness(null);
-      if (intent.type === "PUBLISH_READINESS" && resolved.items[0]) {
-        const item = resolved.items[0];
+      if (outcome.followUp === "release-readiness" && outcome.result.items[0]) {
+        const item = outcome.result.items[0];
         const productionId = productionByBookId.get(item.id);
         if (productionId) {
           setEnrichmentBusy(true);
