@@ -111,3 +111,76 @@ Confirms the exact shape distinction this release depends on: only a truly bare,
 - `apps/studio/frontend/src/state/StudioContext.tsx` (`galleryEntryRequested`/`requestGalleryEntry`/`consumeGalleryEntry`, new one-shot cross-route signal)
 - `apps/studio/frontend/src/studios/CharacterStudio/CharacterStudio.tsx` (consumes the gallery-entry signal to open Studio View's Library grid on arrival)
 - `apps/studio/frontend/src/studios/BookStudio/BookStudio.tsx` + `BookStudio.css` (real book-count caption above the bookshelf strip)
+## v7.13.0 -- "Universal Studio Routing"
+
+Direct product feedback on v7.12.0: "This is the behavior I'd want... I'd make this a hard routing rule." The user's own expanded routing table names several more destinations than v7.12.0 shipped -- Artwork, Character Appearances, Stories (as distinct from Books), Animations, Worlds -- plus two that don't exist yet (Voice, Learning). Stated principle: "Conversation is for answers. Studios are for work. The Producer must know the difference," and "The Front Door is not another Studio. It is the entrance to every Studio... It should simply know which one the creator wants and take them there."
+
+### What shipped
+
+- **Six new real destinations wired into the existing `OPEN_DEPARTMENT` mechanism** (`DEPARTMENT_ALIASES`, `intentResolver.ts`) -- every value is a real `StudioSection` id already in `StudioRegistry.ts`, none fabricated:
+  - `"character appearance"` / `"character appearances"` -> `character-appearance` (Character Appearance Studio). New.
+  - `"world"` / `"worlds"` -> `world` (World Forge). New (only `"world forge"` existed before).
+  - `"animations"` -> `animation` (Animation Studio). New plural form (`"animation"` singular already worked).
+  - `"story"` / `"stories"` -> `stories` (Story Studio / "Story Forge", the Observatory). New, and the one genuine design decision this release makes -- see below.
+- **`detectDepartment` now strips generic sentence scaffolding before the alias lookup**, reusing the exact same `GENERIC_SCAFFOLD_WORDS` list `extractNameQuery` already stripped for domain words (one shared notion of "filler," not two lists to keep in sync). This is what makes the *existing* department aliases (Artwork, Animation, World Forge, ...) answer every phrasing in the user's routing table, not just the bare noun: "show me all artwork," "browse artwork," "artwork gallery," "show animations," "browse animation," "show worlds," "show all stories," "browse stories," "story gallery" all now resolve, with zero new alias entries needed for each verb/noun combination. Exact match is always tried first, so this can't turn an unrelated sentence into a false positive -- the full remainder still has to equal a real alias key.
+- **`GENERIC_SCAFFOLD_WORDS` gained "browse" and "gallery"** -- the same fix, applied to the *existing* v7.12.0 Character/Book gallery-nav mechanism. Before this release, "browse characters" and "hero gallery" both misread "browse"/"gallery" as a candidate entity name to search for (yielding a failed name-search fallback instead of the gallery). They now strip down to the same empty leftover as "show heroes," and correctly open the Hall of Heroes / Book Studio gallery.
+
+### The Story vs. Book decision
+
+The user's routing table lists Books and Story as two separate rows pointing at two different, both-real Studios -- Book Studio (`books`, "the publishing house," a finished/compiled view) and Story Studio (`stories`, "Story Forge"/"the Observatory," the in-progress writing workspace, `StoryMissionControl`). At the Canon data-model level these are the same underlying `Book` entity; the distinction is which *workspace* you want, not which *entity*.
+
+Before this release, `detectDomain()`'s own regex (`/\bbooks?\b|\bstor(y|ies)\b|\bchapters?\b/`) treated "story"/"stories" purely as a synonym for the `BOOK` domain -- a bare "stories" query landed on Book Studio, same as "books." This release adds bare/collection-shaped "story"/"stories" to `DEPARTMENT_ALIASES`, checked (as `OPEN_DEPARTMENT` always is) *before* domain/`LIST` detection runs -- so a pure "stories," "show all stories," "browse stories," or "story gallery" now routes straight to Story Studio instead.
+
+Critically, this only intercepts the *bare/collection* shape. `detectDepartment`'s scaffold-stripping only removes generic filler words (show/me/all/every/browse/gallery/list/...) -- a filtered or named phrase like "unfinished stories" or "vanishing point story" doesn't strip down to exactly "story"/"stories", so it falls through completely untouched to the existing Book-domain `LIST` path below, unaffected. Verified directly in the real-data trace (`"unfinished stories" -> LIST/BOOK`, unchanged).
+
+Characters/Books themselves stay deliberately absent from `DEPARTMENT_ALIASES` -- unlike Story vs. Book, there's no second Studio to disambiguate a bare "characters"/"books" against, so those two keep routing through the separate v7.12.0 `isBareCollectionQuery` `LIST` mechanism straight to their own real galleries. Same end-user outcome (hard navigation, no conversational detour), different mechanism, because those two already had one before this release existed.
+
+### Declined, with reasons
+
+- **"Voice" -> a dedicated Voice Studio.** No such `StudioSection` exists in the real registry; voice authoring lives inside Character Studio's own tabs. The user's own routing table names this "Voice Studio (when implemented)" -- acknowledging it isn't built. Declined again, consistent with v7.11.0's original reasoning and this module's "never fabricate a target" rule.
+- **"Learning" -> a dedicated Learning Studio.** No `StudioSection` for this exists either (confirmed against the real `StudioRegistry.ts` id list). The Learning Model is authored today as a screen *inside* Book Studio (v5.4.0), not a standalone destination. Fabricating a "Learning" section id to satisfy the phrase would violate the same rule. Declined this release; a real standalone Learning Studio (if ever built) is future work, not a routing tweak.
+
+### Producer narration while navigating
+
+The user's PRD asks for the Producer to "speak briefly while navigating" ("Opening your Character Studio..."). This release does not add a new transient pre-navigation toast on the Front Door -- `OPEN_DEPARTMENT` still navigates immediately with no intermediate state, the same "never flashes an intermediate card on the way out" design v7.11.0 established for entity navigation. Instead, every real destination this table points to already narrates itself honestly on arrival, confirmed by reading each Studio's own header: Art Department shows a `"THE ART DEPARTMENT"` eyebrow, Animation Studio shows `"Animation Studio"` as its own `<h1>`, World Forge shows its own eyebrow context, Character Appearance Studio lands on a real, populated appearance record (defaults to the first one when nothing is pre-selected -- never a blank state), and Story/Character/Book galleries already narrate their own real counts (v7.12.0). "The Producer speaks briefly" is satisfied by real arrival narration from the destination itself, not a synthetic loading message -- the same principle v7.11.0's arrival-narration section already established, applied to six more destinations instead of reinvented for them.
+
+### Real-data trace
+
+Ran the real compiled `intentResolver.ts` against every phrase in the user's routing table plus regression phrases for the mechanisms this release touches:
+
+```
+"artwork"                    -> OPEN_DEPARTMENT / artwork
+"show me all artwork"        -> OPEN_DEPARTMENT / artwork
+"browse artwork"             -> OPEN_DEPARTMENT / artwork
+"artwork gallery"            -> OPEN_DEPARTMENT / artwork
+"animations"                 -> OPEN_DEPARTMENT / animation
+"show animations"            -> OPEN_DEPARTMENT / animation
+"browse animation"           -> OPEN_DEPARTMENT / animation
+"character appearances"      -> OPEN_DEPARTMENT / character-appearance
+"character appearance"       -> OPEN_DEPARTMENT / character-appearance
+"worlds"                     -> OPEN_DEPARTMENT / world
+"show worlds"                -> OPEN_DEPARTMENT / world
+"all worlds"                 -> OPEN_DEPARTMENT / world
+"story"                      -> OPEN_DEPARTMENT / stories
+"stories"                    -> OPEN_DEPARTMENT / stories
+"show all stories"           -> OPEN_DEPARTMENT / stories
+"browse stories"             -> OPEN_DEPARTMENT / stories
+"story gallery"               -> OPEN_DEPARTMENT / stories
+"hero gallery"                -> LIST/CHARACTER, bareCollection (regression fix)
+"browse characters"          -> LIST/CHARACTER, bareCollection (regression fix)
+"browse books" / "book gallery" -> LIST/BOOK, bareCollection (regression fix)
+"unfinished stories"         -> LIST/BOOK, filters={unfinished}   (unaffected -- not hijacked)
+"unfinished characters"      -> LIST/CHARACTER, filters={unfinished} (unaffected)
+"who still needs a voice"    -> LIST/CHARACTER, implicit filter    (unaffected)
+"take me to artwork" / "open animation studio" / "open hero forge" -> OPEN_DEPARTMENT (unaffected)
+"voices" / "show voices"     -> ENTITY_LOOKUP (declined, unaffected -- no real destination)
+"learning" / "show learning" -> ENTITY_LOOKUP (declined, unaffected -- no real destination)
+```
+
+### Verification
+
+`npx tsc -b --force` in `apps/studio/frontend`: clean, no errors. The full trace above run against the actual compiled resolver (scratch `tsc` -> CommonJS -> `node -e`, same method as v7.12.0), not a re-implementation. Character Appearance Studio's no-selection landing state confirmed by reading `CharacterAppearanceStudio.tsx`'s `refreshList()`: it defaults `selectedId` to `response[0]` when nothing is pre-selected, so `OPEN_DEPARTMENT`'s arrival always lands on a real, populated record, never blank.
+
+### Files changed
+
+- `apps/studio/frontend/src/intelligence/FrontDoor/intentResolver.ts` (`DEPARTMENT_ALIASES` new entries, `detectDepartment` scaffold-stripping, `GENERIC_SCAFFOLD_WORDS` +browse/+gallery, updated docstrings)

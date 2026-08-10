@@ -91,33 +91,54 @@ function detectDomain(input: string): DiscoveryDomain | null {
   return null;
 }
 
-/** v7.11.0 -- "Intent-Based Navigation". PRD's own worked examples:
- * typing "Artwork", "Animation Studio", or "Hero Forge" alone should
- * open that Studio directly -- "You never navigate Numeria. Numeria
+/** v7.11.0 -- "Intent-Based Navigation", extended v7.13.0 --
+ * "Universal Studio Routing". PRD's own worked examples: typing
+ * "Artwork", "Animation Studio", or "Hero Forge" alone should open
+ * that Studio directly -- "You never navigate Numeria. Numeria
  * navigates you." Every value here is a real `StudioSection` id read
  * straight off `StudioRegistry.ts` (never a fabricated route); every
  * key is a proper-noun phrase for a *specific* Studio, matched only
  * against the *entire* (trimmed, normalized) input -- never a
  * substring -- so it can't misfire inside an unrelated sentence.
  *
- * Deliberately excluded, with reasons (see
+ * v7.13.0 folded "story"/"stories" into this table. Story Studio
+ * ("Story Forge", the Observatory) and Book Studio (the publishing
+ * house) are two distinct, already-registered destinations for what
+ * is, at the data-model level, the same `Book` entity -- Book Studio
+ * is the compiled/finished view, Story Studio is the in-progress
+ * writing workspace. A bare/collection-shaped "story"/"stories"
+ * ("stories", "show me all stories", "story gallery") now routes
+ * straight to Story Studio via this table, checked *before* LIST/
+ * domain detection runs -- while any phrasing that carries a filter
+ * or a name ("unfinished stories", "vanishing point story") still
+ * falls through untouched to the existing Book-domain LIST path
+ * below, since only the pure bare/wrapped-collection shape strips
+ * down to exactly "story"/"stories" (see `detectDepartment`).
+ *
+ * Bare "characters"/"books" remain deliberately absent from this
+ * table -- unlike Story vs. Book, there is no second Studio for
+ * these to disambiguate against, so they're routed by the separate
+ * `isBareCollectionQuery` LIST mechanism (v7.12.0) straight to their
+ * own real galleries (Character Studio's Hall of Heroes, Book
+ * Studio's shelf) instead of through `OPEN_DEPARTMENT`. Same
+ * end-user outcome -- hard navigation, no conversational detour --
+ * different mechanism, because those two already had one.
+ *
+ * Still declined, with reasons (see
  * docs/architecture/INTENT_BASED_NAVIGATION.md's Declined section):
- *   - Bare "characters"/"books"/"stories" -- these already have a
- *     real, deliberately-designed conversational treatment
- *     (v7.8.0 "Producer Conversation": aggregate counts + segment
- *     chips, staying on the Front Door) that a prior release shipped
- *     specifically *because* a flat database-style navigation answer
- *     to those same bare words felt wrong to this product's own
- *     Producer voice. This PRD's own Information Intent examples
- *     ("Show unfinished books") independently agree these stay
- *     conversational, not a hard navigation.
  *   - "Voice" / "Voice Department" -- there is no dedicated Voice
  *     Studio section in the real registry; voice authoring lives
  *     inside Character Studio's own tabs. Mapping "Voice" to any
  *     existing section would point the creator at the wrong
  *     workspace; mapping it to a made-up one would violate this
- *     module's own "never fabricate a target" rule. Declined this
- *     release.
+ *     module's own "never fabricate a target" rule. The user's own
+ *     v7.13.0 routing table names this "Voice Studio (when
+ *     implemented)" -- i.e. still not built. Declined again.
+ *   - "Learning" -- no "Learning" `StudioSection` exists in the real
+ *     registry either; the Learning Model is authored today as a
+ *     screen *inside* Book Studio, not a standalone destination.
+ *     Fabricating a "Learning" section id to satisfy this phrase
+ *     would violate the same rule. Declined this release.
  */
 const DEPARTMENT_ALIASES: Record<string, StudioSection> = {
   "art department": "artwork",
@@ -125,14 +146,21 @@ const DEPARTMENT_ALIASES: Record<string, StudioSection> = {
   "artwork studio": "artwork",
   "illustration department": "artwork",
   "animation": "animation",
+  "animations": "animation",
   "animation studio": "animation",
   "animation department": "animation",
   "world forge": "world",
+  "world": "world",
+  "worlds": "world",
   "canon studio": "canon",
   "canon graph": "relationships",
   "book studio": "books",
   "hero forge": "characters",
   "story forge": "stories",
+  "story": "stories",
+  "stories": "stories",
+  "character appearance": "character-appearance",
+  "character appearances": "character-appearance",
   "scene planning": "scene-planning",
   "mission control": "dashboard",
   "production center": "production-center",
@@ -144,9 +172,25 @@ const DEPARTMENT_ALIASES: Record<string, StudioSection> = {
   "diagnostics": "diagnostics",
 };
 
+/** v7.13.0 -- a department name is often wrapped in generic verb/
+ * collection scaffolding ("show all artwork", "artwork gallery",
+ * "browse animation", "show worlds") rather than typed bare.
+ * Stripping that scaffolding before the alias lookup lets every
+ * phrasing in the routing table resolve to the same real Studio
+ * without adding a new alias entry per verb/noun combination. Reuses
+ * the *same* `GENERIC_SCAFFOLD_WORDS` list `extractNameQuery` already
+ * strips for domain words below -- one shared notion of "generic
+ * sentence filler", not two. Exact match is always tried first, so
+ * this can never turn an unrelated sentence into a false match -- the
+ * full remainder still has to equal a real alias key exactly. */
 function detectDepartment(input: string): StudioSection | null {
   const normalized = input.replace(/\s+/g, " ").trim();
-  return DEPARTMENT_ALIASES[normalized] ?? null;
+  if (DEPARTMENT_ALIASES[normalized]) return DEPARTMENT_ALIASES[normalized];
+  const stripped = normalized
+    .replace(GENERIC_SCAFFOLD_WORDS, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return DEPARTMENT_ALIASES[stripped] ?? null;
 }
 
 /** v7.8.0 -- "Producer Conversation". A bare domain query can also
@@ -166,8 +210,13 @@ const DOMAIN_WORD_PATTERN: Record<DiscoveryDomain, RegExp> = {
   CHARACTER: /\b(characters?|heroes|hero)\b/g,
   BOOK: /\b(books?|stor(?:y|ies)|chapters?)\b/g,
 };
+// v7.13.0 -- "browse"/"gallery" added so phrasings like "browse
+// characters" and "hero gallery" strip down to the same empty
+// leftover as "show heroes" (a real bareCollection gallery-nav
+// query), instead of misreading "browse"/"gallery" as a candidate
+// entity name to search for.
 const GENERIC_SCAFFOLD_WORDS =
-  /\b(show|me|open|find|take|to|list|all|every|any|the|an?|of|my)\b/g;
+  /\b(show|me|open|find|take|to|list|all|every|any|the|an?|of|my|browse|gallery)\b/g;
 
 function extractNameQuery(input: string, domain: DiscoveryDomain): string | null {
   const leftover = input
