@@ -5,6 +5,9 @@ import {
   useState,
 } from "react";
 import type { CSSProperties } from "react";
+import { recordCanonDiagnostic } from "../../../../diagnostics/canonDiagnostics";
+import { duplicateIdPaths } from "../../../../workflow/canonSafeSelection";
+import DuplicateIdTile from "../../../../components/integrity/DuplicateIdTile";
 
 import type { CanonEntity } from "../../../../api";
 import {
@@ -276,19 +279,33 @@ function BookCardGrid({
     );
   }
 
+  // Canon-Safe Story Workspace (D2): duplicate-ID Books render once as
+  // a non-openable integrity tile, never as a selectable card per file.
+  const duplicates = duplicateIdPaths(books, "Book");
   return (
     <div className="galaxy-library-book-grid">
-      {books.map((book) => (
-        <GalaxyBookCard
-          key={book.id}
-          book={book}
-          entitiesById={entitiesById}
-          allEntities={allEntities}
-          accent={accent}
-          selected={selectedId === book.id}
-          onSelect={() => onSelect(book.id)}
-        />
-      ))}
+      {books
+        .filter((book, index, all) => all.findIndex((other) => other.id === book.id) === index)
+        .map((book) =>
+          duplicates.has(book.id) ? (
+            <DuplicateIdTile
+              key={`dup-${book.id}`}
+              id={book.id}
+              title={book.name}
+              paths={duplicates.get(book.id) ?? []}
+            />
+          ) : (
+            <GalaxyBookCard
+              key={book.id}
+              book={book}
+              entitiesById={entitiesById}
+              allEntities={allEntities}
+              accent={accent}
+              selected={selectedId === book.id}
+              onSelect={() => onSelect(book.id)}
+            />
+          ),
+        )}
     </div>
   );
 }
@@ -335,10 +352,14 @@ function HeroCollectionShelf({
   );
 }
 
-/** v4.32.0 -- "Story Discovery": the Featured Adventure banner.
- * Deterministic (newest published Book -- never random); leads with
- * the governed story_hook, then hero portraits linking to Hero
- * Forge, then the real beat flow -- curiosity before curriculum. */
+/** Canon-Safe Story Workspace (owner decision D3, 2026-12-10): the
+ * Featured Adventure slot. Exactly one qualifying CANON Book is
+ * featured as before; more than one becomes an explicit "Choose a
+ * book" prompt with no preselection (display order is title, then
+ * Canon ID -- never a recommendation); duplicate-ID Books are shown as
+ * integrity rows that can never be selected. Choosing opens that exact
+ * Canon ID through the existing `onSelect` entry path. Nothing is
+ * saved as "featured". */
 function FeaturedAdventure({
   books,
   entitiesById,
@@ -350,10 +371,99 @@ function FeaturedAdventure({
   allEntities: CanonEntity[];
   onSelect: (id: string) => void;
 }) {
-  const { selectEntity, setActiveSection } = useStudio();
+  const result = useMemo(() => resolveFeaturedAdventure(books), [books]);
 
-  const featured = useMemo(() => resolveFeaturedAdventure(books), [books]);
-  if (!featured) return null;
+  // Phase 6 diagnostics: IDs and state only.
+  useEffect(() => {
+    if (result.kind === "choose" || result.kind === "integrity") {
+      recordCanonDiagnostic(
+        "featured_choice",
+        [
+          ...(result.kind === "choose" ? result.candidates.map((choice) => choice.id) : []),
+          ...result.ambiguous.map((entry) => entry.id),
+        ],
+        result.kind,
+      );
+    }
+  }, [result]);
+
+  if (result.kind === "none") return null;
+
+  if (result.kind === "featured") {
+    return (
+      <FeaturedAdventureBanner
+        featured={result.book}
+        warnings={result.warnings}
+        entitiesById={entitiesById}
+        allEntities={allEntities}
+        onSelect={onSelect}
+      />
+    );
+  }
+
+  const candidates = result.kind === "choose" ? result.candidates : [];
+  return (
+    <section className="galaxy-featured galaxy-featured-choose" aria-label="Featured Adventure">
+      <div className="galaxy-featured-body">
+        <span className="galaxy-featured-kicker">Featured Adventure</span>
+        <h3>{candidates.length > 0 ? "Choose a book" : "No book can be featured"}</h3>
+        {candidates.length > 0 && (
+          <p className="galaxy-featured-hook">
+            More than one book qualifies. Pick one to open -- none is chosen for you.
+            Listed by title, then Canon ID.
+          </p>
+        )}
+        <ul className="galaxy-featured-candidates">
+          {candidates.map((choice) => (
+            <li key={choice.id} className="galaxy-featured-candidate">
+              <Button onClick={() => onSelect(choice.id)}>
+                {choice.title} ({choice.id})
+              </Button>
+              <span className="galaxy-featured-candidate-meta">
+                {choice.status || "No status"}
+                {choice.warnings.length > 0 ? ` · ${choice.warnings.join(" · ")}` : ""}
+              </span>
+            </li>
+          ))}
+          {result.ambiguous.map((entry) => (
+            <li
+              key={`ambiguous-${entry.id}`}
+              className="galaxy-featured-candidate galaxy-featured-candidate-ambiguous"
+              aria-disabled="true"
+            >
+              <strong>
+                {entry.titles.join(" / ") || entry.id} ({entry.id})
+              </strong>
+              <span className="galaxy-featured-candidate-meta">
+                {entry.warning}: {entry.paths.join(", ")}. Not openable until the
+                duplicate is resolved.
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** v4.32.0 -- "Story Discovery": the Featured Adventure banner for a
+ * single qualifying Book; leads with the governed story_hook, then
+ * hero portraits linking to Hero Forge, then the real beat flow --
+ * curiosity before curriculum. */
+function FeaturedAdventureBanner({
+  featured,
+  warnings,
+  entitiesById,
+  allEntities,
+  onSelect,
+}: {
+  featured: CanonEntity;
+  warnings: string[];
+  entitiesById: Map<string, CanonEntity>;
+  allEntities: CanonEntity[];
+  onSelect: (id: string) => void;
+}) {
+  const { selectEntity, setActiveSection } = useStudio();
 
   const identity = resolveStoryIdentity(featured);
   const heroes = getBookCharacters(featured, entitiesById);
@@ -382,7 +492,12 @@ function FeaturedAdventure({
       )}
       <div className="galaxy-featured-body">
         <span className="galaxy-featured-kicker">Featured Adventure</span>
-        <h3>{featured.name}</h3>
+        <h3>
+          {featured.name} <span className="galaxy-featured-id">({featured.id})</span>
+        </h3>
+        {warnings.length > 0 && (
+          <p className="galaxy-featured-setting">{warnings.join(" · ")}</p>
+        )}
         {identity.hook && (
           <p className="galaxy-featured-hook">{identity.hook}</p>
         )}

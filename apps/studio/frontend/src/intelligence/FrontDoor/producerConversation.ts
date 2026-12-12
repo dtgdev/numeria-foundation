@@ -52,6 +52,13 @@ export interface ProducerMatchOption {
    * (`composeDisambiguation`) only ever produces Character/Book
    * matches. */
   groupLabel: "Character" | "Book" | null;
+  /** Canon-Safe Story Workspace (plan rev 4): when present, clicking
+   * opens exactly this item's Canon ID instead of re-running a name
+   * query (two same-title Books would otherwise re-match each other). */
+  openItem?: FrontDoorResultItem | null;
+  /** `true` for an ambiguous-ID integrity row: shown, never clickable. */
+  disabled?: boolean;
+  warnings?: string[];
 }
 
 /** v8.1.0 -- groups an ordered match list by `groupLabel` into
@@ -192,13 +199,22 @@ function composeDisambiguation(items: FrontDoorResultItem[]): ProducerConversati
   const rest = items.filter((item) => item.entityKind !== "Character" && item.entityKind !== "Book");
   const ordered = [...characters, ...books, ...rest];
   return {
-    lines: [`I found ${items.length} matches.`],
+    lines: [
+      items.length === 1
+        ? "I found 1 match, but it can't be opened: its ID is declared by more than one file."
+        : `I found ${items.length} matches. Choose one.`,
+    ],
     matches: ordered.map((item) => ({
       id: item.id,
       name: item.title,
       subtitle: item.subtitle,
       chipText: `Open ${item.title}`,
       groupLabel: item.entityKind,
+      // Books open by Canon ID (never by title); duplicate-ID rows
+      // are never openable. Nothing is preselected.
+      openItem: item.entityKind === "Book" && item.selectable !== false ? item : null,
+      disabled: item.selectable === false,
+      warnings: item.warnings ?? [],
     })),
   };
 }
@@ -362,6 +378,16 @@ export function composeProducerConversation(
 
   if (
     (intent.type === "ENTITY_LOOKUP" || intent.type === "CONTINUE") &&
+    result.items.length === 1 &&
+    result.items[0].selectable === false
+  ) {
+    // A lone duplicate-ID row: show it as an integrity row, never as a
+    // resolved single match (that would mean picking one of the files).
+    return composeDisambiguation(result.items);
+  }
+
+  if (
+    (intent.type === "ENTITY_LOOKUP" || intent.type === "CONTINUE") &&
     result.items.length === 1
   ) {
     const entity = entities.find((e) => e.id === result.items[0].id);
@@ -374,7 +400,12 @@ export function composeProducerConversation(
   // gets the PRD's own "one clarification step" treatment, reusing
   // the exact same disambiguation card the v7.8.0 domain-qualified
   // name search already renders -- not a second UI.
-  if (intent.type === "ENTITY_LOOKUP" && result.items.length > 1) {
+  if (
+    (intent.type === "ENTITY_LOOKUP" ||
+      (intent.type === "CONTINUE" && Boolean(intent.targetName)) ||
+      intent.type === "PUBLISH_READINESS") &&
+    result.items.length > 1
+  ) {
     return composeDisambiguation(result.items);
   }
 

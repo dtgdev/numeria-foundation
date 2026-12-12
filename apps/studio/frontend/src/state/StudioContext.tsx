@@ -17,6 +17,7 @@ import {
 } from "../api";
 
 import { resolveRoute } from "../app/router";
+import { recordCanonDiagnostic } from "../diagnostics/canonDiagnostics";
 
 import type {
   CanonEntity,
@@ -49,7 +50,14 @@ interface StudioContextValue {
   entities: CanonEntity[];
 
   selectedId: string | null;
+  /** The single entity declaring `selectedId`. `null` when nothing is
+   * selected, the id is missing, or the id is ambiguous (Canon-Safe
+   * Story Workspace, D2: a duplicate ID never resolves to whichever
+   * record happens to be found first). */
   selectedEntity: CanonEntity | null;
+  /** Set when `selectedId` is declared by more than one record --
+   * every declaring path, for the app-wide integrity notice. */
+  ambiguousSelection: { id: string; paths: string[] } | null;
   selectEntity: (
     entityId: string | null,
   ) => void;
@@ -240,17 +248,51 @@ export function StudioProvider({
   const [error, setError] =
     useState("");
 
-  const selectedEntity = useMemo(
+  // Canon-Safe Story Workspace (D2, spec §2.1/§2.3): resolve the
+  // selection only when exactly one record declares the id. A
+  // duplicated id is surfaced as `ambiguousSelection` for every
+  // Studio, never resolved to its first record.
+  const selectedMatches = useMemo(
     () =>
-      entities.find(
-        (entity) =>
-          entity.id === selectedId,
-      ) ?? null,
+      selectedId
+        ? entities.filter(
+            (entity) =>
+              entity.id === selectedId,
+          )
+        : [],
     [
       entities,
       selectedId,
     ],
   );
+
+  const selectedEntity =
+    selectedMatches.length === 1
+      ? selectedMatches[0]
+      : null;
+
+  const ambiguousSelection = useMemo(
+    () =>
+      selectedId && selectedMatches.length > 1
+        ? {
+            id: selectedId,
+            paths: selectedMatches
+              .map((entity) => entity.path)
+              .sort(),
+          }
+        : null,
+    [selectedId, selectedMatches],
+  );
+
+  useEffect(() => {
+    if (ambiguousSelection) {
+      recordCanonDiagnostic(
+        "ambiguous_id",
+        [ambiguousSelection.id],
+        "selection_not_resolved",
+      );
+    }
+  }, [ambiguousSelection]);
 
   const entityTypes = useMemo(
     () => [
@@ -670,10 +712,10 @@ export function StudioProvider({
               return currentId;
             }
 
-            return (
-              entityData[0]?.id ??
-              null
-            );
+            // Canon-Safe Story Workspace (spec §2.1): never select the
+            // first Canon record by default -- nothing is selected
+            // until the creator chooses.
+            return null;
           },
         );
       } catch (caughtError) {
@@ -715,9 +757,8 @@ export function StudioProvider({
               nextSelectedId,
           )
         ) {
-          nextSelectedId =
-            entityData[0]?.id ??
-            null;
+          // Never substitute another record (spec §2.1).
+          nextSelectedId = null;
         }
 
         setSelectedId(
@@ -778,6 +819,7 @@ export function StudioProvider({
 
       selectedId,
       selectedEntity,
+      ambiguousSelection,
       selectEntity,
 
       selectedType,
@@ -831,6 +873,7 @@ export function StudioProvider({
       entities,
       selectedId,
       selectedEntity,
+      ambiguousSelection,
       selectEntity,
       selectedType,
       query,

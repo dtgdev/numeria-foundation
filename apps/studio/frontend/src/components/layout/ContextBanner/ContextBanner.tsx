@@ -62,10 +62,14 @@ export default function ContextBanner() {
       : null;
 
   const books = useMemo(() => resolveBookOptions(entities), [entities]);
+  const selectableBookIds = useMemo(() => new Set(books.map((book) => book.id)), [books]);
 
   const activeBook = useMemo(
-    () => resolveBooks(entities).find((book) => book.id === activeBookId) ?? null,
-    [entities, activeBookId],
+    () =>
+      resolveBooks(entities).find(
+        (book) => book.id === activeBookId && selectableBookIds.has(book.id),
+      ) ?? null,
+    [entities, activeBookId, selectableBookIds],
   );
 
   const activeScene = useMemo(() => {

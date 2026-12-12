@@ -56,6 +56,7 @@ import {
 import StudioRouter from "./app/StudioRouter";
 import type { ProductionFocus } from "./studios/ProductionStudio";
 import ContextPanel from "./components/contextPanel/ContextPanel";
+import AmbiguousSelectionNotice from "./components/integrity/AmbiguousSelectionNotice";
 
 export default function StudioApplication() {
   const {
@@ -503,6 +504,7 @@ export default function StudioApplication() {
           </>
         }
       >
+        <AmbiguousSelectionNotice />
         <StudioRouter
           activeSection={activeSection}
           onOpenEntity={(entity) => {

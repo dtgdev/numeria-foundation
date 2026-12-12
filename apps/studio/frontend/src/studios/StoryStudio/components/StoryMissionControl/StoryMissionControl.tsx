@@ -42,6 +42,8 @@ import { getEntityAccent } from "../../../../theme/characterAccent";
 import { mediaUrl } from "../../../../api/media";
 import { useAuth, useStudio } from "../../../../hooks";
 import { resolveDraftInventory } from "../../../../workflow";
+import { duplicateIdPaths } from "../../../../workflow/canonSafeSelection";
+import DuplicateIdTile from "../../../../components/integrity/DuplicateIdTile";
 
 import "./StoryMissionControl.css";
 
@@ -205,6 +207,7 @@ export default function StoryMissionControl({
       ),
     [entities, resumeBook],
   );
+  const duplicateBookIds = useMemo(() => duplicateIdPaths(entities, "Book"), [entities]);
 
   // v4.14.2 -- Task 6: only 4 hero cards visible initially; "More
   // Heroes" reveals the rest via the existing `<select>` fallback.
@@ -996,7 +999,26 @@ export default function StoryMissionControl({
         <div className="story-mission-control-drafts">
           <p className="story-mission-control-drafts-label">Continue Creating</p>
           <ul className="story-mission-control-drafts-list">
-            {continueCreating.map((item) => (
+            {continueCreating
+              .filter(
+                (item, index, all) =>
+                  all.findIndex((other) => other.entity.id === item.entity.id) === index,
+              )
+              .map((item) => {
+                const paths = duplicateBookIds.get(item.entity.id);
+                if (paths) {
+                  return (
+                    <DuplicateIdTile
+                      key={`duplicate-${item.entity.id}`}
+                      as="li"
+                      className="story-mission-control-draft-row"
+                      id={item.entity.id}
+                      title={item.title}
+                      paths={paths}
+                    />
+                  );
+                }
+                return (
               <li key={item.entity.id} className="story-mission-control-draft-row">
                 <div>
                   <p className="story-mission-control-draft-title">{item.title}</p>
@@ -1024,7 +1046,8 @@ export default function StoryMissionControl({
                   Continue →
                 </Button>
               </li>
-            ))}
+                );
+              })}
           </ul>
           <button
             type="button"

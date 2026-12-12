@@ -23,10 +23,9 @@ import "./NavigatorRail.css";
  *
  * Self-contained via `useStudio()` -- same pattern as `ContextBanner`
  * (v1.13.0) and `ProductionSidebar`/`ActivityTimeline` (v1.14.0) --
- * so no prop-threading through ~22 Studios. Falls back to the first
- * Book when no `activeBookId` is set yet (rather than rendering
- * nothing), so the rail is useful from a cold start; picking a
- * different Book here is what actually sets `activeBookId` globally. */
+ * so no prop-threading through ~22 Studios. It never defaults to a
+ * Book; the creator's explicit selection, or a single unambiguous
+ * Book, supplies this rail's context. */
 export default function NavigatorRail() {
   const {
     entities,
@@ -40,10 +39,18 @@ export default function NavigatorRail() {
 
   const [collapsed, setCollapsed] = useState(false);
 
-  const books = useMemo(() => resolveBooks(entities), [entities]);
   const bookOptions = useMemo(() => resolveBookOptions(entities), [entities]);
+  const selectableBookIds = useMemo(() => new Set(bookOptions.map((book) => book.id)), [bookOptions]);
+  const books = useMemo(
+    () => resolveBooks(entities).filter((book) => selectableBookIds.has(book.id)),
+    [entities, selectableBookIds],
+  );
   const activeBook = useMemo(
-    () => books.find((book) => book.id === activeBookId) ?? books[0] ?? null,
+    () => {
+      const selected = activeBookId ? books.filter((book) => book.id === activeBookId) : [];
+      if (selected.length === 1) return selected[0];
+      return books.length === 1 ? books[0] : null;
+    },
     [books, activeBookId],
   );
   const timeline = useMemo(

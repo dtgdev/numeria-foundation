@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { Button, EmptyState } from "../../components/ui";
+import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
 import { useStudio } from "../../hooks";
 
 import {
@@ -89,7 +90,16 @@ export default function ProductionCenter() {
       </header>
 
       <ul className="production-center-list">
-        {entries.map((entry) => (
+        {entries.map((entry) => entry.integrityPaths ? (
+          <DuplicateIdTile
+            key={`duplicate-${entry.kind}-${entry.id}`}
+            as="li"
+            className="production-center-card"
+            id={entry.id}
+            title={entry.title}
+            paths={entry.integrityPaths}
+          />
+        ) : (
           <li key={`${entry.kind}-${entry.id}`} className="production-center-card">
             <span className="production-center-card-icon" aria-hidden="true">
               {entry.icon}

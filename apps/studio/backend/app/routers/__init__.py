@@ -1,6 +1,11 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from app.models import CanonEntity, CanonRelationship, CanonSummary
+from app.models import (
+    CanonEntity,
+    CanonIntegrity,
+    CanonRelationship,
+    CanonSummary,
+)
 from app.services import graph_service
 
 
@@ -45,6 +50,19 @@ def graph_relationships(
     ]
 
 
+@router.get("/integrity", response_model=CanonIntegrity)
+def graph_integrity() -> CanonIntegrity:
+    """Read-only Canon integrity report (Canon-Safe Story Workspace,
+    plan rev 4, Phase 1): unreadable/malformed/incomplete entity files,
+    duplicate ids, id/path mismatches, duplicate relationships, and
+    Books with more than one Production. Nothing is repaired."""
+    return graph_service.get_integrity()
+
+
+# D2: both routes below answer 409 `ambiguous_id` (via the
+# `AmbiguousEntityIdError` handler in app/main.py) when more than one
+# file declares the requested id. Unique ids: 200, unchanged body.
+# Missing ids: 404.
 @router.get("/entity/{entity_id}", response_model=CanonEntity)
 def graph_entity(entity_id: str) -> CanonEntity:
     entity = graph_service.get_entity(entity_id)

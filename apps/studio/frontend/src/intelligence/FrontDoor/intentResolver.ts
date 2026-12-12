@@ -1,7 +1,8 @@
 import type { CanonEntity } from "../../api";
 import { resolveDraftInventory } from "../../workflow";
 import type { WorkInProgress } from "../../workflow";
-import { resolveHeroWorkflow, resolveBookWorkflow } from "../../workflow";
+import { resolveHeroWorkflow, resolveBookWorkflow, bookCandidates, bookCandidatesForIds } from "../../workflow";
+import type { AmbiguousIdEntry, BookChoice } from "../../workflow";
 import type { StudioSection } from "../../app/StudioRegistry";
 
 /**
@@ -478,6 +479,17 @@ export interface FrontDoorResultItem {
    * entity's own home Workspace rather than the deep task the
    * recommendation engine points at. */
   entityKind: "Character" | "Book" | null;
+  /** Canon-Safe Story Workspace (plan rev 4). `false` for an
+   * ambiguous-ID integrity row: shown, never openable. Omitted (true)
+   * for every ordinary item. */
+  selectable?: boolean;
+  /** Canon ID shown next to the title (AC 1). */
+  canonId?: string;
+  /** Review/integrity warnings ("Possible duplicate — review", ...). */
+  warnings?: string[];
+  /** Book IDs when this Character's resume is a tie the creator must
+   * resolve (`hero.choose-book`). Used for diagnostics only. */
+  tieChoiceIds?: string[];
 }
 
 export interface FrontDoorResult {
@@ -509,6 +521,9 @@ function characterToItem(character: CanonEntity, entities: CanonEntity[]): Front
     targetEntityId: rec.deepLink?.entityId ?? character.id,
     complete: Boolean(rec.complete),
     entityKind: "Character",
+    ...(rec.actionId === "hero.choose-book"
+      ? { tieChoiceIds: (rec.choices ?? []).map((choice) => choice.id) }
+      : {}),
   };
 }
 
@@ -518,7 +533,8 @@ function bookToItem(book: CanonEntity, entities: CanonEntity[]): FrontDoorResult
   return {
     id: book.id,
     title,
-    subtitle: "Book",
+    subtitle: `Book · ${book.id}${typeof book.data.status === "string" ? ` · ${book.data.status}` : ""}`,
+    canonId: book.id,
     statusLabel: rec.complete ? "Published" : rec.title,
     detail: rec.reason,
     actionLabel: rec.complete ? "View" : rec.title,
@@ -554,73 +570,89 @@ function applyBookFilters(book: CanonEntity, entities: CanonEntity[], filters: D
   return true;
 }
 
-function findByName(entities: CanonEntity[], type: string, name: string): CanonEntity | null {
-  const query = name.trim().toLowerCase();
-  if (!query) return null;
-  const exact = entities.find((e) => e.type === type && e.name.toLowerCase() === query);
-  if (exact) return exact;
-  return entities.find((e) => e.type === type && e.name.toLowerCase().includes(query)) ?? null;
+function bookChoiceToItem(choice: BookChoice, entities: CanonEntity[]): FrontDoorResultItem {
+  return { ...bookToItem(choice.book, entities), warnings: choice.warnings };
 }
 
-function findEntityByNameAnyType(entities: CanonEntity[], name: string): CanonEntity | null {
-  return findByName(entities, "Character", name) ?? findByName(entities, "Book", name);
+function ambiguousToItem(entry: AmbiguousIdEntry): FrontDoorResultItem {
+  return {
+    id: entry.id,
+    title: entry.titles.join(" / ") || entry.id,
+    subtitle: `Book · ${entry.id} · duplicate ID`,
+    statusLabel: entry.warning,
+    detail: `Declared by: ${entry.paths.join(", ")}`,
+    actionLabel: "Not openable until the duplicate is resolved",
+    targetSection: "stories",
+    targetEntityId: null,
+    complete: false,
+    entityKind: "Book",
+    selectable: false,
+    canonId: entry.id,
+    warnings: [entry.warning],
+  };
 }
 
-/** v7.11.0 -- "Intent-Based Navigation". Unlike `findEntityByNameAnyType`
- * above (kept as-is for CONTINUE/PUBLISH_READINESS, which this release
- * doesn't extend), this returns *every* real Character/Book match --
- * the PRD's own "Multiple Matches" example ("Vector matches both a
- * Character and a Book") needs the caller to see all of them, not
- * silently the first.
- *
- * Exact-name matches win outright over partial ones: a real Character
- * named exactly "Vector" is returned alone even though this Canon
- * also has Book(s) titled "Vector: Finding the Way Home" (a substring
- * match only) -- confirmed against real Canon data, not assumed. When
- * no exact match exists, every partial match across both types comes
- * back together -- a real ambiguity this Canon actually has ("Derivative"
- * substring-matches both the Character "Detective Derivative" and the
- * Book "The Adventures of Detective Derivative"), which the caller
- * renders as a disambiguation prompt rather than guessing. */
-function findEntitiesByNameAnyType(entities: CanonEntity[], name: string): CanonEntity[] {
+/** Canon-Safe Story Workspace (plan rev 4, Phase 4). General search
+ * returns Characters *and* Books together -- an exact Character match
+ * no longer hides matching Books (spec §2.1, AC 3). Characters keep
+ * the exact-match-first rule among themselves; Books come from the
+ * book-scoped search (`bookCandidates`): every unique-ID Book whose
+ * title or linked character names match, plus duplicate-ID Books as
+ * non-selectable integrity rows. Nothing is preselected. */
+function searchCharactersAndBooks(
+  entities: CanonEntity[],
+  name: string,
+): { characters: CanonEntity[]; books: BookChoice[]; ambiguous: AmbiguousIdEntry[] } {
   const query = name.trim().toLowerCase();
-  if (!query) return [];
-  const candidates = entities.filter((e) => e.type === "Character" || e.type === "Book");
-  const nameOf = (e: CanonEntity) =>
-    (e.type === "Book" && typeof e.data.title === "string" && e.data.title.trim()
-      ? e.data.title.trim()
-      : e.name
-    ).toLowerCase();
-  const exact = candidates.filter((e) => nameOf(e) === query);
-  if (exact.length > 0) return exact;
-  return candidates.filter((e) => nameOf(e).includes(query));
+  if (!query) return { characters: [], books: [], ambiguous: [] };
+  const characters = entities.filter((e) => e.type === "Character");
+  const exact = characters.filter((e) => e.name.toLowerCase() === query);
+  const matchedCharacters =
+    exact.length > 0 ? exact : characters.filter((e) => e.name.toLowerCase().includes(query));
+  const { selectable, ambiguous } = bookCandidates(name, entities);
+  return { characters: matchedCharacters, books: selectable, ambiguous };
+}
+
+function searchItems(entities: CanonEntity[], name: string): FrontDoorResultItem[] {
+  const { characters, books, ambiguous } = searchCharactersAndBooks(entities, name);
+  return [
+    ...characters.map((character) => characterToItem(character, entities)),
+    ...books.map((choice) => bookChoiceToItem(choice, entities)),
+    ...ambiguous.map(ambiguousToItem),
+  ];
 }
 
 /** Publish readiness is a Production-level (Book-level) gate --
  * `getReleaseReadiness()` takes a Production id, and
- * `FrontDoor.tsx`'s `productionByBookId` map is keyed by Book id, not
+ * `FrontDoor.tsx`'s `productionsByBook` map is keyed by Book id, not
  * Character id. "Can I publish Vector?" names a Character, so this
- * resolves to the real Book that Character stars in (`Book.data.
+ * resolves to every real Book that Character stars in (`Book.data.
  * primary_characters`, the same pointer `draftInventory.ts`'s own
  * `heroNamesForBook()` already reads) before the caller looks up a
  * Production for it. Falls back to the Character itself (no
  * production-percent enrichment, no fabricated readiness) if this
  * Character doesn't appear as a primary character on any Book --
- * an honest "nothing to check yet" rather than a wrong book. */
-function resolvePublishTarget(entity: CanonEntity, entities: CanonEntity[]): CanonEntity {
-  if (entity.type !== "Character") return entity;
-  const book = entities
-    .filter((e) => e.type === "Book")
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .find((b) => {
-      const ids = Array.isArray(b.data.primary_characters)
-        ? (b.data.primary_characters as unknown[]).filter(
-            (id): id is string => typeof id === "string",
-          )
-        : [];
-      return ids.includes(entity.id);
-    });
-  return book ?? entity;
+ * an honest "nothing to check yet" rather than a wrong book. When the
+ * Character stars in more than one Book, every one is returned and the
+ * creator chooses (never the lowest ID); duplicate-ID Books come back
+ * as non-selectable integrity rows. */
+function resolvePublishTargets(entity: CanonEntity, entities: CanonEntity[]): FrontDoorResultItem[] {
+  if (entity.type !== "Character") return [bookToItem(entity, entities)];
+  // Canon-Safe Story Workspace (plan rev 4, Phase 3): every Book this
+  // Character is a primary character on -- never the lowest-ID one.
+  const featuring = entities.filter((b) => {
+    if (b.type !== "Book") return false;
+    const ids = Array.isArray(b.data.primary_characters)
+      ? (b.data.primary_characters as unknown[]).filter((id): id is string => typeof id === "string")
+      : [];
+    return ids.includes(entity.id);
+  });
+  if (featuring.length === 0) return [characterToItem(entity, entities)];
+  const scoped = bookCandidatesForIds(new Set(featuring.map((b) => b.id)), entities);
+  return [
+    ...scoped.selectable.map((choice) => bookChoiceToItem(choice, entities)),
+    ...scoped.ambiguous.map(ambiguousToItem),
+  ];
 }
 
 /** Resolves a structured intent into real, actionable results. Pure
@@ -706,18 +738,31 @@ export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): 
 
     case "CONTINUE": {
       if (intent.targetName) {
-        const entity = findEntityByNameAnyType(entities, intent.targetName);
-        if (!entity) {
+        const items = searchItems(entities, intent.targetName);
+        if (items.length === 0) {
           return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
         }
-        const item = entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities);
-        return { kind: "list", summary: item.statusLabel, items: [item] };
+        if (items.length > 1) {
+          // Several real matches: the creator chooses (spec §2.1).
+          return { kind: "list", summary: `I found ${items.length} matches for "${intent.targetName}".`, items };
+        }
+        return { kind: "list", summary: items[0].statusLabel, items };
       }
       const inventory = resolveDraftInventory(entities).filter((i) => !i.complete);
       if (inventory.length === 0) {
         return { kind: "message", summary: "Nothing is in progress right now.", items: [] };
       }
-      return { kind: "list", summary: workItemToResultItem(inventory[0]).statusLabel, items: [workItemToResultItem(inventory[0])] };
+      if (inventory.length === 1) {
+        return { kind: "list", summary: workItemToResultItem(inventory[0]).statusLabel, items: [workItemToResultItem(inventory[0])] };
+      }
+      // Canon-Safe Story Workspace (spec §2.1): several things are in
+      // progress -- list them all and let the creator choose, instead
+      // of resuming whichever happens to sort first.
+      return {
+        kind: "list",
+        summary: `${inventory.length} things are in progress. Which one should we continue?`,
+        items: inventory.map(workItemToResultItem),
+      };
     }
 
     case "WHO_IS": {
@@ -732,21 +777,17 @@ export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): 
     }
 
     case "ENTITY_LOOKUP": {
-      // v7.11.0 -- may resolve to zero, one, or several real matches;
-      // see `findEntitiesByNameAnyType`'s own docstring for the
-      // exact-match-wins-outright rule that keeps a bare "Vector"
-      // resolving to just the Character despite the Book title
-      // collision, while still surfacing genuine ambiguity ("Derivative").
-      const matches = findEntitiesByNameAnyType(entities, intent.targetName);
-      if (matches.length === 0) {
+      // v7.11.0 -- may resolve to zero, one, or several real matches.
+      // Canon-Safe Story Workspace (plan rev 4, Phase 4): an exact
+      // Character match no longer hides matching Books -- both come
+      // back, grouped Characters/Books by the caller, none preselected.
+      const items = searchItems(entities, intent.targetName);
+      if (items.length === 0) {
         return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
       }
-      const items = matches.map((entity) =>
-        entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities),
-      );
       const summary =
         items.length === 1
-          ? `${matches[0].name} -- ${items[0].statusLabel}`
+          ? `${items[0].title} -- ${items[0].statusLabel}`
           : `I found ${items.length} matches for "${intent.targetName}".`;
       return { kind: "list", summary, items };
     }
@@ -759,13 +800,27 @@ export function resolveIntent(intent: ResolvedIntent, entities: CanonEntity[]): 
       if (!intent.targetName) {
         return { kind: "message", summary: "Which one? Try “Can I publish Vector?”", items: [] };
       }
-      const matched = findEntityByNameAnyType(entities, intent.targetName);
-      if (!matched) {
+      const { characters, books, ambiguous } = searchCharactersAndBooks(entities, intent.targetName);
+      const total = characters.length + books.length + ambiguous.length;
+      if (total === 0) {
         return { kind: "message", summary: `Nothing named "${intent.targetName}" was found.`, items: [] };
       }
-      const entity = resolvePublishTarget(matched, entities);
-      const item = entity.type === "Character" ? characterToItem(entity, entities) : bookToItem(entity, entities);
-      return { kind: "list", summary: `Checking ${matched.name}'s publish readiness...`, items: [item] };
+      if (total > 1 || ambiguous.length > 0) {
+        // More than one candidate (or a duplicate ID): ask, never pick.
+        const items = searchItems(entities, intent.targetName);
+        return { kind: "list", summary: `Which one should I check? I found ${items.length} matches for "${intent.targetName}".`, items };
+      }
+      const matched = characters[0] ?? books[0].book;
+      const items = resolvePublishTargets(matched, entities);
+      const matchedName = characters[0]?.name ?? books[0].title;
+      return {
+        kind: "list",
+        summary:
+          items.length === 1
+            ? `Checking ${matchedName}'s publish readiness...`
+            : `${matchedName} appears in ${items.length} books. Which one should I check?`,
+        items,
+      };
     }
 
     case "UNRECOGNIZED":

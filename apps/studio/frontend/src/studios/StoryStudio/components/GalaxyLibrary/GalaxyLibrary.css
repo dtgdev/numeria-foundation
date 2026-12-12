@@ -906,3 +906,37 @@
   font-size: var(--numeria-font-size-sm, 0.9rem);
   color: var(--numeria-text-muted);
 }
+
+/* Canon-Safe Story Workspace (D3): Featured Adventure choice prompt. */
+.galaxy-featured-candidates {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.galaxy-featured-candidate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.galaxy-featured-candidate-meta {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.galaxy-featured-candidate-ambiguous {
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  padding: 6px 10px;
+  opacity: 0.85;
+}
+
+.galaxy-featured-id {
+  font-size: 0.75em;
+  opacity: 0.7;
+  font-weight: normal;
+}

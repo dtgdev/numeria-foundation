@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth, useStudio } from "../../hooks";
 import { navigate } from "../../app/router";
-import { resolveDraftInventory, resolveWorkflow } from "../../workflow";
+import { duplicateIdPaths, productionsByBookId, resolveDraftInventory, resolveWorkflow } from "../../workflow";
+import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
+import { recordCanonDiagnostic, recordResumeTie } from "../../diagnostics/canonDiagnostics";
 import type { WorkInProgress } from "../../workflow";
 import {
   getProductionPlan,
@@ -121,6 +123,15 @@ export default function FrontDoor() {
     const rec = resolveWorkflow(topItem.entity, entities);
     return rec ? resolveProductionTruth(topItem.kind, rec) : null;
   }, [topItem, entities]);
+
+  // Canon-Safe Story Workspace (Phase 6): record tied hero resumes
+  // shown on this page (IDs only).
+  useEffect(() => {
+    for (const item of continueItems) {
+      if (item.entity.type !== "Character") continue;
+      recordResumeTie(item.entity.id, resolveWorkflow(item.entity, entities));
+    }
+  }, [continueItems, entities]);
   // v7.6.0 -- unaddressed greeting for the empty ("everything caught
   // up") state -- same real time-of-day/name source, just no
   // recommendation to attach it to.
@@ -154,15 +165,20 @@ export default function FrontDoor() {
   }, [artworkFrames.length]);
   const activeCarouselIndex = artworkFrames.length > 0 ? carouselIndex % artworkFrames.length : 0;
 
-  const productionByBookId = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const entity of entities) {
-      if (entity.type !== "Production") continue;
-      const bookId = (entity.data.book as { id?: unknown } | undefined)?.id;
-      if (typeof bookId === "string") map.set(bookId, entity.id);
-    }
-    return map;
-  }, [entities]);
+  // Canon-Safe Story Workspace (plan rev 4, Phase 3): every Production
+  // per Book -- never last-one-wins. Readiness is only fetched when a
+  // Book has exactly one; more than one is an integrity state.
+  const productionsByBook = useMemo(() => productionsByBookId(entities), [entities]);
+  // Canon-Safe Story Workspace (D2): duplicate-ID records render once,
+  // as a non-openable integrity tile, in every list on this page.
+  const duplicateIds = useMemo(() => duplicateIdPaths(entities), [entities]);
+  const singleProductionFor = useCallback(
+    (bookId: string): string | null => {
+      const ids = productionsByBook.get(bookId) ?? [];
+      return ids.length === 1 ? ids[0] : null;
+    },
+    [productionsByBook],
+  );
 
   // v7.5.0 -- "Intelligent Task Workspace". Every Continue action from
   // the Producer now opens the single, focused Task Workspace instead
@@ -240,12 +256,25 @@ export default function FrontDoor() {
 
       // "answer" | "clarify": render in place, unchanged from before
       // this refactor.
+      for (const item of outcome.result.items) {
+        if (item.tieChoiceIds && item.tieChoiceIds.length > 0) {
+          recordCanonDiagnostic("ambiguous_resume", [item.id, ...item.tieChoiceIds], "hero_resume_tie");
+        }
+      }
+      if (outcome.kind === "clarify") {
+        // Phase 6 diagnostics: candidate IDs and intent type only.
+        recordCanonDiagnostic(
+          "ambiguous_search",
+          outcome.result.items.map((item) => item.id),
+          `${intent.type} ${outcome.result.items.length} candidates`,
+        );
+      }
       setLastIntent(intent);
       setResult(outcome.result);
       setReadiness(null);
       if (outcome.followUp === "release-readiness" && outcome.result.items[0]) {
         const item = outcome.result.items[0];
-        const productionId = productionByBookId.get(item.id);
+        const productionId = singleProductionFor(item.id);
         if (productionId) {
           setEnrichmentBusy(true);
           void getReleaseReadiness(productionId)
@@ -255,7 +284,7 @@ export default function FrontDoor() {
         }
       }
     },
-    [entities, lastIntent, productionByBookId, goToTask, requestGalleryEntry],
+    [entities, lastIntent, singleProductionFor, goToTask, requestGalleryEntry],
   );
 
   const handleSubmit = useCallback(() => {
@@ -288,7 +317,7 @@ export default function FrontDoor() {
   const toggleProducerAdvanced = useCallback(() => {
     setProducerAdvancedOpen((open) => !open);
     if (!producerAdvancedOpen && !producerPlan && topItem?.kind === "book") {
-      const productionId = productionByBookId.get(topItem.entity.id);
+      const productionId = singleProductionFor(topItem.entity.id);
       if (productionId) {
         setProducerPlanLoading(true);
         void getProductionPlan(productionId)
@@ -297,7 +326,7 @@ export default function FrontDoor() {
           .finally(() => setProducerPlanLoading(false));
       }
     }
-  }, [producerAdvancedOpen, producerPlan, topItem, productionByBookId]);
+  }, [producerAdvancedOpen, producerPlan, topItem, singleProductionFor]);
 
   // v7.4.0 -- when the Producer's own recommendation names a query
   // that produced a LIST result, replace the intentResolver's
@@ -536,18 +565,44 @@ export default function FrontDoor() {
                           <div className="producer-conversation-group-label">{group.label}:</div>
                         )}
                         <div className="producer-conversation-match-chips">
-                          {group.items.map((match) => (
-                            <button
-                              key={match.id}
-                              type="button"
-                              className="front-door-chip"
-                              role="listitem"
-                              onClick={() => handleChip(match.chipText)}
-                            >
-                              {match.name}
-                              {match.subtitle ? ` — ${match.subtitle}` : ""}
-                            </button>
-                          ))}
+                          {group.items.map((match) =>
+                            match.disabled ? (
+                              // Canon-Safe Story Workspace: duplicate-ID
+                              // integrity row -- shown, never clickable.
+                              <span
+                                key={`ambiguous-${match.id}`}
+                                className="front-door-chip front-door-chip-disabled"
+                                role="listitem"
+                                aria-disabled="true"
+                                title={match.warnings?.join(" · ")}
+                              >
+                                {match.name}
+                                {match.subtitle ? ` — ${match.subtitle}` : ""}
+                                {match.warnings && match.warnings.length > 0
+                                  ? ` — ${match.warnings.join(" · ")}`
+                                  : ""}
+                              </span>
+                            ) : (
+                              <button
+                                key={match.id}
+                                type="button"
+                                className="front-door-chip"
+                                role="listitem"
+                                title={match.warnings?.join(" · ")}
+                                onClick={() =>
+                                  match.openItem
+                                    ? handleResultAction(match.openItem)
+                                    : handleChip(match.chipText)
+                                }
+                              >
+                                {match.name}
+                                {match.subtitle ? ` — ${match.subtitle}` : ""}
+                                {match.warnings && match.warnings.length > 0
+                                  ? ` — ${match.warnings.join(" · ")}`
+                                  : ""}
+                              </button>
+                            ),
+                          )}
                         </div>
                       </div>
                     ));
@@ -632,17 +687,36 @@ export default function FrontDoor() {
               {result.items.length > 0 && (
                 <ul className="front-door-result-list">
                   {result.items.map((item) => (
-                    <li key={item.id} className="front-door-result-card">
+                    <li
+                      key={`${item.entityKind ?? "item"}-${item.id}`}
+                      className="front-door-result-card"
+                    >
                       <div className="front-door-result-copy">
-                        <span className="front-door-result-title">{item.title}</span>
-                        <span className="front-door-result-detail">
-                          {item.complete ? "Finished" : item.actionLabel}
+                        <span className="front-door-result-title">
+                          {item.title}
+                          {item.canonId ? ` (${item.canonId})` : ""}
                         </span>
+                        <span className="front-door-result-detail">
+                          {item.selectable === false
+                            ? item.detail
+                            : item.complete
+                              ? "Finished"
+                              : item.actionLabel}
+                        </span>
+                        {item.warnings && item.warnings.length > 0 && (
+                          <span className="front-door-result-detail">
+                            {item.warnings.join(" · ")}
+                          </span>
+                        )}
                       </div>
                       <div className="front-door-result-side">
-                        <Button onClick={() => handleResultAction(item)}>
-                          {item.complete ? "View" : "Continue"}
-                        </Button>
+                        {item.selectable === false ? (
+                          <span className="front-door-result-detail">Not openable</span>
+                        ) : (
+                          <Button onClick={() => handleResultAction(item)}>
+                            {item.complete ? "View" : "Continue"}
+                          </Button>
+                        )}
                       </div>
                     </li>
                   ))}
@@ -665,7 +739,25 @@ export default function FrontDoor() {
           />
         ) : (
           <ul className="front-door-continue-list">
-            {continueItems.map((item) => {
+            {continueItems
+              .filter(
+                (item, index, all) =>
+                  all.findIndex((other) => other.entity.id === item.entity.id) === index,
+              )
+              .map((item) => {
+              const duplicatePaths = duplicateIds.get(item.entity.id);
+              if (duplicatePaths) {
+                return (
+                  <DuplicateIdTile
+                    key={`dup-${item.kind}-${item.entity.id}`}
+                    as="li"
+                    className="front-door-continue-card"
+                    id={item.entity.id}
+                    title={item.title}
+                    paths={duplicatePaths}
+                  />
+                );
+              }
               // v7.7.0 -- "Producer Truth Engine". Raw milestone
               // numbers ("Story 0/6" next to "Illustrations 6/6")
               // read as a contradiction to a first-time creator even
@@ -706,7 +798,19 @@ export default function FrontDoor() {
         <section className="front-door-bookshelf">
           <h2 className="front-door-section-heading">Your Bookshelf</h2>
           <ul className="front-door-bookshelf-list">
-            {bookshelf.map((entry) => (
+            {bookshelf
+              .filter((entry, index, all) => all.findIndex((other) => other.id === entry.id) === index)
+              .map((entry) =>
+              duplicateIds.has(entry.id) ? (
+                <DuplicateIdTile
+                  key={`dup-${entry.id}`}
+                  as="li"
+                  className="front-door-book-spine-item"
+                  id={entry.id}
+                  title={entry.title}
+                  paths={duplicateIds.get(entry.id) ?? []}
+                />
+              ) : (
               <li key={entry.id} className="front-door-book-spine-item">
                 <button
                   type="button"
@@ -723,7 +827,8 @@ export default function FrontDoor() {
                   </span>
                 </button>
               </li>
-            ))}
+              ),
+            )}
           </ul>
         </section>
       )}
