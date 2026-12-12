@@ -23,6 +23,19 @@ import {
 } from "../src/studios/StoryStudio/sceneContext";
 import { resolveConceptCodex } from "../src/studios/UniverseExplorer/conceptCodex";
 import { resolveWritingTarget } from "../src/workflow/writingTarget";
+import {
+  bookCandidates,
+  duplicateIdPaths,
+  linkedScenes,
+  productionsByBookId,
+  productionsForBook,
+  resolveFeaturedAdventureChoice,
+  sceneArtworkState,
+  similarTitleWarnings,
+  POSSIBLE_DUPLICATE_WARNING,
+  DUPLICATE_ID_WARNING,
+} from "../src/workflow/canonSafeSelection";
+import type { CanonRelationship } from "../src/api";
 
 let failures = 0;
 function check(name: string, condition: boolean, detail?: string) {
@@ -496,6 +509,205 @@ const sceneWithHero = entity("NUM-SCN-000900", "Scene", {
   check("writing: identical state -> identical target",
     JSON.stringify(resolveWritingTarget(wBook, partial)) ===
       JSON.stringify(resolveWritingTarget(wBook, partial)));
+}
+
+
+// ============================================================
+// Canon-Safe Story Workspace Entry (requirements rev 3, plan rev 4).
+// Synthetic FIX- fixtures only -- no live Canon records.
+{
+  const fixBook = (id: string, title: string, status = "CANON", extra: Record<string, unknown> = {}) =>
+    ({ ...entity(id, "Book", { title, status, ...extra }, title), path: `knowledge/books/${id}/entity.yaml` });
+  const dupBook = (id: string, title: string, folder: string) =>
+    ({ ...entity(id, "Book", { title, status: "CANON" }, title), path: `knowledge/books/${folder}/entity.yaml` });
+  const rel = (
+    id: string,
+    type: string,
+    source: string,
+    target: string,
+    data: Record<string, unknown> = {},
+  ): CanonRelationship => ({ id, type, source, target, path: `knowledge/relationships/${id}/entity.yaml`, data });
+  const ids = (list: { id: string }[]) => list.map((x) => x.id).join(",");
+
+  // ---------------------------------------------------------- F1/F2
+  const fixHero = entity("FIX-CHR-000001", "Character", {}, "Testa");
+  const f1a = fixBook("FIX-BOOK-000011", "Shared Path", "CANON", { primary_characters: ["FIX-CHR-000001"] });
+  const f1b = fixBook("FIX-BOOK-000012", "Shared Path", "CANON", { primary_characters: ["FIX-CHR-000001"] });
+  const f1Scenes = [
+    entity("FIX-SCN-000011", "Scene", { book: { id: "FIX-BOOK-000011" } }, "A1"),
+    entity("FIX-SCN-000012", "Scene", { book: { id: "FIX-BOOK-000011" } }, "A2"),
+    entity("FIX-SCN-000021", "Scene", { book: { id: "FIX-BOOK-000012" } }, "B1"),
+  ];
+  const f1Prod = entity("FIX-PROD-000011", "Production", { book: { id: "FIX-BOOK-000011" } });
+  const f1Entities = [fixHero, f1a, f1b, ...f1Scenes, f1Prod];
+  const f1Rels = [
+    rel("FIX-REL-000012", "PART_OF_BOOK", "FIX-SCN-000012", "FIX-BOOK-000011", { relationship_properties: { chapter: 2, scene_number: 1 } }),
+    rel("FIX-REL-000011", "PART_OF_BOOK", "FIX-SCN-000011", "FIX-BOOK-000011", { relationship_properties: { chapter: 1, scene_number: 1 } }),
+    rel("FIX-REL-000021", "PART_OF_BOOK", "FIX-SCN-000021", "FIX-BOOK-000012", { relationship_properties: { chapter: 1, scene_number: 1 } }),
+  ];
+
+  const byTitle = bookCandidates("shared path", f1Entities);
+  check("F1/AC2: shared title -> both books, separate, selectable",
+    ids(byTitle.selectable) === "FIX-BOOK-000011,FIX-BOOK-000012" && byTitle.ambiguous.length === 0);
+  check("F1/AC10: both carry the review warning, neither hidden",
+    byTitle.selectable.every((c) => c.warnings.some((w) => w.startsWith(POSSIBLE_DUPLICATE_WARNING))));
+  const byCharacter = bookCandidates("Testa", f1Entities);
+  check("F2/AC3: character-name query still returns both books",
+    ids(byCharacter.selectable) === "FIX-BOOK-000011,FIX-BOOK-000012");
+  const reversed = bookCandidates("shared path", [...f1Entities].reverse());
+  check("F1: input order never changes candidates or order",
+    JSON.stringify(ids(reversed.selectable)) === JSON.stringify(ids(byTitle.selectable)));
+  const warnings = similarTitleWarnings([f1a, f1b]);
+  check("F1/AC10: similar-title warning lists both IDs and evidence",
+    warnings.length === 1 && warnings[0].bookIds.join(",") === "FIX-BOOK-000011,FIX-BOOK-000012" &&
+      warnings[0].evidence.includes("FIX-BOOK-000011"));
+
+  // AC7: Production per book, never borrowed.
+  check("F1/AC7: book with Production shows it",
+    productionsForBook("FIX-BOOK-000011", f1Entities).productionIds.join(",") === "FIX-PROD-000011");
+  const noProd = productionsForBook("FIX-BOOK-000012", f1Entities);
+  check("F1/AC7: same-title book without one shows 'No Production' (not borrowed)",
+    noProd.productionIds.length === 0 && noProd.label === "No Production linked to this book.");
+  const twoProds = productionsByBookId([...f1Entities, entity("FIX-PROD-000012", "Production", { book: { id: "FIX-BOOK-000011" } })]);
+  check("AC7: two Productions for one book are both kept (no last-one-wins)",
+    (twoProds.get("FIX-BOOK-000011") ?? []).join(",") === "FIX-PROD-000011,FIX-PROD-000012");
+
+  // D1: scenes from PART_OF_BOOK only, ordered by chapter/scene_number.
+  const scenesA = linkedScenes("FIX-BOOK-000011", f1Entities, f1Rels, null);
+  check("D1: linked scenes ordered by chapter, from PART_OF_BOOK",
+    scenesA.state === "ok" && scenesA.scenes.map((s) => s.sceneId).join(",") === "FIX-SCN-000011,FIX-SCN-000012");
+  check("AC13: no disagreement warnings for consistent fixture", scenesA.warnings.length === 0);
+
+  // ------------------------------------------------------------- F3
+  const f3Hero = entity("FIX-CHR-000003", "Character", {}, "Tieo");
+  const f3Portrait = entity("FIX-ARTWORK-000003", "Artwork", { character: { id: "FIX-CHR-000003" }, portrait_slot: true });
+  const f3Take = entity("FIX-ARTTAKE-000003", "ArtworkTake", { artwork: { id: "FIX-ARTWORK-000003" }, published: true });
+  const f3BookA = fixBook("FIX-BOOK-000031", "Tie Alpha", "CANON", { primary_characters: ["FIX-CHR-000003"] });
+  const f3BookB = fixBook("FIX-BOOK-000032", "Tie Beta", "CANON", { primary_characters: ["FIX-CHR-000003"] });
+  const f3 = [f3Hero, f3Portrait, f3Take, f3BookA, f3BookB];
+  const tieRec = resolveHeroWorkflow(f3Hero, f3);
+  check("F3/AC4: tied books -> explicit choice, no chapter, no single book",
+    tieRec.actionId === "hero.choose-book" &&
+      (tieRec.choices ?? []).map((c) => c.id).join(",") === "FIX-BOOK-000031,FIX-BOOK-000032" &&
+      !tieRec.title.includes("Chapter"));
+  const tieRev = resolveHeroWorkflow(f3Hero, [...f3].reverse());
+  check("F3/AC4: tie result independent of input order",
+    JSON.stringify(tieRev) === JSON.stringify(tieRec));
+
+  // ------------------------------------------------------------- F5
+  const f5 = [
+    entity("FIX-SCN-000051", "Scene", {}, "No slot"),
+    entity("FIX-SCN-000052", "Scene", {}, "Empty slot"),
+    entity("FIX-SCENEART-000052", "SceneArtwork", { scene: { id: "FIX-SCN-000052" } }),
+    entity("FIX-SCN-000053", "Scene", {}, "Two slots"),
+    entity("FIX-SCENEART-000531", "SceneArtwork", { scene: { id: "FIX-SCN-000053" } }),
+    entity("FIX-SCENEART-000532", "SceneArtwork", { scene: { id: "FIX-SCN-000053" } }),
+    entity("FIX-SCN-000054", "Scene", {}, "Published"),
+    entity("FIX-SCENEART-000054", "SceneArtwork", { scene: { id: "FIX-SCN-000054" } }),
+    entity("FIX-ARTTAKE-000054", "ArtworkTake", { artwork: { id: "FIX-SCENEART-000054" }, published: true }),
+  ];
+  const f5Before = JSON.stringify(f5);
+  check("F5/AC6: no SceneArtwork -> 'No artwork slot'",
+    sceneArtworkState("FIX-SCN-000051", f5).kind === "no-slot" &&
+      sceneArtworkState("FIX-SCN-000051", f5).label === "No artwork slot");
+  check("F5: slot with zero takes is not 'No artwork slot'",
+    sceneArtworkState("FIX-SCN-000052", f5).kind === "slot-empty");
+  check("F5: two slots -> integrity state, never last-wins",
+    sceneArtworkState("FIX-SCN-000053", f5).kind === "integrity" &&
+      sceneArtworkState("FIX-SCN-000053", f5).sceneArtworkId === null);
+  check("F5: published take -> published or approved",
+    sceneArtworkState("FIX-SCN-000054", f5).kind === "published");
+  check("F5/AC6: nothing created as a side effect", JSON.stringify(f5) === f5Before);
+
+  // ------------------------------------------------------- F6 / AC8
+  const unreadableRel = {
+    load_issues: [{ path: "knowledge/relationships/FIX-REL-000099/entity.yaml", category: "unreadable", message: "EDEADLK" }],
+    duplicate_ids: [], id_path_mismatches: [], duplicate_relationships: [], multiple_productions: [],
+  };
+  check("F6/AC8: unreadable relationship file -> Unavailable, not Empty",
+    linkedScenes("FIX-BOOK-000012", f1Entities, [], unreadableRel).state === "unavailable");
+  check("AC8: relationships failed to load -> Unavailable",
+    linkedScenes("FIX-BOOK-000011", f1Entities, null, null).state === "unavailable");
+  check("AC8 control: nothing unreadable + no edges -> Empty",
+    linkedScenes("FIX-BOOK-000012", f1Entities, [], null).state === "empty");
+  const unreadableArt = { ...unreadableRel, load_issues: [{ path: "knowledge/scene-artwork/FIX-SCENEART-000099/entity.yaml", category: "unreadable", message: "EDEADLK" }] };
+  check("F6/AC8: unreadable artwork file -> artwork 'unavailable', not 'No artwork slot'",
+    sceneArtworkState("FIX-SCN-000051", f5, unreadableArt).kind === "unavailable");
+
+  // ------------------------------------------------------- F7 / F8
+  const f7 = linkedScenes("FIX-BOOK-000011", f1Entities, [...f1Rels, rel("FIX-REL-000013", "PART_OF_BOOK", "FIX-SCN-000999", "FIX-BOOK-000011", { relationship_properties: { chapter: 3 } })], null);
+  check("F7/AC13: PART_OF_BOOK to a missing scene -> Broken, not dropped",
+    f7.scenes.some((s) => s.sceneId === "FIX-SCN-000999" && s.state === "broken-missing"));
+  const f8Entities = [...f1Entities, entity("FIX-SCN-000081", "Scene", { book: { id: "FIX-BOOK-000012" } }, "Mislinked")];
+  const f8 = linkedScenes("FIX-BOOK-000011", f8Entities, [...f1Rels, rel("FIX-REL-000081", "PART_OF_BOOK", "FIX-SCN-000081", "FIX-BOOK-000011", { relationship_properties: { chapter: 4 } })], null);
+  check("F8/D1: data.book disagreement -> warning, PART_OF_BOOK still wins",
+    f8.scenes.some((s) => s.sceneId === "FIX-SCN-000081") &&
+      f8.warnings.some((w) => w.sceneId === "FIX-SCN-000081"));
+  check("F8: nothing rewritten", f8Entities.find((e) => e.id === "FIX-SCN-000081")?.data.book !== undefined &&
+    (f8Entities.find((e) => e.id === "FIX-SCN-000081")!.data.book as { id: string }).id === "FIX-BOOK-000012");
+
+  // ------------------------------------------------------------- F9
+  const b901 = fixBook("FIX-BOOK-000901", "Unrelated Tale");
+  const b902 = fixBook("FIX-BOOK-000902", "Star Path");
+  const b903 = fixBook("FIX-BOOK-000903", "Star Path");
+  const b905 = fixBook("FIX-BOOK-000905", "Draft Idea", "DRAFT");
+  const b904a = dupBook("FIX-BOOK-000904", "Twin Record", "FIX-BOOK-000904-a");
+  const b904b = dupBook("FIX-BOOK-000904", "Twin Record", "FIX-BOOK-000904-b");
+
+  const f9a = resolveFeaturedAdventureChoice([b901, b902, b903, b905]);
+  check("F9a: several unique CANON books -> choose, exactly 901/902/903",
+    f9a.kind === "choose" &&
+      f9a.candidates.map((c) => c.id).sort().join(",") === "FIX-BOOK-000901,FIX-BOOK-000902,FIX-BOOK-000903" &&
+      f9a.ambiguous.length === 0);
+  check("F9a: non-CANON 905 excluded",
+    f9a.kind === "choose" && !f9a.candidates.some((c) => c.id === "FIX-BOOK-000905"));
+  check("F9a: same-title books both warned, 901 not",
+    f9a.kind === "choose" &&
+      f9a.candidates.filter((c) => c.warnings.length > 0).map((c) => c.id).join(",") === "FIX-BOOK-000902,FIX-BOOK-000903");
+  check("F9a: never featured by highest (903) or lowest (901) ID",
+    f9a.kind !== "featured");
+
+  const f9b = resolveFeaturedAdventureChoice([b901, b905]);
+  check("F9b: exactly one qualifies -> featured 901, no warning",
+    f9b.kind === "featured" && f9b.book.id === "FIX-BOOK-000901" && f9b.warnings.length === 0);
+
+  const f9c = resolveFeaturedAdventureChoice([b901, b904a, b904b]);
+  check("F9c: duplicate ID beside a unique book -> choose with 901 only",
+    f9c.kind === "choose" && ids(f9c.candidates) === "FIX-BOOK-000901");
+  check("F9c: 904 is an ambiguous integrity row with both paths, never a candidate",
+    f9c.kind === "choose" && f9c.ambiguous.length === 1 && f9c.ambiguous[0].id === "FIX-BOOK-000904" &&
+      f9c.ambiguous[0].paths.length === 2 && f9c.ambiguous[0].warning === DUPLICATE_ID_WARNING);
+  check("F9c: never featured 901 silently", f9c.kind !== "featured");
+
+  const f9d = resolveFeaturedAdventureChoice([b904a, b904b, b905]);
+  check("F9d: only a duplicate ID qualifies -> integrity, nothing selectable",
+    f9d.kind === "integrity" && f9d.ambiguous.length === 1 && f9d.ambiguous[0].paths.length === 2);
+
+  const f9eA = JSON.stringify(resolveFeaturedAdventureChoice([b901, b902, b903, b905]));
+  const f9eB = JSON.stringify(resolveFeaturedAdventureChoice([b905, b903, b902, b901]));
+  check("F9e: stable, input-order independent", f9eA === f9eB);
+  check("F9e: display order is title then ID",
+    f9a.kind === "choose" && f9a.candidates.map((c) => c.title).join("|") === "Star Path|Star Path|Unrelated Tale");
+
+  const f9fInput = [b901, b902, b903, b905];
+  const f9fBefore = JSON.stringify(f9fInput);
+  const chosen = f9a.kind === "choose" ? f9a.candidates.find((c) => c.id === "FIX-BOOK-000902") : undefined;
+  check("F9f: explicit choice yields exactly FIX-BOOK-000902", chosen?.id === "FIX-BOOK-000902");
+  check("F9f: resolver still asks afterwards (nothing saved as featured)",
+    resolveFeaturedAdventureChoice(f9fInput).kind === "choose" && JSON.stringify(f9fInput) === f9fBefore);
+
+  check("F9g: nothing qualifies -> none", resolveFeaturedAdventureChoice([b905]).kind === "none");
+
+  // Lists (bookshelf, Dashboard, galaxy grid) render a duplicate ID once,
+  // as an integrity tile, from duplicateIdPaths.
+  const dupMap = duplicateIdPaths([b901, b902, b904a, b904b], "Book");
+  check("AC9: duplicateIdPaths lists only the duplicated ID, with both paths",
+    [...dupMap.keys()].join(",") === "FIX-BOOK-000904" && (dupMap.get("FIX-BOOK-000904") ?? []).length === 2);
+
+  // Duplicate IDs in book search are integrity rows, never selectable.
+  const dupSearch = bookCandidates("twin", [b904a, b904b]);
+  check("AC9: duplicate-ID book in search -> ambiguous row only",
+    dupSearch.selectable.length === 0 && dupSearch.ambiguous.length === 1 && dupSearch.ambiguous[0].paths.length === 2);
 }
 
 if (failures > 0) {

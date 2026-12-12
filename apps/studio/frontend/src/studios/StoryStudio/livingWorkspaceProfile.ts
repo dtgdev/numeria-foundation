@@ -151,8 +151,42 @@ export function resolveResumeTarget(
   activeBookId: string | null,
 ): ResumeTarget | null {
   if (!activeBookId) return null;
-  const book = entities.find(
+  // Canon-Safe Story Workspace (plan rev 4, Phase 5): resume only when
+  // exactly one record declares the stored ID -- a duplicated ID is
+  // never resolved to whichever record is found first, and a title
+  // match is never used as a fallback.
+  const matches = entities.filter(
     (entity) => entity.id === activeBookId && entity.type === "Book",
   );
-  return book ? { book } : null;
+  return matches.length === 1 ? { book: matches[0] } : null;
+}
+
+/** Canon-Safe Story Workspace (plan rev 4, Phase 5). Why a persisted
+ * `activeBookId` could not be resumed: the ID no longer resolves to any
+ * Book ("missing" -- recoverable error with retry), or it is declared
+ * by more than one record ("ambiguous" -- duplicate-ID state). `null`
+ * when there is no stored ID, it resolves uniquely, or Canon hasn't
+ * loaded yet (an empty entity list is "not loaded", not "missing").
+ * Never falls back to a title match. */
+export type ResumeIssue =
+  | { kind: "missing"; bookId: string }
+  | { kind: "ambiguous"; bookId: string; paths: string[] };
+
+export function resolveResumeIssue(
+  entities: CanonEntity[],
+  activeBookId: string | null,
+): ResumeIssue | null {
+  if (!activeBookId || entities.length === 0) return null;
+  const matches = entities.filter((entity) => entity.id === activeBookId);
+  if (matches.length > 1) {
+    return {
+      kind: "ambiguous",
+      bookId: activeBookId,
+      paths: matches.map((entity) => entity.path).sort(),
+    };
+  }
+  if (matches.length === 0 || matches[0].type !== "Book") {
+    return { kind: "missing", bookId: activeBookId };
+  }
+  return null;
 }

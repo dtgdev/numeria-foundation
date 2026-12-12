@@ -197,7 +197,10 @@ export function decideOutcome(intent: ResolvedIntent, entities: CanonEntity[]): 
   // already computed, not re-derived.
   if (
     (intent.type === "ENTITY_LOOKUP" || (intent.type === "CONTINUE" && Boolean(intent.targetName))) &&
-    resolved.items.length === 1
+    resolved.items.length === 1 &&
+    // Canon-Safe Story Workspace: an ambiguous-ID integrity row is
+    // shown, never navigated to.
+    resolved.items[0].selectable !== false
   ) {
     const item = resolved.items[0];
     // v8.1.0 -- "Entity-First Search & Intelligent Resume Workflow".
@@ -239,10 +242,17 @@ export function decideOutcome(intent: ResolvedIntent, entities: CanonEntity[]): 
   // treat it as, never how to render either.
   const conversation = composeProducerConversation(intent, resolved, entities);
   const isGenuineAmbiguity =
-    (intent.type === "ENTITY_LOOKUP" || intent.type === "WHO_IS" || intent.type === "CONTINUE") &&
+    (intent.type === "ENTITY_LOOKUP" ||
+      intent.type === "WHO_IS" ||
+      intent.type === "CONTINUE" ||
+      intent.type === "PUBLISH_READINESS") &&
     resolved.items.length > 1;
   const followUp: "release-readiness" | null =
-    intent.type === "PUBLISH_READINESS" && resolved.items.length === 1 ? "release-readiness" : null;
+    intent.type === "PUBLISH_READINESS" &&
+    resolved.items.length === 1 &&
+    resolved.items[0].selectable !== false
+      ? "release-readiness"
+      : null;
 
   return {
     kind: isGenuineAmbiguity ? "clarify" : "answer",

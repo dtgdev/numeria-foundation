@@ -13,6 +13,7 @@ cp src/workflow/types.ts src/workflow/bookWorkflow.ts \
    src/workflow/reelWorkflow.ts \
    src/workflow/draftInventory.ts \
    src/workflow/writingTarget.ts \
+   src/workflow/canonSafeSelection.ts \
    src/studios/BookStudio/bookExperience.ts src/api/media.ts \
    src/studios/WorldStudio/locationAtlas.ts \
    src/studios/StoryStudio/sceneContext.ts \
@@ -23,7 +24,8 @@ import sys, pathlib
 d = pathlib.Path(sys.argv[1])
 rules = {
     "bookWorkflow.ts": {'"../studios/BookStudio/bookExperience"': '"./bookExperience.ts"', '"./types"': '"./types.ts"'},
-    "heroWorkflow.ts": {'"./bookWorkflow"': '"./bookWorkflow.ts"', '"./types"': '"./types.ts"'},
+    "heroWorkflow.ts": {'"./bookWorkflow"': '"./bookWorkflow.ts"', '"./canonSafeSelection"': '"./canonSafeSelection.ts"', '"./types"': '"./types.ts"'},
+    "canonSafeSelection.ts": {'"../studios/BookStudio/bookExperience"': '"./bookExperience.ts"'},
     "artworkWorkflow.ts": {'"./types"': '"./types.ts"'},
     "reelWorkflow.ts": {'"./types"': '"./types.ts"'},
     "draftInventory.ts": {'"./bookWorkflow"': '"./bookWorkflow.ts"', '"./heroWorkflow"': '"./heroWorkflow.ts"', '"./types"': '"./types.ts"'},
@@ -39,6 +41,7 @@ rules = {
         '"../src/studios/StoryStudio/sceneContext"': '"./sceneContext.ts"',
         '"../src/studios/UniverseExplorer/conceptCodex"': '"./conceptCodex.ts"',
         '"../src/workflow/writingTarget"': '"./writingTarget.ts"',
+        '"../src/workflow/canonSafeSelection"': '"./canonSafeSelection.ts"',
     },
 }
 for name, mapping in rules.items():

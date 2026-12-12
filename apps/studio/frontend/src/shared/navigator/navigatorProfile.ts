@@ -8,6 +8,7 @@ import {
   resolveActionSection,
 } from "../../studios/DashboardStudio/dashboardProfile";
 import type { StageState } from "../../studios/DashboardStudio/dashboardProfile";
+import { duplicateIdPaths } from "../../workflow/canonSafeSelection";
 
 /** Pure, side-effect-free helpers for v1.13.0 ("Project Navigator &
  * Workflow Continuity"). Same "no new endpoint, the graph already
@@ -219,7 +220,10 @@ export function buildBookTimeline(
 export function resolveBookOptions(
   entities: CanonEntity[],
 ): Array<{ id: string; title: string }> {
-  return resolveBooks(entities).map((book) => ({ id: book.id, title: book.title }));
+  const duplicateIds = duplicateIdPaths(entities, "Book");
+  return resolveBooks(entities)
+    .filter((book) => !duplicateIds.has(book.id))
+    .map((book) => ({ id: book.id, title: book.title }));
 }
 
 // ---------------------------------------------------------------

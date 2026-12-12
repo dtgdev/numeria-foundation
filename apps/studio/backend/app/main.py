@@ -10,10 +10,13 @@ from dotenv import load_dotenv
 # for real in the process environment (python-dotenv's own default).
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import router as graph_router
+from app.core import integrity_logger
+from app.services import AmbiguousEntityIdError
 from app.routers.ai import router as ai_router
 from app.routers.story_architect import router as story_architect_router
 from app.routers.animation_studio import router as animation_studio_router
@@ -56,6 +59,31 @@ app = FastAPI(
         "for Numeria Studio."
     ),
 )
+
+# D2 (Canon-Safe Story Workspace, plan rev 4): an id declared by more
+# than one entity file is never resolved to one of them. Documented
+# contract: HTTP 409, detail.code == "ambiguous_id", with every path.
+@app.exception_handler(AmbiguousEntityIdError)
+async def ambiguous_entity_id_handler(
+    request: Request, exc: AmbiguousEntityIdError
+) -> JSONResponse:
+    integrity_logger.warning(
+        "canon_ambiguous_id_request id=%s path=%s",
+        exc.entity_id,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": {
+                "code": "ambiguous_id",
+                "id": exc.entity_id,
+                "message": "This ID is declared by more than one entity file.",
+                "paths": exc.paths,
+            }
+        },
+    )
+
 
 app.add_middleware(
     CORSMiddleware,

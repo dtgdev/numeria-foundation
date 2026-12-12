@@ -1,4 +1,7 @@
+import { useEffect } from "react";
+
 import { Button } from "../../ui";
+import { recordResumeTie } from "../../../diagnostics/canonDiagnostics";
 
 import type { WorkflowRecommendation } from "../../../workflow";
 import { PRODUCER_LABEL, specialistForActionId } from "../../../workflow";
@@ -38,6 +41,12 @@ export default function WhatsNextCard({
   busyLabel,
 }: WhatsNextCardProps) {
   const specialist = specialistForActionId(recommendation.actionId);
+
+  // Canon-Safe Story Workspace (Phase 6): record a tied hero resume
+  // (IDs only) whenever one is shown.
+  useEffect(() => {
+    recordResumeTie(recommendation.deepLink?.entityId ?? "", recommendation);
+  }, [recommendation]);
 
   return (
     <section className="whats-next">

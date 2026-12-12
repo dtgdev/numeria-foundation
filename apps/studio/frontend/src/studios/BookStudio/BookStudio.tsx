@@ -11,6 +11,8 @@ import type { BookCompileResult } from "../../api/bookStudio";
 import BookPagePreview from "./BookPagePreview";
 import BookReader from "./BookReader";
 import { resolveBooks, type BookPageView } from "./bookProfile";
+import { duplicateIdPaths } from "../../workflow/canonSafeSelection";
+import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
 import {
   resolveBookExperience,
   resolveBookIntelligence,
@@ -76,6 +78,15 @@ export default function BookStudio() {
   } = useStudio();
 
   const books = useMemo(() => resolveBooks(entities), [entities]);
+  // Canon-Safe Story Workspace (D2, spec §2.1): duplicate-ID Books are
+  // shown once as integrity tiles and are never selectable; only Books
+  // with a unique ID can be opened, and none is opened by default when
+  // there is more than one.
+  const duplicateBookIds = useMemo(() => duplicateIdPaths(entities, "Book"), [entities]);
+  const selectableBooks = useMemo(
+    () => books.filter((book) => !duplicateBookIds.has(book.id)),
+    [books, duplicateBookIds],
+  );
 
   // v4.28.0 -- workspace memory: reopen the book the author was last
   // working on (localStorage; falls back to the first book when the
@@ -83,13 +94,14 @@ export default function BookStudio() {
   const [selectedBookId, setSelectedBookId] = useState<string>(() => {
     try {
       const remembered = window.localStorage.getItem(LAST_OPENED_BOOK_KEY);
-      if (remembered && books.some((book) => book.id === remembered)) {
+      if (remembered && selectableBooks.some((book) => book.id === remembered)) {
         return remembered;
       }
     } catch {
       /* storage unavailable */
     }
-    return books[0]?.id ?? "";
+    // Never default to the first Book; a lone selectable Book is fine.
+    return selectableBooks.length === 1 && books.length === 1 ? selectableBooks[0].id : "";
   });
 
   useEffect(() => {
@@ -137,7 +149,8 @@ export default function BookStudio() {
   const [showComposition, setShowComposition] = useState(false);
 
   const selectedBook =
-    books.find((book) => book.id === selectedBookId) ?? books[0] ?? null;
+    selectableBooks.find((book) => book.id === selectedBookId) ??
+    (selectableBooks.length === 1 && books.length === 1 ? selectableBooks[0] : null);
 
   const experience = useMemo(
     () =>
@@ -347,7 +360,55 @@ export default function BookStudio() {
     );
   }
 
-  if (!selectedBook || !experience) return null;
+  const shelf = (
+    <>
+      <p className="book-shelf-count">
+        {books.length} {books.length === 1 ? "Book" : "Books"} in your library.
+      </p>
+      <div className="book-shelf" role="tablist" aria-label="Books">
+        {books
+          .filter((book, index, all) => all.findIndex((other) => other.id === book.id) === index)
+          .map((book) =>
+            duplicateBookIds.has(book.id) ? (
+              <DuplicateIdTile
+                key={`dup-${book.id}`}
+                className="book-shelf-item"
+                id={book.id}
+                title={book.title}
+                paths={duplicateBookIds.get(book.id) ?? []}
+              />
+            ) : (
+              <button
+                key={book.id}
+                type="button"
+                className={
+                  book.id === selectedBook?.id
+                    ? "book-shelf-item active"
+                    : "book-shelf-item"
+                }
+                onClick={() => handleSelectBook(book.id)}
+              >
+                <strong>{book.title}</strong>
+                <small>
+                  {book.series || "A Numeria story"} · {book.id}
+                </small>
+              </button>
+            ),
+          )}
+      </div>
+    </>
+  );
+
+  if (!selectedBook || !experience) {
+    return (
+      <div className="book-experience">
+        {shelf}
+        <p className="book-shelf-count">
+          Choose a book from the shelf. None is opened for you.
+        </p>
+      </div>
+    );
+  }
 
   const readyPageCount = selectedBook.pages.filter((p) => p.ready).length;
   const totalPageCount = selectedBook.pages.length;
@@ -375,26 +436,7 @@ export default function BookStudio() {
           books" now lands on, so the Producer's one-line introduction
           the PRD asked for ("Here are your books") is this real
           count, not a separate paragraph that could drift from it. */}
-      <p className="book-shelf-count">
-        {books.length} {books.length === 1 ? "Book" : "Books"} in your library.
-      </p>
-      <div className="book-shelf" role="tablist" aria-label="Books">
-        {books.map((book) => (
-          <button
-            key={book.id}
-            type="button"
-            className={
-              book.id === selectedBook.id
-                ? "book-shelf-item active"
-                : "book-shelf-item"
-            }
-            onClick={() => handleSelectBook(book.id)}
-          >
-            <strong>{book.title}</strong>
-            <small>{book.series || "A Numeria story"}</small>
-          </button>
-        ))}
-      </div>
+      {shelf}
 
       {/* ---- Hero ---- */}
       <section className="book-hero">

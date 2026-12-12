@@ -1,5 +1,6 @@
 import type { CanonEntity } from "../../api";
 import type { StudioSection } from "../../app/StudioRegistry";
+import { duplicateIdPaths, DUPLICATE_ID_WARNING } from "../../workflow/canonSafeSelection";
 import {
   resolveArtworkRecords,
   resolveCharacterArtworkSummaries,
@@ -65,6 +66,8 @@ export interface ProductionCenterEntry {
    * with no approved/published take yet -- an honest "nothing to
    * report" rather than a guess. */
   lastActivity: CharacterLastActivity | null;
+  /** Present only for a duplicate-ID Book integrity row; no Continue action is rendered. */
+  integrityPaths?: string[];
 }
 
 const CHARACTER_ICON = "🧑";
@@ -110,21 +113,43 @@ export function resolveProductionCenterEntries(
   );
 
   const bookCards = buildCurrentProductions(entities);
-  const bookEntries: ProductionCenterEntry[] = bookCards.map((card) => ({
-    kind: "book",
-    id: card.bookId,
-    title: card.bookTitle,
-    icon: BOOK_ICON,
-    percentComplete:
-      card.pageCount > 0
-        ? Math.round((card.readyPageCount / card.pageCount) * 100)
-        : 0,
-    statusLabel: card.stateLabel,
-    continueLabel: card.primaryAction.label,
-    continueSection: card.primaryAction.section,
-    isPublished: false,
-    lastActivity: null,
-  }));
+  const duplicateBooks = duplicateIdPaths(entities, "Book");
+  const seenBookIds = new Set<string>();
+  const bookEntries: ProductionCenterEntry[] = bookCards.flatMap((card) => {
+    const paths = duplicateBooks.get(card.bookId);
+    if (paths) {
+      if (seenBookIds.has(card.bookId)) return [];
+      seenBookIds.add(card.bookId);
+      return [{
+        kind: "book",
+        id: card.bookId,
+        title: card.bookTitle,
+        icon: BOOK_ICON,
+        percentComplete: 0,
+        statusLabel: DUPLICATE_ID_WARNING,
+        continueLabel: "",
+        continueSection: "books",
+        isPublished: false,
+        lastActivity: null,
+        integrityPaths: paths,
+      }];
+    }
+    return [{
+      kind: "book",
+      id: card.bookId,
+      title: card.bookTitle,
+      icon: BOOK_ICON,
+      percentComplete:
+        card.pageCount > 0
+          ? Math.round((card.readyPageCount / card.pageCount) * 100)
+          : 0,
+      statusLabel: card.stateLabel,
+      continueLabel: card.primaryAction.label,
+      continueSection: card.primaryAction.section,
+      isPublished: false,
+      lastActivity: null,
+    }];
+  });
 
   return [...characterEntries, ...bookEntries].sort((a, b) =>
     a.title.localeCompare(b.title),

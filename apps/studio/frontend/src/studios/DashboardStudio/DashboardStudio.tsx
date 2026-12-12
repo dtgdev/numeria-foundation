@@ -8,6 +8,8 @@ import type { DashboardHealth } from "../../api/dashboard";
 import { getProductionPlan, getProductionStatus } from "../../api/productionStudio";
 import type { ProductionPlan, ProductionStatus } from "../../api/productionStudio";
 import { resolveBooks } from "../BookStudio/bookProfile";
+import { duplicateIdPaths } from "../../workflow/canonSafeSelection";
+import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
 import { buildBookTimeline, resolveSmartContinue } from "../../shared/navigator/navigatorProfile";
 import type { SceneTimelineNode, TimelineNode } from "../../shared/navigator/navigatorProfile";
 import NavigatorPanel from "../../shared/navigator/NavigatorPanel";
@@ -147,16 +149,25 @@ export default function DashboardStudio() {
     [entities],
   );
 
+  // Canon-Safe Story Workspace (spec §2.1): never fall back to the
+  // first Production or first Book. The remembered Production is used
+  // only when exactly one record has its ID; otherwise a lone
+  // Production/Book is used, and with several the creator chooses.
   const activeProduction = useMemo(() => {
     if (productions.length === 0) return null;
-    const remembered = activeProductionId
-      ? productions.find((production) => production.id === activeProductionId)
-      : null;
-    return remembered ?? productions[0];
+    if (activeProductionId) {
+      const remembered = productions.filter((production) => production.id === activeProductionId);
+      if (remembered.length === 1) return remembered[0];
+    }
+    return productions.length === 1 ? productions[0] : null;
   }, [productions, activeProductionId]);
 
-  const activeBookId = readPointerId(activeProduction?.data.book) ?? books[0]?.id ?? null;
-  const activeBook = books.find((book) => book.id === activeBookId) ?? books[0] ?? null;
+  const activeBookId =
+    readPointerId(activeProduction?.data.book) ??
+    (activeProduction === null && books.length === 1 ? books[0].id : null);
+  const activeBookMatches = books.filter((book) => book.id === activeBookId);
+  const activeBook = activeBookMatches.length === 1 ? activeBookMatches[0] : null;
+  const needsProductionChoice = activeProduction === null && productions.length > 1;
 
   useEffect(() => {
     let cancelled = false;
@@ -212,6 +223,9 @@ export default function DashboardStudio() {
   );
 
   const currentProductions = useMemo(() => buildCurrentProductions(entities), [entities]);
+  // Canon-Safe Story Workspace (D2): a duplicate-ID Book is one
+  // non-openable integrity tile here, never one card per file.
+  const duplicateBookIds = useMemo(() => duplicateIdPaths(entities, "Book"), [entities]);
   const nextActions = useMemo(() => rankNextActions(plan), [plan]);
   const recentActivity = useMemo(() => buildRecentActivity(entities), [entities]);
 
@@ -373,7 +387,30 @@ export default function DashboardStudio() {
             Welcome back{user?.display_name ? `, ${user.display_name}` : ""}
           </span>
 
-          <h1>{activeBook?.title ?? "Your first universe"}</h1>
+          <h1>
+            {activeBook?.title ??
+              (needsProductionChoice || books.length > 1
+                ? "Choose what to focus on"
+                : "Your first universe")}
+          </h1>
+
+          {needsProductionChoice && (
+            <div className="dashboard-production-choice" role="group" aria-label="Choose a production">
+              <p>More than one production exists. Pick one -- none is chosen for you.</p>
+              {[...productions]
+                .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+                .map((production) => (
+                  <button
+                    key={`${production.id}-${production.path}`}
+                    type="button"
+                    className="dashboard-production-choice-button"
+                    onClick={() => setActiveProductionId(production.id)}
+                  >
+                    {production.name} ({production.id})
+                  </button>
+                ))}
+            </div>
+          )}
 
           {activeBook?.series && <p className="dashboard-hero-series">{activeBook.series}</p>}
 
@@ -632,7 +669,21 @@ export default function DashboardStudio() {
               <p className="dashboard-muted">No books started yet.</p>
             ) : (
               <div className="dashboard-production-list">
-                {currentProductions.map((card) => (
+                {currentProductions
+                  .filter(
+                    (card, index, all) =>
+                      all.findIndex((other) => other.bookId === card.bookId) === index,
+                  )
+                  .map((card) =>
+                  duplicateBookIds.has(card.bookId) ? (
+                    <DuplicateIdTile
+                      key={`dup-${card.bookId}`}
+                      className="dashboard-production-card"
+                      id={card.bookId}
+                      title={card.bookTitle}
+                      paths={duplicateBookIds.get(card.bookId) ?? []}
+                    />
+                  ) : (
                   <div key={card.bookId} className="dashboard-production-card">
                     <button
                       type="button"
@@ -658,7 +709,8 @@ export default function DashboardStudio() {
                       {card.primaryAction.label}
                     </button>
                   </div>
-                ))}
+                  ),
+                )}
               </div>
             )}
           </section>

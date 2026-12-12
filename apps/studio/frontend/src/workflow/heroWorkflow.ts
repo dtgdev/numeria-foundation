@@ -1,6 +1,7 @@
 import type { CanonEntity } from "../api";
 
 import { resolveBookWorkflow } from "./bookWorkflow";
+import { topRankedOrTie } from "./canonSafeSelection";
 import type { WorkflowRecommendation, WorkflowResolver } from "./types";
 import { registerWorkflowResolver } from "./types";
 
@@ -101,20 +102,34 @@ const BOOK_ACTIVITY_RANK: Record<string, number> = {
  * resolver a direct Book-name lookup already calls (`bookToItem` in
  * `intentResolver.ts`), so a Character lookup and a Book lookup can
  * never disagree about the same Book's real state. */
+type ActiveBook = { book: CanonEntity; rec: WorkflowRecommendation };
+
+/** Canon-Safe Story Workspace (plan rev 4, Phase 3): the activity rank
+ * is a real signal, but equal top ranks are a tie for the creator --
+ * never broken by Book ID order (spec §2.1, AC 4). */
 function mostActiveBookFor(
   hero: CanonEntity,
   entities: CanonEntity[],
-): { book: CanonEntity; rec: WorkflowRecommendation } | null {
+): { kind: "single"; active: ActiveBook } | { kind: "tie"; candidates: ActiveBook[] } | null {
   const candidates = booksFeaturing(hero, entities)
     .map((book) => ({ book, rec: resolveBookWorkflow(book, entities) }))
     .filter(({ rec }) => !rec.complete);
-  if (candidates.length === 0) return null;
-  candidates.sort((a, b) => {
-    const rank =
-      (BOOK_ACTIVITY_RANK[b.rec.actionId] ?? 0) - (BOOK_ACTIVITY_RANK[a.rec.actionId] ?? 0);
-    return rank !== 0 ? rank : a.book.id.localeCompare(b.book.id);
-  });
-  return candidates[0];
+  const result = topRankedOrTie(
+    candidates.map((candidate) => ({
+      item: candidate,
+      rank: BOOK_ACTIVITY_RANK[candidate.rec.actionId] ?? 0,
+    })),
+  );
+  if (!result) return null;
+  return result.kind === "single"
+    ? { kind: "single", active: result.item }
+    : { kind: "tie", candidates: result.items };
+}
+
+function bookTitleOf(book: CanonEntity): string {
+  return typeof book.data.title === "string" && book.data.title.trim()
+    ? book.data.title.trim()
+    : book.name;
 }
 
 /** v4.29.0 -- Hero Forge deterministic ladder:
@@ -141,21 +156,39 @@ export function resolveHeroWorkflow(
   // hero is credited on yet, or every one has already reached
   // publish/read) does this fall through to the original v4.29.0
   // ladder unchanged.
-  const active = mostActiveBookFor(hero, entities);
-  if (active) {
-    const bookTitle =
-      typeof active.book.data.title === "string" && active.book.data.title.trim()
-        ? active.book.data.title.trim()
-        : active.book.name;
+  const resume = mostActiveBookFor(hero, entities);
+  if (resume?.kind === "single") {
+    const active = resume.active;
     return {
       ...active.rec,
-      reason: `${bookTitle} needs your attention next. ${active.rec.reason}`,
+      reason: `${bookTitleOf(active.book)} needs your attention next. ${active.rec.reason}`,
     };
   }
 
   const portrait = hasPublishedPortrait(hero, entities);
   const voice = hasVoice(hero);
   const inStory = appearsInAnyScene(hero, entities);
+
+  if (resume?.kind === "tie") {
+    // Display order only (title, then Canon ID) -- not a recommendation.
+    const choices = resume.candidates
+      .map(({ book }) => ({ id: book.id, title: bookTitleOf(book) }))
+      .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+    return {
+      actionId: "hero.choose-book",
+      title: "Choose which book to continue",
+      reason: `${choices.length} unfinished books are equally ready: ${choices
+        .map((choice) => `${choice.title} (${choice.id})`)
+        .join(", ")}.`,
+      milestones: [
+        { label: "Portrait published", done: portrait, detail: portrait ? "live" : "none yet" },
+        { label: "Voice authored", done: voice, detail: voice ? "signature line on file" : "no voice block" },
+        { label: "Appears in a story", done: inStory, detail: inStory ? "yes" : "not yet" },
+      ],
+      deepLink: { section: "stories", entityId: hero.id },
+      choices,
+    };
+  }
 
   const milestones = [
     {

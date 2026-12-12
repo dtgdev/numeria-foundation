@@ -157,6 +157,7 @@ export default function CharacterStudio({
     neighborsLoading,
     selectedEntity,
     selectedId,
+    ambiguousSelection,
     selectEntity,
     refreshStudio,
     refreshNeighbors,
@@ -264,8 +265,11 @@ export default function CharacterStudio({
   // workspace and hides the compact toolbar's secondary controls.
   const [focusMode, setFocusMode] = useState(false);
 
-  const selectedCharacter =
-    selectedEntity?.type === "Character"
+  // Canon-Safe Story Workspace (D2): an ambiguous selected ID never
+  // resolves to one of its records (the app-wide notice explains why).
+  const selectedCharacter = ambiguousSelection
+    ? null
+    : selectedEntity?.type === "Character"
       ? selectedEntity
       : characters.find((character) => character.id === selectedId) ??
         characters[0] ??

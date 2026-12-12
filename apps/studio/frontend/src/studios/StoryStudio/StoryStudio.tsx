@@ -60,6 +60,7 @@ import {
   buildChapterOutline,
   friendlyStoryStatus,
   nextChapterNumber,
+  resolveResumeIssue,
   resolveResumeTarget,
 } from "./livingWorkspaceProfile";
 import {
@@ -97,6 +98,8 @@ import {
 
 import StorybookCover from "./components/StorybookCover/StorybookCover";
 import BookOutline from "./components/BookOutline/BookOutline";
+import CanonSafeBookPanel from "./components/CanonSafeBookPanel/CanonSafeBookPanel";
+import ResumeIssueNotice from "./components/CanonSafeBookPanel/ResumeIssueNotice";
 
 import { getDnaForCharacter } from "../../api/characterDna";
 import type { CharacterDnaDetail } from "../../api/characterDna";
@@ -149,7 +152,10 @@ export default function StoryStudio({
     entities,
     neighborData,
     neighborsLoading,
+    neighborsError,
+    refreshNeighbors,
     selectedEntity,
+    ambiguousSelection,
     selectedId,
     selectEntity,
     setActiveSection,
@@ -365,6 +371,21 @@ export default function StoryStudio({
     [entities, activeBookId],
   );
 
+  // Canon-Safe Story Workspace (plan rev 4, Phase 5): a stored ID that
+  // no longer resolves (or resolves to more than one record) gets an
+  // explicit error with Retry -- never a silent drop or title fallback.
+  const resumeIssue = useMemo(
+    () => resolveResumeIssue(entities, activeBookId),
+    [entities, activeBookId],
+  );
+  const resumeIssueNotice = resumeIssue ? (
+    <ResumeIssueNotice
+      issue={resumeIssue}
+      onRetry={() => void refreshStudio()}
+      onForget={() => setActiveBookId(null)}
+    />
+  ) : null;
+
   const [analysis, setAnalysis] =
     useState<StoryAnalysis | null>(null);
 
@@ -475,23 +496,36 @@ export default function StoryStudio({
     );
   }, [query, stories]);
 
-  const selectedStory =
-    selectedEntity &&
+  // Canon-Safe Story Workspace (D2): an ambiguous selected ID resolves
+  // to nothing here either -- never to the first matching library entry.
+  const selectedStory = ambiguousSelection
+    ? null
+    : selectedEntity &&
     (
       selectedEntity.type === "Book" ||
       selectedEntity.type === "Story" ||
       selectedEntity.type === "Scene"
     )
       ? selectedEntity
-      : filteredStories.find(
+      : // Canon-Safe Story Workspace (spec §2.1): never open the first
+        // library entry by default -- with nothing selected the canvas
+        // asks the creator to choose.
+        filteredStories.find(
           (story) =>
             story.id === selectedId,
-        ) ??
-        filteredStories[0] ??
-        null;
+        ) ?? null;
 
   const isBook = selectedStory?.type === "Book";
   const isScene = selectedStory?.type === "Scene";
+
+  // Canon-Safe Story Workspace (plan rev 4, Phase 5 / D2): a Book whose
+  // Canon ID is declared by more than one file is never opened -- the
+  // canvas shows the duplicate-ID integrity state instead of whichever
+  // record happened to be found first.
+  // The shared StudioContext never resolves a duplicated ID, so the
+  // canvas only needs to know that the selection is ambiguous; the
+  // app-wide AmbiguousSelectionNotice lists every declaring path.
+  const selectedIsAmbiguous = Boolean(ambiguousSelection);
 
   // v4.35.0 -- "Scene Context & Assisted Story Direction": resolve
   // the selected Scene's real Canon connections (participants,
@@ -809,10 +843,11 @@ export default function StoryStudio({
   // Studio -- so "Continue Writing" from anywhere else in the app
   // resumes the right Book.
   useEffect(() => {
-    if (isBook && selectedStory) {
+    // Never persist an ambiguous ID as the resume target.
+    if (isBook && selectedStory && !selectedIsAmbiguous) {
       setActiveBookId(selectedStory.id);
     }
-  }, [isBook, selectedStory, setActiveBookId]);
+  }, [isBook, selectedStory, selectedIsAmbiguous, setActiveBookId]);
 
   const openingScene = useMemo(
     () => resolveOpeningScene(bookScenes),
@@ -1127,12 +1162,15 @@ export default function StoryStudio({
   // rest of the session).
   if (!missionControlDismissed) {
     return (
-      <StoryMissionControl
-        entities={entities}
-        entitiesById={entitiesById}
-        resumeBook={resumeTarget?.book ?? null}
-        onIntent={handleMissionControlIntent}
-      />
+      <>
+        {resumeIssueNotice}
+        <StoryMissionControl
+          entities={entities}
+          entitiesById={entitiesById}
+          resumeBook={resumeTarget?.book ?? null}
+          onIntent={handleMissionControlIntent}
+        />
+      </>
     );
   }
 
@@ -1148,7 +1186,13 @@ export default function StoryStudio({
           : "story-forge-layout"
       }
     >
-      {isBook && selectedStory && !coverOpen ? (
+      {resumeIssueNotice}
+      {selectedIsAmbiguous ? (
+        <Card
+          title="This selection can't be opened"
+          description="Its ID is declared by more than one file. See the duplicate-ID notice above; nothing is opened in its place."
+        />
+      ) : isBook && selectedStory && !coverOpen ? (
         <StorybookCover
           book={selectedStory}
           summary={readText(
@@ -1352,6 +1396,29 @@ export default function StoryStudio({
                 ))}
               </ol>
             </section>
+          )}
+
+          {isBook && (
+            <CanonSafeBookPanel
+              bookId={selectedStory.id}
+              entities={entities}
+              relationships={
+                neighborData && neighborData.entity_id === selectedStory.id
+                  ? neighborData.relationships
+                  : null
+              }
+              relationshipsLoading={
+                neighborsLoading ||
+                (!neighborsError && neighborData?.entity_id !== selectedStory.id)
+              }
+              relationshipsError={neighborsError}
+              onOpenScene={handleOpenChapter}
+              onOpenArtwork={(sceneArtworkId) => {
+                selectEntity(sceneArtworkId);
+                setActiveSection("artwork");
+              }}
+              onRetry={() => void refreshNeighbors(selectedStory.id)}
+            />
           )}
 
           <section className="story-forge-grid">
@@ -1912,6 +1979,13 @@ export default function StoryStudio({
             )}
           </Card>
         </>
+      ) : filteredStories.length > 0 ? (
+        // Canon-Safe Story Workspace: stories exist but none is
+        // selected -- ask, rather than opening the first one.
+        <Card
+          title="Choose a story"
+          description="Pick a book, story or scene from the library. None is opened for you."
+        />
       ) : (
         // v4.7.1 -- "Galaxy Selection Integrity", Task 1 ("Clear
         // incompatible book selection"). This is the direct fix for

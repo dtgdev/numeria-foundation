@@ -1171,3 +1171,21 @@
     animation: none;
   }
 }
+
+/* Canon-Safe Story Workspace: explicit production choice (no default). */
+.dashboard-production-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.dashboard-production-choice-button {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  padding: 4px 12px;
+  cursor: pointer;
+}

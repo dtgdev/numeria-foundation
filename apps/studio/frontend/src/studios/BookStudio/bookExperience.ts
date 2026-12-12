@@ -143,7 +143,7 @@ export function countWords(prose: string): number {
 /** Artwork ids that have at least one really-published ArtworkTake --
  * the only artwork `mediaUrl("artwork", ...)` can serve real pixels
  * for today (same gap `resolveLibraryPortrait()` documents). */
-function collectPublishedArtworkIds(entities: CanonEntity[]): Set<string> {
+export function collectPublishedArtworkIds(entities: CanonEntity[]): Set<string> {
   const ids = new Set<string>();
   for (const entity of entities) {
     if (entity.type !== "ArtworkTake") continue;
@@ -162,7 +162,7 @@ function collectPublishedArtworkIds(entities: CanonEntity[]): Set<string> {
  * one boolean, the same distinction `ArtworkPreview.approval_status`/
  * `.published` already carry on the wire but `BookChapter` never
  * surfaced until now. */
-function collectApprovedArtworkIds(entities: CanonEntity[]): Set<string> {
+export function collectApprovedArtworkIds(entities: CanonEntity[]): Set<string> {
   const ids = new Set<string>();
   for (const entity of entities) {
     if (entity.type !== "ArtworkTake") continue;
@@ -173,7 +173,7 @@ function collectApprovedArtworkIds(entities: CanonEntity[]): Set<string> {
   return ids;
 }
 
-function resolveArtworkStatus(
+export function resolveArtworkStatus(
   sceneArtwork: CanonEntity | null,
   publishedArtworkIds: Set<string>,
   approvedArtworkIds: Set<string>,

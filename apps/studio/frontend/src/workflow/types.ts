@@ -42,6 +42,15 @@ export interface WorkflowRecommendation {
    * this celebratorily; it still carries an executable action
    * (e.g. read/enjoy), never a dead "No recommendation". */
   complete?: boolean;
+  /** Canon-Safe Story Workspace (plan rev 4, Phase 3): when several
+   * real records tie, the recommendation lists them here and names no
+   * single one -- the creator chooses. Never preselected. */
+  choices?: WorkflowChoice[];
+}
+
+export interface WorkflowChoice {
+  id: string;
+  title: string;
 }
 
 /** Studio workflow knowledge. The engine stays Studio-agnostic:

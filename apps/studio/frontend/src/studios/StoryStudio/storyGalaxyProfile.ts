@@ -1,4 +1,6 @@
 import type { CanonEntity } from "../../api";
+import { resolveFeaturedAdventureChoice } from "../../workflow/canonSafeSelection";
+import type { FeaturedAdventureResult } from "../../workflow/canonSafeSelection";
 
 import {
   GALAXY_ACCENTS,
@@ -896,20 +898,16 @@ export function resolveStoryIdentity(book: CanonEntity): StoryIdentity {
   };
 }
 
-/** Deterministic Featured Adventure: the newest published Book
- * (highest id with status CANON -- ids are allocated sequentially,
- * the one real recency signal). Never random. */
+/** Featured Adventure (Canon-Safe Story Workspace, owner decision D3,
+ * 2026-12-10). Every CANON Book qualifies (non-ranking eligibility);
+ * there is no highest/lowest-ID or recency default. One qualifying
+ * Book is featured; more than one becomes an explicit choice; a
+ * duplicate ID is an integrity row that is never selectable. See
+ * `workflow/canonSafeSelection.ts`. */
 export function resolveFeaturedAdventure(
   books: CanonEntity[],
-): CanonEntity | null {
-  return (
-    [...books]
-      .filter((book) => {
-        const status = readText(book, "status", "").toUpperCase();
-        return status === "CANON";
-      })
-      .sort((a, b) => b.id.localeCompare(a.id))[0] ?? null
-  );
+): FeaturedAdventureResult {
+  return resolveFeaturedAdventureChoice(books);
 }
 
 /** The book's real emotional journey: its Scenes' narrative_beat
