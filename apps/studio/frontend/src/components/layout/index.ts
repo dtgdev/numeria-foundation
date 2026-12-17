@@ -4,6 +4,9 @@ export { default as StudioShell } from
 export { default as StudioNavigation } from
   "./StudioNavigation/StudioNavigation";
 
+export { default as SpaceNavigation } from
+  "./SpaceNavigation/SpaceNavigation";
+
 export type { StudioSection } from
   "./StudioNavigation/StudioNavigation";
 

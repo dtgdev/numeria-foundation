@@ -13,6 +13,7 @@ import type {
 import { getStudio } from "../../../app/StudioRegistry";
 
 import ContextBanner from "../ContextBanner/ContextBanner";
+import SpaceNavigation from "../SpaceNavigation/SpaceNavigation";
 import NavigatorRail from "../../workspace/NavigatorRail";
 
 import "./StudioShell.css";
@@ -137,6 +138,13 @@ export default function StudioShell({
             {accountControl}
           </div>
         </header>
+
+        {/* Studio Navigation Consolidation: the current space's own
+           sections, so the rail itself stays at exactly five spaces. */}
+        <SpaceNavigation
+          activeSection={activeSection}
+          onSelect={onSectionChange}
+        />
 
         <ContextBanner />
 
