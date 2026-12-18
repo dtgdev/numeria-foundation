@@ -1,4 +1,5 @@
 from fastapi import (
+    Depends,
     APIRouter,
     HTTPException,
     status,
@@ -27,6 +28,8 @@ from app.services.creator_service import (
 from app.services.scene_creator_service import scene_creator_service
 
 
+from app.core.workspace_access import require_direct_canon_write
+
 router = APIRouter(
     prefix="/api/creator",
     tags=["creator"],
@@ -49,6 +52,7 @@ def validate_character(
     "/characters/publish",
     response_model=PublishedCharacter,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
 )
 def publish_character(
     draft: CharacterDraft,
@@ -184,6 +188,7 @@ def validate_scene(
     "/scenes/publish",
     response_model=PublishedScene,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
 )
 def publish_scene(
     draft: SceneDraft,

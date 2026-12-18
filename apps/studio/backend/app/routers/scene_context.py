@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import Depends, APIRouter, HTTPException, status
 
 from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.scene_context import (
@@ -13,6 +13,8 @@ from app.models.scene_context import (
 )
 from app.services.ai_assist_service import AiAssistUnavailableError
 from app.services.scene_context_service import scene_context_service
+
+from app.core.workspace_access import require_direct_canon_write
 
 router = APIRouter(prefix="/api/scenes", tags=["scene-context"])
 
@@ -51,6 +53,7 @@ def assist_scene_field(
 @router.post(
     "/{scene_id}/apply-context",
     response_model=SceneContextApplyResponse,
+    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
 )
 def apply_scene_context(
     scene_id: str, request: SceneContextApplyRequest

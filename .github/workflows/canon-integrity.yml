@@ -60,4 +60,4 @@ jobs:
         run: |
           python -m pytest -q packages/numeria-forge/tests/integrity
           cd apps/studio/backend
-          python -m pytest -q tests/test_canon_write_integrity.py tests/test_canon_integrity.py
+          python -m pytest -q tests/test_canon_write_integrity.py tests/test_canon_integrity.py tests/test_canon_recovery_startup.py tests/test_draft_lane.py

@@ -16,10 +16,9 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { CanonEntity } from "../../../../api";
-import {
-  applySceneContext,
-  assistSceneField,
-} from "../../../../api/sceneContext";
+import { assistSceneField } from "../../../../api/sceneContext";
+import DraftStatus from "../../../../drafts/DraftStatus";
+import { useDraftLane } from "../../../../drafts/useDraftLane";
 
 import { Badge, Button } from "../../../../components/ui";
 
@@ -108,11 +107,37 @@ export default function ChapterWritingWorkspace({
 
   const dirty = draft !== savedDraft;
 
+  // Studio Draft Lane (Release 1): the manuscript is an edit draft of this
+  // scene's `draft` field, kept on this device and synced; "Save to Canon"
+  // promotes it.
+  const lane = useDraftLane<{ field: "draft"; value: string }>({
+    kind: "scene-context",
+    scope: `scene-context:${scene.id}:draft`,
+    targetId: scene.id,
+    enabled: true,
+    title: () => `${book.name} · ${scene.name}`,
+    isEmpty: (content) => content.value === savedDraft,
+  });
+  const { update: updateLaneDraft, restored, ackRestored } = lane;
+
+  useEffect(() => {
+    updateLaneDraft({ field: "draft", value: draft });
+  }, [draft, updateLaneDraft]);
+
+  useEffect(() => {
+    if (!restored) return;
+    setDraft(restored.value);
+    ackRestored();
+  }, [restored, ackRestored]);
+
   function guardedNavigate(action: () => void) {
+    // Typed text is kept as a draft, so leaving never loses it. Only ask
+    // when this browser can't keep drafts.
     if (
       !dirty ||
+      lane.status.kind !== "unavailable" ||
       window.confirm(
-        "You have unsaved changes in this chapter. Leave without saving?",
+        "This browser can't keep drafts, so your unsaved changes in this chapter would be lost. Leave anyway?",
       )
     ) {
       action();
@@ -123,11 +148,8 @@ export default function ChapterWritingWorkspace({
     setSaving(true);
     setSaveError("");
     try {
-      const result = await applySceneContext(scene.id, "draft", draft);
-      if (!result.applied) {
-        setSaveError(result.diagnostics.join(" "));
-        return;
-      }
+      await lane.promote({ field: "draft", value: draft });
+      lane.finish();
       setSavedFlash(true);
       window.setTimeout(() => setSavedFlash(false), 2500);
       onSaved();
@@ -242,10 +264,17 @@ export default function ChapterWritingWorkspace({
                 onClick={() => void save()}
                 disabled={saving || !dirty}
               >
-                {saving ? "Validating..." : "Save Draft"}
+                {saving ? "Validating..." : "Save to Canon"}
               </Button>
             </span>
           </div>
+
+          <DraftStatus
+            lane={lane}
+            onDiscard={() => {
+              void lane.discard().then(() => setDraft(savedDraft));
+            }}
+          />
 
           {saveError && (
             <p className="chapter-writing-error">{saveError}</p>

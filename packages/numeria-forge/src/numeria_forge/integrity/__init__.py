@@ -2,6 +2,7 @@
 cross-process lock, all-or-nothing writes, unambiguous record lookup and
 the repository-wide validator (canon-write-integrity spec)."""
 
+from numeria_forge.integrity.journal import CommitOutcomeUnknown, IncompleteWriteError, recover_incomplete_writes
 from numeria_forge.integrity.ledger import LedgerError
 from numeria_forge.integrity.lock import CanonLockTimeout, canon_read_lock, canon_write_lock
 from numeria_forge.integrity.resolver import (
@@ -16,6 +17,7 @@ from numeria_forge.integrity.writer import (
     CanonWrite,
     CanonWriteRejected,
     CanonWriteRequired,
+    EventLabelAlreadyUsed,
     active_write,
     open_canon_write,
     reserve_explicit_or_allocate,
@@ -30,8 +32,12 @@ __all__ = [
     "CanonLockTimeout",
     "CanonScanIncompleteError",
     "CanonWrite",
+    "CommitOutcomeUnknown",
+    "IncompleteWriteError",
+    "recover_incomplete_writes",
     "CanonWriteRejected",
     "CanonWriteRequired",
+    "EventLabelAlreadyUsed",
     "active_write",
     "open_canon_write",
     "LedgerError",

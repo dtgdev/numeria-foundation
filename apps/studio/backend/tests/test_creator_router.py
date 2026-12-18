@@ -31,8 +31,9 @@ def _use_synthetic_repo(synthetic_repo):
     return synthetic_repo
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(app)
+def client(synthetic_repo: Path, signed_in) -> TestClient:
+    # D11 (a): the Release 1 direct publish endpoints need a signed-in Canon writer.
+    return signed_in(TestClient(app))
 
 
 def _cleanup(relative_path: str) -> None:

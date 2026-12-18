@@ -33,7 +33,7 @@ v5.4.0 ("Book Creation Flow") adds the Learning Model editing surface
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import Depends, APIRouter, HTTPException, Response, status
 
 from app.models.book_studio import (
     BookCompileResult,
@@ -50,6 +50,8 @@ from app.services.book_studio_service import (
     resolve_artifact,
     update_learning_block,
 )
+
+from app.core.workspace_access import require_direct_canon_write
 
 router = APIRouter(prefix="/api/book-studio", tags=["book-studio"])
 
@@ -100,6 +102,7 @@ def get_learning_block_endpoint(scene_id: str) -> LearningBlock:
 @router.put(
     "/scenes/{scene_id}/learning",
     response_model=LearningBlock,
+    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
 )
 def update_learning_block_endpoint(
     scene_id: str, update: LearningBlockUpdate

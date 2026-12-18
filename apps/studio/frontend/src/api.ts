@@ -1,5 +1,6 @@
 import type { CanonDiagnostic } from "./api/canon-diagnostic";
 import { recordCanonDiagnostic } from "./diagnostics/canonDiagnostics";
+import { extractErrorMessage } from "./api/httpError";
 
 export type { CanonDiagnostic };
 
@@ -206,9 +207,8 @@ export async function validateCharacter(
   );
 
   if (!response.ok) {
-    throw new Error(
-      `Character validation failed: ${response.status} ${response.statusText}`,
-    );
+    const payload = (await response.json().catch(() => null)) as unknown;
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return response.json() as Promise<CharacterValidationResult>;
@@ -228,16 +228,12 @@ export async function publishCharacter(
     },
   );
 
-  const payload = (await response.json()) as
-    | PublishedCharacter
-    | { detail?: string };
+  const payload = (await response.json().catch(() => null)) as unknown;
 
   if (!response.ok) {
-    throw new Error(
-      "detail" in payload && payload.detail
-        ? payload.detail
-        : `Character publication failed: ${response.status}`,
-    );
+    // F1: integrity errors carry an object `detail`; passing it straight
+    // to `new Error()` showed "[object Object]".
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return payload as PublishedCharacter;

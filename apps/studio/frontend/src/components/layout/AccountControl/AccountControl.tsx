@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useAuth } from "../../../hooks";
+import { draftLane } from "../../../drafts/draftLane";
 
 import {
   Button,
@@ -36,6 +37,7 @@ export default function AccountControl() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   function openDialog() {
     setError(null);
@@ -57,6 +59,38 @@ export default function AccountControl() {
     }
   }
 
+  /** Studio Draft Lane §4.11: warn before signing out with unsynced drafts,
+   * and offer to sync first. Unsynced drafts stay on this device, tied to
+   * this account; another account signing in never sees them. */
+  async function signOutWithDrafts(account: string) {
+    const lane = draftLane();
+    let unsynced = await lane.unsynced(account).catch(() => []);
+    if (unsynced.length > 0) {
+      const syncFirst = window.confirm(
+        `${unsynced.length} ${unsynced.length === 1 ? "draft hasn't" : "drafts haven't"} synced to your account yet. Sync before signing out?\n\nOK: sync first. Cancel: sign out now (they stay on this device until you sign in again here).`,
+      );
+      if (syncFirst) {
+        await Promise.all(unsynced.map((d) => lane.syncNow(d.id)));
+        unsynced = await lane.unsynced(account).catch(() => []);
+        if (
+          unsynced.length > 0 &&
+          !window.confirm(
+            `${unsynced.length} ${unsynced.length === 1 ? "draft" : "drafts"} still couldn't sync. Sign out anyway? They stay on this device until you sign in again here.`,
+          )
+        ) {
+          return;
+        }
+      }
+    }
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (err) {
+      // Offline or the server unreachable: say so instead of failing silently.
+      setSignOutError(`Couldn't sign out: ${errorMessage(err)}`);
+    }
+  }
+
   if (status === "loading") {
     return <div className="numeria-account-control numeria-account-loading" />;
   }
@@ -67,9 +101,14 @@ export default function AccountControl() {
         <span className="numeria-account-signed-in">
           Signed in as <strong>{user.display_name}</strong>
         </span>
-        <Button variant="ghost" onClick={() => void signOut()}>
+        <Button variant="ghost" onClick={() => void signOutWithDrafts(user.id)}>
           Sign out
         </Button>
+        {signOutError && (
+          <span className="numeria-account-error" role="alert">
+            {signOutError}
+          </span>
+        )}
       </div>
     );
   }

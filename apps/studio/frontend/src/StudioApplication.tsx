@@ -57,6 +57,7 @@ import StudioRouter from "./app/StudioRouter";
 import type { ProductionFocus } from "./studios/ProductionStudio";
 import ContextPanel from "./components/contextPanel/ContextPanel";
 import AmbiguousSelectionNotice from "./components/integrity/AmbiguousSelectionNotice";
+import { useResumeHost } from "./drafts/useResumeHost";
 
 export default function StudioApplication() {
   const {
@@ -144,6 +145,12 @@ export default function StudioApplication() {
     sceneCreatorOpen,
     setSceneCreatorOpen,
   ] = useState(false);
+
+  // Studio Draft Lane: Home "Resume" reopens the creator dialog that owns the draft.
+  useResumeHost(["character", "scene"], (request) => {
+    if (request.kind === "character") setCharacterCreatorOpen(true);
+    else setSceneCreatorOpen(true);
+  });
 
   // v3.9.1 -- "Direct Story Forge Entry" (Task 2, "Carry Hero Context
   // Automatically"). Set the instant a hero's Stories tab clicks

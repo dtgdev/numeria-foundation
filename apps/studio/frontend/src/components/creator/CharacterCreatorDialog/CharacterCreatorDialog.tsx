@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
-  publishCharacter,
   validateCharacter,
 } from "../../../api";
+import DraftStatus from "../../../drafts/DraftStatus";
+import { useDraftLane } from "../../../drafts/useDraftLane";
 
 import type {
   CharacterDraft,
@@ -88,6 +89,12 @@ function getFieldErrors(
   return errors;
 }
 
+/** Studio Draft Lane: what's saved as the draft. The promotion payload's
+ * fields plus `_ui` (screen-only state, ignored by the server). */
+type CharacterDraftContent = CharacterDraft & { _ui?: { personalityText?: string } };
+
+const EMPTY_CONTENT_JSON = JSON.stringify({ ...EMPTY_DRAFT, _ui: { personalityText: "" } });
+
 function str(value: unknown, fallback: string): string {
   return typeof value === "string" ? value : fallback;
 }
@@ -138,6 +145,37 @@ export default function CharacterCreatorDialog({
 
   const formIsComplete =
     Object.keys(fieldErrors).length === 0;
+
+  // Studio Draft Lane (Release 1): typed work is saved on this device and
+  // synced to the account; "Publish to Canon" promotes the draft.
+  const lane = useDraftLane<CharacterDraftContent>({
+    kind: "character",
+    scope: "character-creator",
+    enabled: open,
+    title: (content) => content.name.trim() || "Unnamed character",
+    isEmpty: (content) => JSON.stringify(content) === EMPTY_CONTENT_JSON,
+  });
+
+  const draftContent = useMemo<CharacterDraftContent>(
+    () => ({ ...normalizedDraft, _ui: { personalityText } }),
+    [normalizedDraft, personalityText],
+  );
+
+  const { update: updateLaneDraft, restored, ackRestored } = lane;
+
+  useEffect(() => {
+    if (open && !published) updateLaneDraft(draftContent);
+  }, [open, published, draftContent, updateLaneDraft]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const { _ui, ...fields } = restored;
+    setDraft({ ...EMPTY_DRAFT, ...fields });
+    setPersonalityText(_ui?.personalityText ?? (fields.personality ?? []).join(", "));
+    setValidation(null);
+    setPublished(null);
+    ackRestored();
+  }, [restored, ackRestored]);
 
   function updateField(
     field: keyof CharacterDraft,
@@ -239,9 +277,10 @@ export default function CharacterCreatorDialog({
     setBusy(true);
 
     try {
-      const result =
-        await publishCharacter(normalizedDraft);
+      const promotion = await lane.promote(draftContent);
+      const result = promotion.result as PublishedCharacter;
 
+      lane.finish();
       setPublished(result);
       onPublished(result);
     } catch (caughtError) {
@@ -317,6 +356,13 @@ export default function CharacterCreatorDialog({
               artwork_prompt: draft.artwork_prompt,
             }}
             onApply={applyAiDraft}
+          />
+
+          <DraftStatus
+            lane={lane}
+            onDiscard={() => {
+              void lane.discard().then(reset);
+            }}
           />
 
           {!formIsComplete && showFieldErrors && (

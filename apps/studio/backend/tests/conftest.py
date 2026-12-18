@@ -57,3 +57,23 @@ def _real_canon_untouched():
         "This test changed the real repository's knowledge/ or ledger; "
         "use the synthetic_repo fixture."
     )
+
+
+@pytest.fixture
+def signed_in():
+    """``signed_in(client, user_id, workspace)``: sign ``client`` in and send the workspace header (D11)."""
+
+    def _sign_in(client, user_id: str = synthetic_foundation.FIX_OWNER, workspace: str | None = synthetic_foundation.FIX_WORKSPACE):
+        response = client.post("/api/auth/login", json={"identifier": user_id})
+        assert response.status_code == 200, response.text
+        # The session cookie is Secure; TestClient talks plain http, so carry it explicitly.
+        from app.services.session import SESSION_COOKIE_NAME
+
+        token = response.cookies.get(SESSION_COOKIE_NAME)
+        assert token
+        client.cookies.set(SESSION_COOKIE_NAME, token)
+        if workspace:
+            client.headers["X-Numeria-Workspace"] = workspace
+        return client
+
+    return _sign_in

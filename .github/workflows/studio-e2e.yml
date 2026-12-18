@@ -49,6 +49,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Frontend unit tests
+        run: node --test tests/*.test.mjs
+
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:

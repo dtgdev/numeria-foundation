@@ -28,6 +28,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from numeria_forge.integrity.durable import fsync_dir, full_fsync
 from numeria_forge.integrity.ids import NAMESPACE_PATTERN, parse_id
 
 INTEGRITY_DIRECTORY_NAME = "canon-integrity"
@@ -69,6 +70,9 @@ class Ledger:
 
     def reserved_ids(self) -> set[str]:
         return {r.canon_id for r in self.reservations}
+
+    def reservations_for_event(self, event: str) -> list[Reservation]:
+        return [r for r in self.reservations if r.event == event]
 
     def is_reserved(self, canon_id: str) -> bool:
         return any(r.canon_id == canon_id for r in self.reservations)
@@ -175,9 +179,10 @@ def write_ledger_atomically(
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(ledger.render())
             handle.flush()
-            os.fsync(handle.fileno())
+            full_fsync(handle.fileno())
         os.chmod(temp_name, 0o644)
         os.replace(temp_name, path)
+        fsync_dir(path.parent)  # D9: the rename itself is durable
     except BaseException:
         try:
             os.unlink(temp_name)

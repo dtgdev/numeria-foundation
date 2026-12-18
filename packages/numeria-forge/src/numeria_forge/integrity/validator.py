@@ -55,6 +55,7 @@ LEDGER_DUPLICATE = "ledger.duplicate-reservation"
 LEDGER_UNRESERVED = "ledger.unreserved-id"
 BASELINE_INVALID = "baseline.invalid-entry"
 BASELINE_STALE = "baseline.stale-entry"
+INCOMPLETE_WRITE = "canon.incomplete-write"
 
 
 @dataclass
@@ -294,6 +295,32 @@ def _apply_baseline(snapshot: Snapshot, findings: list[Finding], add) -> None:
         finding.baselined = True
 
 
+def _check_incomplete_writes(snapshot: Snapshot, add) -> None:
+    """D9: a journal left on disk means a Canon write was interrupted.
+
+    Checked on disk for the working tree and for the staged snapshot (the
+    pre-commit hook), so a half-applied write can't be committed
+    unnoticed. Not for a historical revision.
+    """
+
+    from numeria_forge.integrity.journal import journal_files
+    from numeria_forge.integrity.ledger import integrity_directory_name
+    from numeria_forge.integrity.snapshot import GitIndexSnapshot, WorkingTreeSnapshot
+
+    if not isinstance(snapshot, (WorkingTreeSnapshot, GitIndexSnapshot)):
+        return
+    for path in journal_files(snapshot.repository_root, snapshot.canon_name):
+        relative = f"{integrity_directory_name(snapshot.canon_name)}/.journal/{path.name}"
+        add(
+            INCOMPLETE_WRITE,
+            BLOCKING,
+            "",
+            (relative,),
+            "A Canon write was interrupted and hasn't been recovered. Run `forge integrity recover` "
+            "(or start the Studio backend) to finish or roll it back before committing.",
+        )
+
+
 def validate(snapshot: Snapshot) -> ValidationReport:
     index = build_index(snapshot)
     report = ValidationReport(
@@ -322,6 +349,7 @@ def validate(snapshot: Snapshot) -> ValidationReport:
             Finding(code, severity, canon_id, paths, message, _fingerprint(snapshot, code, canon_id, paths))
         )
 
+    _check_incomplete_writes(snapshot, add)
     _apply_baseline(snapshot, findings, add_baseline)
     findings.extend(baseline_findings)
 

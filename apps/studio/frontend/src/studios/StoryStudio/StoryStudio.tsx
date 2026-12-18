@@ -109,6 +109,7 @@ import {
 import { heroNarrativeFamily, resolveHeroNarrative } from "../../theme/heroNarrative";
 
 import "./StoryStudio.css";
+import { useResumeHost } from "../../drafts/useResumeHost";
 
 interface StoryStudioProps {
   onCreateStory?: (bookContext?: CanonEntity) => void;
@@ -217,6 +218,18 @@ export default function StoryStudio({
     setPendingArchitectBrief(undefined);
     setArchitectOpen(true);
   }
+
+  // Studio Draft Lane: Home "Resume" opens the screen that owns the draft.
+  useResumeHost(["story-blueprint", "scene-context"], (request) => {
+    setMissionControlDismissed(true);
+    if (request.kind === "story-blueprint") {
+      handleOpenStoryArchitect();
+    } else if (request.scope.startsWith("scene-context:") && request.targetId) {
+      setWritingSceneId(request.targetId);
+    } else if (request.targetId) {
+      selectEntity(request.targetId); // the Story Director shows the saved proposal
+    }
+  });
 
   // v4.14.0 -- "Story Mission Control" (Task 1). No auto-restore: this
   // starts `false` on every mount of this Studio (its own local state,

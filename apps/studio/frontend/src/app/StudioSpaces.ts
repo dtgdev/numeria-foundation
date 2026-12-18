@@ -91,7 +91,9 @@ export interface SectionPlacement {
 export const SECTION_PLACEMENT: Record<StudioSection, SectionPlacement> = {
   "production-center": { space: "home", area: "main", label: "Continue Creating", order: 1 },
   dashboard: { space: "home", area: "main", label: "Mission Control", order: 2 },
-  drafts: { space: "home", area: "main", label: "My Drafts", order: 3 },
+  // Studio Draft Lane D4: unfinished Canon records are "In Progress";
+  // "Drafts" now means unsaved work (shown on Continue Creating).
+  drafts: { space: "home", area: "main", label: "In Progress", order: 3 },
 
   stories: { space: "story", area: "main", label: "Stories", order: 1 },
   "scene-planning": { space: "story", area: "main", label: "Scene Planning", order: 2 },

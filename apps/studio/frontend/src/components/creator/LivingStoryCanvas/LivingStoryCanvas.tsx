@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 import type { CanonEntity } from "../../../api";
-import { publishScene, validateScene } from "../../../api/scenes";
+import { validateScene } from "../../../api/scenes";
+import DraftStatus from "../../../drafts/DraftStatus";
+import { useDraftLane } from "../../../drafts/useDraftLane";
 import type {
   PublishedScene,
   SceneDraft,
@@ -120,6 +122,9 @@ const EMPTY_DRAFT: SceneDraft = {
   participants: [],
   concepts: [],
 };
+
+/** Studio Draft Lane: the promotion payload plus screen-only `_ui` text. */
+type SceneDraftContent = SceneDraft & { _ui?: { participantsText?: string; conceptsText?: string } };
 
 function splitList(value: string): string[] {
   return value
@@ -527,8 +532,13 @@ export default function LivingStoryCanvas({
     draft: SceneDraft;
   } | null>(null);
 
+  // Studio Draft Lane: once a draft is open, a late-arriving hero or book
+  // context must not wipe it (the effect below would reset the fields).
+  const laneDraftOpen = useRef(false);
+
   useEffect(() => {
     if (!open) return;
+    if (laneDraftOpen.current) return;
 
     setDraft({
       ...EMPTY_DRAFT,
@@ -561,6 +571,44 @@ export default function LivingStoryCanvas({
     }),
     [draft, participantsText, conceptsText],
   );
+
+  // Studio Draft Lane (Release 1): Scene creation. "Publish Chapter"
+  // promotes the draft. Drafts opened for a hero or book stay apart.
+  const lane = useDraftLane<SceneDraftContent>({
+    kind: "scene",
+    scope: `scene-creator:${explicitCharacter?.id ?? bookContext?.id ?? "generic"}`,
+    enabled: open,
+    title: (content) => content.name.trim() || "Untitled chapter",
+    isEmpty: (content) =>
+      !content.name.trim() &&
+      !content.summary.trim() &&
+      (content._ui?.conceptsText ?? "").trim() === "",
+  });
+  laneDraftOpen.current = Boolean(lane.draftId);
+
+  const draftContent = useMemo<SceneDraftContent>(
+    () => ({ ...normalizedDraft, _ui: { participantsText, conceptsText } }),
+    [normalizedDraft, participantsText, conceptsText],
+  );
+
+  const { update: updateLaneDraft, restored, ackRestored } = lane;
+
+  useEffect(() => {
+    if (open && !published) updateLaneDraft(draftContent);
+  }, [open, published, draftContent, updateLaneDraft]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const { _ui, ...fields } = restored;
+    laneDraftOpen.current = true;
+    setDraft({ ...EMPTY_DRAFT, ...fields, book: fields.book ?? "" });
+    setParticipantsText(_ui?.participantsText ?? (fields.participants ?? []).join(", "));
+    setConceptsText(_ui?.conceptsText ?? (fields.concepts ?? []).join(", "));
+    setValidation(null);
+    setPublished(null);
+    setStage("writing");
+    ackRestored();
+  }, [restored, ackRestored]);
 
   const fieldErrors = useMemo(() => getFieldErrors(normalizedDraft), [
     normalizedDraft,
@@ -1215,7 +1263,9 @@ export default function LivingStoryCanvas({
 
     setBusy(true);
     try {
-      const result = await publishScene(normalizedDraft);
+      const promotion = await lane.promote(draftContent);
+      const result = promotion.result as PublishedScene;
+      lane.finish();
       setPublished(result);
 
       // v3.9.2 -- Task 8, "Return Journey": a completed chapter earns
@@ -1730,6 +1780,19 @@ export default function LivingStoryCanvas({
               concepts: normalizedDraft.concepts,
             }}
             onSuggest={handleSuggest}
+          />
+
+          <DraftStatus
+            lane={lane}
+            onDiscard={() => {
+              void lane.discard().then(() => {
+                laneDraftOpen.current = false;
+                setDraft({ ...EMPTY_DRAFT, book: targetBook?.id ?? "" });
+                setParticipantsText(character?.id ?? "");
+                setConceptsText("");
+                setValidation(null);
+              });
+            }}
           />
 
           {error && (

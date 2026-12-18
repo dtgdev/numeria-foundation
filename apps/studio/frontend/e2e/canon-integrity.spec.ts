@@ -2,7 +2,7 @@
  * canon-write-integrity §9 browser coverage, on the synthetic foundation
  * built by e2e/build_fixture.py. Never touches the real knowledge/.
  */
-import { API, expect, test } from "./fixtures";
+import { API, WORKSPACE_HEADER, expect, signIn, test } from "./fixtures";
 
 const characterDraft = (name: string) => ({
   name,
@@ -39,8 +39,11 @@ test("similar-title books stay separate, each with a review warning", async ({ p
 });
 
 test("a new character gets an allocated ID and shows up in the Studio", async ({ page }) => {
+  // D11 (a): the direct publish endpoint needs a signed-in Canon writer.
+  await signIn(page);
   const response = await page.request.post(`${API}/api/creator/characters/publish`, {
     data: characterDraft("FIX E2E Hero"),
+    headers: WORKSPACE_HEADER,
   });
   expect(response.status()).toBe(201);
   const created = await response.json();

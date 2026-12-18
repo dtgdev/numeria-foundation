@@ -3,6 +3,7 @@
     forge integrity validate               # working tree
     forge integrity validate --staged      # the Git index (pre-commit hook)
     forge integrity validate --rev <sha>   # one commit (CI)
+    forge integrity recover                # finish or roll back interrupted writes
 
 Exits 1 if there is any new blocking finding (not matched exactly by
 canon-integrity/baseline.tsv), 0 otherwise.
@@ -85,6 +86,25 @@ def validate_command(
     else:
         _print_report(report)
     raise typer.Exit(code=0 if report.passed else 1)
+
+
+@integrity_app.command("recover")
+def recover_command(
+    repository: Path = typer.Option(Path("."), "--repo", help="Repository root (contains knowledge/)."),
+) -> None:
+    """Finish or roll back interrupted Canon writes (D9 write-ahead journal)."""
+
+    from numeria_forge.integrity.journal import IncompleteWriteError, recover_incomplete_writes
+
+    try:
+        actions = recover_incomplete_writes(repository.resolve() / "knowledge")
+    except IncompleteWriteError as error:
+        console.print(f"[red]Can't recover automatically:[/red] {error}")
+        raise typer.Exit(code=1) from error
+    if not actions:
+        console.print("No interrupted Canon writes.")
+    for action in actions:
+        console.print(f"  {action}")
 
 
 @integrity_app.command("propose-baseline")
