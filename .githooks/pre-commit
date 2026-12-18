@@ -1,0 +1,26 @@
+#!/bin/sh
+# Canon write integrity pre-commit hook (canon-write-integrity §6.2).
+#
+# Validates the effective staged snapshot (the Git index): unstaged edits
+# and untracked files never change the result. Runs only when Canon
+# records, the ledger or the baseline are staged.
+#
+# Enable it in this clone with:  scripts/install-git-hooks.sh
+# `git commit --no-verify` skips it; CI and branch protection are what
+# keep a bypassed violation from merging.
+
+if ! git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(knowledge/|canon-integrity/)'; then
+  exit 0
+fi
+
+if command -v forge >/dev/null 2>&1; then
+  FORGE="forge"
+elif python3 -c "import numeria_forge" >/dev/null 2>&1; then
+  FORGE="python3 -m numeria_forge.cli"
+else
+  echo "canon-integrity: numeria-forge is not installed, so staged Canon changes can't be checked." >&2
+  echo "Install it (pip install -e packages/numeria-forge) or commit with --no-verify at your own risk." >&2
+  exit 1
+fi
+
+exec $FORGE integrity validate --staged --repo "$(git rev-parse --show-toplevel)"

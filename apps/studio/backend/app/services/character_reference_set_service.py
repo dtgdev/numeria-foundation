@@ -18,6 +18,7 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.domain.canon.validation.character_reference_set import (
@@ -32,6 +33,7 @@ from numeria_forge.reference import (
     resolve_character_reference_set,
 )
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.character_reference_set import (
     CharacterOption,
@@ -347,31 +349,32 @@ class CharacterReferenceSetService:
                 f"No Character found with id '{fields.character_id}'."
             )
 
-        entity_id = next_entity_id(knowledge_root, "CharacterReferenceSet")
-        slug = slugify(fields.name)
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "CharacterReferenceSet")
+            slug = slugify(fields.name)
 
-        entity: dict[str, Any] = {
-            "id": entity_id,
-            "name": fields.name,
-            "type": "CharacterReferenceSet",
-            "status": "DRAFT",
-            "version": "1.0.0",
-            "slug": slug,
-            "character": {"id": fields.character_id},
-            "is_active": fields.is_active,
-            "references": [
-                {"role": reference.role, "artwork_take_id": reference.artwork_take_id}
-                for reference in fields.references
-            ],
-        }
+            entity: dict[str, Any] = {
+                "id": entity_id,
+                "name": fields.name,
+                "type": "CharacterReferenceSet",
+                "status": "DRAFT",
+                "version": "1.0.0",
+                "slug": slug,
+                "character": {"id": fields.character_id},
+                "is_active": fields.is_active,
+                "references": [
+                    {"role": reference.role, "artwork_take_id": reference.artwork_take_id}
+                    for reference in fields.references
+                ],
+            }
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
         graph_service.refresh()
 
         return self.get_character_reference_set(entity_id)
@@ -399,7 +402,7 @@ class CharacterReferenceSetService:
             for reference in fields.references
         ]
 
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_character_reference_set(reference_set_id)
@@ -421,7 +424,7 @@ class CharacterReferenceSetService:
 
         data = dict(entity.data)
         data["status"] = "CANON"
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_character_reference_set(reference_set_id)

@@ -9,6 +9,7 @@ Profile CRUD/preview only.
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.quality_profile import (
     CreateQualityProfileRequest,
     QualityFormatsResponse,
@@ -60,6 +61,8 @@ def create_quality_profile(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

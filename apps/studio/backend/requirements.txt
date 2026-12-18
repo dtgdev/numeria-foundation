@@ -18,6 +18,10 @@ networkx==3.3
 pydantic==2.9.2
 pydantic_core==2.23.4
 
+# canon-write-integrity: required by FastAPI's form handling and
+# TestClient; it was missing, so the backend tests couldn't run in CI.
+python-multipart==0.0.34
+
 # v4.0.4 -- lets app/main.py load ANTHROPIC_API_KEY (and any other
 # env var) from a local .env file in apps/studio/backend/ instead of
 # requiring it to be exported in every shell that starts the server.

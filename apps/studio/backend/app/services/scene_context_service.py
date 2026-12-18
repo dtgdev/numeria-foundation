@@ -31,6 +31,7 @@ from typing import Any
 
 import yaml
 
+from app.core.canon_writes import rewrite_record, unique_record_in
 from app.core import repository_root
 from app.models.scene_context import (
     SceneAssistResponse,
@@ -97,13 +98,9 @@ class SceneContextService:
         return repository_root() / "knowledge"
 
     def _scene_path(self, scene_id: str) -> Path:
-        for path in (self._knowledge_root() / "scenes").glob(
-            "*/entity.yaml"
-        ):
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and data.get("id") == scene_id:
-                return path
-        raise FileNotFoundError(f"Scene '{scene_id}' not found.")
+        # canon-write-integrity G3: exactly one file must declare the ID;
+        # never pick the first of two duplicates.
+        return unique_record_in("scenes", scene_id)
 
     def _load_entity(self, root: Path, entity_id: str) -> dict | None:
         prefix_dirs = {
@@ -640,14 +637,10 @@ class SceneContextService:
         # past what a published take was actually generated from.
         data["content_revision"] = int(data.get("content_revision") or 1) + 1
 
-        scene_path.write_text(
-            yaml.dump(
-                data,
-                sort_keys=False,
-                allow_unicode=True,
-                width=88,
-            ),
-            encoding="utf-8",
+        rewrite_record(
+            scene_path,
+            yaml.dump(data, sort_keys=False, allow_unicode=True, width=88,),
+            data.get("id"),
         )
 
         # v4.39.1: invalidate the cached Canon graph so the next

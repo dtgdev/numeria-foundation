@@ -118,6 +118,7 @@ from numeria_forge.commands._workspace_shared import (
     slugify,
     write_entity,
 )
+from numeria_forge.integrity import open_canon_write, update_record_file
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -266,7 +267,7 @@ def _rewrite_state(entity: CanonEntity, state_updates: dict) -> None:
     state = dict(data.get("state") or {})
     state.update(state_updates)
     data["state"] = state
-    entity.source_path.write_text(_render_yaml(data), encoding="utf-8")
+    update_record_file(entity.source_path, _render_yaml(data), canon_id=entity.id)
 
 
 def _mark_superseded(entity: CanonEntity, *, superseded_by: str) -> None:
@@ -381,82 +382,83 @@ def record_asset(
         canon, production_id=production_id, asset_kind=asset_kind
     )
 
-    asset_id = next_entity_id(knowledge_root, ENTITY_TYPE)
-    slug = slugify(name)
+    with open_canon_write(knowledge_root):
+        asset_id = next_entity_id(knowledge_root, ENTITY_TYPE)
+        slug = slugify(name)
 
-    data: dict = {
-        "id": asset_id,
-        "name": name,
-        "type": ENTITY_TYPE,
-        "status": "CANON",
-        "version": "1.0.0",
-        "slug": slug,
-        "asset_kind": asset_kind,
-        "media_type": media_type,
-        "path": relative_path,
-        "sha256": sha256,
-        "size_bytes": size_bytes,
-        "production": {"id": production_id},
-        "source_action": source_action,
-        "source_job_id": source_job_id,
-        "created_at": _utc_now_iso(),
-        "created_by": created_by,
-        "state": {"lifecycle": LIFECYCLE_GENERATED, "current": True},
-    }
-    if duration_seconds is not None:
-        data["duration_seconds"] = duration_seconds
-    if derived_from_id is not None:
-        data["derived_from"] = {"id": derived_from_id, "type": derived_from_type}
+        data: dict = {
+            "id": asset_id,
+            "name": name,
+            "type": ENTITY_TYPE,
+            "status": "CANON",
+            "version": "1.0.0",
+            "slug": slug,
+            "asset_kind": asset_kind,
+            "media_type": media_type,
+            "path": relative_path,
+            "sha256": sha256,
+            "size_bytes": size_bytes,
+            "production": {"id": production_id},
+            "source_action": source_action,
+            "source_job_id": source_job_id,
+            "created_at": _utc_now_iso(),
+            "created_by": created_by,
+            "state": {"lifecycle": LIFECYCLE_GENERATED, "current": True},
+        }
+        if duration_seconds is not None:
+            data["duration_seconds"] = duration_seconds
+        if derived_from_id is not None:
+            data["derived_from"] = {"id": derived_from_id, "type": derived_from_type}
 
-    entity_path = write_entity(
-        knowledge_root,
-        collection=ASSET_DIRECTORY_NAME,
-        entity_id=asset_id,
-        slug=slug,
-        yaml_body=_render_yaml(data),
-    )
+        entity_path = write_entity(
+            knowledge_root,
+            collection=ASSET_DIRECTORY_NAME,
+            entity_id=asset_id,
+            slug=slug,
+            yaml_body=_render_yaml(data),
+        )
 
-    production_name = production.get("name") or production_id
-    _write_relationship(
-        knowledge_root,
-        relationship_type="HAS_PRODUCTION_ASSET",
-        source_id=production_id,
-        source_type="Production",
-        source_name=production_name,
-        target_id=asset_id,
-        target_type=ENTITY_TYPE,
-        target_name=name,
-        slug_suffix=slug,
-    )
-
-    if derived_from_id is not None:
+        production_name = production.get("name") or production_id
         _write_relationship(
             knowledge_root,
-            relationship_type="DERIVED_FROM",
-            source_id=asset_id,
-            source_type=ENTITY_TYPE,
-            source_name=name,
-            target_id=derived_from_id,
-            target_type=derived_from_type,
-            target_name=derived_from_name,
+            relationship_type="HAS_PRODUCTION_ASSET",
+            source_id=production_id,
+            source_type="Production",
+            source_name=production_name,
+            target_id=asset_id,
+            target_type=ENTITY_TYPE,
+            target_name=name,
             slug_suffix=slug,
         )
 
-    superseded_asset_id: str | None = None
-    for prior in prior_current:
-        _mark_superseded(prior, superseded_by=asset_id)
-        _write_relationship(
-            knowledge_root,
-            relationship_type="SUPERSEDES",
-            source_id=asset_id,
-            source_type=ENTITY_TYPE,
-            source_name=name,
-            target_id=prior.id,
-            target_type=ENTITY_TYPE,
-            target_name=prior.get("name") or prior.id,
-            slug_suffix=f"{slug}-supersedes-{prior.id.lower()}",
-        )
-        superseded_asset_id = prior.id
+        if derived_from_id is not None:
+            _write_relationship(
+                knowledge_root,
+                relationship_type="DERIVED_FROM",
+                source_id=asset_id,
+                source_type=ENTITY_TYPE,
+                source_name=name,
+                target_id=derived_from_id,
+                target_type=derived_from_type,
+                target_name=derived_from_name,
+                slug_suffix=slug,
+            )
+
+        superseded_asset_id: str | None = None
+        for prior in prior_current:
+            _mark_superseded(prior, superseded_by=asset_id)
+            _write_relationship(
+                knowledge_root,
+                relationship_type="SUPERSEDES",
+                source_id=asset_id,
+                source_type=ENTITY_TYPE,
+                source_name=name,
+                target_id=prior.id,
+                target_type=ENTITY_TYPE,
+                target_name=prior.get("name") or prior.id,
+                slug_suffix=f"{slug}-supersedes-{prior.id.lower()}",
+            )
+            superseded_asset_id = prior.id
 
     return RecordedAsset(
         asset_id=asset_id,

@@ -41,6 +41,7 @@ import yaml
 
 from numeria_forge.character_dna.vocabulary import REQUIRED_GOVERNED_FIELDS
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
+from numeria_forge.integrity import open_canon_write, update_record_file
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -248,14 +249,14 @@ def approve_dna(
     )
     data["revision_history"] = history
 
-    entity.source_path.write_text(_dump(data), encoding="utf-8")
+    update_record_file(entity.source_path, _dump(data), canon_id=entity.id)
 
     if make_default:
         for sibling in existing_canon:
             if sibling.id != dna_id and sibling.get("is_default") is True:
                 sibling_data = dict(sibling.data)
                 sibling_data["is_default"] = False
-                sibling.source_path.write_text(_dump(sibling_data), encoding="utf-8")
+                update_record_file(sibling.source_path, _dump(sibling_data), canon_id=sibling.id)
 
     refreshed_canon = _load_canon(knowledge_root)
     refreshed = refreshed_canon.entities.get(dna_id)
@@ -291,45 +292,46 @@ def create_revision(
             code=NOT_CANON_CODE,
         )
 
-    new_entity_id = next_entity_id(knowledge_root, "CharacterDna")
-    name = str(original.get("name") or new_entity_id)
-    new_revision = int(original.data.get("revision") or 1) + 1
-    slug = slugify(f"{name}-revision-{new_revision}")
+    with open_canon_write(knowledge_root):
+        new_entity_id = next_entity_id(knowledge_root, "CharacterDna")
+        name = str(original.get("name") or new_entity_id)
+        new_revision = int(original.data.get("revision") or 1) + 1
+        slug = slugify(f"{name}-revision-{new_revision}")
 
-    new_data: dict[str, Any] = {
-        "id": new_entity_id,
-        "name": name,
-        "type": "CharacterDna",
-        "status": "DRAFT",
-        "version": "1.0.0",
-        "slug": slug,
-        "character": {"id": _character_id_of(original.data)},
-        "revision": new_revision,
-        "previous_revision_id": original.id,
-    }
-    for block_name in _CARRIED_BLOCKS:
-        if isinstance(original.data.get(block_name), dict):
-            new_data[block_name] = dict(original.data[block_name])
-
-    history = list(original.data.get("revision_history") or [])
-    history.append(
-        {
+        new_data: dict[str, Any] = {
+            "id": new_entity_id,
+            "name": name,
+            "type": "CharacterDna",
+            "status": "DRAFT",
+            "version": "1.0.0",
+            "slug": slug,
+            "character": {"id": _character_id_of(original.data)},
             "revision": new_revision,
-            "event": f"Revision {new_revision}",
-            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "by": approved_by or "",
-            "reason": reason or "",
+            "previous_revision_id": original.id,
         }
-    )
-    new_data["revision_history"] = history
+        for block_name in _CARRIED_BLOCKS:
+            if isinstance(original.data.get(block_name), dict):
+                new_data[block_name] = dict(original.data[block_name])
 
-    write_entity(
-        knowledge_root,
-        collection=COLLECTION,
-        entity_id=new_entity_id,
-        slug=slug,
-        yaml_body=_dump(new_data),
-    )
+        history = list(original.data.get("revision_history") or [])
+        history.append(
+            {
+                "revision": new_revision,
+                "event": f"Revision {new_revision}",
+                "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "by": approved_by or "",
+                "reason": reason or "",
+            }
+        )
+        new_data["revision_history"] = history
+
+        write_entity(
+            knowledge_root,
+            collection=COLLECTION,
+            entity_id=new_entity_id,
+            slug=slug,
+            yaml_body=_dump(new_data),
+        )
 
     refreshed_canon = _load_canon(knowledge_root)
     refreshed = refreshed_canon.entities.get(new_entity_id)

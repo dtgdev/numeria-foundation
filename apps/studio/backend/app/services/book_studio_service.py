@@ -34,6 +34,7 @@ from numeria_forge.books.manuscript import (
 )
 from numeria_forge.knowledge import CanonicalKnowledgeModel
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.book_studio import (
     BookCompileDiagnostic,
@@ -118,7 +119,7 @@ def update_learning_block(
     path = _scene_entity_path(scene_id)
     data = load_yaml_mapping(path)
     data["learning"] = update.model_dump()
-    path.write_text(_dump_yaml(data), encoding="utf-8")
+    rewrite_record(path, _dump_yaml(data), data.get("id"))
     graph_service.refresh()
     return data["learning"]
 

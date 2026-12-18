@@ -1,0 +1,4 @@
+# Local-only files used while a Canon write is in progress.
+.write.lock
+.trash-*/
+.ledger.*.tmp

@@ -4,7 +4,7 @@
  * that stays on `api/artwork-authoring.ts`, unchanged. */
 import { extractErrorMessage } from "./httpError";
 
-const API_BASE_URL = "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
 
 async function request<TResponse>(
   path: string,

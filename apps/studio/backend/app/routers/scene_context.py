@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.scene_context import (
     SceneAssistRequest,
     SceneAssistResponse,
@@ -38,6 +39,8 @@ def assist_scene_field(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -60,6 +63,8 @@ def apply_scene_context(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

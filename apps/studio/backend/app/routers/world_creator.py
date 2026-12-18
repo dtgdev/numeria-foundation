@@ -4,6 +4,7 @@ from fastapi import (
     status,
 )
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.world import (
     PublishedRegion,
     RegionDraft,
@@ -50,6 +51,8 @@ def publish_region(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=(

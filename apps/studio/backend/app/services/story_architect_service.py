@@ -34,6 +34,8 @@ never share code paths that matter for safety:
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import json
 import os
 import re
@@ -52,6 +54,7 @@ from numeria_forge.domain.canon.validation import (
 )
 from numeria_forge.infrastructure.foundation_loader import FoundationLoader
 
+from app.core.canon_writes import studio_canon_write
 from app.core import repository_root
 from app.services import graph_service
 from app.services.canon_validation import diagnostic_to_dict
@@ -866,19 +869,26 @@ class StoryArchitectService:
         return f"NUM-LO-{highest + 1:06d}"
 
     def _plan_batch(
-        self, request: "StoryBlueprintPublishRequest"  # noqa: F821
+        self,
+        request: "StoryBlueprintPublishRequest",  # noqa: F821
+        allocate: "Callable[[str], str] | None" = None,
     ) -> list[tuple[str, str, dict[str, Any], Path]]:
         """Builds every entity this publish will create, as
         (entity_id, entity_type, data, proposed_path) tuples -- fully
         in-memory, nothing written yet. Order matters for the write
         phase (Book and LearningObjective before Scenes, Scenes
         before Relationships) but not for validation, which checks
-        the whole batch at once."""
+        the whole batch at once.
+
+        Validation previews IDs from the folders. Publishing passes
+        ``allocate`` (the shared allocator, canon-write-integrity), so
+        the real IDs come from the reservation ledger instead.
+        """
 
         root = Path("knowledge")
         batch: list[tuple[str, str, dict[str, Any], Path]] = []
 
-        book_id = self._next_book_id()
+        book_id = allocate("Book") if allocate else self._next_book_id()
         book_slug = slugify(request.title)
         book_path = root / "books" / f"{book_id}-{book_slug}" / "entity.yaml"
 
@@ -905,7 +915,9 @@ class StoryArchitectService:
 
         batch.append((book_id, "Book", book_data, book_path))
 
-        lo_id = self._next_learning_objective_id()
+        lo_id = (
+            allocate("LearningObjective") if allocate else self._next_learning_objective_id()
+        )
         lo_slug = slugify(request.learning_goal[:60])
         lo_path = (
             root / "learning-objectives" / f"{lo_id}-{lo_slug}" / "entity.yaml"
@@ -951,7 +963,7 @@ class StoryArchitectService:
         scene_ids: list[str] = []
 
         for index, scene in enumerate(request.scenes):
-            scene_id = f"NUM-SCN-{scene_id_number:06d}"
+            scene_id = allocate("Scene") if allocate else f"NUM-SCN-{scene_id_number:06d}"
             scene_id_number += 1
             scene_ids.append(scene_id)
 
@@ -1011,7 +1023,9 @@ class StoryArchitectService:
 
             batch.append((scene_id, "Scene", scene_data, scene_path))
 
-            rel_id = f"NUM-REL-{relationship_id_number:06d}"
+            rel_id = (
+                allocate("Relationship") if allocate else f"NUM-REL-{relationship_id_number:06d}"
+            )
             relationship_id_number += 1
 
             rel_slug = slugify(f"{scene_id}-part-of-book-{book_id}")
@@ -1171,29 +1185,13 @@ class StoryArchitectService:
                 or "The blueprint failed real-time Canon validation."
             )
 
-        batch = self._plan_batch(request)
-        written_paths: list[Path] = []
-
-        try:
+        with studio_canon_write() as canon_write:
+            batch = self._plan_batch(request, allocate=canon_write.allocate_for_type)
             for entity_id, entity_type, data, relative_path in batch:
-                full_path = repository_root() / relative_path
-                full_path.parent.mkdir(parents=True, exist_ok=False)
-                full_path.write_text(
-                    yaml.safe_dump(
-                        data, sort_keys=False, allow_unicode=True, width=88
-                    ),
-                    encoding="utf-8",
+                canon_write.create_file(
+                    repository_root() / relative_path,
+                    yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=88),
                 )
-                written_paths.append(full_path)
-        except Exception:
-            for path in written_paths:
-                if path.exists():
-                    path.unlink()
-
-                if path.parent.exists() and not any(path.parent.iterdir()):
-                    path.parent.rmdir()
-
-            raise
 
         graph_service.refresh()
 

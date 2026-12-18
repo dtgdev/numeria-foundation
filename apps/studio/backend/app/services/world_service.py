@@ -6,6 +6,7 @@ from typing import Any
 
 import yaml
 
+from app.core.canon_writes import studio_canon_write
 from app.core import repository_root
 from app.models.world import (
     PublishedRegion,
@@ -169,55 +170,50 @@ class RegionCreatorService:
                 " ".join(validation.errors)
             )
 
-        region_id = validation.proposed_id
+        with studio_canon_write() as canon_write:
+            region_id = canon_write.allocate_for_type("Region")
 
-        if region_id is None:
-            raise RuntimeError(
-                "Unable to generate region ID."
+            if region_id is None:
+                raise RuntimeError(
+                    "Unable to generate region ID."
+                )
+
+            directory = (
+                self._regions_root()
+                / f"{region_id}-{slugify(draft.name)}"
             )
 
-        directory = (
-            self._regions_root()
-            / f"{region_id}-{slugify(draft.name)}"
-        )
+            if directory.exists():
+                raise FileExistsError(
+                    f"Region directory already exists: {directory}"
+                )
 
-        if directory.exists():
-            raise FileExistsError(
-                f"Region directory already exists: {directory}"
-            )
+            entity = {
+                "id": region_id,
+                "name": draft.name,
+                "type": "Region",
+                "status": "CANON",
+                "version": "1.0.0",
+                "world": {
+                    "id": draft.world_id,
+                },
+                "domain": {
+                    "name": draft.domain,
+                },
+                "summary": draft.summary,
+                "educational_mission":
+                    draft.educational_mission,
+                "themes": draft.themes,
+                "visual_identity": {
+                    "atmosphere": draft.atmosphere,
+                    "landmarks": draft.landmark_ideas,
+                },
+            }
 
-        directory.mkdir(
-            parents=True,
-            exist_ok=False,
-        )
+            entity_path = directory / "entity.yaml"
+            readme_path = directory / "README.md"
 
-        entity = {
-            "id": region_id,
-            "name": draft.name,
-            "type": "Region",
-            "status": "CANON",
-            "version": "1.0.0",
-            "world": {
-                "id": draft.world_id,
-            },
-            "domain": {
-                "name": draft.domain,
-            },
-            "summary": draft.summary,
-            "educational_mission":
-                draft.educational_mission,
-            "themes": draft.themes,
-            "visual_identity": {
-                "atmosphere": draft.atmosphere,
-                "landmarks": draft.landmark_ideas,
-            },
-        }
-
-        entity_path = directory / "entity.yaml"
-        readme_path = directory / "README.md"
-
-        try:
-            entity_path.write_text(
+            canon_write.write_text(entity_path,
                 yaml.safe_dump(
                     entity,
                     sort_keys=False,
@@ -227,7 +223,7 @@ class RegionCreatorService:
                 encoding="utf-8",
             )
 
-            readme_path.write_text(
+            canon_write.write_text(readme_path,
                 "\n".join(
                     [
                         f"# {draft.name}",
@@ -250,15 +246,6 @@ class RegionCreatorService:
                 ),
                 encoding="utf-8",
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            if readme_path.exists():
-                readme_path.unlink()
-
-            directory.rmdir()
-            raise
 
         graph_service.refresh()
 

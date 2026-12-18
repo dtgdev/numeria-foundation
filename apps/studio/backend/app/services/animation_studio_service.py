@@ -22,6 +22,7 @@ from pathlib import Path
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.animation import AnimationResolutionError, resolve_animation
 from numeria_forge.reel.export import _resolve_caption_position
 from numeria_forge.commands._workspace_shared import (
@@ -44,6 +45,7 @@ from numeria_forge.reel import compile_reel as _compile_reel
 from numeria_forge.reel import resolve_reel
 from numeria_forge.reel.export import ReelExportError, export_reel_mp4
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.animation_studio import (
     AnimationCompileResult,
@@ -167,29 +169,30 @@ def create_direction(reel_id: str, body: AnimationDirectionCreateRequest) -> Ani
     reel_name = str(reel.get("name") or reel_id)
     direction_name = body.name or f"{reel_name} -- Direction"
 
-    direction_id = next_entity_id(knowledge_root, "AnimationDirection")
-    direction_slug = slugify(direction_name)
+    with open_canon_write(knowledge_root):
+        direction_id = next_entity_id(knowledge_root, "AnimationDirection")
+        direction_slug = slugify(direction_name)
 
-    write_entity(
-        knowledge_root,
-        collection="animation-directions",
-        entity_id=direction_id,
-        slug=direction_slug,
-        yaml_body=_direction_yaml(direction_id=direction_id, name=direction_name, reel_id=reel_id),
-    )
+        write_entity(
+            knowledge_root,
+            collection="animation-directions",
+            entity_id=direction_id,
+            slug=direction_slug,
+            yaml_body=_direction_yaml(direction_id=direction_id, name=direction_name, reel_id=reel_id),
+        )
 
-    rel_id = next_relationship_id(knowledge_root)
-    rel_slug = slugify(f"{reel.get('slug') or reel_id} has animation direction {direction_slug}")
-    write_entity(
-        knowledge_root,
-        collection="relationships",
-        entity_id=rel_id,
-        slug=rel_slug,
-        yaml_body=_relationship_yaml(
-            rel_id=rel_id, reel_id=reel_id, reel_name=reel_name,
-            direction_id=direction_id, direction_name=direction_name,
-        ),
-    )
+        rel_id = next_relationship_id(knowledge_root)
+        rel_slug = slugify(f"{reel.get('slug') or reel_id} has animation direction {direction_slug}")
+        write_entity(
+            knowledge_root,
+            collection="relationships",
+            entity_id=rel_id,
+            slug=rel_slug,
+            yaml_body=_relationship_yaml(
+                rel_id=rel_id, reel_id=reel_id, reel_name=reel_name,
+                direction_id=direction_id, direction_name=direction_name,
+            ),
+        )
 
     return AnimationDirectionSummary(id=direction_id, name=direction_name, reel_id=reel_id)
 
@@ -231,7 +234,7 @@ def update_direction(direction_id: str, body: AnimationDirectionUpdateRequest) -
     if body.export_defaults is not None:
         data["export_defaults"] = body.export_defaults.model_dump(exclude_none=True)
 
-    entity_path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    rewrite_record(entity_path, yaml.safe_dump(data, sort_keys=False, allow_unicode=True), data.get("id"))
 
     reel_id = (data.get("reel") or {}).get("id", "")
     return AnimationDirectionSummary(id=direction_id, name=str(data.get("name") or direction_id), reel_id=reel_id)

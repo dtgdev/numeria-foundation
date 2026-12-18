@@ -104,7 +104,7 @@ export interface DependencyGraph {
 
 export type DependencyDirection = "ancestors" | "descendants" | "both";
 
-const API_BASE_URL = "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
 
 async function getJson<T>(
   path: string,

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.dependencies import get_current_user_optional
 from app.models.auth import UserSummary
 from app.models.artwork_authoring import (
@@ -186,6 +187,8 @@ def create_artwork(request: CreateArtworkRequest) -> PublishedArtwork:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

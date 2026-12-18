@@ -216,6 +216,18 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=Path("/tmp/forge-benchmark"))
     args = parser.parse_args()
 
+    # canon-write-integrity G7: this script generates its own IDs, so it
+    # must only ever build its synthetic foundation in a scratch folder.
+    import tempfile
+
+    root = args.root.resolve()
+    temp = Path(tempfile.gettempdir()).resolve()
+    if temp not in root.parents and root != temp:
+        parser.error(f"--root must be inside the temp folder ({temp}); got {root}")
+    for candidate in (root, *root.parents):
+        if (candidate / "canon-integrity" / "ledger.tsv").is_file():
+            parser.error(f"--root {root} is inside a managed Canon repository; refusing.")
+
     from numeria_forge.compiler.foundation_compiler import FoundationCompiler
 
     full_root = args.root / "full"

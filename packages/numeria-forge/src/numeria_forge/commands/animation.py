@@ -36,6 +36,7 @@ from rich.console import Console
 
 from numeria_forge.commands._shared import resolve_knowledge_root
 from numeria_forge.commands._workspace_shared import (
+    cli_canon_write,
     next_entity_id,
     next_relationship_id,
     slugify,
@@ -154,29 +155,30 @@ def create_command(
     reel_name = str(reel.get("name") or reel_id)
     direction_name = name or f"{reel_name} -- Direction"
 
-    direction_id = next_entity_id(knowledge_root, "AnimationDirection")
-    direction_slug = slugify(direction_name)
+    with cli_canon_write(knowledge_root, console):
+        direction_id = next_entity_id(knowledge_root, "AnimationDirection")
+        direction_slug = slugify(direction_name)
 
-    entity_path = write_entity(
-        knowledge_root,
-        collection="animation-directions",
-        entity_id=direction_id,
-        slug=direction_slug,
-        yaml_body=_direction_yaml(direction_id=direction_id, name=direction_name, reel_id=reel_id),
-    )
+        entity_path = write_entity(
+            knowledge_root,
+            collection="animation-directions",
+            entity_id=direction_id,
+            slug=direction_slug,
+            yaml_body=_direction_yaml(direction_id=direction_id, name=direction_name, reel_id=reel_id),
+        )
 
-    rel_id = next_relationship_id(knowledge_root)
-    rel_slug = slugify(f"{reel.get('slug') or reel_id} has animation direction {direction_slug}")
-    write_entity(
-        knowledge_root,
-        collection="relationships",
-        entity_id=rel_id,
-        slug=rel_slug,
-        yaml_body=_relationship_yaml(
-            rel_id=rel_id, reel_id=reel_id, reel_name=reel_name,
-            direction_id=direction_id, direction_name=direction_name,
-        ),
-    )
+        rel_id = next_relationship_id(knowledge_root)
+        rel_slug = slugify(f"{reel.get('slug') or reel_id} has animation direction {direction_slug}")
+        write_entity(
+            knowledge_root,
+            collection="relationships",
+            entity_id=rel_id,
+            slug=rel_slug,
+            yaml_body=_relationship_yaml(
+                rel_id=rel_id, reel_id=reel_id, reel_name=reel_name,
+                direction_id=direction_id, direction_name=direction_name,
+            ),
+        )
 
     if as_json:
         console.print_json(data={"id": direction_id, "reel": reel_id, "path": str(entity_path)})

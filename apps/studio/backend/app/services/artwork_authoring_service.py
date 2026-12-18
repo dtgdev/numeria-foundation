@@ -72,6 +72,7 @@ from numeria_forge.reference import (
 )
 from numeria_forge.style import default_style_bible_id
 
+from app.core.canon_writes import rewrite_record, studio_canon_write
 from app.core import repository_root
 from app.models.artwork_authoring import (
     ArtworkActionResponse,
@@ -215,49 +216,47 @@ class ArtworkAuthoringService:
                     "to supersede."
                 )
 
-        artwork_id = self.next_artwork_id()
-        name = request.name or f"{character.name} -- {request.category.title()}"
-        slug = slugify(name)
+        with studio_canon_write() as canon_write:
+            artwork_id = canon_write.allocate_for_type("Artwork")
+            name = request.name or f"{character.name} -- {request.category.title()}"
+            slug = slugify(name)
 
-        directory = self._knowledge_root() / "artwork" / f"{artwork_id}-{slug}"
+            directory = self._knowledge_root() / "artwork" / f"{artwork_id}-{slug}"
 
-        if directory.exists():
-            raise FileExistsError(
-                f"Artwork directory already exists: {directory}"
-            )
+            if directory.exists():
+                raise FileExistsError(
+                    f"Artwork directory already exists: {directory}"
+                )
 
-        directory.mkdir(parents=True, exist_ok=False)
 
-        entity: dict[str, Any] = {
-            "id": artwork_id,
-            "name": name,
-            "type": "Artwork",
-            "status": "CANON",
-            "version": "1.0.0",
-            "slug": slug,
-            "character": {"id": request.character_id},
-            "category": request.category,
-            "approval_status": "draft",
-            "portrait_slot": False,
-            "source_prompt": request.source_prompt,
-            "generation_metadata": {},
-            "supersedes": request.supersedes,
-            "image_path": "",
-            "notes": request.notes,
-        }
+            entity: dict[str, Any] = {
+                "id": artwork_id,
+                "name": name,
+                "type": "Artwork",
+                "status": "CANON",
+                "version": "1.0.0",
+                "slug": slug,
+                "character": {"id": request.character_id},
+                "category": request.category,
+                "approval_status": "draft",
+                "portrait_slot": False,
+                "source_prompt": request.source_prompt,
+                "generation_metadata": {},
+                "supersedes": request.supersedes,
+                "image_path": "",
+                "notes": request.notes,
+            }
 
-        entity_path = directory / "entity.yaml"
+            entity_path = directory / "entity.yaml"
 
-        try:
-            entity_path.write_text(_dump(entity), encoding="utf-8")
+            canon_write.write_text(entity_path, _dump(entity))
 
-            relationship_id = self.next_relationship_id()
+            relationship_id = canon_write.allocate_for_type("Relationship")
             relationship_dir = (
                 self._knowledge_root()
                 / "relationships"
                 / f"{relationship_id}-has_artwork-{slug}"
             )
-            relationship_dir.mkdir(parents=True, exist_ok=False)
 
             relationship = {
                 "id": relationship_id,
@@ -276,17 +275,9 @@ class ArtworkAuthoringService:
                 },
                 "description": f"{character.name}'s {name}.",
             }
-            (relationship_dir / "entity.yaml").write_text(
+            canon_write.write_text(relationship_dir / "entity.yaml",
                 _dump(relationship), encoding="utf-8"
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            if directory.exists() and not any(directory.iterdir()):
-                directory.rmdir()
-
-            raise
 
         graph_service.refresh()
 
@@ -381,7 +372,7 @@ class ArtworkAuthoringService:
         if update.notes is not None:
             data["notes"] = update.notes
 
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         return self.get_artwork_detail(artwork_id)
@@ -408,7 +399,7 @@ class ArtworkAuthoringService:
         asset_path.write_bytes(content)
 
         data["image_path"] = asset_filename
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         return AttachAssetResponse(
@@ -470,7 +461,7 @@ class ArtworkAuthoringService:
         path = self._artwork_entity_path(artwork_id)
         data = load_yaml_mapping(path)
         data["approval_status"] = "approved"
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         return ArtworkActionResponse(
@@ -489,7 +480,7 @@ class ArtworkAuthoringService:
         if reason:
             data["notes"] = reason
 
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         return ArtworkActionResponse(
@@ -513,7 +504,7 @@ class ArtworkAuthoringService:
             )
 
         data["portrait_slot"] = enabled
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         if enabled:
@@ -555,7 +546,7 @@ class ArtworkAuthoringService:
             sibling_path = repository_root() / entity.path
             sibling_data = load_yaml_mapping(sibling_path)
             sibling_data["portrait_slot"] = False
-            sibling_path.write_text(_dump(sibling_data), encoding="utf-8")
+            rewrite_record(sibling_path, _dump(sibling_data), sibling_data.get("id"))
             changed = True
 
         if changed:

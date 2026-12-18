@@ -11,6 +11,7 @@ view every ScenePlan for one Book participates in.
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.scene_planning import (
     BookOption,
     CharacterOption,
@@ -94,6 +95,8 @@ def create_scene_plan(request: CreateScenePlanRequest) -> ScenePlanDetail:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

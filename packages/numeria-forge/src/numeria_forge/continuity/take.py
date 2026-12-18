@@ -28,6 +28,7 @@ from pathlib import Path
 
 import yaml
 
+from numeria_forge.integrity import update_record_file
 from numeria_forge.continuity.evaluator import evaluate_character_identity
 from numeria_forge.continuity.model import (
     CONTINUITY_EVALUATOR_VERSION,
@@ -259,9 +260,10 @@ def evaluate_take_identity(
 def _write_identity_evaluation(take: CanonEntity, report: ContinuityReport) -> None:
     data = dict(take.data)
     data["identity_evaluation"] = report.to_dict()
-    take.source_path.write_text(
+    update_record_file(
+        take.source_path,
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
+        canon_id=take.id,
     )
 
 
@@ -340,9 +342,10 @@ def record_manual_identity_override(
     identity_evaluation["characters"] = characters
 
     data["identity_evaluation"] = identity_evaluation
-    take.source_path.write_text(
+    update_record_file(
+        take.source_path,
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
+        canon_id=take.id,
     )
 
     return override

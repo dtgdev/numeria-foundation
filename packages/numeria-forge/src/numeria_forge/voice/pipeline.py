@@ -29,6 +29,7 @@ from pathlib import Path
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write, reserve_ids, update_record_file
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -234,7 +235,7 @@ def generate_take(
     existing_takes = _existing_takes_for_line(canon, voice_line_id)
     attempt_number = len(existing_takes) + 1
 
-    take_id = _next_take_id(canon)
+    take_id = reserve_ids(knowledge_root, TAKE_ID_PREFIX)[0]
     slug = _slugify(f"{voice_line.get('slug') or voice_line_id}-take-{attempt_number}")
     take_name = _take_name(voice_line, take_id, attempt_number)
 
@@ -288,26 +289,26 @@ def generate_take(
         entity_data["generation"]["scene_plan_version"] = scene_plan.version
         entity_data["generation"]["book_id"] = scene_plan.book_id
 
-    (take_dir / "entity.yaml").write_text(
-        _render_take_entity_yaml(entity_data), encoding="utf-8"
-    )
+    with open_canon_write(knowledge_root) as canon_write:
+        canon_write.write_text(take_dir / "entity.yaml",
+            _render_take_entity_yaml(entity_data), encoding="utf-8"
+        )
 
-    relationship_id = _next_relationship_id(canon)
-    relationship_dir = (
-        knowledge_root
-        / "relationships"
-        / f"{relationship_id}-has_voice_take-{slug}"
-    )
-    relationship_dir.mkdir(parents=True, exist_ok=False)
-    (relationship_dir / "entity.yaml").write_text(
-        _render_relationship_yaml(
-            relationship_id=relationship_id,
-            voice_line=voice_line,
-            take_id=take_id,
-            take_name=take_name,
-        ),
-        encoding="utf-8",
-    )
+        relationship_id = canon_write.allocate(RELATIONSHIP_ID_PREFIX)
+        relationship_dir = (
+            knowledge_root
+            / "relationships"
+            / f"{relationship_id}-has_voice_take-{slug}"
+        )
+        canon_write.write_text(relationship_dir / "entity.yaml",
+            _render_relationship_yaml(
+                relationship_id=relationship_id,
+                voice_line=voice_line,
+                take_id=take_id,
+                take_name=take_name,
+            ),
+            encoding="utf-8",
+        )
 
     return GenerateResult(
         take_id=take_id,
@@ -376,7 +377,7 @@ def generate_narration_take(
     existing_takes = _existing_takes_for_line(canon, voice_line_id)
     attempt_number = len(existing_takes) + 1
 
-    take_id = _next_take_id(canon)
+    take_id = reserve_ids(knowledge_root, TAKE_ID_PREFIX)[0]
     slug = _slugify(f"{voice_line.get('slug') or voice_line_id}-take-{attempt_number}")
     take_name = _take_name(voice_line, take_id, attempt_number)
 
@@ -424,26 +425,26 @@ def generate_narration_take(
         ),
     }
 
-    (take_dir / "entity.yaml").write_text(
-        _render_take_entity_yaml(entity_data), encoding="utf-8"
-    )
+    with open_canon_write(knowledge_root) as canon_write:
+        canon_write.write_text(take_dir / "entity.yaml",
+            _render_take_entity_yaml(entity_data), encoding="utf-8"
+        )
 
-    relationship_id = _next_relationship_id(canon)
-    relationship_dir = (
-        knowledge_root
-        / "relationships"
-        / f"{relationship_id}-has_voice_take-{slug}"
-    )
-    relationship_dir.mkdir(parents=True, exist_ok=False)
-    (relationship_dir / "entity.yaml").write_text(
-        _render_relationship_yaml(
-            relationship_id=relationship_id,
-            voice_line=voice_line,
-            take_id=take_id,
-            take_name=take_name,
-        ),
-        encoding="utf-8",
-    )
+        relationship_id = canon_write.allocate(RELATIONSHIP_ID_PREFIX)
+        relationship_dir = (
+            knowledge_root
+            / "relationships"
+            / f"{relationship_id}-has_voice_take-{slug}"
+        )
+        canon_write.write_text(relationship_dir / "entity.yaml",
+            _render_relationship_yaml(
+                relationship_id=relationship_id,
+                voice_line=voice_line,
+                take_id=take_id,
+                take_name=take_name,
+            ),
+            encoding="utf-8",
+        )
 
     return GenerateResult(
         take_id=take_id,
@@ -462,7 +463,7 @@ def _rewrite_take(knowledge_root: Path, take_id: str, mutate) -> CanonEntity:
     mutate(data)
 
     take_path = take.source_path
-    take_path.write_text(_render_take_entity_yaml(data), encoding="utf-8")
+    update_record_file(take_path, _render_take_entity_yaml(data), canon_id=take_id, knowledge_root=knowledge_root)
 
     # Return the freshly-written state, not the pre-mutation entity that
     # was loaded at the top of this function -- `take` above still holds

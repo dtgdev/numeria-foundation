@@ -13,7 +13,7 @@
  */
 import { extractErrorMessage } from "./httpError";
 
-const API_BASE_URL = "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
 
 async function request<TResponse>(
   path: string,
@@ -39,6 +39,8 @@ export interface ProductionSummary {
   id: string;
   name: string;
   book_id: string;
+  /** canon-write-integrity G2: set when the Book already had a Production. */
+  warnings?: string[];
 }
 
 export interface ProductionDiagnostic {

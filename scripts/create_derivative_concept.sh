@@ -1,6 +1,16 @@
 #!/bin/bash
 set -e
 
+# canon-write-integrity G7: this legacy script overwrites files under
+# knowledge/ in an old format, without the shared allocator, lock or
+# validator. It is retired: it refuses to run unless explicitly forced
+# against a scratch copy (never the real repository).
+if [ "${NUMERIA_ALLOW_LEGACY_DERIVATIVE_SCRIPT:-}" != "scratch-copy" ] || [ -f canon-integrity/ledger.tsv ]; then
+  echo "create_derivative_concept.sh is retired (canon-write-integrity G7): it would overwrite" >&2
+  echo "knowledge/concepts/derivative/ outside the shared Canon write path. Refusing." >&2
+  exit 1
+fi
+
 BASE="knowledge/concepts/derivative"
 
 mkdir -p "$BASE"

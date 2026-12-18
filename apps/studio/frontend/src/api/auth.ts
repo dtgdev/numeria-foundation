@@ -7,7 +7,7 @@
  * frontend on `localhost:517x` and this API on `127.0.0.1:8001` are
  * different origins even though both run on the same machine). */
 
-const API_BASE_URL = "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
 
 export class ApiError extends Error {}
 

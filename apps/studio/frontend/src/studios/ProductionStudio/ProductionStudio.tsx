@@ -325,6 +325,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
   const [creatingName, setCreatingName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [createNotice, setCreateNotice] = useState<string | null>(null);
   const [status, setStatus] = useState<ProductionStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
@@ -622,9 +623,11 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
   async function handleCreateProduction() {
     setBusy("create");
     setActionError(null);
+    setCreateNotice(null);
     try {
       const summary = await createProduction(selectedBookId, creatingName || undefined);
       setCreatingName("");
+      setCreateNotice(summary.warnings && summary.warnings.length > 0 ? summary.warnings.join(" ") : null);
       setSelectedProductionId(summary.id);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Failed to create Production.");
@@ -793,6 +796,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
       </header>
 
       {actionError && <StatusMessage tone="danger">{actionError}</StatusMessage>}
+      {createNotice && <StatusMessage tone="warning">{createNotice}</StatusMessage>}
 
       <div className="numeria-production-studio-layout">
         <Card className="numeria-production-list-panel">

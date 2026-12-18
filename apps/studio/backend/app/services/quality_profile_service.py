@@ -17,6 +17,7 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.artwork.validation import SUPPORTED_FORMATS
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -31,6 +32,7 @@ from numeria_forge.quality import (
     resolve_artwork_quality_profile,
 )
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.quality_profile import (
     CreateQualityProfileRequest,
@@ -182,35 +184,36 @@ class QualityProfileService:
         self, request: CreateQualityProfileRequest
     ) -> QualityProfileDetail:
         knowledge_root = _knowledge_root()
-        entity_id = next_entity_id(knowledge_root, "ArtworkQualityProfile")
-        fields = request.fields
-        slug = slugify(fields.name)
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "ArtworkQualityProfile")
+            fields = request.fields
+            slug = slugify(fields.name)
 
-        entity: dict[str, Any] = {
-            "id": entity_id,
-            "name": fields.name,
-            "type": "ArtworkQualityProfile",
-            "status": "DRAFT",
-            "version": "1.0.0",
-            "slug": slug,
-            "is_default": fields.is_default,
-            "minimum_width": fields.minimum_width,
-            "minimum_height": fields.minimum_height,
-            "allowed_formats": list(fields.allowed_formats),
-            "require_style_bible": fields.require_style_bible,
-            "require_appearance_bible": fields.require_appearance_bible,
-            "require_composition_bible": fields.require_composition_bible,
-            "require_prompt_checksum": fields.require_prompt_checksum,
-            "require_output_checksum": fields.require_output_checksum,
-        }
+            entity: dict[str, Any] = {
+                "id": entity_id,
+                "name": fields.name,
+                "type": "ArtworkQualityProfile",
+                "status": "DRAFT",
+                "version": "1.0.0",
+                "slug": slug,
+                "is_default": fields.is_default,
+                "minimum_width": fields.minimum_width,
+                "minimum_height": fields.minimum_height,
+                "allowed_formats": list(fields.allowed_formats),
+                "require_style_bible": fields.require_style_bible,
+                "require_appearance_bible": fields.require_appearance_bible,
+                "require_composition_bible": fields.require_composition_bible,
+                "require_prompt_checksum": fields.require_prompt_checksum,
+                "require_output_checksum": fields.require_output_checksum,
+            }
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
         graph_service.refresh()
 
         return self.get_quality_profile(entity_id)
@@ -240,7 +243,7 @@ class QualityProfileService:
         data["require_prompt_checksum"] = fields.require_prompt_checksum
         data["require_output_checksum"] = fields.require_output_checksum
 
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_quality_profile(quality_profile_id)
@@ -262,7 +265,7 @@ class QualityProfileService:
 
         data = dict(entity.data)
         data["status"] = "CANON"
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_quality_profile(quality_profile_id)

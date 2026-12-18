@@ -32,6 +32,9 @@ class ProductionSummary(BaseModel):
     id: str
     name: str
     book_id: str
+    # canon-write-integrity gap G2: set when the Book already had a
+    # Production. Several are allowed; they are never borrowed or merged.
+    warnings: list[str] = []
 
 
 class ProductionStageStatus(BaseModel):

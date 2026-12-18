@@ -6,6 +6,7 @@ from typing import Any
 
 import yaml
 
+from app.core.canon_writes import studio_canon_write
 from app.core import repository_root
 from app.models.creator import (
     CharacterDraft,
@@ -224,39 +225,34 @@ class CharacterCreatorService:
                 or "The draft failed real-time Canon validation."
             )
 
-        character_id = validation.proposed_id
+        with studio_canon_write() as canon_write:
+            character_id = canon_write.allocate_for_type("Character")
 
-        if character_id is None:
-            raise RuntimeError(
-                "Unable to generate character ID."
+            if character_id is None:
+                raise RuntimeError(
+                    "Unable to generate character ID."
+                )
+
+            directory = (
+                self._characters_root()
+                / (
+                    f"{character_id}-"
+                    f"{slugify(draft.name)}"
+                )
             )
 
-        directory = (
-            self._characters_root()
-            / (
-                f"{character_id}-"
-                f"{slugify(draft.name)}"
-            )
-        )
+            if directory.exists():
+                raise FileExistsError(
+                    "Character directory already exists: "
+                    f"{directory}"
+                )
 
-        if directory.exists():
-            raise FileExistsError(
-                "Character directory already exists: "
-                f"{directory}"
-            )
+            entity = self._entity_dict(character_id, draft)
 
-        directory.mkdir(
-            parents=True,
-            exist_ok=False,
-        )
+            entity_path = directory / "entity.yaml"
+            readme_path = directory / "README.md"
 
-        entity = self._entity_dict(character_id, draft)
-
-        entity_path = directory / "entity.yaml"
-        readme_path = directory / "README.md"
-
-        try:
-            entity_path.write_text(
+            canon_write.write_text(entity_path,
                 yaml.safe_dump(
                     entity,
                     sort_keys=False,
@@ -266,7 +262,7 @@ class CharacterCreatorService:
                 encoding="utf-8",
             )
 
-            readme_path.write_text(
+            canon_write.write_text(readme_path,
                 "\n".join(
                     [
                         f"# {draft.name}",
@@ -290,15 +286,6 @@ class CharacterCreatorService:
                 ),
                 encoding="utf-8",
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            if readme_path.exists():
-                readme_path.unlink()
-
-            directory.rmdir()
-            raise
 
         graph_service.refresh()
 
@@ -553,46 +540,41 @@ class RelationshipCreatorService:
                 or "The draft failed real-time Canon validation."
             )
 
-        relationship_id = validation.proposed_id
+        with studio_canon_write() as canon_write:
+            relationship_id = canon_write.allocate_for_type("Relationship")
 
-        if relationship_id is None:
-            raise RuntimeError(
-                "Unable to generate relationship ID."
+            if relationship_id is None:
+                raise RuntimeError(
+                    "Unable to generate relationship ID."
+                )
+
+            relationship_slug = slugify(
+                (
+                    f"{draft.source}-"
+                    f"{draft.type}-"
+                    f"{draft.target}"
+                )
             )
 
-        relationship_slug = slugify(
-            (
-                f"{draft.source}-"
-                f"{draft.type}-"
-                f"{draft.target}"
-            )
-        )
-
-        directory = (
-            self._relationships_root()
-            / (
-                f"{relationship_id}-"
-                f"{relationship_slug}"
-            )
-        )
-
-        if directory.exists():
-            raise FileExistsError(
-                "Relationship directory already "
-                f"exists: {directory}"
+            directory = (
+                self._relationships_root()
+                / (
+                    f"{relationship_id}-"
+                    f"{relationship_slug}"
+                )
             )
 
-        directory.mkdir(
-            parents=True,
-            exist_ok=False,
-        )
+            if directory.exists():
+                raise FileExistsError(
+                    "Relationship directory already "
+                    f"exists: {directory}"
+                )
 
-        entity = self._entity_dict(relationship_id, draft)
+            entity = self._entity_dict(relationship_id, draft)
 
-        entity_path = directory / "entity.yaml"
+            entity_path = directory / "entity.yaml"
 
-        try:
-            entity_path.write_text(
+            canon_write.write_text(entity_path,
                 yaml.safe_dump(
                     entity,
                     sort_keys=False,
@@ -601,12 +583,6 @@ class RelationshipCreatorService:
                 ),
                 encoding="utf-8",
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            directory.rmdir()
-            raise
 
         graph_service.refresh()
 

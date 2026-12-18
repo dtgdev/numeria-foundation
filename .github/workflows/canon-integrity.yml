@@ -1,0 +1,63 @@
+# Canon write integrity (canon-write-integrity spec §6.3).
+#
+# ADVISORY until branch protection is separately approved and enabled:
+# a failure here is visible on the pull request, but it blocks merging
+# only once this check is required on the protected target branch, and
+# direct pushes bypass it.
+#
+# On a pull request, actions/checkout checks out GitHub's merge commit
+# (the PR applied to the latest target branch), so the validator sees
+# the target branch's records and ledger reservations together with the
+# PR's. Two branches that reserved the same ID, or created the same
+# record ID, therefore fail here even when Git merged the text cleanly.
+
+name: Canon Integrity
+
+on:
+  push:
+    branches:
+      - main
+      - feature/world-studio
+  pull_request:
+    branches:
+      - main
+      - feature/world-studio
+
+permissions:
+  contents: read
+
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # numeria-forge is this monorepo's own package. It is installed
+      # explicitly (editable) so the `forge` command and its imports are
+      # available here even if the backend requirements change.
+      - name: Install numeria-forge (editable)
+        run: python -m pip install -e packages/numeria-forge
+
+      - name: Install backend test dependencies
+        working-directory: apps/studio/backend
+        run: python -m pip install -r requirements.txt python-multipart pytest
+
+      - name: Confirm forge is installed
+        run: |
+          command -v forge
+          python -c "import numeria_forge.integrity"
+
+      - name: Validate Canon IDs, relationships, ledger and baseline
+        run: forge integrity validate --repo .
+
+      - name: Integrity tests (synthetic data only)
+        run: |
+          python -m pytest -q packages/numeria-forge/tests/integrity
+          cd apps/studio/backend
+          python -m pytest -q tests/test_canon_write_integrity.py tests/test_canon_integrity.py

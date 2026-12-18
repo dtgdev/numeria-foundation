@@ -28,6 +28,14 @@ from app.services.artwork_authoring_service import artwork_authoring_service
 DETECTIVE_DERIVATIVE = "NUM-CHR-000001"
 
 
+
+@pytest.fixture(autouse=True)
+def _use_synthetic_repo(synthetic_repo):
+    """canon-write-integrity §8: run against a synthetic temp foundation,
+    never the real checkout's Canon or build output."""
+
+    return synthetic_repo
+
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)

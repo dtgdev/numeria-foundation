@@ -17,6 +17,7 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.commands._workspace_shared import (
     next_entity_id,
     next_relationship_id,
@@ -33,6 +34,7 @@ from numeria_forge.scene_plan import (
     resolve_story_timeline,
 )
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.scene_planning import (
     BookOption,
@@ -387,47 +389,48 @@ class ScenePlanningService:
         if book is None or book.type != "Book":
             raise BookNotFoundError(f"No Book found with id '{fields.book_id}'.")
 
-        entity_id = next_entity_id(knowledge_root, "ScenePlan")
-        slug = slugify(fields.name)
-        entity = self._entity_from_fields(entity_id, slug, fields, status="DRAFT")
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "ScenePlan")
+            slug = slugify(fields.name)
+            entity = self._entity_from_fields(entity_id, slug, fields, status="DRAFT")
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
 
-        # HAS_SCENE_PLAN: Book -> ScenePlan, the formal graph edge
-        # dual-modeled alongside this entity's own `book: {id: ...}`
-        # pointer, same convention as HAS_REEL/HAS_ANIMATION_DIRECTION/
-        # HAS_PRODUCTION -- `type` on a relationship entity IS the
-        # relationship type itself (e.g. `HAS_SCENE_PLAN`), not a
-        # separate field, and `source`/`target` are each a full
-        # `{id, type, name}` triple, mirroring
-        # `animation_studio_service._relationship_yaml()` exactly.
-        relationship_id = next_relationship_id(knowledge_root)
-        relationship_slug = slugify(f"has scene plan {slug}")
-        relationship_entity: dict[str, Any] = {
-            "id": relationship_id,
-            "type": RELATIONSHIP_TYPE,
-            "status": "CANON",
-            "version": "1.0.0",
-            "source": {
-                "id": fields.book_id,
-                "type": "Book",
-                "name": _book_title(canon, fields.book_id),
-            },
-            "target": {"id": entity_id, "type": "ScenePlan", "name": fields.name},
-        }
-        write_entity(
-            knowledge_root,
-            collection="relationships",
-            entity_id=relationship_id,
-            slug=relationship_slug,
-            yaml_body=_dump(relationship_entity),
-        )
+            # HAS_SCENE_PLAN: Book -> ScenePlan, the formal graph edge
+            # dual-modeled alongside this entity's own `book: {id: ...}`
+            # pointer, same convention as HAS_REEL/HAS_ANIMATION_DIRECTION/
+            # HAS_PRODUCTION -- `type` on a relationship entity IS the
+            # relationship type itself (e.g. `HAS_SCENE_PLAN`), not a
+            # separate field, and `source`/`target` are each a full
+            # `{id, type, name}` triple, mirroring
+            # `animation_studio_service._relationship_yaml()` exactly.
+            relationship_id = next_relationship_id(knowledge_root)
+            relationship_slug = slugify(f"has scene plan {slug}")
+            relationship_entity: dict[str, Any] = {
+                "id": relationship_id,
+                "type": RELATIONSHIP_TYPE,
+                "status": "CANON",
+                "version": "1.0.0",
+                "source": {
+                    "id": fields.book_id,
+                    "type": "Book",
+                    "name": _book_title(canon, fields.book_id),
+                },
+                "target": {"id": entity_id, "type": "ScenePlan", "name": fields.name},
+            }
+            write_entity(
+                knowledge_root,
+                collection="relationships",
+                entity_id=relationship_id,
+                slug=relationship_slug,
+                yaml_body=_dump(relationship_entity),
+            )
 
         graph_service.refresh()
 
@@ -446,7 +449,7 @@ class ScenePlanningService:
         slug = str(entity.data.get("slug") or slugify(request.fields.name))
         updated = self._entity_from_fields(scene_plan_id, slug, request.fields, status=status)
 
-        entity.source_path.write_text(_dump(updated), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(updated), entity.id)
         graph_service.refresh()
 
         return self.get_scene_plan(scene_plan_id)
@@ -460,7 +463,7 @@ class ScenePlanningService:
 
         data = dict(entity.data)
         data["status"] = "CANON"
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_scene_plan(scene_plan_id)

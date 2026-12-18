@@ -26,6 +26,14 @@ from app.main import app
 from app.services.compiler_service import CompilerService
 
 
+
+@pytest.fixture(autouse=True)
+def _use_synthetic_repo(synthetic_repo):
+    """canon-write-integrity §8: run against a synthetic temp foundation,
+    never the real checkout's Canon or build output."""
+
+    return synthetic_repo
+
 @pytest.fixture(autouse=True)
 def _fresh_compiler_service(monkeypatch: pytest.MonkeyPatch) -> CompilerService:
     service = CompilerService()
@@ -35,7 +43,7 @@ def _fresh_compiler_service(monkeypatch: pytest.MonkeyPatch) -> CompilerService:
 
 
 @pytest.fixture(autouse=True)
-def _clean_build_directory():
+def _clean_build_directory(synthetic_repo):
     """Same isolation `test_compiler_router.py` already relies on --
     `build/studio/history.jsonl` lives under `build/`, so wiping it
     between tests also keeps compile-history tests independent of
@@ -101,7 +109,7 @@ def test_get_lesson_returns_the_real_canon_lesson(client: TestClient) -> None:
 
     assert response.status_code == 200
     body = response.json()
-    assert body["name"] == "Noticing Change"
+    assert body["name"] == "FIX Lesson"
     assert body["grade_band"] == "Early"
     # build/ was just wiped -- no compile has generated lesson.md yet.
     assert body["lesson"]["content"] is None
