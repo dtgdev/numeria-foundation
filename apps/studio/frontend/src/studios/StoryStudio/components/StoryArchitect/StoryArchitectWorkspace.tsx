@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { CanonEntity } from "../../../../api";
 import {
   generateStoryBlueprint,
-  publishStoryBlueprint,
   validateStoryBlueprint,
 } from "../../../../api/storyArchitect";
+import type { StoryBlueprintPublishRequest } from "../../../../api/storyArchitect";
+import DraftStatus from "../../../../drafts/DraftStatus";
+import { useDraftLane } from "../../../../drafts/useDraftLane";
 import type {
   StoryArchitectSceneDraft,
   StoryBlueprintDraftResponse,
@@ -83,6 +85,34 @@ interface StoryArchitectWorkspaceProps {
 }
 
 type Stage = "vision" | "blueprint" | "review-studio" | "publishing";
+
+/** Studio Draft Lane: the workspace's lasting state, saved as one draft
+ * (one draft, one transaction for the whole batch). At promotion the
+ * publish request's fields are added at the top level. */
+interface ArchitectSnapshot {
+  stage: Exclude<Stage, "publishing">;
+  brief: string;
+  heroId: string;
+  blueprintProposal: StoryBlueprintDraftResponse | null;
+  title: string;
+  summary: string;
+  learningGoal: string;
+  targetAgeMin: number;
+  targetAgeMax: number;
+  resolvedHeroId: string;
+  resolvedHeroName: string;
+  primaryConceptId: string;
+  primaryConceptName: string;
+  rationale: string;
+  scenes: StoryArchitectSceneDraft[];
+  activeIndex: number | null;
+  reviewDraftVersion: number;
+  sceneStageOverrides: Record<number, SceneLifecycleStage>;
+  lastAlignedVision: VisionSnapshot | null;
+  alignmentHistory: AlignmentHistoryEntry[];
+}
+
+type ArchitectDraftContent = Partial<StoryBlueprintPublishRequest> & { _ui: ArchitectSnapshot };
 
 // v4.13.1 -- must match `StoryBlueprintDraftRequest.brief`'s
 // `max_length` in `app/models/story_architect.py` (backend previously
@@ -253,6 +283,85 @@ export default function StoryArchitectWorkspace({
   );
   const [alignmentReviewOpen, setAlignmentReviewOpen] = useState(false);
   const [alignmentHistory, setAlignmentHistory] = useState<AlignmentHistoryEntry[]>([]);
+
+  // Studio Draft Lane (Release 1). Opening the Architect with a new idea
+  // from the Stories landing page starts a fresh draft; otherwise the
+  // newest open draft is reopened.
+  const lane = useDraftLane<ArchitectDraftContent>({
+    kind: "story-blueprint",
+    scope: "story-architect",
+    enabled: true,
+    resumeOpen: !initialBrief,
+    title: (content) => content._ui.title.trim() || content._ui.brief.trim().slice(0, 60) || "Untitled story",
+    isEmpty: (content) =>
+      content._ui.stage === "vision" &&
+      !content._ui.blueprintProposal &&
+      content._ui.scenes.length === 0 &&
+      content._ui.brief === (initialBrief ?? "") &&
+      content._ui.heroId === (initialHeroId ?? ""),
+  });
+
+  const snapshot = useMemo<ArchitectSnapshot>(
+    () => ({
+      stage: stage === "publishing" ? "blueprint" : stage,
+      brief,
+      heroId,
+      blueprintProposal,
+      title,
+      summary,
+      learningGoal,
+      targetAgeMin,
+      targetAgeMax,
+      resolvedHeroId,
+      resolvedHeroName,
+      primaryConceptId,
+      primaryConceptName,
+      rationale,
+      scenes,
+      activeIndex,
+      reviewDraftVersion,
+      sceneStageOverrides,
+      lastAlignedVision,
+      alignmentHistory,
+    }),
+    [
+      stage, brief, heroId, blueprintProposal, title, summary, learningGoal, targetAgeMin, targetAgeMax,
+      resolvedHeroId, resolvedHeroName, primaryConceptId, primaryConceptName, rationale, scenes, activeIndex,
+      reviewDraftVersion, sceneStageOverrides, lastAlignedVision, alignmentHistory,
+    ],
+  );
+
+  const { update: updateLaneDraft, restored, ackRestored } = lane;
+
+  useEffect(() => {
+    if (stage !== "publishing") updateLaneDraft({ _ui: snapshot });
+  }, [stage, snapshot, updateLaneDraft]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const ui = restored._ui;
+    setStage(ui.stage);
+    setBrief(ui.brief);
+    setHeroId(ui.heroId);
+    setBlueprintProposal(ui.blueprintProposal);
+    setTitle(ui.title);
+    setSummary(ui.summary);
+    setLearningGoal(ui.learningGoal);
+    setTargetAgeMin(ui.targetAgeMin);
+    setTargetAgeMax(ui.targetAgeMax);
+    setResolvedHeroId(ui.resolvedHeroId);
+    setResolvedHeroName(ui.resolvedHeroName);
+    setPrimaryConceptId(ui.primaryConceptId);
+    setPrimaryConceptName(ui.primaryConceptName);
+    setRationale(ui.rationale);
+    setScenes(ui.scenes);
+    setActiveIndex(ui.activeIndex);
+    setReviewDraftVersion(ui.reviewDraftVersion);
+    setSceneStageOverrides(ui.sceneStageOverrides);
+    setLastAlignedVision(ui.lastAlignedVision);
+    setAlignmentHistory(ui.alignmentHistory);
+    ackRestored();
+  }, [restored, ackRestored]);
 
   const heroOptions = useMemo(() => listHeroOptions(entities), [entities]);
 
@@ -696,7 +805,7 @@ export default function StoryArchitectWorkspace({
     setPublishError("");
     setStage("publishing");
 
-    const request = {
+    const request: StoryBlueprintPublishRequest = {
       title,
       summary,
       learning_goal: learningGoal,
@@ -722,7 +831,9 @@ export default function StoryArchitectWorkspace({
         );
       }
 
-      const result = await publishStoryBlueprint(request);
+      const promotion = await lane.promote({ ...request, _ui: snapshot });
+      const result = promotion.result as StoryBlueprintPublishResult;
+      lane.finish();
       const heroEntity =
         entities.find((entity) => entity.id === resolvedHeroId) ?? null;
 
@@ -752,9 +863,12 @@ export default function StoryArchitectWorkspace({
           <div className="story-architect-eyebrow">AI STORY ARCHITECT</div>
           <h2>From Idea to Complete Story Blueprint</h2>
         </div>
-        <Button variant="ghost" onClick={onClose} disabled={publishing}>
-          Close
-        </Button>
+        <div className="story-architect-header-actions">
+          <DraftStatus lane={lane} />
+          <Button variant="ghost" onClick={onClose} disabled={publishing}>
+            Close
+          </Button>
+        </div>
       </div>
 
       {stage === "vision" && !blueprintProposal && (

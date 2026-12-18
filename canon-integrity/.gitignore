@@ -2,3 +2,4 @@
 .write.lock
 .trash-*/
 .ledger.*.tmp
+.journal/

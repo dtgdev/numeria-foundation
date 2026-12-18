@@ -59,7 +59,62 @@ RECORDS: list[tuple[str, dict]] = [
         ),
     ),
     ("scenes/NUM-SCN-000001-fix-opening", _base("NUM-SCN-000001", "Scene", name="FIX Opening", book={"id": "NUM-BOOK-000001"})),
+    # Studio Draft Lane (D10-D12): synthetic workspaces, users and memberships.
+    # Owner and editor can write Canon in FIX Workspace; the viewer can only
+    # read it; the outsider belongs to another workspace only.
+    *[
+        (f"workspaces/{ws_id}-{slug}", _base(ws_id, "Workspace", name=name, slug=slug, owner_id=owner))
+        for ws_id, slug, name, owner in (
+            ("NUM-WS-000001", "fix-workspace", "FIX Workspace", "NUM-USR-000001"),
+            ("NUM-WS-000002", "fix-other-workspace", "FIX Other Workspace", "NUM-USR-000004"),
+        )
+    ],
+    *[
+        (
+            f"users/{user_id}-{slug}",
+            _base(
+                user_id,
+                "User",
+                name=name,
+                slug=slug,
+                email=f"{slug}@example.com",
+                display_name=name,
+                account_status="active",
+            ),
+        )
+        for user_id, slug, name in (
+            ("NUM-USR-000001", "fix-owner", "FIX Owner"),
+            ("NUM-USR-000002", "fix-editor", "FIX Editor"),
+            ("NUM-USR-000003", "fix-viewer", "FIX Viewer"),
+            ("NUM-USR-000004", "fix-outsider", "FIX Outsider"),
+        )
+    ],
+    *[
+        (
+            f"memberships/{mem_id}-{slug}",
+            _base(
+                mem_id,
+                "WorkspaceMembership",
+                name=slug,
+                slug=slug,
+                user=user_id,
+                workspace=ws_id,
+                role=role,
+                membership_status="active",
+            ),
+        )
+        for mem_id, slug, user_id, ws_id, role in (
+            ("NUM-MEM-000001", "fix-owner-ws1", "NUM-USR-000001", "NUM-WS-000001", "owner"),
+            ("NUM-MEM-000002", "fix-editor-ws1", "NUM-USR-000002", "NUM-WS-000001", "editor"),
+            ("NUM-MEM-000003", "fix-viewer-ws1", "NUM-USR-000003", "NUM-WS-000001", "viewer"),
+            ("NUM-MEM-000004", "fix-outsider-ws2", "NUM-USR-000004", "NUM-WS-000002", "owner"),
+        )
+    ],
 ]
+
+FIX_WORKSPACE = "NUM-WS-000001"
+FIX_OTHER_WORKSPACE = "NUM-WS-000002"
+FIX_OWNER, FIX_EDITOR, FIX_VIEWER, FIX_OUTSIDER = "NUM-USR-000001", "NUM-USR-000002", "NUM-USR-000003", "NUM-USR-000004"
 
 RELATIONSHIPS: list[tuple[str, str, str, str, str, str]] = [
     ("NUM-REL-000001", "LIVES_AT", "NUM-CHR-000001", "Character", "NUM-LOC-000001", "Location"),

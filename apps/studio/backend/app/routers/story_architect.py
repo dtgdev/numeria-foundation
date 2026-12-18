@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import Depends, APIRouter, HTTPException, status
 
 from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.story_architect import (
@@ -15,6 +15,8 @@ from app.services.story_architect_service import (
     story_architect_service,
 )
 
+
+from app.core.workspace_access import require_direct_canon_write
 
 router = APIRouter(prefix="/api/story-architect", tags=["story-architect"])
 
@@ -53,6 +55,7 @@ def validate_story_blueprint(
     "/publish",
     response_model=StoryBlueprintPublishResult,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
 )
 def publish_story_blueprint(
     request: StoryBlueprintPublishRequest,

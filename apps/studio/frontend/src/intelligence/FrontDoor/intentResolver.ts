@@ -180,6 +180,7 @@ const DEPARTMENT_ALIASES: Record<string, StudioSection> = {
   "mission control": "dashboard",
   "production center": "production-center",
   "my drafts": "drafts",
+  "in progress": "drafts",
   "workspace": "workspace",
   "explorer": "explorer",
   "story reel": "reel",

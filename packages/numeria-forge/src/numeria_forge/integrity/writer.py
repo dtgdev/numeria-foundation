@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import hashlib
 import os
+import re
 import secrets
 import shutil
 import tempfile
@@ -40,6 +42,16 @@ from numeria_forge.integrity.ledger import (
     ledger_path,
     read_ledger,
     write_ledger_atomically,
+)
+from numeria_forge.integrity.durable import fsync_dir, write_new_file
+from numeria_forge.integrity.journal import (
+    CommitOutcomeUnknown,
+    IncompleteWriteError,
+    Journal,
+    crash_point,
+    journal_directory,
+    new_transaction_id,
+    recover,
 )
 from numeria_forge.integrity.lock import DEFAULT_TIMEOUT_SECONDS, canon_write_lock
 from numeria_forge.integrity.snapshot import DictSnapshot, WorkingTreeSnapshot
@@ -108,6 +120,39 @@ def _is_temporary_root(path: Path) -> bool:
     return resolved == temp or temp in resolved.parents
 
 
+#: A caller-supplied ledger event label (D8, Studio Draft Lane): letters,
+#: digits, ``.``, ``_`` and ``-``; 1-128 characters, starting with a letter
+#: or digit. No whitespace, so it can never break the tab-separated ledger
+#: line.
+EVENT_LABEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+
+class EventLabelAlreadyUsed(CanonWriteRejected):
+    """A transaction labelled ``event`` already reserved IDs (D8 guard).
+
+    Raised before this transaction reserves anything, so nothing was
+    reserved or written. ``reserved_ids`` lists the IDs that the earlier
+    transaction with this label reserved.
+    """
+
+    def __init__(self, event: str, reserved_ids: list[str]) -> None:
+        super().__init__(
+            f"Ledger event {event} has already reserved IDs ({', '.join(reserved_ids)}); "
+            "a transaction with this label must not run again."
+        )
+        self.event = event
+        self.reserved_ids = reserved_ids
+
+
+def validate_event_label(event: str) -> str:
+    if not isinstance(event, str) or not EVENT_LABEL_PATTERN.fullmatch(event):
+        raise ValueError(
+            f"{event!r} is not a valid ledger event label: use 1-128 letters, digits, '.', '_' or '-', "
+            "starting with a letter or digit."
+        )
+    return event
+
+
 def _new_event() -> str:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return f"alloc-{stamp}-{secrets.token_hex(4)}"
@@ -115,10 +160,11 @@ def _new_event() -> str:
 
 @dataclass
 class _Change:
-    kind: str  # "create" | "update" | "remove-tree"
+    kind: str  # "create" | "update" | "remove-tree" | "companion"
     path: Path
     content: bytes | None = None
     expected: bytes | None = None
+    on_rollback: bytes | None = None  # companion only
 
 
 class CanonWrite:
@@ -128,13 +174,22 @@ class CanonWrite:
         *,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         id_prefix: str = DEFAULT_ID_PREFIX,
+        event: str | None = None,
     ) -> None:
+        """``event``: a caller-supplied ledger event label (D8). Every
+        reservation row this transaction appends carries it. If the
+        ledger already has any row with this label, the transaction is
+        refused on entry with ``EventLabelAlreadyUsed``, before anything is
+        reserved, so a label works as an idempotency key: a transaction
+        with it runs at most once. Without ``event`` a unique label is
+        generated, as before."""
         self.knowledge_root = Path(knowledge_root)
         self.repository_root = self.knowledge_root.parent
         self.canon_name = self.knowledge_root.name
         self.timeout = timeout
         self.id_prefix = id_prefix
-        self.event = _new_event()
+        self.event_supplied = event is not None
+        self.event = validate_event_label(event) if event is not None else _new_event()
         self._lock = None
         self._ledger: Ledger | None = None
         self._pending: list[Reservation] = []
@@ -142,6 +197,8 @@ class CanonWrite:
         self._declared_numbers: dict[str, int] | None = None
         self._declared_ids: set[str] | None = None
         self.warnings: list[str] = []
+        self.recovered: list[str] = []
+        self.transaction: str | None = None
         self._token: contextvars.Token | None = None
 
     # -- context management ---------------------------------------------
@@ -150,7 +207,17 @@ class CanonWrite:
         self._lock = canon_write_lock(self.repository_root, self.timeout, self.canon_name)
         self._lock.__enter__()
         try:
+            # D9: finish or roll back any interrupted write before reading
+            # anything, while holding the write lock.
+            self.recovered = recover(self.repository_root, self.canon_name)
             self._ledger = self._load_or_seed_ledger()
+            if self.event_supplied:
+                # D8 guard: checked once, before this transaction reserves
+                # any ID. Rows this transaction appends later all carry the
+                # label and are never checked against it.
+                earlier = self._ledger.reservations_for_event(self.event)
+                if earlier:
+                    raise EventLabelAlreadyUsed(self.event, sorted(r.canon_id for r in earlier))
         except BaseException:
             self._lock.__exit__(None, None, None)
             raise
@@ -287,6 +354,70 @@ class CanonWrite:
             raise CanonWriteRejected(f"{path} changed since it was read; reload and try again.")
         self._changes[path] = _Change("update", path, data, current)
 
+    def write_companion(
+        self, path: Path, content: str | bytes, *, on_rollback: str | bytes | None = None
+    ) -> None:
+        """Write one file outside the Canon as part of this transaction (D8).
+
+        For a record that must become durable exactly when the Canon change
+        does, such as a Studio draft's promotion record. It's written,
+        rolled back and (with the journal) recovered together with the
+        Canon files, but it isn't validated as Canon. It must be outside
+        the Canon root and the integrity folder. One per transaction;
+        an existing file is replaced.
+
+        ``on_rollback``: what the file should contain if the transaction is
+        rolled back (in-process or by crash recovery), for example a
+        promotion record marked failed. Without it, a rollback restores the
+        file's previous state.
+        """
+
+        path = Path(path)
+        if not path.is_absolute():
+            raise CanonWriteRejected(f"The companion file path must be absolute: {path}")
+        resolved = path.resolve()
+        for forbidden in (
+            self.knowledge_root.resolve(),
+            integrity_directory(self.repository_root, self.canon_name).resolve(),
+        ):
+            if resolved == forbidden or forbidden in resolved.parents:
+                raise CanonWriteRejected(f"The companion file {path} must be outside {forbidden}.")
+        existing = [c for c in self._changes.values() if c.kind == "companion"]
+        if existing and existing[0].path != path:
+            raise CanonWriteRejected("A Canon write can include only one companion file.")
+        if path.is_dir():
+            raise CanonWriteRejected(f"The companion file {path} is a folder.")
+        data = content.encode("utf-8") if isinstance(content, str) else content
+        current = path.read_bytes() if path.is_file() else None
+        if existing:
+            current = existing[0].expected
+        rollback = on_rollback.encode("utf-8") if isinstance(on_rollback, str) else on_rollback
+        self._changes[path] = _Change("companion", path, data, current, rollback)
+
+    def staged_files(self) -> list[tuple[Path, str, str | None]]:
+        """The changes staged so far: ``(path, kind, sha256 of new content)``.
+
+        Read-only. Lets a caller record, inside the same transaction, what
+        each changed file will contain (Studio Draft Lane promotion records).
+        """
+
+        return [
+            (
+                change.path,
+                change.kind,
+                hashlib.sha256(change.content).hexdigest() if change.content is not None else None,
+            )
+            for change in sorted(self._changes.values(), key=lambda c: str(c.path))
+        ]
+
+    def pending_ids(self) -> list[str]:
+        """IDs allocated or reserved in this transaction so far."""
+
+        return [r.canon_id for r in self._pending]
+
+    def _canon_changes(self) -> list[_Change]:
+        return [c for c in self._changes.values() if c.kind != "companion"]
+
     def remove_tree(self, path: Path) -> None:
         path = Path(path)
         self._relative(path)
@@ -298,7 +429,7 @@ class CanonWrite:
 
     def _proposed_snapshot(self, current: WorkingTreeSnapshot) -> DictSnapshot:
         files = dict(current.files)
-        for change in self._changes.values():
+        for change in self._canon_changes():
             relative = self._relative(change.path)
             if change.kind == "remove-tree":
                 prefix = relative.rstrip("/") + "/"
@@ -321,9 +452,9 @@ class CanonWrite:
         before = validate(current)
         after = validate(self._proposed_snapshot(current))
         existing = {(f.code, f.canon_id, f.paths) for f in before.findings}
-        changed = {self._relative(c.path) for c in self._changes.values()}
+        changed = {self._relative(c.path) for c in self._canon_changes()}
         changed_prefixes = tuple(
-            self._relative(c.path).rstrip("/") + "/" for c in self._changes.values() if c.kind == "remove-tree"
+            self._relative(c.path).rstrip("/") + "/" for c in self._canon_changes() if c.kind == "remove-tree"
         )
 
         def touches(finding: Finding) -> bool:
@@ -378,82 +509,126 @@ class CanonWrite:
         if not self._changes and not self._pending:
             return
         self._check()
-        if self._pending:
+        if not self._changes:
+            # Reservations only (``reserve_ids``): one durable ledger append.
             append_reservations(self.repository_root, list(self._pending), self.canon_name)
-        self._apply_changes()
-
-    def _apply_changes(self) -> None:
-        created_files: list[Path] = []
-        created_dirs: list[Path] = []
-        updated: list[tuple[Path, bytes]] = []
-        moved_trees: list[tuple[Path, Path]] = []
-        temp_files: list[str] = []
-        trash = Path(
-            tempfile.mkdtemp(prefix=".trash-", dir=integrity_directory(self.repository_root, self.canon_name))
-        )
+            return
+        journal = self._prepare_journal()
+        crash_point(self.repository_root, "journal-pending")
         try:
-            for change in sorted(self._changes.values(), key=lambda c: str(c.path)):
-                if change.kind == "remove-tree":
-                    destination = trash / str(len(moved_trees))
-                    os.replace(change.path, destination)
-                    moved_trees.append((change.path, destination))
-                    continue
-                parent = change.path.parent
-                missing: list[Path] = []
-                while not parent.exists():
-                    missing.append(parent)
-                    parent = parent.parent
-                for directory in reversed(missing):
-                    directory.mkdir()
-                    created_dirs.append(directory)
-                assert change.content is not None
-                fd, temp_name = tempfile.mkstemp(prefix=".canon-", suffix=".tmp", dir=change.path.parent)
-                temp_files.append(temp_name)
-                with os.fdopen(fd, "wb") as handle:
-                    handle.write(change.content)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                mode = (change.path.stat().st_mode & 0o777) if change.path.exists() else 0o644
-                os.chmod(temp_name, mode)
-                if change.kind == "create":
-                    if change.path.exists():
-                        os.unlink(temp_name)
-                        raise CanonWriteRejected(f"{change.path} appeared during the write.")
-                    os.replace(temp_name, change.path)
-                    created_files.append(change.path)
-                else:
-                    assert change.expected is not None
-                    os.replace(temp_name, change.path)
-                    updated.append((change.path, change.expected))
-        except BaseException:
-            for path in reversed(created_files):
-                try:
-                    path.unlink()
-                except OSError:
-                    pass
-            for path, original in reversed(updated):
-                try:
-                    path.write_bytes(original)
-                except OSError:
-                    pass
-            for original_path, moved in reversed(moved_trees):
-                try:
-                    os.replace(moved, original_path)
-                except OSError:
-                    pass
-            for temp_name in temp_files:
-                try:
-                    os.unlink(temp_name)
-                except OSError:
-                    pass
-            for directory in reversed(created_dirs):
-                try:
-                    directory.rmdir()
-                except OSError:
-                    pass
-            shutil.rmtree(trash, ignore_errors=True)
+            if self._pending:
+                append_reservations(self.repository_root, list(self._pending), self.canon_name)
+            crash_point(self.repository_root, "ledger-appended")
+            self._apply(journal)
+            journal.mark_complete()
+            crash_point(self.repository_root, "complete-marked")
+        except BaseException as error:
+            if journal.complete_in_place:
+                # The commit marker was renamed in: never roll back from here
+                # (see Journal.mark_complete). Recovery decides the outcome.
+                raise CommitOutcomeUnknown(
+                    f"Canon write {journal.transaction} reached its commit marker, but the marker couldn't be "
+                    f"confirmed durable ({error}). Nothing was rolled back; recovery will finish or roll back "
+                    "the whole write."
+                ) from error
+            try:
+                journal.roll_back()
+                journal.remove()
+            except Exception as rollback_error:  # noqa: BLE001 - recovery reports it on the next write
+                self.warnings.append(f"Rollback of {journal.transaction} is incomplete: {rollback_error}")
             raise
-        shutil.rmtree(trash, ignore_errors=True)
+        try:
+            journal.cleanup()
+        except OSError as error:
+            # Committed; the next write's recovery finishes the cleanup.
+            self.warnings.append(f"Cleanup of {journal.transaction} is incomplete: {error}")
+
+    # -- D9 journal ----------------------------------------------------------
+
+    def _prepare_journal(self) -> Journal:
+        """Step 1 (prepare) and step 2 (durable pending journal)."""
+
+        self.transaction = new_transaction_id()
+        directory = journal_directory(self.repository_root, self.canon_name)
+        directory.mkdir(parents=True, exist_ok=True)
+        journal = Journal(
+            self.repository_root,
+            self.canon_name,
+            self.transaction,
+            {"version": 1, "transaction": self.transaction, "event": self.event, "changes": []},
+        )
+        folder = journal.folder
+        try:
+            for sub in ("new", "pre", "rollback", "trash"):
+                (folder / sub).mkdir(parents=True)
+            entries = []
+            for index, change in enumerate(sorted(self._changes.values(), key=lambda c: str(c.path))):
+                path = Path(os.path.abspath(change.path))
+                entry: dict = {"index": index, "kind": change.kind, "path": str(path)}
+                if change.kind == "remove-tree":
+                    entry["trash"] = f"trash/{index}"
+                    entries.append(entry)
+                    continue
+                assert change.content is not None
+                missing: list[str] = []
+                parent = path.parent
+                while not parent.exists():
+                    missing.append(str(parent))
+                    parent = parent.parent
+                entry["created_dirs"] = list(reversed(missing))
+                existed = change.kind == "update" or (change.kind == "companion" and change.expected is not None)
+                entry["existed"] = existed
+                entry["mode"] = (path.stat().st_mode & 0o777) if existed and path.exists() else 0o644
+                write_new_file(folder / "new" / str(index), change.content)
+                os.chmod(folder / "new" / str(index), entry["mode"])
+                entry["new"] = f"new/{index}"
+                entry["new_sha256"] = hashlib.sha256(change.content).hexdigest()
+                if existed:
+                    assert change.expected is not None
+                    write_new_file(folder / "pre" / str(index), change.expected)
+                    entry["pre_image"] = f"pre/{index}"
+                    entry["pre_sha256"] = hashlib.sha256(change.expected).hexdigest()
+                if change.kind == "companion" and change.on_rollback is not None:
+                    write_new_file(folder / "rollback" / str(index), change.on_rollback)
+                    entry["rollback"] = f"rollback/{index}"
+                    entry["rollback_sha256"] = hashlib.sha256(change.on_rollback).hexdigest()
+                entries.append(entry)
+            journal.data["changes"] = entries
+            for sub in ("new", "pre", "rollback", "trash"):
+                fsync_dir(folder / sub)
+            fsync_dir(folder)
+            crash_point(self.repository_root, "prepared")
+            journal.write_pending()
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return journal
+
+    def _apply(self, journal: Journal) -> None:
+        """Step 4: rename prepared files into place; move removed folders to trash."""
+
+        touched: set[Path] = set()
+        changes = journal.data["changes"]
+        for position, entry in enumerate(changes, start=1):
+            path = Path(entry["path"])
+            if entry["kind"] == "remove-tree":
+                os.replace(path, journal.folder / entry["trash"])
+                touched.add(path.parent)
+            else:
+                for directory in entry.get("created_dirs", []):
+                    Path(directory).mkdir(exist_ok=True)
+                    touched.add(Path(directory).parent)
+                if entry["kind"] == "create" and path.exists():
+                    raise CanonWriteRejected(f"{path} appeared during the write.")
+                os.replace(journal.folder / entry["new"], path)
+                touched.add(path.parent)
+            crash_point(self.repository_root, f"applied-{position}")
+            if position == (len(changes) + 1) // 2:
+                crash_point(self.repository_root, "applied-mid")
+        crash_point(self.repository_root, "applied-last")
+        for directory in sorted(touched):
+            fsync_dir(directory)
+        fsync_dir(journal.folder / "trash")
 
 
 @contextlib.contextmanager
@@ -482,6 +657,11 @@ def reserve_explicit_or_allocate(write: CanonWrite, entity_type: str, explicit_i
 
 
 __all__ = [
+    "CommitOutcomeUnknown",
+    "IncompleteWriteError",
+    "EVENT_LABEL_PATTERN",
+    "EventLabelAlreadyUsed",
+    "validate_event_label",
     "CanonWrite",
     "CanonWriteRequired",
     "active_write",

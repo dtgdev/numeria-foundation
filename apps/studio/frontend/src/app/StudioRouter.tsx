@@ -23,6 +23,7 @@ import type { ProductionFocus } from "../studios/ProductionStudio";
 import { WorkspaceStudio } from "../studios/WorkspaceStudio";
 import { GenerationProvidersStudio } from "../studios/GenerationProvidersStudio";
 import { AssetManagementStudio } from "../studios/AssetManagementStudio";
+import DraftsPanel from "../drafts/DraftsPanel";
 
 interface StudioRouterProps {
   activeSection: string;
@@ -151,7 +152,14 @@ export default function StudioRouter({
       return <BuildStudio onOpenEntity={onOpenEntity} />;
 
     case "production-center":
-      return <ProductionCenter />;
+      // Studio Draft Lane (D4): "Drafts" (unsaved work) on Home, above
+      // Continue Creating; "In Progress" stays its own Home section.
+      return (
+        <>
+          <DraftsPanel />
+          <ProductionCenter />
+        </>
+      );
 
     case "dashboard":
     default:

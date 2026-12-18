@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button, StatusMessage } from "../../components/ui";
 
 import {
   getLearningBlock,
-  updateLearningBlock,
 } from "../../api/bookStudio";
 import type { LearningBlock, LearningVocabularyEntry } from "../../api/bookStudio";
 
 import type { BookChapter } from "./bookExperience";
+
+import DraftStatus from "../../drafts/DraftStatus";
+import { useDraftLane } from "../../drafts/useDraftLane";
 
 import "./LearningAuthoringScreen.css";
 
@@ -69,6 +71,29 @@ export default function LearningAuthoringScreen({
 
   const sceneId = chapter.scene.id;
 
+  // Studio Draft Lane (Release 1): an edit draft of this scene's learning
+  // block. Unchanged text never creates a draft; "Save" promotes it.
+  const loadedJson = useRef<string | null>(null);
+  const lane = useDraftLane<LearningBlock>({
+    kind: "learning-block",
+    scope: `learning-block:${sceneId}`,
+    targetId: sceneId,
+    enabled: stage === "form" || stage === "saving",
+    title: () => `Learning block · Chapter ${chapter.number} ${chapter.title}`,
+    isEmpty: (content) => JSON.stringify(content) === loadedJson.current,
+  });
+  const { update: updateLaneDraft, restored, ackRestored } = lane;
+
+  useEffect(() => {
+    if (stage === "form") updateLaneDraft(block);
+  }, [stage, block, updateLaneDraft]);
+
+  useEffect(() => {
+    if (!restored) return;
+    setBlock(restored);
+    ackRestored();
+  }, [restored, ackRestored]);
+
   useEffect(() => {
     let cancelled = false;
     setStage("loading");
@@ -77,7 +102,7 @@ export default function LearningAuthoringScreen({
     getLearningBlock(sceneId)
       .then((response) => {
         if (cancelled) return;
-        setBlock({
+        const loaded: LearningBlock = {
           mathematical_focus: response.mathematical_focus,
           learning_objective: response.learning_objective,
           misconception: response.misconception,
@@ -85,7 +110,9 @@ export default function LearningAuthoringScreen({
             response.vocabulary.length > 0
               ? response.vocabulary
               : [{ term: "", definition: "" }],
-        });
+        };
+        loadedJson.current = JSON.stringify(loaded);
+        setBlock(loaded);
         setStage("form");
       })
       .catch((caught) => {
@@ -141,10 +168,11 @@ export default function LearningAuthoringScreen({
       const cleanedVocabulary = block.vocabulary.filter(
         (entry) => entry.term.trim() && entry.definition.trim(),
       );
-      await updateLearningBlock(sceneId, {
+      await lane.promote({
         ...block,
         vocabulary: cleanedVocabulary,
       });
+      lane.finish();
       onSaved();
       setStage("success");
     } catch (caught) {
@@ -195,6 +223,15 @@ export default function LearningAuthoringScreen({
               mistake this chapter corrects -- the same fields "Learning
               Readiness" checks for every chapter.
             </p>
+
+            <DraftStatus
+              lane={lane}
+              onDiscard={() => {
+                void lane.discard().then(() => {
+                  if (loadedJson.current) setBlock(JSON.parse(loadedJson.current) as LearningBlock);
+                });
+              }}
+            />
 
             {error && <StatusMessage tone="danger">{error}</StatusMessage>}
 

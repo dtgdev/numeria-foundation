@@ -39,7 +39,9 @@ for (const [space, sections] of Object.entries(SPACES)) {
   test(`old links into ${space} still open, inside their space`, async ({ page }) => {
     for (const section of sections) {
       await page.goto(`/${section}`);
-      await expect(page).toHaveURL(new RegExp(`/${section}$`));
+      // The Workspace screen mirrors its selection into the URL hash
+      // (#workspace...) once a Workspace record exists; the path is what matters.
+      await expect(page).toHaveURL(new RegExp(`/${section}(#.*)?$`));
       await expect(page.locator(`${RAIL} [aria-current="page"]`)).toHaveAttribute("data-space", space);
       await expect(page.locator(`${SUB} [aria-current="page"]`)).toHaveAttribute("data-section", section);
     }

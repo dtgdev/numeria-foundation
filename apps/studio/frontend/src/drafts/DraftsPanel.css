@@ -1,0 +1,63 @@
+/* Home "Drafts" (Studio Draft Lane). Tokens only. */
+.drafts-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-3);
+}
+
+.drafts-panel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-2);
+}
+
+.drafts-panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numeria-space-3);
+  padding: var(--numeria-space-3);
+  border: 1px solid var(--numeria-delta-silver);
+  border-radius: var(--numeria-radius-md);
+}
+
+.drafts-panel-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numeria-space-1);
+  min-width: 0;
+}
+
+.drafts-panel-kind {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted);
+}
+
+.drafts-panel-meta,
+.drafts-panel-note,
+.drafts-panel-empty {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-secondary);
+  margin: 0;
+}
+
+.drafts-panel-actions {
+  display: flex;
+  gap: var(--numeria-space-2);
+  flex: none;
+}
+
+.drafts-panel-toggle {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-canon-blue-dark);
+  text-decoration: underline;
+  cursor: pointer;
+  align-self: flex-start;
+}

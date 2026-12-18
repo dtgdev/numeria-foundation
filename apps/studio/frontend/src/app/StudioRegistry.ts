@@ -130,7 +130,7 @@ export const STUDIOS: StudioDefinition[] = [
     // aggregating every unfinished creative asset the Canon can
     // honestly identify (see src/workflow/draftInventory.ts).
     id: "drafts",
-    title: "My Drafts",
+    title: "In Progress",
     icon: "stories",
     description: "Everything in progress",
     group: "discover",

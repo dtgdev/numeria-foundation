@@ -1,0 +1,49 @@
+/* Studio Draft Lane status line. Tokens only. */
+.draft-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-2);
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-secondary);
+}
+
+.draft-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--numeria-success);
+  flex: none;
+}
+
+.draft-status-saving .draft-status-dot,
+.draft-status-idle .draft-status-dot {
+  background: var(--numeria-delta-silver);
+}
+
+.draft-status-warn .draft-status-dot {
+  background: var(--numeria-warning);
+}
+
+.draft-status-unavailable {
+  color: var(--numeria-danger-text);
+}
+
+.draft-status-unavailable .draft-status-dot {
+  background: var(--numeria-danger);
+}
+
+.draft-status-detail {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.draft-status-action {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--numeria-canon-blue-dark);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

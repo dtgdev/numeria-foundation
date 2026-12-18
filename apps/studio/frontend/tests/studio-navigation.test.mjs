@@ -52,11 +52,11 @@ test("every section has exactly one canonical location", () => {
   assert.deepEqual([...seen.keys()].sort(), [...SECTIONS].sort());
 });
 
-test("Home opens Continue Creating first; then Mission Control and My Drafts", () => {
+test("Home opens Continue Creating first; then Mission Control and In Progress", () => {
   const home = spaces.SPACES.find((s) => s.id === "home");
   assert.equal(home.defaultSection, "production-center");
   assert.deepEqual(spaces.sectionsIn("home", "main").map((i) => i.section), ["production-center", "dashboard", "drafts"]);
-  assert.deepEqual(spaces.sectionsIn("home", "main").map((i) => i.label), ["Continue Creating", "Mission Control", "My Drafts"]);
+  assert.deepEqual(spaces.sectionsIn("home", "main").map((i) => i.label), ["Continue Creating", "Mission Control", "In Progress"]);
 });
 
 test("the agreed mapping (spec revision 2, table 3)", () => {

@@ -1,4 +1,5 @@
 import type { CompilerCanonEntity, DependencyGraphEdge } from "./compiler";
+import { extractErrorMessage } from "./httpError";
 
 export interface GeneratedAsset {
   name: string;
@@ -228,14 +229,9 @@ async function getJson<T>(
   const response = await fetch(`${API_BASE_URL}${path}${query}`);
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as {
-      detail?: string;
-    } | null;
+    const payload = (await response.json().catch(() => null)) as unknown;
 
-    throw new Error(
-      payload?.detail ??
-        `Request failed: ${response.status} ${response.statusText}`,
-    );
+    throw new Error(extractErrorMessage(payload, response));
   }
 
   return response.json() as Promise<T>;

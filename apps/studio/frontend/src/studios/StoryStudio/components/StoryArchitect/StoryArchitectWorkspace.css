@@ -266,3 +266,10 @@
   gap: var(--numeria-space-2);
   margin-top: var(--numeria-space-3);
 }
+
+/* Studio Draft Lane: draft status beside Close. */
+.story-architect-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--numeria-space-3);
+}

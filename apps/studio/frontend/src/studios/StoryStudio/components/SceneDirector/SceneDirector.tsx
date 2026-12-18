@@ -12,11 +12,11 @@
  * signal.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { CanonEntity } from "../../../../api";
+import { DraftApiError } from "../../../../api/drafts";
 import {
-  applySceneContext,
   assistSceneField,
   type SceneAssistResponse,
   type SceneAtmosphereValue,
@@ -24,6 +24,13 @@ import {
 } from "../../../../api/sceneContext";
 
 import { Badge, Button, Card } from "../../../../components/ui";
+import DraftStatus from "../../../../drafts/DraftStatus";
+import { SIGNED_OUT } from "../../../../drafts/deviceStore";
+import type { DeviceDraft } from "../../../../drafts/deviceStore";
+import { draftLane } from "../../../../drafts/draftLane";
+import { takeResume } from "../../../../drafts/resume";
+import { useDraftLane } from "../../../../drafts/useDraftLane";
+import { useAuth, useStudio } from "../../../../hooks";
 
 import {
   resolveSceneFindings,
@@ -43,6 +50,31 @@ interface ProposalState {
   moods: string;
   /** Proposed location id (not editable -- accept or discard). */
   locationId: string;
+}
+
+/** Studio Draft Lane: a proposal being reviewed is an edit draft of one
+ * scene field. `field`/`value` are what promotion writes; `_ui` keeps the
+ * proposal as shown, so it can be resumed exactly. */
+interface DirectorDraft {
+  field: SceneContextField;
+  value: unknown;
+  _ui: ProposalState;
+}
+
+function proposalValue(proposal: ProposalState): unknown {
+  const { finding } = proposal;
+  if (finding.field === "atmosphere") {
+    return {
+      time_of_day: proposal.timeOfDay,
+      weather: proposal.weather,
+      mood: proposal.moods
+        .split(",")
+        .map((mood) => mood.trim())
+        .filter(Boolean),
+    };
+  }
+  if (finding.field === "location") return { id: proposal.locationId };
+  return proposal.text;
 }
 
 function isAtmosphere(
@@ -77,6 +109,57 @@ export default function SceneDirector({
   );
   const [savedField, setSavedField] = useState<string | null>(null);
   const [savedPreview, setSavedPreview] = useState("");
+
+  // Studio Draft Lane (Release 1).
+  const proposalField = proposal?.finding.field ?? null;
+  const lane = useDraftLane<DirectorDraft>({
+    kind: "scene-context",
+    scope: `scene-director:${scene.id}:${proposalField ?? "none"}`,
+    targetId: scene.id,
+    enabled: proposal !== null,
+    title: (content) => `${scene.name} · ${content.field}`,
+  });
+  const { update: updateLaneDraft, restored, ackRestored } = lane;
+  const draftContent = useMemo<DirectorDraft | null>(
+    () => (proposal ? { field: proposal.finding.field, value: proposalValue(proposal), _ui: proposal } : null),
+    [proposal],
+  );
+
+  useEffect(() => {
+    if (draftContent) updateLaneDraft(draftContent);
+  }, [draftContent, updateLaneDraft]);
+
+  useEffect(() => {
+    if (!restored) return;
+    setProposal(restored._ui);
+    ackRestored();
+  }, [restored, ackRestored]);
+
+  // Saved proposals for this scene, to resume (also the target of Home's "Resume").
+  const { user } = useAuth();
+  const { activeWorkspaceId } = useStudio();
+  const [savedDrafts, setSavedDrafts] = useState<DeviceDraft[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    const account = user?.id ?? SIGNED_OUT;
+    const load = () =>
+      void draftLane()
+        .list(account, user ? activeWorkspaceId : null)
+        .then((drafts) => {
+          if (cancelled) return;
+          const mine = drafts.filter((d) => d.scope.startsWith(`scene-director:${scene.id}:`));
+          setSavedDrafts(mine);
+          const resume = mine.find((d) => takeResume(d.scope));
+          if (resume) setProposal((resume.content as DirectorDraft)._ui);
+        })
+        .catch(() => undefined);
+    load();
+    const unsubscribe = draftLane().subscribe(load);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [scene.id, user, activeWorkspaceId]);
 
   /* Findings re-derive whenever the scene data refreshes (v4.39.1:
      the backend now invalidates its Canon cache after a write, so a
@@ -138,34 +221,13 @@ export default function SceneDirector({
   async function accept() {
     if (!proposal) return;
     const { finding } = proposal;
-    let value: unknown;
-    if (finding.field === "atmosphere") {
-      value = {
-        time_of_day: proposal.timeOfDay,
-        weather: proposal.weather,
-        mood: proposal.moods
-          .split(",")
-          .map((mood) => mood.trim())
-          .filter(Boolean),
-      };
-    } else if (finding.field === "location") {
-      value = { id: proposal.locationId };
-    } else {
-      value = proposal.text;
-    }
+    const value = proposalValue(proposal);
     setApplying(true);
     setApplyDiagnostics([]);
     setError("");
     try {
-      const result = await applySceneContext(
-        scene.id,
-        finding.field,
-        value,
-      );
-      if (!result.applied) {
-        setApplyDiagnostics(result.diagnostics);
-        return;
-      }
+      await lane.promote({ field: finding.field, value, _ui: proposal });
+      lane.finish();
       setSavedField(finding.field);
       setSavedPreview(
         typeof value === "string"
@@ -180,9 +242,17 @@ export default function SceneDirector({
       );
       onApplied();
     } catch (exc) {
-      setError(
-        exc instanceof Error ? exc.message : "Canon write failed.",
-      );
+      const diagnostics =
+        exc instanceof DraftApiError && Array.isArray(exc.detail?.diagnostics)
+          ? (exc.detail?.diagnostics as string[])
+          : [];
+      if (diagnostics.length > 0) {
+        setApplyDiagnostics(diagnostics);
+      } else {
+        setError(
+          exc instanceof Error ? exc.message : "Canon write failed.",
+        );
+      }
     } finally {
       setApplying(false);
     }
@@ -232,6 +302,20 @@ export default function SceneDirector({
         )}
 
         {error && <p className="scene-director-error">{error}</p>}
+
+        {!proposal && savedDrafts.length > 0 && (
+          <div className="scene-director-saved-drafts">
+            {savedDrafts.map((d) => (
+              <Button
+                key={d.id}
+                variant="secondary"
+                onClick={() => setProposal((d.content as DirectorDraft)._ui)}
+              >
+                Resume your {(d.content as DirectorDraft).field} draft
+              </Button>
+            ))}
+          </div>
+        )}
 
         {findings.map((finding) => (
           <article
@@ -348,6 +432,8 @@ export default function SceneDirector({
                   </div>
                 )}
 
+                <DraftStatus lane={lane} />
+
                 {applyDiagnostics.length > 0 && (
                   <div className="scene-director-diagnostics">
                     <strong>Validation blocked the write:</strong>
@@ -370,6 +456,7 @@ export default function SceneDirector({
                   </Button>
                   <Button
                     onClick={() => {
+                      void lane.discard();
                       setProposal(null);
                       setApplyDiagnostics([]);
                     }}

@@ -59,6 +59,7 @@ from app.routers.world_creator import router as world_creator_router
 from app.routers.characters import router as characters_router
 from app.routers.galaxy import router as galaxy_router
 from app.routers.constellation import router as constellation_router
+from app.routers.drafts import router as drafts_router
 
 
 app = FastAPI(
@@ -73,6 +74,28 @@ app = FastAPI(
 # D2 (Canon-Safe Story Workspace, plan rev 4): an id declared by more
 # than one entity file is never resolved to one of them. Documented
 # contract: HTTP 409, detail.code == "ambiguous_id", with every path.
+@app.on_event("startup")
+def recover_interrupted_canon_writes() -> None:
+    """D9 (Studio Draft Lane §4.7): finish or roll back any Canon write a
+    crash interrupted, before serving requests. If it can't be recovered
+    automatically, writes stay refused (503) until the owner repairs it;
+    reads keep working."""
+
+    from app.core import repository_root
+    from numeria_forge.integrity import IncompleteWriteError, recover_incomplete_writes
+
+    try:
+        actions = recover_incomplete_writes(repository_root() / "knowledge")
+    except IncompleteWriteError as error:
+        integrity_logger.error("canon_incomplete_write_unrecoverable error=%s", error)
+        return
+    except Exception as error:  # noqa: BLE001 - never block start-up
+        integrity_logger.error("canon_recovery_failed error=%s", error)
+        return
+    for action in actions:
+        integrity_logger.warning("canon_recovery %s", action)
+
+
 @app.exception_handler(AmbiguousEntityIdError)
 async def ambiguous_entity_id_handler(
     request: Request, exc: AmbiguousEntityIdError
@@ -248,6 +271,7 @@ app.include_router(world_creator_router)
 app.include_router(characters_router)
 app.include_router(galaxy_router)
 app.include_router(constellation_router)
+app.include_router(drafts_router)
 
 
 @app.get("/health")

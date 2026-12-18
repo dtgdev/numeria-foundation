@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, StatusMessage } from "../../components
 import type { BadgeTone } from "../../components/ui";
 
 import { useStudio } from "../../hooks";
+import { useResumeHost } from "../../drafts/useResumeHost";
 
 import { bookArtifactUrl, compileBook } from "../../api/bookStudio";
 import type { BookCompileResult } from "../../api/bookStudio";
@@ -135,6 +136,17 @@ export default function BookStudio() {
   // exactly.
   const [editingLearningChapter, setEditingLearningChapter] =
     useState<BookChapter | null>(null);
+
+  // Studio Draft Lane: Home "Resume" of a learning-block draft opens its
+  // chapter's Learning Model screen once the book is loaded.
+  const [resumeLearningSceneId, setResumeLearningSceneId] = useState<string | null>(null);
+  useResumeHost(["learning-block"], (request) => {
+    if (!request.targetId) return;
+    const scene = entities.find((entity) => entity.id === request.targetId);
+    const bookId = (scene?.data.book as { id?: string } | undefined)?.id;
+    if (bookId) setSelectedBookId(bookId);
+    setResumeLearningSceneId(request.targetId);
+  });
   // v5.4.0 -- true while Continue Creating is finding-or-creating the
   // book's Production and handing off to Production Studio for the
   // "publish" step. A real async operation (a Production entity may
@@ -164,6 +176,15 @@ export default function BookStudio() {
         : null,
     [selectedBook, entities],
   );
+
+  useEffect(() => {
+    if (!resumeLearningSceneId || !experience) return;
+    const chapter = experience.chapters.find((c) => c.scene.id === resumeLearningSceneId);
+    if (chapter) {
+      setEditingLearningChapter(chapter);
+      setResumeLearningSceneId(null);
+    }
+  }, [resumeLearningSceneId, experience]);
 
   // v4.31.0 -- the Chapter Learning Model + deterministic educational
   // completeness (client mirror of EducationalCompletenessValidator).
