@@ -1,0 +1,117 @@
+/* Studio Navigation Consolidation: per-space sub-navigation under the
+ * shell header. Items wrap onto a second line when the space has more
+ * than fits (Production on a tablet), so nothing is hidden off-screen. */
+.space-navigation {
+  padding: 0 var(--numeria-space-5);
+  border-bottom: 1px solid var(--numeria-border);
+  background: var(--numeria-background);
+}
+
+.space-navigation-row {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 0 var(--numeria-space-1);
+}
+
+.space-navigation-group {
+  display: flex;
+  align-items: stretch;
+  gap: var(--numeria-space-1);
+  margin-left: var(--numeria-space-3);
+  padding-left: var(--numeria-space-3);
+  border-left: 1px solid var(--numeria-border);
+}
+
+.space-navigation-group-label {
+  align-self: center;
+  margin-right: var(--numeria-space-1);
+  color: var(--numeria-text-muted);
+  font-size: 0.65rem;
+  font-weight: var(--numeria-font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.space-navigation-item {
+  position: relative;
+  min-height: 44px;
+  padding: 0 var(--numeria-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--numeria-text-secondary);
+  font-size: var(--numeria-font-size-sm);
+  font-weight: var(--numeria-font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.space-navigation-item:hover {
+  color: var(--numeria-text-primary);
+}
+
+.space-navigation-item.active {
+  color: var(--numeria-text-primary);
+  font-weight: var(--numeria-font-weight-bold);
+}
+
+.space-navigation-item.active::after {
+  content: "";
+  position: absolute;
+  right: var(--numeria-space-2);
+  bottom: 0;
+  left: var(--numeria-space-2);
+  height: 3px;
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-canon-blue);
+}
+
+.space-navigation-item:focus-visible {
+  outline: 2px solid var(--numeria-canon-blue);
+  outline-offset: -2px;
+}
+
+.space-navigation-crosslink {
+  margin-left: var(--numeria-space-3);
+  color: var(--numeria-canon-blue);
+}
+
+.space-navigation-crosslink-where {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* "Recently visited" shortcuts, shown within Home only. */
+.space-navigation-recents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--numeria-space-1) var(--numeria-space-2);
+  padding: var(--numeria-space-2) 0 var(--numeria-space-3);
+}
+
+.space-navigation-recent {
+  min-height: 44px;
+  padding: 2px 12px;
+  border: 1px solid var(--numeria-border);
+  border-radius: var(--numeria-radius-pill);
+  background: var(--numeria-surface);
+  color: var(--numeria-text-secondary);
+  font: inherit;
+  font-size: var(--numeria-font-size-sm);
+  cursor: pointer;
+}
+
+.space-navigation-recent:hover {
+  border-color: var(--numeria-canon-blue);
+  color: var(--numeria-text-primary);
+}
+
+.space-navigation-recent:focus-visible {
+  outline: 2px solid var(--numeria-canon-blue);
+  outline-offset: 2px;
+}

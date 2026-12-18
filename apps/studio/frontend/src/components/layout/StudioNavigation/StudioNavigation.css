@@ -299,3 +299,37 @@
 .studio-navigation-department-operations .studio-navigation-item small {
   color: var(--numeria-text-muted);
 }
+
+/* Studio Navigation Consolidation: five spaces. Library sits apart
+ * below a divider, visually secondary (as Operations was). Not pushed
+ * to the bottom: on long screens the rail is page-height, which would
+ * put Library below the fold. */
+.studio-navigation-spaces-secondary {
+  margin-top: var(--numeria-space-4);
+  padding-top: var(--numeria-space-3);
+  border-top: 1px solid var(--numeria-border);
+}
+
+.studio-navigation-item-secondary:not(.active) {
+  opacity: 0.82;
+}
+
+.studio-navigation-item:focus-visible {
+  outline: 2px solid var(--numeria-canon-blue);
+  outline-offset: 2px;
+}
+
+/* Narrow layout (the shell stacks under 760px): the five spaces wrap
+ * onto as many lines as they need instead of scrolling out of view,
+ * and Library keeps its own row, set apart by its border. */
+@media (max-width: 760px) {
+  .studio-navigation-spaces,
+  .studio-navigation-spaces-secondary {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .studio-navigation-spaces-secondary {
+    margin-top: var(--numeria-space-2);
+  }
+}
