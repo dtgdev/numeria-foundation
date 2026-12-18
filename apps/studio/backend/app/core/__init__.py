@@ -43,6 +43,17 @@ class CanonRootRejected(RuntimeError):
 
 
 def repository_root() -> Path:
+    """The repository root, or the guarded synthetic root in NUMERIA_CANON_ROOT.
+
+    Honouring the override here (canon-write-integrity §8) sends every
+    Studio read *and write* -- Canon records, the ledger, build output --
+    to the synthetic temp root during tests and walkthroughs, never to
+    the real checkout.
+    """
+    override = os.environ.get(CANON_ROOT_ENV)
+    if override:
+        return guard_fixture_root(Path(override))
+
     current = Path(__file__).resolve()
 
     for parent in current.parents:
@@ -212,6 +223,16 @@ def _build_integrity(
 
 
 def load_canon(root: Path | None = None) -> CanonGraph:
+    """Load the Canon under the shared read lock (canon-write-integrity
+    §5.2.4), so the graph never reflects half of a multi-file write."""
+    from numeria_forge.integrity.lock import canon_read_lock
+
+    resolved = guard_fixture_root(root) if root is not None else canon_root()
+    with canon_read_lock(resolved):
+        return _load_canon_unlocked(resolved)
+
+
+def _load_canon_unlocked(root: Path) -> CanonGraph:
     """Walk `<root>/knowledge/**/entity.yaml` into a CanonGraph.
 
     Per-file collection: a single unreadable or malformed file no longer
@@ -220,7 +241,6 @@ def load_canon(root: Path | None = None) -> CanonGraph:
     id/path mismatches, duplicate relationships and multiple Productions
     per Book are reported, never resolved. Read-only.
     """
-    root = guard_fixture_root(root) if root is not None else canon_root()
     knowledge_root = root / "knowledge"
 
     entities: list[CanonEntity] = []

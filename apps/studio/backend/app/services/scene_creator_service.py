@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from app.core.canon_writes import studio_canon_write
 from app.core import repository_root
 from app.models.creator import (
     PublishedScene,
@@ -163,38 +164,30 @@ class SceneCreatorService:
                 or "The draft failed real-time Canon validation."
             )
 
-        scene_id = validation.proposed_id
+        with studio_canon_write() as canon_write:
+            scene_id = canon_write.allocate_for_type("Scene")
 
-        if scene_id is None:
-            raise RuntimeError("Unable to generate scene ID.")
+            if scene_id is None:
+                raise RuntimeError("Unable to generate scene ID.")
 
-        directory = (
-            self._scenes_root() / f"{scene_id}-{slugify(draft.name)}"
-        )
-
-        if directory.exists():
-            raise FileExistsError(
-                f"Scene directory already exists: {directory}"
+            directory = (
+                self._scenes_root() / f"{scene_id}-{slugify(draft.name)}"
             )
 
-        directory.mkdir(parents=True, exist_ok=False)
+            if directory.exists():
+                raise FileExistsError(
+                    f"Scene directory already exists: {directory}"
+                )
 
-        entity = self._entity_dict(scene_id, draft)
-        entity_path = directory / "entity.yaml"
+            entity = self._entity_dict(scene_id, draft)
+            entity_path = directory / "entity.yaml"
 
-        try:
-            entity_path.write_text(
+            canon_write.write_text(entity_path,
                 yaml.safe_dump(
                     entity, sort_keys=False, allow_unicode=True, width=88
                 ),
                 encoding="utf-8",
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            directory.rmdir()
-            raise
 
         graph_service.refresh()
 

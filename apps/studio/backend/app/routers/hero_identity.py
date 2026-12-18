@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.hero_identity import (
     HeroIdentityApplyRequest,
     HeroIdentityApplyResponse,
@@ -37,6 +38,8 @@ def apply_hero_identity(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

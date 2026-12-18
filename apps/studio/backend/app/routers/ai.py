@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.ai import AiDraftRequest, AiDraftResponse, AiStatusResponse
 from app.services.ai_assist_service import (
     AiAssistUnavailableError,
@@ -28,6 +29,8 @@ def generate_ai_draft(request: AiDraftRequest) -> AiDraftResponse:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

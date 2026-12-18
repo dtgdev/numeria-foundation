@@ -26,6 +26,14 @@ from app.main import app
 from app.services.compiler_service import CompilerService
 
 
+
+@pytest.fixture(autouse=True)
+def _use_synthetic_repo(synthetic_repo):
+    """canon-write-integrity §8: run against a synthetic temp foundation,
+    never the real checkout's Canon or build output."""
+
+    return synthetic_repo
+
 @pytest.fixture(autouse=True)
 def _fresh_compiler_service(monkeypatch: pytest.MonkeyPatch) -> CompilerService:
     """A brand-new `CompilerService` for every test -- no `_last_result`
@@ -38,7 +46,7 @@ def _fresh_compiler_service(monkeypatch: pytest.MonkeyPatch) -> CompilerService:
 
 
 @pytest.fixture(autouse=True)
-def _clean_build_directory():
+def _clean_build_directory(synthetic_repo):
     """Compiling for real writes `build/` under the real repo root.
     Remove it before and after every test so these tests don't leave
     build artifacts behind in the working tree, and don't inherit

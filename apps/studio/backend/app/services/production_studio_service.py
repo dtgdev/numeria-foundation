@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.commands._workspace_shared import (
     next_entity_id,
     next_relationship_id,
@@ -124,31 +125,49 @@ def create_production(book_id: str, name: str | None) -> ProductionSummary:
     book_name = str(book.get("title") or book.get("name") or book_id)
     production_name = name or book_name
 
-    production_id = next_entity_id(knowledge_root, "Production")
-    production_slug = slugify(production_name)
-
-    write_entity(
-        knowledge_root,
-        collection="productions",
-        entity_id=production_id,
-        slug=production_slug,
-        yaml_body=_production_yaml(production_id=production_id, name=production_name, book_id=book_id),
+    existing_productions = sorted(
+        str((rel.get("target") or {}).get("id"))
+        for rel in canon.relationships()
+        if rel.type == "HAS_PRODUCTION" and (rel.get("source") or {}).get("id") == book_id
+    )
+    warnings = (
+        [
+            f"{book_id} already has {len(existing_productions)} Production(s): "
+            f"{', '.join(existing_productions)}. A new one was created; it doesn't "
+            "borrow or merge with them."
+        ]
+        if existing_productions
+        else []
     )
 
-    rel_id = next_relationship_id(knowledge_root)
-    rel_slug = slugify(f"{book.get('slug') or book_id} has production {production_slug}")
-    write_entity(
-        knowledge_root,
-        collection="relationships",
-        entity_id=rel_id,
-        slug=rel_slug,
-        yaml_body=_relationship_yaml(
-            rel_id=rel_id, book_id=book_id, book_name=book_name,
-            production_id=production_id, production_name=production_name,
-        ),
-    )
+    with open_canon_write(knowledge_root):
+        production_id = next_entity_id(knowledge_root, "Production")
+        production_slug = slugify(production_name)
 
-    return ProductionSummary(id=production_id, name=production_name, book_id=book_id)
+        write_entity(
+            knowledge_root,
+            collection="productions",
+            entity_id=production_id,
+            slug=production_slug,
+            yaml_body=_production_yaml(production_id=production_id, name=production_name, book_id=book_id),
+        )
+
+        rel_id = next_relationship_id(knowledge_root)
+        rel_slug = slugify(f"{book.get('slug') or book_id} has production {production_slug}")
+        write_entity(
+            knowledge_root,
+            collection="relationships",
+            entity_id=rel_id,
+            slug=rel_slug,
+            yaml_body=_relationship_yaml(
+                rel_id=rel_id, book_id=book_id, book_name=book_name,
+                production_id=production_id, production_name=production_name,
+            ),
+        )
+
+    return ProductionSummary(
+        id=production_id, name=production_name, book_id=book_id, warnings=warnings
+    )
 
 
 def get_production_status(production_id: str) -> ProductionStatus:

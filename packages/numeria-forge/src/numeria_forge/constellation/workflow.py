@@ -32,6 +32,7 @@ from typing import Any
 import yaml
 
 from numeria_forge.commands._workspace_shared import next_entity_id, write_entity
+from numeria_forge.integrity import open_canon_write, update_record_file
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -109,9 +110,10 @@ def _entity_path(knowledge_root: Path, entity: CanonEntity) -> Path:
 
 
 def _write_data(path: Path, data: dict[str, Any]) -> None:
-    path.write_text(
+    update_record_file(
+        path,
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=88),
-        encoding="utf-8",
+        canon_id=data.get("id"),
     )
 
 
@@ -224,27 +226,28 @@ def create_revision(*, knowledge_root: Path, constellation_id: str) -> CanonEnti
             code=NOT_PUBLISHED_CODE,
         )
 
-    new_id = next_entity_id(knowledge_root, "Constellation")
-    slug = str(entity.data.get("slug") or "")
-    seeded: dict[str, Any] = {
-        "id": new_id,
-        "name": entity.data.get("name"),
-        "type": "Constellation",
-        "status": DRAFT,
-        "version": "1.0.0",
-        "previous_revision_id": entity.id,
-    }
-    for field in _CARRIED_FIELDS:
-        if field != "name":
-            seeded[field] = entity.data.get(field)
+    with open_canon_write(knowledge_root):
+        new_id = next_entity_id(knowledge_root, "Constellation")
+        slug = str(entity.data.get("slug") or "")
+        seeded: dict[str, Any] = {
+            "id": new_id,
+            "name": entity.data.get("name"),
+            "type": "Constellation",
+            "status": DRAFT,
+            "version": "1.0.0",
+            "previous_revision_id": entity.id,
+        }
+        for field in _CARRIED_FIELDS:
+            if field != "name":
+                seeded[field] = entity.data.get(field)
 
-    body = yaml.safe_dump(seeded, sort_keys=False, allow_unicode=True, width=88)
-    write_entity(
-        knowledge_root,
-        collection=COLLECTION,
-        entity_id=new_id,
-        slug=f"{slug}-revision",
-        yaml_body=body,
-    )
+        body = yaml.safe_dump(seeded, sort_keys=False, allow_unicode=True, width=88)
+        write_entity(
+            knowledge_root,
+            collection=COLLECTION,
+            entity_id=new_id,
+            slug=f"{slug}-revision",
+            yaml_body=body,
+        )
 
     return _find_constellation(_load_canon(knowledge_root), new_id)

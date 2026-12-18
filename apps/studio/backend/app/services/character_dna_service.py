@@ -27,6 +27,7 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.character_dna import (
     ApprovalDiagnostic,
     DnaResolutionError,
@@ -60,6 +61,7 @@ from numeria_forge.character_dna.vocabulary import (
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.character_dna import (
     ApprovalDiagnosticModel,
@@ -537,52 +539,53 @@ class CharacterDnaService:
 
         character_name = str(character.data.get("name") or request.character_id)
         name = request.name or f"{character_name} -- Character DNA"
-        entity_id = next_entity_id(knowledge_root, "CharacterDna")
-        slug = slugify(name)
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "CharacterDna")
+            slug = slugify(name)
 
-        # v2.8.1 -- "Character DNA Canon-Seeded Identity". Seed Canon
-        # Identity's three most load-bearing fields directly from the
-        # real Character Canon record this DNA belongs to, rather than
-        # leaving a brand-new DRAFT's "Who are they?" page entirely
-        # blank -- `canonical_name`/`role`/`mathematical_domain` all
-        # already exist on `Character` (see knowledge/characters/*/
-        # entity.yaml's own `name`/`role`/`mathematicalDomain` fields),
-        # so copying them here is never a guess, only ever real Canon
-        # data the author can still freely edit or clear. `role`/
-        # `mathematical_domain` are only set if the Character actually
-        # carries them -- never fabricated as empty strings.
-        character_role = str(character.data.get("role") or "").strip()
-        character_domain = str(character.data.get("mathematicalDomain") or "").strip()
-        identity_seed: dict[str, Any] = {"canonical_name": character_name}
-        if character_role:
-            identity_seed["role"] = character_role
-        if character_domain:
-            identity_seed["mathematical_domain"] = character_domain
+            # v2.8.1 -- "Character DNA Canon-Seeded Identity". Seed Canon
+            # Identity's three most load-bearing fields directly from the
+            # real Character Canon record this DNA belongs to, rather than
+            # leaving a brand-new DRAFT's "Who are they?" page entirely
+            # blank -- `canonical_name`/`role`/`mathematical_domain` all
+            # already exist on `Character` (see knowledge/characters/*/
+            # entity.yaml's own `name`/`role`/`mathematicalDomain` fields),
+            # so copying them here is never a guess, only ever real Canon
+            # data the author can still freely edit or clear. `role`/
+            # `mathematical_domain` are only set if the Character actually
+            # carries them -- never fabricated as empty strings.
+            character_role = str(character.data.get("role") or "").strip()
+            character_domain = str(character.data.get("mathematicalDomain") or "").strip()
+            identity_seed: dict[str, Any] = {"canonical_name": character_name}
+            if character_role:
+                identity_seed["role"] = character_role
+            if character_domain:
+                identity_seed["mathematical_domain"] = character_domain
 
-        entity: dict[str, Any] = {
-            "id": entity_id,
-            "name": name,
-            "type": "CharacterDna",
-            "status": "DRAFT",
-            "version": "1.0.0",
-            "slug": slug,
-            "character": {"id": request.character_id},
-            "is_default": False,
-            "revision": 1,
-            "identity": identity_seed,
-            "biology": {},
-            "appearance": {},
-            "clothing": {},
-            "personality": {},
-        }
+            entity: dict[str, Any] = {
+                "id": entity_id,
+                "name": name,
+                "type": "CharacterDna",
+                "status": "DRAFT",
+                "version": "1.0.0",
+                "slug": slug,
+                "character": {"id": request.character_id},
+                "is_default": False,
+                "revision": 1,
+                "identity": identity_seed,
+                "biology": {},
+                "appearance": {},
+                "clothing": {},
+                "personality": {},
+            }
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
         graph_service.refresh()
 
         return self.get_character_dna(entity_id)
@@ -608,7 +611,7 @@ class CharacterDnaService:
         data["name"] = request.fields.name or data.get("name")
         data.update(new_blocks)
 
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_character_dna(dna_id)

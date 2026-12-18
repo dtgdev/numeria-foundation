@@ -9,6 +9,7 @@ doesn't.
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.character_reference_set import (
     CharacterOption,
     CharacterReferenceSetDetail,
@@ -74,6 +75,8 @@ def create_character_reference_set(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

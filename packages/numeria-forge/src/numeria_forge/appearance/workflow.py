@@ -68,6 +68,7 @@ from numeria_forge.appearance.vocabulary import (
     SUPPORTED_HEIGHT_CATEGORIES,
 )
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
+from numeria_forge.integrity import open_canon_write, update_record_file
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
@@ -356,7 +357,7 @@ def approve_appearance(
         "revision": int(data.get("revision") or 1),
         "change_summary": change_summary or "",
     }
-    entity.source_path.write_text(_dump(data), encoding="utf-8")
+    update_record_file(entity.source_path, _dump(data), canon_id=entity.id)
 
     if make_default:
         #  Clear `is_default` on every OTHER CANON sibling for this
@@ -370,7 +371,7 @@ def approve_appearance(
             if sibling.id != appearance_id and sibling.get("is_default") is True:
                 sibling_data = dict(sibling.data)
                 sibling_data["is_default"] = False
-                sibling.source_path.write_text(_dump(sibling_data), encoding="utf-8")
+                update_record_file(sibling.source_path, _dump(sibling_data), canon_id=sibling.id)
 
     refreshed_canon = _load_canon(knowledge_root)
     refreshed = refreshed_canon.entities.get(appearance_id)
@@ -409,43 +410,44 @@ def create_revision(*, knowledge_root: Path, appearance_id: str) -> CanonEntity:
             code=NOT_CANON_CODE,
         )
 
-    new_entity_id = next_entity_id(knowledge_root, "CharacterAppearance")
-    name = str(original.get("name") or new_entity_id)
-    new_revision = int(original.data.get("revision") or 1) + 1
-    #  A revision's slug must never collide with the CANON original's own
-    #  slug (or any earlier revision's) -- DuplicateSlugValidator treats
-    #  that as a hard ERROR, and every revision otherwise shares the same
-    #  Character name. Suffix with the revision number, the same
-    #  "-take-{n}" disambiguation `artwork.pipeline` already uses to keep
-    #  repeated ArtworkTake/VoiceTake slugs for one Character unique.
-    slug = slugify(f"{name}-revision-{new_revision}")
+    with open_canon_write(knowledge_root):
+        new_entity_id = next_entity_id(knowledge_root, "CharacterAppearance")
+        name = str(original.get("name") or new_entity_id)
+        new_revision = int(original.data.get("revision") or 1) + 1
+        #  A revision's slug must never collide with the CANON original's own
+        #  slug (or any earlier revision's) -- DuplicateSlugValidator treats
+        #  that as a hard ERROR, and every revision otherwise shares the same
+        #  Character name. Suffix with the revision number, the same
+        #  "-take-{n}" disambiguation `artwork.pipeline` already uses to keep
+        #  repeated ArtworkTake/VoiceTake slugs for one Character unique.
+        slug = slugify(f"{name}-revision-{new_revision}")
 
-    new_data: dict[str, Any] = {
-        "id": new_entity_id,
-        "name": name,
-        "type": "CharacterAppearance",
-        "status": "DRAFT",
-        "version": "1.0.0",
-        "slug": slug,
-        "character": {"id": _character_id_of(original.data)},
-        "revision": new_revision,
-        "previous_revision_id": original.id,
-    }
-    for field_name in _CARRIED_FIELDS:
-        if field_name in ("name",):
-            continue
-        if field_name in original.data:
-            new_data[field_name] = original.data[field_name]
-    if isinstance(original.data.get("diversity_attributes"), dict):
-        new_data["diversity_attributes"] = dict(original.data["diversity_attributes"])
+        new_data: dict[str, Any] = {
+            "id": new_entity_id,
+            "name": name,
+            "type": "CharacterAppearance",
+            "status": "DRAFT",
+            "version": "1.0.0",
+            "slug": slug,
+            "character": {"id": _character_id_of(original.data)},
+            "revision": new_revision,
+            "previous_revision_id": original.id,
+        }
+        for field_name in _CARRIED_FIELDS:
+            if field_name in ("name",):
+                continue
+            if field_name in original.data:
+                new_data[field_name] = original.data[field_name]
+        if isinstance(original.data.get("diversity_attributes"), dict):
+            new_data["diversity_attributes"] = dict(original.data["diversity_attributes"])
 
-    write_entity(
-        knowledge_root,
-        collection=COLLECTION,
-        entity_id=new_entity_id,
-        slug=slug,
-        yaml_body=_dump(new_data),
-    )
+        write_entity(
+            knowledge_root,
+            collection=COLLECTION,
+            entity_id=new_entity_id,
+            slug=slug,
+            yaml_body=_dump(new_data),
+        )
 
     refreshed_canon = _load_canon(knowledge_root)
     refreshed = refreshed_canon.entities.get(new_entity_id)

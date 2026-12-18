@@ -15,6 +15,7 @@ from numeria_forge.commands.galaxy import galaxy_app
 from numeria_forge.commands.constellation import constellation_app
 from numeria_forge.commands.graph import graph_app
 from numeria_forge.commands.init import init_repository
+from numeria_forge.commands.integrity import integrity_app
 from numeria_forge.commands.learn import learn_app
 from numeria_forge.commands.permission import permission_app
 from numeria_forge.commands.production import production_app
@@ -42,6 +43,11 @@ def version_command() -> None:
 
 
 app.command("init")(init_repository)
+app.add_typer(
+    integrity_app,
+    name="integrity",
+    help="Validate Canon ID and relationship integrity (canon-write-integrity).",
+)
 app.add_typer(
     graph_app,
     name="graph",

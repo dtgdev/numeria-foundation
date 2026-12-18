@@ -40,6 +40,7 @@ from numeria_forge.commands._workspace_shared import (
     slugify,
     write_entity,
 )
+from numeria_forge.integrity import open_canon_write, update_record_file
 from numeria_forge.domain.canon import CanonEntity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.permissions.roles import ROLES
@@ -184,17 +185,18 @@ def add_member(
             ALREADY_MEMBER, f"'{user}' is already an active member of '{workspace_id}'"
         )
 
-    entity_id = next_entity_id(knowledge_root, "WorkspaceMembership")
-    slug = slugify(f"{target_user.get('slug') or target_user.id} {role} of {workspace_id}")
-    name = f"{target_user.get('display_name') or target_user.id} -- {role} of {workspace_id}"
+    with open_canon_write(knowledge_root):
+        entity_id = next_entity_id(knowledge_root, "WorkspaceMembership")
+        slug = slugify(f"{target_user.get('slug') or target_user.id} {role} of {workspace_id}")
+        name = f"{target_user.get('display_name') or target_user.id} -- {role} of {workspace_id}"
 
-    body = _membership_yaml(
-        entity_id=entity_id, name=name, slug=slug,
-        user_id=target_user.id, workspace_id=workspace_id, role=role,
-    )
-    path = write_entity(
-        knowledge_root, collection="memberships", entity_id=entity_id, slug=slug, yaml_body=body,
-    )
+        body = _membership_yaml(
+            entity_id=entity_id, name=name, slug=slug,
+            user_id=target_user.id, workspace_id=workspace_id, role=role,
+        )
+        path = write_entity(
+            knowledge_root, collection="memberships", entity_id=entity_id, slug=slug, yaml_body=body,
+        )
 
     return MembershipChange(
         membership_id=entity_id, user_id=target_user.id, workspace_id=workspace_id,
@@ -246,7 +248,7 @@ def change_role(
         slug=str(membership.get("slug") or slugify(membership.id)),
         user_id=target_user.id, workspace_id=workspace_id, role=new_role,
     )
-    membership.source_path.write_text(body, encoding="utf-8")
+    update_record_file(membership.source_path, body, canon_id=membership.id)
 
     return MembershipChange(
         membership_id=membership.id, user_id=target_user.id, workspace_id=workspace_id,
@@ -285,8 +287,10 @@ def remove_member(
 
     data = yaml.safe_load(membership.source_path.read_text(encoding="utf-8"))
     data["membership_status"] = "revoked"
-    membership.source_path.write_text(
-        yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    update_record_file(
+        membership.source_path,
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        canon_id=membership.id,
     )
 
     return MembershipChange(

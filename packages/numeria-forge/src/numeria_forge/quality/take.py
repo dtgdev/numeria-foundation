@@ -26,6 +26,7 @@ from pathlib import Path
 import yaml
 from datetime import datetime, timezone
 
+from numeria_forge.integrity import update_record_file
 from numeria_forge.appearance import find_appearance_for_character
 from numeria_forge.domain.canon.canon import Canon
 from numeria_forge.domain.canon.entity import CanonEntity
@@ -166,9 +167,10 @@ def evaluate_artwork_take(
 
     data = dict(take.data)
     data["quality"] = report.to_dict()
-    take.source_path.write_text(
+    update_record_file(
+        take.source_path,
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
+        canon_id=take.id,
     )
 
     return report
@@ -215,9 +217,10 @@ def record_manual_quality_review(
     }
     data["quality"] = quality_block
 
-    take.source_path.write_text(
+    update_record_file(
+        take.source_path,
         yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
+        canon_id=take.id,
     )
 
     return quality_block["manual_review"]

@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.composition import (
     CompositionResolutionError,
@@ -31,6 +32,7 @@ from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.domain.canon.validation.composition_bible import CompositionBibleValidator
 from numeria_forge.domain.canon.validation.context import ValidationContext
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.composition_bible import (
     CompositionBibleDetail,
@@ -195,42 +197,43 @@ class CompositionBibleService:
         self, request: CreateCompositionBibleRequest
     ) -> CompositionBibleDetail:
         knowledge_root = _knowledge_root()
-        entity_id = next_entity_id(knowledge_root, "CompositionBible")
-        fields = request.fields
-        slug = slugify(fields.name)
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "CompositionBible")
+            fields = request.fields
+            slug = slugify(fields.name)
 
-        entity: dict[str, Any] = {
-            "id": entity_id,
-            "name": fields.name,
-            "type": "CompositionBible",
-            "status": "DRAFT",
-            "version": "1.0.0",
-            "slug": slug,
-            "is_default": fields.is_default,
-            "camera_distance": fields.camera_distance,
-            "camera_angle": fields.camera_angle,
-            "subject_placement": fields.subject_placement,
-            "reading_direction": fields.reading_direction,
-            "focus_strategy": fields.focus_strategy,
-            "background_complexity": fields.background_complexity,
-            "foreground_density": fields.foreground_density,
-            "negative_space": fields.negative_space,
-            "visual_emphasis": fields.visual_emphasis,
-            "page_orientation": fields.page_orientation,
-            "text_safe_area": fields.text_safe_area,
-            "horizon_position": fields.horizon_position,
-            "depth_layers": list(fields.depth_layers),
-            "target_use": list(fields.target_use),
-            "description": fields.description,
-        }
+            entity: dict[str, Any] = {
+                "id": entity_id,
+                "name": fields.name,
+                "type": "CompositionBible",
+                "status": "DRAFT",
+                "version": "1.0.0",
+                "slug": slug,
+                "is_default": fields.is_default,
+                "camera_distance": fields.camera_distance,
+                "camera_angle": fields.camera_angle,
+                "subject_placement": fields.subject_placement,
+                "reading_direction": fields.reading_direction,
+                "focus_strategy": fields.focus_strategy,
+                "background_complexity": fields.background_complexity,
+                "foreground_density": fields.foreground_density,
+                "negative_space": fields.negative_space,
+                "visual_emphasis": fields.visual_emphasis,
+                "page_orientation": fields.page_orientation,
+                "text_safe_area": fields.text_safe_area,
+                "horizon_position": fields.horizon_position,
+                "depth_layers": list(fields.depth_layers),
+                "target_use": list(fields.target_use),
+                "description": fields.description,
+            }
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
         graph_service.refresh()
 
         return self.get_composition_bible(entity_id)
@@ -267,7 +270,7 @@ class CompositionBibleService:
         data["target_use"] = list(fields.target_use)
         data["description"] = fields.description
 
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_composition_bible(composition_bible_id)
@@ -289,7 +292,7 @@ class CompositionBibleService:
 
         data = dict(entity.data)
         data["status"] = "CANON"
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_composition_bible(composition_bible_id)

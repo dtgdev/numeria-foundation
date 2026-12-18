@@ -30,7 +30,6 @@ declare a member" section.
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import typer
@@ -40,11 +39,12 @@ from rich.table import Table
 
 from numeria_forge.commands._shared import resolve_knowledge_root
 from numeria_forge.commands._workspace_shared import (
-    next_entity_id,
+    cli_canon_write,
     next_relationship_id,
     slugify,
     write_entity,
 )
+from numeria_forge.integrity import reserve_explicit_or_allocate
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.knowledge.model import CanonicalKnowledgeModel
 from numeria_forge.permissions import PermissionDenied, require
@@ -180,28 +180,29 @@ def create_command(
 
     _guard(canon, as_user=as_user, workspace_id=workspace)
 
-    entity_id = id_ or next_entity_id(knowledge_root, "Project")
-    resolved_slug = slug or slugify(name)
+    with cli_canon_write(knowledge_root, console) as write:
+        entity_id = reserve_explicit_or_allocate(write, "Project", id_)
+        resolved_slug = slug or slugify(name)
 
-    body = _project_yaml(
-        entity_id=entity_id,
-        name=name,
-        slug=resolved_slug,
-        workspace_id=workspace,
-        description=description,
-    )
-
-    try:
-        entity_path = write_entity(
-            knowledge_root,
-            collection="projects",
+        body = _project_yaml(
             entity_id=entity_id,
+            name=name,
             slug=resolved_slug,
-            yaml_body=body,
+            workspace_id=workspace,
+            description=description,
         )
-    except FileExistsError as exc:
-        console.print(f"[bold red]Error:[/bold red] {exc} already exists")
-        raise typer.Exit(code=1)
+
+        try:
+            entity_path = write_entity(
+                knowledge_root,
+                collection="projects",
+                entity_id=entity_id,
+                slug=resolved_slug,
+                yaml_body=body,
+            )
+        except FileExistsError as exc:
+            console.print(f"[bold red]Error:[/bold red] {exc} already exists")
+            raise typer.Exit(code=1)
 
     if as_json:
         console.print(
@@ -398,26 +399,27 @@ def reference_add_command(
         )
         raise typer.Exit(code=1)
 
-    rel_id = next_relationship_id(knowledge_root)
-    slug = slugify(f"{project_entity.get('slug') or project} references {slugify(str(target_entity.get('name') or entity))}")
+    with cli_canon_write(knowledge_root, console):
+        rel_id = next_relationship_id(knowledge_root)
+        slug = slugify(f"{project_entity.get('slug') or project} references {slugify(str(target_entity.get('name') or entity))}")
 
-    body = _relationship_yaml(
-        rel_id=rel_id,
-        source_id=project,
-        source_name=_display_name(project_entity),
-        target_id=entity,
-        target_type=target_entity.type,
-        target_name=_display_name(target_entity),
-        description=description,
-    )
+        body = _relationship_yaml(
+            rel_id=rel_id,
+            source_id=project,
+            source_name=_display_name(project_entity),
+            target_id=entity,
+            target_type=target_entity.type,
+            target_name=_display_name(target_entity),
+            description=description,
+        )
 
-    entity_path = write_entity(
-        knowledge_root,
-        collection="relationships",
-        entity_id=rel_id,
-        slug=slug,
-        yaml_body=body,
-    )
+        entity_path = write_entity(
+            knowledge_root,
+            collection="relationships",
+            entity_id=rel_id,
+            slug=slug,
+            yaml_body=body,
+        )
 
     if as_json:
         console.print(json.dumps({"id": rel_id, "project": project, "entity": entity, "path": str(entity_path)}))
@@ -488,7 +490,8 @@ def reference_remove_command(
         )
         raise typer.Exit(code=1)
 
-    shutil.rmtree(match.source_path.parent)
+    with cli_canon_write(knowledge_root, console) as write:
+        write.remove_tree(match.source_path.parent)
 
     if as_json:
         console.print(json.dumps({"id": match.id, "project": project, "entity": entity, "removed": True}))

@@ -1,0 +1,74 @@
+# Studio browser tests (canon-write-integrity §9), Chromium only.
+# Runs against a synthetic foundation in the runner's temp folder, never
+# the repository's knowledge/. ADVISORY until branch protection makes it
+# a required check (a separate owner approval).
+
+name: Studio E2E
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/world-studio
+    paths:
+      - "apps/studio/**"
+      - "knowledge/ontology/**"
+      - "packages/numeria-forge/src/numeria_forge/integrity/**"
+      - ".github/workflows/studio-e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/studio/frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend dependencies
+        working-directory: apps/studio/backend
+        run: python -m pip install -r requirements.txt python-multipart
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/studio/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apps/studio/frontend/package-lock.json') }}
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e tests
+        env:
+          E2E_PYTHON: python
+        run: npx playwright test
+
+      - name: Upload report and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/studio/frontend/playwright-report
+            apps/studio/frontend/test-results
+          retention-days: 7

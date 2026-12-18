@@ -10,11 +10,22 @@ authoring mechanics are identical; only their YAML *content* differs.
 
 from __future__ import annotations
 
+import contextlib
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
-from numeria_forge.domain.canon.loader import CanonLoader
-from numeria_forge.domain.canon.prefixes import PREFIX_BY_TYPE, RELATIONSHIP_PREFIX
+import typer
+
+from numeria_forge.integrity import (
+    CanonIdError,
+    CanonLockTimeout,
+    CanonWrite,
+    CanonWriteRejected,
+    LedgerError,
+    active_write,
+    open_canon_write,
+)
 
 
 def slugify(name: str) -> str:
@@ -23,25 +34,15 @@ def slugify(name: str) -> str:
 
 
 def next_entity_id(knowledge_root: Path, entity_type: str) -> str:
-    """The next sequential id for `entity_type` (e.g. NUM-WS-000004),
-    one past the highest-numbered entity of that type already in the
-    Canon. Scans the real, currently-loaded Canon (not just directory
-    names) so a stale or hand-renamed directory can never produce a
-    duplicate id.
+    """The next ID for `entity_type`, from the shared allocator.
+
+    Must be called inside `with CanonWrite(knowledge_root)` (or
+    `open_canon_write`): the ID is reserved in the Canon ledger when that
+    write commits, so it can never be handed out twice, even after the
+    record is deleted (canon-write-integrity §4).
     """
 
-    prefix = PREFIX_BY_TYPE[entity_type]
-    canon = CanonLoader().load(knowledge_root)
-
-    highest = 0
-    pattern = re.compile(rf"^{re.escape(prefix)}-(\d{{6}})$")
-
-    for entity in canon.by_type(entity_type):
-        match = pattern.match(entity.id)
-        if match:
-            highest = max(highest, int(match.group(1)))
-
-    return f"{prefix}-{highest + 1:06d}"
+    return active_write(knowledge_root).allocate_for_type(entity_type)
 
 
 def write_entity(
@@ -56,7 +57,8 @@ def write_entity(
     `<knowledge_root>/<collection>/<entity_id>-<slug>/entity.yaml`,
     matching Canon Law #1's `<id>-<slug>` directory convention.
     Raises `FileExistsError` if that directory is already taken,
-    rather than silently overwriting an existing entity.
+    rather than silently overwriting an existing entity. Must run inside
+    an open `CanonWrite`; the file is written when that write commits.
     """
 
     directory = knowledge_root / collection / f"{entity_id}-{slug}"
@@ -64,36 +66,29 @@ def write_entity(
     if directory.exists():
         raise FileExistsError(directory)
 
-    directory.mkdir(parents=True)
     entity_path = directory / "entity.yaml"
-    entity_path.write_text(yaml_body, encoding="utf-8")
+    # Staged in the open CanonWrite: validated and written when it commits.
+    active_write(knowledge_root).create_file(entity_path, yaml_body)
 
     return entity_path
 
 
 def next_relationship_id(knowledge_root: Path) -> str:
-    """The next sequential relationship id (e.g. NUM-REL-000697), one
-    past the highest-numbered relationship entity already in the
-    Canon (v0.80.0 -- "Project References", for `forge project
-    reference add`). A relationship-specific sibling of
-    `next_entity_id` above: relationship entities are id'd under one
-    shared `NUM-REL` prefix (`RELATIONSHIP_PREFIX`) regardless of
-    their `type` (`PROJECT_REFERENCES`, `HAS_ARTWORK_TAKE`, ...), so
-    `next_entity_id`'s "scan `canon.by_type(entity_type)`" approach
-    doesn't apply -- every relationship entity's `type` field holds
-    its specific relationship type name, never the literal string
-    'Relationship'. Scans `canon.relationships()` instead, matching
-    `Canon.relationships()`'s own `entity.is_relationship` definition.
-    """
+    """The next `NUM-REL` ID, from the shared allocator (see `next_entity_id`)."""
 
-    canon = CanonLoader().load(knowledge_root)
+    return active_write(knowledge_root).allocate_for_type("Relationship")
 
-    highest = 0
-    pattern = re.compile(rf"^{re.escape(RELATIONSHIP_PREFIX)}-(\d{{6}})$")
 
-    for entity in canon.relationships():
-        match = pattern.match(entity.id)
-        if match:
-            highest = max(highest, int(match.group(1)))
+@contextlib.contextmanager
+def cli_canon_write(knowledge_root: Path, console) -> Iterator[CanonWrite]:
+    """One CLI command's Canon write: allocate, validate and write as a
+    single locked, all-or-nothing operation. Integrity rejections are
+    printed and exit with code 1; nothing is written."""
 
-    return f"{RELATIONSHIP_PREFIX}-{highest + 1:06d}"
+    try:
+        with open_canon_write(knowledge_root) as write:
+            yield write
+    except (CanonWriteRejected, LedgerError, CanonIdError, CanonLockTimeout) as error:
+        console.print("[bold red]Error:[/bold red] ", end="")
+        console.print(str(error), markup=False, highlight=False)
+        raise typer.Exit(code=1) from error

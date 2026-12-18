@@ -28,6 +28,7 @@ from rich.console import Console
 
 from numeria_forge.commands._shared import resolve_knowledge_root
 from numeria_forge.commands._workspace_shared import (
+    cli_canon_write,
     next_entity_id,
     next_relationship_id,
     slugify,
@@ -134,29 +135,43 @@ def create_command(
     book_name = str(book.get("title") or book.get("name") or book_id)
     production_name = name or book_name
 
-    production_id = next_entity_id(knowledge_root, "Production")
-    production_slug = slugify(production_name)
-
-    entity_path = write_entity(
-        knowledge_root,
-        collection="productions",
-        entity_id=production_id,
-        slug=production_slug,
-        yaml_body=_production_yaml(production_id=production_id, name=production_name, book_id=book_id),
+    # Gap G2: several Productions per Book stay allowed, but never silently.
+    existing_productions = sorted(
+        str((rel.get("target") or {}).get("id"))
+        for rel in canon.relationships()
+        if rel.type == "HAS_PRODUCTION" and (rel.get("source") or {}).get("id") == book_id
     )
+    if existing_productions:
+        console.print(
+            f"[bold yellow]Warning:[/bold yellow] {book_id} already has "
+            f"{len(existing_productions)} Production(s): {', '.join(existing_productions)}. "
+            "Creating another one; it won't borrow or merge with them."
+        )
 
-    rel_id = next_relationship_id(knowledge_root)
-    rel_slug = slugify(f"{book.get('slug') or book_id} has production {production_slug}")
-    write_entity(
-        knowledge_root,
-        collection="relationships",
-        entity_id=rel_id,
-        slug=rel_slug,
-        yaml_body=_relationship_yaml(
-            rel_id=rel_id, book_id=book_id, book_name=book_name,
-            production_id=production_id, production_name=production_name,
-        ),
-    )
+    with cli_canon_write(knowledge_root, console):
+        production_id = next_entity_id(knowledge_root, "Production")
+        production_slug = slugify(production_name)
+
+        entity_path = write_entity(
+            knowledge_root,
+            collection="productions",
+            entity_id=production_id,
+            slug=production_slug,
+            yaml_body=_production_yaml(production_id=production_id, name=production_name, book_id=book_id),
+        )
+
+        rel_id = next_relationship_id(knowledge_root)
+        rel_slug = slugify(f"{book.get('slug') or book_id} has production {production_slug}")
+        write_entity(
+            knowledge_root,
+            collection="relationships",
+            entity_id=rel_id,
+            slug=rel_slug,
+            yaml_body=_relationship_yaml(
+                rel_id=rel_id, book_id=book_id, book_name=book_name,
+                production_id=production_id, production_name=production_name,
+            ),
+        )
 
     if as_json:
         console.print_json(data={"id": production_id, "book": book_id, "path": str(entity_path)})

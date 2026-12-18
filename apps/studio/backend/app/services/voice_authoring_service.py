@@ -34,6 +34,7 @@ import yaml
 from numeria_forge.voice import pipeline as voice_pipeline
 from numeria_forge.voice.providers import LocalToneSynthesizerProvider
 
+from app.core.canon_writes import rewrite_record, studio_canon_write
 from app.core import repository_root
 from app.models.voice_authoring import (
     CreateVoiceLineRequest,
@@ -101,7 +102,7 @@ class VoiceAuthoringService:
         path = self._character_entity_path(character_id)
         data = load_yaml_mapping(path)
         data["voice"] = update.model_dump()
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
         return data["voice"]
 
@@ -144,52 +145,50 @@ class VoiceAuthoringService:
                 f"No Character found with id '{request.character_id}'."
             )
 
-        voice_line_id = self.next_voice_line_id()
-        name = request.name or f"{character.name} -- Signature Line"
-        slug = slugify(name)
+        with studio_canon_write() as canon_write:
+            voice_line_id = canon_write.allocate_for_type("VoiceLine")
+            name = request.name or f"{character.name} -- Signature Line"
+            slug = slugify(name)
 
-        directory = self._knowledge_root() / "voice" / f"{voice_line_id}-{slug}"
+            directory = self._knowledge_root() / "voice" / f"{voice_line_id}-{slug}"
 
-        if directory.exists():
-            raise FileExistsError(
-                f"VoiceLine directory already exists: {directory}"
-            )
+            if directory.exists():
+                raise FileExistsError(
+                    f"VoiceLine directory already exists: {directory}"
+                )
 
-        directory.mkdir(parents=True, exist_ok=False)
 
-        entity = {
-            "id": voice_line_id,
-            "name": name,
-            "type": "VoiceLine",
-            "status": "CANON",
-            "version": "1.0.0",
-            "slug": slug,
-            "character": {"id": request.character_id},
-            "approval_status": "draft",
-            "line_slot": False,
-            "script": request.script,
-            "fallback_text": request.fallback_text,
-            "provenance": {
-                "source": "authored",
-                "generator": None,
-                "recorded_by": None,
-            },
-            "audio_path": "",
-            "notes": "",
-        }
+            entity = {
+                "id": voice_line_id,
+                "name": name,
+                "type": "VoiceLine",
+                "status": "CANON",
+                "version": "1.0.0",
+                "slug": slug,
+                "character": {"id": request.character_id},
+                "approval_status": "draft",
+                "line_slot": False,
+                "script": request.script,
+                "fallback_text": request.fallback_text,
+                "provenance": {
+                    "source": "authored",
+                    "generator": None,
+                    "recorded_by": None,
+                },
+                "audio_path": "",
+                "notes": "",
+            }
 
-        entity_path = directory / "entity.yaml"
+            entity_path = directory / "entity.yaml"
 
-        try:
-            entity_path.write_text(_dump(entity), encoding="utf-8")
+            canon_write.write_text(entity_path, _dump(entity))
 
-            relationship_id = self.next_relationship_id()
+            relationship_id = canon_write.allocate_for_type("Relationship")
             relationship_dir = (
                 self._knowledge_root()
                 / "relationships"
                 / f"{relationship_id}-has_voice_line-{slug}"
             )
-            relationship_dir.mkdir(parents=True, exist_ok=False)
 
             relationship = {
                 "id": relationship_id,
@@ -208,17 +207,9 @@ class VoiceAuthoringService:
                 },
                 "description": f"{character.name}'s {name}.",
             }
-            (relationship_dir / "entity.yaml").write_text(
+            canon_write.write_text(relationship_dir / "entity.yaml",
                 _dump(relationship), encoding="utf-8"
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            if directory.exists() and not any(directory.iterdir()):
-                directory.rmdir()
-
-            raise
 
         graph_service.refresh()
 
@@ -250,7 +241,7 @@ class VoiceAuthoringService:
         if update.line_slot is not None:
             data["line_slot"] = update.line_slot
 
-        path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         if update.line_slot is True:
@@ -285,7 +276,7 @@ class VoiceAuthoringService:
             sibling_path = repository_root() / entity.path
             sibling_data = load_yaml_mapping(sibling_path)
             sibling_data["line_slot"] = False
-            sibling_path.write_text(_dump(sibling_data), encoding="utf-8")
+            rewrite_record(sibling_path, _dump(sibling_data), sibling_data.get("id"))
             changed = True
 
         if changed:

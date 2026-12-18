@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,6 +18,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import router as graph_router
 from app.core import integrity_logger
 from app.services import AmbiguousEntityIdError
+from numeria_forge.integrity import (
+    AmbiguousCanonIdError,
+    CanonIdNotFoundError,
+    CanonLockTimeout,
+    CanonScanIncompleteError,
+    CanonWriteRejected,
+    CanonWriteRequired,
+    LedgerError,
+)
 from app.routers.ai import router as ai_router
 from app.routers.story_architect import router as story_architect_router
 from app.routers.animation_studio import router as animation_studio_router
@@ -85,6 +95,104 @@ async def ambiguous_entity_id_handler(
     )
 
 
+def _relative_paths(paths) -> list[str]:
+    from app.core import repository_root
+
+    root = repository_root()
+    out: list[str] = []
+    for path in paths:
+        try:
+            out.append(Path(path).resolve().relative_to(root).as_posix())
+        except ValueError:
+            out.append(str(path))
+    return out
+
+
+@app.exception_handler(AmbiguousCanonIdError)
+async def ambiguous_canon_id_handler(request: Request, exc: AmbiguousCanonIdError) -> JSONResponse:
+    integrity_logger.warning(
+        "canon_ambiguous_id_write id=%s path=%s", exc.canon_id, request.url.path
+    )
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": {
+                "code": "ambiguous_id",
+                "id": exc.canon_id,
+                "message": "This ID is declared by more than one entity file; the edit was not made.",
+                "paths": _relative_paths(exc.paths),
+            }
+        },
+    )
+
+
+@app.exception_handler(CanonIdNotFoundError)
+async def canon_id_not_found_handler(request: Request, exc: CanonIdNotFoundError) -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"detail": {"code": "not_found", "id": exc.canon_id, "message": str(exc)}},
+    )
+
+
+@app.exception_handler(CanonWriteRejected)
+async def canon_write_rejected_handler(request: Request, exc: CanonWriteRejected) -> JSONResponse:
+    integrity_logger.warning(
+        "canon_write_rejected path=%s codes=%s",
+        request.url.path,
+        ",".join(sorted({f.code for f in exc.findings})),
+    )
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": {
+                "code": "canon_write_rejected",
+                "message": str(exc),
+                "findings": [
+                    {"code": f.code, "id": f.canon_id, "paths": list(f.paths), "message": f.message}
+                    for f in exc.findings
+                ],
+            }
+        },
+    )
+
+
+@app.exception_handler(CanonScanIncompleteError)
+async def canon_scan_incomplete_handler(request: Request, exc: CanonScanIncompleteError) -> JSONResponse:
+    integrity_logger.error(
+        "canon_scan_incomplete id=%s path=%s unreadable=%d", exc.canon_id, request.url.path, len(exc.paths)
+    )
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": {
+                "code": "canon_scan_incomplete",
+                "id": exc.canon_id,
+                "message": (
+                    "Part of the Canon couldn't be read, so this ID can't be confirmed as unique; "
+                    "the edit was not made."
+                ),
+                "paths": _relative_paths(exc.paths),
+            }
+        },
+    )
+
+
+@app.exception_handler(LedgerError)
+@app.exception_handler(CanonLockTimeout)
+@app.exception_handler(CanonWriteRequired)
+async def canon_write_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+    integrity_logger.error("canon_write_unavailable path=%s error=%s", request.url.path, exc)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": {
+                "code": "canon_write_unavailable",
+                "message": f"Canon writes are unavailable: {exc}",
+            }
+        },
+    )
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -94,6 +202,13 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
         "http://127.0.0.1:5175",
+        # Extra origins for local test runs (e.g. the Playwright e2e
+        # suite on free ports), comma-separated. Empty by default.
+        *[
+            origin.strip()
+            for origin in os.environ.get("NUMERIA_STUDIO_EXTRA_ORIGINS", "").split(",")
+            if origin.strip()
+        ],
     ],
     allow_credentials=True,
     allow_methods=["*"],

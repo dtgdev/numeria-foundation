@@ -21,6 +21,7 @@ from typing import Any
 
 import yaml
 
+from app.core.canon_writes import rewrite_record, unique_record_in
 from app.core import repository_root
 from app.models.hero_identity import (
     HeroIdentityApplyResponse,
@@ -53,18 +54,9 @@ class HeroIdentityService:
         return repository_root() / "knowledge"
 
     def _character_path(self, character_id: str) -> Path:
-        for path in (self._knowledge_root() / "characters").glob(
-            "*/entity.yaml"
-        ):
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            if (
-                isinstance(data, dict)
-                and data.get("id") == character_id
-            ):
-                return path
-        raise FileNotFoundError(
-            f"Character '{character_id}' not found."
-        )
+        # canon-write-integrity G3: exactly one file must declare the ID;
+        # never pick the first of two duplicates.
+        return unique_record_in("characters", character_id)
 
     def _galaxy_slugs(self) -> list[str]:
         """Real Galaxy entities' slugs (the vocabulary the Character
@@ -139,11 +131,10 @@ class HeroIdentityService:
         else:
             data[field] = _text(value)
 
-        path.write_text(
-            yaml.dump(
-                data, sort_keys=False, allow_unicode=True, width=88
-            ),
-            encoding="utf-8",
+        rewrite_record(
+            path,
+            yaml.dump(data, sort_keys=False, allow_unicode=True, width=88),
+            data.get("id"),
         )
 
         # v4.39.1: invalidate the cached Canon graph so the refreshed

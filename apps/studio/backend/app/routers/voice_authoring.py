@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 
+from app.core.canon_writes import CANON_INTEGRITY_ERRORS
 from app.models.voice_authoring import (
     CreateVoiceLineRequest,
     GenerateAudioResponse,
@@ -65,6 +66,8 @@ def create_voice_line(request: CreateVoiceLineRequest) -> PublishedVoiceLine:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
+    except CANON_INTEGRITY_ERRORS:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

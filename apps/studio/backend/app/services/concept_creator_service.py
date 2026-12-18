@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 
+from app.core.canon_writes import studio_canon_write
 from app.core import repository_root
 from app.models.creator import (
     ConceptDraft,
@@ -154,35 +155,33 @@ class ConceptCreatorService:
                 or "The draft failed real-time Canon validation."
             )
 
-        concept_id = validation.proposed_id
+        with studio_canon_write() as canon_write:
+            concept_id = canon_write.allocate_for_type("Concept")
 
-        if concept_id is None:
-            raise RuntimeError("Unable to generate concept ID.")
+            if concept_id is None:
+                raise RuntimeError("Unable to generate concept ID.")
 
-        directory = (
-            self._concepts_root() / f"{concept_id}-{slugify(draft.name)}"
-        )
-
-        if directory.exists():
-            raise FileExistsError(
-                f"Concept directory already exists: {directory}"
+            directory = (
+                self._concepts_root() / f"{concept_id}-{slugify(draft.name)}"
             )
 
-        directory.mkdir(parents=True, exist_ok=False)
+            if directory.exists():
+                raise FileExistsError(
+                    f"Concept directory already exists: {directory}"
+                )
 
-        entity = self._entity_dict(concept_id, draft)
-        entity_path = directory / "entity.yaml"
-        readme_path = directory / "README.md"
+            entity = self._entity_dict(concept_id, draft)
+            entity_path = directory / "entity.yaml"
+            readme_path = directory / "README.md"
 
-        try:
-            entity_path.write_text(
+            canon_write.write_text(entity_path,
                 yaml.safe_dump(
                     entity, sort_keys=False, allow_unicode=True, width=88
                 ),
                 encoding="utf-8",
             )
 
-            readme_path.write_text(
+            canon_write.write_text(readme_path,
                 "\n".join(
                     [
                         f"# {draft.name}",
@@ -201,15 +200,6 @@ class ConceptCreatorService:
                 ),
                 encoding="utf-8",
             )
-        except Exception:
-            if entity_path.exists():
-                entity_path.unlink()
-
-            if readme_path.exists():
-                readme_path.unlink()
-
-            directory.rmdir()
-            raise
 
         graph_service.refresh()
 

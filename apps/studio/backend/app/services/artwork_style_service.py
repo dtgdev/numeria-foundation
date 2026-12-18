@@ -18,12 +18,14 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.commands._workspace_shared import next_entity_id, slugify, write_entity
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.domain.canon.validation.context import ValidationContext
 from numeria_forge.domain.canon.validation.style_bible import StyleBibleValidator
 from numeria_forge.style import ResolvedStyle, StyleBibleResolutionError, default_style_bible_id, resolve_style_bible
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.artwork_style import (
     ColorPaletteModel,
@@ -181,39 +183,40 @@ class ArtworkStyleService:
 
     def create_style_bible(self, request: CreateStyleBibleRequest) -> StyleBibleDetail:
         knowledge_root = _knowledge_root()
-        entity_id = next_entity_id(knowledge_root, "StyleBible")
-        fields = request.fields
-        slug = slugify(fields.name)
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "StyleBible")
+            fields = request.fields
+            slug = slugify(fields.name)
 
-        entity: dict[str, Any] = {
-            "id": entity_id,
-            "name": fields.name,
-            "type": "StyleBible",
-            "status": "DRAFT",
-            "version": "1.0.0",
-            "slug": slug,
-            "style_family": fields.style_family,
-            "color_palette": {"primary": list(fields.color_palette.primary)},
-            "line_style": fields.line_style,
-            "lighting": fields.lighting,
-            "rendering": fields.rendering,
-            "camera": fields.camera,
-            "humor": fields.humor,
-            "target_age": (
-                {"min": fields.target_age.min, "max": fields.target_age.max}
-                if fields.target_age is not None
-                else None
-            ),
-            "description": fields.description,
-        }
+            entity: dict[str, Any] = {
+                "id": entity_id,
+                "name": fields.name,
+                "type": "StyleBible",
+                "status": "DRAFT",
+                "version": "1.0.0",
+                "slug": slug,
+                "style_family": fields.style_family,
+                "color_palette": {"primary": list(fields.color_palette.primary)},
+                "line_style": fields.line_style,
+                "lighting": fields.lighting,
+                "rendering": fields.rendering,
+                "camera": fields.camera,
+                "humor": fields.humor,
+                "target_age": (
+                    {"min": fields.target_age.min, "max": fields.target_age.max}
+                    if fields.target_age is not None
+                    else None
+                ),
+                "description": fields.description,
+            }
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
         graph_service.refresh()
 
         return self.get_style_bible(entity_id)
@@ -247,7 +250,7 @@ class ArtworkStyleService:
         )
         data["description"] = fields.description
 
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_style_bible(style_bible_id)
@@ -267,7 +270,7 @@ class ArtworkStyleService:
 
         data = dict(entity.data)
         data["status"] = "CANON"
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_style_bible(style_bible_id)

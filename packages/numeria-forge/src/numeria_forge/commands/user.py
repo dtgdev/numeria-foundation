@@ -28,10 +28,11 @@ from rich.table import Table
 
 from numeria_forge.commands._shared import resolve_knowledge_root
 from numeria_forge.commands._workspace_shared import (
-    next_entity_id,
+    cli_canon_write,
     slugify,
     write_entity,
 )
+from numeria_forge.integrity import reserve_explicit_or_allocate
 from numeria_forge.domain.canon.loader import CanonLoader
 
 console = Console()
@@ -107,29 +108,30 @@ def create_command(
         )
         raise typer.Exit(code=1)
 
-    entity_id = id_ or next_entity_id(knowledge_root, "User")
-    resolved_slug = slug or slugify(display_name)
+    with cli_canon_write(knowledge_root, console) as write:
+        entity_id = reserve_explicit_or_allocate(write, "User", id_)
+        resolved_slug = slug or slugify(display_name)
 
-    body = _user_yaml(
-        entity_id=entity_id,
-        name=display_name,
-        slug=resolved_slug,
-        email=email,
-        display_name=display_name,
-        account_status=account_status,
-    )
-
-    try:
-        entity_path = write_entity(
-            knowledge_root,
-            collection="users",
+        body = _user_yaml(
             entity_id=entity_id,
+            name=display_name,
             slug=resolved_slug,
-            yaml_body=body,
+            email=email,
+            display_name=display_name,
+            account_status=account_status,
         )
-    except FileExistsError as exc:
-        console.print(f"[bold red]Error:[/bold red] {exc} already exists")
-        raise typer.Exit(code=1)
+
+        try:
+            entity_path = write_entity(
+                knowledge_root,
+                collection="users",
+                entity_id=entity_id,
+                slug=resolved_slug,
+                yaml_body=body,
+            )
+        except FileExistsError as exc:
+            console.print(f"[bold red]Error:[/bold red] {exc} already exists")
+            raise typer.Exit(code=1)
 
     if as_json:
         console.print(

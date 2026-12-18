@@ -66,6 +66,29 @@ class CanonLoader:
         max_workers: int | None = None,
         cache_path: Path | None = None,
     ) -> Canon:
+        """Load the Canon under the shared read lock (canon-write-integrity
+        §5.2.4), so a reader never sees half of a multi-file write. Roots
+        without a ledger folder have no writers to wait for."""
+
+        from numeria_forge.integrity.lock import canon_read_lock
+
+        root = Path(knowledge_root)
+        with canon_read_lock(root.parent, canon_name=root.name):
+            return self._load_unlocked(
+                knowledge_root,
+                parallel=parallel,
+                max_workers=max_workers,
+                cache_path=cache_path,
+            )
+
+    def _load_unlocked(
+        self,
+        knowledge_root: Path,
+        *,
+        parallel: bool = False,
+        max_workers: int | None = None,
+        cache_path: Path | None = None,
+    ) -> Canon:
         """Load every `entity.yaml` under `knowledge_root`.
 
         `parallel` (v0.37.0 -- "Parallel Compilation") only changes

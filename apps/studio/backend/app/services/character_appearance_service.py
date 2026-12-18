@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from numeria_forge.integrity import open_canon_write
 from numeria_forge.appearance import (
     AppearanceResolutionError,
     AppearanceWorkflowError,
@@ -42,6 +43,7 @@ from numeria_forge.domain.canon.validation.character_appearance import (
 )
 from numeria_forge.domain.canon.validation.context import ValidationContext
 
+from app.core.canon_writes import rewrite_record
 from app.core import repository_root
 from app.models.character_appearance import (
     ApprovalDiagnosticModel,
@@ -408,41 +410,42 @@ class CharacterAppearanceService:
                 f"No Character found with id '{fields.character_id}'."
             )
 
-        entity_id = next_entity_id(knowledge_root, "CharacterAppearance")
-        slug = slugify(fields.name)
+        with open_canon_write(knowledge_root):
+            entity_id = next_entity_id(knowledge_root, "CharacterAppearance")
+            slug = slugify(fields.name)
 
-        entity: dict[str, Any] = {
-            "id": entity_id,
-            "name": fields.name,
-            "type": "CharacterAppearance",
-            "status": "DRAFT",
-            "version": "1.0.0",
-            "slug": slug,
-            "character": {"id": fields.character_id},
-            "hair": fields.hair,
-            "eyes": fields.eyes,
-            "face_shape": fields.face_shape,
-            "build": fields.build,
-            "height": fields.height,
-            "skin_tone": fields.skin_tone,
-            "smile": fields.smile,
-            "expression_range": list(fields.expression_range),
-            "accessories": list(fields.accessories),
-            "forbidden": list(fields.forbidden),
-            "description": fields.description,
-        }
+            entity: dict[str, Any] = {
+                "id": entity_id,
+                "name": fields.name,
+                "type": "CharacterAppearance",
+                "status": "DRAFT",
+                "version": "1.0.0",
+                "slug": slug,
+                "character": {"id": fields.character_id},
+                "hair": fields.hair,
+                "eyes": fields.eyes,
+                "face_shape": fields.face_shape,
+                "build": fields.build,
+                "height": fields.height,
+                "skin_tone": fields.skin_tone,
+                "smile": fields.smile,
+                "expression_range": list(fields.expression_range),
+                "accessories": list(fields.accessories),
+                "forbidden": list(fields.forbidden),
+                "description": fields.description,
+            }
 
-        diversity_block = _diversity_block_for_write(fields.diversity_attributes)
-        if diversity_block is not None:
-            entity["diversity_attributes"] = diversity_block
+            diversity_block = _diversity_block_for_write(fields.diversity_attributes)
+            if diversity_block is not None:
+                entity["diversity_attributes"] = diversity_block
 
-        write_entity(
-            knowledge_root,
-            collection=COLLECTION,
-            entity_id=entity_id,
-            slug=slug,
-            yaml_body=_dump(entity),
-        )
+            write_entity(
+                knowledge_root,
+                collection=COLLECTION,
+                entity_id=entity_id,
+                slug=slug,
+                yaml_body=_dump(entity),
+            )
         graph_service.refresh()
 
         return self.get_character_appearance(entity_id)
@@ -501,7 +504,7 @@ class CharacterAppearanceService:
         else:
             data.pop("diversity_attributes", None)
 
-        entity.source_path.write_text(_dump(data), encoding="utf-8")
+        rewrite_record(entity.source_path, _dump(data), entity.id)
         graph_service.refresh()
 
         return self.get_character_appearance(appearance_id)

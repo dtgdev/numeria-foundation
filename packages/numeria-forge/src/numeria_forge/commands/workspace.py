@@ -40,10 +40,11 @@ from rich.table import Table
 
 from numeria_forge.commands._shared import resolve_knowledge_root
 from numeria_forge.commands._workspace_shared import (
-    next_entity_id,
+    cli_canon_write,
     slugify,
     write_entity,
 )
+from numeria_forge.integrity import reserve_explicit_or_allocate
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.permissions import (
     MembershipError,
@@ -134,28 +135,29 @@ def create_command(
     """Author a new Workspace `entity.yaml` under `knowledge/workspaces/`."""
 
     knowledge_root = _knowledge_root(path)
-    entity_id = id_ or next_entity_id(knowledge_root, "Workspace")
-    resolved_slug = slug or slugify(name)
+    with cli_canon_write(knowledge_root, console) as write:
+        entity_id = reserve_explicit_or_allocate(write, "Workspace", id_)
+        resolved_slug = slug or slugify(name)
 
-    body = _workspace_yaml(
-        entity_id=entity_id,
-        name=name,
-        slug=resolved_slug,
-        owner_id=owner_id,
-        description=description,
-    )
-
-    try:
-        entity_path = write_entity(
-            knowledge_root,
-            collection="workspaces",
+        body = _workspace_yaml(
             entity_id=entity_id,
+            name=name,
             slug=resolved_slug,
-            yaml_body=body,
+            owner_id=owner_id,
+            description=description,
         )
-    except FileExistsError as exc:
-        console.print(f"[bold red]Error:[/bold red] {exc} already exists")
-        raise typer.Exit(code=1)
+
+        try:
+            entity_path = write_entity(
+                knowledge_root,
+                collection="workspaces",
+                entity_id=entity_id,
+                slug=resolved_slug,
+                yaml_body=body,
+            )
+        except FileExistsError as exc:
+            console.print(f"[bold red]Error:[/bold red] {exc} already exists")
+            raise typer.Exit(code=1)
 
     if as_json:
         console.print(
