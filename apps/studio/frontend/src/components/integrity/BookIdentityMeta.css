@@ -1,0 +1,17 @@
+.book-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  color: var(--text-muted, #667085);
+  font-size: 0.75rem;
+}
+
+.book-identity-meta code {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-identity-meta-warning {
+  color: var(--warning-text, #8a4b08);
+}

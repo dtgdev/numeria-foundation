@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { Button, EmptyState } from "../../components/ui";
 import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
+import BookIdentityMeta from "../../components/integrity/BookIdentityMeta";
 import { useStudio } from "../../hooks";
 
 import {
@@ -111,6 +112,12 @@ export default function ProductionCenter() {
                   <span className="production-center-card-badge">Published</span>
                 )}
               </h3>
+              {entry.kind === "book" && (
+                <BookIdentityMeta
+                  id={entry.id}
+                  similarBookIds={entry.similarBookIds}
+                />
+              )}
               <p className="production-center-card-status">{entry.statusLabel}</p>
               {entry.lastActivity && (
                 <p className="production-center-card-activity">

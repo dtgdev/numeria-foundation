@@ -11,8 +11,9 @@ import type { BookCompileResult } from "../../api/bookStudio";
 import BookPagePreview from "./BookPagePreview";
 import BookReader from "./BookReader";
 import { resolveBooks, type BookPageView } from "./bookProfile";
-import { duplicateIdPaths } from "../../workflow/canonSafeSelection";
+import { duplicateIdPaths, similarTitleIds } from "../../workflow/canonSafeSelection";
 import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
+import BookIdentityMeta from "../../components/integrity/BookIdentityMeta";
 import {
   resolveBookExperience,
   resolveBookIntelligence,
@@ -83,6 +84,10 @@ export default function BookStudio() {
   // with a unique ID can be opened, and none is opened by default when
   // there is more than one.
   const duplicateBookIds = useMemo(() => duplicateIdPaths(entities, "Book"), [entities]);
+  const similarBookIds = useMemo(
+    () => similarTitleIds(entities.filter((entity) => entity.type === "Book")),
+    [entities],
+  );
   const selectableBooks = useMemo(
     () => books.filter((book) => !duplicateBookIds.has(book.id)),
     [books, duplicateBookIds],
@@ -390,8 +395,12 @@ export default function BookStudio() {
               >
                 <strong>{book.title}</strong>
                 <small>
-                  {book.series || "A Numeria story"} · {book.id}
+                  {book.series || "A Numeria story"}
                 </small>
+                <BookIdentityMeta
+                  id={book.id}
+                  similarBookIds={similarBookIds.get(book.id)}
+                />
               </button>
             ),
           )}

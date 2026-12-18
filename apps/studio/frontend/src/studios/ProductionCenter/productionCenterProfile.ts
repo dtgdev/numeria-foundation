@@ -1,6 +1,6 @@
 import type { CanonEntity } from "../../api";
 import type { StudioSection } from "../../app/StudioRegistry";
-import { duplicateIdPaths, DUPLICATE_ID_WARNING } from "../../workflow/canonSafeSelection";
+import { duplicateIdPaths, DUPLICATE_ID_WARNING, similarTitleIds } from "../../workflow/canonSafeSelection";
 import {
   resolveArtworkRecords,
   resolveCharacterArtworkSummaries,
@@ -68,6 +68,8 @@ export interface ProductionCenterEntry {
   lastActivity: CharacterLastActivity | null;
   /** Present only for a duplicate-ID Book integrity row; no Continue action is rendered. */
   integrityPaths?: string[];
+  /** Same-title peer IDs; warning only, never a selection rule. */
+  similarBookIds?: string[];
 }
 
 const CHARACTER_ICON = "🧑";
@@ -113,9 +115,10 @@ export function resolveProductionCenterEntries(
   );
 
   const bookCards = buildCurrentProductions(entities);
+  const similarBooks = similarTitleIds(entities.filter((entity) => entity.type === "Book"));
   const duplicateBooks = duplicateIdPaths(entities, "Book");
   const seenBookIds = new Set<string>();
-  const bookEntries: ProductionCenterEntry[] = bookCards.flatMap((card) => {
+  const bookEntries = bookCards.flatMap<ProductionCenterEntry>((card) => {
     const paths = duplicateBooks.get(card.bookId);
     if (paths) {
       if (seenBookIds.has(card.bookId)) return [];
@@ -138,6 +141,7 @@ export function resolveProductionCenterEntries(
       kind: "book",
       id: card.bookId,
       title: card.bookTitle,
+      similarBookIds: similarBooks.get(card.bookId) ?? [],
       icon: BOOK_ICON,
       percentComplete:
         card.pageCount > 0
