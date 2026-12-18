@@ -44,6 +44,8 @@ import { useAuth, useStudio } from "../../../../hooks";
 import { resolveDraftInventory } from "../../../../workflow";
 import { duplicateIdPaths } from "../../../../workflow/canonSafeSelection";
 import DuplicateIdTile from "../../../../components/integrity/DuplicateIdTile";
+import BookIdentityMeta from "../../../../components/integrity/BookIdentityMeta";
+import { similarTitleIds } from "../../../../workflow/canonSafeSelection";
 
 import "./StoryMissionControl.css";
 
@@ -146,6 +148,10 @@ export default function StoryMissionControl({
   // Studio), which the story-intent contract doesn't cover -- so it
   // uses the same cross-studio primitives every deep link uses.
   const { selectEntity, setActiveSection, selectedEntity } = useStudio();
+  const similarBookIds = useMemo(
+    () => similarTitleIds(entities.filter((entity) => entity.type === "Book")),
+    [entities],
+  );
 
   const [idea, setIdea] = useState("");
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
@@ -1022,6 +1028,12 @@ export default function StoryMissionControl({
               <li key={item.entity.id} className="story-mission-control-draft-row">
                 <div>
                   <p className="story-mission-control-draft-title">{item.title}</p>
+                  {item.entity.type === "Book" && (
+                    <BookIdentityMeta
+                      id={item.entity.id}
+                      similarBookIds={similarBookIds.get(item.entity.id)}
+                    />
+                  )}
                   <p className="story-mission-control-draft-meta">
                     {item.stageLabel}
                     {item.subtitle ? ` · ${item.subtitle}` : ""}

@@ -10,6 +10,7 @@ import type { ProductionPlan, ProductionStatus } from "../../api/productionStudi
 import { resolveBooks } from "../BookStudio/bookProfile";
 import { duplicateIdPaths } from "../../workflow/canonSafeSelection";
 import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
+import BookIdentityMeta from "../../components/integrity/BookIdentityMeta";
 import { buildBookTimeline, resolveSmartContinue } from "../../shared/navigator/navigatorProfile";
 import type { SceneTimelineNode, TimelineNode } from "../../shared/navigator/navigatorProfile";
 import NavigatorPanel from "../../shared/navigator/NavigatorPanel";
@@ -692,6 +693,10 @@ export default function DashboardStudio() {
                     >
                       <span className="dashboard-production-kind">Book</span>
                       <strong>{card.bookTitle}</strong>
+                      <BookIdentityMeta
+                        id={card.bookId}
+                        similarBookIds={card.similarBookIds}
+                      />
                       <span className="dashboard-production-meta">
                         {card.pageCount > 0
                           ? `${card.readyPageCount} of ${card.pageCount} page${card.pageCount === 1 ? "" : "s"}`

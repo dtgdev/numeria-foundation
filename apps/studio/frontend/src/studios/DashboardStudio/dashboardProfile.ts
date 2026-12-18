@@ -6,6 +6,7 @@ import type {
 } from "../../api/productionStudio";
 import type { StudioSection } from "../../app/StudioRegistry";
 import { resolveSceneCreativeContext } from "../../components/authoring/ArtworkGenerationPanel/sceneStoryProfile";
+import { similarTitleIds } from "../../workflow/canonSafeSelection";
 
 /** Pure, side-effect-free helpers for v1.10.0 ("Universe Dashboard
  * Experience Redesign") and v1.10.1 ("Dashboard Accuracy and Visual
@@ -64,6 +65,7 @@ export interface RowAction {
 export interface CurrentProductionCard {
   bookId: string;
   bookTitle: string;
+  similarBookIds: string[];
   pageCount: number;
   readyPageCount: number;
   productionId: string | null;
@@ -446,6 +448,8 @@ export function resolveHeroArtwork(
 export function buildCurrentProductions(
   entities: CanonEntity[],
 ): CurrentProductionCard[] {
+  const books = entities.filter((entity) => entity.type === "Book");
+  const similarBooks = similarTitleIds(books);
   const productionsByBook = new Map<string, CanonEntity>();
   for (const entity of entities) {
     if (entity.type !== "Production") continue;
@@ -453,9 +457,7 @@ export function buildCurrentProductions(
     if (bookId) productionsByBook.set(bookId, entity);
   }
 
-  const cards = entities
-    .filter((entity) => entity.type === "Book")
-    .map((book) => {
+  const cards = books.map((book) => {
       const pageIdsRaw = book.data.page_ids;
       const pageIds = Array.isArray(pageIdsRaw)
         ? pageIdsRaw.filter((id): id is string => typeof id === "string")
@@ -490,6 +492,7 @@ export function buildCurrentProductions(
       return {
         bookId: book.id,
         bookTitle: readText(book, "title") || book.name,
+        similarBookIds: similarBooks.get(book.id) ?? [],
         pageCount: pageIds.length,
         readyPageCount: readyPages,
         productionId: production?.id ?? null,

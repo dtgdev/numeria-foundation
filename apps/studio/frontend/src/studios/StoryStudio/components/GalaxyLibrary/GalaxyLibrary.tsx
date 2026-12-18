@@ -8,6 +8,8 @@ import type { CSSProperties } from "react";
 import { recordCanonDiagnostic } from "../../../../diagnostics/canonDiagnostics";
 import { duplicateIdPaths } from "../../../../workflow/canonSafeSelection";
 import DuplicateIdTile from "../../../../components/integrity/DuplicateIdTile";
+import BookIdentityMeta from "../../../../components/integrity/BookIdentityMeta";
+import { similarTitleIds } from "../../../../workflow/canonSafeSelection";
 
 import type { CanonEntity } from "../../../../api";
 import {
@@ -174,6 +176,7 @@ function GalaxyBookCard({
   allEntities,
   accent,
   selected,
+  similarBookIds,
   onSelect,
 }: {
   book: CanonEntity;
@@ -181,6 +184,7 @@ function GalaxyBookCard({
   allEntities: CanonEntity[];
   accent?: string;
   selected: boolean;
+  similarBookIds?: string[];
   onSelect: () => void;
 }) {
   const resolvedGalaxy = resolveBookGalaxy(book, entitiesById);
@@ -211,6 +215,7 @@ function GalaxyBookCard({
       />
       <span className="galaxy-book-card-body">
         <strong>{book.name}</strong>
+        <BookIdentityMeta id={book.id} similarBookIds={similarBookIds} />
         {/* v4.32.0 -- curiosity before curriculum: the governed
             story_hook leads; metadata follows. */}
         {(() => {
@@ -282,6 +287,7 @@ function BookCardGrid({
   // Canon-Safe Story Workspace (D2): duplicate-ID Books render once as
   // a non-openable integrity tile, never as a selectable card per file.
   const duplicates = duplicateIdPaths(books, "Book");
+  const similarBooks = similarTitleIds(allEntities.filter((entity) => entity.type === "Book"));
   return (
     <div className="galaxy-library-book-grid">
       {books
@@ -302,6 +308,7 @@ function BookCardGrid({
               allEntities={allEntities}
               accent={accent}
               selected={selectedId === book.id}
+              similarBookIds={similarBooks.get(book.id)}
               onSelect={() => onSelect(book.id)}
             />
           ),

@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth, useStudio } from "../../hooks";
 import { navigate } from "../../app/router";
 import { duplicateIdPaths, productionsByBookId, resolveDraftInventory, resolveWorkflow } from "../../workflow";
+import { similarTitleIds } from "../../workflow/canonSafeSelection";
 import DuplicateIdTile from "../../components/integrity/DuplicateIdTile";
+import BookIdentityMeta from "../../components/integrity/BookIdentityMeta";
 import { recordCanonDiagnostic, recordResumeTie } from "../../diagnostics/canonDiagnostics";
 import type { WorkInProgress } from "../../workflow";
 import {
@@ -172,6 +174,10 @@ export default function FrontDoor() {
   // Canon-Safe Story Workspace (D2): duplicate-ID records render once,
   // as a non-openable integrity tile, in every list on this page.
   const duplicateIds = useMemo(() => duplicateIdPaths(entities), [entities]);
+  const similarBookIds = useMemo(
+    () => similarTitleIds(entities.filter((entity) => entity.type === "Book")),
+    [entities],
+  );
   const singleProductionFor = useCallback(
     (bookId: string): string | null => {
       const ids = productionsByBook.get(bookId) ?? [];
@@ -772,6 +778,12 @@ export default function FrontDoor() {
                 <li key={`${item.kind}-${item.entity.id}`} className="front-door-continue-card">
                   <div className="front-door-continue-copy">
                     <span className="front-door-continue-title">{item.title}</span>
+                    {item.entity.type === "Book" && (
+                      <BookIdentityMeta
+                        id={item.entity.id}
+                        similarBookIds={similarBookIds.get(item.entity.id)}
+                      />
+                    )}
                     <span className="front-door-continue-next">Next: {item.stageLabel}</span>
                     {truth && (
                       <p className="front-door-continue-truth">
@@ -822,6 +834,10 @@ export default function FrontDoor() {
                   onClick={() => handleContinueItem(entry.item)}
                 >
                   <span className="front-door-book-spine-title">{entry.title}</span>
+                  <BookIdentityMeta
+                    id={entry.id}
+                    similarBookIds={similarBookIds.get(entry.id)}
+                  />
                   <span className="front-door-book-spine-stage">
                     {entry.complete ? "Finished" : entry.stageLabel}
                   </span>

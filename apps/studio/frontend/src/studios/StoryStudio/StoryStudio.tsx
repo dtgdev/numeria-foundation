@@ -995,7 +995,10 @@ export default function StoryStudio({
 
   const galaxyLibrary = (
     <GalaxyLibrary
-      books={stories}
+      // The Galaxy Library is a Book browser. `Numeria.story.list()`
+      // also returns Scenes, which belong in the writing workspace but
+      // must never appear as Featured Adventure candidates or book tiles.
+      books={stories.filter((story) => story.type === "Book")}
       entitiesById={entitiesById}
       allEntities={entities}
       selectedId={selectedStory?.id ?? null}
