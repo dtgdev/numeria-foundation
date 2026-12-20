@@ -1185,6 +1185,7 @@ def release_command(
     repeats one already in this Production's own history."""
 
     from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.canon_access import CanonAccessNotConfigured
     from numeria_forge.production import ReleaseError, release_book
 
     knowledge_root = _knowledge_root(path)
@@ -1194,6 +1195,9 @@ def release_command(
         readiness = release_book(
             production_id, version, released_by=released_by, query=query
         )
+    except CanonAccessNotConfigured as error:
+        console.print(f"[bold red]canon_access_not_configured:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
     except ReleaseError as error:
         console.print(f"[bold red]Error:[/bold red] {error}")
         raise typer.Exit(code=1) from error

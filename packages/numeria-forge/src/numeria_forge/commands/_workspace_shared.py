@@ -18,6 +18,7 @@ from pathlib import Path
 import typer
 
 from numeria_forge.integrity import (
+    CanonAccessNotConfigured,
     CanonIdError,
     CanonLockTimeout,
     CanonWrite,
@@ -88,7 +89,8 @@ def cli_canon_write(knowledge_root: Path, console) -> Iterator[CanonWrite]:
     try:
         with open_canon_write(knowledge_root) as write:
             yield write
-    except (CanonWriteRejected, LedgerError, CanonIdError, CanonLockTimeout) as error:
-        console.print("[bold red]Error:[/bold red] ", end="")
+    except (CanonAccessNotConfigured, CanonWriteRejected, LedgerError, CanonIdError, CanonLockTimeout) as error:
+        code = getattr(error, "code", None)
+        console.print(f"[bold red]{code or 'Error'}:[/bold red] ", end="")
         console.print(str(error), markup=False, highlight=False)
         raise typer.Exit(code=1) from error

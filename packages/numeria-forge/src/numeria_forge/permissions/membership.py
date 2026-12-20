@@ -68,6 +68,7 @@ NO_WORKSPACE = "membership.error.no-workspace"
 NO_USER = "membership.error.no-user"
 INVALID_ROLE = "membership.error.invalid-role"
 BOOTSTRAP_ROLE_REQUIRED = "membership.error.bootstrap-role-required"
+BOOTSTRAP_CLI_ONLY = "membership.error.bootstrap-cli-only"
 ACTOR_REQUIRED = "membership.error.actor-required"
 ALREADY_MEMBER = "membership.error.already-member"
 NOT_A_MEMBER = "membership.error.not-a-member"
@@ -147,6 +148,7 @@ def _require(canon, actor: str, action: str, workspace_id: str) -> None:
 
 def add_member(
     knowledge_root: Path, *, workspace_id: str, user: str, role: str, actor: str | None,
+    allow_first_owner_bootstrap: bool = False,
 ) -> MembershipChange:
     """Declare a `WorkspaceMembership` connecting `user` to
     `workspace_id` with `role`. Bootstrap: the first membership on a
@@ -179,13 +181,22 @@ def add_member(
             BOOTSTRAP_ROLE_REQUIRED,
             "this Workspace has no members yet -- its first member must be role owner.",
         )
+    elif not allow_first_owner_bootstrap:
+        raise MembershipError(
+            BOOTSTRAP_CLI_ONLY,
+            "the first owner must be added from the local CLI.",
+        )
 
     if _membership_for(canon, workspace_id, target_user.id) is not None:
         raise MembershipError(
             ALREADY_MEMBER, f"'{user}' is already an active member of '{workspace_id}'"
         )
 
-    with open_canon_write(knowledge_root):
+    is_bootstrap = not existing
+    with open_canon_write(
+        knowledge_root,
+        setup_bootstrap_workspace_id=workspace_id if is_bootstrap else None,
+    ):
         entity_id = next_entity_id(knowledge_root, "WorkspaceMembership")
         slug = slugify(f"{target_user.get('slug') or target_user.id} {role} of {workspace_id}")
         name = f"{target_user.get('display_name') or target_user.id} -- {role} of {workspace_id}"

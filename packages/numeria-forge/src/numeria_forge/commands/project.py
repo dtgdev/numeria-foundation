@@ -422,7 +422,9 @@ def reference_add_command(
         )
 
     if as_json:
-        console.print(json.dumps({"id": rel_id, "project": project, "entity": entity, "path": str(entity_path)}))
+        console.print_json(
+            data={"id": rel_id, "project": project, "entity": entity, "path": str(entity_path)}
+        )
     else:
         console.print(
             f"[bold green]Referenced[/bold green] {entity} "
@@ -494,7 +496,9 @@ def reference_remove_command(
         write.remove_tree(match.source_path.parent)
 
     if as_json:
-        console.print(json.dumps({"id": match.id, "project": project, "entity": entity, "removed": True}))
+        console.print_json(
+            data={"id": match.id, "project": project, "entity": entity, "removed": True}
+        )
     else:
         console.print(
             f"[bold green]Removed[/bold green] reference {match.id} "

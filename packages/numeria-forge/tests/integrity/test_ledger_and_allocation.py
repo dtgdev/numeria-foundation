@@ -82,6 +82,25 @@ def test_explicit_id_must_be_free_and_in_namespace(basic_root: Path) -> None:
 
 
 def test_missing_ledger_on_a_non_temporary_root_refuses(basic_root: Path, monkeypatch) -> None:
+    # Supply a complete synthetic access setup so this test reaches the
+    # missing-ledger guard rather than the new earlier access-setup guard.
+    (basic_root / "numeria.yaml").write_text(
+        "knowledge_root: knowledge\ncanon:\n  governing_workspace: FIX-WS-000001\n",
+        encoding="utf-8",
+    )
+    write_entity(
+        basic_root, "workspaces", "FIX-WS-000001", "workspace",
+        "type: Workspace\nname: Fixture\n",
+    )
+    write_entity(
+        basic_root, "users", "FIX-USR-000001", "owner",
+        "type: User\naccount_status: active\nname: Fixture owner\n",
+    )
+    write_entity(
+        basic_root, "memberships", "FIX-MEM-000001", "owner",
+        "type: WorkspaceMembership\nuser: FIX-USR-000001\nworkspace: FIX-WS-000001\n"
+        "role: owner\nmembership_status: active\n",
+    )
     (basic_root / "canon-integrity" / "ledger.tsv").unlink()
     monkeypatch.setattr(writer_module, "_is_temporary_root", lambda path: False)
     before = snapshot_bytes(basic_root)

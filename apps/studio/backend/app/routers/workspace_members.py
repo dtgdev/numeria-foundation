@@ -15,10 +15,8 @@ resolves the acting user from the `numeria_session` cookie
 without a caller having to say who they are on every single call.
 `PATCH`/`DELETE .../members/{id}` and `POST .../transfer-ownership`
 require a signed-in session (`require_current_user` -- 401 if signed
-out); `POST .../members` accepts a signed-out caller
-(`get_current_user_optional`), matching `add_member()`'s own
-bootstrap rule that a Workspace's first membership has no one to
-authorize against yet. `workspace_members_service.py`'s own
+out). The first owner can only be bootstrapped with the local CLI;
+the API never accepts a bootstrap membership. `workspace_members_service.py`'s own
 `actor: str | None` parameter shape is unchanged -- only where the
 value comes from changed.
 """
@@ -63,7 +61,7 @@ def _raise_for(error: Exception) -> None:
     if isinstance(error, MembershipActionError):
         code = error.code
 
-        if code.startswith("permissions.denied."):
+        if code.startswith("permissions.denied.") or code == "membership.error.bootstrap-cli-only":
             http_status = status.HTTP_403_FORBIDDEN
         elif code in (
             "membership.error.no-workspace",

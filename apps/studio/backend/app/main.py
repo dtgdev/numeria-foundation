@@ -20,6 +20,7 @@ from app.core import integrity_logger
 from app.services import AmbiguousEntityIdError
 from numeria_forge.integrity import (
     AmbiguousCanonIdError,
+    CanonAccessNotConfigured,
     CanonIdNotFoundError,
     CanonLockTimeout,
     CanonScanIncompleteError,
@@ -176,6 +177,14 @@ async def canon_write_rejected_handler(request: Request, exc: CanonWriteRejected
                 ],
             }
         },
+    )
+
+
+@app.exception_handler(CanonAccessNotConfigured)
+async def canon_access_not_configured_handler(request: Request, exc: CanonAccessNotConfigured) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": {"code": "canon_access_not_configured", "message": str(exc)}},
     )
 
 

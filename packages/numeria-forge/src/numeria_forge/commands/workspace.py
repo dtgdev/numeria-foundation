@@ -45,6 +45,7 @@ from numeria_forge.commands._workspace_shared import (
     write_entity,
 )
 from numeria_forge.integrity import reserve_explicit_or_allocate
+from numeria_forge.integrity import CanonAccessNotConfigured
 from numeria_forge.domain.canon.loader import CanonLoader
 from numeria_forge.permissions import (
     MembershipError,
@@ -338,13 +339,17 @@ def member_add_command(
 
     try:
         change = add_member(
-            knowledge_root, workspace_id=workspace, user=user, role=role, actor=as_user,
+            knowledge_root, workspace_id=workspace, user=user, role=role,
+            actor=as_user, allow_first_owner_bootstrap=True,
         )
     except MembershipError as error:
         if error.code.startswith("permissions.denied."):
             _deny(error)  # type: ignore[arg-type]
         console.print(f"[bold red]Error:[/bold red] {error.message}")
         raise typer.Exit(code=1)
+    except CanonAccessNotConfigured as error:
+        console.print(f"[bold red]Error:[/bold red] canon_access_not_configured: {error}")
+        raise typer.Exit(code=1) from error
 
     if as_json:
         console.print(

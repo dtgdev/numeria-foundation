@@ -225,6 +225,13 @@ def edit_command(
     edits one control at a time."""
 
     knowledge_root = _knowledge_root(path)
+    from numeria_forge.canon_access import CanonAccessNotConfigured, guard_canon_write
+
+    try:
+        guard_canon_write(knowledge_root)
+    except CanonAccessNotConfigured as error:
+        console.print(f"[bold red]canon_access_not_configured:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
     entity_path = _entity_yaml_path(knowledge_root, direction_id)
     data = yaml.safe_load(entity_path.read_text(encoding="utf-8")) or {}
 

@@ -63,6 +63,11 @@ from numeria_forge.integrity.validator import (
     ledger_relative_path,
     validate,
 )
+from numeria_forge.canon_access import (
+    CanonAccessNotConfigured,
+    require_canon_access_ready,
+    require_fresh_bootstrap_allowed,
+)
 
 AUTO_SEED_EVENT = "auto-seed-temporary-root"
 
@@ -175,6 +180,8 @@ class CanonWrite:
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         id_prefix: str = DEFAULT_ID_PREFIX,
         event: str | None = None,
+        setup_bootstrap_workspace_id: str | None = None,
+        setup_fresh_bootstrap: bool = False,
     ) -> None:
         """``event``: a caller-supplied ledger event label (D8). Every
         reservation row this transaction appends carries it. If the
@@ -190,6 +197,10 @@ class CanonWrite:
         self.id_prefix = id_prefix
         self.event_supplied = event is not None
         self.event = validate_event_label(event) if event is not None else _new_event()
+        self.setup_bootstrap_workspace_id = setup_bootstrap_workspace_id
+        # A12: `forge canon access bootstrap` only. Re-checked under the
+        # lock below: allowed only while the Canon has no memberships.
+        self.setup_fresh_bootstrap = setup_fresh_bootstrap
         self._lock = None
         self._ledger: Ledger | None = None
         self._pending: list[Reservation] = []
@@ -207,9 +218,31 @@ class CanonWrite:
         self._lock = canon_write_lock(self.repository_root, self.timeout, self.canon_name)
         self._lock.__enter__()
         try:
+            # Access setup is checked under the same cross-process lock as
+            # the write, so membership/configuration cannot change between
+            # authorization and commit. Raw temporary Canon roots without a
+            # Foundation manifest remain usable for isolated low-level tests.
+            if self.setup_fresh_bootstrap:
+                if not (self.repository_root / "numeria.yaml").is_file():
+                    raise CanonAccessNotConfigured(
+                        "numeria.yaml is required before Canon writes are enabled"
+                    )
+                # Finish or roll back an interrupted earlier bootstrap first,
+                # so the "no memberships" check sees a consistent Canon.
+                self.recovered = recover(self.repository_root, self.canon_name)
+                require_fresh_bootstrap_allowed(self.knowledge_root)
+            elif (self.repository_root / "numeria.yaml").is_file():
+                require_canon_access_ready(
+                    self.knowledge_root,
+                    bootstrap_workspace_id=self.setup_bootstrap_workspace_id,
+                )
+            elif not _is_temporary_root(self.repository_root):
+                raise CanonAccessNotConfigured(
+                    "numeria.yaml is required before Canon writes are enabled"
+                )
             # D9: finish or roll back any interrupted write before reading
             # anything, while holding the write lock.
-            self.recovered = recover(self.repository_root, self.canon_name)
+            self.recovered = [*self.recovered, *recover(self.repository_root, self.canon_name)]
             self._ledger = self._load_or_seed_ledger()
             if self.event_supplied:
                 # D8 guard: checked once, before this transaction reserves

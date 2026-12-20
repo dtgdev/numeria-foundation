@@ -60,14 +60,33 @@ def _seed_foundation(tmp_path: Path) -> None:
         id="NUM-CHR-000001", type="Character", status="CANON", version="1.0.0",
         name="Detective Derivative",
     )
-
+    manifest_path = tmp_path / "numeria.yaml"
+    manifest = yaml.safe_load(manifest_path.read_text())
+    manifest["canon"] = {"governing_workspace": "NUM-WS-000001"}
+    manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
 
 def _create_user(tmp_path: Path, email: str, display_name: str) -> None:
-    result = runner.invoke(
-        app,
-        ["user", "create", email, "--display-name", display_name, "--path", str(tmp_path)],
+    canon = tmp_path / "knowledge"
+    if any(
+        (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("email") == email
+        for path in canon.glob("users/*/entity.yaml")
+    ):
+        return
+    # Seed test identities directly as synthetic fixture data. These
+    # permission tests need actors before the first-owner bootstrap; the
+    # CLI user-create path is exercised only after setup below.
+    ids = [
+        int((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("id", "NUM-USR-000000").split("-")[-1])
+        for path in canon.glob("users/*/entity.yaml")
+    ]
+    entity_id = f"NUM-USR-{max(ids, default=0) + 1:06d}"
+    slug = email.split("@")[0]
+    _write_entity(
+        canon / "users" / f"{entity_id}-{slug}",
+        id=entity_id, type="User", status="CANON", version="1.0.0",
+        name=display_name, slug=slug, email=email, display_name=display_name,
+        account_status="active",
     )
-    assert result.exit_code == 0, result.stdout
 
 
 def _add_member(tmp_path: Path, *, user: str, role: str, as_user: str | None = None):
@@ -83,6 +102,12 @@ def _add_member(tmp_path: Path, *, user: str, role: str, as_user: str | None = N
 def test_user_create_and_list(tmp_path: Path) -> None:
     _seed_foundation(tmp_path)
     _create_user(tmp_path, "owner@example.com", "Owner Olive")
+    _add_member(tmp_path, user="owner@example.com", role="owner")
+    created = runner.invoke(
+        app,
+        ["user", "create", "new@example.com", "--display-name", "New User", "--path", str(tmp_path)],
+    )
+    assert created.exit_code == 0, created.stdout
 
     result = runner.invoke(app, ["user", "list", "--path", str(tmp_path), "--json"])
     assert result.exit_code == 0
@@ -118,13 +143,142 @@ def test_member_add_bootstraps_first_owner_without_as_user(tmp_path: Path) -> No
     assert "Added" in result.stdout
 
 
+def test_canon_access_check_is_read_only_and_ready_after_cli_bootstrap(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+    before = sorted(path.read_bytes() for path in (tmp_path / "knowledge").rglob("entity.yaml"))
+    not_ready = runner.invoke(app, ["canon", "access", "check", "--path", str(tmp_path), "--json"])
+    assert not_ready.exit_code == 1
+    assert '"ready": false' in not_ready.stdout
+    assert sorted(path.read_bytes() for path in (tmp_path / "knowledge").rglob("entity.yaml")) == before
+
+    _create_user(tmp_path, "owner@example.com", "Owner Olive")
+    bootstrap = _add_member(tmp_path, user="owner@example.com", role="owner")
+    assert bootstrap.exit_code == 0, bootstrap.stdout
+    ready = runner.invoke(app, ["canon", "access", "check", "--path", str(tmp_path), "--json"])
+    assert ready.exit_code == 0, ready.stdout
+    assert '"ready": true' in ready.stdout
+
+
+def test_legacy_animation_edit_refuses_before_access_setup(tmp_path: Path) -> None:
+    _seed_foundation(tmp_path)
+    before = {
+        str(path.relative_to(tmp_path)): path.read_bytes()
+        for folder in (tmp_path / "knowledge", tmp_path / "canon-integrity")
+        if folder.exists()
+        for path in folder.rglob("*")
+        if path.is_file() and path.name != ".write.lock"
+    }
+
+    result = runner.invoke(
+        app,
+        ["animation", "edit", "NUM-ANIMDIR-000001", "--path", str(tmp_path)],
+    )
+
+    assert result.exit_code == 1
+    assert "canon_access_not_configured" in result.stdout
+    after = {
+        str(path.relative_to(tmp_path)): path.read_bytes()
+        for folder in (tmp_path / "knowledge", tmp_path / "canon-integrity")
+        if folder.exists()
+        for path in folder.rglob("*")
+        if path.is_file() and path.name != ".write.lock"
+    }
+    assert after == before
+
+
+def _canon_snapshot(tmp_path: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(tmp_path)): path.read_bytes()
+        for folder in (tmp_path / "knowledge", tmp_path / "canon-integrity")
+        if folder.exists()
+        for path in folder.rglob("*")
+        if path.is_file() and path.name != ".write.lock"
+    }
+
+
+def test_legacy_book_release_refuses_before_access_setup(tmp_path: Path) -> None:
+    """A0: `release_book()` still writes its entity directly (until A-2),
+    so it must refuse before access setup and leave Canon, the ledger
+    and the journal byte-identical."""
+
+    _seed_foundation(tmp_path)
+    _write_entity(
+        tmp_path / "knowledge" / "productions" / "fix-release",
+        id="NUM-PROD-000001", type="Production", status="CANON", version="1.0.0",
+        name="FIX Release Production", slug="fix-release",
+    )
+    before = _canon_snapshot(tmp_path)
+
+    result = runner.invoke(
+        app,
+        [
+            "production", "release", "NUM-PROD-000001",
+            "--version", "1.0", "--by", "FIX Owner",
+            "--path", str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code == 1, result.stdout
+    assert "canon_access_not_configured" in result.stdout
+    assert _canon_snapshot(tmp_path) == before
+
+
+def test_release_book_function_refuses_before_access_setup(tmp_path: Path) -> None:
+    """The same refusal through the library call the Studio release
+    route and PublishingAgent use, ahead of any readiness check."""
+
+    import pytest
+
+    from numeria_forge.canon_access import CanonAccessNotConfigured
+    from numeria_forge.knowledge import CanonicalKnowledgeModel
+    from numeria_forge.production import release_book
+
+    _seed_foundation(tmp_path)
+    _write_entity(
+        tmp_path / "knowledge" / "productions" / "fix-release",
+        id="NUM-PROD-000001", type="Production", status="CANON", version="1.0.0",
+        name="FIX Release Production", slug="fix-release",
+    )
+    before = _canon_snapshot(tmp_path)
+    query = CanonicalKnowledgeModel.build_from_root(tmp_path / "knowledge").query
+
+    with pytest.raises(CanonAccessNotConfigured):
+        release_book("NUM-PROD-000001", "1.0", released_by="FIX Owner", query=query)
+
+    assert _canon_snapshot(tmp_path) == before
+
+
+def test_cli_reads_still_work_before_access_setup(tmp_path: Path) -> None:
+    """A0: incomplete setup refuses writes but not reads."""
+
+    _seed_foundation(tmp_path)
+    before = _canon_snapshot(tmp_path)
+
+    listed = runner.invoke(app, ["user", "list", "--path", str(tmp_path), "--json"])
+    assert listed.exit_code == 0, listed.stdout
+    assert json.loads(listed.stdout) == []
+
+    refs = runner.invoke(
+        app, ["project", "reference", "list", "NUM-PROJ-000001", "--path", str(tmp_path)]
+    )
+    assert refs.exit_code == 0, refs.stdout
+
+    write = runner.invoke(
+        app,
+        ["project", "create", "Beta", "--workspace", "NUM-WS-000001", "--path", str(tmp_path)],
+    )
+    assert write.exit_code == 1
+    assert "canon_access_not_configured" in write.stdout
+    assert _canon_snapshot(tmp_path) == before
+
+
 def test_member_add_first_member_must_be_owner(tmp_path: Path) -> None:
     _seed_foundation(tmp_path)
     _create_user(tmp_path, "eve@example.com", "Eve Editor")
 
     result = _add_member(tmp_path, user="eve@example.com", role="editor")
     assert result.exit_code == 1
-    assert "must be --role owner" in result.stdout
+    assert "first member must be role owner" in result.stdout
 
 
 def test_member_add_second_member_requires_as_user(tmp_path: Path) -> None:
@@ -135,7 +289,7 @@ def test_member_add_second_member_requires_as_user(tmp_path: Path) -> None:
 
     result = _add_member(tmp_path, user="eve@example.com", role="editor")
     assert result.exit_code == 1
-    assert "--as-user is required" in result.stdout
+    assert "acting user is required" in result.stdout
 
 
 def test_member_add_second_member_succeeds_with_owner_as_user(tmp_path: Path) -> None:
@@ -283,10 +437,8 @@ def test_member_remove_non_owner_by_owner_succeeds(tmp_path: Path) -> None:
 # --------------------------------------------- backward compatibility & gating
 
 
-def test_project_create_backward_compatible_with_no_members(tmp_path: Path) -> None:
-    """A Workspace that has never declared a member stays fully
-    ungated -- no --as-user needed at all, matching every pre-v0.81.0
-    workflow's existing behavior."""
+def test_project_create_is_refused_until_workspace_access_is_ready(tmp_path: Path) -> None:
+    """A0 blocks Canon writes until the governing workspace has an owner."""
 
     _seed_foundation(tmp_path)
 
@@ -294,7 +446,9 @@ def test_project_create_backward_compatible_with_no_members(tmp_path: Path) -> N
         app,
         ["project", "create", "Beta", "--workspace", "NUM-WS-000001", "--path", str(tmp_path)],
     )
-    assert result.exit_code == 0, result.stdout
+    assert result.exit_code == 1, result.stdout
+    assert "canon_access_not_configured" in result.stdout
+    assert not (tmp_path / "knowledge" / "projects" / "NUM-PROJ-000002-beta" / "entity.yaml").exists()
 
 
 def test_project_create_requires_as_user_once_workspace_has_members(tmp_path: Path) -> None:

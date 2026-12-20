@@ -24,9 +24,11 @@ from numeria_forge.integrity.writer import (
     reserve_ids,
     update_record_file,
 )
+from numeria_forge.canon_access import CanonAccessNotConfigured
 
 __all__ = [
     "AmbiguousCanonIdError",
+    "CanonAccessNotConfigured",
     "CanonIdError",
     "CanonIdNotFoundError",
     "CanonLockTimeout",
