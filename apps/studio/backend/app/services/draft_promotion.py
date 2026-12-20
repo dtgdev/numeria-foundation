@@ -46,6 +46,7 @@ from app.services.draft_store import (
     write_json,
 )
 from numeria_forge.integrity import (
+    CanonAccessNotConfigured,
     AmbiguousCanonIdError,
     CanonIdNotFoundError,
     CanonLockTimeout,
@@ -141,6 +142,8 @@ def _error_detail(error: BaseException) -> tuple[int, dict[str, Any]]:
 
     if isinstance(error, DraftContentInvalid):
         return 422, {"code": "draft_invalid", "message": str(error), "diagnostics": error.diagnostics}
+    if isinstance(error, CanonAccessNotConfigured):
+        return 503, {"code": "canon_access_not_configured", "message": str(error)}
     if isinstance(error, AmbiguousCanonIdError):
         return 409, {
             "code": "ambiguous_id",

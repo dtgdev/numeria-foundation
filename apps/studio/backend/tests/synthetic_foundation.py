@@ -26,6 +26,7 @@ _MANIFEST = {
     "schema_version": "1.0",
     "foundation": {"id": "fix-foundation", "name": "FIX Synthetic Foundation", "version": "0.0.1"},
     "knowledge_root": "knowledge",
+    "canon": {"governing_workspace": "NUM-WS-000001"},
     "package_workspaces": [],
 }
 

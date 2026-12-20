@@ -159,18 +159,16 @@ def list_command(
     users = sorted(canon.by_type("User"), key=lambda entity: entity.id)
 
     if as_json:
-        console.print(
-            json.dumps(
-                [
-                    {
-                        "id": user.id,
-                        "email": user.get("email"),
-                        "display_name": user.get("display_name"),
-                        "account_status": user.get("account_status"),
-                    }
-                    for user in users
-                ]
-            )
+        console.print_json(
+            data=[
+                {
+                    "id": user.id,
+                    "email": user.get("email"),
+                    "display_name": user.get("display_name"),
+                    "account_status": user.get("account_status"),
+                }
+                for user in users
+            ]
         )
         return
 

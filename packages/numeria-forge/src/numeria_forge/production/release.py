@@ -250,6 +250,13 @@ def release_book(
     """
 
     version = version.strip()
+    from numeria_forge.canon_access import guard_canon_write
+
+    production_source = query.get(production_id)
+    if production_source is not None:
+        # Release predates CanonWrite and writes its entity directly; A0
+        # still fails closed until A2 moves it into the journaled writer.
+        guard_canon_write(production_source.source_path.parents[2])
     if not version:
         raise ReleaseError("release_book() requires a non-empty version")
 

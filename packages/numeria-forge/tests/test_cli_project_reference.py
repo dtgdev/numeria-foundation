@@ -52,6 +52,10 @@ def _seed_foundation(tmp_path: Path) -> None:
     assert init_result.exit_code == 0
 
     knowledge_root = tmp_path / "knowledge"
+    manifest_path = tmp_path / "numeria.yaml"
+    manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    manifest["canon"] = {"governing_workspace": "NUM-WS-000001"}
+    manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
     (knowledge_root / "ontology" / "relationship-types.yaml").write_text(
         ONTOLOGY, encoding="utf-8"
     )
@@ -60,6 +64,18 @@ def _seed_foundation(tmp_path: Path) -> None:
         knowledge_root / "workspaces" / "main",
         id="NUM-WS-000001", type="Workspace", status="CANON", version="1.0.0",
         name="Main", slug="main",
+    )
+    _write_entity(
+        knowledge_root / "users" / "owner",
+        id="NUM-USR-000001", type="User", status="CANON", version="1.0.0",
+        name="FIX Owner", slug="fix-owner", email="owner@example.com",
+        display_name="FIX Owner", account_status="active",
+    )
+    _write_entity(
+        knowledge_root / "memberships" / "owner-of-main",
+        id="NUM-MEM-000001", type="WorkspaceMembership", status="CANON", version="1.0.0",
+        name="FIX Owner membership", slug="fix-owner-main", user="NUM-USR-000001",
+        workspace="NUM-WS-000001", role="owner", membership_status="active",
     )
     _write_entity(
         knowledge_root / "projects" / "alpha",
@@ -117,6 +133,7 @@ def test_reference_add_writes_a_project_references_relationship(
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -142,6 +159,7 @@ def test_reference_add_json_output(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path), "--json",
         ],
     )
@@ -160,6 +178,7 @@ def test_reference_add_unknown_project_exits_1(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-999999", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -176,6 +195,7 @@ def test_reference_add_unknown_entity_exits_1(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-999999",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -196,6 +216,7 @@ def test_reference_add_invalid_target_type_exits_1(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-PROJ-000002",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -212,6 +233,7 @@ def test_reference_add_duplicate_exits_1(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -222,6 +244,7 @@ def test_reference_add_duplicate_exits_1(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -241,6 +264,7 @@ def test_reference_remove_deletes_the_relationship(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -253,6 +277,7 @@ def test_reference_remove_deletes_the_relationship(tmp_path: Path) -> None:
         [
             "project", "reference", "remove",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -269,6 +294,7 @@ def test_reference_remove_nonexistent_exits_1(tmp_path: Path) -> None:
         [
             "project", "reference", "remove",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -288,6 +314,7 @@ def test_reference_list_shows_referenced_and_counts(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )
@@ -310,6 +337,7 @@ def test_reference_list_json(tmp_path: Path) -> None:
         [
             "project", "reference", "add",
             "NUM-PROJ-000001", "NUM-CHR-000001",
+            "--as-user", "NUM-USR-000001",
             "--path", str(tmp_path),
         ],
     )

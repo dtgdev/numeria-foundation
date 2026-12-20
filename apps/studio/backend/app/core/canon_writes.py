@@ -13,6 +13,7 @@ from pathlib import Path
 
 from numeria_forge.integrity import (
     AmbiguousCanonIdError,
+    CanonAccessNotConfigured,
     CanonIdNotFoundError,
     CanonLockTimeout,
     CanonScanIncompleteError,
@@ -30,6 +31,7 @@ from app.core import repository_root
 # Integrity errors that routers must let through to the app's handlers
 # (409/404/422/503) instead of wrapping them in a generic 500.
 CANON_INTEGRITY_ERRORS = (
+    CanonAccessNotConfigured,
     AmbiguousCanonIdError,
     CanonIdNotFoundError,
     CanonLockTimeout,
