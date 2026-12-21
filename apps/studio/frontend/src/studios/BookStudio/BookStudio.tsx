@@ -617,7 +617,7 @@ export default function BookStudio() {
               stay -- this doesn't remove manual control, it adds the
               one-click path on top of it. */}
           <div className="book-hero-continue">
-            <Button
+            <Button requires="canon.write"
               onClick={() => void handleContinueCreating()}
               disabled={preparingPublish}
               title={nextStep.reason}
@@ -672,7 +672,7 @@ export default function BookStudio() {
               ✍ Continue Writing
             </Button>
             {totalPageCount > 0 && (
-              <Button
+              <Button requires="canon.write"
                 variant="secondary"
                 onClick={handleCompile}
                 disabled={compiling}

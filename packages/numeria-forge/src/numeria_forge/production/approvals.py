@@ -25,13 +25,25 @@ class ProductionJobApproval:
     approved_by: str
     approved_at: str
     note: str | None = None
+    #: A7: how `approved_by` was identified (`local-unverified`,
+    #: `local-os-user`, ...). Filled in from the current context when not given.
+    approved_by_identity: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.approved_by_identity is None:
+            from numeria_forge.attribution import current_identity
+
+            object.__setattr__(self, "approved_by_identity", current_identity())
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "approved_by": self.approved_by,
             "approved_at": self.approved_at,
             "note": self.note,
         }
+        if self.approved_by_identity:
+            data["approved_by_identity"] = self.approved_by_identity
+        return data
 
     @staticmethod
     def from_dict(data: dict[str, Any]) -> "ProductionJobApproval":
@@ -39,4 +51,5 @@ class ProductionJobApproval:
             approved_by=str(data["approved_by"]),
             approved_at=str(data["approved_at"]),
             note=data.get("note"),
+            approved_by_identity=data.get("approved_by_identity") or "",
         )

@@ -126,10 +126,10 @@ export default function QualityStatusPanel({
             </p>
           )}
           <div className="quality-status-panel-actions">
-            <Button variant="secondary" disabled={busy} onClick={onReevaluate}>
+            <Button requires="media.approve" variant="secondary" disabled={busy} onClick={onReevaluate}>
               {busy ? "Retrying..." : "Retry Evaluation"}
             </Button>
-            <Button
+            <Button requires="media.approve"
               variant="ghost"
               disabled={busy}
               onClick={() => setReviewOpen((open) => !open)}
@@ -185,7 +185,7 @@ export default function QualityStatusPanel({
             rows={2}
           />
           <div className="quality-status-panel-actions">
-            <Button disabled={busy || !reason.trim()} onClick={submitManualReview}>
+            <Button requires="media.approve" disabled={busy || !reason.trim()} onClick={submitManualReview}>
               Save Manual Review
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => setReviewOpen(false)}>

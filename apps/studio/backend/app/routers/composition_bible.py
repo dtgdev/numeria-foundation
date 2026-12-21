@@ -20,6 +20,7 @@ from app.services.composition_bible_service import (
     CompositionBibleNotFoundError,
     composition_bible_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/composition-bible", tags=["composition-bible"])
 
@@ -48,6 +49,7 @@ def get_composition_bible(composition_bible_id: str) -> CompositionBibleDetail:
 
 @router.post(
     "/composition-bibles",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=CompositionBibleDetail,
     status_code=status.HTTP_201_CREATED,
 )
@@ -70,7 +72,7 @@ def create_composition_bible(
 
 
 @router.patch(
-    "/composition-bibles/{composition_bible_id}", response_model=CompositionBibleDetail
+    "/composition-bibles/{composition_bible_id}", dependencies=[canon_write_guard("canon.write")], response_model=CompositionBibleDetail
 )
 def update_composition_bible(
     composition_bible_id: str, request: UpdateCompositionBibleRequest
@@ -87,6 +89,7 @@ def update_composition_bible(
 
 @router.post(
     "/composition-bibles/{composition_bible_id}/publish",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=CompositionBibleDetail,
 )
 def publish_composition_bible(composition_bible_id: str) -> CompositionBibleDetail:

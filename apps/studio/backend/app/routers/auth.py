@@ -84,3 +84,32 @@ def logout(response: Response) -> None:
 @router.get("/me", response_model=UserSummary | None)
 def me(user: UserSummary | None = Depends(get_current_user_optional)) -> UserSummary | None:
     return user
+
+
+@router.get("/canon-access")
+def canon_access(user: UserSummary | None = Depends(get_current_user_optional)) -> dict:
+    """What the signed-in session may change (C3), so the Studio can say
+    "Sign in to make changes" or "You don't have permission to ..." before
+    a write is refused. Read-only. The same rules the Canon write guard
+    enforces: capabilities in the configured governing workspace (D13)."""
+
+    from numeria_forge.canon_access import inspect_canon_access
+
+    from app.core.canon_writes import canon_knowledge_root
+    from app.core.workspace_access import user_can
+
+    report = inspect_canon_access(canon_knowledge_root())
+    capabilities: list[str] = []
+    if user is not None and report.ready:
+        capabilities = [
+            capability
+            for capability in ("canon.write", "media.generate", "media.approve", "media.publish", "members.manage")
+            if user_can(user.id, capability, report.configured_workspace)
+        ]
+    return {
+        "signed_in": user is not None,
+        "ready": report.ready,
+        "governing_workspace": report.configured_workspace if report.ready else None,
+        "capabilities": capabilities,
+        "identity": "local-unverified" if user is not None else None,
+    }

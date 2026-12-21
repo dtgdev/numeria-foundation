@@ -70,7 +70,7 @@ export default function BookCompletionCelebration({
         <Button variant="secondary" onClick={onReadBook}>
           Read Book
         </Button>
-        <Button onClick={onPublish} disabled={publishing}>
+        <Button requires="canon.write" onClick={onPublish} disabled={publishing}>
           {publishing ? "Publishing…" : "Publish to Canon"}
         </Button>
       </div>

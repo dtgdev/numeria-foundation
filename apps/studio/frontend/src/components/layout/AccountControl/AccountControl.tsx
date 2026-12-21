@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
+
+import { canonAccessNotice } from "../../../api/canonAccess";
+import { CanonAccessContext } from "../../../state/canonAccessValue";
 
 import { useAuth } from "../../../hooks";
 import { draftLane } from "../../../drafts/draftLane";
@@ -38,6 +41,10 @@ export default function AccountControl() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  // C3: say up front when this session can't make changes, from the
+  // same shared access check that disables write controls.
+  const access = useContext(CanonAccessContext)?.access ?? null;
+  const notice = canonAccessNotice(access);
 
   function openDialog() {
     setError(null);
@@ -104,6 +111,11 @@ export default function AccountControl() {
         <Button variant="ghost" onClick={() => void signOutWithDrafts(user.id)}>
           Sign out
         </Button>
+        {notice && (
+          <span className="numeria-account-notice" role="status" data-testid="canon-access-notice">
+            {notice}
+          </span>
+        )}
         {signOutError && (
           <span className="numeria-account-error" role="alert">
             {signOutError}
@@ -118,6 +130,11 @@ export default function AccountControl() {
       <Button variant="secondary" onClick={openDialog}>
         Sign in
       </Button>
+      {notice && (
+        <span className="numeria-account-notice" role="status" data-testid="canon-access-notice">
+          {notice}
+        </span>
+      )}
 
       <Dialog
         open={dialogOpen}

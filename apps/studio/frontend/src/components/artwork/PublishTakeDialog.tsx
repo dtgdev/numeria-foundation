@@ -66,7 +66,7 @@ export default function PublishTakeDialog({
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button onClick={onConfirm} disabled={busy}>
+          <Button requires="media.publish" onClick={onConfirm} disabled={busy}>
             {busy ? "Publishing..." : `Publish Take ${candidateShortId}`}
           </Button>
         </>

@@ -16,6 +16,7 @@ from app.services.galaxy_service import (
     GalaxyWorkflowError,
     galaxy_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/galaxies", tags=["galaxies"])
 
@@ -51,7 +52,7 @@ def get_galaxy(identifier: str) -> GalaxyDetailModel:
         ) from exc
 
 
-@router.post("/{galaxy_id}/approve", response_model=GalaxyDetailModel)
+@router.post("/{galaxy_id}/approve", dependencies=[canon_write_guard("canon.write")], response_model=GalaxyDetailModel)
 def approve_galaxy(galaxy_id: str) -> GalaxyDetailModel:
     try:
         return galaxy_service.approve_galaxy(galaxy_id)
@@ -60,7 +61,7 @@ def approve_galaxy(galaxy_id: str) -> GalaxyDetailModel:
         raise  # unreachable, satisfies type checkers
 
 
-@router.post("/{galaxy_id}/publish", response_model=GalaxyDetailModel)
+@router.post("/{galaxy_id}/publish", dependencies=[canon_write_guard("canon.write")], response_model=GalaxyDetailModel)
 def publish_galaxy(galaxy_id: str) -> GalaxyDetailModel:
     try:
         return galaxy_service.publish_galaxy(galaxy_id)
@@ -71,6 +72,7 @@ def publish_galaxy(galaxy_id: str) -> GalaxyDetailModel:
 
 @router.post(
     "/{galaxy_id}/create-revision",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=GalaxyDetailModel,
     status_code=status.HTTP_201_CREATED,
 )

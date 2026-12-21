@@ -19,6 +19,7 @@ import type {
 import type { BookChapter, ChapterIntelligence } from "./bookExperience";
 
 import "./IllustrationProductionScreen.css";
+import useWriteAccess from "../../hooks/useWriteAccess";
 
 type Stage =
   | "loading"
@@ -139,6 +140,7 @@ export default function IllustrationProductionScreen({
   onContinueToChapter,
 }: IllustrationProductionScreenProps) {
   const [stage, setStage] = useState<Stage>("loading");
+  const writeAccess = useWriteAccess(); // C3
   const [brief, setBrief] = useState<SceneIllustrationBriefResponse | null>(
     null,
   );
@@ -342,7 +344,7 @@ export default function IllustrationProductionScreen({
             </dl>
 
             <div className="illustration-brief-actions">
-              <Button
+              <Button requires="media.generate"
                 onClick={() => void handleGenerate()}
                 disabled={stage === "working"}
               >
@@ -354,7 +356,7 @@ export default function IllustrationProductionScreen({
                 <input
                   type="file"
                   accept="image/*"
-                  disabled={stage === "working"}
+                  {...writeAccess.control("canon.write", stage === "working")}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (file) void handleUpload(file);
@@ -379,14 +381,14 @@ export default function IllustrationProductionScreen({
             {brief && <VisualReferenceStrip participants={brief.participants} />}
             {error && <StatusMessage tone="danger">{error}</StatusMessage>}
             <div className="illustration-draft-actions">
-              <Button
+              <Button requires="media.generate"
                 variant="secondary"
                 onClick={() => void handleGenerate()}
                 disabled={stage === "publishing"}
               >
                 Regenerate
               </Button>
-              <Button
+              <Button requires={["media.approve", "media.publish"]}
                 onClick={() => void handleApprove()}
                 disabled={stage === "publishing"}
               >

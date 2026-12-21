@@ -32,6 +32,8 @@ docs/architecture/CHARACTER_DNA.md.
 
 from __future__ import annotations
 
+from numeria_forge.attribution import mark
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -235,6 +237,7 @@ def approve_dna(
     governance["approved_at"] = now
     governance["revision"] = int(data.get("revision") or 1)
     governance["change_summary"] = change_summary or ""
+    mark(governance, "approved_by")  # A7
     data["governance"] = governance
 
     history = list(data.get("revision_history") or [])
@@ -247,6 +250,7 @@ def approve_dna(
             "reason": change_summary or "",
         }
     )
+    mark(history[-1], "by")  # A7
     data["revision_history"] = history
 
     update_record_file(entity.source_path, _dump(data), canon_id=entity.id)
@@ -323,6 +327,7 @@ def create_revision(
                 "reason": reason or "",
             }
         )
+        mark(history[-1], "by")  # A7
         new_data["revision_history"] = history
 
         write_entity(

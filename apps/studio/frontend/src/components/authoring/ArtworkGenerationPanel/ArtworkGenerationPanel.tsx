@@ -1400,7 +1400,7 @@ export default function ArtworkGenerationPanel() {
                   )}
 
                 {sceneBrief?.current_artwork && (
-                  <Button
+                  <Button requires="media.generate"
                     variant="secondary"
                     className="artwork-generation-scene-story-cta"
                     onClick={handleGenerate}
@@ -1784,7 +1784,7 @@ export default function ArtworkGenerationPanel() {
           </p>
         )}
 
-        <Button
+        <Button requires="media.generate"
           className="artwork-generation-cta"
           fullWidth
           onClick={handleGenerate}
@@ -1964,21 +1964,21 @@ export default function ArtworkGenerationPanel() {
           />
 
           <div className="artwork-generation-result-actions">
-            <Button
+            <Button requires="media.approve"
               variant="secondary"
               disabled={takeBusyId === lastTake.id || lastTake.approval_status === "approved"}
               onClick={() => handleTakeAction(lastTake.id, "approve")}
             >
               Approve
             </Button>
-            <Button
+            <Button requires="media.approve"
               variant="secondary"
               disabled={takeBusyId === lastTake.id}
               onClick={() => handleTakeAction(lastTake.id, "reject")}
             >
               Reject
             </Button>
-            <Button variant="secondary" onClick={handleGenerate} disabled={generating}>
+            <Button requires="media.generate" variant="secondary" onClick={handleGenerate} disabled={generating}>
               Regenerate
             </Button>
             {/* v1.16.0's own "Regenerate with Identity Lock" action --
@@ -1989,7 +1989,7 @@ export default function ArtworkGenerationPanel() {
                 (regenerating from published art has its own Compare/
                 Publish flow via the Gallery). */}
             {!lastTake.published && (
-              <Button
+              <Button requires="media.generate"
                 variant="secondary"
                 disabled={takeBusyId === lastTake.id}
                 onClick={() => handleRegenerateWithIdentityLock(lastTake.id)}
@@ -1997,7 +1997,7 @@ export default function ArtworkGenerationPanel() {
                 Regenerate with Identity Lock
               </Button>
             )}
-            <Button
+            <Button requires="media.publish"
               disabled={
                 takeBusyId === lastTake.id ||
                 lastTake.approval_status !== "approved" ||
@@ -2007,7 +2007,7 @@ export default function ArtworkGenerationPanel() {
             >
               Publish
             </Button>
-            <Button
+            <Button requires="media.approve"
               variant="secondary"
               disabled={qualityBusyId === lastTake.id}
               onClick={() => handleEvaluateQuality(lastTake.id)}

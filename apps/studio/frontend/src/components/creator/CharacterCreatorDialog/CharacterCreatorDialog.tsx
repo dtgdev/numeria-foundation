@@ -326,7 +326,7 @@ export default function CharacterCreatorDialog({
             {busy ? "Working..." : "Validate Draft"}
           </Button>
 
-          <Button
+          <Button requires="canon.write"
             onClick={handlePublish}
             disabled={
               busy ||

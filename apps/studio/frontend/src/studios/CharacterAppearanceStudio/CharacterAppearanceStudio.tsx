@@ -506,7 +506,7 @@ export function CharacterAppearanceStudio() {
                  *  Changes" shown disabled (a published record is never
                  *  edited in place) + "Create Revision" available. */}
                 {(creating || detail?.status !== "CANON") && (
-                  <Button
+                  <Button requires="canon.write"
                     onClick={handleSave}
                     disabled={saving || !draft.name || !draft.character_id}
                   >
@@ -533,7 +533,7 @@ export function CharacterAppearanceStudio() {
                  *  prompt below when the Character already has one
                  *  (AC-12). */}
                 {!creating && detail?.status === "DRAFT" && (
-                  <Button
+                  <Button requires="canon.write"
                     variant="secondary"
                     onClick={handleApprove}
                     disabled={approving || approvalDiagnostics.length > 0}
@@ -551,7 +551,7 @@ export function CharacterAppearanceStudio() {
                   </Button>
                 )}
                 {!creating && detail?.status === "CANON" && (
-                  <Button variant="secondary" onClick={handleCreateRevision} disabled={revising}>
+                  <Button requires="canon.write" variant="secondary" onClick={handleCreateRevision} disabled={revising}>
                     {revising ? "Creating Revision..." : "Create Revision"}
                   </Button>
                 )}

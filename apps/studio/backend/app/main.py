@@ -9,7 +9,10 @@ from dotenv import load_dotenv
 # set once in a file instead of re-exported in every shell session
 # that starts this server. Does not override a variable already set
 # for real in the process environment (python-dotenv's own default).
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+# Tests and the e2e suite set NUMERIA_NO_DOTENV so the owner's real key in
+# .env can never reach a test run (Canon Write Access Hardening C4).
+if not os.environ.get("NUMERIA_NO_DOTENV"):
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -17,6 +20,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import router as graph_router
 from app.core import integrity_logger
+from app.core.cross_site import (
+    ALLOWED_REQUEST_HEADERS,
+    StudioRequestGuard,
+    allowed_origins,
+    check_bind_address,
+)
 from app.services import AmbiguousEntityIdError
 from numeria_forge.integrity import (
     AmbiguousCanonIdError,
@@ -26,6 +35,7 @@ from numeria_forge.integrity import (
     CanonScanIncompleteError,
     CanonWriteRejected,
     CanonWriteRequired,
+    CanonWriteUnguarded,
     LedgerError,
 )
 from app.routers.ai import router as ai_router
@@ -75,6 +85,24 @@ app = FastAPI(
 # D2 (Canon-Safe Story Workspace, plan rev 4): an id declared by more
 # than one entity file is never resolved to one of them. Documented
 # contract: HTTP 409, detail.code == "ambiguous_id", with every path.
+@app.on_event("startup")
+def refuse_non_loopback_binding() -> None:
+    """A8: refuse to start on anything but loopback, or in multi-user mode."""
+
+    check_bind_address()
+
+
+@app.exception_handler(CanonWriteUnguarded)
+async def canon_write_unguarded_handler(request: Request, exc: CanonWriteUnguarded) -> JSONResponse:
+    """A2: a route reached a Canon write without the Canon write guard."""
+
+    integrity_logger.error("canon_write_unguarded method=%s path=%s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": {"code": "canon_write_unguarded", "message": str(exc)}},
+    )
+
+
 @app.on_event("startup")
 def recover_interrupted_canon_writes() -> None:
     """D9 (Studio Draft Lane §4.7): finish or roll back any Canon write a
@@ -225,26 +253,20 @@ async def canon_write_unavailable_handler(request: Request, exc: Exception) -> J
     )
 
 
+# A3: the exact Studio origins. Extra origins (e.g. the Playwright e2e
+# suite on free ports) come from NUMERIA_STUDIO_EXTRA_ORIGINS and must be
+# loopback origins themselves, or the backend refuses to start.
+STUDIO_ORIGINS = allowed_origins()
+
+# Added first, so it runs *inside* CORS: a refusal sent to an allowed
+# Studio origin still carries CORS headers and the Studio can show it.
+app.add_middleware(StudioRequestGuard, origins=STUDIO_ORIGINS)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",
-        "http://127.0.0.1:5175",
-        # Extra origins for local test runs (e.g. the Playwright e2e
-        # suite on free ports), comma-separated. Empty by default.
-        *[
-            origin.strip()
-            for origin in os.environ.get("NUMERIA_STUDIO_EXTRA_ORIGINS", "").split(",")
-            if origin.strip()
-        ],
-    ],
+    allow_origins=list(STUDIO_ORIGINS),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=list(ALLOWED_REQUEST_HEADERS),
 )
 
 app.include_router(graph_router)

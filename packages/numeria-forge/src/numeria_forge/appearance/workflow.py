@@ -56,6 +56,8 @@ later concern from *this* Appearance Bible's own Draft/CANON status.
 
 from __future__ import annotations
 
+from numeria_forge.attribution import mark
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -357,6 +359,7 @@ def approve_appearance(
         "revision": int(data.get("revision") or 1),
         "change_summary": change_summary or "",
     }
+    mark(data["approval"], "approved_by")  # A7
     update_record_file(entity.source_path, _dump(data), canon_id=entity.id)
 
     if make_default:

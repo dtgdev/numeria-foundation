@@ -21,6 +21,7 @@ from app.services.quality_profile_service import (
     QualityProfileNotFoundError,
     quality_profile_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/quality-profile", tags=["quality-profile"])
 
@@ -49,6 +50,7 @@ def get_quality_profile(quality_profile_id: str) -> QualityProfileDetail:
 
 @router.post(
     "/quality-profiles",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=QualityProfileDetail,
     status_code=status.HTTP_201_CREATED,
 )
@@ -71,7 +73,7 @@ def create_quality_profile(
 
 
 @router.patch(
-    "/quality-profiles/{quality_profile_id}", response_model=QualityProfileDetail
+    "/quality-profiles/{quality_profile_id}", dependencies=[canon_write_guard("canon.write")], response_model=QualityProfileDetail
 )
 def update_quality_profile(
     quality_profile_id: str, request: UpdateQualityProfileRequest
@@ -88,6 +90,7 @@ def update_quality_profile(
 
 @router.post(
     "/quality-profiles/{quality_profile_id}/publish",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=QualityProfileDetail,
 )
 def publish_quality_profile(quality_profile_id: str) -> QualityProfileDetail:

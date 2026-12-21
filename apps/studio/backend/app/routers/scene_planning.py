@@ -30,6 +30,7 @@ from app.services.scene_planning_service import (
     ScenePlanNotFoundError,
     scene_planning_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/scene-planning", tags=["scene-planning"])
 
@@ -82,7 +83,7 @@ def get_scene_plan(scene_plan_id: str) -> ScenePlanDetail:
 
 
 @router.post(
-    "/scene-plans", response_model=ScenePlanDetail, status_code=status.HTTP_201_CREATED
+    "/scene-plans", dependencies=[canon_write_guard("canon.write")], response_model=ScenePlanDetail, status_code=status.HTTP_201_CREATED
 )
 def create_scene_plan(request: CreateScenePlanRequest) -> ScenePlanDetail:
     try:
@@ -104,7 +105,7 @@ def create_scene_plan(request: CreateScenePlanRequest) -> ScenePlanDetail:
         ) from exc
 
 
-@router.patch("/scene-plans/{scene_plan_id}", response_model=ScenePlanDetail)
+@router.patch("/scene-plans/{scene_plan_id}", dependencies=[canon_write_guard("canon.write")], response_model=ScenePlanDetail)
 def update_scene_plan(
     scene_plan_id: str, request: UpdateScenePlanRequest
 ) -> ScenePlanDetail:
@@ -116,7 +117,7 @@ def update_scene_plan(
         ) from exc
 
 
-@router.post("/scene-plans/{scene_plan_id}/publish", response_model=ScenePlanDetail)
+@router.post("/scene-plans/{scene_plan_id}/publish", dependencies=[canon_write_guard("canon.write")], response_model=ScenePlanDetail)
 def publish_scene_plan(scene_plan_id: str) -> ScenePlanDetail:
     try:
         return scene_planning_service.publish_scene_plan(scene_plan_id)

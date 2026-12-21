@@ -16,6 +16,7 @@ import {
   type ArtworkVersionHistory,
 } from "../../api/asset-management";
 import QualityStatusPanel from "../../components/artwork/QualityStatusPanel";
+import NativeWriteButton from "../../components/ui/Button/NativeWriteButton";
 
 const STATUS_LABELS: Record<string, string> = {
   published: "Published",
@@ -192,28 +193,28 @@ export function AssetDetailPanel({
       </div>
 
       <section className="asset-detail-actions">
-        <button
+        <NativeWriteButton requires="media.approve"
           type="button"
           disabled={actionBusy || asset.published}
           onClick={() => runAction(() => approveArtworkTake(asset.id))}
         >
           Approve
-        </button>
-        <button
+        </NativeWriteButton>
+        <NativeWriteButton requires="media.approve"
           type="button"
           disabled={actionBusy || asset.published}
           onClick={() => runAction(() => rejectArtworkTake(asset.id))}
         >
           Reject
-        </button>
-        <button
+        </NativeWriteButton>
+        <NativeWriteButton requires="media.publish"
           type="button"
           disabled={actionBusy || asset.status !== "approved"}
           onClick={() => runAction(() => publishArtworkTake(asset.id))}
         >
           Publish
-        </button>
-        <button
+        </NativeWriteButton>
+        <NativeWriteButton requires="media.generate"
           type="button"
           disabled={actionBusy || !asset.artwork_id}
           onClick={() => {
@@ -235,7 +236,7 @@ export function AssetDetailPanel({
           }}
         >
           Regenerate
-        </button>
+        </NativeWriteButton>
         <button type="button" disabled={actionBusy} onClick={() => onCompareRequest(asset.id)}>
           Compare this version...
         </button>
@@ -286,13 +287,13 @@ export function AssetDetailPanel({
             onReevaluate={handleEvaluateQuality}
             onRequestManualReview={handleRequestManualReview}
           />
-          <button type="button" disabled={qualityBusy} onClick={handleEvaluateQuality}>
+          <NativeWriteButton requires="media.approve" type="button" disabled={qualityBusy} onClick={handleEvaluateQuality}>
             {qualityBusy
               ? "Evaluating..."
               : asset.quality?.status
                 ? "Re-evaluate Quality"
                 : "Evaluate Quality"}
-          </button>
+          </NativeWriteButton>
         </div>
       </section>
 

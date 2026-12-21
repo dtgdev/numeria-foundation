@@ -5,7 +5,7 @@ field-for-field. No image-generation endpoint lives here -- that
 stays on `/api/artwork-authoring`, unchanged.
 """
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from numeria_forge.appearance import AppearanceWorkflowError
 
@@ -27,6 +27,7 @@ from app.services.character_appearance_service import (
     CharacterNotFoundError,
     character_appearance_service,
 )
+from app.core.canon_guard import canon_write_guard, guarded_actor
 
 router = APIRouter(prefix="/api/character-appearance", tags=["character-appearance"])
 
@@ -58,6 +59,7 @@ def get_character_appearance(appearance_id: str) -> CharacterAppearanceDetail:
 
 @router.post(
     "/appearances",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=CharacterAppearanceDetail,
     status_code=status.HTTP_201_CREATED,
 )
@@ -83,7 +85,7 @@ def create_character_appearance(
         ) from exc
 
 
-@router.patch("/appearances/{appearance_id}", response_model=CharacterAppearanceDetail)
+@router.patch("/appearances/{appearance_id}", dependencies=[canon_write_guard("canon.write")], response_model=CharacterAppearanceDetail)
 def update_character_appearance(
     appearance_id: str, request: UpdateCharacterAppearanceRequest
 ) -> CharacterAppearanceDetail:
@@ -118,15 +120,17 @@ def validate_appearance_approval(appearance_id: str) -> list[ApprovalDiagnosticM
 
 
 @router.post(
-    "/appearances/{appearance_id}/approve", response_model=CharacterAppearanceDetail
+    "/appearances/{appearance_id}/approve", dependencies=[canon_write_guard("canon.write")], response_model=CharacterAppearanceDetail
 )
 def approve_character_appearance(
-    appearance_id: str, request: ApproveCharacterAppearanceRequest
+    appearance_id: str,
+    request: ApproveCharacterAppearanceRequest,
+    actor: str = Depends(guarded_actor),
 ) -> CharacterAppearanceDetail:
     try:
         return character_appearance_service.approve_character_appearance(
             appearance_id,
-            approved_by=request.approved_by,
+            approved_by=actor,  # A7: never the request body
             change_summary=request.change_summary,
             make_default=request.make_default,
         )
@@ -143,6 +147,7 @@ def approve_character_appearance(
 
 @router.post(
     "/appearances/{appearance_id}/create-revision",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=CharacterAppearanceDetail,
     status_code=status.HTTP_201_CREATED,
 )

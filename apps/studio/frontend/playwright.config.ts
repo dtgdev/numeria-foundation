@@ -38,6 +38,8 @@ const serverEnv = {
   VITE_NUMERIA_API_BASE_URL: `http://127.0.0.1:${apiPort}`,
   ANTHROPIC_API_KEY: "",
   OPENAI_API_KEY: "",
+  // C4: never load the backend's .env, which may hold a real key.
+  NUMERIA_NO_DOTENV: "1",
 };
 
 export default defineConfig({

@@ -27,6 +27,7 @@ import {
 import type { ArtworkRecord, CharacterArtworkSummary } from "./artworkProfile";
 
 import "./ArtworkStudio.css";
+import useWriteAccess from "../../hooks/useWriteAccess";
 
 function approvalTone(status: string): BadgeTone {
   return status === "approved" ? "success" : "warning";
@@ -85,6 +86,7 @@ export default function ArtworkStudio() {
   } = useStudio();
 
   const [viewMode, setViewMode] = useState<ArtworkViewMode>("dashboard");
+  const writeAccess = useWriteAccess(); // C3
   const [scopedCharacterId, setScopedCharacterId] = useState<string | null>(null);
 
   const [showManualEdit, setShowManualEdit] = useState(false);
@@ -536,7 +538,7 @@ export default function ArtworkStudio() {
                       >
                         {productionExpanded ? "Hide Generate" : "Generate"}
                       </Button>
-                      <Button variant="secondary" onClick={handleUploadClick} disabled={uploadBusy}>
+                      <Button requires="canon.write" variant="secondary" onClick={handleUploadClick} disabled={uploadBusy}>
                         {uploadBusy ? "Uploading..." : "Upload"}
                       </Button>
                       <Button
@@ -552,6 +554,7 @@ export default function ArtworkStudio() {
                       type="file"
                       accept="image/png,image/jpeg"
                       className="artwork-workspace-hidden-input"
+                      {...writeAccess.control("canon.write")}
                       onChange={handleFileSelected}
                     />
                     {uploadError && (

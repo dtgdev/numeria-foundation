@@ -5,26 +5,20 @@
   the signed-in user is an active member (``workspace.read``); anyone
   else gets **404**, the same as for a draft that doesn't exist, so
   nothing about the workspace or its drafts is revealed.
-* **D12:** promotion needs ``canon.write`` in the workspace the draft is
-  promoted from.
-* **D11 (option a):** the five Release 1 direct publish endpoints need
-  sign-in and ``canon.write`` too. They take the workspace from the
-  ``X-Numeria-Workspace`` request header.
 
-**Known boundary (owner, 2026-12-17 20:02):** every other Canon-writing
-endpoint is outside D11 and stays unauthenticated. They must be secured
-before the Studio is opened to more than one user or to any network
-beyond the owner's machine.
+Canon-write permission (formerly D11 and D12) moved to the single Canon
+write guard, ``app.core.canon_guard`` (Canon Write Access Hardening A1):
+every Canon-writing route, promotion included, needs its capability in
+the configured **governing workspace** (D13). The workspace a client
+sends never decides Canon-write permission.
 """
 
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException, Path, status
+from fastapi import Depends, HTTPException, Path, status
 
 from app.dependencies import require_current_user
 from app.models.auth import UserSummary
-
-WORKSPACE_HEADER = "X-Numeria-Workspace"
 
 
 def _canon():
@@ -58,34 +52,3 @@ def require_workspace_member(
     if not user_can(user.id, "workspace.read", workspace_id):
         raise _not_found()
     return user, workspace_id
-
-
-def require_canon_write_in(user: UserSummary, workspace_id: str) -> None:
-    """D12: ``canon.write`` in the workspace (403 otherwise)."""
-
-    if not user_can(user.id, "canon.write", workspace_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "canon_write_forbidden",
-                "message": "You don't have permission to write Canon in this workspace.",
-            },
-        )
-
-
-def require_direct_canon_write(
-    workspace_id: str | None = Header(default=None, alias=WORKSPACE_HEADER),
-    user: UserSummary = Depends(require_current_user),
-) -> UserSummary:
-    """D11 (a): the Release 1 direct publish endpoints need sign-in and ``canon.write``."""
-
-    if not workspace_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "workspace_required",
-                "message": f"Send the active workspace in the {WORKSPACE_HEADER} header.",
-            },
-        )
-    require_canon_write_in(user, workspace_id)
-    return user

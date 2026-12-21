@@ -327,7 +327,7 @@ export default function LearningAuthoringScreen({
             </div>
 
             <div className="learning-form-actions">
-              <Button
+              <Button requires="canon.write"
                 onClick={() => void handleSave()}
                 disabled={stage === "saving" || !canSave}
                 title={

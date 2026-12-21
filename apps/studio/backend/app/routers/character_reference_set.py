@@ -23,6 +23,7 @@ from app.services.character_reference_set_service import (
     CharacterReferenceSetNotFoundError,
     character_reference_set_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/character-reference-set", tags=["character-reference-set"])
 
@@ -59,6 +60,7 @@ def get_character_reference_set(reference_set_id: str) -> CharacterReferenceSetD
 
 @router.post(
     "/reference-sets",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=CharacterReferenceSetDetail,
     status_code=status.HTTP_201_CREATED,
 )
@@ -85,7 +87,7 @@ def create_character_reference_set(
 
 
 @router.patch(
-    "/reference-sets/{reference_set_id}", response_model=CharacterReferenceSetDetail
+    "/reference-sets/{reference_set_id}", dependencies=[canon_write_guard("canon.write")], response_model=CharacterReferenceSetDetail
 )
 def update_character_reference_set(
     reference_set_id: str, request: UpdateCharacterReferenceSetRequest
@@ -102,6 +104,7 @@ def update_character_reference_set(
 
 @router.post(
     "/reference-sets/{reference_set_id}/publish",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=CharacterReferenceSetDetail,
 )
 def publish_character_reference_set(reference_set_id: str) -> CharacterReferenceSetDetail:

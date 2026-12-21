@@ -260,7 +260,7 @@ export default function ChapterWritingWorkspace({
               >
                 {aiBusy ? "Drafting..." : "Draft with AI"}
               </Button>
-              <Button
+              <Button requires="canon.write"
                 onClick={() => void save()}
                 disabled={saving || !dirty}
               >

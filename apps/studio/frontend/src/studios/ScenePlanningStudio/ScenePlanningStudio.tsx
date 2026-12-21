@@ -43,6 +43,7 @@ import type { SceneWorkspaceView } from "../../shared/navigator/navigatorProfile
 import type { StageState } from "../DashboardStudio/dashboardProfile";
 import type { StudioSection } from "../../app/StudioRegistry";
 import DependencyPanel from "../../components/workspace/DependencyPanel";
+import NativeWriteButton from "../../components/ui/Button/NativeWriteButton";
 
 //  This Foundation's own governed vocabularies for `required_outputs`
 //  and `transition` (`REQUIRED_OUTPUT_KINDS`/`TRANSITION_KINDS` in
@@ -551,11 +552,11 @@ export function ScenePlanningStudio() {
                         Cancel
                       </Button>
                     )}
-                    <Button onClick={handleSave} disabled={saving || !draft.name || !draft.purpose}>
+                    <Button requires="canon.write" onClick={handleSave} disabled={saving || !draft.name || !draft.purpose}>
                       {saving ? "Saving..." : creating ? "Create Draft" : "Save"}
                     </Button>
                     {!creating && detail && detail.status !== "CANON" && (
-                      <Button
+                      <Button requires="canon.write"
                         variant="secondary"
                         onClick={handlePublish}
                         disabled={publishing || !detail.resolved}
@@ -798,7 +799,7 @@ export function ScenePlanningStudio() {
                     </div>
 
                     <div className="scene-planning-workspace-status-grid">
-                      <button
+                      <NativeWriteButton requires="canon.write"
                         type="button"
                         className="scene-planning-workspace-status"
                         onClick={() => openWorkspaceSection("artwork", resolvedSceneId)}
@@ -807,8 +808,8 @@ export function ScenePlanningStudio() {
                         <Badge tone={workspaceStateTone(sceneWorkspace.artworkState)}>
                           {sceneWorkspace.artworkDetail}
                         </Badge>
-                      </button>
-                      <button
+                      </NativeWriteButton>
+                      <NativeWriteButton requires="canon.write"
                         type="button"
                         className="scene-planning-workspace-status"
                         onClick={() => openWorkspaceSection("artwork", resolvedSceneId)}
@@ -817,8 +818,8 @@ export function ScenePlanningStudio() {
                         <Badge tone={workspaceStateTone(sceneWorkspace.voiceState)}>
                           {sceneWorkspace.voiceDetail}
                         </Badge>
-                      </button>
-                      <button
+                      </NativeWriteButton>
+                      <NativeWriteButton requires="canon.write"
                         type="button"
                         className="scene-planning-workspace-status"
                         onClick={() => openWorkspaceSection("animation", resolvedSceneId)}
@@ -827,9 +828,9 @@ export function ScenePlanningStudio() {
                         <Badge tone={workspaceStateTone(sceneWorkspace.animationState)}>
                           {sceneWorkspace.animationDetail}
                         </Badge>
-                      </button>
+                      </NativeWriteButton>
                       {sceneWorkspace.bookId && (
-                        <button
+                        <NativeWriteButton requires="canon.write"
                           type="button"
                           className="scene-planning-workspace-status"
                           onClick={() => openWorkspaceSection("books", sceneWorkspace.bookId)}
@@ -838,7 +839,7 @@ export function ScenePlanningStudio() {
                           <Badge tone="neutral">
                             {sceneWorkspace.pageNumber ? `Page ${sceneWorkspace.pageNumber}` : "Not placed"}
                           </Badge>
-                        </button>
+                        </NativeWriteButton>
                       )}
                     </div>
 

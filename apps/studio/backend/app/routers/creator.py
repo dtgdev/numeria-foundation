@@ -28,7 +28,7 @@ from app.services.creator_service import (
 from app.services.scene_creator_service import scene_creator_service
 
 
-from app.core.workspace_access import require_direct_canon_write
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(
     prefix="/api/creator",
@@ -52,7 +52,7 @@ def validate_character(
     "/characters/publish",
     response_model=PublishedCharacter,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
+    dependencies=[canon_write_guard("canon.write")],  # A1 (formerly D11 (a))
 )
 def publish_character(
     draft: CharacterDraft,
@@ -99,6 +99,7 @@ def validate_relationship(
 
 @router.post(
     "/relationships/publish",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=PublishedRelationship,
     status_code=status.HTTP_201_CREATED,
 )
@@ -147,6 +148,7 @@ def validate_concept(
 
 @router.post(
     "/concepts/publish",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=PublishedConcept,
     status_code=status.HTTP_201_CREATED,
 )
@@ -188,7 +190,7 @@ def validate_scene(
     "/scenes/publish",
     response_model=PublishedScene,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
+    dependencies=[canon_write_guard("canon.write")],  # A1 (formerly D11 (a))
 )
 def publish_scene(
     draft: SceneDraft,

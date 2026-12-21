@@ -142,26 +142,26 @@ export default function ArtworkTakePreview({
             <>
               {take.approval_status === "draft" && (
                 <>
-                  <Button variant="secondary" disabled={busy} onClick={onApprove}>
+                  <Button requires="media.approve" variant="secondary" disabled={busy} onClick={onApprove}>
                     Approve
                   </Button>
-                  <Button variant="secondary" disabled={busy} onClick={onReject}>
+                  <Button requires="media.approve" variant="secondary" disabled={busy} onClick={onReject}>
                     Reject
                   </Button>
                 </>
               )}
               {take.approval_status === "approved" && (
                 <>
-                  <Button disabled={busy || !publishable} onClick={onPublishClick}>
+                  <Button requires="media.publish" disabled={busy || !publishable} onClick={onPublishClick}>
                     Publish
                   </Button>
-                  <Button variant="secondary" disabled={busy} onClick={onReject}>
+                  <Button requires="media.approve" variant="secondary" disabled={busy} onClick={onReject}>
                     Reject
                   </Button>
                 </>
               )}
               {take.approval_status === "rejected" && (
-                <Button variant="secondary" disabled={busy} onClick={onRegenerate}>
+                <Button requires="media.generate" variant="secondary" disabled={busy} onClick={onRegenerate}>
                   Regenerate
                 </Button>
               )}
@@ -177,7 +177,7 @@ export default function ArtworkTakePreview({
               "rejected" only, since a producer may want to lock
               identity even on an otherwise-fine take. */}
           {!take.published && (
-            <Button
+            <Button requires="media.generate"
               variant="secondary"
               disabled={busy}
               onClick={onRegenerateWithIdentityLock}

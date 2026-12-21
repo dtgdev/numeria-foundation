@@ -17,6 +17,7 @@ from app.services.artwork_style_service import (
     StyleBibleNotFoundError,
     artwork_style_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/artwork-style", tags=["artwork-style"])
 
@@ -38,6 +39,7 @@ def get_style_bible(style_bible_id: str) -> StyleBibleDetail:
 
 @router.post(
     "/style-bibles",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=StyleBibleDetail,
     status_code=status.HTTP_201_CREATED,
 )
@@ -57,7 +59,7 @@ def create_style_bible(request: CreateStyleBibleRequest) -> StyleBibleDetail:
         ) from exc
 
 
-@router.patch("/style-bibles/{style_bible_id}", response_model=StyleBibleDetail)
+@router.patch("/style-bibles/{style_bible_id}", dependencies=[canon_write_guard("canon.write")], response_model=StyleBibleDetail)
 def update_style_bible(
     style_bible_id: str, request: UpdateStyleBibleRequest
 ) -> StyleBibleDetail:
@@ -70,7 +72,7 @@ def update_style_bible(
 
 
 @router.post(
-    "/style-bibles/{style_bible_id}/publish", response_model=StyleBibleDetail
+    "/style-bibles/{style_bible_id}/publish", dependencies=[canon_write_guard("canon.write")], response_model=StyleBibleDetail
 )
 def publish_style_bible(style_bible_id: str) -> StyleBibleDetail:
     try:

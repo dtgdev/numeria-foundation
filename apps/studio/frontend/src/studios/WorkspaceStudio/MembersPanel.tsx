@@ -23,6 +23,7 @@ import {
   type MemberDetail,
   type PermissionPreview,
 } from "../../api/workspaceMembers";
+import useWriteAccess from "../../hooks/useWriteAccess";
 
 interface MembersPanelProps {
   workspaceId: string;
@@ -78,6 +79,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const writeAccess = useWriteAccess(); // C3
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
@@ -236,12 +238,12 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
       padding="small"
       action={
         <div className="workspace-members-toolbar">
-          <Button variant="secondary" onClick={() => setAddOpen(true)}>
+          <Button requires="members.manage" variant="secondary" onClick={() => setAddOpen(true)}>
             Add member
           </Button>
 
           {actingOwner && (
-            <Button variant="ghost" onClick={() => setTransferOpen(true)}>
+            <Button requires="members.manage" variant="ghost" onClick={() => setTransferOpen(true)}>
               Transfer ownership
             </Button>
           )}
@@ -277,7 +279,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
                   <select
                     className="numeria-text-input workspace-members-role-select"
                     value={member.role}
-                    disabled={!isSignedIn || busyId === member.membership_id}
+                    {...writeAccess.control("members.manage", !isSignedIn || busyId === member.membership_id)}
                     onChange={(event) => void handleRoleChange(member, event.target.value)}
                   >
                     {ROLE_OPTIONS.map((role) => (
@@ -287,7 +289,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
                     ))}
                   </select>
 
-                  <Button
+                  <Button requires="members.manage"
                     variant="danger"
                     disabled={!isSignedIn || busyId === member.membership_id}
                     onClick={() => void handleRemove(member)}
@@ -373,7 +375,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
             <Button variant="ghost" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
-            <Button
+            <Button requires="members.manage"
               variant="primary"
               disabled={addBusy || !addUser.trim()}
               onClick={() => void handleAdd()}
@@ -418,7 +420,7 @@ export default function MembersPanel({ workspaceId }: MembersPanelProps) {
             <Button variant="ghost" onClick={() => setTransferOpen(false)}>
               Cancel
             </Button>
-            <Button
+            <Button requires="members.manage"
               variant="primary"
               disabled={transferBusy || !transferTo.trim()}
               onClick={() => void handleTransfer()}

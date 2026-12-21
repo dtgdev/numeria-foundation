@@ -249,7 +249,7 @@ export default function RelationshipCreatorDialog({
             {busy ? "Working..." : "Validate Relationship"}
           </Button>
 
-          <Button
+          <Button requires="canon.write"
             onClick={handlePublish}
             disabled={
               busy ||

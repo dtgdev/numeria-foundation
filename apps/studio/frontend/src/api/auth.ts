@@ -7,6 +7,8 @@
  * frontend on `localhost:517x` and this API on `127.0.0.1:8001` are
  * different origins even though both run on the same machine). */
 
+import { extractErrorMessage } from "./httpError";
+
 const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
 
 export class ApiError extends Error {}
@@ -35,10 +37,10 @@ async function request<TResponse>(
         ? payload.detail
         : undefined;
 
+    // Object details ({code, message}) from the Canon write guard and
+    // cross-site check read the same way as everywhere else (F1).
     throw new ApiError(
-      typeof detail === "string"
-        ? detail
-        : `Request failed: ${response.status} ${response.statusText}`,
+      typeof detail === "string" ? detail : extractErrorMessage(payload, response),
     );
   }
 

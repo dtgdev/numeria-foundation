@@ -73,7 +73,7 @@ export default function PublishedArtworkCard({
             <path d="M10 74 L42 46 L64 64 L82 40 L110 74 Z" fill="currentColor" opacity="0.25" />
           </svg>
           <p>No illustration generated yet.</p>
-          <Button onClick={onGenerateNew} disabled={generating}>
+          <Button requires="media.generate" onClick={onGenerateNew} disabled={generating}>
             {generating ? "Generating..." : "Generate First Illustration"}
           </Button>
         </div>
@@ -148,7 +148,7 @@ export default function PublishedArtworkCard({
         <Button variant="secondary" onClick={onViewTakes}>
           View All Takes ({takes.length})
         </Button>
-        <Button variant="secondary" onClick={onGenerateNew} disabled={generating}>
+        <Button requires="media.generate" variant="secondary" onClick={onGenerateNew} disabled={generating}>
           {generating ? "Generating..." : "Explore Another Version"}
         </Button>
       </div>

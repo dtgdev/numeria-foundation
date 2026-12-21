@@ -446,7 +446,7 @@ export default function SceneDirector({
                 )}
 
                 <div className="scene-director-proposal-actions">
-                  <Button
+                  <Button requires="canon.write"
                     onClick={() => void accept()}
                     disabled={applying}
                   >

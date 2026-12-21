@@ -35,7 +35,7 @@ board.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models.production_jobs import (
     ParameterizedActionTargetResponse,
@@ -52,6 +52,7 @@ from app.services.production_jobs_service import (
     list_production_jobs,
 )
 from numeria_forge.production.errors import ErrorCode
+from app.core.canon_guard import canon_write_guard, guarded_actor
 
 router = APIRouter(tags=["production-jobs"])
 
@@ -89,16 +90,18 @@ def _http_error(code: ErrorCode, message: str) -> HTTPException:
     )
 
 
-@router.post("/api/productions/{production_id}/jobs", response_model=ProductionJobResponse)
+@router.post("/api/productions/{production_id}/jobs", dependencies=[canon_write_guard("media.generate")], response_model=ProductionJobResponse)
 def create_production_job_endpoint(
-    production_id: str, body: ProductionJobCreateRequest
+    production_id: str, body: ProductionJobCreateRequest, actor: str = Depends(guarded_actor)
 ) -> ProductionJobResponse:
     try:
         return create_production_job(
             production_id,
             body.action_id,
             idempotency_key=body.idempotency_key,
-            approved_by=body.approved_by,
+            # A7: the request body never names the actor; the guard's session
+            # identity (local-unverified in Goal A) is recorded instead.
+            approved_by=actor,
             note=body.note,
             parameters=body.parameters,
         )

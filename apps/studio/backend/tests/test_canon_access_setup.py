@@ -66,12 +66,27 @@ def test_first_owner_bootstrap_is_refused_by_api(synthetic_repo):
         path.parent.rmdir()
 
     before = _state(synthetic_repo)
+    # A-1: the Canon write guard runs first. Signed out -> 401; signed in,
+    # the workspace has no owner, so Canon access isn't set up -> 503.
+    # Either way the API can't bootstrap (A11), and nothing changes.
     response = TestClient(app).post(
         f"/api/workspaces/{fx.FIX_WORKSPACE}/members",
         json={"user": fx.FIX_OWNER, "role": "owner"},
     )
-    assert response.status_code == 403, response.text
-    assert response.json()["detail"]["code"] == "membership.error.bootstrap-cli-only"
+    assert response.status_code == 401, response.text
+    assert response.json()["detail"]["code"] == "sign_in_required"
+    client = TestClient(app)
+    login = client.post("/api/auth/login", json={"identifier": fx.FIX_OWNER})
+    assert login.status_code == 200, login.text
+    from app.services.session import SESSION_COOKIE_NAME
+
+    client.cookies.set(SESSION_COOKIE_NAME, login.cookies.get(SESSION_COOKIE_NAME))
+    response = client.post(
+        f"/api/workspaces/{fx.FIX_WORKSPACE}/members",
+        json={"user": fx.FIX_OWNER, "role": "owner"},
+    )
+    assert response.status_code == 503, response.text
+    assert response.json()["detail"]["code"] == "canon_access_not_configured"
     assert _state(synthetic_repo) == before
 
 

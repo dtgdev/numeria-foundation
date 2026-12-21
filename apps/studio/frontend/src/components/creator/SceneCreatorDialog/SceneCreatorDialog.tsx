@@ -269,7 +269,7 @@ export default function SceneCreatorDialog({
             {busy ? "Working..." : "Validate Draft"}
           </Button>
 
-          <Button
+          <Button requires="canon.write"
             onClick={handlePublish}
             disabled={
               busy ||

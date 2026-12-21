@@ -11,6 +11,7 @@ from app.models.hero_identity import (
     HeroIdentityVocabularyResponse,
 )
 from app.services.hero_identity_service import hero_identity_service
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/characters", tags=["hero-identity"])
 
@@ -25,6 +26,7 @@ def identity_vocabulary() -> HeroIdentityVocabularyResponse:
 
 @router.post(
     "/{character_id}/identity",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=HeroIdentityApplyResponse,
 )
 def apply_hero_identity(

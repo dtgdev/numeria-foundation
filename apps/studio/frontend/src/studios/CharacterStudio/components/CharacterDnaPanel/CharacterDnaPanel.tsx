@@ -454,7 +454,7 @@ export default function CharacterDnaPanel({
             Character DNA defines the canonical identity used by Artwork, Animation,
             Voice, Stories, and Cosmos.
           </p>
-          <Button onClick={() => void handleCreate()} disabled={creating}>
+          <Button requires="canon.write" onClick={() => void handleCreate()} disabled={creating}>
             {creating ? "Creating…" : "Create Character DNA"}
           </Button>
         </div>
@@ -1124,7 +1124,7 @@ export default function CharacterDnaPanel({
             Back
           </Button>
           {isReview ? (
-            <Button onClick={() => void handleSaveDraft()} disabled={saving}>
+            <Button requires="canon.write" onClick={() => void handleSaveDraft()} disabled={saving}>
               {saving ? "Saving…" : "Save Draft"}
             </Button>
           ) : (
@@ -1293,7 +1293,7 @@ export default function CharacterDnaPanel({
           </label>
 
           <div className="dna-dialog-actions">
-            <Button
+            <Button requires="canon.write"
               onClick={() => void handleApprove()}
               disabled={approving || approveDiagnostics.length > 0}
             >
@@ -1312,7 +1312,7 @@ export default function CharacterDnaPanel({
             <TextArea value={revisionReason} onChange={(event) => setRevisionReason(event.target.value)} rows={2} />
           </FormField>
           <div className="dna-dialog-actions">
-            <Button onClick={() => void handleCreateRevision()} disabled={revisioning}>
+            <Button requires="canon.write" onClick={() => void handleCreateRevision()} disabled={revisioning}>
               {revisioning ? "Creating…" : "Create Revision"}
             </Button>
             <Button variant="ghost" onClick={() => setRevisionOpen(false)}>
@@ -1350,7 +1350,7 @@ export default function CharacterDnaPanel({
           )}
 
           <div className="dna-save-bar">
-            <Button onClick={() => void handleSaveDraft()} disabled={saving || !dirty}>
+            <Button requires="canon.write" onClick={() => void handleSaveDraft()} disabled={saving || !dirty}>
               {saving ? "Saving…" : "Save Draft"}
             </Button>
             {saveSuccess && !dirty && <span className="dna-save-success">Saved.</span>}

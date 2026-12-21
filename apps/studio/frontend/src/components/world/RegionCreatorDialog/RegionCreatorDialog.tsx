@@ -263,7 +263,7 @@ export default function RegionCreatorDialog({
             {busy ? "Working..." : "Validate Region"}
           </Button>
 
-          <Button
+          <Button requires="canon.write"
             onClick={handlePublish}
             disabled={
               busy ||

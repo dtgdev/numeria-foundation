@@ -41,6 +41,7 @@ from app.services.workspace_members_service import (
     WorkspaceNotFoundError,
     workspace_members_service,
 )
+from app.core.canon_guard import MEMBERSHIP_DELEGATED, canon_write_guard
 
 router = APIRouter(tags=["workspace-members"])
 
@@ -100,6 +101,7 @@ def list_members(workspace_id: str) -> list[MemberDetail]:
 
 @router.post(
     "/api/workspaces/{workspace_id}/members",
+    dependencies=[canon_write_guard(MEMBERSHIP_DELEGATED)],
     response_model=MemberDetail,
     status_code=status.HTTP_201_CREATED,
 )
@@ -122,6 +124,7 @@ def add_member(
 
 @router.patch(
     "/api/workspaces/{workspace_id}/members/{membership_id}",
+    dependencies=[canon_write_guard(MEMBERSHIP_DELEGATED)],
     response_model=MemberDetail,
 )
 def change_member_role(
@@ -141,6 +144,7 @@ def change_member_role(
 
 @router.delete(
     "/api/workspaces/{workspace_id}/members/{membership_id}",
+    dependencies=[canon_write_guard(MEMBERSHIP_DELEGATED)],
     response_model=MemberDetail,
 )
 def remove_member(
@@ -159,6 +163,7 @@ def remove_member(
 
 @router.post(
     "/api/workspaces/{workspace_id}/transfer-ownership",
+    dependencies=[canon_write_guard(MEMBERSHIP_DELEGATED)],
     response_model=TransferOwnershipResponse,
 )
 def transfer_ownership(
