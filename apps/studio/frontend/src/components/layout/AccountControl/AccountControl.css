@@ -67,3 +67,10 @@
   font-size: var(--numeria-font-size-sm);
   color: var(--numeria-danger-text);
 }
+
+/* C3 (Canon Write Access Hardening): "Sign in to make changes" and the
+   no-permission notice, beside the account control. */
+.numeria-account-notice {
+  font-size: var(--numeria-font-size-sm);
+  color: var(--numeria-text-muted, inherit);
+}

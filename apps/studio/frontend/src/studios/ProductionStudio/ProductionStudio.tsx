@@ -870,7 +870,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
               value={creatingName}
               onChange={(event) => setCreatingName(event.target.value)}
             />
-            <Button onClick={handleCreateProduction} disabled={busy === "create"}>
+            <Button requires="canon.write" onClick={handleCreateProduction} disabled={busy === "create"}>
               {busy === "create" ? "Creating..." : "+ New Production"}
             </Button>
           </div>
@@ -1146,7 +1146,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                             <strong>{plan.recommended_actions[0].label}</strong>
                             <p>{plan.recommended_actions[0].reason}</p>
                           </div>
-                          <Button onClick={handleApproveAndQueue} disabled={busy === "queue"}>
+                          <Button requires="media.generate" onClick={handleApproveAndQueue} disabled={busy === "queue"}>
                             {busy === "queue" ? "Queuing..." : "Approve and Queue"}
                           </Button>
                         </div>
@@ -1214,7 +1214,7 @@ export default function ProductionStudio({ onFocusChange }: ProductionStudioProp
                             ))}
                           </select>
                         </label>
-                        <Button
+                        <Button requires="media.generate"
                           onClick={handleQueueParameterizedAction}
                           disabled={busy === "param-queue" || !paramTargetId}
                         >

@@ -175,7 +175,8 @@ class CharacterAppearanceRevisionSummary(BaseModel):
 
 
 class ApproveCharacterAppearanceRequest(BaseModel):
-    approved_by: str
+    #: Ignored (A7): the approval is recorded as the signed-in session.
+    approved_by: str | None = None
     change_summary: str | None = None
     #: v1.8.1 -- "Approve & Publish / Replace Default" (AC-11/AC-12).
     #: `None` (default): decide automatically, per

@@ -58,6 +58,8 @@ established for job execution.
 
 from __future__ import annotations
 
+from numeria_forge.attribution import current_identity
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -323,6 +325,7 @@ def release_book(
         "version": version,
         "released_at": _utc_now_iso(),
         "released_by": released_by,
+        **({"released_by_identity": _identity} if (_identity := current_identity()) else {}),
         "gates": [
             {"name": gate.name, "required": gate.required, "passed": gate.passed}
             for gate in readiness.gates

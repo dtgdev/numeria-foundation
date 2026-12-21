@@ -105,6 +105,8 @@ full history", not just `list_assets()` filtering left to the caller.
 
 from __future__ import annotations
 
+from numeria_forge.attribution import mark
+
 import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -605,6 +607,7 @@ def approve_asset(
         "approved_at": _utc_now_iso(),
         "approved_by": approved_by,
     }
+    mark(updates, "approved_by")  # A7
     if note is not None:
         updates["approval_note"] = note
     _rewrite_state(entity, updates)

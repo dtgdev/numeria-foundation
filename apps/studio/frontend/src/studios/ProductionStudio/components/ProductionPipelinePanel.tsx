@@ -331,7 +331,7 @@ export default function ProductionPipelinePanel({
                   disabled={!readiness.ready || releasing}
                 />
               </label>
-              <Button onClick={() => void handleRelease()} disabled={!canRelease}>
+              <Button requires="media.publish" onClick={() => void handleRelease()} disabled={!canRelease}>
                 {releasing ? "Releasing..." : "Release"}
               </Button>
             </div>

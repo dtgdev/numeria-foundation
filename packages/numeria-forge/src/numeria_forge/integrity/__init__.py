@@ -25,10 +25,20 @@ from numeria_forge.integrity.writer import (
     update_record_file,
 )
 from numeria_forge.canon_access import CanonAccessNotConfigured
+from numeria_forge.integrity.request_gate import (
+    CanonWriteUnguarded,
+    RequestGate,
+    current_request_gate,
+    request_gate,
+)
 
 __all__ = [
     "AmbiguousCanonIdError",
     "CanonAccessNotConfigured",
+    "CanonWriteUnguarded",
+    "RequestGate",
+    "current_request_gate",
+    "request_gate",
     "CanonIdError",
     "CanonIdNotFoundError",
     "CanonLockTimeout",

@@ -39,6 +39,7 @@ from app.services.artwork_authoring_service import (
     SceneArtworkNotFoundError,
     artwork_authoring_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 
 router = APIRouter(prefix="/api/artwork-authoring", tags=["artwork-authoring"])
@@ -73,6 +74,7 @@ def get_creative_brief(
 
 @router.post(
     "/generate-for-target",
+    dependencies=[canon_write_guard("media.generate")],
     response_model=GenerateForTargetResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -136,6 +138,7 @@ def get_scene_illustration_brief(scene_artwork_id: str) -> SceneIllustrationBrie
 
 @router.post(
     "/scene-illustration/generate",
+    dependencies=[canon_write_guard("media.generate")],
     response_model=GenerateForSceneTargetResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -173,6 +176,7 @@ def generate_for_scene_target(
 
 @router.post(
     "/artwork",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=PublishedArtwork,
     status_code=status.HTTP_201_CREATED,
 )
@@ -211,6 +215,7 @@ def get_artwork(artwork_id: str) -> ArtworkDetail:
 
 @router.patch(
     "/artwork/{artwork_id}",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=ArtworkDetail,
 )
 def update_artwork(artwork_id: str, update: UpdateArtworkRequest) -> ArtworkDetail:
@@ -224,6 +229,7 @@ def update_artwork(artwork_id: str, update: UpdateArtworkRequest) -> ArtworkDeta
 
 @router.post(
     "/artwork/{artwork_id}/asset",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=AttachAssetResponse,
 )
 async def attach_asset(
@@ -246,6 +252,7 @@ async def attach_asset(
 
 @router.post(
     "/artwork/{artwork_id}/takes/upload",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=UploadTakeResponse,
 )
 async def upload_artwork_take(
@@ -280,6 +287,7 @@ async def upload_artwork_take(
 
 @router.post(
     "/artwork/{artwork_id}/approve",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=ArtworkActionResponse,
 )
 def approve_artwork(artwork_id: str) -> ArtworkActionResponse:
@@ -293,6 +301,7 @@ def approve_artwork(artwork_id: str) -> ArtworkActionResponse:
 
 @router.post(
     "/artwork/{artwork_id}/reject",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=ArtworkActionResponse,
 )
 def reject_artwork(
@@ -308,6 +317,7 @@ def reject_artwork(
 
 @router.post(
     "/artwork/{artwork_id}/portrait-slot",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=ArtworkActionResponse,
 )
 def set_portrait_slot(
@@ -337,6 +347,7 @@ def set_portrait_slot(
 
 @router.post(
     "/artwork/{artwork_id}/generate",
+    dependencies=[canon_write_guard("media.generate")],
     response_model=GenerateArtworkResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -355,6 +366,7 @@ def generate_artwork(artwork_id: str) -> GenerateArtworkResponse:
 
 @router.post(
     "/artwork-takes/{take_id}/approve",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=TakeActionResponse,
 )
 def approve_artwork_take(take_id: str) -> TakeActionResponse:
@@ -368,6 +380,7 @@ def approve_artwork_take(take_id: str) -> TakeActionResponse:
 
 @router.post(
     "/artwork-takes/{take_id}/reject",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=TakeActionResponse,
 )
 def reject_artwork_take(
@@ -383,6 +396,7 @@ def reject_artwork_take(
 
 @router.post(
     "/artwork-takes/{take_id}/publish",
+    dependencies=[canon_write_guard("media.publish")],
     response_model=TakeActionResponse,
 )
 def publish_artwork_take(take_id: str) -> TakeActionResponse:
@@ -396,6 +410,7 @@ def publish_artwork_take(take_id: str) -> TakeActionResponse:
 
 @router.post(
     "/artwork-takes/{take_id}/evaluate-quality",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=QualityReportResponse,
 )
 def evaluate_artwork_take_quality(
@@ -418,6 +433,7 @@ def evaluate_artwork_take_quality(
 
 @router.post(
     "/artwork-takes/{take_id}/quality-manual-review",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=ManualQualityReviewResponse,
 )
 def record_take_manual_quality_review(
@@ -452,6 +468,7 @@ def record_take_manual_quality_review(
 
 @router.post(
     "/artwork-takes/{take_id}/evaluate-identity",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=IdentityReportResponse,
 )
 def evaluate_artwork_take_identity(
@@ -475,6 +492,7 @@ def evaluate_artwork_take_identity(
 
 @router.post(
     "/artwork-takes/{take_id}/identity-manual-override",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=ManualIdentityOverrideResponse,
 )
 def record_take_manual_identity_override(
@@ -503,6 +521,7 @@ def record_take_manual_identity_override(
 
 @router.post(
     "/artwork-takes/{take_id}/regenerate-with-identity-lock",
+    dependencies=[canon_write_guard("media.generate")],
     response_model=RegenerateWithIdentityLockResponse,
 )
 def regenerate_artwork_take_with_identity_lock(

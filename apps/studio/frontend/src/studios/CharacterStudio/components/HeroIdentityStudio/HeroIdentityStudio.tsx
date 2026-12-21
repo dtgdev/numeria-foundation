@@ -295,7 +295,7 @@ export default function HeroIdentityStudio({
       )}
 
       <div className="hero-identity-actions">
-        <Button
+        <Button requires="canon.write"
           onClick={() => void save()}
           disabled={saving || changed.length === 0}
         >

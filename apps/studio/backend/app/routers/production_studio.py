@@ -42,7 +42,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models.production_studio import (
     BookDepartmentProgressResponse,
@@ -62,6 +62,7 @@ from app.services.production_studio_service import (
     get_release_readiness,
     release_production,
 )
+from app.core.canon_guard import canon_write_guard, guarded_actor
 
 router = APIRouter(prefix="/api/production-studio", tags=["production-studio"])
 
@@ -70,7 +71,7 @@ class ProductionCreateRequest(BaseModel):
     name: str | None = None
 
 
-@router.post("/books/{book_id}/productions", response_model=ProductionSummary)
+@router.post("/books/{book_id}/productions", dependencies=[canon_write_guard("canon.write")], response_model=ProductionSummary)
 def create_production_endpoint(book_id: str, body: ProductionCreateRequest) -> ProductionSummary:
     try:
         return create_production(book_id, body.name)
@@ -119,18 +120,20 @@ def get_release_readiness_endpoint(production_id: str) -> ReleaseReadinessRespon
 
 class ProductionReleaseRequest(BaseModel):
     version: str
-    released_by: str
+    #: Ignored (A7): the release is recorded as the signed-in session.
+    released_by: str | None = None
 
 
 @router.post(
     "/productions/{production_id}/release",
+    dependencies=[canon_write_guard("media.publish")],
     response_model=ReleaseReadinessResponse,
 )
 def release_production_endpoint(
-    production_id: str, body: ProductionReleaseRequest
+    production_id: str, body: ProductionReleaseRequest, actor: str = Depends(guarded_actor)
 ) -> ReleaseReadinessResponse:
     try:
-        return release_production(production_id, body.version, body.released_by)
+        return release_production(production_id, body.version, actor)
     except ProductionStudioProductionNotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except ProductionStudioReleaseError as error:

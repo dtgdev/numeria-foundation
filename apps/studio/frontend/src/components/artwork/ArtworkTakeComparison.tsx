@@ -118,7 +118,7 @@ export default function ArtworkTakeComparison({
       )}
 
       <div className="artwork-take-comparison-actions">
-        <Button disabled={busy || !canPublish(candidate)} onClick={onPublishCandidate}>
+        <Button requires="media.publish" disabled={busy || !canPublish(candidate)} onClick={onPublishCandidate}>
           Publish Candidate
         </Button>
       </div>

@@ -15,6 +15,7 @@ from app.services.constellation_service import (
     ConstellationWorkflowError,
     constellation_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/constellations", tags=["constellations"])
 
@@ -43,7 +44,7 @@ def get_constellation(identifier: str) -> ConstellationDetailModel:
         ) from exc
 
 
-@router.post("/{constellation_id}/approve", response_model=ConstellationDetailModel)
+@router.post("/{constellation_id}/approve", dependencies=[canon_write_guard("canon.write")], response_model=ConstellationDetailModel)
 def approve_constellation(constellation_id: str) -> ConstellationDetailModel:
     try:
         return constellation_service.approve_constellation(constellation_id)
@@ -52,7 +53,7 @@ def approve_constellation(constellation_id: str) -> ConstellationDetailModel:
         raise
 
 
-@router.post("/{constellation_id}/publish", response_model=ConstellationDetailModel)
+@router.post("/{constellation_id}/publish", dependencies=[canon_write_guard("canon.write")], response_model=ConstellationDetailModel)
 def publish_constellation(constellation_id: str) -> ConstellationDetailModel:
     try:
         return constellation_service.publish_constellation(constellation_id)
@@ -63,6 +64,7 @@ def publish_constellation(constellation_id: str) -> ConstellationDetailModel:
 
 @router.post(
     "/{constellation_id}/create-revision",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=ConstellationDetailModel,
     status_code=status.HTTP_201_CREATED,
 )

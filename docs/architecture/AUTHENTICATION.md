@@ -242,3 +242,82 @@ check the browser's DevTools Application/Storage panel for the
 `numeria_session` cookie under `127.0.0.1:8001` -- a browser or
 extension that disables the loopback `Secure`-cookie exception would
 be the most likely cause, not a bug in the token logic itself.
+
+## Canon Write Access Hardening, Phase A-1 (local use)
+
+The Studio is still **owner-only and local**. Sign-in is still ID-only, so
+the identity it gives is an **unverified local session identity**; Goal B
+(real authentication) has to land before anyone else uses the Studio or it
+is exposed beyond `127.0.0.1`. What A-1 adds, in `app/core/`:
+
+- **`cross_site.py`: the cross-site check (A3) and the local-only boundary (A8).**
+  A plain ASGI middleware inside CORS. Every write request (`POST`, `PUT`,
+  `PATCH`, `DELETE`) must carry an `Origin` that exactly matches a Studio
+  origin (`http://localhost:5173`–`5175`, `http://127.0.0.1:5173`–`5175`,
+  plus `NUMERIA_STUDIO_EXTRA_ORIGINS`, which must itself list only loopback
+  origins or the backend won't start). It also needs `X-Numeria-Request: 1`
+  and no `Sec-Fetch-Site: cross-site`. A missing `Origin` or `Origin: null`
+  is refused. Every request, reads included, must arrive on loopback with
+  a loopback `Host` naming the backend's own port, which blocks DNS
+  rebinding. Refusals are `403 {"code": "cross_site_refused"}` and the route
+  never runs. CORS allows only the headers the Studio sends. The backend
+  refuses to start on a non-loopback `--host`, or with `NUMERIA_MULTI_USER`
+  set.
+- **`canon_guard.py`: the Canon write guard (A1, A9).** Every Canon-writing
+  route declares `dependencies=[canon_write_guard("<capability>")]`. The
+  guard requires a session (`401 sign_in_required`, "Sign in to make
+  changes.") and Canon access set up (`503 canon_access_not_configured`).
+  It then requires the capability **in the governing workspace**
+  (`canon.governing_workspace` in `numeria.yaml`, D13), or refuses with
+  `403 permission_denied`, "You don't have permission to …". The workspace
+  a client sends never decides Canon-write permission, so the old
+  `X-Numeria-Workspace` header (D11) is gone. The member routes check
+  sign-in and setup here, and leave `members.manage` /
+  `workspace.owner.change` to `numeria_forge.permissions.membership`, in
+  the workspace being changed.
+- **Fail-closed writes (A2).** The middleware opens a request gate for each
+  request (`numeria_forge.integrity.request_gate`). Inside a request,
+  `CanonWrite` refuses to start unless the guard authorized it, so an
+  unguarded route ends in `500 canon_write_unguarded` and writes nothing.
+  The CLI, worker and recovery run outside any request and are unaffected.
+- **Attribution (A7).** Routes that record a person (`approved_by`,
+  `released_by`) take it from the guard's session and ignore the request
+  body. The record is marked `<field>_identity: local-unverified`. CLI
+  `forge agents run` without `--as-user` records the OS user, marked
+  `local-os-user`.
+- **`route_registry.py`** lists every mutating route: the 73 Canon-writing
+  routes with their capability, and the 21 others with a reason and
+  capability. `tests/test_route_registry.py` fails the build on an
+  unregistered, unguarded or wrongly-guarded route, and on any route the
+  call graph shows can reach a Canon write without being registered.
+- **Studio:** `src/api/studioFetch.ts` adds `X-Numeria-Request: 1` and the
+  session cookie to every request to the backend.
+  - **Access check:** `GET /api/auth/canon-access` is loaded once into
+    `CanonAccessProvider` (`src/state/CanonAccessContext.tsx`). It drives
+    the "Sign in to make changes" / "You don't have permission to …"
+    notice beside the account control.
+  - **Write controls:** every control that can trigger a Canon write
+    declares the capability its route needs: `Button requires="…"`,
+    `NativeWriteButton`, or `{...writeAccess.control("…")}` for inputs
+    and selects. The control is disabled, with the reason as its tooltip,
+    while access is still loading, if it can't be checked, or when the
+    session lacks the capability.
+  - **Checks:**
+    - `tests/write-controls.test.mjs` fails the build if a screen calls a
+      Canon-writing API function from an ungated control, or gates it with
+      the wrong capability;
+    - `e2e/write-controls.spec.ts` checks the signed-out, viewer, editor,
+      owner and still-loading states in the browser.
+- **No spending in tests (C4):**
+  - **Keys:** a test run with a provider key fails at start-up.
+  - **Network:** non-loopback connections are blocked.
+  - **AI:** `import anthropic` gets the local stand-in
+    `numeria_forge.testing.ai_double` for the whole backend test run. It
+    answers forced tool calls from the tool's own schema, records every
+    call, and accepts only its sentinel key.
+  - **Image and voice:** these run on the placeholder providers.
+- **Route success:** `tests/test_route_success.py` walks all 73
+  Canon-writing routes as the owner, with valid synthetic bodies. Each
+  step asserts a 2xx, the expected result and a Canon change. The job
+  route is the exception: it asserts a queued job record, because queuing
+  doesn't write Canon.

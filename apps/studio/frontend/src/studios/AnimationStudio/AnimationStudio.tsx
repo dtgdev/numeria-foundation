@@ -1198,7 +1198,7 @@ export default function AnimationStudio() {
               value={creatingName}
               onChange={(event) => setCreatingName(event.target.value)}
             />
-            <Button onClick={handleCreateDirection} disabled={busy === "create"}>
+            <Button requires="canon.write" onClick={handleCreateDirection} disabled={busy === "create"}>
               {busy === "create" ? "Creating..." : "+ New Direction"}
             </Button>
           </div>
@@ -1752,7 +1752,7 @@ export default function AnimationStudio() {
               </details>
 
               <div className="numeria-animation-actions-row">
-                <Button onClick={handleSave} disabled={busy === "save"}>
+                <Button requires="canon.write" onClick={handleSave} disabled={busy === "save"}>
                   {busy === "save" ? "Saving..." : "Save Direction"}
                 </Button>
                 <Button variant="secondary" onClick={handlePreview} disabled={busy === "preview"}>

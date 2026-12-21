@@ -37,8 +37,10 @@ def _use_synthetic_repo(synthetic_repo):
     return synthetic_repo
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(app)
+def client(signed_in) -> TestClient:
+    # A1: generate-for-target is behind the Canon write guard
+    # (media.generate), so the Studio caller is the signed-in owner.
+    return signed_in(TestClient(app))
 
 
 @pytest.fixture(autouse=True)

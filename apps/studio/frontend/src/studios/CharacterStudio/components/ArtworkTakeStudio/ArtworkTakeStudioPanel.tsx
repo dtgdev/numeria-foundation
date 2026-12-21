@@ -33,6 +33,7 @@ import {
 import { Badge, Button, Card, StatusMessage, TextInput } from "../../../../components/ui";
 
 import "./ArtworkTakeStudioPanel.css";
+import useWriteAccess from "../../../../hooks/useWriteAccess";
 
 /** v1.28.0 -- "Artwork Take Studio". The PRD's own framing: "The
  * application exposes Canon structure instead of a user workflow" --
@@ -76,6 +77,7 @@ export default function ArtworkTakeStudioPanel({
   onChanged,
 }: ArtworkTakeStudioPanelProps) {
   const [artwork, setArtwork] = useState<ArtworkDetail | null>(null);
+  const writeAccess = useWriteAccess(); // C3
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -271,6 +273,7 @@ export default function ArtworkTakeStudioPanel({
         type="file"
         accept="image/png"
         className="artwork-take-studio-file-input"
+        {...writeAccess.control("canon.write")}
         onChange={(event) => void handleFileSelected(event)}
       />
 
@@ -290,10 +293,10 @@ export default function ArtworkTakeStudioPanel({
                   Choose how to begin.
                 </p>
                 <div className="artwork-take-studio-empty-actions">
-                  <Button onClick={() => void handleGenerate()} disabled={generating}>
+                  <Button requires="media.generate" onClick={() => void handleGenerate()} disabled={generating}>
                     {generating ? "Generating..." : "Generate Artwork"}
                   </Button>
-                  <Button
+                  <Button requires="canon.write"
                     variant="secondary"
                     onClick={() => void handleUploadClick()}
                     disabled={uploading}
@@ -316,7 +319,7 @@ export default function ArtworkTakeStudioPanel({
             )}
 
             {takes.length > 0 && (
-              <Button
+              <Button requires="canon.write"
                 variant="ghost"
                 onClick={() => void handleUploadClick()}
                 disabled={uploading}
@@ -339,7 +342,7 @@ export default function ArtworkTakeStudioPanel({
                       onChange={(event) => setNameDraft(event.target.value)}
                       disabled={renameBusy}
                     />
-                    <Button
+                    <Button requires="canon.write"
                       variant="ghost"
                       onClick={() => void handleRenameSave()}
                       disabled={renameBusy}
@@ -360,7 +363,7 @@ export default function ArtworkTakeStudioPanel({
                 ) : (
                   <span className="artwork-take-studio-rename-row">
                     {artworkName}
-                    <Button variant="ghost" onClick={() => setRenaming(true)}>
+                    <Button requires="canon.write" variant="ghost" onClick={() => setRenaming(true)}>
                       Rename
                     </Button>
                   </span>

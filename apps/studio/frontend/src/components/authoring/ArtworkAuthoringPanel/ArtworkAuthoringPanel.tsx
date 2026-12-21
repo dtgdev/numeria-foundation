@@ -24,6 +24,7 @@ import { Badge, Button, Card, FormField, TextArea } from "../../ui";
 import type { BadgeTone } from "../../ui";
 
 import "./ArtworkAuthoringPanel.css";
+import useWriteAccess from "../../../hooks/useWriteAccess";
 
 interface ArtworkAuthoringPanelProps {
   artworkId: string;
@@ -138,6 +139,7 @@ export default function ArtworkAuthoringPanel({
 }: ArtworkAuthoringPanelProps) {
   const [detail, setDetail] = useState<ArtworkDetail | null>(null);
   const [busy, setBusy] = useState(false);
+  const writeAccess = useWriteAccess(); // C3
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -425,23 +427,23 @@ export default function ArtworkAuthoringPanel({
         </div>
 
         <div className="artwork-authoring-hero-actions">
-          <Button onClick={handleGenerate} disabled={generating}>
+          <Button requires="media.generate" onClick={handleGenerate} disabled={generating}>
             {generating ? "Generating..." : "Generate"}
           </Button>
-          <Button variant="secondary" onClick={handleApprove} disabled={busy}>
+          <Button requires="canon.write" variant="secondary" onClick={handleApprove} disabled={busy}>
             Approve
           </Button>
-          <Button variant="secondary" onClick={handleReject} disabled={busy}>
+          <Button requires="canon.write" variant="secondary" onClick={handleReject} disabled={busy}>
             Reject
           </Button>
-          <Button
+          <Button requires="canon.write"
             variant="secondary"
             onClick={handleTogglePortraitSlot}
             disabled={busy || detail.approval_status !== "approved"}
           >
             {detail.portrait_slot ? "Unset Portrait Slot" : "Select as Portrait"}
           </Button>
-          <Button
+          <Button requires="canon.write"
             variant="secondary"
             onClick={handleCreateVersion}
             disabled={busy || !characterId}
@@ -513,6 +515,7 @@ export default function ArtworkAuthoringPanel({
             ref={fileInputRef}
             type="file"
             accept=".png,.jpg,.jpeg,.webp,.gif,.svg"
+            {...writeAccess.control("canon.write", busy)}
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void handleAttachAsset(file);
@@ -520,7 +523,7 @@ export default function ArtworkAuthoringPanel({
           />
         </FormField>
 
-        <Button variant="secondary" onClick={handleSaveFields} disabled={busy}>
+        <Button requires="canon.write" variant="secondary" onClick={handleSaveFields} disabled={busy}>
           Save Fields
         </Button>
       </section>
@@ -606,7 +609,7 @@ export default function ArtworkAuthoringPanel({
                     Not evaluated
                   </span>
                 )}
-                <Button
+                <Button requires="media.approve"
                   variant="secondary"
                   disabled={qualityBusyId === take.id}
                   onClick={() => handleEvaluateQuality(take.id)}
@@ -620,7 +623,7 @@ export default function ArtworkAuthoringPanel({
               </div>
 
               <div className="artwork-authoring-take-actions">
-                <Button
+                <Button requires="media.approve"
                   variant="secondary"
                   disabled={
                     takeBusyId === take.id || take.approval_status === "approved"
@@ -629,14 +632,14 @@ export default function ArtworkAuthoringPanel({
                 >
                   Approve
                 </Button>
-                <Button
+                <Button requires="media.approve"
                   variant="secondary"
                   disabled={takeBusyId === take.id}
                   onClick={() => handleTakeAction(take.id, "reject")}
                 >
                   Reject
                 </Button>
-                <Button
+                <Button requires="media.publish"
                   disabled={
                     takeBusyId === take.id ||
                     take.approval_status !== "approved" ||

@@ -6,7 +6,7 @@ error-translation convention (`LookupError` -> 404, `ValueError` ->
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.models.character_dna import (
     ApprovalDiagnosticModel,
@@ -27,6 +27,7 @@ from app.services.character_dna_service import (
     character_dna_service,
 )
 from numeria_forge.character_dna import DnaWorkflowError
+from app.core.canon_guard import canon_write_guard, guarded_actor
 
 router = APIRouter(prefix="/api/character-dna", tags=["character-dna"])
 
@@ -46,7 +47,7 @@ def get_dna_for_character(character_id: str) -> CharacterDnaDetail | None:
     return character_dna_service.get_dna_for_character(character_id)
 
 
-@router.post("", response_model=CharacterDnaDetail)
+@router.post("", dependencies=[canon_write_guard("canon.write")], response_model=CharacterDnaDetail)
 def create_character_dna(request: CreateCharacterDnaRequest) -> CharacterDnaDetail:
     try:
         return character_dna_service.create_character_dna(request)
@@ -64,7 +65,7 @@ def get_character_dna(dna_id: str) -> CharacterDnaDetail:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.patch("/{dna_id}", response_model=CharacterDnaDetail)
+@router.patch("/{dna_id}", dependencies=[canon_write_guard("canon.write")], response_model=CharacterDnaDetail)
 def update_character_dna(dna_id: str, request: UpdateCharacterDnaRequest) -> CharacterDnaDetail:
     try:
         return character_dna_service.update_character_dna(dna_id, request)
@@ -79,12 +80,14 @@ def validate_dna_approval(dna_id: str) -> list[ApprovalDiagnosticModel]:
     return character_dna_service.validate_dna_approval(dna_id)
 
 
-@router.post("/{dna_id}/approve", response_model=CharacterDnaDetail)
-def approve_character_dna(dna_id: str, request: ApproveCharacterDnaRequest) -> CharacterDnaDetail:
+@router.post("/{dna_id}/approve", dependencies=[canon_write_guard("canon.write")], response_model=CharacterDnaDetail)
+def approve_character_dna(
+    dna_id: str, request: ApproveCharacterDnaRequest, actor: str = Depends(guarded_actor)
+) -> CharacterDnaDetail:
     try:
         return character_dna_service.approve_character_dna(
             dna_id,
-            approved_by=request.approved_by,
+            approved_by=actor,  # A7: never the request body
             change_summary=request.change_summary,
             make_default=request.make_default,
         )
@@ -92,11 +95,13 @@ def approve_character_dna(dna_id: str, request: ApproveCharacterDnaRequest) -> C
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/{dna_id}/create-revision", response_model=CharacterDnaDetail)
-def create_dna_revision(dna_id: str, request: CreateDnaRevisionRequest) -> CharacterDnaDetail:
+@router.post("/{dna_id}/create-revision", dependencies=[canon_write_guard("canon.write")], response_model=CharacterDnaDetail)
+def create_dna_revision(
+    dna_id: str, request: CreateDnaRevisionRequest, actor: str = Depends(guarded_actor)
+) -> CharacterDnaDetail:
     try:
         return character_dna_service.create_dna_revision(
-            dna_id, reason=request.reason, approved_by=request.approved_by
+            dna_id, reason=request.reason, approved_by=actor  # A7
         )
     except DnaWorkflowError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

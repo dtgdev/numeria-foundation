@@ -24,6 +24,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from numeria_forge.attribution import CLI_AS_USER, LOCAL_OS_USER, acting_identity, local_os_user
 from numeria_forge.commands._shared import resolve_knowledge_root
 
 console = Console()
@@ -167,7 +168,7 @@ def status_command(
         knowledge_root=knowledge_root,
         reels_root=reels_root_resolved,
         music_root=music_root_resolved,
-        acting_as="cli-diagnostic",
+        acting_as=local_os_user(),  # A7: read-only, but never a made-up name
     )
     state = producer.status(context)
 
@@ -180,7 +181,7 @@ def status_command(
 @agents_app.command("run")
 def run_command(
     production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
-    as_user: str = typer.Option("cli-diagnostic", "--as-user", help="Acting identity, threaded through to the underlying job's approval / release's released_by."),
+    as_user: str = typer.Option(None, "--as-user", help="Acting identity, threaded through to the underlying job's approval / release's released_by. Defaults to the operating-system user, recorded as local-os-user (A7)."),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     reels_root: Path = typer.Option(None, "--reels-root", help="See `forge agents status --reels-root`."),
     music_root: Path = typer.Option(None, "--music-root", help="See `forge agents status --music-root`."),
@@ -200,6 +201,9 @@ def run_command(
     music_root_resolved = music_root if music_root is not None else knowledge_root.parent / "music"
 
     registry, producer = _build_registry()
+    explicit = as_user
+    if as_user is None:
+        as_user = local_os_user()  # A7: the OS user, never a made-up name
 
     def build_context():
         return _build_context(
@@ -210,7 +214,8 @@ def run_command(
             acting_as=as_user,
         )
 
-    step = producer.execute_next(build_context(), rebuild_context=build_context)
+    with acting_identity(LOCAL_OS_USER if explicit is None else CLI_AS_USER):
+        step = producer.execute_next(build_context(), rebuild_context=build_context)
 
     if as_json:
         console.print_json(
@@ -236,7 +241,7 @@ def run_command(
 @agents_app.command("run-loop")
 def run_loop_command(
     production_id: str = typer.Argument(..., help="The Production id, e.g. NUM-PROD-000001."),
-    as_user: str = typer.Option("cli-diagnostic", "--as-user", help="See `forge agents run --as-user`."),
+    as_user: str = typer.Option(None, "--as-user", help="See `forge agents run --as-user`."),
     max_steps: int = typer.Option(25, "--max-steps", help="Safety cap on how many steps to run automatically."),
     path: Path = typer.Option(None, "--path", help=PATH_HELP),
     reels_root: Path = typer.Option(None, "--reels-root", help="See `forge agents status --reels-root`."),
@@ -253,6 +258,9 @@ def run_loop_command(
     music_root_resolved = music_root if music_root is not None else knowledge_root.parent / "music"
 
     registry, producer = _build_registry()
+    explicit = as_user
+    if as_user is None:
+        as_user = local_os_user()  # A7: the OS user, never a made-up name
 
     def build_context():
         return _build_context(
@@ -263,9 +271,10 @@ def run_loop_command(
             acting_as=as_user,
         )
 
-    steps = producer.run_until_blocked(
-        build_context(), rebuild_context=build_context, max_steps=max_steps
-    )
+    with acting_identity(LOCAL_OS_USER if explicit is None else CLI_AS_USER):
+        steps = producer.run_until_blocked(
+            build_context(), rebuild_context=build_context, max_steps=max_steps
+        )
 
     if as_json:
         console.print_json(

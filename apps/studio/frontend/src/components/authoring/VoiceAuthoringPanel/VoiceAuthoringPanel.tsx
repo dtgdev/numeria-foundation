@@ -347,7 +347,7 @@ export default function VoiceAuthoringPanel({
 
         {blockError && <p className="voice-authoring-error">{blockError}</p>}
 
-        <Button onClick={handleSaveVoiceBlock} disabled={blockBusy}>
+        <Button requires="canon.write" onClick={handleSaveVoiceBlock} disabled={blockBusy}>
           {blockBusy ? "Saving..." : "Save Voice Identity"}
         </Button>
       </section>
@@ -389,7 +389,7 @@ export default function VoiceAuthoringPanel({
           </FormField>
         </div>
 
-        <Button
+        <Button requires="canon.write"
           onClick={handleCreateVoiceLine}
           disabled={creatingLine || !newScript.trim() || !newFallback.trim()}
         >
@@ -459,17 +459,17 @@ export default function VoiceAuthoringPanel({
           {lineError && <p className="voice-authoring-error">{lineError}</p>}
 
           <div className="voice-authoring-take-actions">
-            <Button onClick={handleSaveLineFields} disabled={lineBusy}>
+            <Button requires="canon.write" onClick={handleSaveLineFields} disabled={lineBusy}>
               Save Fields
             </Button>
-            <Button
+            <Button requires="canon.write"
               variant="secondary"
               onClick={handleToggleLineSlot}
               disabled={lineBusy}
             >
               {lineDetail.line_slot ? "Unset Line Slot" : "Select as Line Slot"}
             </Button>
-            <Button variant="secondary" onClick={handleGenerate} disabled={lineBusy}>
+            <Button requires="media.generate" variant="secondary" onClick={handleGenerate} disabled={lineBusy}>
               Generate Audio
             </Button>
           </div>
@@ -555,21 +555,21 @@ export default function VoiceAuthoringPanel({
                   )}
 
                   <div className="voice-authoring-take-actions">
-                    <Button
+                    <Button requires="media.approve"
                       variant="secondary"
                       disabled={takeBusyId === take.id || take.approval_status === "approved"}
                       onClick={() => handleTakeAction(take.id, "approve")}
                     >
                       Approve
                     </Button>
-                    <Button
+                    <Button requires="media.approve"
                       variant="secondary"
                       disabled={takeBusyId === take.id}
                       onClick={() => handleTakeAction(take.id, "reject")}
                     >
                       Reject
                     </Button>
-                    <Button
+                    <Button requires="media.publish"
                       disabled={
                         takeBusyId === take.id ||
                         take.approval_status !== "approved" ||

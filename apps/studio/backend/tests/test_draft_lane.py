@@ -336,7 +336,7 @@ def test_a_viewer_can_draft_but_not_promote(viewer: TestClient, synthetic_repo: 
     before = canon_bytes(synthetic_repo)
     promoted = device.promote(draft_id, new_key())
     assert promoted.status_code == 403
-    assert promoted.json()["detail"]["code"] == "canon_write_forbidden"
+    assert promoted.json()["detail"]["code"] == "permission_denied"  # A1 guard (was D12)
     assert canon_bytes(synthetic_repo) == before
 
 
@@ -701,16 +701,19 @@ def test_direct_endpoints_need_sign_in_and_canon_write(
     synthetic_repo: Path, signed_in, method: str, path: str, payload
 ) -> None:
     before = canon_bytes(synthetic_repo)
+    # Canon Write Access Hardening A1: these five (formerly D11) endpoints
+    # are on the single Canon write guard. Permission comes from the
+    # governing workspace (D13), so a client's workspace header no longer
+    # matters; an owner of another workspace only is refused.
     anonymous = TestClient(app)
-    assert getattr(anonymous, method)(path, json=payload()).status_code == 401
-    no_header = signed_in(TestClient(app), fx.FIX_OWNER, None)
-    response = getattr(no_header, method)(path, json=payload())
-    assert response.status_code == 403 and response.json()["detail"]["code"] == "workspace_required"
+    response = getattr(anonymous, method)(path, json=payload())
+    assert response.status_code == 401 and response.json()["detail"]["code"] == "sign_in_required"
     viewer = signed_in(TestClient(app), fx.FIX_VIEWER)
     response = getattr(viewer, method)(path, json=payload())
-    assert response.status_code == 403 and response.json()["detail"]["code"] == "canon_write_forbidden"
-    wrong_workspace = signed_in(TestClient(app), fx.FIX_OWNER, fx.FIX_OTHER_WORKSPACE)
-    assert getattr(wrong_workspace, method)(path, json=payload()).status_code == 403
+    assert response.status_code == 403 and response.json()["detail"]["code"] == "permission_denied"
+    other_workspace_owner = signed_in(TestClient(app), fx.FIX_OUTSIDER)
+    response = getattr(other_workspace_owner, method)(path, json=payload())
+    assert response.status_code == 403 and response.json()["detail"]["code"] == "permission_denied"
     assert canon_bytes(synthetic_repo) == before
     editor = signed_in(TestClient(app), fx.FIX_EDITOR)
     assert getattr(editor, method)(path, json=payload()).status_code in (200, 201)

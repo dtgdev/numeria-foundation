@@ -15,9 +15,10 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.core.workspace_access import require_canon_write_in, require_workspace_member
+from app.core.workspace_access import require_workspace_member
 from app.services.draft_promotion import draft_promotion, record_base
 from app.services.draft_store import DraftError, draft_store
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}/drafts", tags=["drafts"])
 
@@ -120,12 +121,14 @@ def restore_draft(draft_id: str, access=Depends(require_workspace_member)):
         return _error(error)
 
 
-@router.post("/{draft_id}/promote")
+@router.post("/{draft_id}/promote", dependencies=[canon_write_guard("canon.write")])
 def promote_draft(draft_id: str, body: PromoteRequest, access=Depends(require_workspace_member)):
     user, workspace_id = access
     try:
-        draft_store.load(user.id, workspace_id, draft_id)  # 404 before 403: never reveal others' drafts
-        require_canon_write_in(user, workspace_id)
+        # The Canon write guard (A1) has already required canon.write in the
+        # governing workspace (D13); this keeps D10's 404 for drafts the
+        # user can't see.
+        draft_store.load(user.id, workspace_id, draft_id)
         return draft_promotion.promote(
             user.id, workspace_id, draft_id, key=body.key, draft_revision=body.draft_revision
         )

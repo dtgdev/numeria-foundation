@@ -63,6 +63,7 @@ from numeria_forge.integrity.validator import (
     ledger_relative_path,
     validate,
 )
+from numeria_forge.integrity.request_gate import require_authorized_request
 from numeria_forge.canon_access import (
     CanonAccessNotConfigured,
     require_canon_access_ready,
@@ -215,6 +216,10 @@ class CanonWrite:
     # -- context management ---------------------------------------------
 
     def __enter__(self) -> "CanonWrite":
+        # A2: inside an HTTP request, only a request the backend's Canon
+        # write guard authorized may write. Checked before the lock, so an
+        # unguarded route can't even touch the lock file.
+        require_authorized_request()
         self._lock = canon_write_lock(self.repository_root, self.timeout, self.canon_name)
         self._lock.__enter__()
         try:

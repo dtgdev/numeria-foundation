@@ -118,7 +118,7 @@ export default function IdentityStatusPanel({
             </p>
           )}
           <div className="identity-status-panel-actions">
-            <Button variant="secondary" disabled={busy} onClick={onReevaluate}>
+            <Button requires="media.approve" variant="secondary" disabled={busy} onClick={onReevaluate}>
               {busy ? "Retrying..." : "Retry Evaluation"}
             </Button>
           </div>
@@ -172,7 +172,7 @@ export default function IdentityStatusPanel({
               ) : (
                 character.effective_status !== "evaluation_error" && (
                   <div className="identity-status-panel-actions">
-                    <Button
+                    <Button requires="media.approve"
                       variant="ghost"
                       disabled={busy}
                       onClick={() =>
@@ -199,7 +199,7 @@ export default function IdentityStatusPanel({
                     rows={2}
                   />
                   <div className="identity-status-panel-actions">
-                    <Button
+                    <Button requires="media.approve"
                       disabled={busy || !reason.trim()}
                       onClick={() => submitOverride(character.character_id)}
                     >

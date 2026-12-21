@@ -17,6 +17,7 @@ from app.services.voice_authoring_service import (
     VoiceLineNotFoundError,
     voice_authoring_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 
 router = APIRouter(prefix="/api/voice-authoring", tags=["voice-authoring"])
@@ -37,6 +38,7 @@ def get_voice_block(character_id: str) -> VoiceBlock:
 
 @router.put(
     "/characters/{character_id}/voice",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=VoiceBlock,
 )
 def update_voice_block(character_id: str, update: VoiceBlockUpdate) -> VoiceBlock:
@@ -52,6 +54,7 @@ def update_voice_block(character_id: str, update: VoiceBlockUpdate) -> VoiceBloc
 
 @router.post(
     "/voice-lines",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=PublishedVoiceLine,
     status_code=status.HTTP_201_CREATED,
 )
@@ -90,6 +93,7 @@ def get_voice_line(voice_line_id: str) -> VoiceLineDetail:
 
 @router.patch(
     "/voice-lines/{voice_line_id}",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=VoiceLineDetail,
 )
 def update_voice_line(
@@ -106,6 +110,7 @@ def update_voice_line(
 
 @router.post(
     "/voice-lines/{voice_line_id}/generate",
+    dependencies=[canon_write_guard("media.generate")],
     response_model=GenerateAudioResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -124,6 +129,7 @@ def generate_audio(voice_line_id: str) -> GenerateAudioResponse:
 
 @router.post(
     "/takes/{take_id}/approve",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=TakeActionResponse,
 )
 def approve_take(take_id: str) -> TakeActionResponse:
@@ -137,6 +143,7 @@ def approve_take(take_id: str) -> TakeActionResponse:
 
 @router.post(
     "/takes/{take_id}/reject",
+    dependencies=[canon_write_guard("media.approve")],
     response_model=TakeActionResponse,
 )
 def reject_take(take_id: str, request: RejectTakeRequest) -> TakeActionResponse:
@@ -150,6 +157,7 @@ def reject_take(take_id: str, request: RejectTakeRequest) -> TakeActionResponse:
 
 @router.post(
     "/takes/{take_id}/publish",
+    dependencies=[canon_write_guard("media.publish")],
     response_model=TakeActionResponse,
 )
 def publish_take(take_id: str) -> TakeActionResponse:

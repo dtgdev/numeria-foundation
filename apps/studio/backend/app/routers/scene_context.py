@@ -14,7 +14,7 @@ from app.models.scene_context import (
 from app.services.ai_assist_service import AiAssistUnavailableError
 from app.services.scene_context_service import scene_context_service
 
-from app.core.workspace_access import require_direct_canon_write
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/scenes", tags=["scene-context"])
 
@@ -53,7 +53,7 @@ def assist_scene_field(
 @router.post(
     "/{scene_id}/apply-context",
     response_model=SceneContextApplyResponse,
-    dependencies=[Depends(require_direct_canon_write)],  # D11 (a)
+    dependencies=[canon_write_guard("canon.write")],  # A1 (formerly D11 (a))
 )
 def apply_scene_context(
     scene_id: str, request: SceneContextApplyRequest

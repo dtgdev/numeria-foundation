@@ -67,11 +67,12 @@ from app.services.animation_studio_service import (
     resolve_artifact,
     update_direction,
 )
+from app.core.canon_guard import canon_write_guard
 
 router = APIRouter(prefix="/api/animation-studio", tags=["animation-studio"])
 
 
-@router.post("/reels/{reel_id}/directions", response_model=AnimationDirectionSummary)
+@router.post("/reels/{reel_id}/directions", dependencies=[canon_write_guard("canon.write")], response_model=AnimationDirectionSummary)
 def create_direction_endpoint(reel_id: str, body: AnimationDirectionCreateRequest) -> AnimationDirectionSummary:
     try:
         return create_direction(reel_id, body)
@@ -79,7 +80,7 @@ def create_direction_endpoint(reel_id: str, body: AnimationDirectionCreateReques
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
-@router.patch("/directions/{direction_id}", response_model=AnimationDirectionSummary)
+@router.patch("/directions/{direction_id}", dependencies=[canon_write_guard("canon.write")], response_model=AnimationDirectionSummary)
 def update_direction_endpoint(direction_id: str, body: AnimationDirectionUpdateRequest) -> AnimationDirectionSummary:
     try:
         return update_direction(direction_id, body)

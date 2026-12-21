@@ -26,6 +26,7 @@ from pydantic import BaseModel
 class ProductionJobCreateRequest(BaseModel):
     action_id: str
     idempotency_key: str | None = None
+    #: Ignored (A7): the job is recorded as approved by the signed-in session.
     approved_by: str | None = None
     note: str | None = None
     #: v0.92.0 -- populated only for a parameterized `action_id`

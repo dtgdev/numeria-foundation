@@ -1333,7 +1333,7 @@ export default function StoryArchitectWorkspace({
             <Button variant="secondary" onClick={() => setStage("vision")} disabled={publishing}>
               ← Back to Vision
             </Button>
-            <Button onClick={handleApprove} disabled={publishing || scenes.length === 0}>
+            <Button requires="canon.write" onClick={handleApprove} disabled={publishing || scenes.length === 0}>
               {publishing ? "Creating Story…" : "Approve Blueprint & Create Story"}
             </Button>
           </div>

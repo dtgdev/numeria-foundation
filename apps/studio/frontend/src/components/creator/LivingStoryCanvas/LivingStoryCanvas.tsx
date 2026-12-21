@@ -1836,7 +1836,7 @@ export default function LivingStoryCanvas({
               {busy ? "Working..." : "Validate Chapter"}
             </Button>
 
-            <Button
+            <Button requires="canon.write"
               onClick={handlePublish}
               disabled={
                 busy ||

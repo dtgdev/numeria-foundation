@@ -415,11 +415,11 @@ export function QualityProfileStudio() {
                     Cancel
                   </Button>
                 )}
-                <Button onClick={handleSave} disabled={saving || !draft.name}>
+                <Button requires="canon.write" onClick={handleSave} disabled={saving || !draft.name}>
                   {saving ? "Saving..." : creating ? "Create Draft" : "Save"}
                 </Button>
                 {!creating && detail && detail.status !== "CANON" && (
-                  <Button
+                  <Button requires="canon.write"
                     variant="secondary"
                     onClick={handlePublish}
                     disabled={publishing || !detail.resolved}

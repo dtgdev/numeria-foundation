@@ -13,6 +13,7 @@ from app.models.world import (
 from app.services.world_service import (
     region_creator_service,
 )
+from app.core.canon_guard import canon_write_guard
 
 
 router = APIRouter(
@@ -33,6 +34,7 @@ def validate_region(
 
 @router.post(
     "/regions/publish",
+    dependencies=[canon_write_guard("canon.write")],
     response_model=PublishedRegion,
     status_code=status.HTTP_201_CREATED,
 )

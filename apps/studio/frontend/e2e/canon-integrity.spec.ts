@@ -2,7 +2,7 @@
  * canon-write-integrity §9 browser coverage, on the synthetic foundation
  * built by e2e/build_fixture.py. Never touches the real knowledge/.
  */
-import { API, WORKSPACE_HEADER, expect, signIn, test } from "./fixtures";
+import { API, STUDIO_HEADERS, expect, signIn, test } from "./fixtures";
 
 const characterDraft = (name: string) => ({
   name,
@@ -39,11 +39,11 @@ test("similar-title books stay separate, each with a review warning", async ({ p
 });
 
 test("a new character gets an allocated ID and shows up in the Studio", async ({ page }) => {
-  // D11 (a): the direct publish endpoint needs a signed-in Canon writer.
+  // A1: Canon writes need a signed-in Canon writer, sent the way the Studio sends them (A3).
   await signIn(page);
   const response = await page.request.post(`${API}/api/creator/characters/publish`, {
     data: characterDraft("FIX E2E Hero"),
-    headers: WORKSPACE_HEADER,
+    headers: STUDIO_HEADERS,
   });
   expect(response.status()).toBe(201);
   const created = await response.json();
@@ -56,9 +56,11 @@ test("a new character gets an allocated ID and shows up in the Studio", async ({
 });
 
 test("a case-only duplicate relationship is rejected and nothing is written", async ({ page }) => {
+  await signIn(page);
   const before = await (await page.request.get(`${API}/api/graph/summary`)).json();
   const response = await page.request.post(`${API}/api/creator/relationships/publish`, {
     data: { type: "lives_at", source: "NUM-CHR-000001", target: "NUM-LOC-000001" },
+    headers: STUDIO_HEADERS,
   });
   expect([409, 422]).toContain(response.status());
   const after = await (await page.request.get(`${API}/api/graph/summary`)).json();

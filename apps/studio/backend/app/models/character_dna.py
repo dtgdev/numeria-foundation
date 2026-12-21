@@ -182,13 +182,15 @@ class UpdateCharacterDnaRequest(BaseModel):
 
 
 class ApproveCharacterDnaRequest(BaseModel):
-    approved_by: str
+    #: Ignored (A7): the approval is recorded as the signed-in session.
+    approved_by: str | None = None
     change_summary: str | None = None
     make_default: bool | None = None
 
 
 class CreateDnaRevisionRequest(BaseModel):
     reason: str | None = None
+    #: Ignored (A7): recorded as the signed-in session.
     approved_by: str | None = None
 
 
