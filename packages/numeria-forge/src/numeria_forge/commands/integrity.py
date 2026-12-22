@@ -69,7 +69,9 @@ def validate_command(
 ) -> None:
     """Validate Canon IDs, relationships, the ledger and the baseline."""
 
-    report = validate(_snapshot(repository.resolve(), staged, revision))
+    snapshot = _snapshot(repository.resolve(), staged, revision)
+    # A6: on the working tree, also report media files no record owns.
+    report = validate(snapshot, check_media=isinstance(snapshot, WorkingTreeSnapshot))
     if as_json:
         typer.echo(
             json.dumps(

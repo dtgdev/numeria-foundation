@@ -236,6 +236,7 @@ def evaluate(
     take_kind: str,
     image_path: Path,
     is_character_bootstrap: bool = False,
+    media_exists: bool | None = None,
 ) -> QualityReport:
     """Run every governed check for one `ArtworkTake` against one
     resolved Quality Profile. `take_kind` is `"portrait"` (a
@@ -532,7 +533,11 @@ def evaluate(
     )
 
     # -- Does the take's own declared image file actually exist on disk?
-    media_exists = image_path.is_file()
+    # A6: at generation the image is staged in the same CanonWrite as the
+    # take's record (written together or not at all), so the caller says
+    # so with `media_exists=True`; otherwise the file is checked on disk.
+    if media_exists is None:
+        media_exists = image_path.is_file()
     checks.append(
         QualityCheck(
             code=MISSING_MEDIA_CODE,

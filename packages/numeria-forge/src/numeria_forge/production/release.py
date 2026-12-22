@@ -62,9 +62,12 @@ from numeria_forge.attribution import current_identity
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 
 import yaml
 
+from numeria_forge.integrity import assert_unambiguous, open_canon_write
+from numeria_forge.integrity.writer import knowledge_root_of
 from numeria_forge.knowledge.query import KnowledgeQuery
 from numeria_forge.production.scene_pipeline import (
     resolve_book_department_progress,
@@ -252,19 +255,27 @@ def release_book(
     """
 
     version = version.strip()
-    from numeria_forge.canon_access import guard_canon_write
-
-    production_source = query.get(production_id)
-    if production_source is not None:
-        # Release predates CanonWrite and writes its entity directly; A0
-        # still fails closed until A2 moves it into the journaled writer.
-        guard_canon_write(production_source.source_path.parents[2])
     if not version:
         raise ReleaseError("release_book() requires a non-empty version")
 
     if not released_by:
         raise ReleaseError("release_book() requires a non-empty released_by")
 
+    # A4: the whole release runs inside one CanonWrite. Access setup is
+    # checked first (canon_access_not_configured before anything else),
+    # and readiness, the duplicate-version check and the rewrite all
+    # happen under the Canon write lock.
+    source = query.get(production_id)
+    if source is None:
+        evaluate_release_readiness(production_id, query=query)  # raises the usual ReleaseError
+        raise ReleaseError(f"no Production found with id '{production_id}'")
+    with open_canon_write(knowledge_root_of(Path(source.source_path))) as canon_write:
+        return _release_locked(production_id, version, released_by, query, canon_write)
+
+
+def _release_locked(
+    production_id: str, version: str, released_by: str, query: KnowledgeQuery, canon_write
+) -> ReleaseReadiness:
     readiness = evaluate_release_readiness(production_id, query=query)
     if not readiness.ready:
         failing = ", ".join(g.name for g in readiness.gates if g.required and not g.passed)
@@ -333,9 +344,28 @@ def release_book(
         "scenes": scene_snapshots,
     }
 
-    data = dict(production.data)
+    # A4: the Production record is rewritten inside a CanonWrite (lock,
+    # validation, the ambiguous-ID refusal and crash recovery). Under the
+    # lock the record is re-read from disk, so a release recorded since
+    # `query` was loaded is seen and a repeated version is still refused.
+    record_path = Path(production.source_path)
+    knowledge_root = knowledge_root_of(record_path)
+    assert_unambiguous(knowledge_root, production_id, record_path)
+    current = record_path.read_bytes()
+    on_disk = yaml.safe_load(current.decode("utf-8")) or {}
+    if not isinstance(on_disk, dict) or on_disk.get("id") != production_id:
+        raise ReleaseError(
+            f"Production '{production_id}' changed on disk while releasing; reload and try again."
+        )
+    on_disk_history = list(on_disk.get("release_history") or [])
+    if any(isinstance(entry, dict) and entry.get("version") == version for entry in on_disk_history):
+        raise ReleaseError(
+            f"Production '{production_id}' already has a release recorded for "
+            f"version '{version}'."
+        )
+    data = dict(on_disk)
     data["release"] = release_record
-    data["release_history"] = [*history, release_record]
-    production.source_path.write_text(_render_yaml(data), encoding="utf-8")
+    data["release_history"] = [*on_disk_history, release_record]
+    canon_write.update_file(record_path, _render_yaml(data), expected=current)
 
     return readiness

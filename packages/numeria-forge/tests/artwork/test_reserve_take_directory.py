@@ -41,11 +41,15 @@ class _EmptyCanon:
         return []
 
 
-def test_reserve_take_directory_returns_a_real_created_directory(tmp_path: Path) -> None:
+def test_reserve_take_directory_reserves_but_does_not_create_the_directory(tmp_path: Path) -> None:
+    """A6 (canon-write-access-hardening): the folder is created only when
+    the take's image and record are committed together in one CanonWrite,
+    so a failed generation leaves no empty or half-written folder."""
+
     take_id, take_dir = _reserve_take_directory(tmp_path, _EmptyCanon(), "some-slug")
 
     assert take_id == f"{TAKE_ID_PREFIX}-000001"
-    assert take_dir.is_dir()
+    assert not take_dir.exists()
     assert take_dir.name == f"{TAKE_ID_PREFIX}-000001-some-slug"
 
 
@@ -62,10 +66,10 @@ def test_reserve_take_directory_retries_past_a_concurrent_winner(tmp_path: Path)
     first_id, first_dir = _reserve_take_directory(tmp_path, canon, slug)
     second_id, second_dir = _reserve_take_directory(tmp_path, canon, slug)
 
+    # IDs come from the ledger, so two callers never get the same one,
+    # even though neither creates its folder yet (A6).
     assert first_id != second_id
     assert first_dir != second_dir
-    assert first_dir.is_dir()
-    assert second_dir.is_dir()
     assert second_id == f"{TAKE_ID_PREFIX}-000002"
 
 
@@ -92,7 +96,7 @@ def test_reserve_take_directory_skips_a_directory_left_by_a_partial_write(
     assert take_id != f"{TAKE_ID_PREFIX}-000001"
     assert take_id == f"{TAKE_ID_PREFIX}-000002"
     assert take_dir != orphan
-    assert take_dir.is_dir()
+    assert not take_dir.exists()
 
 
 def test_reserve_take_directory_raises_pipeline_error_after_bounded_retries(

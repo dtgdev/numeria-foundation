@@ -24,6 +24,8 @@ VoiceLine's own take resolution already established.
 
 from __future__ import annotations
 
+import contextlib
+
 import hashlib
 import re
 import struct
@@ -543,9 +545,11 @@ def _reserve_take_directory(
     for _ in range(50):
         take_id = reserve_ids(knowledge_root, TAKE_ID_PREFIX)[0]
         take_dir = _take_directory(knowledge_root, take_id, slug)
-        try:
-            take_dir.mkdir(parents=True, exist_ok=False)
-        except FileExistsError:
+        # A6: the folder isn't created here. The take's image and record
+        # are written together, in one CanonWrite, when the take is
+        # recorded; a folder already on disk (a stray partial write) is
+        # skipped.
+        if take_dir.exists():
             continue
         return take_id, take_dir
 
@@ -555,6 +559,26 @@ def _reserve_take_directory(
         "use; check for a stuck or runaway generation process writing into "
         f"'{knowledge_root / TAKE_DIRECTORY_NAME}'"
     )
+
+
+@contextlib.contextmanager
+def _take_write(knowledge_root: Path, image_path: Path, image_bytes: bytes, error_prefix: str):
+    """A6: one CanonWrite for a take's image and its records.
+
+    The image is staged with the records, so an interrupted or rejected
+    write leaves no image (or take folder) behind, and recovery treats it
+    like any other Canon file. A filesystem error keeps the existing
+    `<prefix>.output-write-failed` error code."""
+
+    try:
+        with open_canon_write(knowledge_root) as canon_write:
+            canon_write.write_media(image_path, image_bytes)
+            yield canon_write
+    except OSError as error:
+        raise ArtworkPipelineError(
+            f"{error_prefix}.output-write-failed: failed to persist take "
+            f"image to '{image_path.name}' -- {error}"
+        ) from error
 
 
 def _read_take(canon: Canon, take_id: str) -> CanonEntity:
@@ -758,23 +782,10 @@ def generate_take(
     # confirm it matches" requirement, applied before this take's
     # `entity.yaml` -- or even its take directory's *other* contents --
     # is written at all.
-    try:
-        image_path.write_bytes(generated.image_bytes)
-        readback_bytes = image_path.read_bytes()
-    except OSError as error:
-        raise ArtworkPipelineError(
-            "generation.output-write-failed: failed to persist take "
-            f"image to '{image_path.name}' -- {error}"
-        ) from error
-
-    readback_checksum = hashlib.sha256(readback_bytes).hexdigest()
-    if readback_checksum != output_checksum:
-        raise ArtworkPipelineError(
-            "generation.output-write-failed: persisted image checksum "
-            f"({readback_checksum}) does not match the generated image "
-            f"checksum ({output_checksum}) -- refusing to record an "
-            "unverified take"
-        )
+    # A6: the image is written in the same CanonWrite as the take's
+    # record (see `_take_write`). CanonWrite reads the prepared copy back
+    # and refuses a mismatch before anything is committed, so a take is
+    # still only recorded once its image is verified on disk.
 
     # v1.6.4 -- "First Real Image". Non-fatal `generation.*`
     # diagnostics collected as this take is assembled -- see
@@ -968,6 +979,7 @@ def generate_take(
                 validation=validation.to_dict(),
                 take_kind="portrait",
                 image_path=image_path,
+                media_exists=True,
                 is_character_bootstrap=is_character_bootstrap,
             )
         except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
@@ -1101,7 +1113,7 @@ def generate_take(
     if diagnostics:
         entity_data["generation"]["diagnostics"] = list(diagnostics)
 
-    with open_canon_write(knowledge_root) as canon_write:
+    with _take_write(knowledge_root, image_path, generated.image_bytes, "generation") as canon_write:
         canon_write.write_text(take_dir / "entity.yaml",
             _render_take_entity_yaml(entity_data), encoding="utf-8"
         )
@@ -1242,23 +1254,10 @@ def create_upload_take(
     # checksum, and confirm it matches" discipline, unchanged from
     # `generate_take()` -- a take is only ever recorded once the
     # on-disk copy has been proven to match what was uploaded.
-    try:
-        image_path.write_bytes(image_bytes)
-        readback_bytes = image_path.read_bytes()
-    except OSError as error:
-        raise ArtworkPipelineError(
-            "upload.output-write-failed: failed to persist uploaded "
-            f"image to '{image_path.name}' -- {error}"
-        ) from error
-
-    readback_checksum = hashlib.sha256(readback_bytes).hexdigest()
-    if readback_checksum != output_checksum:
-        raise ArtworkPipelineError(
-            "upload.output-write-failed: persisted image checksum "
-            f"({readback_checksum}) does not match the uploaded image "
-            f"checksum ({output_checksum}) -- refusing to record an "
-            "unverified take"
-        )
+    # A6: the image is written in the same CanonWrite as the take's
+    # record (see `_take_write`). CanonWrite reads the prepared copy back
+    # and refuses a mismatch before anything is committed, so a take is
+    # still only recorded once its image is verified on disk.
 
     entity_data = {
         "id": take_id,
@@ -1298,7 +1297,7 @@ def create_upload_take(
         "notes": "",
     }
 
-    with open_canon_write(knowledge_root) as canon_write:
+    with _take_write(knowledge_root, image_path, image_bytes, "upload") as canon_write:
         canon_write.write_text(take_dir / "entity.yaml",
             _render_take_entity_yaml(entity_data), encoding="utf-8"
         )
@@ -1504,23 +1503,10 @@ def generate_scene_take(
     # v1.6.4 -- see generate_take()'s own comment on this block above;
     # identical readback-verification reasoning applies to
     # scene-illustration takes.
-    try:
-        image_path.write_bytes(generated.image_bytes)
-        readback_bytes = image_path.read_bytes()
-    except OSError as error:
-        raise ArtworkPipelineError(
-            "generation.output-write-failed: failed to persist take "
-            f"image to '{image_path.name}' -- {error}"
-        ) from error
-
-    readback_checksum = hashlib.sha256(readback_bytes).hexdigest()
-    if readback_checksum != output_checksum:
-        raise ArtworkPipelineError(
-            "generation.output-write-failed: persisted image checksum "
-            f"({readback_checksum}) does not match the generated image "
-            f"checksum ({output_checksum}) -- refusing to record an "
-            "unverified take"
-        )
+    # A6: the image is written in the same CanonWrite as the take's
+    # record (see `_take_write`). CanonWrite reads the prepared copy back
+    # and refuses a mismatch before anything is committed, so a take is
+    # still only recorded once its image is verified on disk.
 
     diagnostics: list[str] = []
 
@@ -1658,6 +1644,7 @@ def generate_scene_take(
                 validation=validation.to_dict(),
                 take_kind="scene_illustration",
                 image_path=image_path,
+                media_exists=True,
             )
         except Exception as error:  # noqa: BLE001 -- deliberately broad, see above
             quality_report = build_error_report(
@@ -1805,7 +1792,7 @@ def generate_scene_take(
     if diagnostics:
         entity_data["generation"]["diagnostics"] = list(diagnostics)
 
-    with open_canon_write(knowledge_root) as canon_write:
+    with _take_write(knowledge_root, image_path, generated.image_bytes, "generation") as canon_write:
         canon_write.write_text(take_dir / "entity.yaml",
             _render_take_entity_yaml(entity_data), encoding="utf-8"
         )

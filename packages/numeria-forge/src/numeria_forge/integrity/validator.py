@@ -9,9 +9,10 @@ matches a baseline entry is reported as known, not as new.
 from __future__ import annotations
 
 import hashlib
+import os
 from collections import defaultdict
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from numeria_forge.integrity.baseline import Baseline, baseline_relative_path, parse_baseline
 from numeria_forge.integrity.ids import id_prefix_of_directory, parse_id
@@ -56,6 +57,7 @@ LEDGER_UNRESERVED = "ledger.unreserved-id"
 BASELINE_INVALID = "baseline.invalid-entry"
 BASELINE_STALE = "baseline.stale-entry"
 INCOMPLETE_WRITE = "canon.incomplete-write"
+ORPHAN_MEDIA = "canon.orphan-media"
 
 
 @dataclass
@@ -295,6 +297,41 @@ def _apply_baseline(snapshot: Snapshot, findings: list[Finding], add) -> None:
         finding.baselined = True
 
 
+def _check_orphan_media(snapshot: Snapshot, add) -> None:
+    """A6: a media file in a Canon folder that has no ``entity.yaml``.
+
+    Generated and uploaded media are written in the same ``CanonWrite`` as
+    their record, so a media file with no record beside it was left by an
+    older or interrupted writer. Reported as information (it doesn't block
+    commits); nothing is deleted.
+    """
+
+    from numeria_forge.integrity.snapshot import WorkingTreeSnapshot
+    from numeria_forge.integrity.writer import MEDIA_SUFFIXES
+
+    if not isinstance(snapshot, WorkingTreeSnapshot):
+        return
+    root = snapshot.repository_root / snapshot.canon_name
+    if not root.is_dir():
+        return
+    for directory, folders, files in os.walk(root, followlinks=False):
+        folders[:] = sorted(f for f in folders if not f.startswith("."))
+        if "entity.yaml" in files:
+            continue
+        for name in sorted(files):
+            if Path(name).suffix.lower() not in MEDIA_SUFFIXES:
+                continue
+            relative = (Path(directory) / name).relative_to(snapshot.repository_root).as_posix()
+            add(
+                ORPHAN_MEDIA,
+                INFO,
+                "",
+                (relative,),
+                "Media file with no record (entity.yaml) beside it, probably left by an interrupted "
+                "or older write. Review it; nothing was deleted.",
+            )
+
+
 def _check_incomplete_writes(snapshot: Snapshot, add) -> None:
     """D9: a journal left on disk means a Canon write was interrupted.
 
@@ -321,7 +358,10 @@ def _check_incomplete_writes(snapshot: Snapshot, add) -> None:
         )
 
 
-def validate(snapshot: Snapshot) -> ValidationReport:
+def validate(snapshot: Snapshot, *, check_media: bool = False) -> ValidationReport:
+    """``check_media``: also report media files on disk that no record owns
+    (A6). Working tree only; used by ``forge integrity validate``."""
+
     index = build_index(snapshot)
     report = ValidationReport(
         source=snapshot.description,
@@ -350,6 +390,8 @@ def validate(snapshot: Snapshot) -> ValidationReport:
         )
 
     _check_incomplete_writes(snapshot, add)
+    if check_media:
+        _check_orphan_media(snapshot, add)
     _apply_baseline(snapshot, findings, add_baseline)
     findings.extend(baseline_findings)
 

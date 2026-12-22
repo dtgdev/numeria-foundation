@@ -18,6 +18,11 @@ Canon records under `knowledge/`.
 - **Edit existing records through the shared write path**
   (`update_record_file`, or the Studio/`forge` commands). An ID declared by
   more than one file is ambiguous: do not pick one of the files to edit.
+- **Media files beside a record** (artwork images, voice audio, uploaded
+  assets) are written in the same `CanonWrite` as the record, with
+  `write_media(...)`. Never write them into `knowledge/` directly: an
+  interrupted write would leave an orphan that `forge integrity validate`
+  reports.
 - **Do not merge, rename, archive, delete or "repair" duplicate records**
   automatically. Report them; the owner decides.
 
