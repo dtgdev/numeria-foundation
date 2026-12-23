@@ -114,16 +114,6 @@ def _relationship_yaml(*, rel_id: str, reel_id: str, reel_name: str, direction_i
     return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
 
 
-def _entity_yaml_path(knowledge_root: Path, entity_id: str) -> Path:
-    from numeria_forge.domain.canon.loader import CanonLoader
-
-    canon = CanonLoader().load(knowledge_root)
-    entity = canon.entities.get(entity_id)
-    if entity is None:
-        raise typer.Exit(code=1)
-    return Path(entity.source_path)
-
-
 # --------------------------------------------------------------- create
 
 
@@ -225,67 +215,88 @@ def edit_command(
     edits one control at a time."""
 
     knowledge_root = _knowledge_root(path)
-    from numeria_forge.canon_access import CanonAccessNotConfigured, guard_canon_write
+    from numeria_forge.canon_access import CanonAccessNotConfigured
+    from numeria_forge.integrity import (
+        CanonIdError,
+        CanonLockTimeout,
+        CanonWriteRejected,
+        IncompleteWriteError,
+        LedgerError,
+        open_canon_write,
+        resolve_record_path,
+    )
 
+    # A5: the edit is one CanonWrite -- under the lock the record is
+    # resolved (an ambiguous ID is refused), re-read, patched and
+    # validated, and crash recovery covers it.
     try:
-        guard_canon_write(knowledge_root)
+        with open_canon_write(knowledge_root) as canon_write:
+            entity_path = resolve_record_path(knowledge_root, direction_id)
+            current = entity_path.read_bytes()
+            data = yaml.safe_load(current.decode("utf-8")) or {}
+
+            if data.get("type") != "AnimationDirection":
+                console.print(f"[bold red]Error:[/bold red] '{direction_id}' is not an AnimationDirection")
+                raise typer.Exit(code=1)
+
+            camera_plan = data.setdefault("camera_plan", [])
+            for spec in camera or []:
+                parts = spec.split(":")
+                frame_number = int(parts[0])
+                mode = parts[1]
+                entry = {"frame": frame_number, "mode": mode}
+                if len(parts) > 2:
+                    entry["zoom"] = float(parts[2])
+                camera_plan[:] = [e for e in camera_plan if e.get("frame") != frame_number] + [entry]
+
+            transition_plan = data.setdefault("transition_plan", [])
+            for spec in transition_after or []:
+                parts = spec.split(":")
+                after_frame = int(parts[0])
+                ttype = parts[1]
+                entry = {"after_frame": after_frame, "type": ttype}
+                if len(parts) > 2:
+                    entry["duration_s"] = float(parts[2])
+                transition_plan[:] = [e for e in transition_plan if e.get("after_frame") != after_frame] + [entry]
+
+            caption = data.setdefault("caption", {})
+            if caption_position is not None:
+                caption["position"] = caption_position
+            if caption_fade is not None:
+                caption["fade_s"] = caption_fade
+
+            title_cards = data.setdefault("title_cards", {})
+            if intro_title is not None:
+                title_cards["intro_title"] = intro_title
+            if outro_title is not None:
+                title_cards["outro_title"] = outro_title
+            if credits:
+                title_cards["credits_lines"] = list(credits)
+
+            music_block = data.setdefault("music", {})
+            if music is not None:
+                music_block["path"] = music
+            if music_volume is not None:
+                music_block["volume"] = music_volume
+
+            export_defaults = data.setdefault("export_defaults", {})
+            if transition_type is not None:
+                export_defaults["transition_type"] = transition_type
+            if transition is not None:
+                export_defaults["transition_s"] = transition
+
+            canon_write.update_file(
+                entity_path,
+                yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+                expected=current,
+            )
     except CanonAccessNotConfigured as error:
         console.print(f"[bold red]canon_access_not_configured:[/bold red] {error}")
         raise typer.Exit(code=1) from error
-    entity_path = _entity_yaml_path(knowledge_root, direction_id)
-    data = yaml.safe_load(entity_path.read_text(encoding="utf-8")) or {}
-
-    if data.get("type") != "AnimationDirection":
-        console.print(f"[bold red]Error:[/bold red] '{direction_id}' is not an AnimationDirection")
-        raise typer.Exit(code=1)
-
-    camera_plan = data.setdefault("camera_plan", [])
-    for spec in camera or []:
-        parts = spec.split(":")
-        frame_number = int(parts[0])
-        mode = parts[1]
-        entry = {"frame": frame_number, "mode": mode}
-        if len(parts) > 2:
-            entry["zoom"] = float(parts[2])
-        camera_plan[:] = [e for e in camera_plan if e.get("frame") != frame_number] + [entry]
-
-    transition_plan = data.setdefault("transition_plan", [])
-    for spec in transition_after or []:
-        parts = spec.split(":")
-        after_frame = int(parts[0])
-        ttype = parts[1]
-        entry = {"after_frame": after_frame, "type": ttype}
-        if len(parts) > 2:
-            entry["duration_s"] = float(parts[2])
-        transition_plan[:] = [e for e in transition_plan if e.get("after_frame") != after_frame] + [entry]
-
-    caption = data.setdefault("caption", {})
-    if caption_position is not None:
-        caption["position"] = caption_position
-    if caption_fade is not None:
-        caption["fade_s"] = caption_fade
-
-    title_cards = data.setdefault("title_cards", {})
-    if intro_title is not None:
-        title_cards["intro_title"] = intro_title
-    if outro_title is not None:
-        title_cards["outro_title"] = outro_title
-    if credits:
-        title_cards["credits_lines"] = list(credits)
-
-    music_block = data.setdefault("music", {})
-    if music is not None:
-        music_block["path"] = music
-    if music_volume is not None:
-        music_block["volume"] = music_volume
-
-    export_defaults = data.setdefault("export_defaults", {})
-    if transition_type is not None:
-        export_defaults["transition_type"] = transition_type
-    if transition is not None:
-        export_defaults["transition_s"] = transition
-
-    entity_path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    except (CanonWriteRejected, CanonIdError, LedgerError, CanonLockTimeout, IncompleteWriteError) as error:
+        console.print("[bold red]Error:[/bold red] ", end="")
+        console.print(str(error), markup=False, highlight=False)
+        raise typer.Exit(code=1) from error
 
     if as_json:
         console.print_json(data={"id": direction_id, "path": str(entity_path)})

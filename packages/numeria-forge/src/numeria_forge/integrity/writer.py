@@ -54,7 +54,7 @@ from numeria_forge.integrity.journal import (
     recover,
 )
 from numeria_forge.integrity.lock import DEFAULT_TIMEOUT_SECONDS, canon_write_lock
-from numeria_forge.integrity.snapshot import DictSnapshot, WorkingTreeSnapshot
+from numeria_forge.integrity.snapshot import DictSnapshot, WorkingTreeSnapshot, is_scanned_path
 from numeria_forge.integrity.validator import (
     BASELINE_STALE,
     BLOCKING,
@@ -71,6 +71,14 @@ from numeria_forge.canon_access import (
 )
 
 AUTO_SEED_EVENT = "auto-seed-temporary-root"
+
+#: A6: the media files ``CanonWrite.write_media`` accepts. Generated and
+#: uploaded artwork images and voice audio. Anything else (YAML records in
+#: particular) must go through ``create_file``/``update_file`` so it is
+#: validated as Canon.
+MEDIA_SUFFIXES = frozenset(
+    {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".wav", ".mp3", ".ogg", ".m4a", ".flac", ".aac"}
+)
 
 _ACTIVE_WRITE: contextvars.ContextVar["CanonWrite | None"] = contextvars.ContextVar(
     "numeria_active_canon_write", default=None
@@ -432,6 +440,44 @@ class CanonWrite:
         rollback = on_rollback.encode("utf-8") if isinstance(on_rollback, str) else on_rollback
         self._changes[path] = _Change("companion", path, data, current, rollback)
 
+    def write_media(self, path: Path, data: bytes) -> None:
+        """Stage a generated or uploaded media file in this write (A6).
+
+        The file is journaled with the records it belongs to: a rolled-back
+        or interrupted-before-commit write leaves no media file behind (and
+        removes any folder the write created), a committed write keeps it,
+        and crash recovery treats it like any other file. It isn't
+        validated as Canon. An existing file at ``path`` is replaced, and
+        restored if the write rolls back.
+
+        Only files with a media suffix (``MEDIA_SUFFIXES``) inside the Canon
+        root are accepted; symlinks and folders are refused.
+        """
+
+        path = Path(path)
+        if not isinstance(data, (bytes, bytearray)):
+            raise TypeError("write_media() takes the file's bytes.")
+        if path.suffix.lower() not in MEDIA_SUFFIXES:
+            raise CanonWriteRejected(
+                f"{path.name} is not a media file ({', '.join(sorted(MEDIA_SUFFIXES))}); "
+                "records go through create_file/update_file."
+            )
+        if path.is_symlink():
+            raise CanonWriteRejected(f"{path} is a symlink; refusing to write media through it.")
+        self._relative(path)
+        root = self.knowledge_root.resolve()
+        resolved = Path(os.path.abspath(path)).parent.resolve() / path.name
+        if root not in resolved.parents:
+            raise CanonWriteRejected(f"{path} is outside the Canon root {self.knowledge_root}.")
+        if path in self._changes:
+            raise CanonWriteRejected(f"{path} is already part of this write.")
+        if path.exists():
+            if not path.is_file():
+                raise CanonWriteRejected(f"{path} exists and is not a regular file.")
+            self._changes[path] = _Change("update", path, bytes(data), path.read_bytes())
+        else:
+            self._changes[path] = _Change("create", path, bytes(data))
+
     def staged_files(self) -> list[tuple[Path, str, str | None]]:
         """The changes staged so far: ``(path, kind, sha256 of new content)``.
 
@@ -469,6 +515,10 @@ class CanonWrite:
         files = dict(current.files)
         for change in self._canon_changes():
             relative = self._relative(change.path)
+            if change.kind != "remove-tree" and not is_scanned_path(relative, self.canon_name):
+                # Media files (A6) and other non-record files aren't part of
+                # what the validator reads.
+                continue
             if change.kind == "remove-tree":
                 prefix = relative.rstrip("/") + "/"
                 for key in [k for k in files if k == relative or k.startswith(prefix)]:
@@ -621,6 +671,13 @@ class CanonWrite:
                 os.chmod(folder / "new" / str(index), entry["mode"])
                 entry["new"] = f"new/{index}"
                 entry["new_sha256"] = hashlib.sha256(change.content).hexdigest()
+                # Read the prepared copy back before anything is committed:
+                # the file renamed into place is this exact copy, so a
+                # truncated or corrupted write is caught here and rolled back.
+                if hashlib.sha256((folder / "new" / str(index)).read_bytes()).hexdigest() != entry["new_sha256"]:
+                    raise CanonWriteRejected(
+                        f"The prepared copy of {path.name} doesn't match what was written; nothing was changed."
+                    )
                 if existed:
                     assert change.expected is not None
                     write_new_file(folder / "pre" / str(index), change.expected)
@@ -707,6 +764,7 @@ __all__ = [
     "reserve_ids",
     "CanonWriteRejected",
     "LedgerError",
+    "MEDIA_SUFFIXES",
     "reserve_explicit_or_allocate",
 ]
 

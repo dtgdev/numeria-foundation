@@ -61,6 +61,7 @@ jobs:
           python -m pytest -q packages/numeria-forge/tests/integrity packages/numeria-forge/tests/test_attribution.py packages/numeria-forge/tests/test_canon_access_bootstrap.py
           cd apps/studio/backend
           python -m pytest -q tests/test_canon_write_integrity.py tests/test_canon_integrity.py tests/test_canon_recovery_startup.py tests/test_draft_lane.py
-          # Canon Write Access Hardening (A-0, A-1): route coverage, cross-site
-          # protection, attribution and setup. A new unprotected route fails here.
-          python -m pytest -q tests/test_route_registry.py tests/test_route_success.py tests/test_cross_site.py tests/test_ai_double.py tests/test_attribution.py tests/test_canon_access_setup.py
+          # Canon Write Access Hardening (A-0, A-1, A-2): route coverage, cross-site
+          # protection, attribution, setup, and crash-safe release, edit and
+          # media. A new unprotected route fails here.
+          python -m pytest -q tests/test_route_registry.py tests/test_route_success.py tests/test_cross_site.py tests/test_ai_double.py tests/test_attribution.py tests/test_canon_access_setup.py tests/test_media_crash_safety.py

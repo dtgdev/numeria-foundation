@@ -22,6 +22,8 @@ rather than a copy-up/promotion step.
 
 from __future__ import annotations
 
+import contextlib
+
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -115,6 +117,15 @@ def _next_relationship_id(canon: Canon) -> str:
 def _take_directory(knowledge_root: Path, take_id: str, slug: str) -> Path:
     take_number = take_id.rsplit("-", 1)[-1]
     return knowledge_root / TAKE_DIRECTORY_NAME / f"{TAKE_ID_PREFIX}-{take_number}-{slug}"
+
+
+@contextlib.contextmanager
+def _take_write(knowledge_root: Path, audio_path: Path, audio_bytes: bytes):
+    """A6: one CanonWrite for a take's audio and its records."""
+
+    with open_canon_write(knowledge_root) as canon_write:
+        canon_write.write_media(audio_path, audio_bytes)
+        yield canon_write
 
 
 def _read_take(canon: Canon, take_id: str) -> CanonEntity:
@@ -247,10 +258,15 @@ def generate_take(
     )
 
     take_dir = _take_directory(knowledge_root, take_id, slug)
-    take_dir.mkdir(parents=True, exist_ok=False)
+    if take_dir.exists():
+        raise VoicePipelineError(
+            f"take folder '{take_dir.name}' already exists on disk; refusing to write into it"
+        )
 
+    # A6: the audio is written in the same CanonWrite as the take's record
+    # (see `_take_write`), so an interrupted or rejected write leaves no
+    # audio or take folder behind.
     audio_path = take_dir / f"audio.{generated.format}"
-    audio_path.write_bytes(generated.audio_bytes)
 
     entity_data = {
         "id": take_id,
@@ -289,7 +305,7 @@ def generate_take(
         entity_data["generation"]["scene_plan_version"] = scene_plan.version
         entity_data["generation"]["book_id"] = scene_plan.book_id
 
-    with open_canon_write(knowledge_root) as canon_write:
+    with _take_write(knowledge_root, audio_path, generated.audio_bytes) as canon_write:
         canon_write.write_text(take_dir / "entity.yaml",
             _render_take_entity_yaml(entity_data), encoding="utf-8"
         )
@@ -389,10 +405,15 @@ def generate_narration_take(
     )
 
     take_dir = _take_directory(knowledge_root, take_id, slug)
-    take_dir.mkdir(parents=True, exist_ok=False)
+    if take_dir.exists():
+        raise VoicePipelineError(
+            f"take folder '{take_dir.name}' already exists on disk; refusing to write into it"
+        )
 
+    # A6: the audio is written in the same CanonWrite as the take's record
+    # (see `_take_write`), so an interrupted or rejected write leaves no
+    # audio or take folder behind.
     audio_path = take_dir / f"audio.{generated.format}"
-    audio_path.write_bytes(generated.audio_bytes)
 
     entity_data = {
         "id": take_id,
@@ -425,7 +446,7 @@ def generate_narration_take(
         ),
     }
 
-    with open_canon_write(knowledge_root) as canon_write:
+    with _take_write(knowledge_root, audio_path, generated.audio_bytes) as canon_write:
         canon_write.write_text(take_dir / "entity.yaml",
             _render_take_entity_yaml(entity_data), encoding="utf-8"
         )

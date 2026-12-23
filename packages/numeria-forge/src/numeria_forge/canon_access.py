@@ -6,7 +6,6 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import stat
-import tempfile
 
 import yaml
 
@@ -263,22 +262,6 @@ def require_fresh_bootstrap_allowed(knowledge_root: Path) -> None:
             "this Canon already has workspace memberships; use `forge workspace member add` "
             "and `forge canon access check` instead"
         )
-
-
-def guard_canon_write(knowledge_root: Path) -> None:
-    """Guard a legacy direct writer while preserving bare temp test roots."""
-    knowledge_root = Path(knowledge_root).resolve()
-    foundation = _foundation_root(knowledge_root)
-    if (foundation / "numeria.yaml").is_file():
-        require_canon_access_ready(knowledge_root)
-        return
-    try:
-        temporary = Path(tempfile.gettempdir()).resolve()
-        if knowledge_root == temporary or temporary in knowledge_root.parents:
-            return
-    except OSError:
-        pass
-    raise CanonAccessNotConfigured("numeria.yaml is required before Canon writes are enabled")
 
 
 class CanonAccessNotConfigured(RuntimeError):

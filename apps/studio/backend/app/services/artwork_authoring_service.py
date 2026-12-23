@@ -383,7 +383,6 @@ class ArtworkAuthoringService:
         self, artwork_id: str, filename: str, content: bytes
     ) -> AttachAssetResponse:
         path = self._artwork_entity_path(artwork_id)
-        data = load_yaml_mapping(path)
 
         extension = Path(filename).suffix.lower()
 
@@ -396,10 +395,14 @@ class ArtworkAuthoringService:
         directory = path.parent
         asset_filename = f"image{extension}"
         asset_path = directory / asset_filename
-        asset_path.write_bytes(content)
 
-        data["image_path"] = asset_filename
-        rewrite_record(path, _dump(data), data.get("id"))
+        # A6: the uploaded file and the Artwork record change in one
+        # CanonWrite; the record is re-read under the lock.
+        with studio_canon_write() as canon_write:
+            data = load_yaml_mapping(path)
+            canon_write.write_media(asset_path, content)
+            data["image_path"] = asset_filename
+            rewrite_record(path, _dump(data), data.get("id"))
         graph_service.refresh()
 
         return AttachAssetResponse(

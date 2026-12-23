@@ -1187,6 +1187,13 @@ def release_command(
     from numeria_forge.knowledge import CanonicalKnowledgeModel
     from numeria_forge.canon_access import CanonAccessNotConfigured
     from numeria_forge.production import ReleaseError, release_book
+    from numeria_forge.integrity import (
+        CanonIdError,
+        CanonLockTimeout,
+        CanonWriteRejected,
+        IncompleteWriteError,
+        LedgerError,
+    )
 
     knowledge_root = _knowledge_root(path)
     query = CanonicalKnowledgeModel.build_from_root(knowledge_root).query
@@ -1200,6 +1207,11 @@ def release_command(
         raise typer.Exit(code=1) from error
     except ReleaseError as error:
         console.print(f"[bold red]Error:[/bold red] {error}")
+        raise typer.Exit(code=1) from error
+    except (CanonWriteRejected, CanonIdError, LedgerError, CanonLockTimeout, IncompleteWriteError) as error:
+        # A4: the release is a CanonWrite; integrity refusals change nothing.
+        console.print("[bold red]Error:[/bold red] ", end="")
+        console.print(str(error), markup=False, highlight=False)
         raise typer.Exit(code=1) from error
 
     if as_json:
