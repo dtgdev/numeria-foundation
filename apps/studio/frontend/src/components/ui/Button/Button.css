@@ -58,6 +58,22 @@
   background: var(--numeria-surface-soft);
 }
 
+/* Studio review (2026-12-20): one clear main action per screen. Solid
+ * --numeria-canon-blue-dark with white text (5.1:1, WCAG AA); the
+ * lighter --numeria-canon-blue would be 3.7:1. Use it for a single
+ * button, never a row of them. */
+.numeria-button-accent {
+  border-color: var(--numeria-canon-blue-dark);
+  background: var(--numeria-canon-blue-dark);
+  color: var(--numeria-text-inverse);
+  box-shadow: var(--numeria-shadow-small);
+}
+
+.numeria-button-accent:hover:not(:disabled) {
+  border-color: var(--numeria-canon-blue-dark);
+  background: color-mix(in srgb, var(--numeria-canon-blue-dark) 88%, black);
+}
+
 .numeria-button-secondary {
   border-color: var(--numeria-border);
   background: var(--numeria-surface);

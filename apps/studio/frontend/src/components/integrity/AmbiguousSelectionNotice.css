@@ -32,3 +32,7 @@
   opacity: 0.75;
   word-break: break-all;
 }
+
+.duplicate-id-tile code {
+  white-space: nowrap;
+}
