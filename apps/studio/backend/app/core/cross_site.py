@@ -94,16 +94,26 @@ def check_bind_address(argv: Iterable[str] | None = None, environ: dict[str, str
     """A8: refuse to start on anything but loopback, and refuse multi-user mode.
 
     Reads the host uvicorn was asked to bind (``--host`` / ``UVICORN_HOST``).
-    Multi-user mode needs Goal B (B1 authentication, B2 governing
-    workspace), which doesn't exist yet, so it always refuses.
+    Multi-user mode needs Goal B: B1 passkeys configured for a real host
+    (``auth.rp_id`` and https ``auth.origins``), and B2, which doesn't
+    exist yet, so it always refuses and says what is missing.
     """
 
     environ = os.environ if environ is None else environ
     argv = list(sys.argv if argv is None else argv)
     if environ.get(MULTI_USER_ENV, "").strip():
+        # B1 (passkeys) is configured in numeria.yaml's `auth:` section; B2
+        # (the governing workspace enforced for every user) isn't built
+        # yet, so multi-user mode never starts for now.
+        from app.core.auth_config import AuthConfigurationError, load_auth_config, multi_user_auth_problems
+
+        try:
+            problems = multi_user_auth_problems(load_auth_config(environ=environ))
+        except AuthConfigurationError as error:
+            problems = [str(error)]
+        problems.append("the governing workspace for every user (B2) isn't implemented")
         raise StudioConfigurationError(
-            f"{MULTI_USER_ENV} is set, but multi-user mode needs real authentication (B1) "
-            "and the governing workspace for every user (B2), which aren't implemented; refusing to start."
+            f"{MULTI_USER_ENV} is set, but multi-user mode isn't ready: " + "; ".join(problems) + ". Refusing to start."
         )
     host = environ.get("UVICORN_HOST")
     for index, arg in enumerate(argv):

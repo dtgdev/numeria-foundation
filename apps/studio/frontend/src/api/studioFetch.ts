@@ -13,7 +13,7 @@
 
 export const STUDIO_REQUEST_HEADER = "X-Numeria-Request";
 
-const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://localhost:8001";
 
 function originOf(url: string): string | null {
   try {

@@ -40,7 +40,7 @@ def ctx(tmp_path_factory) -> dict:
         client = TestClient(app)
         login = client.post("/api/auth/login", json={"identifier": fx.FIX_OWNER})
         assert login.status_code == 200, login.text
-        client.cookies.set(SESSION_COOKIE_NAME, login.cookies.get(SESSION_COOKIE_NAME))
+        client.cookies.set(SESSION_COOKIE_NAME, fx.session_token(login))
         yield {"root": root, "client": client}
     GraphService.graph.cache_clear()
     CompilerService._clear_knowledge_model_cache()

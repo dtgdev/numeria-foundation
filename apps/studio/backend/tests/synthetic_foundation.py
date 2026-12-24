@@ -166,3 +166,16 @@ def build(root: Path, *, with_git: bool = False) -> Path:
         git("add", "-A")
         git("commit", "-qm", "FIX synthetic foundation")
     return root
+
+
+def session_token(response) -> str:
+    """The session token a sign-in response set.
+
+    B1: the cookie lives on ``Path=/api``, and sign-in also clears the
+    pre-B1 cookie on ``/``, so ``response.cookies.get`` would see two.
+    """
+
+    for header in response.headers.get_list("set-cookie"):
+        if header.startswith("numeria_session=") and "Path=/api" in header:
+            return header.split(";", 1)[0].split("=", 1)[1]
+    raise AssertionError(f"no session cookie in {response.status_code} {response.text[:200]}")

@@ -80,7 +80,7 @@ def test_first_owner_bootstrap_is_refused_by_api(synthetic_repo):
     assert login.status_code == 200, login.text
     from app.services.session import SESSION_COOKIE_NAME
 
-    client.cookies.set(SESSION_COOKIE_NAME, login.cookies.get(SESSION_COOKIE_NAME))
+    client.cookies.set(SESSION_COOKIE_NAME, fx.session_token(login))
     response = client.post(
         f"/api/workspaces/{fx.FIX_WORKSPACE}/members",
         json={"user": fx.FIX_OWNER, "role": "owner"},

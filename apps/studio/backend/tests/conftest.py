@@ -141,7 +141,13 @@ def signed_in():
         # The session cookie is Secure; TestClient talks plain http, so carry it explicitly.
         from app.services.session import SESSION_COOKIE_NAME
 
-        token = response.cookies.get(SESSION_COOKIE_NAME)
+        # B1: the session cookie is on Path=/api; the response also clears
+        # the pre-B1 cookie on "/", so pick the one that sets a token.
+        token = next(
+            header.split(";", 1)[0].split("=", 1)[1]
+            for header in response.headers.get_list("set-cookie")
+            if header.startswith(f"{SESSION_COOKIE_NAME}=") and "Path=/api" in header
+        )
         assert token
         client.cookies.set(SESSION_COOKIE_NAME, token)
         return client

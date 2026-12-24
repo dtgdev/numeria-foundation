@@ -24,9 +24,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 #: How the guard identified the person behind an authorized request.
-#: Goal A sessions are unverified (requirements "Terms"); only after B1
-#: will a request carry an authenticated identity.
+#: An ID-only sign-in is unverified (requirements "Terms").
 LOCAL_UNVERIFIED = "local-unverified"
+#: A session started by a verified passkey sign-in (B1).
+AUTHENTICATED = "authenticated"
 
 
 @dataclass
@@ -88,6 +89,7 @@ def require_authorized_request() -> None:
 
 
 __all__ = [
+    "AUTHENTICATED",
     "LOCAL_UNVERIFIED",
     "CanonWriteUnguarded",
     "RequestGate",

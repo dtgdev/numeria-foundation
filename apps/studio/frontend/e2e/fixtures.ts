@@ -24,8 +24,8 @@ export const test = base.extend({
 
 export { expect };
 
-export const API = `http://127.0.0.1:${process.env.E2E_API_PORT ?? 8031}`;
-export const WEB = `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 5191}`;
+export const API = `http://localhost:${process.env.E2E_API_PORT ?? 8031}`;
+export const WEB = `http://localhost:${process.env.E2E_WEB_PORT ?? 5191}`;
 
 /** What the Studio sends on every call to its backend (A3). Requests made
  * from the test process (page.request) send it explicitly. */

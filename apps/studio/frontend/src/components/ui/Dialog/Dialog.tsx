@@ -4,6 +4,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { createPortal } from "react-dom";
+
 import Button from "../Button/Button";
 import "./Dialog.css";
 
@@ -49,7 +51,10 @@ export default function Dialog({
     return null;
   }
 
-  return (
+  // Rendered into <body>: an ancestor with `backdrop-filter` (the Studio
+  // header has one) would otherwise become the containing block of this
+  // `position: fixed` backdrop and push the dialog off-screen.
+  return createPortal(
     <div
       className="numeria-dialog-backdrop"
       role="presentation"
@@ -92,6 +97,7 @@ export default function Dialog({
           </footer>
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

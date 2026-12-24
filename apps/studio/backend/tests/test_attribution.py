@@ -125,10 +125,11 @@ def test_canon_access_endpoint_reports_the_sessions_capabilities(synthetic_repo,
     anonymous = TestClient(app).get("/api/auth/canon-access").json()
     assert anonymous == {
         "signed_in": False, "ready": True, "governing_workspace": fx.FIX_WORKSPACE,
-        "capabilities": [], "identity": None,
+        "capabilities": [], "identity": None, "signed_in_with": None,
     }
     owner = signed_in(TestClient(app), fx.FIX_OWNER).get("/api/auth/canon-access").json()
     assert owner["capabilities"] == ["canon.write", "media.generate", "media.approve", "media.publish", "members.manage"]
     assert owner["identity"] == "local-unverified"
+    assert owner["signed_in_with"] == "id-only"
     viewer = signed_in(TestClient(app), fx.FIX_VIEWER).get("/api/auth/canon-access").json()
     assert viewer["signed_in"] and viewer["capabilities"] == []

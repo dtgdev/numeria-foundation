@@ -35,7 +35,9 @@ const serverEnv = {
   ...process.env,
   NUMERIA_CANON_ROOT: process.env.NUMERIA_E2E_ROOT as string,
   NUMERIA_STUDIO_EXTRA_ORIGINS: `http://127.0.0.1:${webPort},http://localhost:${webPort}`,
-  VITE_NUMERIA_API_BASE_URL: `http://127.0.0.1:${apiPort}`,
+  // B1: passkeys belong to the site `localhost`, and the session cookie is
+  // SameSite=Strict, so the Studio and its API are both on localhost.
+  VITE_NUMERIA_API_BASE_URL: `http://localhost:${apiPort}`,
   ANTHROPIC_API_KEY: "",
   OPENAI_API_KEY: "",
   // C4: never load the backend's .env, which may hold a real key.
@@ -49,7 +51,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://127.0.0.1:${webPort}`,
+    baseURL: `http://localhost:${webPort}`,
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

@@ -4,13 +4,15 @@ Every person field a write records (``approved_by``, ``released_by``,
 ...) gets a sibling ``<field>_identity`` saying how that person was
 identified, so nothing treats it as proof of who acted:
 
-* ``local-unverified`` -- the Studio's ID-only sign-in (Goal A). Set by
-  the backend's Canon write guard on the request gate.
+* ``authenticated`` -- a Studio session started by a verified passkey
+  sign-in (B1). Set by the backend's Canon write guard.
+* ``local-unverified`` -- the Studio's ID-only sign-in. Set by the
+  backend's Canon write guard on the request gate.
 * ``local-os-user`` -- a CLI command run without ``--as-user``; the name
   is the operating-system user.
 * ``cli-as-user`` -- a CLI command run with an explicit ``--as-user``.
 
-Only after B1 (real authentication) will a value be marked authenticated.
+Only a passkey session is marked ``authenticated``.
 """
 
 from __future__ import annotations
