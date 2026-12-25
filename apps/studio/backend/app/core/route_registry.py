@@ -10,8 +10,10 @@ listed here, generated from the signed-off requirements' Appendices A-C
   ``simple`` marks routes a web page could send without a CORS preflight
   before A3.
 * :data:`NON_CANON` -- the 21 mutating routes that don't write Canon
-  (Appendix B), each with a reason and its capability (D22). They get
-  the cross-site check now; Goal B enforces their capability.
+  (Appendix B), each with a reason and its capability (D22), plus the 6
+  sign-in routes B1 adds. They get the cross-site check now; Goal B
+  enforces their capability. ``signed-in`` means any signed-in user,
+  acting only on their own sessions or passkeys.
 * :data:`PLANNED` -- routes the requirements add later (Appendix C, the
   job approval routes, left to Goal B by the owner on 2026-12-20). They
   don't exist yet, so the "route no longer exists" check skips them.
@@ -126,6 +128,13 @@ NON_CANON: tuple[OtherRoute, ...] = (
     OtherRoute('POST', '/api/animation-studio/reels/{reel_id}/compile', 'build output under `build/`', 'compile.run'),
     OtherRoute('POST', '/api/auth/login', 'session cookie', 'public'),
     OtherRoute('POST', '/api/auth/logout', 'session cookie', 'public'),
+    # B1 (passkeys). Not Canon: they change var/auth/ only.
+    OtherRoute('POST', '/api/auth/passkey/options', 'single-use sign-in challenge in var/auth/', 'public'),
+    OtherRoute('POST', '/api/auth/passkey/verify', 'passkey sign-in; session in var/auth/', 'public'),
+    OtherRoute('POST', '/api/auth/passkey/register/options', 'registration challenge; needs a CLI set-up code or a recent passkey session', 'public'),
+    OtherRoute('POST', '/api/auth/passkey/register/verify', 'new passkey in var/auth/; needs a CLI set-up code or a recent passkey session', 'public'),
+    OtherRoute('DELETE', '/api/auth/sessions/{session_id}', 'ends one of your own sessions (var/auth/)', 'signed-in'),
+    OtherRoute('DELETE', '/api/auth/passkeys/{credential_id}', 'removes one of your own passkeys (var/auth/)', 'signed-in'),
     OtherRoute('POST', '/api/book-studio/books/{book_id}/compile', 'build output under `build/`', 'compile.run'),
     OtherRoute('POST', '/api/compiler/compile', 'build output under `build/`', 'compile.run'),
     OtherRoute('POST', '/api/creator/characters/validate', 'read-only check', 'workspace.read'),

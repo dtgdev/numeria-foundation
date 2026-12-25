@@ -2,7 +2,7 @@
  * signed-in session may change, checked the same way the backend's Canon
  * write guard checks it (capabilities in the governing workspace). */
 
-const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://localhost:8001";
 
 export type CanonCapability =
   | "canon.write"

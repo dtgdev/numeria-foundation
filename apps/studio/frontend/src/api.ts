@@ -62,7 +62,7 @@ export interface PublishedCharacter {
   message: string;
 }
 
-const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://localhost:8001";
 
 /** Canon-Safe Story Workspace (plan rev 4, D2): the backend answers
  * 409 `ambiguous_id` when more than one entity file declares the

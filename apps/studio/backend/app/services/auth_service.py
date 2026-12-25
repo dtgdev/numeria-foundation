@@ -3,12 +3,12 @@
 Resolves a session the exact same way `numeria_forge.permissions`
 already resolves an `actor`: `resolve_user()` against the real Canon,
 by id or email, requiring `account_status == "active"`. This service
-adds no separate notion of "account" -- a session is only ever a
-signed pointer (see `app.services.session`) at a `User` entity that
-already exists in the Canon. There is deliberately no password, no
-credential, nothing to hash or leak: `login()` just confirms the
-identifier resolves to a real, active `User` and hands back a token
-for that `User`'s id.
+adds no separate notion of "account": a session is a server-side
+record (B1, `app.services.session`, `var/auth/`) pointing at a `User`
+entity that already exists in the Canon. `login()` is the ID-only
+sign-in (local mode only, while `auth.mode` allows it);
+`start_session()` is used by the passkey sign-in once the passkey has
+been verified (`app.services.passkey_service`).
 
 Reads go through `compiler_service.get_knowledge_model()`, the same
 cached `CanonicalKnowledgeModel` every other v0.8x Studio service
@@ -23,7 +23,9 @@ from numeria_forge.permissions import resolve_user
 
 from app.models.auth import UserSummary
 from app.services.compiler_service import compiler_service
-from app.services.session import InvalidSessionToken, create_token, verify_token
+from numeria_forge.auth_store import METHOD_ID_ONLY, Session
+
+from app.services.session import auth_store
 
 
 class UnknownUserError(Exception):
@@ -81,34 +83,39 @@ class AuthService:
         if user.get("account_status") != "active":
             raise InactiveUserError(identifier)
 
-        token = create_token(user.id)
+        token, _ = auth_store().create_session(user.id, method=METHOD_ID_ONLY)
 
         return _to_summary(user), token
 
-    def resolve_session(self, token: str | None) -> UserSummary | None:
-        """The `User` a session cookie's token points to, or `None`
-        for any reason at all -- no cookie, a malformed/tampered/
-        expired token, or a token whose `user_id` no longer resolves
-        to a real active `User` (removed or deactivated since the
-        token was issued). Never raises: this is the read
-        `get_current_user_optional()` calls on every request, and an
-        untrusted session should look identical to no session."""
+    def active_user(self, user_id: str) -> UserSummary | None:
+        """The summary of an active `User`, or `None`."""
 
-        if not token:
-            return None
-
-        try:
-            user_id = verify_token(token)
-        except InvalidSessionToken:
-            return None
-
-        canon = self._canon()
-        user = canon.entities.get(user_id)
-
+        user = self._canon().entities.get(user_id)
         if user is None or user.type != "User" or user.get("account_status") != "active":
             return None
-
         return _to_summary(user)
+
+    def start_session(self, user_id: str, *, method: str, credential_id: str | None = None) -> str:
+        """A new server-side session for an already-verified user; returns its token."""
+
+        token, _ = auth_store().create_session(user_id, method=method, credential_id=credential_id)
+        return token
+
+    def resolve_session(self, token: str | None) -> tuple[UserSummary, Session] | None:
+        """The `User` and live session behind a cookie token, or `None`
+        for any reason at all: no cookie, an unknown, revoked or expired
+        session, a session started by a passkey that has since been
+        removed, or a `User` no longer active. Never raises: this is the
+        read every request makes, and an untrusted session must look
+        identical to no session."""
+
+        session = auth_store().resolve_session(token)
+        if session is None:
+            return None
+        summary = self.active_user(session.user_id)
+        if summary is None:
+            return None
+        return summary, session
 
 
 auth_service = AuthService()

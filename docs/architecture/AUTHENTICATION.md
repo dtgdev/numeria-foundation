@@ -321,3 +321,64 @@ is exposed beyond `127.0.0.1`. What A-1 adds, in `app/core/`:
   step asserts a 2xx, the expected result and a Canon change. The job
   route is the exception: it asserts a queued job record, because queuing
   doesn't write Canon.
+
+## Canon Write Access Hardening, Phase B-1: passkeys
+
+Sign-in can now **prove who someone is** with a passkey (Face ID, Touch ID,
+Windows Hello or a security key), and sessions live on the server, where
+they can be ended one by one. Plan: `claude/features/canon-write-access-goal-b-b1-passkeys-plan.md`
+(D14: passkeys, decided 2026-12-21). The Studio stays local-only: multi-user
+mode still refuses to start until B2 exists.
+
+- **Where things are kept** (`numeria_forge.auth_store`, P1): `var/auth/` in the
+  checkout, git-ignored, never Canon. `credentials/` holds each passkey's public
+  key, counter and label; `sessions/` holds sessions by the SHA-256 of their
+  token (the token itself is never stored); `challenges/` and `enrolment/` hold
+  single-use challenges (5 minutes) and hashed set-up codes (15 minutes). Files
+  are 0600, written atomically under one lock. Losing `var/auth/` only means
+  signing in again and re-enrolling.
+- **Sessions** (`app/services/session.py`, P4): a random token in the cookie
+  `numeria_session`, `HttpOnly; Secure; SameSite=Strict; Path=/api`. They end
+  after 12 hours idle or 7 days at most, on sign-out (server-side), when their
+  passkey is removed, when the User stops being active, or by
+  `forge auth sessions revoke`. The old signed tokens no longer work, so
+  everyone signs in once more.
+- **Same site** (P5): passkeys belong to a site name, and an IP address can't be
+  one, so they belong to `localhost`. The Studio's default API address is now
+  `http://localhost:8001` (was `127.0.0.1:8001`). With both on `localhost` the
+  cookie can be `SameSite=Strict`. **If you set `VITE_NUMERIA_API_BASE_URL`,
+  use `localhost`, not `127.0.0.1`,** and open the Studio at
+  `http://localhost:5173`; otherwise the browser won't send the session cookie.
+- **Passkeys** (`app/services/passkey_service.py`, py_webauthn): user
+  verification required, discoverable credentials (no user name to type),
+  `none` attestation. Each challenge is taken out of the store before the
+  signature is checked, so a response can't be replayed. A counter that goes
+  backwards refuses the sign-in and flags the passkey.
+- **The first passkey** (P3) needs a one-time code from the local CLI:
+  `forge auth enrol --user NUM-USR-000001`, then "Sign in" → "Set up a passkey"
+  in the Studio. Another passkey can be added from "Passkeys & sessions" within
+  5 minutes of a passkey sign-in. `forge auth passkeys list|revoke` and
+  `forge auth sessions list|revoke [--user …|--all]` handle lost devices.
+- **Modes** (P2), `numeria.yaml`:
+
+  ```yaml
+  auth:
+    mode: id-only   # default: ID-only sign-in still offered, marked unverified
+    # mode: passkey # passkeys only; /api/auth/login and /api/auth/users answer 404
+  ```
+
+  Multi-user mode always means passkeys, and needs `auth.rp_id` (the Studio's
+  host) and `auth.origins` (its https origins); it still refuses to start
+  because B2 isn't built (A8).
+- **Attribution** (A7): writes through a passkey session are marked
+  `<field>_identity: authenticated`; ID-only sessions stay `local-unverified`.
+  `GET /api/auth/canon-access` reports `identity` and `signed_in_with`.
+- **Routes** (all in the registry; mutating ones get the cross-site check):
+  `GET /api/auth/config`, `POST /api/auth/passkey/options|verify`,
+  `POST /api/auth/passkey/register/options|verify`, `GET /api/auth/sessions`,
+  `DELETE /api/auth/sessions/{id}`, `GET /api/auth/passkeys`,
+  `DELETE /api/auth/passkeys/{id}`.
+- **Tests:** `tests/test_passkeys.py` (a software authenticator,
+  `tests/soft_authenticator.py`), `packages/numeria-forge/tests/test_auth_store.py`,
+  and `e2e/passkeys.spec.ts` (Chromium's virtual authenticator). No real device
+  or network.

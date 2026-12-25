@@ -66,7 +66,7 @@ def template(tmp_path_factory) -> dict:
         client = TestClient(app)
         login = client.post("/api/auth/login", json={"identifier": fx.FIX_OWNER})
         assert login.status_code == 200, login.text
-        client.cookies.set(SESSION_COOKIE_NAME, login.cookies.get(SESSION_COOKIE_NAME))
+        client.cookies.set(SESSION_COOKIE_NAME, fx.session_token(login))
         ctx = {"root": root, "client": client}
         for _, run in steps.STEPS:
             run(ctx)
@@ -108,7 +108,9 @@ API_CHILD = textwrap.dedent(
     client = TestClient(app, base_url="http://127.0.0.1:8001", headers=headers)
     login = client.post("/api/auth/login", json={"identifier": owner})
     assert login.status_code == 200, login.text
-    client.cookies.set(SESSION_COOKIE_NAME, login.cookies.get(SESSION_COOKIE_NAME))
+    token = next(h.split(';', 1)[0].split('=', 1)[1] for h in login.headers.get_list('set-cookie')
+                 if h.startswith(SESSION_COOKIE_NAME + '=') and 'Path=/api' in h)
+    client.cookies.set(SESSION_COOKIE_NAME, token)
     kwargs = {}
     if body_kind == "json":
         kwargs["json"] = json.loads(body)
@@ -363,7 +365,7 @@ def test_a_rejected_write_leaves_no_media_file(
     try:
         client = TestClient(app)
         login = client.post("/api/auth/login", json={"identifier": fx.FIX_OWNER})
-        client.cookies.set(SESSION_COOKIE_NAME, login.cookies.get(SESSION_COOKIE_NAME))
+        client.cookies.set(SESSION_COOKIE_NAME, fx.session_token(login))
         before = _knowledge(root)
         method, url, body_kind, body = _operations(template["ids"])[name]
         kwargs = {}

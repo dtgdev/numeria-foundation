@@ -29,9 +29,24 @@ from app.services.session import SESSION_COOKIE_NAME
 
 
 def get_current_user_optional(request: Request) -> UserSummary | None:
-    token = request.cookies.get(SESSION_COOKIE_NAME)
+    """The signed-in `User`, or `None`. Also leaves the live session on
+    ``request.state.auth_session`` (B1), so the guard and attribution can
+    tell a passkey sign-in from an ID-only one."""
 
-    return auth_service.resolve_session(token)
+    cached = getattr(request.state, "auth_resolved", None)
+    if cached is not None:
+        return cached[0]
+    resolved = auth_service.resolve_session(request.cookies.get(SESSION_COOKIE_NAME))
+    request.state.auth_resolved = resolved if resolved is not None else (None, None)
+    request.state.auth_session = resolved[1] if resolved is not None else None
+    return resolved[0] if resolved is not None else None
+
+
+def current_session(request: Request):
+    """The live server-side session (``numeria_forge.auth_store.Session``), or `None`."""
+
+    get_current_user_optional(request)
+    return getattr(request.state, "auth_session", None)
 
 
 def require_current_user(request: Request) -> UserSummary:

@@ -7,8 +7,8 @@ route declares the capability it needs, for example::
 
 For a request to pass, all of these must hold, in this order:
 
-1. a **local session identity** (the Studio's ID-only sign-in; unverified
-   until B1) -- otherwise ``401 sign_in_required``;
+1. a signed-in session (a passkey sign-in, or the ID-only sign-in while
+   local mode allows it) -- otherwise ``401 sign_in_required``;
 2. Canon access is set up (A0): ``canon.governing_workspace`` names an
    existing workspace with an active owner -- otherwise
    ``503 canon_access_not_configured``;
@@ -17,7 +17,8 @@ For a request to pass, all of these must hold, in this order:
    client sends never decides Canon-write permission.
 
 Passing authorizes the request's Canon write gate (A2) and marks every
-person field the write records as ``local-unverified`` (A7).
+person field the write records as ``authenticated`` for a passkey
+session, otherwise ``local-unverified`` (A7, B1).
 
 The workspace-membership routes use :data:`MEMBERSHIP_DELEGATED`: steps 1
 and 2 run here, and ``numeria_forge.permissions.membership`` checks
@@ -32,11 +33,12 @@ from fastapi import Depends, HTTPException, Request, status
 
 from numeria_forge.canon_access import inspect_canon_access
 from numeria_forge.integrity import current_request_gate
-from numeria_forge.integrity.request_gate import LOCAL_UNVERIFIED
+from numeria_forge.auth_store import METHOD_PASSKEY
+from numeria_forge.integrity.request_gate import AUTHENTICATED, LOCAL_UNVERIFIED
 
 from app.core.canon_writes import canon_knowledge_root
 from app.core.workspace_access import user_can
-from app.dependencies import get_current_user_optional
+from app.dependencies import current_session, get_current_user_optional
 from app.models.auth import UserSummary
 
 #: Registry value for the member routes; see the module docstring.
@@ -92,11 +94,13 @@ def _resolve(request: Request, capability: str) -> UserSummary:
             },
         )
 
+    session = current_session(request)
+    identity = AUTHENTICATED if session is not None and session.method == METHOD_PASSKEY else LOCAL_UNVERIFIED
     gate = current_request_gate()
     if gate is not None:
-        gate.authorize(capability=capability, actor=user.id, identity=LOCAL_UNVERIFIED)
+        gate.authorize(capability=capability, actor=user.id, identity=identity)
     request.state.canon_actor = user.id
-    request.state.canon_actor_identity = LOCAL_UNVERIFIED
+    request.state.canon_actor_identity = identity
     return user
 
 

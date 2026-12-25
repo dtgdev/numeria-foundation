@@ -9,6 +9,7 @@ from numeria_forge.commands._shared import resolve_knowledge_root as _resolve_kn
 from numeria_forge.commands.agents import agents_app
 from numeria_forge.commands.artwork import artwork_app
 from numeria_forge.commands.book import book_app
+from numeria_forge.commands.auth import auth_app
 from numeria_forge.commands.canon_access import canon_app
 from numeria_forge.commands.curriculum import curriculum_app
 from numeria_forge.commands.generation import generation_app
@@ -50,6 +51,7 @@ app.add_typer(
     help="Validate Canon ID and relationship integrity (canon-write-integrity).",
 )
 app.add_typer(canon_app, name="canon", help="Inspect canonical write access setup.")
+app.add_typer(auth_app, name="auth", help="Passkey set-up codes, passkeys and Studio sessions.")
 app.add_typer(
     graph_app,
     name="graph",

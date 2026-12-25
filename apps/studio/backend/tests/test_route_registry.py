@@ -125,7 +125,7 @@ def _signed_in(user_id: str) -> TestClient:
     client = TestClient(app)
     response = client.post("/api/auth/login", json={"identifier": user_id})
     assert response.status_code == 200, response.text
-    client.cookies.set(SESSION_COOKIE_NAME, response.cookies.get(SESSION_COOKIE_NAME))
+    client.cookies.set(SESSION_COOKIE_NAME, fx.session_token(response))
     return client
 
 
@@ -148,7 +148,7 @@ def test_every_mutating_route_is_registered_and_every_entry_exists() -> None:
     other = {(r.method, r.path) for r in NON_CANON}
     planned = {(r.method, r.path) for r in PLANNED}
 
-    assert len(canon) == 73 and len(other) == 21
+    assert len(canon) == 73 and len(other) == 27
     assert not canon & other
     assert app_routes - (canon | other) == set(), "unregistered mutating route(s)"
     assert (canon | other) - app_routes == set(), "registry lists route(s) that no longer exist"
@@ -158,9 +158,23 @@ def test_every_mutating_route_is_registered_and_every_entry_exists() -> None:
 
 def test_registered_capabilities_are_known() -> None:
     assert {r.capability for r in CANON_WRITING} <= set(ACTION_TEXT)
-    known = {"public", "workspace.read", "compile.run", "media.generate", "media.approve"}
+    known = {"public", "signed-in", "workspace.read", "compile.run", "media.generate", "media.approve"}
     assert {r.capability for r in NON_CANON} <= known
-    assert {r.path for r in NON_CANON if r.capability == "public"} == {"/api/auth/login", "/api/auth/logout"}
+    assert {r.path for r in NON_CANON if r.capability == "public"} == {
+        "/api/auth/login",
+        "/api/auth/logout",
+        # B1: the passkey ceremonies themselves can't need a session. The
+        # registration ones still need a CLI set-up code or a recent
+        # passkey session (tests/test_passkeys.py).
+        "/api/auth/passkey/options",
+        "/api/auth/passkey/verify",
+        "/api/auth/passkey/register/options",
+        "/api/auth/passkey/register/verify",
+    }
+    assert {r.path for r in NON_CANON if r.capability == "signed-in"} == {
+        "/api/auth/sessions/{session_id}",
+        "/api/auth/passkeys/{credential_id}",
+    }
     assert {r.capability for r in PLANNED} == {"media.approve"}
 
 

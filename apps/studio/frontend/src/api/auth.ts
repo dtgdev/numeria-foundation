@@ -4,12 +4,12 @@
  * `credentials: "include"` -- the whole point of this release is a
  * cookie the browser holds and sends back automatically, and `fetch`
  * omits cookies on cross-origin requests unless told otherwise (the
- * frontend on `localhost:517x` and this API on `127.0.0.1:8001` are
+ * frontend on `localhost:517x` and this API on `localhost:8001` are
  * different origins even though both run on the same machine). */
 
 import { extractErrorMessage } from "./httpError";
 
-const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://127.0.0.1:8001";
+const API_BASE_URL: string = import.meta.env.VITE_NUMERIA_API_BASE_URL ?? "http://localhost:8001";
 
 export class ApiError extends Error {}
 

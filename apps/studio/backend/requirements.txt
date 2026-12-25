@@ -40,3 +40,8 @@ uvicorn==0.30.6
 # Version floor only: pin exactly after installing if you want a
 # fully reproducible environment.
 anthropic>=0.39.0
+
+# Canon Write Access Hardening B1 -- passkey (WebAuthn) sign-in. Duo Labs'
+# py_webauthn; verifies registration and sign-in responses locally, no
+# network. Pulls in cbor2, cryptography, pyOpenSSL and pyasn1.
+webauthn==3.0.1

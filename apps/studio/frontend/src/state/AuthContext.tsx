@@ -20,6 +20,14 @@ import type {
   UserSummary,
 } from "../api/auth";
 
+import {
+  getAuthConfig,
+  registerPasskey,
+  signInWithPasskey as apiSignInWithPasskey,
+} from "../api/passkeys";
+
+import type { AuthConfig } from "../api/passkeys";
+
 interface AuthContextValue {
   /** `null` while the initial `GET /api/auth/me` is still in flight
    * *and* whenever signed out -- `status` below is what distinguishes
@@ -38,6 +46,13 @@ interface AuthContextValue {
 
   signIn: (identifier: string) => Promise<void>;
   signOut: () => Promise<void>;
+
+  /** B1: how sign-in works here (null until loaded or if unreachable). */
+  authConfig: AuthConfig | null;
+  /** B1: sign in with a passkey (Face ID, Touch ID, a security key...). */
+  signInWithPasskey: () => Promise<void>;
+  /** B1: register a passkey with a CLI set-up code, then sign in with it. */
+  setUpPasskey: (label: string, enrolmentCode: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -49,6 +64,11 @@ function AuthProvider({ children }: PropsWithChildren) {
   >("loading");
 
   const [knownUsers, setKnownUsers] = useState<UserSummary[]>([]);
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+
+  useEffect(() => {
+    getAuthConfig().then(setAuthConfig).catch(() => setAuthConfig(null));
+  }, []);
   const [knownUsersLoading, setKnownUsersLoading] = useState(false);
 
   useEffect(() => {
@@ -78,7 +98,8 @@ function AuthProvider({ children }: PropsWithChildren) {
     setKnownUsersLoading(true);
 
     try {
-      setKnownUsers(await listKnownUsers());
+      // In passkey mode the backend answers 404: there is no list to pick from.
+      setKnownUsers(await listKnownUsers().catch(() => []));
     } finally {
       setKnownUsersLoading(false);
     }
@@ -86,6 +107,19 @@ function AuthProvider({ children }: PropsWithChildren) {
 
   const signIn = useCallback(async (identifier: string) => {
     const signedInUser = await apiLogin(identifier);
+    setUser(signedInUser);
+    setStatus("signed-in");
+  }, []);
+
+  const signInWithPasskey = useCallback(async () => {
+    const signedInUser = await apiSignInWithPasskey();
+    setUser(signedInUser);
+    setStatus("signed-in");
+  }, []);
+
+  const setUpPasskey = useCallback(async (label: string, enrolmentCode: string) => {
+    await registerPasskey(label, enrolmentCode);
+    const signedInUser = await apiSignInWithPasskey();
     setUser(signedInUser);
     setStatus("signed-in");
   }, []);
@@ -106,6 +140,9 @@ function AuthProvider({ children }: PropsWithChildren) {
         loadKnownUsers,
         signIn,
         signOut,
+        authConfig,
+        signInWithPasskey,
+        setUpPasskey,
       }}
     >
       {children}
