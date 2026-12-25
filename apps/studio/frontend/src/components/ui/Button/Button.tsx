@@ -10,6 +10,8 @@ import "./Button.css";
 
 export type ButtonVariant =
   | "primary"
+  /** The one main action on a screen: solid canon blue (white text, 5.1:1). */
+  | "accent"
   | "secondary"
   | "danger"
   | "ghost";

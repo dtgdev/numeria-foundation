@@ -67,17 +67,31 @@
   gap: var(--numeria-space-3, 12px);
 }
 
+/* Studio review (2026-12-20): the front door uses the Studio's own mark
+ * and type (the "N" tile and Inter) instead of a serif wordmark and an
+ * emoji, so the two read as one product. */
 .front-door-mark {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.6rem;
-  color: var(--numeria-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  letter-spacing: 0.02em;
+  font-size: 1.4rem;
+  font-weight: var(--numeria-font-weight-heavy);
+  color: var(--numeria-text-primary);
+  letter-spacing: -0.01em;
 }
 
-/* v7.9.0 -- the 🎨 mark icon sitting beside "Numeria". */
 .front-door-mark-icon {
-  margin-right: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--numeria-radius-md);
+  background: var(--numeria-text-primary);
+  color: var(--numeria-text-inverse);
+  font-size: var(--numeria-font-size-md);
+  font-weight: var(--numeria-font-weight-black);
+  box-shadow: var(--numeria-shadow-small);
 }
 
 /* v7.6.0 -- "Your Creative Producer" identity line. Sits between the
@@ -582,7 +596,9 @@
 }
 
 .producer-hero-moment {
-  width: 100%;
+  /* Bleeds to both edges of the card: the negative side margins below
+     cancel the card's padding, so the width has to add it back. */
+  width: calc(100% + 2 * var(--numeria-space-5, 28px));
   max-height: 320px;
   object-fit: cover;
   border-radius: 14px 14px 0 0;
@@ -626,9 +642,11 @@
   flex: none;
 }
 
+/* Wide enough that titles wrap between words, not one word per line,
+   and the book's ID fits on one line (Studio review). */
 .front-door-book-spine {
-  width: 84px;
-  min-height: 132px;
+  width: 148px;
+  min-height: 148px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -656,10 +674,14 @@
 }
 
 .front-door-book-spine-title {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.25;
   color: var(--numeria-text);
+}
+
+.front-door-book-spine .book-identity-meta {
+  font-size: 0.65rem;
 }
 
 .front-door-book-spine-stage {
@@ -687,9 +709,9 @@
 
 .front-door-universe-stat-count {
   font-size: 1.6rem;
-  font-weight: 700;
+  font-weight: var(--numeria-font-weight-heavy);
   color: var(--studio-ink);
-  font-family: Georgia, "Times New Roman", serif;
+  font-variant-numeric: tabular-nums;
 }
 
 .front-door-universe-stat-label {
@@ -748,4 +770,24 @@
   cursor: not-allowed;
   opacity: 0.7;
   border-style: dashed;
+}
+
+/* When some books are flagged as possible duplicates, the count says so. */
+.front-door-universe-note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--numeria-font-size-xs);
+  color: var(--numeria-warning-text);
+}
+
+/* A duplicate-ID tile stacks its lines (title + ID, warning, paths)
+   instead of squeezing them into the row layout of the cards around it. */
+.front-door-continue-card.duplicate-id-tile {
+  display: grid;
+  gap: 4px;
+}
+
+.front-door-book-spine-item.duplicate-id-tile {
+  width: 300px;
+  white-space: normal;
 }

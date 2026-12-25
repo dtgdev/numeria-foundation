@@ -1,17 +1,22 @@
+/* A book's Canon ID stays visible next to its title on every book list
+ * (Canon-Safe Story Workspace §4), but quietly: small, muted, and never
+ * broken across lines. The duplicate warning keeps the warning colour. */
 .book-identity-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.55rem;
-  color: var(--text-muted, #667085);
-  font-size: 0.75rem;
+  color: var(--numeria-text-muted);
+  font-size: 0.72rem;
 }
 
 .book-identity-meta code {
   font: inherit;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .book-identity-meta-warning {
-  color: var(--warning-text, #8a4b08);
+  color: var(--numeria-warning-text);
 }

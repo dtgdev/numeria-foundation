@@ -402,8 +402,10 @@ export default function FrontDoor() {
     <div className={`front-door front-door-time-${timeOfDay}`}>
       <header className="front-door-header">
         <p className="front-door-mark">
+          {/* The same "N" tile as the Studio's sidebar, so the front door
+              and the Studio read as one product (Studio review). */}
           <span className="front-door-mark-icon" aria-hidden="true">
-            🎨
+            N
           </span>
           Numeria
         </p>
@@ -489,7 +491,7 @@ export default function FrontDoor() {
             <p className="producer-next">
               {producerCard.next} {producerCard.prompt}
             </p>
-            <Button className="producer-continue" onClick={() => handleContinueItem(topItem)}>
+            <Button className="producer-continue" variant="accent" onClick={() => handleContinueItem(topItem)}>
               Continue
             </Button>
             <button
@@ -794,7 +796,7 @@ export default function FrontDoor() {
                       </p>
                     )}
                   </div>
-                  <Button onClick={() => handleContinueItem(item)}>Continue</Button>
+                  <Button variant="secondary" onClick={() => handleContinueItem(item)}>Continue</Button>
                 </li>
               );
             })}
@@ -865,6 +867,16 @@ export default function FrontDoor() {
                 </div>
               ))}
             </div>
+          )}
+          {/* The book count includes every Book record. When some are
+              flagged as possible duplicates, say so here instead of
+              silently counting them once or twice: the flag only
+              informs (Canon-Safe Story Workspace rule 3). */}
+          {universeWindow.some((tile) => tile.key === "books") && similarBookIds.size > 0 && (
+            <p className="front-door-universe-note">
+              The book count includes {similarBookIds.size} books flagged as possible duplicates of each
+              other. Review them before relying on the total.
+            </p>
           )}
           {artworkFrames.length > 0 && (
             <div className="front-door-carousel" aria-hidden="true">
