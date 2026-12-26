@@ -754,7 +754,7 @@
   object-fit: cover;
   /* The banner is short and wide, and most artwork is a character
      portrait: crop nearer the top so faces stay in view. */
-  object-position: center 25%;
+  object-position: center 15%;
   opacity: 0;
   transition: opacity 1200ms ease;
 }
