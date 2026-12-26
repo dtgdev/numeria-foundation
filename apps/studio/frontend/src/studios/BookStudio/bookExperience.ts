@@ -426,7 +426,7 @@ export type NextStepKind =
 
 export interface CreativeNextStep {
   kind: NextStepKind;
-  /** Button label ("Continue writing -- Chapter 3"). */
+  /** Button label ("Continue writing Chapter 3"). */
   label: string;
   /** The real Canon fact behind the recommendation
    * ("2 of 8 chapters have no prose yet."). */
@@ -504,7 +504,7 @@ export function resolveNextStep(
     const missing = chapters.filter((c) => c.wordCount === 0).length;
     return {
       kind: "write",
-      label: `Continue writing -- Chapter ${unwritten.number}`,
+      label: `Continue writing Chapter ${unwritten.number}`,
       reason:
         missing === 1
           ? `Chapter ${unwritten.number} ("${unwritten.title}") has no prose yet.`

@@ -26,7 +26,7 @@ export interface WorkflowDeepLink {
 export interface WorkflowRecommendation {
   /** Stable identifier ("book.write", "hero.portrait", ...). */
   actionId: string;
-  /** Button/title text ("Continue writing -- Chapter 3"). */
+  /** Button/title text ("Continue writing Chapter 3"). */
   title: string;
   /** The objective structural fact behind the recommendation
    * ("2 of 8 chapters have no prose yet."). Never analytical. */

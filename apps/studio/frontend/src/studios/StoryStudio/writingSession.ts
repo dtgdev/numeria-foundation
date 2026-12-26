@@ -8,7 +8,7 @@
 
 const PENDING_KEY = "numeria.writing.pending";
 /** localStorage: the last writing destination survives reloads so
- * Story Forge can offer "Continue writing -- Chapter N". */
+ * Story Forge can offer "Continue writing Chapter N". */
 const LAST_SCENE_KEY = "numeria.writing.lastScene";
 
 export interface PendingWrite {

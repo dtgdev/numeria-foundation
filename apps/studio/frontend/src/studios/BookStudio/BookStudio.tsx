@@ -1447,7 +1447,7 @@ export default function BookStudio() {
           const unwritten = findNextUnwrittenChapter(experience);
           const unillustrated = findNextUnillustratedChapter(experience);
           if (unwritten) {
-            nextOverallSuggestion = `✍ Continue writing -- Chapter ${unwritten.number}`;
+            nextOverallSuggestion = `✍ Continue writing Chapter ${unwritten.number}`;
           } else if (unillustrated && unillustrated.sceneArtworkId) {
             nextOverallSuggestion = `🎨 Illustrate Chapter ${unillustrated.number}`;
           } else {
