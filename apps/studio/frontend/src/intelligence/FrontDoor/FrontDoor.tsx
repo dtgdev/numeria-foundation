@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth, useStudio } from "../../hooks";
 import { navigate } from "../../app/router";
@@ -146,6 +146,25 @@ export default function FrontDoor() {
   const [timeOfDay] = useState(() => resolveTimeOfDay());
   const heroMoment = useMemo(() => resolveStudioHeroMoment(topItem, entities), [topItem, entities]);
   const bookshelf = useMemo(() => buildBookshelf(inventory), [inventory]);
+
+  // The shelf scrolls sideways. While more books are hidden to the
+  // right, its right edge fades so it's clear there's more to see.
+  const shelfRef = useRef<HTMLUListElement | null>(null);
+  const [shelfHasMore, setShelfHasMore] = useState(false);
+  const updateShelfHasMore = useCallback(() => {
+    const shelf = shelfRef.current;
+    if (!shelf) return;
+    setShelfHasMore(shelf.scrollLeft + shelf.clientWidth < shelf.scrollWidth - 1);
+  }, []);
+  useEffect(() => {
+    const shelf = shelfRef.current;
+    if (!shelf) return;
+    updateShelfHasMore();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateShelfHasMore);
+    observer.observe(shelf);
+    return () => observer.disconnect();
+  }, [bookshelf, updateShelfHasMore]);
   const universeWindow = useMemo(() => buildStudioUniverseWindow(entities), [entities]);
   const artworkFrames = useMemo(() => buildStudioArtworkCarousel(entities), [entities]);
   const cast = useMemo(() => buildStudioCast(entities), [entities]);
@@ -811,7 +830,15 @@ export default function FrontDoor() {
       {bookshelf.length > 0 && (
         <section className="front-door-bookshelf">
           <h2 className="front-door-section-heading">Your Bookshelf</h2>
-          <ul className="front-door-bookshelf-list">
+          <ul
+            ref={shelfRef}
+            className={
+              shelfHasMore
+                ? "front-door-bookshelf-list front-door-bookshelf-list-more"
+                : "front-door-bookshelf-list"
+            }
+            onScroll={updateShelfHasMore}
+          >
             {bookshelf
               .filter((entry, index, all) => all.findIndex((other) => other.id === entry.id) === index)
               .map((entry) =>

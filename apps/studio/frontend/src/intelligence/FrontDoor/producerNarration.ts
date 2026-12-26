@@ -84,7 +84,9 @@ export function composeProducerCard(
   now: Date = new Date(),
 ): ProducerCardContent {
   const greeting = composeGreeting(userName, now);
-  const next = `Today we'll ${item.stageLabel.toLowerCase()}.`;
+  // Lower-case only the first letter: "Continue writing Chapter 1"
+  // becomes "continue writing Chapter 1", keeping names and "Chapter".
+  const next = `Today we'll ${item.stageLabel.charAt(0).toLowerCase()}${item.stageLabel.slice(1)}.`;
 
   if (item.kind === "hero") {
     const lastActivity = resolveCharacterLastActivity(item.entity.id, entities, now);

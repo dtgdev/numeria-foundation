@@ -638,6 +638,14 @@
   padding-bottom: 4px;
 }
 
+/* More books are hidden to the right: fade the right edge so the row
+   reads as scrollable. Set by FrontDoor.tsx only while that's true, so
+   the last book is never faded once it's in view. */
+.front-door-bookshelf-list-more {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
 .front-door-book-spine-item {
   flex: none;
 }
@@ -744,6 +752,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* The banner is short and wide, and most artwork is a character
+     portrait: crop nearer the top so faces stay in view. */
+  object-position: center 25%;
   opacity: 0;
   transition: opacity 1200ms ease;
 }
